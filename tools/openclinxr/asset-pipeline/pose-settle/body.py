@@ -2,7 +2,7 @@
 
 import numpy as np
 from glb import GLB, q_to_mat, mat_to_q, qmul, qinv, rot_between
-from geometry import unit
+from geometry import NECK_FLEX_GOAL_DEG, unit
 
 
 def seg_defs():
@@ -253,6 +253,22 @@ class Person:
         d = np.radians
         arm = arm or {}
         seat = seat or {}
+        if posture == "supine":
+            # Calculated neutral supine goal (PHY6 route b): rotate the neck bone about the
+            # person's side axis by the goal flexion. Rotating the face from the rest front
+            # (+z) toward -y (down the front of the neck, chin to chest) is exactly a supine
+            # face tilt from straight up toward the feet, whatever tilt the skeleton's rest
+            # neck axis happens to carry.
+            _nf = d(float(arm.get("neck_flex_deg", NECK_FLEX_GOAL_DEG)))
+            _bn = g.name2node["neck01"]
+            _W, _info = g.fk_quats_pos(q)
+            _Rx = np.array(
+                [[1.0, 0, 0], [0, np.cos(_nf), -np.sin(_nf)], [0, np.sin(_nf), np.cos(_nf)]]
+            )
+            _neww = mat_to_q(_Rx @ q_to_mat(_info[_bn][0]))
+            _par = g.parent[_bn]
+            _pw = _info[_par][0] if _par >= 0 else np.array([0.0, 0, 0, 1])
+            q[_bn] = qmul(qinv(_pw), _neww)
         if posture == "seated":
             lean = float(seat.get("spine_lean", 3.0))
             ext = float(seat.get("neck_ext", 6.0))
@@ -266,8 +282,14 @@ class Person:
                 align(f"pelvis.{s}", np.array([sgn * leg_out, -0.99, 0.0]), f"lowerleg01.{s}")
                 align(f"lowerleg01.{s}", np.array([sgn * float(arm.get("shin_out", 0.06)), -1.0, 0.01]), f"foot.{s}")
                 toe_out = np.radians(float(arm.get("toe_out_deg", 18.0)))
+                # Relaxed supine feet plantarflex (toes toward the feet) and turn out; the
+                # posterior heel then meets the mattress (PHY6). The trunk correction pitches
+                # the ankle further only until each heel meets the support.
+                pf = np.radians(float(arm.get("foot_plantarflex_deg", 45.0)))
                 align(
-                    f"foot.{s}", np.array([sgn * np.sin(toe_out) * 0.89, -0.45, np.cos(toe_out) * 0.89]), f"toe1-1.{s}"
+                    f"foot.{s}",
+                    np.array([sgn * np.sin(toe_out) * np.cos(pf), -np.sin(pf), np.cos(toe_out) * np.cos(pf)]),
+                    f"toe1-1.{s}",
                 )
                 out = float(arm.get("out", 0.20))
                 _ud = arm.get("upper_dir")

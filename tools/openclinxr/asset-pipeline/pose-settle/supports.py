@@ -1,7 +1,7 @@
 """Beds, stretchers, exam tables and chairs: surfaces, rails, seats."""
 
 import numpy as np
-from geometry import UP
+from geometry import FOAM_PAD_SINK_MM, PILLOW_SINK_MAX_FRACTION, PILLOW_SINK_MAX_MM, PILLOW_TAPER_M, UP, _tri_components
 
 
 SUPPORTS = {  # head axis in support GLB frame (factory-stations room_layout/coordinates.ts), chair: backrest end
@@ -159,6 +159,105 @@ class Support:
         )
         return float(np.median(L[m])) if m.sum() >= 20 else None
 
+    def pillow_info(self, hl, lat):
+        """The head-end raised part (bed pillow, exam-table raised section) from the real mesh:
+        thickness (median top over the raised cells minus the mattress level just footward of
+        it), footprint in (hl, lat), and the bounded sink a head may press it in by. None when
+        the support is flat at the head end (stretcher pad). Cached per (hl, lat)."""
+        key = (tuple(np.round(hl, 6)), tuple(np.round(lat, 6)))
+        cache = getattr(self, "_pillow_info_cache", None)
+        if cache is None:
+            cache = self._pillow_info_cache = {}
+        if key in cache:
+            return cache[key]
+        info = self._pillow_info(hl, lat)
+        cache[key] = info
+        return info
+
+    def _pillow_info(self, hl, lat):
+        L = self.lying_pts @ hl
+        W = self.lying_pts @ lat
+        H = self.H[self.lying_mask]
+        l0, l1, w0, w1 = self.lenlat_rect(hl, lat)
+        wc = (w0 + w1) / 2
+        m = (
+            (H > self.flat_top + 0.035)
+            & (L > l0 + 0.55 * (l1 - l0))
+            & (np.abs(W - wc) < 0.35 * (w1 - w0))
+        )
+        if m.sum() < 20:
+            return None
+        edge = self.pillow_edge(hl, lat)
+        if edge is None:
+            return None
+        band = np.abs(W - wc) < 0.35 * (w1 - w0)
+        near = band & (L > edge - 0.30) & (L < edge - 0.04)
+        mattress_level = float(np.median(H[near])) if near.sum() >= 20 else float(self.flat_top)
+        top_level = float(np.median(H[m]))
+        thickness = top_level - mattress_level
+        if thickness < 0.02:
+            return None
+        # Bed pillow: soft sink bound. Exam raised section: it is a foam pad, so the
+        # existing foam-pad sink limit applies instead of the pillow bound.
+        sink_cap = PILLOW_SINK_MAX_MM if self.kind == "bed" else FOAM_PAD_SINK_MM
+        return dict(
+            thickness_mm=float(thickness * 1000),
+            sink_mm=float(min(sink_cap, PILLOW_SINK_MAX_FRACTION * thickness * 1000)),
+            mattress_level=mattress_level,
+            top_level=top_level,
+            foot_edge=float(edge),
+            head_end=float(np.percentile(L[m], 97)),
+            lat_lo=float(np.percentile(W[m], 2)),
+            lat_hi=float(np.percentile(W[m], 98)),
+            lat_centre=float(wc),
+        )
+
+    def sink_at(self, pts, hl, lat, info):
+        """Pillow sink (m) at each point: full sink_mm inside the footprint, tapering to 0 over
+        PILLOW_TAPER_M at every footprint edge. Zero everywhere when there is no pillow."""
+        pts = np.asarray(pts, float)
+        if info is None or len(pts) == 0:
+            return np.zeros(len(pts))
+        L = pts @ hl
+        W = pts @ lat
+
+        def ramp(v, lo, hi):
+            return np.clip((v - lo) / max(hi - lo, 1e-9), 0.0, 1.0)
+
+        t = PILLOW_TAPER_M
+        f = (
+            ramp(L, info["foot_edge"] - t, info["foot_edge"] + t)
+            * (1.0 - ramp(L, info["head_end"] - t, info["head_end"] + t))
+            * ramp(W, info["lat_lo"] - t, info["lat_lo"] + t)
+            * (1.0 - ramp(W, info["lat_hi"] - t, info["lat_hi"] + t))
+        )
+        # smoothstep the linear ramps so the pressed surface has no kink at the taper ends
+        f = f * f * (3 - 2 * f)
+        return (info["sink_mm"] / 1000.0) * f
+
+    def mattress_surface_y(self, pts, hl, lat, info, surf=None):
+        """Support surface with the pillow footprint replaced by the mattress level under it:
+        what shoulders and upper back must actually reach."""
+        pts = np.asarray(pts, float)
+        if surf is None:
+            surf = self.surface_y(pts)
+        if info is None or len(pts) == 0:
+            return surf
+        L = pts @ hl
+        over = (L >= info["foot_edge"] - PILLOW_TAPER_M) & (L <= info["head_end"] + PILLOW_TAPER_M)
+        W = pts @ lat
+        over &= (W >= info["lat_lo"] - PILLOW_TAPER_M) & (W <= info["lat_hi"] + PILLOW_TAPER_M)
+        return np.where(over, info["mattress_level"], surf)
+
+    def pressed_surface_y(self, pts, hl, lat, info, surf=None):
+        """Support surface as the settle sees it: the pillow pressed in by its bounded sink."""
+        pts = np.asarray(pts, float)
+        if surf is None:
+            surf = self.surface_y(pts)
+        if info is None or len(pts) == 0:
+            return surf
+        return surf - self.sink_at(pts, hl, lat, info)
+
     def pillow_edge(self, hl, lat):
         L = self.lying_pts @ hl
         W = self.lying_pts @ lat
@@ -215,7 +314,35 @@ class Support:
         )[0]
 
     def rail_tris(self, hl, lat):
-        return self.tris[self.rail_candidates(hl, lat)]
+        tris = self.tris[self.rail_candidates(hl, lat)]
+        info = self.pillow_info(hl, lat)
+        if info is None or len(tris) == 0:
+            return tris
+        # Pillow surface triangles are the soft support, not rails: an arm or head pressed
+        # into the undeformed pillow edge is a bounded sink (checked separately), not a
+        # rail crossing. Vertical plates standing in the footprint are not pillow surface
+        # either, but the footprint band test below only excludes tris whose centres lie
+        # inside the pillow volume band; plates above the pillow top stay caught.
+        cen = tris.mean(1)
+        L = cen @ hl
+        W = cen @ lat
+        inside = (
+            (L >= info["foot_edge"] - 0.06)
+            & (L <= info["head_end"] + 0.06)
+            & (W >= info["lat_lo"] - 0.06)
+            & (W <= info["lat_hi"] + 0.06)
+            & (cen[:, 1] >= info["mattress_level"] - 0.10)
+            & (cen[:, 1] <= info["top_level"] + 0.10)
+        )
+        # Drop whole components that are mostly pillow (its remaining side/bottom tris
+        # would otherwise form a partial shell whose ray parity reads head verts inside).
+        keep = []
+        for comp in _tri_components(tris):
+            if float(np.mean(inside[comp])) <= 0.3:
+                keep.append(comp)
+        if not keep:
+            return np.zeros((0, 3, 3))
+        return tris[np.concatenate(keep)]
 
     def seat_box(self, hl, lat):
         """Closed box of the seat plate from its real top/front triangles: (tris, top_y, front_hl, face_hl)."""

@@ -1,7 +1,17 @@
 """Measurements of a finished pose and the pass/fail checks."""
 
 import numpy as np
-from geometry import FOAM_PAD_SINK_MM, cloth_crossing_mm, fitted_pen_mm, mindist_pts, tri_dist, tri_pen_mm, unit
+from geometry import (
+    FACE_TILT_MAX_DEG,
+    FACE_TILT_MIN_DEG,
+    FOAM_PAD_SINK_MM,
+    cloth_crossing_mm,
+    fitted_pen_mm,
+    mindist_pts,
+    tri_dist,
+    tri_pen_mm,
+    unit,
+)
 
 
 def measure(person, support, plan, world_mats, frames_world_bones):
@@ -58,27 +68,84 @@ def measure(person, support, plan, world_mats, frames_world_bones):
     def fh(nm):
         return plan["byname"][nm].get("front_half", 0.05)
 
+    # Back extent per segment (not front_half from the plan: the joint sits near the back,
+    # so front_half thresholds can exclude every back vertex of a segment).
     fhv = np.array([fh(person.defs[i][0]) for i in person.seg_id])
+    for _seg in plan["segs"]:
+        _mm = person.seg_id == _seg["idx"]
+        if _mm.any():
+            fhv[_mm] = max(0.02, -float(np.percentile(rel_front[_mm], 1)))
 
-    def region(mask):
-        m = mask & np.isfinite(surf)
+    def region(mask, surf_arr=None, deep_extra=None):
+        # gap_mm is the gap at the lowest vertex (the contact point) and mean/p90 are over
+        # the whole patch (curved patch edges inflate those on even a flat surface); the
+        # deep_* stats (deep_extra given) are over the deepest quartile of the patch by rel_front
+        # (normal down past -0.5 where available) — the strip that actually rests — and
+        # are what the mean/p90 checks judge.
+        sa = surf if surf_arr is None else surf_arr
+        m = mask & np.isfinite(sa)
         if m.sum() == 0:
-            return dict(gap_mm=None, sink_mm=None, gap_largest_mm=None, verts=int(mask.sum()))
-        gaps = verts[m, 1] - surf[m]
+            return dict(
+                gap_mm=None,
+                sink_mm=None,
+                gap_largest_mm=None,
+                mean_gap_mm=None,
+                gap_p90_mm=None,
+                deep_mean_gap_mm=None,
+                deep_p90_gap_mm=None,
+                verts=int(mask.sum()),
+            )
+        gaps = verts[m, 1] - sa[m]
         low = int(np.argmin(verts[m, 1]))
+        if deep_extra is not None:
+            base = m & deep_extra
+            if base.any():
+                thr = float(np.percentile(rel_front[base], 25))
+                dm = base & (rel_front <= thr) & (ny < -0.5)
+                if not dm.any():
+                    dm = base & (rel_front <= thr)
+                dgaps = verts[dm, 1] - sa[dm]
+            else:
+                dgaps = gaps
+        else:
+            dgaps = gaps
         return dict(
             gap_mm=float(gaps[low] * 1000),
             sink_mm=float(max(0.0, -gaps.min()) * 1000),
             gap_largest_mm=float(gaps.max() * 1000),
+            mean_gap_mm=float(gaps.mean() * 1000),
+            gap_p90_mm=float(np.percentile(gaps, 90) * 1000),
+            deep_mean_gap_mm=float(dgaps.mean() * 1000),
+            deep_p90_gap_mm=float(np.percentile(dgaps, 90) * 1000),
             verts=int(m.sum()),
         )
 
     ny = norms[:, 1] if norms is not None else np.zeros(len(verts))
     S = lambda nm: person.seg_id == names[nm]
     under = ny < -0.25
+    # PHY6 surfaces: the mattress a shoulder/upper back must reach (pillow footprint replaced
+    # by the mattress level under it), and the pressed pillow the head rests on (undeformed
+    # surface minus the bounded sink). Seated plans keep the plain support surface.
+    hl_m = plan.get("hl") if isinstance(plan, dict) else None
+    lat_m = plan.get("lat") if isinstance(plan, dict) else None
+    pinfo = plan.get("pillow_info") if isinstance(plan, dict) and plan.get("posture") == "supine" else None
+    if hl_m is not None and lat_m is not None and plan.get("posture") == "supine":
+        surf_mattress = support.mattress_surface_y(verts, np.asarray(hl_m, float), np.asarray(lat_m, float), pinfo)
+        surf_pressed = support.pressed_surface_y(verts, np.asarray(hl_m, float), np.asarray(lat_m, float), pinfo)
+    else:
+        surf_mattress = surf
+        surf_pressed = surf
+    # Exam table: the raised section is fixed table surface and a tall body cannot fit
+    # with shoulders on the flat part alone, so exam upper back/shoulders are judged
+    # against the pressed table surface (flat part plus ramp pressed by its foam sink);
+    # beds (pillow) and stretchers use the mattress reference.
+    surf_ub_sh = surf_pressed if plan.get("kind") == "exam_table" else surf_mattress
     R = {}
-    R["head"] = region(S("neckhead") & person.is_head & (rel_front < 0) & (ny < -0.3))
-    R["upper_back"] = region((S("chest") | S("spine")) & (rel_front < -0.45 * fhv) & under)
+    R["head"] = region(S("neckhead") & person.is_head & (rel_front < 0) & (ny < -0.3), surf_pressed)
+    # The deep mean/p90 judge the deepest quartile of the broad patch (see region()).
+    R["upper_back"] = region(
+        (S("chest") | S("spine")) & (rel_front < -0.45 * fhv) & under, surf_ub_sh, deep_extra=S("chest")
+    )
     thi = [k for k, d in enumerate(person.defs) if d[0].startswith("thigh")]
     butt = S("pelvis") | (np.isin(person.seg_id, thi) & (along < 0.09))
     R["buttocks"] = region(butt & (rel_front < -0.45 * fhv) & under)
@@ -89,14 +156,42 @@ def measure(person, support, plan, world_mats, frames_world_bones):
         & under
     )
     R["heels"] = region(np.isin(person.seg_id, feet) & (along < 0.10) & (ny < -0.35))
+    for _s in "LR":
+        R[f"heels_{_s}"] = region(S(f"foot{_s}") & (along < 0.10) & (ny < -0.35))
     R["overall_sinking_mm"] = (
         float(max(0.0, -(verts[:, 1] - np.where(np.isfinite(surf), surf, verts[:, 1])).min()) * 1000)
         if np.isfinite(surf).any()
         else None
     )
+    # How far the head presses into the undeformed pillow mesh at its contact point (the
+    # visible sink; the built room keeps the undeformed pillow, so this is bounded and
+    # checked, not hidden). Measured at the vertex deepest against the pressed surface:
+    # slope-side vertices roll into the local slope and are not the contact sink.
+    _hmask = (
+        S("neckhead") & person.is_head & (rel_front < 0) & (ny < -0.3) & np.isfinite(surf) & np.isfinite(surf_pressed)
+    )
+    R["pillow"] = (
+        dict(
+            present=True,
+            thickness_mm=round(float(pinfo["thickness_mm"]), 2),
+            sink_bound_mm=round(float(pinfo["sink_mm"]), 2),
+            foot_edge=round(float(pinfo["foot_edge"]), 4),
+            mattress_level=round(float(pinfo["mattress_level"]), 4),
+        )
+        if pinfo is not None
+        else dict(present=False, thickness_mm=0.0, sink_bound_mm=0.0, foot_edge=None, mattress_level=None)
+    )
+    if _hmask.any():
+        _pgaps = verts[_hmask, 1] - surf_pressed[_hmask]
+        _k = int(np.argmin(_pgaps))
+        R["pillow_sink_mm"] = float(max(0.0, -(verts[_hmask][_k, 1] - surf[_hmask][_k]) * 1000))
+    else:
+        R["pillow_sink_mm"] = None
     chest_len = float(np.linalg.norm(plan["byname"]["chest"]["P1raw"] - plan["byname"]["chest"]["origin"]))
-    R["shoulder_blades"] = region(S("chest") & (along > 0.5 * chest_len) & (rel_front < 0) & under)
-    R["lower_back"] = region(S("spine") & (rel_front < 0) & under)
+    R["shoulder_blades"] = region(
+        S("chest") & (along > 0.5 * chest_len) & (rel_front < 0) & under, surf_ub_sh, deep_extra=S("chest")
+    )
+    R["lower_back"] = region(S("spine") & (rel_front < 0) & under, surf_mattress)
     hands_idx = [k for k, d in enumerate(person.defs) if d[0].startswith("hand")]
     R["hands"] = region(np.isin(person.seg_id, hands_idx) & (ny < -0.25))
     R["rail_crossing_mm"] = None
@@ -109,6 +204,8 @@ def measure(person, support, plan, world_mats, frames_world_bones):
     R["hand_to_rail_mm"] = None
     R["trunk_pitch_deg"] = None
     R["head_pitch_deg"] = None
+    R["face_tilt_deg"] = None
+    R["face_tilt_from_up_deg"] = None
     R["foot_heel_mm"] = None
     R["foot_ball_mm"] = None
     R["seat_crossing_mm"] = None
@@ -298,6 +395,14 @@ def measure(person, support, plan, world_mats, frames_world_bones):
         if gaps:
             R["backrest_gap_mm"] = float(min(gaps))
     if plan.get("posture") == "supine":
+        # Face direction against straight up, signed toward the feet (PHY6): 0 is straight
+        # up, positive is the chin tipped a little toward the feet (slight neck flexion),
+        # negative is tipped back toward the head end (extension) and fails.
+        _hn = g.name2node["head"]
+        _hf = world_mats[_hn][:3, :3] @ person.front_local[_hn]
+        _hlv = np.asarray(plan["hl"], float)
+        R["face_tilt_deg"] = float(np.degrees(np.arctan2(float(_hf @ (-_hlv)), float(_hf[1]))))
+        R["face_tilt_from_up_deg"] = float(np.degrees(np.arccos(np.clip(float(_hf[1]), -1, 1))))
         rel_idx = [
             k
             for k, d in enumerate(person.defs)
@@ -305,7 +410,15 @@ def measure(person, support, plan, world_mats, frames_world_bones):
         ]
         P = verts[np.isin(person.seg_id, rel_idx)]
         R["rail_crossing_mm"] = float(fitted_pen_mm(P, support.obstacles))
-        R["rail_crossing_tri_mm"] = float(tri_pen_mm(P, support.rail_tris(plan["hl"], plan["lat"])))
+        _rail_tris = support.rail_tris(plan["hl"], plan["lat"])
+        if len(_rail_tris) and len(P):
+            # Only verts near a rail triangle can be crossing it: far verts behind an open
+            # rail sheet (headboard panel) otherwise read as inside by ray parity.
+            _dmin, _q, _n = tri_dist(P, _rail_tris)
+            _near = P[_dmin <= 0.06]
+            R["rail_crossing_tri_mm"] = float(tri_pen_mm(_near, _rail_tris)) if len(_near) else 0.0
+        else:
+            R["rail_crossing_tri_mm"] = 0.0
         Hv = verts[hand_mask]
         closest = 1e18
         for ob in support.obstacles:
@@ -343,7 +456,8 @@ def measure(person, support, plan, world_mats, frames_world_bones):
             cand = [v for v in (to_cloth, (max(pad_gap, 0.0) if pad_gap is not None else None)) if v is not None]
             R[f"hand{s}_contact_mm"] = float(min(cand)) if cand else None
             # Palm angle against the resting surface: cloth unless the patch is already
-            # largely behind the cloth (hand under a garment edge, resting on the pad).
+            # largely behind the cloth (hand under a garment edge, resting on the pad), or
+            # the patch itself is at the pad (within the hand fix's 5 mm landing tolerance).
             _fracb = None
             _pcloth = None
             _ppad = None
@@ -361,7 +475,7 @@ def measure(person, support, plan, world_mats, frames_world_bones):
                 R[f"hand{s}_palm_angle_deg"] = float(
                     np.degrees(np.arccos(np.clip(float(unit(pw) @ np.array([0.0, -1, 0])), -1, 1)))
                 )
-            elif _ppad is not None and (_ppad <= 2.0 or _pcloth is None or abs(_ppad) <= _pcloth):
+            elif _ppad is not None and (_ppad <= 5.0 or _pcloth is None or abs(_ppad) <= _pcloth):
                 R[f"hand{s}_palm_angle_deg"] = float(
                     np.degrees(np.arccos(np.clip(float(unit(pw) @ np.array([0.0, -1, 0])), -1, 1)))
                 )
@@ -448,16 +562,61 @@ def pose_checks(meas, kind, posture, plan):
 
     sink_lim = 30.0 if kind == "bed" else FOAM_PAD_SINK_MM
     if posture == "supine":
+        # Head gap is measured to the pressed pillow surface, so a soft pillow that has sunk
+        # by its bounded amount is contact, not a 60 mm allowance for a rigid prop. Without a
+        # pillow (stretcher) the head gap keeps the foam-pad sink limit.
+        _pinfo = meas.get("pillow") or {}
+        _head_inside = 10.0 if _pinfo.get("present") else sink_lim
         gap(
-            "head_gap_-60_10mm" if kind == "bed" else "head_gap_-15_10mm",
+            f"head_gap_-{int(_head_inside)}_10mm",
             meas["head"]["gap_mm"],
-            60.0 if kind == "bed" else FOAM_PAD_SINK_MM,
+            _head_inside,
         )
+        if _pinfo.get("present"):
+            add(
+                f"pillow_sink_le_{int(_pinfo.get('sink_bound_mm') or 0)}mm",
+                meas.get("pillow_sink_mm"),
+                float(_pinfo.get("sink_bound_mm") or 0.0) + 5.0,
+                required=True,
+            )
         gap(
             "shoulder_blades_gap_-30_10mm" if kind == "bed" else "shoulder_blades_gap_-15_10mm",
             meas["shoulder_blades"]["gap_mm"],
             sink_lim,
         )
+        # Shoulders and upper back are judged against the mattress, not the pillow top: a
+        # shoulder blade patch still riding the pillow fails here even if it touches the pillow.
+        gap(
+            f"shoulder_blades_mean_gap_-{int(sink_lim)}_10mm",
+            meas["shoulder_blades"].get("deep_mean_gap_mm"),
+            sink_lim,
+        )
+        gap(
+            f"upper_back_mean_gap_-{int(sink_lim)}_10mm",
+            meas["upper_back"].get("deep_mean_gap_mm"),
+            sink_lim,
+        )
+        _p90 = meas["upper_back"].get("deep_p90_gap_mm")
+        _p90_name = f"upper_back_p90_gap_-{int(sink_lim)}_20mm"
+        if _p90 is None:
+            fail.append(_p90_name + "_not_measured")
+        elif -sink_lim <= _p90 <= 20.0:
+            acc.append(_p90_name)
+        else:
+            fail.append(_p90_name)
+        _face = meas.get("face_tilt_deg")
+        if _face is None:
+            fail.append("face_tilt_0_20deg_toward_feet_not_measured")
+        elif FACE_TILT_MIN_DEG <= _face <= FACE_TILT_MAX_DEG:
+            acc.append("face_tilt_0_20deg_toward_feet")
+        else:
+            fail.append("face_tilt_0_20deg_toward_feet")
+        for _s in "LR":
+            gap(
+                f"heels{_s}_gap_-30_10mm" if kind == "bed" else f"heels{_s}_gap_-15_10mm",
+                meas[f"heels_{_s}"]["gap_mm"],
+                sink_lim,
+            )
     gap("buttocks_gap_-30_10mm" if kind == "bed" else "buttocks_gap_-15_10mm", meas["buttocks"]["gap_mm"], sink_lim)
     if posture == "supine":
         add("rail_crossing_le_2mm", meas.get("rail_crossing_mm"), 2)
@@ -486,6 +645,29 @@ def pose_checks(meas, kind, posture, plan):
             add("trunk_upright_le_8deg", abs(meas["trunk_pitch_deg"]), 8)
         add("backrest_no_crossing_ge_-5mm", meas.get("backrest_gap_mm"), -5, ge=True)
         add("seat_body_no_crossing_le_5mm", meas.get("seat_body_crossing_mm", meas.get("seat_crossing_mm")), 5)
+    _tf = meas.get("trunk_fix")
+    if _tf is not None:
+        # The trunk report is computed on pre-hand-fix light measurements; the final
+        # measured pose is what counts. Fail only when the correction reported failure
+        # and a trunk target is still violated in the final measurements.
+        _targets_ok = (
+            meas.get("face_tilt_deg") is not None
+            and FACE_TILT_MIN_DEG <= meas["face_tilt_deg"] <= FACE_TILT_MAX_DEG
+            and (meas.get("upper_back") or {}).get("deep_mean_gap_mm") is not None
+            and meas["upper_back"]["deep_mean_gap_mm"] <= 10.0
+            and (meas.get("head") or {}).get("gap_mm") is not None
+            and -10.0 <= meas["head"]["gap_mm"] <= 10.0
+            and (meas.get("shoulder_blades") or {}).get("deep_mean_gap_mm") is not None
+            and meas["shoulder_blades"]["deep_mean_gap_mm"] <= 10.0
+            and (meas.get("heels_L") or {}).get("gap_mm") is not None
+            and meas["heels_L"]["gap_mm"] <= 10.0
+            and (meas.get("heels_R") or {}).get("gap_mm") is not None
+            and meas["heels_R"]["gap_mm"] <= 10.0
+        )
+        if not _tf.get("applied", True) and not _targets_ok:
+            fail.append("trunk_contact_fix_failed")
+        else:
+            acc.append("trunk_contact_fix_applied")
     _cf = meas.get("contact_fix") or {}
     for s in "LR":
         _r = _cf.get(s)

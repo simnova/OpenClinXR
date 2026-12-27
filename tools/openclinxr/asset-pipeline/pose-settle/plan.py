@@ -3,7 +3,7 @@
 import numpy as np
 from glb import q_to_mat, mat_to_q
 from body import JOINTS
-from geometry import BED_PILLOW_SHIFT_M, BED_SPINE_STIFFNESS_FACTOR, UP, check_width, mindist_pts, tri_pen_mm, unit
+from geometry import BED_SPINE_STIFFNESS_FACTOR, SHOULDER_PILLOW_CLEARANCE_M, UP, check_width, mindist_pts, tri_pen_mm, unit
 from supports import SUPPORTS
 
 
@@ -354,6 +354,7 @@ def build_plan(person, support, kind, posture):
         return P @ (p - root_p)
 
     l0, l1, w0, w1 = support.lenlat_rect(hl, lat)
+    pillow_info = support.pillow_info(hl, lat) if posture == "supine" else None
     if posture == "supine":
         pc = support.pillow(hl, lat)
         edge = support.pillow_edge(hl, lat)
@@ -361,8 +362,13 @@ def build_plan(person, support, kind, posture):
         shoulder_off = (off(Ppos("shoulder01.L")) @ hl + off(Ppos("shoulder01.R")) @ hl) / 2
         toe_off = min(off(Ppos("toe1-1.L")) @ hl, off(Ppos("toe1-1.R")) @ hl)
         top_off = head_off + 0.20
-        if edge is not None:
-            root_len = edge - shoulder_off + (BED_PILLOW_SHIFT_M if kind == "bed" else 0.03)
+        if pillow_info is not None:
+            # PHY6: the pillow supports head and neck only. The shoulder joint centre sits
+            # footward of the pillow foot edge, so the shoulder blades rest on the mattress
+            # and the head (about a neck length headward of the shoulders) lies on the pillow.
+            root_len = pillow_info["foot_edge"] - SHOULDER_PILLOW_CLEARANCE_M - shoulder_off
+        elif edge is not None:
+            root_len = edge - SHOULDER_PILLOW_CLEARANCE_M - shoulder_off
         elif pc is not None:
             root_len = pc - head_off
         else:
@@ -704,5 +710,6 @@ def build_plan(person, support, kind, posture):
         person=person,
         hands_belly=hands_belly,
         seat_reachable=seat_reachable,
+        pillow_info=pillow_info,
     )
     return plan

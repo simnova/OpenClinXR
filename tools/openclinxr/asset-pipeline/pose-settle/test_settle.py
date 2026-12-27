@@ -539,36 +539,57 @@ def test_unmeasured_hand_or_heel_fails():
 
 
 def test_rail_tri_catches_what_fitted_misses():
+    # The plate stands beside the pillow footprint (lat 0.27, outside the bump's raised
+    # footprint) but inside the fitted-obstacle pillow window, so fitted drops it and the
+    # real-triangle measure must catch it. Pillow surface triangles themselves are the
+    # soft support and are excluded from rail_tris (PHY6).
     tris = np.vstack(
         [
             grid_tris(lambda x, z: 0.5 + 0.09 * np.exp(-(((x - 0.62) ** 2 + z**2) / 0.03))),
-            box_tris((0.62, 0.57, 0), (0.012, 0.05, 0.20)),
+            box_tris((0.62, 0.57, 0.27), (0.012, 0.05, 0.03)),
         ]
     )
     sup = Support(tris, "bed")
     hl = np.array([1.0, 0, 0])
     lat = np.array([0.0, 0, 1])
     sup.finish_obstacles(hl, lat)
-    pt = np.array([[0.62, 0.57, 0.0]])
+    pt = np.array([[0.62, 0.57, 0.27]])
     assert fitted_pen_mm(pt, sup.obstacles) == 0.0  # fitted obstacles drop this rail plate (pillow window)
     assert tri_pen_mm(pt, sup.rail_tris(hl, lat)) > 5.0  # real triangles catch a point inside the plate
     assert (
-        tri_pen_mm(np.array([[0.62, 0.70, 0.10]]), sup.rail_tris(hl, lat)) == 0.0
+        tri_pen_mm(np.array([[0.62, 0.70, 0.27]]), sup.rail_tris(hl, lat)) == 0.0
     )  # above the plate, within its z length
     assert (
-        tri_pen_mm(np.array([[0.72, 0.57, 0.10]]), sup.rail_tris(hl, lat)) == 0.0
+        tri_pen_mm(np.array([[0.72, 0.57, 0.27]]), sup.rail_tris(hl, lat)) == 0.0
     )  # beside the plate, within its z length
 
 
 def _reg(gap, sink=0.0):
-    return dict(gap_mm=gap, sink_mm=sink, gap_largest_mm=gap, verts=10)
+    return dict(
+        gap_mm=gap,
+        sink_mm=sink,
+        gap_largest_mm=gap,
+        mean_gap_mm=gap,
+        gap_p90_mm=gap,
+        deep_mean_gap_mm=gap,
+        deep_p90_gap_mm=gap,
+        verts=10,
+    )
 
 
 def _meas_supine():
     return dict(
         head=_reg(5),
+        upper_back=_reg(5),
         shoulder_blades=_reg(5),
         buttocks=_reg(5),
+        heels=_reg(5),
+        heels_L=_reg(5),
+        heels_R=_reg(5),
+        face_tilt_deg=10.0,
+        pillow=dict(present=True, thickness_mm=70.0, sink_bound_mm=25.0),
+        pillow_sink_mm=12.0,
+        trunk_fix=dict(applied=True),
         hands=_reg(5),
         rail_crossing_mm=0.0,
         rail_crossing_tri_mm=0.0,
@@ -632,6 +653,102 @@ def test_palm_inside_vertical_cloth_face_fails():
     meas["handL_cloth_crossing_mm"] = inside
     acc, fail = pose_checks(meas, "bed", "supine", None)
     assert "handL_no_cloth_crossing_le_5mm" in fail and "handR_no_cloth_crossing_le_5mm" in acc
+
+
+def test_pillow_info_measures_thickness_and_bounds_sink():
+    hl = np.array([1.0, 0, 0])
+    lat = np.array([0.0, 0, 1])
+    sup = Support(grid_tris(lambda x, z: 0.5 + 0.09 * np.exp(-(((x - 0.62) ** 2 + z**2) / 0.03))), "bed")
+    info = sup.pillow_info(hl, lat)
+    assert info is not None and info["thickness_mm"] > 40.0, info  # thickness from the actual mesh top
+    assert info["sink_mm"] <= 30.0 and info["sink_mm"] <= 0.4 * info["thickness_mm"] + 1e-9
+    assert info["foot_edge"] < 0.62 < info["head_end"]
+    flat = Support(grid_tris(lambda x, z: 0.5), "bed")
+    assert flat.pillow_info(hl, lat) is None  # a flat pad (stretcher-like) has no pillow
+
+
+def test_soft_pillow_sinks_head_into_bump_without_falling_through():
+    def plan_hl():
+        p = body_plan()
+        p["hl"] = np.array([1.0, 0, 0])
+        p["lat"] = np.array([0.0, 0, 1])
+        return p
+
+    bump = Support(grid_tris(lambda x, z: 0.5 + 0.09 * np.exp(-(((x - 0.62) ** 2 + z**2) / 0.03))), "bed")
+    soft = bottoms(simulate(raised(plan_hl(), 0.05), bump))["neckhead"]
+    with mock.patch.object(Support, "pillow_info", lambda self, hl, lat: None):
+        rigid = bottoms(simulate(raised(plan_hl(), 0.05), bump))["neckhead"]
+    assert soft < rigid - 0.008  # pressed pillow: the head sits lower than on the rigid bump
+    assert soft > 0.49  # ...but never through the mattress (0.50) it rests above
+
+
+def test_new_supine_checks_fail_the_old_style_pose():
+    meas = _meas_supine()
+    acc, fail = pose_checks(meas, "bed", "supine", None)
+    for nm in (
+        "upper_back_mean_gap_-30_10mm",
+        "upper_back_p90_gap_-30_20mm",
+        "shoulder_blades_mean_gap_-30_10mm",
+        "face_tilt_0_20deg_toward_feet",
+        "heelsL_gap_-30_10mm",
+        "heelsR_gap_-30_10mm",
+        "head_gap_-10_10mm",
+        "pillow_sink_le_25mm",
+    ):
+        assert nm in acc, (nm, fail)
+    meas["upper_back"] = _reg(55.0)  # PHY3/PHY4 bed bridge: upper back 61 mm off the mattress
+    meas["shoulder_blades"] = _reg(70.0)  # blades riding the rigid pillow, not the mattress
+    meas["heels_L"] = _reg(36.0)
+    meas["heels_R"] = _reg(5.0)
+    meas["face_tilt_deg"] = -14.0  # chin up, face tipped back toward the head end
+    meas["pillow"] = dict(present=True, thickness_mm=70.0, sink_bound_mm=25.0)
+    meas["pillow_sink_mm"] = 70.0  # head buried through the pillow mesh
+    meas["trunk_fix"] = dict(applied=False)
+    acc, fail = pose_checks(meas, "bed", "supine", None)
+    for nm in (
+        "upper_back_mean_gap_-30_10mm",
+        "upper_back_p90_gap_-30_20mm",
+        "shoulder_blades_mean_gap_-30_10mm",
+        "shoulder_blades_gap_-30_10mm",
+        "face_tilt_0_20deg_toward_feet",
+        "heelsL_gap_-30_10mm",
+        "pillow_sink_le_25mm",
+        "trunk_contact_fix_failed",
+    ):
+        assert nm in fail, (nm, acc)
+
+
+def test_face_tilt_goal_and_trunk_fix_on_generated_body():
+    from trunk import _rodrigues, apply_trunk_contact_fix
+
+    person = fake_person()
+    sup = Support(grid_tris(lambda x, z: 0.5), "bed")
+    plan = build_plan(person, sup, "bed", "supine")
+    g = person.glb
+    W = g.fk_mats(plan["qsup"], {plan["root_node"]: plan["root_pos"]})
+    meas, _ = measure(person, sup, plan, W, W)
+    assert 0.0 <= meas["face_tilt_deg"] <= 20.0, meas.get("face_tilt_deg")  # calculated goal pose
+    worlds = {i: np.array(W[i], float).copy() for i in range(len(g.nodes))}
+    neck = g.name2node["neck01"]
+    pivot = worlds[neck][:3, 3].copy()
+    R = _rodrigues(np.asarray(plan["lat"], float), np.radians(-25.0))  # tip the face back
+    stack = [neck]
+    sub = []
+    while stack:
+        nd = stack.pop()
+        sub.append(nd)
+        stack += list(g.children[nd])
+    for nd in sub:
+        worlds[nd][:3, 3] = pivot + R @ (worlds[nd][:3, 3] - pivot)
+        worlds[nd][:3, :3] = R @ worlds[nd][:3, :3]
+    _locals, W2, _root, rep = apply_trunk_contact_fix(person, plan, [worlds[i] for i in range(len(g.nodes))], plan["root_pos"])
+    meas2, _ = measure(person, sup, plan, W2, W2)
+    assert 0.0 <= meas2["face_tilt_deg"] <= 20.0, (meas2.get("face_tilt_deg"), rep)
+    # The generated body floats well off this synthetic grid, so the full applied criterion
+    # (upper back within 10 mm) is not reachable here; the neck/face correction is the part
+    # under test, and it must engage and land the face in range.
+    assert rep["face_before_deg"] < 0.0 and rep["neck_deg"] > 0.0, rep
+    assert rep["upper_back_mean_after_mm"] < rep["upper_back_mean_before_mm"], rep
 
 
 def test_rest_limit_message_states_real_limit():

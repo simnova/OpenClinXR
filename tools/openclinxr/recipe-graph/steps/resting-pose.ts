@@ -6,8 +6,8 @@ import type { RecipeStepDef } from "../types.js";
  * the recipe picture). One node per lying/seated actor on a saved case,
  * built by compile.ts after the clothed person (eye_texture GLB) and the
  * room_layout plan exist; the wrapper (resting-pose.py) refuses the step
- * when settle's own HARD checks fail, and records the known head-gap /
- * gown-cloth faults as warnings in the pose JSON.
+ * when settle's own HARD checks fail (PHY6: head gap included), and records
+ * the known gown-cloth faults as warnings in the pose JSON.
  */
 export const restingPoseStep: RecipeStepDef = {
   stepId: "resting_pose",

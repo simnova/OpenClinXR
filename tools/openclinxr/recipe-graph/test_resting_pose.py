@@ -54,7 +54,9 @@ def tiny_glb():
 
 
 class TestClassifyPose(unittest.TestCase):
-    def test_head_gap_and_hand_cloth_are_warnings(self):
+    def test_hand_cloth_are_warnings_but_head_gap_is_hard(self):
+        # PHY6: the head gap is a hard check again (soft pillow + trunk correction meet it);
+        # only the gown-cloth faults stay warnings.
         pose = {
             "failed_checks": [
                 "head_gap_-15_10mm",
@@ -68,8 +70,11 @@ class TestClassifyPose(unittest.TestCase):
             },
         }
         warnings, hard = R.classify_pose(pose)
-        self.assertEqual(hard, [])
-        self.assertEqual(warnings, pose["failed_checks"])
+        self.assertEqual(hard, ["head_gap_-15_10mm"])
+        self.assertEqual(
+            warnings,
+            ["handL_no_cloth_crossing_le_5mm", "handR_no_cloth_crossing_le_5mm"],
+        )
         for name in warnings:
             self.assertIn("known open fault", R.warning_sentence(name, pose))
 

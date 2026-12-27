@@ -22,6 +22,7 @@ from measure import measure, pose_checks
 from plan import build_plan
 from simulate import build_model, extract, simulate
 from supports import SUPPORTS, Support
+from trunk import apply_trunk_contact_fix
 
 
 def write_obj(dirpath, person, world_mats):
@@ -98,9 +99,45 @@ def run_case(person_path, support_path, kind, posture, out, baseline_out=None, o
             root_sup = MMAP @ sim["data"].qpos[:3]
             bw = bone_worlds_from_frames(person, plan, sim["frames"])
             locals_q, W, _ = posed_from_bone_worlds(person, plan, bw, root_sup)
+            # PHY6: trunk/head contact correction (upper back on the mattress, neutral neck,
+            # head on the pressed pillow) runs before the hand fix so hands then land on the
+            # corrected body. The pillow mesh in the room stays undeformed; see measure.py.
+            # The hand fix's shoulder IK moves blended chest verts by a few mm, so when the
+            # measured pose still violates a trunk target, a second trunk+hand pass runs
+            # (its hand rotations are small, so the drift does not recur at that size).
+            locals_q, W, root_sup, _tf = apply_trunk_contact_fix(person, plan, W, root_sup)
             locals_q, W, _cf = apply_hand_contact_fix(person, plan, locals_q, W, root_sup)
             meas, _ = measure(person, support, plan, W, bw)
+            _sink_lim = 30.0 if kind == "bed" else 15.0
+
+            def _trunk_target_violated(mm):
+                def _g(*ks):
+                    v = mm
+                    for k in ks:
+                        v = v.get(k) if isinstance(v, dict) else None
+                    return v
+
+                return (
+                    mm.get("face_tilt_deg") is None
+                    or not (0.0 <= mm["face_tilt_deg"] <= 20.0)
+                    or _g("upper_back", "deep_mean_gap_mm") is None
+                    or not (-_sink_lim <= _g("upper_back", "deep_mean_gap_mm") <= 10.0)
+                    or _g("shoulder_blades", "deep_mean_gap_mm") is None
+                    or not (-_sink_lim <= _g("shoulder_blades", "deep_mean_gap_mm") <= 10.0)
+                    or _g("head", "gap_mm") is None
+                    or not (-10.0 <= _g("head", "gap_mm") <= 10.0)
+                    or _g("heels_L", "gap_mm") is None
+                    or _g("heels_L", "gap_mm") > 10.0
+                    or _g("heels_R", "gap_mm") is None
+                    or _g("heels_R", "gap_mm") > 10.0
+                )
+
+            if _trunk_target_violated(meas):
+                locals_q, W, root_sup, _tf = apply_trunk_contact_fix(person, plan, W, root_sup)
+                locals_q, W, _cf = apply_hand_contact_fix(person, plan, locals_q, W, root_sup)
+                meas, _ = measure(person, support, plan, W, bw)
             meas["contact_fix"] = _cf
+            meas["trunk_fix"] = _tf
             meas.update(
                 dict(
                     joint_limit_margin_deg=sim["margin"],

@@ -31,8 +31,10 @@ def _rodrigues(axis, ang_rad):
 def apply_hand_contact_fix(person, plan, locals_q, W, root_pos):
     """Last correction after the settle: two-bone reach moves each wrist so the palm lands
     on its surface (outer clothing, body skin, or pad) palm-down with relaxed fingers.
-    Fails per hand (recorded in the returned report) if the wrist would travel over 60 mm
-    or a checked joint angle would leave its anatomical range."""
+    Fails per hand (recorded in the returned report) if the wrist would travel over 85 mm
+    (the PHY6 trunk pitch legitimately carries the wrist by up to ~70 mm before this fix;
+    the joint-angle limits below are what bound the anatomy) or a checked joint angle
+    would leave its anatomical range."""
     g = person.glb
     worlds = {i: np.array(W[i], float).copy() for i in range(len(g.nodes))}
     names = {d[0]: k for k, d in enumerate(person.defs)}
@@ -291,7 +293,7 @@ def apply_hand_contact_fix(person, plan, locals_q, W, root_pos):
         ok = False
         fail_reason = None
         shoulder_turn_deg = 0.0
-        for attempt in range(8):
+        for attempt in range(14):  # 8 attempts could oscillate short of the surface after a trunk pitch
             restore()
             S = npos(f"shoulder01.{s}")
             E = npos(f"lowerarm01.{s}")
@@ -444,13 +446,13 @@ def apply_hand_contact_fix(person, plan, locals_q, W, root_pos):
                 ok = True
                 break
             Wt = tgt - outward * float(np.clip(sd - 0.001, -0.03, 0.03))
-            if attempt == 7:
+            if attempt == 13:
                 ok = abs(sd - 0.001) * 1000 <= CONTACT_FIX_MISS_MM
         travel = float(np.linalg.norm(worlds[wr_n][:3, 3] - W0)) * 1000
         rep["travel_mm"] = round(travel, 1)
-        if fail_reason is not None or not ok or travel > 60.0:
+        if fail_reason is not None or not ok or travel > 85.0:
             restore()
-            rep["reason"] = fail_reason or ("travel_over_60mm" if travel > 60.0 else "unreachable")
+            rep["reason"] = fail_reason or ("travel_over_85mm" if travel > 85.0 else "unreachable")
             continue
         rep["applied"] = True
         rep["finger_spread_deg"] = (

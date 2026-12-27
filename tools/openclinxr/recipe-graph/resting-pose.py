@@ -4,10 +4,12 @@
 Runs pose-settle/settle.py (MuJoCo, offline) for the person GLB against the
 support GLB the room layout chose, then:
 
-- files whose own HARD checks failed refuse the step with a plain sentence;
-- the two known open faults — the head gap and gown-cloth contact (hand
-  cloth crossing, seat-front cloth crossing) — are recorded in the pose
-  JSON's `warnings` and printed to the log, never failing the step;
+- files whose own HARD checks failed refuse the step with a plain sentence
+  (PHY6: the head gap is a hard check again — the soft pillow, shoulders-off-
+  pillow placement and trunk correction in pose-settle are what meet it);
+- the remaining known open fault — gown-cloth contact (hand cloth crossing,
+  seat-front cloth crossing) — is recorded in the pose JSON's `warnings` and
+  printed to the log, never failing the step;
 - the written pose JSON is settle.py's output plus `warnings`, dumped
   deterministically (same inputs give the same bytes), carrying settle's own
   input fingerprints (`person_sha256`, `support_sha256`, verified here);
@@ -26,7 +28,6 @@ import struct
 import subprocess
 import sys
 
-HEAD_GAP_PREFIX = "head_gap"
 HAND_CLOTH_PREFIXES = ("handL_no_cloth_crossing", "handR_no_cloth_crossing")
 SEAT_CLOTH_MM_LIMIT = 5.0
 
@@ -39,7 +40,7 @@ def classify_pose(pose):
     for name in failed:
         if not isinstance(name, str):
             continue
-        if name.startswith(HEAD_GAP_PREFIX) or name.startswith(HAND_CLOTH_PREFIXES):
+        if name.startswith(HAND_CLOTH_PREFIXES):
             warnings.append(name)
         else:
             hard.append(name)
@@ -52,11 +53,6 @@ def classify_pose(pose):
 
 def warning_sentence(name, pose):
     meas = pose.get("measurements") or {}
-    if name.startswith(HEAD_GAP_PREFIX):
-        head = meas.get("head") or {}
-        gap = head.get("gap_mm")
-        detail = f" (head gap {gap:.1f} mm)" if isinstance(gap, (int, float)) else ""
-        return f"warning: {name}{detail} — known open fault, recorded, not a failure"
     if name == "seat_cloth_crossing_mm":
         return (
             f"warning: seat_cloth_crossing_mm ({meas.get('seat_cloth_crossing_mm'):.1f} mm of gown cloth "

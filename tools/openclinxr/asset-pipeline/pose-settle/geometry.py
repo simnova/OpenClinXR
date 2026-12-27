@@ -16,12 +16,26 @@ class Refusal(Exception):
 
 
 SOLIMP = [0.9, 0.95, 0.005, 0.5, 2.0]
-BED_PILLOW_SHIFT_M = 0.05  # bed only: root shift past the pillow edge
 FOAM_PAD_SINK_MM = 15.0  # stretcher, exam table and chair tops are foam: a body presses in, the mesh does not dent
 FOREARM_TWIST_LIMIT_DEG = 95.0  # adult pronation/supination is about 90 either way from thumb-up
 SHOULDER_HELPS_ABOVE_DEG = 90.0  # beyond this the shoulder turns too
 CONTACT_FIX_MISS_MM = 10.0  # a palm still further than this from its surface after the last reach step is a failure
 BED_SPINE_STIFFNESS_FACTOR = 0.4  # bed only: spine/chest stiffness x JOINTS
+# PHY6 lying pose limits. Sources: the brief's neutral-neck definition (face 0-20 deg from
+# straight up, toward the feet); the tool's existing foam behaviour (15 mm foam pads, 30 mm
+# bed mattress under the trunk, PHY3/PHY4 measured sinks); pillow fillers (polyester/down/
+# foam) compress well beyond the mattress under a head, bounded here at 30 mm and at 40% of
+# the measured pillow thickness so a thin pillow never bottoms out.
+PILLOW_SINK_MAX_MM = 30.0
+PILLOW_SINK_MAX_FRACTION = 0.40
+PILLOW_TAPER_M = 0.06  # sink fades in over this distance inside the pillow footprint edge
+FACE_TILT_MIN_DEG = 0.0  # supine face direction, + toward the feet; negative is tipped back
+FACE_TILT_MAX_DEG = 20.0
+FACE_TILT_TARGET_DEG = 10.0
+UPPER_BACK_MEAN_MAX_MM = 10.0  # same contact tolerance as every other resting region
+UPPER_BACK_P90_MAX_MM = 20.0  # thoracic curve may lift at the patch edges, not bridge
+SHOULDER_PILLOW_CLEARANCE_M = 0.12  # shoulder joint sits this far footward of the pillow edge (the blade patch extends ~100 mm headward of the joint)
+NECK_FLEX_GOAL_DEG = 10.0  # calculated neutral supine goal pose: slight flexion, chin toward the chest
 
 
 def unit(v):

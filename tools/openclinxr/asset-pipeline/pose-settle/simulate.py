@@ -28,6 +28,17 @@ def build_model(plan, support):
     data_hf[(XX < rx0 - 0.05) | (XX > rx1 + 0.05) | (ZZ < rz0 - 0.05) | (ZZ > rz1 + 0.05)] = (
         0.0  # boards/rails stay obstacles, not hfield
     )
+    hl_m = plan.get("hl")
+    lat_m = plan.get("lat")
+    if hl_m is not None and lat_m is not None:
+        pinfo = support.pillow_info(np.asarray(hl_m, float), np.asarray(lat_m, float))
+        if pinfo is not None:
+            # Soft pillow (PHY6): the hfield pillow top is pressed in by the bounded sink, so
+            # the head settles into it instead of being propped on the undeformed mesh. The
+            # visible mesh is not deformed (see settle.py); the sink is recorded and checked.
+            grid_pts = np.stack([XX.ravel(), np.zeros(XX.size), ZZ.ravel()], 1)
+            sink_grid = support.sink_at(grid_pts, np.asarray(hl_m, float), np.asarray(lat_m, float), pinfo)
+            data_hf = np.clip(data_hf - (sink_grid / scale).reshape(XX.shape), 0.0, None)
     data_hf = data_hf[:, ::-1].flatten()  # MJ cols: MJ-X ascending = support-X descending; rows: support-Z ascending
     spec.add_hfield(
         name="support_hf",
