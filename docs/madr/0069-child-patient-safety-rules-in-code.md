@@ -122,7 +122,7 @@ buildable, no playable bundle) until the skin card; the under-18 refusal
 in `plan_from_case.py` is unchanged. No undressed child is ever rendered:
 `child_render_guard.py` refuses any child render whose scene does not
 hold visible top, bottoms and shoes covering chest, belly, hips and
-thighs. Details and measurements: `results/CH2.md`.
+thighs.
 
 ## Limits known on 2026-12-27
 
