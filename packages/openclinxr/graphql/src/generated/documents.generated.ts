@@ -46,7 +46,7 @@ export const adminGraphqlDocuments = [
   {
     "routeId": "scenario-review-decisions",
     "operationName": "ScenarioReviewDecisions",
-    "source": "query ScenarioReviewDecisions($scenarioId: ID!, $version: Int!) {\n  scenarioReviewDecisions(scenarioId: $scenarioId, version: $version) {\n    scenarioId\n    version\n    reviewerRole\n    reviewerId\n    decision\n    comments\n    evidenceRefs\n    reviewedAt\n  }\n}\n"
+    "source": "query ScenarioReviewDecisions($scenarioId: ID!, $version: Int!) {\n  scenarioReviewDecisions(scenarioId: $scenarioId, version: $version) {\n    scenarioId\n    version\n    reviewerRole\n    reviewerId\n    reviewerSpecialty\n    decision\n    comments\n    evidenceRefs\n    reviewedAt\n  }\n}\n"
   },
   {
     "routeId": "faculty-score-draft",

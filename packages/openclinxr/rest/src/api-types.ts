@@ -12,7 +12,7 @@ import type {
 } from "@openclinxr/review-workflow";
 import type { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { ScenarioRuntime, ScenarioRuntimeActorTurn } from "@openclinxr/scenario-runtime";
-import type { Scenario } from "@openclinxr/shared-schemas";
+import type { ReviewerSpecialty, Scenario } from "@openclinxr/shared-schemas";
 import type { TelemetryRecorder } from "@openclinxr/telemetry";
 import type { RealtimeVoiceGatewayPostureInput, } from "@openclinxr/voice-gateway";
 import type { OpenClinXrApiProtocolPosture, OpenClinXrApiProtocolSupport } from "./protocol-support.js";
@@ -178,6 +178,8 @@ export type ApiScenarioReviewDecisionRecord = {
   version: number;
   reviewerRole: ApiScenarioReviewerRole;
   reviewerId: string;
+  /** RV1: specialty the reviewer states when signing; absent on older stored decisions. */
+  reviewerSpecialty?: ReviewerSpecialty;
   decision: "approved" | "changes_requested";
   comments: string;
   evidenceRefs: string[];

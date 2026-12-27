@@ -379,10 +379,12 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(screen.getByLabelText("Clinical rationale")).not.toBeDisabled();
 
     fireEvent.change(screen.getByLabelText("Clinical rationale"), { target: { value: "Read in full and safe for formative practice." } });
+    fireEvent.change(screen.getByLabelText("Clinical reviewer specialty"), { target: { value: "clinician" } });
     fireEvent.click(screen.getByRole("button", { name: "Submit clinical decision" }));
     await waitFor(() => {
       expect(submitScenarioReview).toHaveBeenCalledWith(expect.objectContaining({
         reviewerRole: "clinical",
+        reviewerSpecialty: "clinician",
         evidenceRefs: expect.arrayContaining(["authoredContentIdentity:a1b2c3d4"]),
       }));
     });

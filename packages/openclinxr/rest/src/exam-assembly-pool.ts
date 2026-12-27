@@ -1,6 +1,7 @@
 import type { ApiPersistenceSink } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
+import { pediatricianClinicalApprovalCounts } from "./scenario-review-promotion.js";
 
 /**
  * Assembly pool = fixture bank UNION persisted authored scenarios.
@@ -11,10 +12,15 @@ import type { Scenario } from "@openclinxr/shared-schemas";
  * and started individually, but must not become exam stations until approved.
  */
 export async function buildExamAssemblyScenarioPool(
-  persistence: Pick<ApiPersistenceSink, "listAuthoredScenarios">,
+  persistence: Pick<ApiPersistenceSink, "listAuthoredScenarios" | "listScenarioReviewDecisions">,
 ): Promise<Scenario[]> {
   const authored = (await Promise.resolve(persistence.listAuthoredScenarios?.() ?? [])) as Scenario[];
-  const approvedAuthored = authored.filter((scenario) => scenario.status === "approved");
+  const reviewDecisions = await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? []);
+  // RV1: a child case approved before the specialty statement existed is
+  // not playable as approved until its clinical step states pediatrician.
+  const approvedAuthored = authored.filter(
+    (scenario) => scenario.status === "approved" && pediatricianClinicalApprovalCounts(scenario, reviewDecisions),
+  );
 
   const fixtureIds = new Set(scenarioBank.map((scenario) => scenario.scenarioId));
   const authoredById = new Map(approvedAuthored.map((scenario) => [scenario.scenarioId, scenario]));

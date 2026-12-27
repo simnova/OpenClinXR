@@ -150,9 +150,15 @@ except body and clothes, which do not need the skin step.
 
 ## Limits known on 2026-12-27
 
-- The app records which review step was signed, not the reviewer's
-  specialty. CH1.R9 therefore checks that the case names a pediatrician
-  among its required reviewers; it cannot prove that a pediatrician signed.
+- RV1 (2026-12-27): a review decision records the specialty the reviewer
+  states when signing, from the fixed `REVIEWER_SPECIALTIES` list in
+  shared-schemas, and the clinical step of a case with any actor under 18
+  (or a stated age that cannot be read) counts only when that statement is
+  "pediatrician". The specialty is a statement by the person signing, not
+  proof of their specialty. CH1.R9 still also checks that the case names a
+  pediatrician among its required reviewers. Decisions stored before RV1
+  show "specialty not stated", and a child case approved on one is not
+  approved until the clinical step is signed again.
 - A shipped (not saved) case is checked before a recipe build on age,
   caregiver, clothes, own sources and weight only, because the recipe view
   holds no objectives or reviewers. Approval checks every rule.

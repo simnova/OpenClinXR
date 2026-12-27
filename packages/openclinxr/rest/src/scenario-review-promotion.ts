@@ -5,7 +5,12 @@ import {
 } from "@openclinxr/graphql";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
-import { childSafetyProblems, type Scenario } from "@openclinxr/shared-schemas";
+import {
+  caseNeedsPediatricianClinicalSignoff,
+  childSafetyProblems,
+  pediatricianClinicalSignoffProblem,
+  type Scenario,
+} from "@openclinxr/shared-schemas";
 import {
   BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX,
   snapshotCompleteBundleForScenario,
@@ -158,8 +163,17 @@ export function applyIdentityBoundReviewGates(
     latestByRole.set(record.reviewerRole, record);
   }
 
+  // RV1: a clinical approval for a child case (or a case with a stated age
+  // that cannot be read) counts only when it states pediatrician. An older
+  // approval without the statement therefore no longer counts: the gate
+  // reads draft (pending) until the clinical step is signed again.
+  const latestClinical = latestByRole.get("clinical");
+  const clinicalDoesNotCount = latestClinical?.decision === "approved"
+    && pediatricianClinicalSignoffProblem(scenario, latestClinical.reviewerSpecialty) !== undefined;
   const review = {
-    clinical: gateLabelForCurrentIdentityDecision(latestByRole.get("clinical"), scenario.review.clinical),
+    clinical: clinicalDoesNotCount
+      ? "draft"
+      : gateLabelForCurrentIdentityDecision(latestClinical, scenario.review.clinical),
     psychometric: gateLabelForCurrentIdentityDecision(latestByRole.get("psychometric"), scenario.review.psychometric),
     legal: gateLabelForCurrentIdentityDecision(latestByRole.get("legal"), scenario.review.legal),
     simulationQa: gateLabelForCurrentIdentityDecision(latestByRole.get("simulationQa"), scenario.review.simulationQa),
@@ -214,6 +228,7 @@ export type ValidationStageBasis = {
   justifyingDecisions: ReadonlyArray<{
     reviewerRole: ApiScenarioReviewDecisionRecord["reviewerRole"];
     reviewerId: string;
+    reviewerSpecialty?: ApiScenarioReviewDecisionRecord["reviewerSpecialty"];
     decision: "approved";
     reviewedAt: string;
     evidenceRefs: readonly string[];
@@ -268,6 +283,7 @@ async function buildStage1ValidationStageBasis(
   scenarioId: string,
   version: number,
   currentIdentity: string,
+  scenarioForSpecialty: unknown,
 ): Promise<ValidationStageBasis | undefined> {
   const records = (await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? []))
     .filter(
@@ -292,6 +308,15 @@ async function buildStage1ValidationStageBasis(
   if (justifyingDecisions.length !== STAGE1_GATE_ROLES.length) {
     return undefined;
   }
+  // RV1: stage_1 must not be stamped on a clinical approval that does not
+  // count (child case without a stated pediatrician specialty).
+  const clinicalDecision = latestByRole.get("clinical");
+  if (
+    clinicalDecision !== undefined
+    && pediatricianClinicalSignoffProblem(scenarioForSpecialty, clinicalDecision.reviewerSpecialty) !== undefined
+  ) {
+    return undefined;
+  }
 
   return {
     kind: "derived_from_review_gate_approvals",
@@ -309,6 +334,7 @@ async function buildStage1ValidationStageBasis(
     justifyingDecisions: justifyingDecisions.map((record) => ({
       reviewerRole: record.reviewerRole,
       reviewerId: record.reviewerId,
+      ...(record.reviewerSpecialty === undefined ? {} : { reviewerSpecialty: record.reviewerSpecialty }),
       decision: "approved" as const,
       reviewedAt: record.reviewedAt,
       evidenceRefs: [...record.evidenceRefs],
@@ -335,6 +361,7 @@ async function nextGovernanceForPromotion(
     base.scenarioId,
     base.version,
     currentIdentity,
+    base,
   );
   if (!validationStageBasis) {
     return base.governance;
@@ -379,6 +406,49 @@ export async function childSafetyApprovalProblems(
     findBankFixtureScenario(listedScenario.scenarioId, listedScenario.version) ??
     listedScenario;
   return childSafetyProblems(complete);
+}
+
+/**
+ * RV1: the plain pediatrician-specialty problem for a clinical approval of
+ * the complete case behind a listing (the same resolution as
+ * `childSafetyApprovalProblems`), or undefined when the clinical step may
+ * count. The submit path throws on this; it is the one server-side
+ * statement of the rule, backed by `pediatricianClinicalSignoffProblem`
+ * in shared-schemas.
+ */
+export async function pediatricianSignoffProblemForScenario(
+  persistence: ApiPersistenceSink,
+  listedScenario: { scenarioId: string; version: number } & Record<string, unknown>,
+  reviewerSpecialty: unknown,
+): Promise<string | undefined> {
+  const complete =
+    (await findAuthoredScenarioDocument(persistence, listedScenario.scenarioId, listedScenario.version)) ??
+    findBankFixtureScenario(listedScenario.scenarioId, listedScenario.version) ??
+    listedScenario;
+  return pediatricianClinicalSignoffProblem(complete, reviewerSpecialty);
+}
+
+/**
+ * RV1: whether this (complete) scenario's clinical approval counts for
+ * play. Adult cases always count on their stored status. A child case
+ * (or a stated age that cannot be read) counts only with a latest
+ * current-identity clinical approval stating pediatrician; an older
+ * approval without the statement is not playable as approved until the
+ * clinical step is signed again.
+ */
+export function pediatricianClinicalApprovalCounts(
+  scenario: Scenario,
+  records: readonly ApiScenarioReviewDecisionRecord[],
+): boolean {
+  if (!caseNeedsPediatricianClinicalSignoff(scenario)) return true;
+  const identity = authoredContentIdentity(scenario);
+  const latest = records
+    .filter((record) => record.scenarioId === scenario.scenarioId && record.version === scenario.version)
+    .filter((record) => record.reviewerRole === "clinical" && record.decision === "approved")
+    .filter((record) => authoredContentIdentityFromDecision(record) === identity)
+    .sort((left, right) => Date.parse(left.reviewedAt) - Date.parse(right.reviewedAt))
+    .at(-1);
+  return latest?.reviewerSpecialty === "pediatrician";
 }
 
 /**

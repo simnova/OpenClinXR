@@ -4,6 +4,7 @@ query ScenarioReviewDecisions($scenarioId: ID!, $version: Int!) {
     version
     reviewerRole
     reviewerId
+    reviewerSpecialty
     decision
     comments
     evidenceRefs

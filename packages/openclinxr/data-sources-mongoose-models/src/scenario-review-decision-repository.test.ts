@@ -67,6 +67,24 @@ describe("Scenario review decision Mongoose repository", () => {
     ]);
   });
 
+  it("keeps the stated reviewer specialty, and old records without one still load (RV1)", async () => {
+    await repository.save(decision({
+      scenarioId: "rv1_child_case",
+      reviewerSpecialty: "pediatrician",
+      reviewedAt: "2026-12-27T09:00:00.000Z",
+    }));
+    await repository.save(decision({
+      scenarioId: "rv1_child_case",
+      reviewerId: "old_reviewer_001",
+      reviewedAt: "2026-12-27T09:05:00.000Z",
+    }));
+
+    const listed = await repository.listByScenario("rv1_child_case", 1);
+    expect(listed).toHaveLength(2);
+    expect(listed[0]?.reviewerSpecialty).toBe("pediatrician");
+    expect(listed[1]?.reviewerSpecialty).toBeUndefined();
+  });
+
   it("returns the latest review decision per role for a scenario version", async () => {
     await repository.save(decision({
       reviewerRole: "legal",

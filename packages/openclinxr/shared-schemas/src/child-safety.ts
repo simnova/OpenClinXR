@@ -537,6 +537,81 @@ export function isChildActor(actor: unknown, scenario?: unknown): boolean {
   );
 }
 
+/**
+ * RV1: the short fixed list of specialties a reviewer states when signing
+ * a review decision. The words reuse the role words cases already carry in
+ * `governance.requiredReviewerRoles` (clinician, psychometrician, legal,
+ * simulation_qa on adult cases); `pediatrician` is the one addition the
+ * clinical step needs. Declared once here: the admin picker, the GraphQL
+ * input, the REST record and the Mongo schema enum all read these values.
+ * Stating a specialty is a statement by the person signing, not proof.
+ */
+export const REVIEWER_SPECIALTIES = [
+  "pediatrician",
+  "clinician",
+  "psychometrician",
+  "legal",
+  "simulation_qa",
+] as const;
+
+export type ReviewerSpecialty = (typeof REVIEWER_SPECIALTIES)[number];
+
+/** True when this value is one of the fixed reviewer specialties. */
+export function isReviewerSpecialty(value: unknown): value is ReviewerSpecialty {
+  return typeof value === "string" && (REVIEWER_SPECIALTIES as readonly string[]).includes(value);
+}
+
+function statedAgeRaw(actor: Rec): { present: boolean; value: unknown } {
+  const phenotype = phenotypeOf(actor);
+  for (const home of [phenotype, actor]) {
+    for (const field of ["age", "ageYears"]) {
+      if (field in home && home[field] !== undefined) {
+        return { present: true, value: home[field] };
+      }
+    }
+  }
+  return { present: false, value: undefined };
+}
+
+function actorHasUnusableStatedAge(actor: Rec): boolean {
+  const stated = statedAgeRaw(actor);
+  if (!stated.present) return false;
+  const classification = caseAgeClassification(stated.value);
+  return classification === "missing" || classification === "invalid";
+}
+
+/**
+ * RV1: true when this case's clinical step needs a pediatrician's stated
+ * sign-off: any actor is a child (under 18 in any role, or called a child
+ * with no stated age), or any actor carries a stated age that cannot be
+ * read as a number (text, null, NaN). An actor with no age stated at all
+ * on an otherwise adult case does not trigger it: unusable means an age
+ * was written down and cannot be used, never silently read as adult.
+ */
+export function caseNeedsPediatricianClinicalSignoff(scenarioInput: unknown): boolean {
+  const scenario = rec(scenarioInput);
+  if (scenario === undefined) return false;
+  const actors = actorsOf(scenario);
+  return actors.some((actor) => isChildActor(actor, scenario) || actorHasUnusableStatedAge(actor));
+}
+
+/**
+ * RV1: the plain refusal when a clinical approval for a child case does
+ * not state `pediatrician`. Undefined when the clinical step may count:
+ * the case needs no pediatrician, or the decision states pediatrician.
+ */
+export function pediatricianClinicalSignoffProblem(
+  scenarioInput: unknown,
+  reviewerSpecialty: unknown,
+): string | undefined {
+  if (!caseNeedsPediatricianClinicalSignoff(scenarioInput)) return undefined;
+  if (reviewerSpecialty === "pediatrician") return undefined;
+  if (isReviewerSpecialty(reviewerSpecialty)) {
+    return `This case has a patient or other actor under 18, or an age that cannot be read, so the clinical approval counts only when the reviewer states their specialty as pediatrician. The recorded specialty is ${reviewerSpecialty}, not pediatrician.`;
+  }
+  return "This case has a patient or other actor under 18, or an age that cannot be read, so the clinical approval counts only when the reviewer states their specialty as pediatrician. No specialty is stated in this decision.";
+}
+
 function actorName(actor: Rec): string {
   return str(actor["displayName"]) ?? str(actor["actorId"]) ?? "this actor";
 }

@@ -725,6 +725,13 @@ export type ScenarioReviewDecisionInput = {
   evidenceRefs: Array<Scalars['String']['input']>;
   reviewerId: Scalars['ID']['input'];
   reviewerRole: Scalars['String']['input'];
+  /**
+   * RV1: the specialty the signing reviewer states, one value from the fixed
+   * list in `@openclinxr/shared-schemas`. Optional for older clients; the
+   * server refuses a clinical approval for a child case (any actor under 18,
+   * or a stated age that cannot be read) unless this states "pediatrician".
+   */
+  reviewerSpecialty?: InputMaybe<Scalars['String']['input']>;
   scenarioId: Scalars['ID']['input'];
   version: Scalars['Int']['input'];
 };
@@ -737,6 +744,13 @@ export type ScenarioReviewDecisionRecord = {
   reviewedAt: Scalars['String']['output'];
   reviewerId: Scalars['ID']['output'];
   reviewerRole: Scalars['String']['output'];
+  /**
+   * RV1: the specialty the reviewer stated when signing, from the fixed list
+   * in `@openclinxr/shared-schemas` (`REVIEWER_SPECIALTIES`). A statement by
+   * the person signing, not proof of specialty. Null on decisions stored
+   * before RV1 ("specialty not stated").
+   */
+  reviewerSpecialty?: Maybe<Scalars['String']['output']>;
   scenarioId: Scalars['ID']['output'];
   version: Scalars['Int']['output'];
 };
@@ -1595,6 +1609,7 @@ export type ScenarioReviewDecisionRecordResolvers<ContextType = any, ParentType 
   reviewedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   reviewerId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   reviewerRole?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  reviewerSpecialty?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   scenarioId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   version?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };

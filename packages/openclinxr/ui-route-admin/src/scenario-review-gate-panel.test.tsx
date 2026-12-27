@@ -108,6 +108,16 @@ describe("ScenarioReviewGatePanel", () => {
     fireEvent.change(screen.getByLabelText("Psychometric rationale"), {
       target: { value: "Psychometric rationale from reviewer for local formative only." },
     });
+    // RV1: nothing is preselected; the button says why it is disabled until
+    // the person signing picks a specialty.
+    expect(screen.getByLabelText("Psychometric reviewer specialty")).toHaveValue("");
+    const psychometricForm = screen.getByLabelText("Psychometric review dimension");
+    expect(within(psychometricForm).getByText("Choose your specialty to record this decision.")).toBeInTheDocument();
+    expect(within(psychometricForm).getByText("Your specialty is recorded as you state it here; this does not prove it.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit psychometric decision" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Psychometric reviewer specialty"), {
+      target: { value: "psychometrician" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Submit psychometric decision" }));
 
     await waitFor(() => {
@@ -116,6 +126,7 @@ describe("ScenarioReviewGatePanel", () => {
           scenarioId: "peds_asthma_parent_anxiety_v1",
           version: 1,
           reviewerRole: "psychometric",
+          reviewerSpecialty: "psychometrician",
           comments: "Psychometric rationale from reviewer for local formative only.",
           decision: "APPROVED",
           evidenceRefs: expect.arrayContaining(["authoredContentIdentity:serveridentity1"]),
@@ -446,5 +457,118 @@ describe("ScenarioReviewGatePanel", () => {
     expect(screen.queryByText(/These approvals have no recorded decision for this version/)).not.toBeInTheDocument();
     expect(await screen.findByText(/Simulation QA: APPROVED — Approved the earlier wording\./)).toBeInTheDocument();
     expect(screen.queryByText(/simulationQa:/)).not.toBeInTheDocument();
+  });
+
+  it("RV1: history shows the stated specialty, and specialty not stated for an older decision", async () => {
+    const history = vi.fn(async () => [
+      {
+        scenarioId: baseScenario.scenarioId,
+        version: 1,
+        reviewerRole: "clinical",
+        reviewerId: "admin_clinical_reviewer",
+        reviewerSpecialty: "pediatrician",
+        decision: "APPROVED",
+        comments: "Clinical decision recorded.",
+        evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+        reviewedAt: "2026-12-27T09:00:00.000Z",
+      },
+      {
+        scenarioId: baseScenario.scenarioId,
+        version: 1,
+        reviewerRole: "legal",
+        reviewerId: "admin_legal_reviewer",
+        decision: "APPROVED",
+        comments: "Legal decision recorded before RV1.",
+        evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+        reviewedAt: "2026-12-27T09:05:00.000Z",
+      },
+    ]);
+    render(
+      <ScenarioReviewGatePanel
+        scenario={baseScenario}
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText(/specialty: pediatrician/)).toBeInTheDocument();
+    expect(await screen.findByText(/specialty: specialty not stated/)).toBeInTheDocument();
+  });
+
+  it("RV1: a child case approved without a pediatrician statement is not complete, and says why", async () => {
+    const complete = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [
+      "clinical",
+      "psychometric",
+      "legal",
+      "simulationQa",
+    ].map((reviewerRole) => ({
+      scenarioId: complete.scenarioId,
+      version: 1,
+      reviewerRole,
+      reviewerId: `admin_${reviewerRole}_reviewer`,
+      decision: "approved",
+      comments: `${reviewerRole} decision recorded.`,
+      evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    })));
+    render(
+      <ScenarioReviewGatePanel
+        scenario={complete}
+        clinicalPediatricianRequired
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText(/Clinical approval needs a pediatrician statement/)).toBeInTheDocument();
+    expect(screen.getByText(/does not state a pediatrician specialty, so it does not count/)).toBeInTheDocument();
+    expect(screen.getByText("Clinical: pending")).toBeInTheDocument();
+    expect(screen.getByText("Faculty review not complete: Clinical.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
+  });
+
+  it("RV1 counterweight: the same child case with a pediatrician clinical statement is complete", async () => {
+    const complete = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [
+      {
+        scenarioId: complete.scenarioId,
+        version: 1,
+        reviewerRole: "clinical",
+        reviewerId: "admin_clinical_reviewer",
+        reviewerSpecialty: "pediatrician",
+        decision: "APPROVED",
+        comments: "Clinical decision recorded.",
+        evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+        reviewedAt: "2026-05-04T09:00:00.000Z",
+      },
+      ...["psychometric", "legal", "simulationQa"].map((reviewerRole) => ({
+        scenarioId: complete.scenarioId,
+        version: 1,
+        reviewerRole,
+        reviewerId: `admin_${reviewerRole}_reviewer`,
+        decision: "APPROVED",
+        comments: `${reviewerRole} decision recorded.`,
+        evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+        reviewedAt: "2026-05-04T09:00:00.000Z",
+      })),
+    ]);
+    render(
+      <ScenarioReviewGatePanel
+        scenario={complete}
+        clinicalPediatricianRequired
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText("Faculty review complete.")).toBeInTheDocument();
+    expect(screen.queryByText(/Clinical approval needs a pediatrician statement/)).not.toBeInTheDocument();
   });
 });

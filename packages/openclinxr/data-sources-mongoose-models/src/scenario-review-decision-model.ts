@@ -2,12 +2,27 @@ import { type Model, type Mongoose, Schema } from "mongoose";
 
 export type ScenarioReviewDecisionValue = "approved" | "changes_requested";
 export type ScenarioReviewDecisionReviewerRole = "clinical" | "psychometric" | "legal" | "simulationQa";
+/**
+ * RV1: the specialty the reviewer states when signing. The canonical list
+ * is `REVIEWER_SPECIALTIES` in `@openclinxr/shared-schemas`; this model
+ * package carries no shared-schemas dependency (its role/decision enums
+ * above are likewise mirrored at this persistence boundary), so the same
+ * literals are declared here for the schema enum. Optional: decisions
+ * stored before RV1 have no specialty and still load.
+ */
+export type ScenarioReviewDecisionReviewerSpecialty =
+  | "pediatrician"
+  | "clinician"
+  | "psychometrician"
+  | "legal"
+  | "simulation_qa";
 
 export type ScenarioReviewDecisionRecord = {
   scenarioId: string;
   version: number;
   reviewerRole: ScenarioReviewDecisionReviewerRole;
   reviewerId: string;
+  reviewerSpecialty?: ScenarioReviewDecisionReviewerSpecialty;
   decision: ScenarioReviewDecisionValue;
   comments: string;
   evidenceRefs: string[];
@@ -16,6 +31,13 @@ export type ScenarioReviewDecisionRecord = {
 
 const scenarioReviewDecisionValues = ["approved", "changes_requested"] as const;
 const scenarioReviewReviewerRoleValues = ["clinical", "psychometric", "legal", "simulationQa"] as const;
+const scenarioReviewReviewerSpecialtyValues = [
+  "pediatrician",
+  "clinician",
+  "psychometrician",
+  "legal",
+  "simulation_qa",
+] as const;
 
 export const scenarioReviewDecisionSchema = new Schema<ScenarioReviewDecisionRecord>(
   {
@@ -23,6 +45,7 @@ export const scenarioReviewDecisionSchema = new Schema<ScenarioReviewDecisionRec
     version: { type: Number, required: true, min: 1 },
     reviewerRole: { type: String, required: true, enum: scenarioReviewReviewerRoleValues },
     reviewerId: { type: String, required: true, trim: true },
+    reviewerSpecialty: { type: String, required: false, enum: scenarioReviewReviewerSpecialtyValues },
     decision: { type: String, required: true, enum: scenarioReviewDecisionValues },
     comments: { type: String, required: true, trim: true },
     evidenceRefs: { type: [String], required: true, default: [] },

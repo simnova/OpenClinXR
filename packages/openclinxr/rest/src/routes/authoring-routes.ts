@@ -6,7 +6,7 @@ import type { Context, Hono } from "hono";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { readJsonBody } from "../json-body.js";
-import { coerceAuthoredScenarioWriteAgainstStore } from "../scenario-review-promotion.js";
+import { coerceAuthoredScenarioWriteAgainstStore, pediatricianClinicalApprovalCounts } from "../scenario-review-promotion.js";
 import { registerBuiltBundleRoutes } from "./built-bundle-routes.js";
 import { registerScenarioProposalRoutes } from "./scenario-proposal/index.js";
 
@@ -116,8 +116,12 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
         if (pool.length === 0) {
           return context.json({ error: "authored_scenario_not_found" }, 404);
         }
+        // RV1: a child case approved before the specialty statement existed
+        // is not served as approved until its clinical step states
+        // pediatrician again.
+        const reviewDecisions = await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? []);
         const approved = pool
-          .filter((candidate) => candidate.status === "approved")
+          .filter((candidate) => candidate.status === "approved" && pediatricianClinicalApprovalCounts(candidate, reviewDecisions))
           .sort((a, b) => b.version - a.version)[0];
         if (!approved) {
           return context.json({ error: "authored_scenario_not_approved", reason: "not_approved" }, 404);

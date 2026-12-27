@@ -193,6 +193,13 @@ type ScenarioReviewDecisionRecord {
   version: Int!
   reviewerRole: String!
   reviewerId: ID!
+  """
+  RV1: the specialty the reviewer stated when signing, from the fixed list
+  in `@openclinxr/shared-schemas` (`REVIEWER_SPECIALTIES`). A statement by
+  the person signing, not proof of specialty. Null on decisions stored
+  before RV1 ("specialty not stated").
+  """
+  reviewerSpecialty: String
   decision: String!
   comments: String!
   evidenceRefs: [String!]!
@@ -583,6 +590,13 @@ input ScenarioReviewDecisionInput {
   version: Int!
   reviewerRole: String!
   reviewerId: ID!
+  """
+  RV1: the specialty the signing reviewer states, one value from the fixed
+  list in `@openclinxr/shared-schemas`. Optional for older clients; the
+  server refuses a clinical approval for a child case (any actor under 18,
+  or a stated age that cannot be read) unless this states "pediatrician".
+  """
+  reviewerSpecialty: String
   decision: ReviewDecision!
   comments: String!
   evidenceRefs: [String!]!

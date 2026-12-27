@@ -8,7 +8,7 @@ import type {
   ApiScenarioReviewDecisionRecord,
 } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
-import type { Scenario } from "@openclinxr/shared-schemas";
+import { pediatricianClinicalSignoffProblem, type Scenario } from "@openclinxr/shared-schemas";
 
 /**
  * Admin scenario listing that unions fixture bank + authored persistence.
@@ -139,6 +139,16 @@ function applyScenarioReviewDecision(
   scenario: AdminGraphqlScenario,
   reviewDecision: ApiScenarioReviewDecisionRecord,
 ): AdminGraphqlScenario {
+  // RV1: a clinical approval that does not state pediatrician for a child
+  // case never counts here either (the submit path already refuses new
+  // ones; this keeps older stored approvals from listing as approved).
+  if (
+    reviewDecision.reviewerRole === "clinical"
+    && reviewDecision.decision === "approved"
+    && pediatricianClinicalSignoffProblem(scenario, reviewDecision.reviewerSpecialty) !== undefined
+  ) {
+    return scenario;
+  }
   const nextReview = {
     ...scenario.review,
     [reviewDecision.reviewerRole]: reviewDecision.decision,
@@ -149,6 +159,27 @@ function applyScenarioReviewDecision(
     review: nextReview,
     status: scenarioStatusForReview(nextReview),
   };
+}
+
+/**
+ * RV1: a listed clinical gate that only reads approved from the scenario
+ * copy itself (a shipped or previously stored approval with no counting
+ * decision record) must not list as approved for a child case.
+ */
+function withoutNonCountingClinicalApproval(
+  scenario: AdminGraphqlScenario,
+  records: readonly ApiScenarioReviewDecisionRecord[],
+): AdminGraphqlScenario {
+  if (scenario.review.clinical !== "approved") return scenario;
+  const latestClinical = records
+    .filter((record) => record.reviewerRole === "clinical")
+    .sort(compareScenarioReviewDecisions)
+    .at(-1);
+  if (pediatricianClinicalSignoffProblem(scenario, latestClinical?.reviewerSpecialty) === undefined) {
+    return scenario;
+  }
+  const review = { ...scenario.review, clinical: "draft" };
+  return { ...scenario, review, status: scenarioStatusForReview(review) };
 }
 
 function compareScenarioReviewDecisions(
@@ -181,11 +212,11 @@ export async function listAdminGraphqlScenarios(
   const fixtureEntries = scenarioBank.map((scenario) => {
     const scenarioKey = scenarioVersionKey(scenario.scenarioId, scenario.version);
     const baseScenario = scenarioOverrides.get(scenarioKey) ?? toAdminGraphqlScenario(scenario);
-    const withReviews = reviewDecisions
+    const recordsForScenario = reviewDecisions
       .filter((d) => d.scenarioId === baseScenario.scenarioId && d.version === baseScenario.version)
-      .sort(compareScenarioReviewDecisions)
-      .reduce(applyScenarioReviewDecision, baseScenario);
-    return withCatalogSourceMarker(withReviews, "fixture");
+      .sort(compareScenarioReviewDecisions);
+    const withReviews = recordsForScenario.reduce(applyScenarioReviewDecision, baseScenario);
+    return withCatalogSourceMarker(withoutNonCountingClinicalApproval(withReviews, recordsForScenario), "fixture");
   });
 
   // Build authored entries from persistence.
@@ -205,11 +236,11 @@ export async function listAdminGraphqlScenarios(
     const fromOverride = scenarioOverrides.get(key);
     const baseScenario = fromOverride
       ?? withoutClientAssertedAuthoredApprovals(toAdminGraphqlScenario(scenario));
-    const withReviews = reviewDecisions
+    const recordsForScenario = reviewDecisions
       .filter((d) => d.scenarioId === baseScenario.scenarioId && d.version === baseScenario.version)
-      .sort(compareScenarioReviewDecisions)
-      .reduce(applyScenarioReviewDecision, baseScenario);
-    return withCatalogSourceMarker(withReviews, "authored");
+      .sort(compareScenarioReviewDecisions);
+    const withReviews = recordsForScenario.reduce(applyScenarioReviewDecision, baseScenario);
+    return withCatalogSourceMarker(withoutNonCountingClinicalApproval(withReviews, recordsForScenario), "authored");
   });
 
   return [...fixtureEntries, ...authoredEntries];

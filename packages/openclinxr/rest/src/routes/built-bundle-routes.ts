@@ -36,6 +36,7 @@ import {
   type BundleFileRef,
   type Resolution,
 } from "../built-bundle-resolution.js";
+import { pediatricianClinicalApprovalCounts } from "../scenario-review-promotion.js";
 
 export { BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX } from "../built-bundle-resolution.js";
 
@@ -71,7 +72,13 @@ export function registerBuiltBundleRoutes(
     const versions = listed.filter((s) => s.scenarioId === scenarioId);
     const pool = versions.length > 0 ? versions : [(await Promise.resolve(persistence.getAuthoredScenario?.(scenarioId)))].filter((s): s is Scenario => s !== undefined);
     if (pool.length > 0) {
-      const approved = pool.filter((s) => s.status === "approved").sort((a, b) => b.version - a.version)[0];
+      // RV1: a child case approved before the specialty statement existed
+      // does not play as approved until its clinical step states
+      // pediatrician again.
+      const decisions = (await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? [])) as ApiScenarioReviewDecisionRecord[];
+      const approved = pool
+        .filter((s) => s.status === "approved" && pediatricianClinicalApprovalCounts(s, decisions))
+        .sort((a, b) => b.version - a.version)[0];
       return approved !== undefined ? { kind: "authored", scenario: approved } : { kind: "not_approved" };
     }
     return scenarioBank.some((s) => s.scenarioId === scenarioId) ? { kind: "shipped" } : { kind: "not_found" };

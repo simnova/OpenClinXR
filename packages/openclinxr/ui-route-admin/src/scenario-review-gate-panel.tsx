@@ -6,6 +6,7 @@
  */
 
 import { authoredContentIdentity, authoredContentIdentityFromEvidenceRefs as domainAuthoredContentIdentityFromEvidenceRefs } from "@openclinxr/domain";
+import { REVIEWER_SPECIALTIES, type ReviewerSpecialty } from "@openclinxr/shared-schemas";
 import { Alert, Button, Collapse, Input, Space, Tag, Typography } from "antd";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
 import { formatPlainLabel } from "./formatters.js";
@@ -75,9 +76,27 @@ export type ScenarioReviewGatePanelProps = {
    * can be tried with stand-in people and room.
    */
   xrBaseUrl?: string | undefined;
+  /**
+   * RV1: supplied by the case page from the faculty case's actor ages when
+   * any actor is under 18. The server enforces the pediatrician statement
+   * regardless; this only lets the page say why an older clinical approval
+   * no longer counts.
+   */
+  clinicalPediatricianRequired?: boolean | undefined;
 };
 
-type FormState = Record<ScenarioReviewDimension, { rationale: string; decision: "APPROVED" | "CHANGES_REQUESTED" }>;
+const SPECIALTY_LABELS: Record<ReviewerSpecialty, string> = {
+  pediatrician: "Pediatrician",
+  clinician: "Clinician",
+  psychometrician: "Psychometrician",
+  legal: "Legal",
+  simulation_qa: "Simulation QA",
+};
+
+type FormState = Record<
+  ScenarioReviewDimension,
+  { rationale: string; decision: "APPROVED" | "CHANGES_REQUESTED"; reviewerSpecialty: ReviewerSpecialty | "" }
+>;
 
 type SaveState =
   | { status: "idle" }
@@ -127,6 +146,7 @@ export function resolveScenarioReviewGateDisplay(input: {
   currentAuthoredContentIdentity: string | undefined;
   history: AdminScenarioReviewDecision[] | null;
   boundAuthoredContentIdentity?: string;
+  clinicalPediatricianRequired?: boolean;
 }): string {
   const rawDisplay = gateDisplayState(typeof input.reviewLabel === "string" ? input.reviewLabel : "draft");
   if (input.history === null) {
@@ -151,6 +171,17 @@ export function resolveScenarioReviewGateDisplay(input: {
   if (bound !== input.currentAuthoredContentIdentity) {
     return SCENARIO_REVIEW_STALE_DECISION_DISPLAY;
   }
+  // RV1: a current clinical approval for a child case counts only when it
+  // states pediatrician; an older approval without the statement reads as
+  // not made until the clinical step is signed again.
+  if (
+    input.dimension === "clinical"
+    && input.clinicalPediatricianRequired === true
+    && latest?.decision === "approved"
+    && latest?.reviewerSpecialty !== "pediatrician"
+  ) {
+    return SCENARIO_REVIEW_UNMADE_DECISION_DISPLAY;
+  }
   return rawDisplay;
 }
 
@@ -170,10 +201,10 @@ function gateColor(display: string): string {
 
 function emptyForm(): FormState {
   return {
-    clinical: { rationale: "", decision: "APPROVED" },
-    psychometric: { rationale: "", decision: "APPROVED" },
-    legal: { rationale: "", decision: "APPROVED" },
-    simulationQa: { rationale: "", decision: "APPROVED" },
+    clinical: { rationale: "", decision: "APPROVED", reviewerSpecialty: "" },
+    psychometric: { rationale: "", decision: "APPROVED", reviewerSpecialty: "" },
+    legal: { rationale: "", decision: "APPROVED", reviewerSpecialty: "" },
+    simulationQa: { rationale: "", decision: "APPROVED", reviewerSpecialty: "" },
   };
 }
 
@@ -186,6 +217,7 @@ export function ScenarioReviewGatePanel({
   assetsNotPrepared,
   builtBundleLine,
   xrBaseUrl,
+  clinicalPediatricianRequired,
 }: ScenarioReviewGatePanelProps): ReactElement {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
@@ -224,6 +256,7 @@ export function ScenarioReviewGatePanel({
       currentAuthoredContentIdentity,
       history,
       ...(bound === undefined ? {} : { boundAuthoredContentIdentity: bound }),
+      ...(clinicalPediatricianRequired === undefined ? {} : { clinicalPediatricianRequired }),
     });
   };
 
@@ -301,6 +334,11 @@ export function ScenarioReviewGatePanel({
       setSaveState({ status: "error", message: "Rationale (required) must not be empty." });
       return;
     }
+    const reviewerSpecialty = form[dimension].reviewerSpecialty;
+    if (reviewerSpecialty === "") {
+      setSaveState({ status: "error", message: "Choose your specialty to record this decision." });
+      return;
+    }
 
     setSaveState({ status: "saving", dimension });
     try {
@@ -314,6 +352,7 @@ export function ScenarioReviewGatePanel({
         version: scenario.version,
         reviewerRole: dimension,
         reviewerId: DEFAULT_REVIEWER_IDS[dimension],
+        reviewerSpecialty,
         decision: form[dimension].decision,
         comments: rationale,
         evidenceRefs,
@@ -328,7 +367,7 @@ export function ScenarioReviewGatePanel({
       onScenarioUpdated?.(nextScenario);
       setForm((current) => ({
         ...current,
-        [dimension]: { ...current[dimension], rationale: "" },
+        [dimension]: { ...current[dimension], rationale: "", reviewerSpecialty: "" },
       }));
       setSaveState({ status: "saved", dimension });
       loadHistory();
@@ -381,6 +420,26 @@ export function ScenarioReviewGatePanel({
           }
         : null;
 
+  // RV1: an approved child case whose recorded clinical approval states no
+  // pediatrician specialty is not approved until the clinical step is
+  // signed again; say why here, beside the decisions it blocks.
+  const latestClinicalHistory = history === null ? undefined : matchingHistoryFor("clinical").at(-1);
+  const clinicalBoundIdentity = latestClinicalHistory === undefined
+    ? undefined
+    : (authoredContentIdentityFromEvidenceRefs(latestClinicalHistory.evidenceRefs) ?? boundValues.clinical);
+  const pediatricianStatementNotice = clinicalPediatricianRequired === true
+    && staleNotice === null
+    && latestClinicalHistory?.decision === "approved"
+    && latestClinicalHistory.reviewerSpecialty !== "pediatrician"
+    && currentAuthoredContentIdentity !== undefined
+    && clinicalBoundIdentity === currentAuthoredContentIdentity
+    ? {
+        title: "Clinical approval needs a pediatrician statement",
+        description:
+          "The recorded clinical approval does not state a pediatrician specialty, so it does not count for this child case and the case is not approved for learners. Record the clinical decision again and choose pediatrician as your specialty.",
+      }
+    : null;
+
   // U8/U10: four current approvals mean faculty review is complete. The
   // case can then be tried in the room with stand-in people and room,
   // even before the team prepares the real ones — the trying sentence is
@@ -428,6 +487,14 @@ export function ScenarioReviewGatePanel({
           type="warning"
           title={staleNotice.title}
           description={staleNotice.description}
+          showIcon
+        />
+      ) : null}
+      {pediatricianStatementNotice !== null ? (
+        <Alert
+          type="warning"
+          title={pediatricianStatementNotice.title}
+          description={pediatricianStatementNotice.description}
           showIcon
         />
       ) : null}
@@ -537,10 +604,45 @@ export function ScenarioReviewGatePanel({
                   }))
                 }
               />
+              <Typography.Text type="secondary">{`Your specialty (required)`}</Typography.Text>
+              <select
+                aria-label={`${formatPlainLabel(dimension)} reviewer specialty`}
+                disabled={decisionFormsDisabled}
+                value={form[dimension].reviewerSpecialty}
+                onChange={(event) => {
+                  const reviewerSpecialty = event.currentTarget.value as ReviewerSpecialty | "";
+                  setForm((current) => ({
+                    ...current,
+                    [dimension]: {
+                      ...current[dimension],
+                      reviewerSpecialty,
+                    },
+                  }));
+                }}
+              >
+                <option value="">Choose your specialty</option>
+                {REVIEWER_SPECIALTIES.map((specialty) => (
+                  <option key={specialty} value={specialty}>
+                    {SPECIALTY_LABELS[specialty]}
+                  </option>
+                ))}
+              </select>
+              <Typography.Text type="secondary" style={{ display: "block" }}>
+                Your specialty is recorded as you state it here; this does not prove it.
+              </Typography.Text>
+              {form[dimension].reviewerSpecialty === "" ? (
+                <Typography.Text type="secondary" style={{ display: "block" }}>
+                  Choose your specialty to record this decision.
+                </Typography.Text>
+              ) : null}
               <Button
                 type="primary"
                 loading={saving}
-                disabled={decisionFormsDisabled || form[dimension].rationale.trim().length === 0}
+                disabled={
+                  decisionFormsDisabled
+                  || form[dimension].rationale.trim().length === 0
+                  || form[dimension].reviewerSpecialty === ""
+                }
                 onClick={() => void recordDecision(dimension)}
                 aria-label={`Submit ${formatPlainLabel(dimension).toLowerCase()} decision`}
               >
@@ -571,7 +673,7 @@ export function ScenarioReviewGatePanel({
                   {`${formatPlainLabel(record.reviewerRole)}: ${record.decision} — ${record.comments}`}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {`${record.reviewerId} · ${record.reviewedAt}`}
+                  {`${record.reviewerId} · ${record.reviewedAt} · specialty: ${record.reviewerSpecialty ?? "specialty not stated"}`}
                 </Typography.Text>
               </li>
             ))}

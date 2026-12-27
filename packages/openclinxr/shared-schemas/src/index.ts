@@ -13,6 +13,7 @@
 export {
   actorAgeYears,
   caseAgeClassification,
+  caseNeedsPediatricianClinicalSignoff,
   CHILD_GARMENT_MARKS,
   CHILD_SENSITIVE_EXAM_MESSAGE,
   childGarmentMarkForToken,
@@ -20,8 +21,12 @@ export {
   childSafetyProblems,
   detectSensitiveExamRequest,
   isChildActor,
+  isReviewerSpecialty,
+  pediatricianClinicalSignoffProblem,
+  REVIEWER_SPECIALTIES,
   sensitiveExamRequestAboutChild,
   type ChildGarmentMark,
+  type ReviewerSpecialty,
 } from "./child-safety.js";
 export {
   caseNeedsNewDraftVersion,

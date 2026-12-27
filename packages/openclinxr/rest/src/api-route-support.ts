@@ -50,7 +50,7 @@ import type {
   RouteRuntimeActorInteractionInput,
   ScenarioRuntime,
 } from "@openclinxr/scenario-runtime";
-import type { Scenario, } from "@openclinxr/shared-schemas";
+import { isReviewerSpecialty, type ReviewerSpecialty, type Scenario, } from "@openclinxr/shared-schemas";
 import {
   openClinXrSpanNames,
   type TelemetryRecorder,
@@ -85,7 +85,7 @@ import {
   facultyDispositionStores,
   readAssembledExamFacultyDisposition,
 } from "./routes/faculty-disposition-service/index.js";
-import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, childSafetyApprovalProblems, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
+import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, childSafetyApprovalProblems, pediatricianSignoffProblemForScenario, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
 
 /** Route-level helpers shared by the per-domain route modules (composition-root migration). */
 
@@ -971,6 +971,21 @@ export function createAdminGraphqlRoot(
           throw new Error(`Scenario approval refused: ${childProblems.join(" ")}`);
         }
       }
+      // RV1: the clinical step of a child case (any actor under 18, or a
+      // stated age that cannot be read) counts only when the decision
+      // states the reviewer's specialty as pediatrician. The stated
+      // specialty is a statement by the person signing, not proof.
+      // Adult cases and changes-requested decisions are unaffected.
+      if (input.decision === AdminGraphqlReviewDecision.Approved && reviewGate === "clinical") {
+        const specialtyProblem = await pediatricianSignoffProblemForScenario(
+          persistence,
+          scenario as unknown as { scenarioId: string; version: number } & Record<string, unknown>,
+          reviewDecision.reviewerSpecialty,
+        );
+        if (specialtyProblem !== undefined) {
+          throw new Error(`Scenario approval refused: ${specialtyProblem}`);
+        }
+      }
       // P1: the server resolves and snapshots the built bundle at approval.
       await bindBuiltBundleIdentityToReviewDecision(reviewDecision, persistence);
       const nextScenario = applyScenarioReviewDecision(scenario, reviewDecision);
@@ -1208,17 +1223,20 @@ export function toApiScenarioReviewDecisionRecord(
     scenarioId: string | number;
     version: number;
     reviewerId: string | number;
+    reviewerSpecialty?: string | null;
     decision: AdminGraphqlReviewDecision;
     comments: string;
     evidenceRefs: Array<string>;
   },
   reviewerRole: ApiScenarioReviewerRole,
 ): ApiScenarioReviewDecisionRecord {
+  const reviewerSpecialty = statedReviewerSpecialty(input.reviewerSpecialty);
   return {
     scenarioId: String(input.scenarioId),
     version: input.version,
     reviewerRole,
     reviewerId: String(input.reviewerId),
+    ...(reviewerSpecialty === undefined ? {} : { reviewerSpecialty }),
     decision: input.decision === AdminGraphqlReviewDecision.Approved ? "approved" : "changes_requested",
     comments: input.comments,
     evidenceRefs: [...input.evidenceRefs],
@@ -1226,8 +1244,14 @@ export function toApiScenarioReviewDecisionRecord(
   };
 }
 
+function statedReviewerSpecialty(value: string | null | undefined): ReviewerSpecialty | undefined {
+  if (value === undefined || value === null || value.trim().length === 0) return undefined;
+  return isReviewerSpecialty(value) ? value : undefined;
+}
+
 export function validateScenarioReviewDecisionInput(input: {
   reviewerId: string | number;
+  reviewerSpecialty?: string | null;
   comments: string;
   evidenceRefs: Array<string>;
 }): void {
@@ -1239,6 +1263,20 @@ export function validateScenarioReviewDecisionInput(input: {
   }
   if (input.evidenceRefs.length === 0 || input.evidenceRefs.some((evidenceRef) => evidenceRef.trim().length === 0)) {
     throw new Error("Scenario review decision requires evidenceRefs.");
+  }
+  // RV1: a stated specialty must be one value from the fixed list. An
+  // unstated specialty stays allowed here (older clients, adult cases);
+  // the pediatrician requirement for a child case's clinical step is
+  // enforced where the decision is accepted, in submitScenarioReview.
+  if (
+    input.reviewerSpecialty !== undefined
+    && input.reviewerSpecialty !== null
+    && input.reviewerSpecialty.trim().length > 0
+    && !isReviewerSpecialty(input.reviewerSpecialty)
+  ) {
+    throw new Error(
+      "Scenario review decision reviewerSpecialty must be one of: pediatrician, clinician, psychometrician, legal, simulation_qa.",
+    );
   }
 }
 
