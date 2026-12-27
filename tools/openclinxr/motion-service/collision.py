@@ -479,7 +479,12 @@ def _step_rotvecs(arr: np.ndarray) -> np.ndarray:
 
 
 def _track_step_stats(flat: dict, bones) -> tuple[float, float]:
-    """(max step deg, max step-change deg) over all bones, vector form."""
+    """(max step deg, max step-change deg) over all bones, vector form.
+
+    Step-change includes the virtual zero steps before frame 0 and
+    after the last frame (both are exact rest): the first step out of
+    rest and the step into the final rest frame therefore also meet
+    the step-change bar, not just the 10 deg step bar (PHY8)."""
     worst_step = 0.0
     worst_change = 0.0
     for b in bones:
@@ -490,6 +495,7 @@ def _track_step_stats(flat: dict, bones) -> tuple[float, float]:
         degs = np.degrees(np.linalg.norm(steps, axis=1))
         if len(degs):
             worst_step = max(worst_step, float(np.max(degs)))
+            worst_change = max(worst_change, float(degs[0]), float(degs[-1]))
         if len(steps) > 1:
             chg = np.degrees(np.linalg.norm(steps[1:] - steps[:-1], axis=1))
             worst_change = max(worst_change, float(np.max(chg)))
@@ -1021,7 +1027,7 @@ def correct_tracks(
                     # calls cost ~30 ms each and dominated lean/breath time.
                     trial = {b: v.copy() for b, v in deltas.items()}
                     _lift_side(skel, pose, rest_world, trial, side, surfaces, allowed, max_iter=3)
-                    trial_c, _ch = _clamp_to_prev(trial, prev)
+                    trial_c, _ch = _clamp_to_prev(trial, prev, prev_step)
                     d_try = _depths_of(trial_c)
                     if _accepts(d_try):
                         accepted = (trial_c, d_try)
@@ -1057,11 +1063,11 @@ def correct_tracks(
     # Smoothness enforcement (PHY8): if any step or step-change still
     # exceeds the bars -- including the steps into the exact-rest last
     # frame and out of frame 0, which the sequential pass cannot see --
-    # spread the correction over a window of frames with alternating
-    # forward/backward clamps, then re-check depth. If the smoothed
-    # trajectory penetrates, walk forward blending penetrating frames
-    # toward their (repaired) predecessor -- depth-safe and step-safe,
-    # at the cost of a few frames of lag.
+    # spread the correction over a window of frames with iterated
+    # quaternion blur (_clamp_trajectory), then re-check depth. If the
+    # smoothed trajectory penetrates, walk forward blending
+    # penetrating frames toward their (repaired) predecessor --
+    # depth-safe and step-safe, at the cost of a few frames of lag.
     for _attempt in range(3):
         if _steps_ok(flat, bones):
             break
