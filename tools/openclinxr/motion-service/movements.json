@@ -1,0 +1,319 @@
+{
+  "schema": "openclinxr.motion-service.movements.v1",
+  "notes": [
+    "Each movement has one prompt sentence per posture. Lying sentences never ask for",
+    "hands folded on the belly or lying on one side: a quick Kimodo test of those",
+    "resting sentences came out wrong in every try (PHY5 brief).",
+    "allowed_bones are MPFB rig bone names whose tracks may move. Every other bone",
+    "keeps its resting local rotation, so hands not listed in return_hands are",
+    "carried by their parent chain and return with it.",
+    "return_hands lists wrist bones that must be back at their resting place when the",
+    "clip ends; the fade envelope in retarget.py forces every track to zero delta at",
+    "frame 0 and the last frame.",
+    "Prompt sentences are word-chunked in this file so every line stays",
+    "under 120 characters; movements.py joins the chunks with single spaces."
+  ],
+  "movements": [
+    {
+      "id": "raise-right-arm",
+      "label": "Raise right arm",
+      "patterns": [
+        "raise.*right (arm|hand)",
+        "lift.*right (arm|hand)"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person raises their right arm slowly to shoulder",
+          "height, holds briefly, and lowers it back to their lap."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher raises their right",
+          "arm up from beside their body to vertical, holds briefly, and",
+          "lowers it back down beside their body."
+        ],
+        "standing": [
+          "A standing person raises their right arm smoothly to shoulder",
+          "height and lowers it back down."
+        ]
+      },
+      "allowed_bones": [
+        "shoulder01.R",
+        "upperarm01.R",
+        "lowerarm01.R",
+        "wrist.R"
+      ],
+      "return_hands": [
+        "wrist.R"
+      ]
+    },
+    {
+      "id": "raise-left-arm",
+      "label": "Raise left arm",
+      "patterns": [
+        "raise.*left (arm|hand)",
+        "lift.*left (arm|hand)"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person raises their left arm slowly to shoulder height,",
+          "holds briefly, and lowers it back to their lap."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher raises their left",
+          "arm up from beside their body to vertical, holds briefly, and",
+          "lowers it back down beside their body."
+        ],
+        "standing": [
+          "A standing person raises their left arm smoothly to shoulder",
+          "height and lowers it back down."
+        ]
+      },
+      "allowed_bones": [
+        "shoulder01.L",
+        "upperarm01.L",
+        "lowerarm01.L",
+        "wrist.L"
+      ],
+      "return_hands": [
+        "wrist.L"
+      ]
+    },
+    {
+      "id": "raise-both-arms",
+      "label": "Raise both arms",
+      "patterns": [
+        "raise.*both (arms|hands)",
+        "lift.*both (arms|hands)"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person raises both arms slowly to shoulder height and",
+          "lowers them back to their lap."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher raises both arms up",
+          "from beside their body to vertical and lowers them back down",
+          "beside their body."
+        ],
+        "standing": [
+          "A standing person raises both arms to shoulder height and lowers",
+          "them gently."
+        ]
+      },
+      "allowed_bones": [
+        "shoulder01.L",
+        "upperarm01.L",
+        "lowerarm01.L",
+        "wrist.L",
+        "shoulder01.R",
+        "upperarm01.R",
+        "lowerarm01.R",
+        "wrist.R"
+      ],
+      "return_hands": [
+        "wrist.L",
+        "wrist.R"
+      ]
+    },
+    {
+      "id": "shrug",
+      "label": "Shrug",
+      "patterns": [
+        "shrug"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person shrugs both shoulders upward gently and relaxes",
+          "them."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher shrugs both",
+          "shoulders upward toward their ears and relaxes them."
+        ],
+        "standing": [
+          "A standing person shrugs their shoulders lightly and relaxes."
+        ]
+      },
+      "allowed_bones": [
+        "spine04",
+        "shoulder01.L",
+        "shoulder01.R",
+        "upperarm01.L",
+        "upperarm01.R"
+      ],
+      "return_hands": [
+        "wrist.L",
+        "wrist.R"
+      ]
+    },
+    {
+      "id": "lean-forward",
+      "label": "Lean forward",
+      "patterns": [
+        "lean forward",
+        "sit forward",
+        "bend forward"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person leans forward carefully from the waist, pauses,",
+          "and eases back upright."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher lifts their head and",
+          "shoulders forward off the pad in a slow partial sit-up and eases",
+          "back down."
+        ],
+        "standing": [
+          "A standing person leans forward attentively and returns upright."
+        ]
+      },
+      "allowed_bones": [
+        "spine01",
+        "spine02",
+        "spine03",
+        "spine04",
+        "neck02",
+        "neck03",
+        "head"
+      ],
+      "return_hands": [
+        "wrist.L",
+        "wrist.R"
+      ]
+    },
+    {
+      "id": "deep-breath",
+      "label": "Deep breath",
+      "patterns": [
+        "deep breath",
+        "breathe deeply",
+        "inhale deeply",
+        "take a breath"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person takes a slow deep breath lifting their chest and",
+          "shoulders, then exhales slowly."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher takes a slow deep",
+          "breath lifting their chest, then exhales slowly."
+        ],
+        "standing": [
+          "A standing person takes a calm deep breath and relaxes their",
+          "shoulders."
+        ]
+      },
+      "allowed_bones": [
+        "spine03",
+        "spine04",
+        "neck02",
+        "neck03",
+        "shoulder01.L",
+        "shoulder01.R",
+        "upperarm01.L",
+        "upperarm01.R"
+      ],
+      "return_hands": [
+        "wrist.L",
+        "wrist.R"
+      ]
+    },
+    {
+      "id": "turn-head",
+      "label": "Turn head left and right",
+      "patterns": [
+        "turn your head",
+        "turn.*head.*(left|right)",
+        "look left and right",
+        "look side to side"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person turns their head slowly to the left, then to the",
+          "right, and returns to center."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher turns their head",
+          "slowly to the left, then to the right, and returns to center."
+        ],
+        "standing": [
+          "A standing person turns their head smoothly left, then right,",
+          "and back to center."
+        ]
+      },
+      "allowed_bones": [
+        "neck02",
+        "neck03",
+        "head"
+      ],
+      "return_hands": []
+    },
+    {
+      "id": "wave",
+      "label": "Wave",
+      "patterns": [
+        "wave",
+        "say hello"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person raises their right hand in a small polite wave",
+          "and lowers it back to their lap."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher raises their right",
+          "hand up from beside their body and waves it gently side to side,",
+          "then lowers it back down beside their body."
+        ],
+        "standing": [
+          "A standing person raises their right hand in a small polite wave",
+          "and lowers it back down."
+        ]
+      },
+      "allowed_bones": [
+        "shoulder01.R",
+        "upperarm01.R",
+        "lowerarm01.R",
+        "wrist.R"
+      ],
+      "return_hands": [
+        "wrist.R"
+      ]
+    },
+    {
+      "id": "point-at-monitor",
+      "label": "Point at the monitor",
+      "patterns": [
+        "point.*(monitor|chart|screen)",
+        "show me.*(monitor|chart|screen)"
+      ],
+      "prompts": {
+        "seated": [
+          "A seated person points with their right hand toward the bedside",
+          "monitor beside them, then lowers their hand back to their lap."
+        ],
+        "lying": [
+          "A person lying on their back on a stretcher points with their",
+          "right hand toward the bedside monitor, then lowers their hand",
+          "back beside their body."
+        ],
+        "standing": [
+          "A standing person points with their right hand toward a monitor",
+          "beside them and lowers their hand."
+        ]
+      },
+      "allowed_bones": [
+        "shoulder01.R",
+        "upperarm01.R",
+        "lowerarm01.R",
+        "wrist.R",
+        "head"
+      ],
+      "return_hands": [
+        "wrist.R"
+      ]
+    }
+  ]
+}
