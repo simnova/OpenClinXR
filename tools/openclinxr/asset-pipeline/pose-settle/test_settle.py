@@ -751,6 +751,23 @@ def test_face_tilt_goal_and_trunk_fix_on_generated_body():
     assert rep["upper_back_mean_after_mm"] < rep["upper_back_mean_before_mm"], rep
 
 
+def test_only_a_patient_longer_than_the_exam_table_hangs_toes_past_its_end():
+    def toe_past_end(length, kind):
+        tris = grid_tris(lambda x, z: 0.5)
+        half = float(np.abs(tris[:, :, 0]).max())
+        tris[:, :, 0] *= length / (2 * half)
+        sup = Support(tris, kind)
+        plan = build_plan(fake_person(), sup, kind, "supine")
+        g = plan["person"].glb
+        W = g.fk_mats(plan["qsup"], {plan["root_node"]: plan["root_pos"]})
+        l0, _l1, _w0, _w1 = sup.lenlat_rect(plan["hl"], plan["lat"])
+        toe = min(float(W[g.name2node[f"toe1-1.{s}"]][:3, 3] @ plan["hl"]) for s in "LR")
+        return l0 - toe
+
+    assert toe_past_end(2.4, "exam_table") <= 0.0
+    assert 0.02 < toe_past_end(1.7, "exam_table") <= 0.101
+
+
 def test_rest_limit_message_states_real_limit():
     with CHECK.assertRaisesRegex(Refusal, "0.02 seconds"):
         simulate(body_plan(), Support(box_tris(), "bed"), max_seconds=0.02)

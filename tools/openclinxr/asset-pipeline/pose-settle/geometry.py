@@ -35,6 +35,7 @@ FACE_TILT_TARGET_DEG = 10.0
 UPPER_BACK_MEAN_MAX_MM = 10.0  # same contact tolerance as every other resting region
 UPPER_BACK_P90_MAX_MM = 20.0  # thoracic curve may lift at the patch edges, not bridge
 SHOULDER_PILLOW_CLEARANCE_M = 0.12  # shoulder joint sits this far footward of the pillow edge (the blade patch extends ~100 mm headward of the joint)
+EXAM_TOE_OVERHANG_M = 0.10  # toes of a patient too tall for the exam table; the heels, about 0.2 m back, stay on it
 NECK_FLEX_GOAL_DEG = 10.0  # calculated neutral supine goal pose: slight flexion, chin toward the chest
 
 

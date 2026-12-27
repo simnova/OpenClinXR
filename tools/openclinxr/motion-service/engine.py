@@ -35,6 +35,7 @@ from job_queue import Job, JobQueue  # noqa: F401 (job_queue, not queue: this
 from rig import RestingPose, Skeleton, fk_all, fk_with_deltas
 
 FPS = 30.0
+SLOWER_BACKUP_S = 5.0  # length of the one slower retry of a calculated backup that moved too sharply
 # A pointing hand further off than this misleads whoever looks along it.
 POINT_MISS_LIMIT_DEG = 25.0
 # PHY11b goal: the index aim at the hold must land within this of the target
@@ -259,6 +260,18 @@ class MotionEngine:
             if result.get("ok"):
                 return {**result, "attempts": attempts, "calculatedBackup": True}
             last_failure = result
+            # Keeping a hand clear of the bed can bend the path too sharply for a
+            # short clip (both arms from a lying rest). The same path played
+            # slower meets the smoothness bars, so try that once.
+            failed = set((result.get("checks") or {}).get("failed") or [])
+            in_time = deadline_s is None or time.monotonic() - started_mono < deadline_s
+            too_sharp = bool(failed) and failed <= {"step", "step_change"}
+            if too_sharp and in_time and float(request.get("duration", 3.0)) < SLOWER_BACKUP_S:
+                attempts += 1
+                result = self._generate_once({**request, "duration": SLOWER_BACKUP_S}, force_calculated=True)
+                if result.get("ok"):
+                    return {**result, "attempts": attempts, "calculatedBackup": True, "slowerBackup": True}
+                last_failure = result
         # PHY14: pointing picks the nearer arm first; when that arm misses
         # its goal, try the other arm once before giving up.
         if movement_id == "point-at-monitor" and last_failure is not None:

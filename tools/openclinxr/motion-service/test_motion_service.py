@@ -906,6 +906,21 @@ class MovementGoalTest(unittest.TestCase):
         self.assertEqual(res["kind"], "calculated")
         self.assertGreaterEqual(res["checks"]["goal"]["raiseR"]["riseFromRestM"], 0.20)
 
+    def test_too_sharp_backup_is_retried_once_slower(self):
+        eng = MotionEngine(StubGenerator())
+        for failed, served in ((["step_change"], True), (["hand_depth"], False), (["step", "hand_depth"], False)):
+            calls = []
+
+            def once(request, force_calculated=False, point_side=None, failed=failed, calls=calls):
+                calls.append((force_calculated, float(request.get("duration", 3.0))))
+                ok = force_calculated and calls[-1][1] >= 5.0
+                return {"ok": ok, "checks": {"passed": ok, "failed": [] if ok else failed}}
+
+            eng._generate_once = once
+            res = eng.generate(synthetic_request(seed=42))
+            self.assertEqual(res["ok"], served, (failed, calls))
+            self.assertEqual(sum(1 for c in calls if c == (True, 5.0)), 1 if served else 0)
+
     def test_calculated_lying_raise_survives_correction(self):
         # PHY11b ratchet regression (synthetic form): on a lying rig the
         # designed raise must still elevate the wrist after correction --

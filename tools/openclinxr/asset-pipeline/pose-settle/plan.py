@@ -3,7 +3,16 @@
 import numpy as np
 from glb import q_to_mat, mat_to_q
 from body import JOINTS
-from geometry import BED_SPINE_STIFFNESS_FACTOR, SHOULDER_PILLOW_CLEARANCE_M, UP, check_width, mindist_pts, tri_pen_mm, unit
+from geometry import (
+    BED_SPINE_STIFFNESS_FACTOR,
+    EXAM_TOE_OVERHANG_M,
+    SHOULDER_PILLOW_CLEARANCE_M,
+    UP,
+    check_width,
+    mindist_pts,
+    tri_pen_mm,
+    unit,
+)
 from supports import SUPPORTS
 
 
@@ -373,7 +382,10 @@ def build_plan(person, support, kind, posture):
             root_len = pc - head_off
         else:
             root_len = (l0 + l1) / 2 - (top_off + toe_off) / 2
-        toe_min = l0 + 0.01
+        # An exam table has no footboard: the toes of a patient longer than the table hang past
+        # its end while the heels stay on the pad. Anyone who fits stays wholly on it.
+        too_tall = (top_off - toe_off) >= (l1 - l0)
+        toe_min = l0 - EXAM_TOE_OVERHANG_M if kind == "exam_table" and too_tall else l0 + 0.01
         for ob in support.obstacles:
             if ob.get("kind") == "capsule":
                 cen = (np.asarray(ob["p0"], float) + np.asarray(ob["p1"], float)) / 2
@@ -385,7 +397,7 @@ def build_plan(person, support, kind, posture):
                 toe_min = max(toe_min, extL + 0.03)
         root_len = (
             float(np.clip(root_len, toe_min - toe_off, l1 - top_off))
-            if (top_off - toe_off) < (l1 - l0)
+            if (top_off - toe_off) < (l1 - min(l0, toe_min))
             else (l0 + l1) / 2 - (top_off + toe_off) / 2
         )
     else:

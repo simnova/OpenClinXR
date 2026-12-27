@@ -161,8 +161,10 @@ def apply_trunk_contact_fix(person, plan, W, root_pos):
             return float(gaps.mean()), float(gaps[low]), verts[mm].mean(0), float(gaps.min())
 
         ub_mean, _, ub_cen, _ = stats(ub_deep, sp if plan.get("kind") == "exam_table" else sm)
-        _ubmm = ub_deep & np.isfinite(sm)
-        ub_p90 = float(np.percentile((verts[_ubmm, 1] - sm[_ubmm]) * 1000, 90)) if _ubmm.any() else None
+        # Same reference as the check in measure.py: exam tables use the pressed raised section.
+        ub_surf = sp if plan.get("kind") == "exam_table" else sm
+        _ubmm = ub_deep & np.isfinite(ub_surf)
+        ub_p90 = float(np.percentile((verts[_ubmm, 1] - ub_surf[_ubmm]) * 1000, 90)) if _ubmm.any() else None
         _chest_len = float(np.linalg.norm(plan["byname"]["chest"]["P1raw"] - plan["byname"]["chest"]["origin"]))
         sh_deep = deepest_quartile(
             (person.seg_id == names["chest"])
@@ -452,7 +454,6 @@ def apply_trunk_contact_fix(person, plan, W, root_pos):
                 rotate_subtree(fn, pivot, _rodrigues(lat, np.radians(-foot_by_side[s])))
                 foot_by_side[s] = 0.0
                 heel_dead[s] = True
-                changed = False
                 m = light_meas()
         if not changed:
             break
