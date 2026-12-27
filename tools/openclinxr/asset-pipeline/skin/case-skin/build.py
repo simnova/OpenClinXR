@@ -96,6 +96,10 @@ def main() -> None:
     ap.add_argument("--phenotype", default=None,
                     help="supplied phenotype JSON for an unregistered person; cast.json membership is not consulted")
     ap.add_argument("--base-skin", default=None, help="base-skins.json id (phenotype route; cast route reads it from cast.json)")
+    ap.add_argument("--size", type=int, default=2048, help="embedded skin map size in texels (default 2048)")
+    ap.add_argument("--normal-base", default=None,
+                    help="base tangent-space normal PNG (CC0 Vitruvian relief) blended into the skin normal map before embed")
+    ap.add_argument("--normal-base-mix", type=float, default=0.55, help="normal_base RNM blend mix in [0, 1]")
     a = ap.parse_args()
     if bool(a.provenance) != bool(a.output_provenance):
         fail("--provenance and --output-provenance must be given together")
@@ -141,8 +145,15 @@ def main() -> None:
     if not redit_steps:
         fail("redit_chain produced no step dirs")
     final_skin = redit_steps[-1]
+    if a.normal_base:
+        if not Path(a.normal_base).is_file():
+            fail(f"--normal-base {a.normal_base} is not a file")
+        blended_skin = run / "normal-base"
+        sh([py, "-m", "ops.normal_base", "--src", final_skin, "--dst", blended_skin,
+            "--base", a.normal_base, "--mix", str(a.normal_base_mix)], HERE, cenv)
+        final_skin = blended_skin
     embed_args = [py, HERE / "embed_skin_glb.py", "--glb", in_glb, "--skin", final_skin,
-                  "--out", out_glb, "--size", "2048", "--maps", "albedo,normal,roughness",
+                  "--out", out_glb, "--size", str(a.size), "--maps", "albedo,normal,roughness",
                   "--actor", base]
     embed_args += ["--skip-cast-check"] if a.phenotype else ["--cast", CAST]
     sh(embed_args, REPO_ROOT)
@@ -185,7 +196,7 @@ def main() -> None:
             "cc0Sources": cc0,
             "license": LICENSE,
             "maps": "albedo,normal,roughness",
-            "size": 2048,
+            "size": a.size,
         }
         dest = Path(a.output_provenance)
         dest.parent.mkdir(parents=True, exist_ok=True)

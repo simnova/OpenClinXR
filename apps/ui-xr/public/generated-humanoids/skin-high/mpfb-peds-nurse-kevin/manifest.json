@@ -1,0 +1,36 @@
+{
+  "materialTuning": {
+    "envMapIntensity": 0.88,
+    "normalScale": 1.0,
+    "roughness": 1.0
+  },
+  "provenance": {
+    "files": {
+      "albedo": {
+        "bytes": 1191388,
+        "sha256": "20ea12a62eb84f13c6b2957026462a86567aadee69d0e3556bf7a268a0179b9c"
+      },
+      "normal": {
+        "bytes": 14639121,
+        "sha256": "be23313d51632e41985eea0ad574c33a54013ea6a46789afdac57bbf256af83f"
+      },
+      "roughness": {
+        "bytes": 3094103,
+        "sha256": "78ad0c8a1c68a2d64302bdb7e756bce279753356afc0de3d46d2c70786beb077"
+      }
+    },
+    "licence": "CC0-1.0",
+    "matte": 0.18,
+    "maxRoughness": 0.92,
+    "minRoughness": 0.44,
+    "sourceLabel": "m4-minimax-skin-station-4k-cc0-pore-relief"
+  },
+  "resolution": 4096,
+  "schema": "openclinxr.skin-high.v1",
+  "stem": "mpfb-peds-nurse-kevin",
+  "textures": {
+    "albedo": "albedo.webp",
+    "normal": "normal.png",
+    "roughness": "roughness.png"
+  }
+}
