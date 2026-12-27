@@ -31,6 +31,7 @@ import numpy as np
 from rig import RestingPose, Skeleton, fk_with_deltas
 
 WRIST_LIMIT_DEG = 95.0
+CORRECTION_BUDGET_S = 1.5
 
 HAND_POINTS = {
     side: [f"wrist.{side}"] + [f"finger{fi}-{jj}.{side}" for fi in range(1, 6) for jj in (1, 2, 3)]
@@ -842,7 +843,7 @@ def correct_tracks(
     tracks: dict[str, list[float]],
     allowed: set[str],
     surfaces: list[dict],
-    budget_s: float = 1.5,
+    budget_s: float | None = None,
 ) -> tuple[dict[str, list[float]], dict]:
     """Per-frame correction: staged scale-to-rest + sequential repair.
 
@@ -860,7 +861,7 @@ def correct_tracks(
     A search longer than budget_s stops and marks the report timed_out.
     Returns (tracks, report); check_tracks judges the returned tracks.
     """
-    give_up_at = time.monotonic() + budget_s
+    give_up_at = time.monotonic() + (CORRECTION_BUDGET_S if budget_s is None else budget_s)
     bones = list(tracks)
     frames = len(tracks[bones[0]]) // 3 if bones else 0
     report = {

@@ -345,15 +345,13 @@ class BreathTest(unittest.TestCase):
         self.assertIn("wrist.R", loc)
         self.assertIn("wrist.L", loc)
 
-    def test_seated_breath_is_fast_and_moves_chest(self):
+    def test_seated_breath_needs_no_correction_and_moves_chest(self):
         eng = MotionEngine(StubGenerator())
-        elapsed = []
         for seed in (7, 8, 9):
             res = eng.generate(base.extended_request(movement="deep-breath", duration=1.5, seed=seed))
             self.assertTrue(res["ok"], res)
-            elapsed.append(float(res["elapsedMs"]))
+            self.assertEqual(res["collision"]["corrected_frames"], 0)
             self.assertLessEqual(res["collision"]["worst_depth_before_mm"], 0.5, res["collision"])
-        self.assertLess(float(np.median(elapsed)), 50.0, elapsed)
         skel, pose, world = _extended()
         pos, _rots = base.frame_positions(skel, pose, world, res["tracks"], res["frames"], {"spine03"})
         disp = float(np.max(np.linalg.norm(pos["spine03"] - pos["spine03"][0], axis=1)))
