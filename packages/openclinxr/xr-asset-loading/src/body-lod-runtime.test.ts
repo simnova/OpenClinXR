@@ -122,8 +122,8 @@ describe("humanoid body LOD runtime", () => {
     await settle();
     expect(loadTierRoot.mock.calls.at(-1)?.[0].href).toBe("https://example.test/generated-humanoids/actor.glb");
     expect(loadTierRoot.mock.calls.some(([url]) => (url as URL).pathname.endsWith("full.glb"))).toBe(false);
-    expect(readBodyLodQueryConfig("?openclinxrBodyLod=0&openclinxrBodyLodForceTier=2"))
-      .toEqual({ enabled: false, forceTier: 2 });
+    expect(readBodyLodQueryConfig("?openclinxrBodyLod=0&openclinxrBodyLodForceTier=2", ""))
+      .toEqual({ enabled: false, forceTier: 2, assets: "high" });
   });
 
   it("stops requesting after a catalog or tier load fails", async () => {

@@ -22,12 +22,13 @@ export function updateBodyLodRuntime(
   renderer: WebGLRenderer,
 ): void {
   runtime ??= createHumanoidBodyLodRuntime();
-  config ??= readBodyLodQueryConfig(window.location.search);
+  config ??= readBodyLodQueryConfig(window.location.search, navigator.userAgent);
   window.__openClinXrBodyLod = runtime.update({
     actors: slots,
     camera,
     presenting: renderer.xr.isPresenting,
     enabled: config.enabled,
     forceTier: config.forceTier,
+    assets: config.assets,
   });
 }

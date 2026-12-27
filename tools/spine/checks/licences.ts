@@ -152,8 +152,10 @@ type Rec = Record<string, unknown>;
 type Violation = { path: string; kind: string };
 
 // A body-LOD tier (generated-humanoids/lod/<stem>/tiers/<tier>.glb) is recorded by its catalog
-// manifest, which pins the tier's sha256, and carries the shipped <stem> GLB's credits.
-const LOD_TIER = /\/generated-humanoids\/lod\/([^/]+)\/tiers\/(room|approach)\.glb$/;
+// manifest, which pins the tier's sha256, and carries the shipped <stem> GLB's credits. The native-
+// Quest siblings (<tier>.quest.glb) are recorded the same way, under the manifest's questTiers
+// (a separate record: their sha256 differs from the default tier's, and neither substitutes).
+const LOD_TIER = /\/generated-humanoids\/lod\/([^/]+)\/tiers\/(room|approach)(\.quest)?\.glb$/;
 
 function checkOne(
   glb: string,
@@ -168,8 +170,12 @@ function checkOne(
   if (lod) {
     const manifest = join(glb, "../../manifest.json");
     if (!existsSync(manifest)) return { path: glb, kind: "missing-sidecar" };
-    const tiers = (JSON.parse(readFileSync(manifest, "utf8")) as { tiers?: Record<string, { sha256?: string }> }).tiers;
-    if (tiers?.[lod[2] ?? ""]?.sha256 !== sha256File(glb)) return { path: glb, kind: "sha-mismatch" };
+    const catalog = JSON.parse(readFileSync(manifest, "utf8")) as {
+      tiers?: Record<string, { sha256?: string }>;
+      questTiers?: Record<string, { sha256?: string }>;
+    };
+    const recorded = (lod[3] ? catalog.questTiers : catalog.tiers)?.[lod[2] ?? ""]?.sha256;
+    if (recorded !== sha256File(glb)) return { path: glb, kind: "sha-mismatch" };
     const kind = attributionViolation(glb, lod[1] ?? "", notice, table, fabricScans);
     return kind ? { path: glb, kind } : null;
   }
