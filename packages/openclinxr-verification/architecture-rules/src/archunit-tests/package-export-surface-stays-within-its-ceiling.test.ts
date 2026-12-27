@@ -229,7 +229,9 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-station-room": 15,
   // 19 -> 20 on 2026-12-26: mountDirectLearnerUtteranceBox, consumed by
   // apps/ui-xr/src/main.ts (typed questions without the sync room).
-  "@openclinxr/xr-sync-client": 20,
+  // 20 -> 21 on 2026-12-27 (PHY11): gazeViewOf, consumed by apps/ui-xr/src/main.ts
+  // (who the learner looks at, for the typed box and the sync room alike).
+  "@openclinxr/xr-sync-client": 21,
   "@openclinxr/xr-sync-server": 3,
   "@openclinxr/xr-trace-readiness": 27,
   "physics-clinical-touch": 0,
