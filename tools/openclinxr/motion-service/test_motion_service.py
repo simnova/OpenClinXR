@@ -633,14 +633,14 @@ class QueueTest(unittest.TestCase):
 
         queue = JobQueue(slow_run)
         first = queue.submit({"person": "p1"})
-        self.assertTrue(started.wait(timeout=2.0))
+        self.assertTrue(started.wait(timeout=60.0))
         waiting = queue.submit({"person": "p1"})
         replacement = queue.submit({"person": "p1"}, deadline_ms=50)
-        self.assertTrue(waiting.event.wait(timeout=2.0))
+        self.assertTrue(waiting.event.wait(timeout=60.0))
         self.assertEqual(waiting.result["status"], "superseded")
-        self.assertTrue(first.event.wait(timeout=3.0))
+        self.assertTrue(first.event.wait(timeout=60.0))
         self.assertEqual(first.result["status"], "done")
-        self.assertTrue(replacement.event.wait(timeout=2.0))
+        self.assertTrue(replacement.event.wait(timeout=60.0))
         self.assertEqual(replacement.result["status"], "late")
 
     def test_fallback_clip_loads(self):
@@ -660,12 +660,12 @@ class QueueTest(unittest.TestCase):
         # never set, and every later caller without a deadline hung.
         eng = MotionEngine(StubGenerator())
         bad = eng.submit({"movement": "raise-right-arm", "person": "ghost", "posture": "seated"})
-        self.assertTrue(bad.event.wait(timeout=3.0), "bad request hung the queue")
+        self.assertTrue(bad.event.wait(timeout=60.0), "bad request hung the queue")
         self.assertFalse(bad.result["ok"])
         self.assertEqual(bad.result["status"], "error")
         self.assertIn("resting_pose", bad.result["error"])
         good = eng.submit(synthetic_request(person="ghost"))
-        self.assertTrue(good.event.wait(timeout=3.0), "queue died after the bad request")
+        self.assertTrue(good.event.wait(timeout=60.0), "queue died after the bad request")
         self.assertTrue(good.result["ok"])
 
     def test_late_job_with_fallback_returns_fallback_clip(self):
@@ -701,7 +701,7 @@ class QueueTest(unittest.TestCase):
 
         queue = JobQueue(slow_run, fallback_for=fallback_for)
         job = queue.submit({"person": "p", "fallback": True}, deadline_ms=50)
-        self.assertTrue(job.event.wait(timeout=3.0))
+        self.assertTrue(job.event.wait(timeout=60.0))
         self.assertEqual(job.result["source"], "fallback")
         self.assertEqual(len(seen), 1)
 

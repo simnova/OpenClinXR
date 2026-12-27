@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { gazedActorId, gazeViewOf, type PlacedObject } from "./addressed-actor.js";
 import {
   type DirectUtteranceCastActor,
   mountDirectLearnerUtteranceBox,
@@ -175,5 +176,26 @@ describe("the person in view answers a sentence that names nobody", () => {
   });
   it("a name still wins over the view", () => {
     expect(ask("Robert, how are you feeling?", { x: 1, y: 0, z: 0 })).toBe("patient_robert_v1");
+  });
+});
+
+describe("gazeViewOf", () => {
+  const placed = (x: number, y: number, z: number, head?: PlacedObject): PlacedObject => ({
+    matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1] },
+    updateWorldMatrix: () => undefined,
+    getObjectByName: (name) => (name === "head" ? head : undefined),
+  });
+  it("uses the real head of a person who lies away from their slot, and the camera's own direction", () => {
+    const view = gazeViewOf(placed(0, 1.6, 0), [
+      ["patient", placed(3, 0, -2, placed(0, 0.8, -2))],
+      ["relative", placed(-2, 0, 1)],
+    ]);
+    expect(view?.forward).toEqual({ x: -0, y: -0, z: -1 });
+    expect(view?.actors).toEqual([
+      { actorId: "patient", x: 0, y: 0.8, z: -2 },
+      { actorId: "relative", x: -2, y: 1.18, z: 1 },
+    ]);
+    expect(view && gazedActorId(view.eye, view.forward, view.actors)).toBe("patient");
+    expect(gazeViewOf(undefined, [])).toBeUndefined();
   });
 });

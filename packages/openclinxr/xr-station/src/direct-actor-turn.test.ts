@@ -206,6 +206,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       text: "can you raise your right arm?",
       atSecond: 12,
       speak: () => undefined,
+      notice: () => undefined,
       onMovementClip: (input) => {
         handed.push(input);
         return { playback: "playing" };
@@ -235,6 +236,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       text: "can you raise your right arm?",
       atSecond: 12,
       speak: () => undefined,
+      notice: () => undefined,
       onMovementClip: () => ({ playback: "refused", reason: "walking" }),
     });
     expect(await refused.movement).toMatchObject({ playback: "refused", reason: "walking", actorId: "patient_test_v1" });
@@ -246,6 +248,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       text: "can you raise your right arm?",
       atSecond: 12,
       speak: () => undefined,
+      notice: () => undefined,
       onMovementClip: () => {
         throw new Error("player down");
       },

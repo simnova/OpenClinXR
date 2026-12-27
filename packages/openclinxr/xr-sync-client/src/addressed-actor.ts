@@ -31,6 +31,36 @@ export interface GazeView {
   actors: ReadonlyArray<Vec3 & { actorId: string }>;
 }
 
+/** The part of a scene object read here: its world matrix, column-major as three.js keeps it. */
+export interface PlacedObject {
+  matrixWorld: { elements: ArrayLike<number> };
+  updateWorldMatrix(updateParents: boolean, updateChildren: boolean): void;
+  getObjectByName?(name: string): PlacedObject | undefined;
+}
+
+/** Eye height above the floor used only until a person's head has loaded. */
+const STANDING_HEAD_Y_M = 1.18;
+
+/** The learner's view: the scene camera, and where each person's head really is (lying, seated or standing). */
+export function gazeViewOf(camera: PlacedObject | undefined, slots: Iterable<readonly [string, PlacedObject]>): GazeView | undefined {
+  if (camera === undefined) return undefined;
+  const at = (object: PlacedObject): ArrayLike<number> => {
+    object.updateWorldMatrix(true, false);
+    return object.matrixWorld.elements;
+  };
+  const cam = at(camera);
+  return {
+    eye: { x: cam[12] ?? 0, y: cam[13] ?? 0, z: cam[14] ?? 0 },
+    // A camera looks along its own -Z.
+    forward: { x: -(cam[8] ?? 0), y: -(cam[9] ?? 0), z: -(cam[10] ?? 0) },
+    actors: [...slots].map(([actorId, slot]) => {
+      const head = slot.getObjectByName?.("head");
+      const m = at(head ?? slot);
+      return { actorId, x: m[12] ?? 0, y: (m[13] ?? 0) + (head ? 0 : STANDING_HEAD_Y_M), z: m[14] ?? 0 };
+    }),
+  };
+}
+
 /** The actor nearest the view axis within maxAngleDeg of it; undefined when none is, or the view axis has no length. */
 export function gazedActorId(
   eye: Vec3,
