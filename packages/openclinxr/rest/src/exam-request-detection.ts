@@ -64,6 +64,8 @@ export interface ExamRequestDetectionContext {
 }
 
 const RAISE_VERB = "(?:raise|raising|lift|lifting|hold up|holding up|put up|putting up|bring up|bringing up)";
+/** "Right arm up, please" asks; "right arm up is hard" does not: nothing but a joining word may follow. */
+const ARM_UP_END = String.raw`(?=\s*(?:please|now|for me)?\s*(?:$|,|\band\b|\bthen\b))`;
 const REQUEST_WRAPPER =
   /\b(?:can you|could you|will you|would you|would you mind|please|i need you to|i'?d like you to|i'?d like to see you|i want you to|let'?s have you|let me see you)\b/u;
 const IMPERATIVE_CLAUSE_START =
@@ -184,7 +186,7 @@ function matchCandidates(sentence: string, context: ExamRequestDetectionContext)
   add(
     "raise-right-arm",
     new RegExp(
-      String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bright\s+(?:arm|hand)\b|\b${RAISE_VERB}\s+(?:your|her|his|their)\s+right\b|\bright\s+(?:arm|hand)\s+(?:up|please)\b`,
+      String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bright\s+(?:arm|hand)\b|\b${RAISE_VERB}\s+(?:your|her|his|their)\s+right\b|\bright\s+(?:arm|hand)\s+(?:up|please)${ARM_UP_END}`,
       "u",
     ),
     10,
@@ -192,7 +194,7 @@ function matchCandidates(sentence: string, context: ExamRequestDetectionContext)
   add(
     "raise-left-arm",
     new RegExp(
-      String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bleft\s+(?:arm|hand)\b|\b${RAISE_VERB}\s+(?:your|her|his|their)\s+left\b|\bleft\s+(?:arm|hand)\s+(?:up|please)\b`,
+      String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bleft\s+(?:arm|hand)\b|\b${RAISE_VERB}\s+(?:your|her|his|their)\s+left\b|\bleft\s+(?:arm|hand)\s+(?:up|please)${ARM_UP_END}`,
       "u",
     ),
     11,

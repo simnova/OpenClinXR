@@ -5,7 +5,7 @@ describe("directUtteranceCast (PHY12 fix 7)", () => {
   it("scenario actors win when present, with display names", () => {
     expect(
       directUtteranceCast({
-        scenarioActors: [{ actorId: "relative_1", role: "family", displayName: "Lay2 Relative" }],
+        scenario: { scenarioId: "case_v1", actors: [{ actorId: "relative_1", role: "family", displayName: "Lay2 Relative" }] },
         bundleActors: [{ actorId: "bundle_1", role: "patient" }],
       }),
     ).toEqual([{ actorId: "relative_1", role: "family", displayName: "Lay2 Relative" }]);
@@ -14,7 +14,7 @@ describe("directUtteranceCast (PHY12 fix 7)", () => {
   it("falls back to the built bundle cast carrying display names when the scenario has none", () => {
     expect(
       directUtteranceCast({
-        scenarioActors: undefined,
+        scenario: undefined,
         bundleActors: [
           { actorId: "patient_1", role: "patient", displayName: "Robert Hayes" },
           { actorId: "relative_1", role: "family", displayName: "Lay2 Relative" },
@@ -26,7 +26,7 @@ describe("directUtteranceCast (PHY12 fix 7)", () => {
       { actorId: "relative_1", role: "family", displayName: "Lay2 Relative" },
       { actorId: "nurse_1", role: "nurse" },
     ]);
-    expect(directUtteranceCast({ scenarioActors: [], bundleActors: [{ actorId: "p", role: "patient" }] })).toEqual([
+    expect(directUtteranceCast({ scenario: { actors: [] }, bundleActors: [{ actorId: "p", role: "patient" }] })).toEqual([
       { actorId: "p", role: "patient" },
     ]);
   });
@@ -79,6 +79,7 @@ describe("createDirectActorUtteranceSubmit (PHY12 fix 8)", () => {
     expect(calls).toContain("dialogue:Of course.");
     expect(calls).toContain("trigger:patient_1:Of course.");
     expect(calls).toContain("cues:Of course.");
+    await vi.waitFor(() => expect(movements).toHaveLength(1));
     expect(movements).toEqual([expect.objectContaining({ movementId: "raise-right-arm", state: "live" })]);
   });
 

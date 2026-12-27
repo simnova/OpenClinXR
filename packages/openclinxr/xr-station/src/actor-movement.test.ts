@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatActorMovementStatus, validateActorMovementResponse } from "./actor-movement.js";
+import { validateActorMovementResponse } from "./actor-movement.js";
 
 const frames = 90;
 function clipResponse(overrides: Record<string, unknown> = {}) {
@@ -31,7 +31,6 @@ describe("validateActorMovementResponse (PHY10 client receipt check)", () => {
       checksPassed: true,
     });
     expect(result.clip?.tracks["wrist.R"]).toHaveLength(frames * 3);
-    expect(formatActorMovementStatus(result.summary)).toContain("checks passed");
   });
   it("pending and none pass through with their reason", () => {
     expect(validateActorMovementResponse({ movementId: "wave", state: "pending" }).summary).toEqual({
@@ -72,7 +71,6 @@ describe("validateActorMovementResponse (PHY10 client receipt check)", () => {
     delete (saved.clip as Record<string, unknown>)["checks"];
     const result = validateActorMovementResponse(saved);
     expect(result.summary).toMatchObject({ state: "fallback" });
-    expect(formatActorMovementStatus(result.summary)).toContain("checks absent in saved clip");
 
     const badSaved = clipResponse({ state: "fallback" });
     (badSaved.clip as Record<string, unknown>)["checks"] = { passed: false };

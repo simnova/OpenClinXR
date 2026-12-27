@@ -29,7 +29,14 @@ describe("stripStageDirections (PHY12 fix 6)", () => {
     expect(stripStageDirections("Sure, I can do that. *raises right arm*")).toBe("Sure, I can do that.");
     expect(stripStageDirections("(nods) Of course.")).toBe("Of course.");
     expect(stripStageDirections("Hello. [waves] How are you?")).toBe("Hello. How are you?");
-    expect(stripStageDirections("*raises right arm*")).toBe("");
+    expect(stripStageDirections("Okay. (slowly raises her left arm, wincing)")).toBe("Okay.");
+    expect(stripStageDirections("*raises right arm*")).toBe("…");
+  });
+
+  it("keeps what the person says in brackets or with emphasis", () => {
+    expect(stripStageDirections("I live with my sister (Ann).")).toBe("I live with my sister (Ann).");
+    expect(stripStageDirections("Two tablets (about 500 mg) daily.")).toBe("Two tablets (about 500 mg) daily.");
+    expect(stripStageDirections("It is *really* bad.")).toBe("It is really bad.");
   });
 
   it("keeps arithmetic and ordinary punctuation untouched", () => {

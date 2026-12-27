@@ -111,15 +111,3 @@ export function validateActorMovementResponse(raw: unknown): ValidatedActorMovem
     clip: { frames, fps, tracks: tracks as Record<string, number[]>, checks: checks ?? null },
   };
 }
-
-/** One-line status for the learner surface (proof-visible, no track data). */
-export function formatActorMovementStatus(summary: ActorMovementSummary): string {
-  const id = summary.movementId ?? "none";
-  if (summary.state === "live" || summary.state === "fallback") {
-    const checks = summary.checksPassed === true ? " checks passed" : " checks absent in saved clip";
-    return `Movement ${id}: ${summary.state}, ${summary.frames ?? "?"} frames, ${summary.boneCount ?? "?"} bones,${checks}`;
-  }
-  if (summary.state === "pending") return `Movement ${id}: pending`;
-  if (summary.state === "invalid") return `Movement ${id}: invalid (${summary.reason ?? "unknown"})`;
-  return `Movement ${id}: none${summary.reason !== undefined ? ` (${summary.reason})` : ""}`;
-}

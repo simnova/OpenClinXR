@@ -4588,7 +4588,7 @@ window.__openClinXrRequestLiveVoiceTurn = requestUnscriptedLiveTurn;
 mountDirectLearnerUtteranceBox({
   box: { doc: document as never, parent: (dialogueLine.parentElement ?? document.body) as never },
   cast: () => directUtteranceCast({
-    scenarioActors: explicitLearnerCase.scenarioForContext() as { actorId: string; role: string; displayName?: string }[] | undefined,
+    scenario: explicitLearnerCase.scenarioForContext(),
     bundleActors: encounterRuntimeAssetBundle.actors,
   }),
   enabled: () => window.__openClinXrEncounterSync?.state !== "joined",

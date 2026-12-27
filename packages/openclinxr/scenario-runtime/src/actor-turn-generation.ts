@@ -23,21 +23,30 @@ import type {
 } from "./runtime-types.js";
 import { durableEventRef } from "./trace.js";
 
+const STAGE_ACTION =
+  /^(?:(?:slowly|gently|slightly|quickly|quietly|weakly|then|tries to|starts to|is)\s+)*(?:nod|shak|shake|rais|raise|lift|lower|wav|wave|winc|wince|sigh|point|lean|turn|shrug|breath|breathe|inhal|inhale|exhal|exhale|cough|laugh|chuckl|chuckle|smil|smile|grimac|grimace|paus|pause|look|glanc|glance|tak|take|gasp|groan|moan|cry|cries|sob|hold|clutch|rub|touch|grip|squeez|squeeze|mov|move|sit|stand|reach|clos|close|open|hesitat|hesitate|frown|whisper)(?:s|es|ing)?\b/iu;
+
+function withoutStageAction(whole: string, inner: string): string {
+  return STAGE_ACTION.test(inner.trim()) ? "" : whole;
+}
+
 /**
- * PHY12 fix 6: stage directions a model writes ("*raises right arm*",
- * "(nods)", "[waves]") are removed before a reply is shown, spoken or
- * traced. This is the one place that does it. Asterisk spans must be words
- * only (no digits), so arithmetic like "I took 2 * 500 mg" survives, and a
- * parenthetical starting with a digit ("(500 mg)") is kept.
+ * Stage directions a model writes ("*raises right arm*", "(nods)",
+ * "[waves]") are removed before a reply is shown, spoken or traced. This is
+ * the one place that does it. Only spans that start with a visible action go:
+ * "my sister (Ann)", "(about 500 mg)" and "2 * 500 mg" are speech and stay,
+ * and an emphasised word ("*really* bad") loses only its asterisks. A reply
+ * that was nothing but an action becomes "…", so the turn still has a line.
  */
 export function stripStageDirections(text: string): string {
-  return text
-    .replace(/\*[A-Za-z][A-Za-z\s'’-]*\*/gu, "")
-    .replace(/\((?:[A-Za-z][A-Za-z\s'’-]{0,40})\)/gu, "")
-    .replace(/\[(?:[A-Za-z][A-Za-z\s'’-]{0,40})\]/gu, "")
+  const spoken = text
+    .replace(/\*{1,2}([A-Za-z][^*\n]{0,80}?)\*{1,2}/gu, (_whole, inner: string) => withoutStageAction(inner, inner))
+    .replace(/\(([^()\n]{1,80})\)/gu, withoutStageAction)
+    .replace(/\[([^[\]\n]{1,80})\]/gu, withoutStageAction)
     .replace(/\s+/gu, " ")
     .replace(/\s+([.!?,;:])/gu, "$1")
     .trim();
+  return spoken === "" && text.trim() !== "" ? "…" : spoken;
 }
 
 export type ActorTurnTraceAppend = (

@@ -9,14 +9,13 @@
  * as state "none" with reason "late" (fix 2). The fetched clip is checked
  * with validateActorMovementResponse. Applying the clip to the body is a
  * later card; this function receives and checks it and returns a summary.
- * The technical summary (movementStatusLine) is evidence for
- * window.__openClinXrActorMovement (fix 3); it is never shown to the learner.
+ * The summary is evidence for window.__openClinXrActorMovement (fix 3); it is
+ * never shown to the learner.
  */
 
 import type { StationApiClient } from "./api-client.js";
 import {
   type ActorMovementSummary,
-  formatActorMovementStatus,
   validateActorMovementResponse,
 } from "./actor-movement.js";
 
@@ -38,8 +37,8 @@ export interface DirectActorTurnDeps {
 
 export interface DirectActorTurnResult {
   caption: string | undefined;
-  movement: ActorMovementSummary;
-  movementStatusLine: string;
+  /** Settles on its own and never rejects; the caller does not have to wait for it. */
+  movement: Promise<ActorMovementSummary>;
 }
 
 const DEFAULT_POLL_INTERVAL_MS = 500;
@@ -88,10 +87,17 @@ async function fetchMovementWithPolling(
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const startedAt = now();
+  const late: ActorMovementSummary = { movementId: ref.id, state: "none", reason: "late" };
   for (;;) {
     let fetched: unknown;
     try {
-      fetched = await deps.client.getActorMovement(deps.stationRunId, ref.refId);
+      // The API holds this request open for up to 3 s, so the time left limits it too.
+      const answer = await Promise.race([
+        deps.client.getActorMovement(deps.stationRunId, ref.refId).then((value: unknown) => ({ value })),
+        sleep(Math.max(0, timeoutMs - (now() - startedAt))).then(() => null),
+      ]);
+      if (answer === null) return late;
+      fetched = answer.value;
     } catch {
       return { movementId: ref.id, state: "invalid", reason: "movement_fetch_failed" };
     }
@@ -99,7 +105,7 @@ async function fetchMovementWithPolling(
     if (summary.state !== "pending") return summary;
     const elapsed = now() - startedAt;
     if (elapsed >= timeoutMs) {
-      return { movementId: ref.id ?? summary.movementId, state: "none", reason: "late" };
+      return late;
     }
     await sleep(Math.min(intervalMs, timeoutMs - elapsed));
   }
@@ -117,17 +123,6 @@ export async function sendDirectActorUtterance(deps: DirectActorTurnDeps): Promi
   const movementPromise = fetchMovementWithPolling(deps, movementRefFromResponse(response)).catch(
     (): ActorMovementSummary => ({ movementId: null, state: "invalid", reason: "movement_fetch_failed" }),
   );
-  let speakError: unknown;
-  let speakFailed = false;
-  if (caption !== undefined) {
-    try {
-      await deps.speak({ actorId: deps.actorId, caption, response });
-    } catch (error) {
-      speakFailed = true;
-      speakError = error;
-    }
-  }
-  const movement = await movementPromise;
-  if (speakFailed) throw speakError;
-  return { caption, movement, movementStatusLine: formatActorMovementStatus(movement) };
+  if (caption !== undefined) await deps.speak({ actorId: deps.actorId, caption, response });
+  return { caption, movement: movementPromise };
 }

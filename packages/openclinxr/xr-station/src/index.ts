@@ -13,7 +13,6 @@ export type {
   ActorMovementSummary,
 } from "./actor-movement.js";
 export {
-  formatActorMovementStatus,
   validateActorMovementResponse,
 } from "./actor-movement.js";
 export type {

@@ -26,6 +26,15 @@ export interface DirectUtteranceCastActor {
   displayName?: string | undefined;
 }
 
+function isCastActor(value: unknown): value is DirectUtteranceCastActorInput {
+  return (
+    isRecord(value) &&
+    typeof value["actorId"] === "string" &&
+    typeof value["role"] === "string" &&
+    (value["displayName"] === undefined || typeof value["displayName"] === "string")
+  );
+}
+
 function withDisplayName(actor: DirectUtteranceCastActorInput): DirectUtteranceCastActor {
   const displayName = actor.displayName?.trim();
   return displayName
@@ -40,12 +49,13 @@ function withDisplayName(actor: DirectUtteranceCastActorInput): DirectUtteranceC
  * inside resolveDirectAddressee.
  */
 export function directUtteranceCast(input: {
-  scenarioActors?: readonly DirectUtteranceCastActorInput[] | undefined;
+  /** The authored case record as the learner app holds it; its `actors` list is read here. */
+  scenario?: Readonly<Record<string, unknown>> | undefined;
   bundleActors: readonly DirectUtteranceCastActorInput[];
 }): DirectUtteranceCastActor[] {
-  if (input.scenarioActors !== undefined && input.scenarioActors.length > 0) {
-    return input.scenarioActors.map(withDisplayName);
-  }
+  const actors: unknown = input.scenario?.["actors"];
+  const authored = Array.isArray(actors) ? actors.filter(isCastActor) : [];
+  if (authored.length > 0) return authored.map(withDisplayName);
   return input.bundleActors.map(withDisplayName);
 }
 
@@ -84,7 +94,9 @@ function idOf(value: unknown, key: string): unknown {
 export function createDirectActorUtteranceSubmit(
   deps: DirectActorUtteranceSubmitDeps,
 ): (actorId: string, text: string) => Promise<void> {
+  let latestTurn = 0;
   return async (actorId, text) => {
+    const turn = ++latestTurn;
     const client = deps.client();
     const runId = deps.stationRunId();
     if (client === undefined || runId === undefined) {
@@ -129,6 +141,10 @@ export function createDirectActorUtteranceSubmit(
         }
       },
     });
-    deps.onMovement(result.movement);
+    // The box is free again once the reply is out; the movement follows on its own,
+    // unless a newer question has replaced it.
+    void result.movement.then((movement) => {
+      if (turn === latestTurn) deps.onMovement(movement);
+    });
   };
 }

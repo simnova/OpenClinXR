@@ -48,10 +48,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
     });
     expect(order).toEqual(["fetch-movement", "speak:Of course, like this."]);
     expect(result.caption).toBe("Of course, like this.");
-    expect(result.movement).toMatchObject({ movementId: "raise-right-arm", state: "live", checksPassed: true });
-    // The technical detail stays in the result/window evidence, not the learner status line.
-    expect(result.movementStatusLine).toContain("Movement raise-right-arm: live");
-    expect(result.movementStatusLine).toContain("checks passed");
+    expect(await result.movement).toMatchObject({ movementId: "raise-right-arm", state: "live", checksPassed: true });
   });
 
   it("PHY12 fix 1: the movement fetch starts while speaking is still gated (speaking never waits, movement never waits)", async () => {
@@ -73,7 +70,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
     expect(getActorMovement).toHaveBeenCalledTimes(1);
     releaseSpeak?.();
     const result = await pending;
-    expect(result.movement.state).toBe("live");
+    expect((await result.movement).state).toBe("live");
   });
 
   it("PHY12 fix 1/2: a slow movement never changes the reply the speak path received", async () => {
@@ -95,10 +92,11 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(spoken).toEqual(["Of course, like this."]);
-    releaseMovement?.(liveMovementResponse());
+    // The turn is over once the reply is out: the learner can ask again before the movement arrives.
     const result = await pending;
+    releaseMovement?.(liveMovementResponse());
     expect(result.caption).toBe("Of course, like this.");
-    expect(result.movement.state).toBe("live");
+    expect((await result.movement).state).toBe("live");
   });
 
   it("PHY12 fix 2: a 202 pending answer is polled every 500 ms until the clip arrives", async () => {
@@ -119,13 +117,14 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       speak: () => undefined,
       now: () => now,
       sleep: async (ms) => {
+        if (ms > 500) return new Promise<void>(() => undefined); // the overall limit
         sleeps.push(ms);
         now += ms;
       },
     });
+    expect((await result.movement).state).toBe("live");
     expect(getActorMovement).toHaveBeenCalledTimes(3);
     expect(sleeps).toEqual([500, 500]);
-    expect(result.movement.state).toBe("live");
   });
 
   it("PHY12 fix 2: pending past 6 s in all becomes state none, reason late", async () => {
@@ -141,12 +140,32 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       speak: () => undefined,
       now: () => now,
       sleep: async (ms) => {
+        if (ms > 500) return new Promise<void>(() => undefined); // the overall limit
         now += ms;
       },
     });
-    expect(result.movement).toEqual({ movementId: "raise-right-arm", state: "none", reason: "late" });
+    expect(await result.movement).toEqual({ movementId: "raise-right-arm", state: "none", reason: "late" });
     expect(now).toBeGreaterThanOrEqual(6000);
     expect(getActorMovement.mock.calls.length).toBeGreaterThanOrEqual(12);
+  });
+
+  it("a request the API never answers is given up when the time is over", async () => {
+    const client = fakeClient({ getActorMovement: vi.fn(() => new Promise(() => undefined)) as never });
+    const limits: number[] = [];
+    const result = await sendDirectActorUtterance({
+      client,
+      stationRunId: "run_1",
+      actorId: "patient_test_v1",
+      text: "can you raise your right arm?",
+      atSecond: 12,
+      speak: () => undefined,
+      now: () => 0,
+      sleep: async (ms) => {
+        limits.push(ms);
+      },
+    });
+    expect(await result.movement).toEqual({ movementId: "raise-right-arm", state: "none", reason: "late" });
+    expect(limits).toEqual([6000]);
   });
 
   it("normal question: no ref, no fetch, movement none with reason", async () => {
@@ -167,8 +186,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       speak: () => undefined,
     });
     expect(getActorMovement).not.toHaveBeenCalled();
-    expect(result.movement).toEqual({ movementId: null, state: "none", reason: "not_an_exam_request" });
-    expect(result.movementStatusLine).toBe("Movement none: none (not_an_exam_request)");
+    expect(await result.movement).toEqual({ movementId: null, state: "none", reason: "not_an_exam_request" });
   });
 
   it("fetch failure and invalid clip are summarised, not thrown", async () => {
@@ -185,7 +203,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       atSecond: 12,
       speak: () => undefined,
     });
-    expect(failed.movement).toMatchObject({ state: "invalid", reason: "movement_fetch_failed" });
+    expect(await failed.movement).toMatchObject({ state: "invalid", reason: "movement_fetch_failed" });
 
     const badClient = fakeClient({
       getActorMovement: vi.fn(async () => ({ movementId: "raise-right-arm", state: "live", clip: { frames: 1 } })) as never,
@@ -198,6 +216,6 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       atSecond: 12,
       speak: () => undefined,
     });
-    expect(invalid.movement.state).toBe("invalid");
+    expect((await invalid.movement).state).toBe("invalid");
   });
 });

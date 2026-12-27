@@ -12,6 +12,8 @@ type Case = {
 };
 
 const REQUESTS: Case[] = [
+  { text: "put your right arm up for me", expected: "raise-right-arm" },
+  { text: "left arm up and hold it there", expected: "raise-left-arm" },
   { text: "can you raise your right arm?", expected: "raise-right-arm" },
   { text: "please raise your left arm", expected: "raise-left-arm" },
   { text: "could you lift your right hand?", expected: "raise-right-arm" },
@@ -86,6 +88,8 @@ const REQUESTS: Case[] = [
 ];
 
 const NON_REQUESTS: Case[] = [
+  { text: "right arm up is hard", expected: null },
+  { text: "left arm up makes the pain worse", expected: null },
   { text: "did you raise your arm?", expected: null },
   { text: "did you raise your right arm?", expected: null },
   { text: "have you raised your right arm before?", expected: null },
