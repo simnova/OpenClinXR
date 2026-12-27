@@ -90,7 +90,8 @@ def main() -> None:
     parser.add_argument("--fallback-dir", default=os.environ.get("MOTION_FALLBACK_DIR", ""))
     parser.add_argument("--stub", action="store_true", help="pattern generator, no models")
     parser.add_argument(
-        "--no-warmup", action="store_true",
+        "--no-warmup",
+        action="store_true",
         help="skip the warmup + test generation at load (first clip may be slower)",
     )
     args = parser.parse_args()
@@ -102,9 +103,7 @@ def main() -> None:
     else:
         from generators import clamp_steps
 
-        generator = KimodoGenerator(
-            args.models_dir, precision=args.precision, steps=clamp_steps(args.steps)
-        )
+        generator = KimodoGenerator(args.models_dir, precision=args.precision, steps=clamp_steps(args.steps))
         print(f"[motion-service] loading Kimodo-SOMA-RP-v1.2 + Qwen3 adapter ({args.precision})...", flush=True)
         t0 = time.perf_counter()
         generator.load(warmup=not args.no_warmup)

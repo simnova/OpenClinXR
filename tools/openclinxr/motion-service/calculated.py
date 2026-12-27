@@ -21,8 +21,13 @@ import numpy as np
 import retarget as retarget_mod
 from keyposes import PersonContext
 from rig import (
-    RestingPose, Skeleton, axis_angle_mat_unit, fk_with_deltas, mat_to_rotvec,
-    rotation_from_to, rotvec_to_mat,
+    RestingPose,
+    Skeleton,
+    axis_angle_mat_unit,
+    fk_with_deltas,
+    mat_to_rotvec,
+    rotation_from_to,
+    rotvec_to_mat,
 )
 
 
@@ -121,8 +126,7 @@ def _breath_targets(ctx: PersonContext, frac: float, amp_scale: float, phase: fl
     # low (spine05/spine04) so the chest joint itself travels furthest
     # (measured bar: spine03 displacement >= 8 mm).
     cum = 0.0
-    for bone, deg in (("spine05", 3.0), ("spine04", 4.0), ("spine03", 2.0),
-                      ("spine02", 1.5), ("spine01", 1.5)):
+    for bone, deg in (("spine05", 3.0), ("spine04", 4.0), ("spine03", 2.0), ("spine02", 1.5), ("spine01", 1.5)):
         cum += np.radians(deg)
         targets[bone] = axis_angle_mat_unit(ctx.side, sign * cum * e)
     spine_cum = cum
@@ -133,8 +137,7 @@ def _breath_targets(ctx: PersonContext, frac: float, amp_scale: float, phase: fl
     ext = axis_angle_mat_unit(ctx.side, sign * spine_cum * e)
     for side, sgn in (("L", -1.0), ("R", 1.0)):
         targets[f"shoulder01.{side}"] = ext @ axis_angle_mat_unit(ctx.torso, sgn * sign * roll)
-        targets[f"upperarm01.{side}"] = ext @ axis_angle_mat_unit(
-            ctx.torso, sgn * sign * roll * 2.3)
+        targets[f"upperarm01.{side}"] = ext @ axis_angle_mat_unit(ctx.torso, sgn * sign * roll * 2.3)
         if ctx.posture == "lying" and f"wrist.{side}" in ctx.skel.name2idx:
             # Lying only (PHY8): the trunk/shoulder roll otherwise carries
             # the thumbs 4-10 mm into the pad at peak inhale (measured on
@@ -142,13 +145,10 @@ def _breath_targets(ctx: PersonContext, frac: float, amp_scale: float, phase: fl
             # repair search. Counter the roll at the wrist and extend it
             # slightly about the side axis so the hand stays relaxed above
             # the pad from the start -- no repair search is needed.
-            targets[f"wrist.{side}"] = axis_angle_mat_unit(
-                ctx.side, np.radians(-5.0) * e) @ ext
+            targets[f"wrist.{side}"] = axis_angle_mat_unit(ctx.side, np.radians(-5.0) * e) @ ext
     # Chin lifts slightly on the inhale (on top of the spine extension).
-    targets["neck03"] = axis_angle_mat_unit(
-        ctx.side, sign * (spine_cum * e + np.radians(1.5) * e))
-    targets["head"] = axis_angle_mat_unit(
-        ctx.side, sign * (spine_cum * e + np.radians(3.0) * e))
+    targets["neck03"] = axis_angle_mat_unit(ctx.side, sign * (spine_cum * e + np.radians(1.5) * e))
+    targets["head"] = axis_angle_mat_unit(ctx.side, sign * (spine_cum * e + np.radians(3.0) * e))
     return targets
 
 
@@ -202,8 +202,7 @@ def _lean_spine_targets(ctx: PersonContext, cum_deg: float):
     return loc
 
 
-def _lean_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
-                 duration: float, seed: int):
+def _lean_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str, duration: float, seed: int):
     """Lean forward, calculated (no Kimodo, PHY8).
 
     Trunk pitch is calibrated per person (binary search on the resting
@@ -217,9 +216,15 @@ def _lean_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
     rng_np = np.random.default_rng(seed)
     chord_target_deg = float(rng_np.uniform(27.0, 33.0))
     rest_rot = {n["name"]: rest_world[i][:3, :3] for i, n in enumerate(skel.nodes)}
-    top_name = "neck02" if "neck02" in ctx.pos else max(
-        (b for b in _SPINE_WEIGHTS if b in ctx.pos),
-        key=lambda b: ctx.skel.depth[ctx.skel.name2idx[b]], default="head")
+    top_name = (
+        "neck02"
+        if "neck02" in ctx.pos
+        else max(
+            (b for b in _SPINE_WEIGHTS if b in ctx.pos),
+            key=lambda b: ctx.skel.depth[ctx.skel.name2idx[b]],
+            default="head",
+        )
+    )
     rest_vec = ctx.pos[top_name] - ctx.pos["root"]
 
     def chord_for_cum(cum_deg: float) -> float:
@@ -258,13 +263,12 @@ def _lean_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
         if f in (0, n_out - 1):
             tg = {b: rest_rot[b] for b in tg}
         by_spine.append(tg)
-    base_tracks = retarget_mod.world_targets_to_tracks(
-        skel, pose, rest_world, by_spine, list(by_spine[0].keys()))
+    base_tracks = retarget_mod.world_targets_to_tracks(skel, pose, rest_world, by_spine, list(by_spine[0].keys()))
     # Shoulder (upperarm01 joint) positions per frame under the trunk.
     shoulder_tracked = {f"upperarm01.{s}" for s in ("L", "R") if f"upperarm01.{s}" in skel.name2idx}
     shoulder_pos = []
     for f in range(n_out):
-        d = {b: np.array(v[f * 3:f * 3 + 3], float) for b, v in base_tracks.items()}
+        d = {b: np.array(v[f * 3 : f * 3 + 3], float) for b, v in base_tracks.items()}
         got = fk_with_deltas(skel, pose, rest_world, d, shoulder_tracked) if shoulder_tracked else {}
         shoulder_pos.append({n: got[n][1] for n in got})
 
@@ -298,8 +302,7 @@ def _lean_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
                 continue
             u = to_wr / dist
             # Elbow guess: rest elbow carried by the trunk pitch.
-            guess = sh_pos + (axis_angle_mat_unit(ctx.side, np.radians(cum_total) * e)
-                              @ (rest_el - rest_sh))
+            guess = sh_pos + (axis_angle_mat_unit(ctx.side, np.radians(cum_total) * e) @ (rest_el - rest_sh))
             a = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
             h = float(np.sqrt(max(l1 * l1 - a * a, 0.0)))
             radial = guess - (sh_pos + a * u)
@@ -321,8 +324,7 @@ def _lean_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
                 return fore_rot @ _unit(ctx.pos[rest_b] - ctx.pos[rest_a])
 
             tg[sh_b] = seg_target(sh_b, sh_b, el_b, upper_dir)
-            tg[el_b] = seg_target(el_b, el_b, mid_b if has_mid else wr_b,
-                                  _bent(el_b, mid_b if has_mid else wr_b))
+            tg[el_b] = seg_target(el_b, el_b, mid_b if has_mid else wr_b, _bent(el_b, mid_b if has_mid else wr_b))
             if has_mid:
                 tg[mid_b] = seg_target(mid_b, mid_b, wr_b, _bent(mid_b, wr_b))
             if wr_b in rest_rot:
@@ -345,7 +347,6 @@ def _finger_delta_tracks(ctx: PersonContext, rest_rot, envs, side: str = "R"):
     pos = ctx.pos
     wrist = pos[f"wrist.{side}"]
     out: dict[str, np.ndarray] = {}
-    frames = len(envs)
     env_arr = np.asarray(envs, float)
     for fi in range(1, 6):
         names = [f"finger{fi}-{jj}.{side}" for jj in (1, 2, 3)]
@@ -383,8 +384,20 @@ def _point_env(frac: float, duration: float) -> float:
     return 1.0 - _smooth(hold_end, 0.96, frac)
 
 
-def _point_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
-                  duration: float, seed: int, target_point=None, target_direction=None):
+# Cosine to the chest's facing direction; below it the arm would pass through the head or trunk.
+POINT_BEHIND_LIMIT = -0.2
+
+
+def _point_tracks(
+    skel: Skeleton,
+    pose: RestingPose,
+    rest_world,
+    posture: str,
+    duration: float,
+    seed: int,
+    target_point=None,
+    target_direction=None,
+):
     """Point at the monitor, calculated (PHY8, no Kimodo).
 
     Upper arm, forearm and hand are aimed along the target direction
@@ -397,8 +410,8 @@ def _point_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
     remaining angle from the final tracks."""
     if target_point is None and target_direction is None:
         raise ValueError(
-            "point-at-monitor requires target_point (or target_direction) "
-            "from the caller; there is no default target")
+            "point-at-monitor requires target_point (or target_direction) from the caller; there is no default target"
+        )
     ctx = PersonContext(skel, pose, rest_world, posture)
     rest_rot = {n["name"]: rest_world[i][:3, :3] for i, n in enumerate(skel.nodes)}
     shoulder = ctx.pos["upperarm01.R"]
@@ -406,12 +419,13 @@ def _point_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
         tdir = _unit(np.asarray(target_direction, float))
     else:
         tdir = _unit(np.asarray(target_point, float) - shoulder)
+    if float(tdir @ ctx.facing) < POINT_BEHIND_LIMIT:
+        raise ValueError("point target is behind the person: the arm cannot point there")
     n_out = max(2, int(round(duration * retarget_mod.FPS)))
     envs = [_point_env(f / max(n_out - 1, 1), duration) for f in range(n_out)]
     wrist = ctx.pos["wrist.R"]
     elbow = ctx.pos["lowerarm01.R"]
-    tip_name = next((n for n in ("finger2-3.R", "finger2-2.R", "finger2-1.R", "finger3-3.R")
-                     if n in ctx.pos), None)
+    tip_name = next((n for n in ("finger2-3.R", "finger2-2.R", "finger2-1.R", "finger3-3.R") if n in ctx.pos), None)
     # Aim from the STRAIGHTENED index line (wrist -> finger2-1): the
     # finger tracks straighten finger2 against its resting bend, so at
     # the peak the whole index lies along wrist->finger2-1 rotated by
@@ -447,8 +461,7 @@ def _point_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
         if f in (0, n_out - 1):
             tg = {b: rest_rot[b] for b in tg}
         by_frame.append(tg)
-    tracks = retarget_mod.world_targets_to_tracks(
-        skel, pose, rest_world, by_frame, list(by_frame[0].keys()))
+    tracks = retarget_mod.world_targets_to_tracks(skel, pose, rest_world, by_frame, list(by_frame[0].keys()))
     for bone, arr in _finger_delta_tracks(ctx, rest_rot, envs, "R").items():
         vals = [round(float(v), 4) + 0.0 for v in arr.reshape(-1)]
         if max((abs(x) for x in vals), default=0.0) >= 0.008:
@@ -457,19 +470,42 @@ def _point_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str,
     return tracks, n_out
 
 
-CALCULATED_IDS = ("turn-head", "turn-head-left", "turn-head-right", "shrug",
-                  "deep-breath", "lean-forward", "point-at-monitor")
+CALCULATED_IDS = (
+    "turn-head",
+    "turn-head-left",
+    "turn-head-right",
+    "shrug",
+    "deep-breath",
+    "lean-forward",
+    "point-at-monitor",
+)
 
 
-def build_tracks(movement_id: str, skel: Skeleton, pose: RestingPose, rest_world,
-                 posture: str, duration: float, seed: int,
-                 target_point=None, target_direction=None):
+def build_tracks(
+    movement_id: str,
+    skel: Skeleton,
+    pose: RestingPose,
+    rest_world,
+    posture: str,
+    duration: float,
+    seed: int,
+    target_point=None,
+    target_direction=None,
+):
     """Tracks for a calculated movement. Returns (tracks, frames)."""
     if movement_id == "lean-forward":
         return _lean_tracks(skel, pose, rest_world, posture, duration, seed)
     if movement_id == "point-at-monitor":
-        return _point_tracks(skel, pose, rest_world, posture, duration, seed,
-                             target_point=target_point, target_direction=target_direction)
+        return _point_tracks(
+            skel,
+            pose,
+            rest_world,
+            posture,
+            duration,
+            seed,
+            target_point=target_point,
+            target_direction=target_direction,
+        )
     ctx = PersonContext(skel, pose, rest_world, posture)
     rng_np = np.random.default_rng(seed)
     rng = {"amp": float(rng_np.uniform(0.97, 1.05)), "phase": float(rng_np.random())}

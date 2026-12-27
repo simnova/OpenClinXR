@@ -24,14 +24,16 @@ resting pose itself clears by construction of the check tolerance.
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
 
 from rig import RestingPose, Skeleton, fk_with_deltas
 
+WRIST_LIMIT_DEG = 95.0
+
 HAND_POINTS = {
-    side: [f"wrist.{side}"] + [
-        f"finger{fi}-{jj}.{side}" for fi in range(1, 6) for jj in (1, 2, 3)
-    ]
+    side: [f"wrist.{side}"] + [f"finger{fi}-{jj}.{side}" for fi in range(1, 6) for jj in (1, 2, 3)]
     for side in ("L", "R")
 }
 ARM_BONES = {
@@ -110,8 +112,19 @@ def build_surfaces(skel, pose: RestingPose, rest_world, posture: str, allowed: s
     # Trunk ellipsoids are always checked (PHY7): each gets the nearest
     # spine/root/pelvis bone as its driver so it moves with the trunk.
     driver_candidates = [
-        n for n in ("root", "spine01", "spine02", "spine03", "spine04", "spine05",
-                    "neck01", "neck02", "pelvis.L", "pelvis.R")
+        n
+        for n in (
+            "root",
+            "spine01",
+            "spine02",
+            "spine03",
+            "spine04",
+            "spine05",
+            "neck01",
+            "neck02",
+            "pelvis.L",
+            "pelvis.R",
+        )
         if n in rest_pos
     ]
     for seg in pose.segments:
@@ -152,21 +165,30 @@ def build_surfaces(skel, pose: RestingPose, rest_world, posture: str, allowed: s
     # that side's hand points only -- a hand is never measured against
     # its own arm/hand segments.
     for side, other in (("L", "R"), ("R", "L")):
+
         def _other_seg(a_name, b_name, radius, name):
             if a_name in rest_pos and b_name in rest_pos:
                 surfaces.append(
                     {
-                        "name": name, "kind": "capsule", "side": side,
-                        "a_bone": a_name, "b_bone": b_name,
-                        "a": rest_pos[a_name].copy(), "b": rest_pos[b_name].copy(),
+                        "name": name,
+                        "kind": "capsule",
+                        "side": side,
+                        "a_bone": a_name,
+                        "b_bone": b_name,
+                        "a": rest_pos[a_name].copy(),
+                        "b": rest_pos[b_name].copy(),
                         "radius": radius,
                     }
                 )
+
         _other_seg(f"upperarm01.{other}", f"lowerarm01.{other}", 0.055, f"other-upperarm.{other}")
         _other_seg(f"lowerarm01.{other}", f"wrist.{other}", 0.045, f"other-forearm.{other}")
         hand_end = next(
-            (n for n in (f"finger3-3.{other}", f"finger3-2.{other}",
-                         f"finger3-1.{other}", f"finger2-3.{other}") if n in rest_pos),
+            (
+                n
+                for n in (f"finger3-3.{other}", f"finger3-2.{other}", f"finger3-1.{other}", f"finger2-3.{other}")
+                if n in rest_pos
+            ),
             None,
         )
         if hand_end:
@@ -241,9 +263,11 @@ def _depth_matrix(points: np.ndarray, surfaces: list[dict]) -> np.ndarray:
 
 def _surface_order(surfaces: list[dict]) -> list[dict]:
     """Order _depth_matrix columns correspond to (capsules, ellipsoids, planes)."""
-    return ([s for s in surfaces if s["kind"] == "capsule"]
-            + [s for s in surfaces if s["kind"] == "ellipsoid"]
-            + [s for s in surfaces if s["kind"] == "plane"])
+    return (
+        [s for s in surfaces if s["kind"] == "capsule"]
+        + [s for s in surfaces if s["kind"] == "ellipsoid"]
+        + [s for s in surfaces if s["kind"] == "plane"]
+    )
 
 
 def hand_depths(
@@ -401,7 +425,7 @@ def _lift_side(skel, pose, rest_world, deltas, side, surfaces, allowed, max_iter
             # (PHY8 review fix): cap the wrist delta magnitude.
             if bone.startswith("wrist."):
                 wn = float(np.linalg.norm(deltas[bone]))
-                wrist_lim = np.radians(95.0)
+                wrist_lim = np.radians(WRIST_LIMIT_DEG)
                 if wn > wrist_lim:
                     deltas[bone] = deltas[bone] * (wrist_lim / wn)
     return _depths_now(skel, pose, rest_world, deltas, surfaces)[0][side][0] <= 0.0005
@@ -555,8 +579,6 @@ def _clamp_trajectory(flat: dict, bones) -> dict:
         # f41 lying wave swings 6 -> 1). Windowed blur converges on
         # the violation and leaves the rest of the clip untouched.
         n_q = len(quats)
-        lim_rad = np.radians(STEP_LIMIT_DEG)
-        acc_rad = np.radians(STEP_CHANGE_LIMIT_DEG)
         radius = 8
         prev_bad = None
         stall = 0
@@ -648,15 +670,14 @@ def _initial_depths_batched(skel, pose, rest_world, flat, bones, frames, surface
     from rig import rotvecs_to_mats_batch
 
     tracked = _tracked(skel, surfaces)
-    wanted = (set(tracked) | {b for b in bones if b in skel.name2idx})
+    wanted = set(tracked) | {b for b in bones if b in skel.name2idx}
     stack = [skel.name2idx[n] for n in wanted if n in skel.name2idx]
     while stack:
         parent = skel.nodes[stack.pop()]["parent"]
         if parent >= 0 and skel.nodes[parent]["name"] not in wanted:
             wanted.add(skel.nodes[parent]["name"])
             stack.append(parent)
-    order = sorted((skel.name2idx[n] for n in wanted if n in skel.name2idx),
-                   key=lambda i: skel.depth[i])
+    order = sorted((skel.name2idx[n] for n in wanted if n in skel.name2idx), key=lambda i: skel.depth[i])
     rest_local = pose.local_mats(skel)
     root_idx = skel.name2idx.get(pose.root_name)
     delta_mats = {}
@@ -740,8 +761,7 @@ def _initial_depths_batched(skel, pose, rest_world, flat, bones, frames, surface
                 center_f = np.tile(np.asarray(seg["center"], float), (frames, 1))
                 axes_f = np.tile(np.asarray(seg["axes"], float), (frames, 1, 1))
             else:
-                center_f = p_cur + np.einsum(
-                    "fij,j->fi", rd, np.asarray(seg["center"], float) - p_rest)
+                center_f = p_cur + np.einsum("fij,j->fi", rd, np.asarray(seg["center"], float) - p_rest)
                 axes_f = np.asarray(seg["axes"], float) @ np.transpose(rd, (0, 2, 1))
             rel = pts - center_f[:, None, :]
             v = np.einsum("fkj,fnj->fnk", axes_f, rel)
@@ -772,6 +792,49 @@ def _initial_depths_batched(skel, pose, rest_world, flat, bones, frames, surface
     return out
 
 
+def check_tracks(skel, pose, rest_world, tracks, surfaces) -> dict:
+    """Judge finished tracks as the caller will play them.
+
+    Measured from the returned numbers, never from what a repair step believed.
+    A hand already deeper than the limit at rest is judged against its resting depth."""
+    bones = list(tracks)
+    flat = {b: np.asarray(tracks[b], float).reshape(-1, 3) for b in bones}
+    frames = len(flat[bones[0]]) if bones else 0
+    zero = {b: np.zeros(3) for b in bones}
+
+    def worst_at(f):
+        deltas = {b: flat[b][f] for b in bones}
+        return max(d[0] for d in _depths_now(skel, pose, rest_world, deltas, surfaces)[0].values())
+
+    batched = _initial_depths_batched(skel, pose, rest_world, flat, bones, frames, surfaces) if frames else []
+    if batched is None:
+        depth = max(worst_at(f) for f in range(frames))
+    else:
+        depth = max((d[0] for frame in batched for d in frame.values()), default=0.0)
+    rest = max(d[0] for d in _depths_now(skel, pose, rest_world, zero, surfaces)[0].values())
+    step, change = _track_step_stats(flat, bones)
+    wrist = max(
+        (float(np.degrees(np.linalg.norm(flat[b], axis=1).max())) for b in bones if b.startswith("wrist.")), default=0.0
+    )
+    failed = []
+    if max(depth, 0.0) * 1000 > max(1.0, rest * 1000 + 0.5):
+        failed.append("hand_depth")
+    if step > 10.0:
+        failed.append("step")
+    if change > 3.0:
+        failed.append("step_change")
+    if wrist > WRIST_LIMIT_DEG + 1.0:
+        failed.append("wrist_limit")
+    return {
+        "passed": not failed,
+        "failed": failed,
+        "handDepthMm": round(max(depth, 0.0) * 1000, 1),
+        "maxStepDeg": round(step, 2),
+        "maxStepChangeDeg": round(change, 2),
+        "maxWristDeg": round(wrist, 1),
+    }
+
+
 def correct_tracks(
     skel: Skeleton,
     pose: RestingPose,
@@ -779,6 +842,7 @@ def correct_tracks(
     tracks: dict[str, list[float]],
     allowed: set[str],
     surfaces: list[dict],
+    budget_s: float = 1.5,
 ) -> tuple[dict[str, list[float]], dict]:
     """Per-frame correction: staged scale-to-rest + sequential repair.
 
@@ -793,8 +857,10 @@ def correct_tracks(
     clamping, then a Jacobian arm lift, then spine stages, with a
     whole-frame scale toward rest as last resort (depth wins over step
     at isolated frames; rest clears by construction).
-    Returns (tracks, report) with depths in metres.
+    A search longer than budget_s stops and marks the report timed_out.
+    Returns (tracks, report); check_tracks judges the returned tracks.
     """
+    give_up_at = time.monotonic() + budget_s
     bones = list(tracks)
     frames = len(tracks[bones[0]]) // 3 if bones else 0
     report = {
@@ -822,6 +888,7 @@ def correct_tracks(
             if cand and cand not in stages:
                 stages.append(cand)
         return stages
+
     # Bones whose motion can change a hand depth: hand points' ancestors
     # plus surface drivers. A frame where all of them are at rest has the
     # resting depths (computed once) -- this makes e.g. turn-head, whose
@@ -839,9 +906,7 @@ def correct_tracks(
     relevant_tracked = [b for b in bones if b in relevant]
 
     def depths_at(f, source):
-        if not relevant_tracked or all(
-            not np.any(source[b][f]) for b in relevant_tracked
-        ):
+        if not relevant_tracked or all(not np.any(source[b][f]) for b in relevant_tracked):
             return rest_depths
         deltas = {b: source[b][f].copy() for b in bones}
         return _depths_now(skel, pose, rest_world, deltas, surfaces)[0]
@@ -864,9 +929,12 @@ def correct_tracks(
     # starts/ends exactly at rest and meets the step/step-change bars
     # needs no repair search at all (e.g. a correctly designed lying
     # deep breath -- chest moves ~1 cm, hands never press the pad).
-    if (bones and worst_before <= 0.0005
-            and all(not np.any(flat[b][0]) and not np.any(flat[b][-1]) for b in bones)
-            and _steps_ok(flat, bones)):
+    if (
+        bones
+        and worst_before <= 0.0005
+        and all(not np.any(flat[b][0]) and not np.any(flat[b][-1]) for b in bones)
+        and _steps_ok(flat, bones)
+    ):
         out = {}
         for b in bones:
             vals = [round(float(v), 4) + 0.0 for v in flat[b].reshape(-1)]
@@ -973,11 +1041,6 @@ def correct_tracks(
 
     step_limit = np.radians(9.5)
 
-    def _quat_batch(arr):
-        ang = np.linalg.norm(arr, axis=1)
-        scale = np.where(ang > 1e-12, np.sin(ang / 2) / np.maximum(ang, 1e-12), 0.0)
-        return np.column_stack([arr * scale[:, None], np.cos(ang / 2)])
-
     def _step_vec(cand_b, base_b):
         return _mtrv(_r2m(cand_b) @ _r2m(base_b).T)
 
@@ -990,10 +1053,6 @@ def correct_tracks(
         # corrections are spread by the ramp over neighbouring frames.
         if prev_step is None:
             prev_step = {b: np.zeros(3) for b in bones}
-        cand_arr = np.stack([deltas_f[b] for b in bones])
-        prev_arr = np.stack([prev[b] for b in bones])
-        dots = np.abs(np.sum(_quat_batch(cand_arr) * _quat_batch(prev_arr), axis=1))
-        angs = 2.0 * np.arccos(np.clip(dots, -1.0, 1.0))
         out = dict(deltas_f)
         changed = False
         for i, b in enumerate(bones):
@@ -1033,6 +1092,9 @@ def correct_tracks(
     prev = {b: flat[b][0].copy() for b in bones}
     prev_step = {b: np.zeros(3) for b in bones}
     for f in range(1, frames - 1):
+        if time.monotonic() > give_up_at:
+            report["timed_out"] = True
+            return tracks, report
         deltas = {b: flat[b][f].copy() for b in bones}
         clamped, was_clamped = _clamp_to_prev(deltas, prev, prev_step)
         if was_clamped:
@@ -1054,8 +1116,7 @@ def correct_tracks(
                 def _accepts(d_try):
                     # Target side must clear; the shared-spine trial must
                     # not regress the other side beyond its pre-trial depth.
-                    return (d_try[side][0] <= 0.0005
-                            and d_try[other][0] <= max(0.0005, other_before))
+                    return d_try[side][0] <= 0.0005 and d_try[other][0] <= max(0.0005, other_before)
 
                 def _try_stage(cand):
                     for s_try in ladder:
@@ -1103,9 +1164,7 @@ def correct_tracks(
             # toward the previous final frame until both sides clear
             # (step-safe; the previous frame cleared by construction).
             if any(depths[side][0] > 0.0005 for side in ("L", "R")):
-                blended = _blend_to_prev(
-                    deltas, prev,
-                    lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R")))
+                blended = _blend_to_prev(deltas, prev, lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R")))
                 if blended is not None:
                     deltas, depths = blended
                     corrected_frames.add(f)
@@ -1116,6 +1175,15 @@ def correct_tracks(
             flat[b][f] = deltas[b]
         prev_step = {b: _step_vec(flat[b][f], flat[b][f - 1]) for b in bones}
         prev = {b: flat[b][f].copy() for b in bones}
+    # Wrist limit first, so that smoothing below also evens out its corners.
+    wrist_lim = np.radians(WRIST_LIMIT_DEG)
+    for b in bones:
+        if b.startswith("wrist."):
+            norms = np.linalg.norm(flat[b], axis=1)
+            over = norms > wrist_lim
+            if np.any(over):
+                flat[b][over] *= (wrist_lim / norms[over])[:, None]
+                final = [depths_at(f, flat) for f in range(frames)]
     # Smoothness enforcement (PHY8): if any step or step-change still
     # exceeds the bars -- including the steps into the exact-rest last
     # frame and out of frame 0, which the sequential pass cannot see --
@@ -1127,6 +1195,9 @@ def correct_tracks(
     for _attempt in range(6):
         if _steps_ok(flat, bones):
             break
+        if time.monotonic() > give_up_at:
+            report["timed_out"] = True
+            return tracks, report
         flat = _clamp_trajectory(flat, bones)
         final = [depths_at(f, flat) for f in range(frames)]
         if all(max(d[0] for d in fd.values()) <= 0.0005 for fd in final):
@@ -1146,8 +1217,8 @@ def correct_tracks(
             d_now = _depths_of(cand)
             if any(d_now[s][0] > 0.0005 for s in ("L", "R")):
                 blended, d_now = _blend_to_prev(
-                    cand, prev_d,
-                    lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R")))
+                    cand, prev_d, lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R"))
+                )
                 corr = {b: _r2m(blended[b]) @ _r2m(cand[b]).T for b in bones}
                 for g in range(max(1, f - 2), min(frames - 1, f + 3)):
                     w = 1.0 - abs(g - f) / 3.0
@@ -1160,17 +1231,7 @@ def correct_tracks(
             final[f] = d_now
             prev_d = {b: flat[b][f].copy() for b in bones}
         final = [depths_at(f, flat) for f in range(frames)]
-    # Final wrist-limit enforcement (95 deg) on the output tracks.
-    wrist_lim = np.radians(95.0)
-    for b in bones:
-        if b.startswith("wrist."):
-            norms = np.linalg.norm(flat[b], axis=1)
-            over = norms > wrist_lim
-            if np.any(over):
-                flat[b][over] *= (wrist_lim / np.maximum(norms[over], 1e-12))[:, None]
-    worst_after = max(
-        (max(d[0] for d in frame_depths.values()) for frame_depths in final), default=0.0
-    )
+    worst_after = max((max(d[0] for d in frame_depths.values()) for frame_depths in final), default=0.0)
     out = {}
     for b in bones:
         vals = [round(float(v), 4) + 0.0 for v in flat[b].reshape(-1)]

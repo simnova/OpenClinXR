@@ -135,30 +135,30 @@ def _quats_from_mats_batch(mats: np.ndarray) -> np.ndarray:
     if np.any(sel):
         qw = np.sqrt(np.maximum(0.0, 1.0 + trace[sel])) / 2
         d = np.maximum(4 * qw, 1e-12)
-        quats[sel] = np.column_stack([
-            (m21[sel] - m12[sel]) / d, (m02[sel] - m20[sel]) / d,
-            (m10[sel] - m01[sel]) / d, qw])
+        quats[sel] = np.column_stack(
+            [(m21[sel] - m12[sel]) / d, (m02[sel] - m20[sel]) / d, (m10[sel] - m01[sel]) / d, qw]
+        )
     sel = branch == 1
     if np.any(sel):
         qx = np.sqrt(np.maximum(0.0, 1.0 + m00[sel] - m11[sel] - m22[sel])) / 2
         d = np.maximum(4 * qx, 1e-12)
-        quats[sel] = np.column_stack([
-            qx, (m01[sel] + m10[sel]) / d, (m02[sel] + m20[sel]) / d,
-            (m21[sel] - m12[sel]) / d])
+        quats[sel] = np.column_stack(
+            [qx, (m01[sel] + m10[sel]) / d, (m02[sel] + m20[sel]) / d, (m21[sel] - m12[sel]) / d]
+        )
     sel = branch == 2
     if np.any(sel):
         qy = np.sqrt(np.maximum(0.0, 1.0 + m11[sel] - m00[sel] - m22[sel])) / 2
         d = np.maximum(4 * qy, 1e-12)
-        quats[sel] = np.column_stack([
-            (m01[sel] + m10[sel]) / d, qy, (m12[sel] + m21[sel]) / d,
-            (m02[sel] - m20[sel]) / d])
+        quats[sel] = np.column_stack(
+            [(m01[sel] + m10[sel]) / d, qy, (m12[sel] + m21[sel]) / d, (m02[sel] - m20[sel]) / d]
+        )
     sel = branch == 3
     if np.any(sel):
         qz = np.sqrt(np.maximum(0.0, 1.0 + m22[sel] - m00[sel] - m11[sel])) / 2
         d = np.maximum(4 * qz, 1e-12)
-        quats[sel] = np.column_stack([
-            (m02[sel] + m20[sel]) / d, (m12[sel] + m21[sel]) / d, qz,
-            (m10[sel] - m01[sel]) / d])
+        quats[sel] = np.column_stack(
+            [(m02[sel] + m20[sel]) / d, (m12[sel] + m21[sel]) / d, qz, (m10[sel] - m01[sel]) / d]
+        )
     norms = np.linalg.norm(quats, axis=1, keepdims=True)
     return quats / np.maximum(norms, 1e-12)
 
@@ -192,8 +192,11 @@ def person_frame(skel: Skeleton, rest_world: list[np.ndarray]) -> dict:
     facing = _unit(np.cross(side, torso))
     torso = _unit(np.cross(facing, side))
     return {
-        "side": side, "torso_up": torso, "facing": facing,
-        "world_up": np.array([0.0, 1.0, 0.0]), "positions": pos,
+        "side": side,
+        "torso_up": torso,
+        "facing": facing,
+        "world_up": np.array([0.0, 1.0, 0.0]),
+        "positions": pos,
     }
 
 
@@ -419,8 +422,7 @@ def fk_with_deltas(
         if len(deltas) > 1:
             dn = [n for n in deltas if n in skel.name2idx]
             if dn:
-                batch = rotvecs_to_mats_batch(
-                    np.stack([np.asarray(deltas[n], float) for n in dn]))
+                batch = rotvecs_to_mats_batch(np.stack([np.asarray(deltas[n], float) for n in dn]))
                 delta_mats = {n: batch[i] for i, n in enumerate(dn)}
         current3: dict[int, tuple[np.ndarray, np.ndarray]] = {}
         out3: dict[str, tuple[np.ndarray, np.ndarray]] = {}
@@ -475,4 +477,3 @@ def fk_with_deltas(
         if name in tracked:
             out[name] = (world[:3, :3].copy(), world[:3, 3].copy())
     return out
-

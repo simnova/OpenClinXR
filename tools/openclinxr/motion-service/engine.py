@@ -29,11 +29,14 @@ import movements as movements_mod
 import retarget as retarget_mod
 from generators import KimodoGenerator, StubGenerator, clamp_steps  # noqa: F401
 from job_queue import Job, JobQueue  # noqa: F401 (job_queue, not queue: this
+
 # folder sits first on sys.path, so a module named `queue` would shadow the
 # stdlib module for any library importing it -- PHY8 item 6)
 from rig import RestingPose, Skeleton, fk_all, fk_with_deltas
 
 FPS = 30.0
+# A pointing hand further off than this misleads whoever looks along it.
+POINT_MISS_LIMIT_DEG = 25.0
 
 
 def _fingerprint(obj) -> str:
@@ -59,13 +62,11 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
     remainder when the arm's direction limits fell short."""
     import numpy as np
 
-    tip = next((n for n in ("finger2-3.R", "finger2-2.R", "finger2-1.R", "finger3-3.R")
-                if n in skel.name2idx), None)
+    tip = next((n for n in ("finger2-3.R", "finger2-2.R", "finger2-1.R", "finger3-3.R") if n in skel.name2idx), None)
     if tip is None or "wrist.R" not in skel.name2idx or not frames:
         return None
     rest_wrist = rest_world[skel.name2idx["wrist.R"]][:3, 3]
-    rest_shoulder = rest_world[skel.name2idx["upperarm01.R"]][:3, 3] \
-        if "upperarm01.R" in skel.name2idx else rest_wrist
+    rest_shoulder = rest_world[skel.name2idx["upperarm01.R"]][:3, 3] if "upperarm01.R" in skel.name2idx else rest_wrist
     if tkind == "direction":
         tdir = np.asarray(tval, float)
         tdir = tdir / max(float(np.linalg.norm(tdir)), 1e-12)
@@ -79,7 +80,7 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
     hold_end = min(0.75, 0.30 + 0.6 / max(float(duration), 0.1))
     best_f = int(round(0.5 * (0.30 + hold_end) * (frames - 1)))
     best_f = min(max(best_f, 0), frames - 1)
-    d = {b: np.array(v[best_f * 3:best_f * 3 + 3], float) for b, v in tracks.items()}
+    d = {b: np.array(v[best_f * 3 : best_f * 3 + 3], float) for b, v in tracks.items()}
     got = fk_with_deltas(skel, pose, rest_world, d, tracked)
     wr, tp = got["wrist.R"][1], got[tip][1]
     idx_dir = tp - wr
@@ -126,9 +127,7 @@ class MotionEngine:
             resolved = movements_mod.resolve(request, self.movements)
         except Exception:
             return None
-        return self.fallback_clip(
-            str(request.get("person") or ""), resolved["posture"], resolved["movement_id"]
-        )
+        return self.fallback_clip(str(request.get("person") or ""), resolved["posture"], resolved["movement_id"])
 
     # Back-compat alias (server handler used the underscore name).
     _fallback_for = fallback_for
@@ -164,14 +163,25 @@ class MotionEngine:
             # there is no default target to aim at.
             raise ValueError(
                 "point-at-monitor requires target_point (or target_direction) "
-                "from the caller; there is no default target")
+                "from the caller; there is no default target"
+            )
         rig_fp = _fingerprint(request.get("rig") or {})
         rest_fp = _fingerprint(request.get("resting_pose") or {})
         key = json.dumps(
-            [resolved["movement_id"], resolved["prompt"], person, posture, kind,
-             round(duration, 2), seed, steps, rig_fp, rest_fp,
-             bool(request.get("correct", True)),
-             json.dumps(target_val, sort_keys=True, default=str) if target_val is not None else None],
+            [
+                resolved["movement_id"],
+                resolved["prompt"],
+                person,
+                posture,
+                kind,
+                round(duration, 2),
+                seed,
+                steps,
+                rig_fp,
+                rest_fp,
+                bool(request.get("correct", True)),
+                json.dumps(target_val, sort_keys=True, default=str) if target_val is not None else None,
+            ],
             sort_keys=True,
         )
         with self._cache_lock:
@@ -202,7 +212,13 @@ class MotionEngine:
         t_gen0 = time.perf_counter()
         if kind == "calculated":
             tracks, frames = calculated_mod.build_tracks(
-                resolved["movement_id"], skel, pose, rest_world, posture, duration, seed,
+                resolved["movement_id"],
+                skel,
+                pose,
+                rest_world,
+                posture,
+                duration,
+                seed,
                 target_point=target_val if _tkind == "point" else None,
                 target_direction=target_val if _tkind == "direction" else None,
             )
@@ -213,9 +229,12 @@ class MotionEngine:
             if resolved["needs_target"] and tval is None:
                 raise ValueError(
                     "point-at-monitor requires target_point (or target_direction) "
-                    "from the caller; there is no default target")
+                    "from the caller; there is no default target"
+                )
             specs = keyposes_mod.peak_specs(
-                resolved["movement_id"], ctx, seed,
+                resolved["movement_id"],
+                ctx,
+                seed,
                 target_point=tval if tkind == "point" else None,
                 target_direction=tval if tkind == "direction" else None,
             )
@@ -226,9 +245,7 @@ class MotionEngine:
                 "targetKind": tkind or None,
                 "targetValue": tval,
             }
-            clip = self.generator.generate(
-                resolved["prompt"], duration, seed, steps, constraints=constraints
-            )
+            clip = self.generator.generate(resolved["prompt"], duration, seed, steps, constraints=constraints)
             gen_ms = round((time.perf_counter() - t_gen0) * 1000.0, 1)
             tracks, info_extra = retarget_mod.build_tracks_from_clip(
                 clip, rest_clip, skel, pose, rest_world, allowed, duration
@@ -252,10 +269,34 @@ class MotionEngine:
             tracks, collision_report = collision_mod.correct_tracks(
                 skel, pose, rest_world, tracks, set(allowed), surfaces
             )
+        if request.get("correct", True):
+            checks = collision_mod.check_tracks(skel, pose, rest_world, tracks, surfaces)
+            if collision_report.get("timed_out"):
+                checks = {**checks, "passed": False, "failed": ["correction_timed_out", *checks["failed"]]}
+            if not checks["passed"]:
+                return {
+                    "ok": False,
+                    "status": "failed_checks",
+                    "reason": ", ".join(checks["failed"]),
+                    "movement": resolved["movement_id"],
+                    "checks": checks,
+                    "elapsedMs": round((time.perf_counter() - started) * 1000.0, 1),
+                }
+        else:
+            checks = None
         point_aim = None
         if resolved["movement_id"] == "point-at-monitor" and target_val is not None:
-            point_aim = _point_aim(skel, pose, rest_world, tracks, frames, _tkind, target_val,
-                                   duration=duration)
+            point_aim = _point_aim(skel, pose, rest_world, tracks, frames, _tkind, target_val, duration=duration)
+            if point_aim and point_aim["remainingAngleDeg"] > POINT_MISS_LIMIT_DEG:
+                return {
+                    "ok": False,
+                    "status": "failed_checks",
+                    "reason": "target_not_reached",
+                    "movement": resolved["movement_id"],
+                    "checks": checks,
+                    "pointAim": point_aim,
+                    "elapsedMs": round((time.perf_counter() - started) * 1000.0, 1),
+                }
         result = {
             "ok": True,
             "status": "done",
@@ -279,9 +320,9 @@ class MotionEngine:
             "allowed_bones": sorted(tracks.keys()),
             "tracks": tracks,
             "collision": collision_report,
+            "checks": checks,
             "convention": (
-                "local(frame) = resting_local @ R(rotvec); "
-                "tracks are rotvec xyz per bone, flattened frame-major"
+                "local(frame) = resting_local @ R(rotvec); tracks are rotvec xyz per bone, flattened frame-major"
             ),
         }
         if point_aim is not None:

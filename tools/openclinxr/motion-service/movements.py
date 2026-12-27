@@ -29,9 +29,22 @@ KINDS = ("keyed", "calculated")
 # Free prompts: arms, head and trunk only. spine01 (the pelvis-adjacent
 # joint) and every leg/pelvis bone stay out in every posture.
 FREE_ALLOWED_BONES = [
-    "spine02", "spine03", "spine04", "neck02", "neck03", "head",
-    "shoulder01.L", "upperarm01.L", "lowerarm01.L", "lowerarm02.L", "wrist.L",
-    "shoulder01.R", "upperarm01.R", "lowerarm01.R", "lowerarm02.R", "wrist.R",
+    "spine02",
+    "spine03",
+    "spine04",
+    "neck02",
+    "neck03",
+    "head",
+    "shoulder01.L",
+    "upperarm01.L",
+    "lowerarm01.L",
+    "lowerarm02.L",
+    "wrist.L",
+    "shoulder01.R",
+    "upperarm01.R",
+    "lowerarm01.R",
+    "lowerarm02.R",
+    "wrist.R",
 ]
 
 

@@ -95,6 +95,10 @@ class JobQueue:
         result = self._run(job.request)
         if not isinstance(result, dict):
             result = {"ok": False, "status": "error", "error": "generator returned no result"}
+        if result.get("status") == "failed_checks" and job.request.get("fallback"):
+            clip = self._fallback_clip(job.request, result)
+            if clip is not None:
+                return {**clip, "replaced": result.get("reason")}
         if job.deadline_at is not None and time.monotonic() > job.deadline_at:
             if result.get("ok") and job.request.get("fallback"):
                 clip = self._fallback_clip(job.request, result)

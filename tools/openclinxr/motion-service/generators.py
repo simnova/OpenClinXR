@@ -28,12 +28,23 @@ def clamp_steps(steps) -> int:
 def _stub_rest_joints() -> np.ndarray:
     joints = np.zeros((77, 3))
     base = {
-        0: (0, 0.50, 0), 1: (0, 0.62, 0), 2: (0, 0.74, 0), 3: (0, 0.86, -0.02),
-        4: (0, 0.95, -0.03), 5: (0, 1.00, -0.03), 6: (0, 1.08, -0.03),
-        7: (0, 1.18, -0.02), 9: (0.03, 1.10, 0.03), 10: (-0.03, 1.10, 0.03),
-        11: (0.08, 0.92, -0.02), 12: (0.18, 0.90, -0.02), 13: (0.20, 0.66, 0.04),
+        0: (0, 0.50, 0),
+        1: (0, 0.62, 0),
+        2: (0, 0.74, 0),
+        3: (0, 0.86, -0.02),
+        4: (0, 0.95, -0.03),
+        5: (0, 1.00, -0.03),
+        6: (0, 1.08, -0.03),
+        7: (0, 1.18, -0.02),
+        9: (0.03, 1.10, 0.03),
+        10: (-0.03, 1.10, 0.03),
+        11: (0.08, 0.92, -0.02),
+        12: (0.18, 0.90, -0.02),
+        13: (0.20, 0.66, 0.04),
         14: (0.20, 0.64, 0.28),
-        39: (-0.08, 0.92, -0.02), 40: (-0.18, 0.90, -0.02), 41: (-0.20, 0.66, 0.04),
+        39: (-0.08, 0.92, -0.02),
+        40: (-0.18, 0.90, -0.02),
+        41: (-0.20, 0.66, 0.04),
         42: (-0.20, 0.64, 0.28),
     }
     for idx, pos in base.items():
@@ -71,12 +82,12 @@ class StubGenerator:
         grot = np.tile(np.eye(3), (frames, 77, 1, 1))
         if not neutral and amp > 0:
             if self.pattern == "raise-left":
-                shoulder, elbow, wrist, chain = 12, 13, 14, list(range(13, 39))
+                shoulder, elbow, _wrist, chain = 12, 13, 14, list(range(13, 39))
             elif self.pattern == "push-through-thigh":
-                shoulder, elbow, wrist, chain = 40, 41, 42, list(range(41, 62))
+                shoulder, elbow, _wrist, chain = 40, 41, 42, list(range(41, 62))
                 amp = -0.9
             else:
-                shoulder, elbow, wrist, chain = 40, 41, 42, list(range(41, 62))
+                shoulder, elbow, _wrist, chain = 40, 41, 42, list(range(41, 62))
             for f in range(frames):
                 if env[f] <= 0:
                     continue
@@ -94,14 +105,15 @@ class StubGenerator:
                         joints[f, j] = piv_e + rot_el @ (joints[f, j] - piv_e)
                 grot[f, shoulder] = rot_sh
         return {
-            "posed_joints": joints, "global_rot_mats": grot,
-            "local_rot_mats": grot.copy(), "fps": 30.0,
+            "posed_joints": joints,
+            "global_rot_mats": grot,
+            "local_rot_mats": grot.copy(),
+            "fps": 30.0,
             "parents": list(retarget_mod.SOMA_PARENTS),
             "names": list(retarget_mod.SOMA_NAMES),
         }
 
-    def generate(self, prompt: str, duration: float, seed: int, steps: int,
-                 constraints=None) -> dict:
+    def generate(self, prompt: str, duration: float, seed: int, steps: int, constraints=None) -> dict:
         return self._clip(duration, seed)
 
 
@@ -120,14 +132,14 @@ class KimodoGenerator:
         from kimodo_mlx import Pipeline
 
         t0 = time.perf_counter()
-        self._pipe = Pipeline(
-            text_encoder="qwen", precision=self.precision, models_dir=self.models_dir
-        )
+        self._pipe = Pipeline(text_encoder="qwen", precision=self.precision, models_dir=self.models_dir)
         if warmup:
             self._pipe.warmup()
             _ = self._pipe.generate(
                 "A seated person raises their right arm slowly.",
-                duration=3.0, steps=self.default_steps, seed=1,
+                duration=3.0,
+                steps=self.default_steps,
+                seed=1,
             )
         self.load_seconds = round(time.perf_counter() - t0, 2)
         self.ready = True
@@ -147,8 +159,7 @@ class KimodoGenerator:
         parents = getattr(full, "parents", None)
         if parents is None:
             parents = getattr(full, "joint_parents", None)
-        out.setdefault("parents", [int(p) for p in parents] if parents is not None
-                       else list(retarget_mod.SOMA_PARENTS))
+        out.setdefault("parents", [int(p) for p in parents] if parents is not None else list(retarget_mod.SOMA_PARENTS))
         names = getattr(full, "names", None)
         out.setdefault("names", list(names) if names is not None else list(retarget_mod.SOMA_NAMES))
         return out
@@ -162,8 +173,7 @@ class KimodoGenerator:
             self._rest_cache[posture] = self._as_clip(clip)
         return self._rest_cache[posture]
 
-    def generate(self, prompt: str, duration: float, seed: int, steps: int,
-                 constraints=None) -> dict:
+    def generate(self, prompt: str, duration: float, seed: int, steps: int, constraints=None) -> dict:
         if self._pipe is None:
             raise RuntimeError("kimodo-mlx pipeline not loaded")
         t0 = time.perf_counter()

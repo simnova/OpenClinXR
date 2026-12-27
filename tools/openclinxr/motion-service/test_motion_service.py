@@ -65,13 +65,19 @@ def synthetic_pose() -> dict:
         "bones": {},
         "segments": [
             {
-                "name": "thighR", "kind": "capsule", "p0": [-0.16, 0.40, 0.05],
-                "p1": [-0.16, 0.40, 0.40], "radius": 0.075,
+                "name": "thighR",
+                "kind": "capsule",
+                "p0": [-0.16, 0.40, 0.05],
+                "p1": [-0.16, 0.40, 0.40],
+                "radius": 0.075,
             },
             {"name": "thighL", "kind": "capsule", "p0": [0.16, 0.40, 0.05], "p1": [0.16, 0.40, 0.40], "radius": 0.075},
             {
-                "name": "pelvis", "kind": "ellipsoid", "center": [0, 0.45, 0.05],
-                "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "size": [0.30, 0.18, 0.20],
+                "name": "pelvis",
+                "kind": "ellipsoid",
+                "center": [0, 0.45, 0.05],
+                "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                "size": [0.30, 0.18, 0.20],
             },
         ],
         "support_kind": "chair",
@@ -85,11 +91,13 @@ def _extended_nodes() -> list[dict]:
 
     nodes = [
         node("root", None, [0, 0, 0]),
-        node("spine01", "root", [0, 0.12, 0]),
-        node("spine02", "spine01", [0, 0.11, 0]),
-        node("spine03", "spine02", [0, 0.12, 0]),
-        node("spine04", "spine03", [0, 0.10, 0]),
-        node("neck02", "spine04", [0, 0.09, 0]),
+        # Our people number the spine from the top: spine05 sits on the hips.
+        node("spine05", "root", [0, 0.06, 0]),
+        node("spine04", "spine05", [0, 0.06, 0]),
+        node("spine03", "spine04", [0, 0.11, 0]),
+        node("spine02", "spine03", [0, 0.12, 0]),
+        node("spine01", "spine02", [0, 0.10, 0]),
+        node("neck02", "spine01", [0, 0.09, 0]),
         node("neck03", "neck02", [0, 0.07, 0]),
         node("head", "neck03", [0, 0.09, 0]),
         node("upperleg01.R", "root", [-0.16, -0.05, 0.05]),
@@ -103,7 +111,7 @@ def _extended_nodes() -> list[dict]:
     ]
     for side, sgn in (("R", -1), ("L", 1)):
         nodes += [
-            node(f"clavicle.{side}", "spine03", [sgn * 0.06, 0.06, 0.01]),
+            node(f"clavicle.{side}", "spine02", [sgn * 0.06, 0.06, 0.01]),
             node(f"shoulder01.{side}", f"clavicle.{side}", [sgn * 0.12, 0, 0]),
             node(f"upperarm01.{side}", f"shoulder01.{side}", [sgn * 0.03, -0.05, 0.02]),
             node(f"lowerarm01.{side}", f"upperarm01.{side}", [0, -0.28, 0]),
@@ -121,12 +129,18 @@ def extended_pose() -> dict:
     pose = synthetic_pose()
     pose["segments"] = pose["segments"] + [
         {
-            "name": "chest", "kind": "ellipsoid", "center": [0, 0.85, 0],
-            "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "size": [0.34, 0.36, 0.22],
+            "name": "chest",
+            "kind": "ellipsoid",
+            "center": [0, 0.85, 0],
+            "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            "size": [0.34, 0.36, 0.22],
         },
         {
-            "name": "spine", "kind": "ellipsoid", "center": [0, 0.65, 0],
-            "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "size": [0.26, 0.30, 0.20],
+            "name": "spine",
+            "kind": "ellipsoid",
+            "center": [0, 0.65, 0],
+            "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            "size": [0.26, 0.30, 0.20],
         },
     ]
     return pose
@@ -164,7 +178,7 @@ def frame_positions(skel, pose, rest_world, tracks, frames, names):
     out = {n: [] for n in names}
     rots = {n: [] for n in names}
     for f in range(frames):
-        d = {b: np.array(v[f * 3: f * 3 + 3], float) for b, v in tracks.items()}
+        d = {b: np.array(v[f * 3 : f * 3 + 3], float) for b, v in tracks.items()}
         got = fk_with_deltas(skel, pose, rest_world, d, set(names))
         for n in names:
             rots[n].append(got[n][0])
@@ -179,9 +193,17 @@ class MovementListTest(unittest.TestCase):
         self.assertEqual(
             ids,
             {
-                "raise-right-arm", "raise-left-arm", "raise-both-arms", "wave",
-                "point-at-monitor", "lean-forward", "turn-head", "turn-head-left",
-                "turn-head-right", "shrug", "deep-breath",
+                "raise-right-arm",
+                "raise-left-arm",
+                "raise-both-arms",
+                "wave",
+                "point-at-monitor",
+                "lean-forward",
+                "turn-head",
+                "turn-head-left",
+                "turn-head-right",
+                "shrug",
+                "deep-breath",
             },
         )
         keyed = {m["id"] for m in movs if m["kind"] == "keyed"}
@@ -192,8 +214,16 @@ class MovementListTest(unittest.TestCase):
         )
         # PHY8: lean-forward and point-at-monitor became calculated.
         self.assertEqual(
-            calc, {"turn-head", "turn-head-left", "turn-head-right", "shrug",
-                   "deep-breath", "lean-forward", "point-at-monitor"}
+            calc,
+            {
+                "turn-head",
+                "turn-head-left",
+                "turn-head-right",
+                "shrug",
+                "deep-breath",
+                "lean-forward",
+                "point-at-monitor",
+            },
         )
         for mov in movs:
             lowered = " ".join(movements.prompt_sentence(mov, "seated").lower().split())
@@ -230,15 +260,22 @@ class MovementListTest(unittest.TestCase):
     def test_free_prompt_never_allows_legs_or_pelvis(self):
         movs = movements.load_movements()
         for posture in ("seated", "lying", "standing"):
-            got = movements.resolve(
-                {"prompt": "scratch your knee and hop", "posture": posture}, movs
-            )
+            got = movements.resolve({"prompt": "scratch your knee and hop", "posture": posture}, movs)
             self.assertEqual(got["movement_id"], "free")
             self.assertIsNotNone(got["allowed_bones"])
             forbidden = {
-                "pelvis", "pelvis.L", "pelvis.R", "spine01",
-                "upperleg01.L", "upperleg01.R", "lowerleg01.L", "lowerleg01.R",
-                "foot.L", "foot.R", "toe1-1.L", "toe1-1.R",
+                "pelvis",
+                "pelvis.L",
+                "pelvis.R",
+                "spine01",
+                "upperleg01.L",
+                "upperleg01.R",
+                "lowerleg01.L",
+                "lowerleg01.R",
+                "foot.L",
+                "foot.R",
+                "toe1-1.L",
+                "toe1-1.R",
             }
             self.assertFalse(forbidden & set(got["allowed_bones"]), posture)
             self.assertIn("wrist.R", got["allowed_bones"])
@@ -246,8 +283,7 @@ class MovementListTest(unittest.TestCase):
         # PHY8: check the OUTPUT tracks of a free sentence, not just the
         # allow-list returned by resolve().
         eng = MotionEngine(StubGenerator())
-        res = eng.generate(extended_request(
-            prompt="scratch your knee and hop", posture="seated"))
+        res = eng.generate(extended_request(prompt="scratch your knee and hop", posture="seated"))
         self.assertTrue(res["ok"], res)
         allowed = set(movements.FREE_ALLOWED_BONES)
         self.assertLessEqual(set(res["tracks"]), allowed)
@@ -284,7 +320,7 @@ class EngineTest(unittest.TestCase):
         names = {"wrist.R", "wrist.L", "finger3-1.R", "head", "spine03", "upperarm01.R"}
         names = {n for n in names if n in skel.name2idx}
         for frame in (0, res["frames"] - 1):
-            deltas = {b: np.array(v[frame * 3:frame * 3 + 3], float) for b, v in res["tracks"].items()}
+            deltas = {b: np.array(v[frame * 3 : frame * 3 + 3], float) for b, v in res["tracks"].items()}
             got = fk_with_deltas(skel, pose, world, deltas, names)
             for name in names:
                 rest = world[skel.name2idx[name]][:3, 3]
@@ -302,7 +338,7 @@ class EngineTest(unittest.TestCase):
             rest = world[skel.name2idx[name]][1, 3]
             best = rest
             for f in range(res["frames"]):
-                d = {b: np.array(v[f * 3: f * 3 + 3]) for b, v in res["tracks"].items()}
+                d = {b: np.array(v[f * 3 : f * 3 + 3]) for b, v in res["tracks"].items()}
                 got = fk_with_deltas(skel, pose, world, d, {name})
                 best = max(best, got[name][1][1])
             rises[side] = best - rest
@@ -317,8 +353,7 @@ class EngineTest(unittest.TestCase):
         class RecordingStub(StubGenerator):
             def generate(self, prompt, duration, seed, steps, constraints=None):
                 seen.append(steps)
-                return super().generate(prompt, duration, seed, steps,
-                                        constraints=constraints)
+                return super().generate(prompt, duration, seed, steps, constraints=constraints)
 
         eng = MotionEngine(RecordingStub())
         hi = eng.generate(synthetic_request(seed=31, steps=999))
@@ -383,7 +418,11 @@ class CalculatedTest(unittest.TestCase):
         pose = RestingPose.load(extended_pose())
         world = fk_all(skel, pose)
         pos, _rots = frame_positions(
-            skel, pose, world, res["tracks"], res["frames"],
+            skel,
+            pose,
+            world,
+            res["tracks"],
+            res["frames"],
             {"upperarm01.L", "upperarm01.R"},
         )
         rises = {}
@@ -424,8 +463,7 @@ class BatchMathTest(unittest.TestCase):
         for i in range(64):
             # Rotation-equal (rotvec sign/2pi equivalence allowed near pi).
             np.testing.assert_allclose(rotvec_to_mat(back[i]), mats[i], atol=1e-10)
-            np.testing.assert_allclose(
-                rotvec_to_mat(back[i]), rotvec_to_mat(mat_to_rotvec(mats[i])), atol=1e-10)
+            np.testing.assert_allclose(rotvec_to_mat(back[i]), rotvec_to_mat(mat_to_rotvec(mats[i])), atol=1e-10)
 
     def test_batch_rotvec_conversions_match_scipy(self):
         # PHY8: check against scipy (in tools/spine/python-requirements),
@@ -455,18 +493,14 @@ class CollisionTest(unittest.TestCase):
         world = fk_all(skel, pose)
         frames = 30
         env = np.sin(np.pi * np.linspace(0, 1, frames)) ** 2
-        tracks = {
-            "upperarm01.R": [round(float(v), 4) for v in np.outer(env, [-1.2, 0.0, 0.0]).reshape(-1)]
-        }
+        tracks = {"upperarm01.R": [round(float(v), 4) for v in np.outer(env, [-1.2, 0.0, 0.0]).reshape(-1)]}
         surfaces = collision.build_surfaces(skel, pose, world, "seated", {"upperarm01.R"})
-        fixed, report = collision.correct_tracks(
-            skel, pose, world, tracks, {"upperarm01.R"}, surfaces
-        )
+        fixed, report = collision.correct_tracks(skel, pose, world, tracks, {"upperarm01.R"}, surfaces)
         self.assertGreater(report["worst_depth_before_mm"], 5.0)
         self.assertLessEqual(report["worst_depth_after_mm"], 0.5)
         self.assertGreater(report["corrected_frames"], 0)
         for f in range(frames):
-            d = {b: np.array(v[f * 3: f * 3 + 3]) for b, v in fixed.items()}
+            d = {b: np.array(v[f * 3 : f * 3 + 3]) for b, v in fixed.items()}
             got = fk_with_deltas(skel, pose, world, d, {"wrist.R", "finger3-1.R"})
             # Side-aware depths (hand_depths respects the side-restricted
             # other-arm surfaces; worst_depth over all surfaces would
@@ -481,13 +515,9 @@ class CollisionTest(unittest.TestCase):
         world = fk_all(skel, pose)
         frames = 30
         env = np.sin(np.pi * np.linspace(0, 1, frames)) ** 2
-        tracks = {
-            "spine03": [round(float(v), 4) for v in np.outer(env, [-0.6, 0.0, 0.0]).reshape(-1)]
-        }
+        tracks = {"spine03": [round(float(v), 4) for v in np.outer(env, [-0.6, 0.0, 0.0]).reshape(-1)]}
         surfaces = collision.build_surfaces(skel, pose, world, "seated", {"spine03"})
-        fixed, report = collision.correct_tracks(
-            skel, pose, world, tracks, {"spine03"}, surfaces
-        )
+        fixed, report = collision.correct_tracks(skel, pose, world, tracks, {"spine03"}, surfaces)
         self.assertGreater(report["worst_depth_before_mm"], 5.0)
         self.assertLessEqual(report["worst_depth_after_mm"], 0.5)
 
@@ -499,8 +529,11 @@ class CollisionTest(unittest.TestCase):
         pose_dict = synthetic_pose()
         pose_dict["segments"] = pose_dict["segments"] + [
             {
-                "name": "chest", "kind": "ellipsoid", "center": [0, 0.80, 0],
-                "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "size": [0.72, 0.72, 0.24],
+                "name": "chest",
+                "kind": "ellipsoid",
+                "center": [0, 0.80, 0],
+                "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                "size": [0.72, 0.72, 0.24],
             }
         ]
         skel = synthetic_skeleton()
@@ -511,9 +544,7 @@ class CollisionTest(unittest.TestCase):
         self.assertIn("chest", [s["name"] for s in surfaces])
         frames = 30
         env = np.sin(np.pi * np.linspace(0, 1, frames)) ** 2
-        tracks = {
-            "upperarm01.R": [round(float(v), 4) for v in np.outer(env, [0.0, 0.0, 1.3]).reshape(-1)]
-        }
+        tracks = {"upperarm01.R": [round(float(v), 4) for v in np.outer(env, [0.0, 0.0, 1.3]).reshape(-1)]}
         _fixed, report = collision.correct_tracks(skel, pose, world, tracks, allowed, surfaces)
         self.assertGreater(report["worst_depth_before_mm"], 5.0)
         self.assertLessEqual(report["worst_depth_after_mm"], 0.5)
@@ -523,22 +554,28 @@ class CollisionTest(unittest.TestCase):
         # test allowed spine03 but never tracked it, so the chest
         # stayed exactly still and proved nothing).
         pose2_dict = synthetic_pose()
-        pose2_dict["segments"] = pose2_dict["segments"] + [{
-            "name": "chest", "kind": "ellipsoid", "center": [0, 0.95, 0],
-            "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "size": [0.72, 0.72, 0.24],
-        }]
+        pose2_dict["segments"] = pose2_dict["segments"] + [
+            {
+                "name": "chest",
+                "kind": "ellipsoid",
+                "center": [0, 0.95, 0],
+                "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                "size": [0.72, 0.72, 0.24],
+            }
+        ]
         pose2 = RestingPose.load(pose2_dict)
         surfaces2 = collision.build_surfaces(skel, pose2, world, "seated", allowed)
-        got = fk_with_deltas(skel, pose2, world,
-                             {"spine03": np.array([0.9, 0.0, 0.0])},
-                             collision._tracked(skel, surfaces2))
-        moved = collision._moved_surfaces(surfaces2, got, world, skel,
-                                          {"spine03"})
+        got = fk_with_deltas(
+            skel, pose2, world, {"spine03": np.array([0.9, 0.0, 0.0])}, collision._tracked(skel, surfaces2)
+        )
+        moved = collision._moved_surfaces(surfaces2, got, world, skel, {"spine03"})
         rest_chest = next(s for s in surfaces2 if s["name"] == "chest")
         moved_chest = next(s for s in moved if s["name"] == "chest")
-        disp = float(np.linalg.norm(
-            np.asarray(moved_chest["seg"]["center"], float)
-            - np.asarray(rest_chest["seg"]["center"], float)))
+        disp = float(
+            np.linalg.norm(
+                np.asarray(moved_chest["seg"]["center"], float) - np.asarray(rest_chest["seg"]["center"], float)
+            )
+        )
         self.assertGreater(disp, 0.05)
 
     def test_pad_plane_depth_uses_y_not_x(self):
@@ -556,12 +593,13 @@ class CollisionTest(unittest.TestCase):
         # r900 capsule below while wrist and finger roots are clear.
         skel = Skeleton.from_dict({"nodes": _extended_nodes()})
         pose_dict = extended_pose()
-        pose_dict["segments"] = [
-            s for s in pose_dict["segments"] if s["name"] != "thighR"
-        ] + [
+        pose_dict["segments"] = [s for s in pose_dict["segments"] if s["name"] != "thighR"] + [
             {
-                "name": "thighR", "kind": "capsule", "p0": [-0.21, 0.06, 0.0],
-                "p1": [-0.21, 0.06, 0.30], "radius": 0.055,
+                "name": "thighR",
+                "kind": "capsule",
+                "p0": [-0.21, 0.06, 0.0],
+                "p1": [-0.21, 0.06, 0.30],
+                "radius": 0.055,
             }
         ]
         pose = RestingPose.load(pose_dict)
@@ -681,8 +719,10 @@ class HttpTest(unittest.TestCase):
 
     def _post(self, base, payload, timeout=10.0):
         req = urllib.request.Request(
-            base + "/generate", data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json"}, method="POST",
+            base + "/generate",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read())
@@ -695,8 +735,7 @@ class HttpTest(unittest.TestCase):
             Path(tmp, "f41__seated__wave.json").write_text(json.dumps(clip))
             eng = MotionEngine(_SlowStub(0.8), fallback_dir=tmp)
             base = self._start(eng)
-            bad = self._post(base, {"movement": "raise-right-arm", "person": "ghost",
-                                    "posture": "seated"}, timeout=5.0)
+            bad = self._post(base, {"movement": "raise-right-arm", "person": "ghost", "posture": "seated"}, timeout=5.0)
             self.assertFalse(bad["ok"])
             self.assertEqual(bad["status"], "error")
             good = self._post(base, synthetic_request(person="ghost"))

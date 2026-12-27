@@ -22,16 +22,29 @@ import numpy as np
 from rig import RestingPose, Skeleton, axis_angle_mat, person_frame, rotation_from_to
 
 # SOMA joint indices (see retarget.SOMA_NAMES).
-SOMA = {"shoulder.L": 11, "arm.L": 12, "fore.L": 13, "hand.L": 14, "handend.L": 28,
-        "shoulder.R": 39, "arm.R": 40, "fore.R": 41, "hand.R": 42, "handend.R": 56,
-        "spine1": 1, "spine2": 2, "chest": 3, "neck1": 4, "head": 6, "headend": 7}
+SOMA = {
+    "shoulder.L": 11,
+    "arm.L": 12,
+    "fore.L": 13,
+    "hand.L": 14,
+    "handend.L": 28,
+    "shoulder.R": 39,
+    "arm.R": 40,
+    "fore.R": 41,
+    "hand.R": 42,
+    "handend.R": 56,
+    "spine1": 1,
+    "spine2": 2,
+    "chest": 3,
+    "neck1": 4,
+    "head": 6,
+    "headend": 7,
+}
 REST_PROMPTS = {
     "seated": "A person sits upright on a chair with both feet flat on the "
-              "floor and both hands resting on their thighs, staying still.",
-    "lying": "A person lies on their back on a stretcher staying perfectly "
-             "still, arms resting beside their body.",
-    "standing": "A person stands upright staying perfectly still, arms "
-                "resting beside their body.",
+    "floor and both hands resting on their thighs, staying still.",
+    "lying": "A person lies on their back on a stretcher staying perfectly still, arms resting beside their body.",
+    "standing": "A person stands upright staying perfectly still, arms resting beside their body.",
 }
 
 
@@ -51,8 +64,9 @@ def _frame_from_points(side_v, up_v):
 
 def kimodo_frame(rest_joints) -> dict:
     """Person frame of a SOMA rest frame (posed_joints row)."""
-    return _frame_from_points(rest_joints[SOMA["arm.L"]] - rest_joints[SOMA["arm.R"]],
-                              rest_joints[SOMA["neck1"]] - rest_joints[0])
+    return _frame_from_points(
+        rest_joints[SOMA["arm.L"]] - rest_joints[SOMA["arm.R"]], rest_joints[SOMA["neck1"]] - rest_joints[0]
+    )
 
 
 def map_rotation(our_frame: dict, kimodo_rest_joints) -> np.ndarray:
@@ -80,8 +94,8 @@ class PersonContext:
         frame = person_frame(skel, rest_world)
         self.frame = frame
         self.pos = frame["positions"]
-        self.side = frame["side"]          # person's left
-        self.torso = frame["torso_up"]     # toward the head
+        self.side = frame["side"]  # person's left
+        self.torso = frame["torso_up"]  # toward the head
         self.facing = frame["facing"]
         self.up = frame["world_up"]
 
@@ -107,18 +121,20 @@ def _raise_dirs(ctx: PersonContext, side: str, seed_rng) -> dict:
         def elev(deg, toward_head, out_amt):
             a = np.radians(deg)
             return _unit(ctx.up * np.sin(a) + out * np.cos(a) * out_amt + ctx.torso * toward_head)
-        return {"upper": elev(72, 0.18, 1.0), "fore": elev(82, 0.12, 0.7),
-                "hand": elev(80, 0.10, 0.6)}
+
+        return {"upper": elev(72, 0.18, 1.0), "fore": elev(82, 0.12, 0.7), "hand": elev(80, 0.10, 0.6)}
     # Seated/standing: forearm plane is facing x world-up. Pick the upper-arm
     # elevation so the predicted wrist clears its resting height by ~0.38 m
     # (wrist at/above shoulder height for these rigs), forearm 22 deg steeper.
     target_y = max(ctx.pos[wrist][1] + 0.38, sh_pos[1] + 0.10)
     elev_u = np.radians(10.0)
     for _ in range(60):
+
         def build(eu, ef, out_amt):
             du = _unit(ctx.facing * np.cos(eu) + ctx.up * np.sin(eu) + out * out_amt * np.cos(eu))
             df = _unit(ctx.facing * np.cos(ef) + ctx.up * np.sin(ef) + out * out_amt * 0.6 * np.cos(ef))
             return du, df
+
         du, df = build(elev_u, elev_u + np.radians(22.0), 0.16)
         pred_y = sh_pos[1] + lu * du[1] + lf * df[1]
         err = target_y - pred_y
@@ -149,10 +165,12 @@ def _lean_aims(ctx: PersonContext, seed_rng) -> dict:
     lean = np.radians(58.0 + float(seed_rng.uniform(-2.0, 2.0)))
     axis = ctx.side
     aims = {}
-    for joint, child, frac in ((SOMA["spine1"], SOMA["spine2"], 0.55),
-                               (SOMA["spine2"], SOMA["chest"], 0.80),
-                               (SOMA["chest"], SOMA["neck1"], 1.0),
-                               (SOMA["head"], SOMA["headend"], 1.05)):
+    for joint, child, frac in (
+        (SOMA["spine1"], SOMA["spine2"], 0.55),
+        (SOMA["spine2"], SOMA["chest"], 0.80),
+        (SOMA["chest"], SOMA["neck1"], 1.0),
+        (SOMA["head"], SOMA["headend"], 1.05),
+    ):
         rot = axis_angle_mat(axis, lean * frac)
         aims[joint] = (child, rot @ ctx.torso)
     # Head segment direction (head -> crown) follows the lean like the trunk.
@@ -165,13 +183,11 @@ def _point_dirs(ctx: PersonContext, target_dir: np.ndarray) -> dict:
     return {"upper": du, "fore": _unit(target_dir), "hand": _unit(target_dir)}
 
 
-def peak_specs(movement_id: str, ctx: PersonContext, seed: int,
-               target_point=None, target_direction=None) -> list[dict]:
+def peak_specs(movement_id: str, ctx: PersonContext, seed: int, target_point=None, target_direction=None) -> list[dict]:
     """Key specs: [{fraction, aims_our_world: {soma_joint: (child, dir)}}]."""
     rng = np.random.default_rng(seed)
     if movement_id in ("raise-right-arm", "raise-left-arm", "raise-both-arms"):
-        sides = {"raise-right-arm": ["R"], "raise-left-arm": ["L"],
-                 "raise-both-arms": ["L", "R"]}[movement_id]
+        sides = {"raise-right-arm": ["R"], "raise-left-arm": ["L"], "raise-both-arms": ["L", "R"]}[movement_id]
         aims: dict = {}
         peak_dirs = {}
         for s in sides:
@@ -186,6 +202,7 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int,
             # side's resting segment direction toward its peak direction
             # keep both arms rising in parallel at shoulder width.
             from rig import mat_to_rotvec as _mtrv, rotvec_to_mat as _r2m
+
             mid_specs = []
             for frac, w in ((0.16, 0.20), (0.26, 0.45), (0.68, 0.45), (0.80, 0.20)):
                 iaims: dict = {}
@@ -194,8 +211,11 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int,
                     rest_dirs = {
                         "upper": _unit(ctx.pos[f"lowerarm01.{s}"] - ctx.pos[f"upperarm01.{s}"]),
                         "fore": _unit(ctx.pos[f"wrist.{s}"] - ctx.pos[f"lowerarm01.{s}"]),
-                        "hand": (_unit(ctx.pos[tip] - ctx.pos[f"wrist.{s}"])
-                                 if tip in ctx.pos else _unit(ctx.pos[f"wrist.{s}"] - ctx.pos[f"lowerarm01.{s}"])),
+                        "hand": (
+                            _unit(ctx.pos[tip] - ctx.pos[f"wrist.{s}"])
+                            if tip in ctx.pos
+                            else _unit(ctx.pos[f"wrist.{s}"] - ctx.pos[f"lowerarm01.{s}"])
+                        ),
                     }
                     idirs = {}
                     for seg, rest_dir in rest_dirs.items():
@@ -215,12 +235,16 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int,
             # axis (toward the head), which tilts the upright forearm
             # toward +-side. Seated/standing wave is unchanged.
             out = -ctx.side
+
             def _elev(deg, out_amt, head_amt):
                 a = np.radians(deg)
                 return _unit(ctx.up * np.sin(a) + out * np.cos(a) * out_amt + ctx.torso * head_amt)
-            base = {"upper": _elev(58, 1.0, 0.05),
-                    "fore": _unit(ctx.up + out * 0.15),
-                    "hand": _unit(ctx.up + out * 0.15)}
+
+            base = {
+                "upper": _elev(58, 1.0, 0.05),
+                "fore": _unit(ctx.up + out * 0.15),
+                "hand": _unit(ctx.up + out * 0.15),
+            }
             swing_axis = ctx.torso
             tilt = 28.0
         else:
@@ -229,8 +253,7 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int,
         specs = [{"fraction": 0.22, "aims": _arm_aims("R", base)}]
         for frac, tilt_deg in ((0.36, tilt), (0.50, -tilt), (0.64, tilt), (0.78, -tilt)):
             rot = axis_angle_mat(swing_axis, np.radians(tilt_deg))
-            dirs = {"upper": base["upper"],
-                    "fore": rot @ base["fore"], "hand": rot @ base["hand"]}
+            dirs = {"upper": base["upper"], "fore": rot @ base["fore"], "hand": rot @ base["hand"]}
             specs.append({"fraction": frac, "aims": _arm_aims("R", dirs)})
         return specs
     if movement_id == "point-at-monitor":
@@ -244,7 +267,8 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int,
             # is an error, never a silently invented monitor position.
             raise ValueError(
                 "point-at-monitor requires target_point (or target_direction) "
-                "from the caller; there is no default target")
+                "from the caller; there is no default target"
+            )
         aims = _arm_aims("R", _point_dirs(ctx, tdir))
         return [{"fraction": f, "aims": aims} for f in (0.35, 0.45, 0.55, 0.65)]
     if movement_id == "lean-forward":
@@ -264,8 +288,7 @@ def _depths(parents) -> list[int]:
     return depth
 
 
-def build_constraints(rest_clip, specs: list[dict], duration: float,
-                      our_frame: dict) -> dict:
+def build_constraints(rest_clip, specs: list[dict], duration: float, our_frame: dict) -> dict:
     """Fullbody Kimodo constraints: rest locals at frame 0 and the last
     frame, calculated peak locals at each spec fraction, rest root position
     throughout. rest_clip supplies the SOMA rest frame (last frame)."""
@@ -317,9 +340,7 @@ def build_constraints(rest_clip, specs: list[dict], duration: float,
     if frame_idx[-1] != n_frames - 1:
         frame_idx.append(n_frames - 1)
         locals_keys.append(np.array(l0, float))
-    key_rotvecs = [
-        mats_to_rotvecs_batch(mats).tolist() for mats in locals_keys
-    ]
+    key_rotvecs = [mats_to_rotvecs_batch(mats).tolist() for mats in locals_keys]
     return {
         "type": "fullbody",
         "frame_indices": frame_idx,
