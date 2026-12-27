@@ -199,6 +199,8 @@ export type StationApiClient = {
   startEncounter(stationRunId: string, input: StartEncounterRequest): Promise<RuntimeSessionSummary>;
   recordTraceAction(stationRunId: string, input: TraceActionRequest): Promise<unknown>;
   requestActorResponse(stationRunId: string, input: ActorResponseRequest): Promise<unknown>;
+  /** PHY10: fetch one exam movement started by an actor-response (202 while pending). */
+  getActorMovement(stationRunId: string, movementRefId: string): Promise<unknown>;
   synthesizeActorSpeech(stationRunId: string, input: VoiceSynthesisRequest): Promise<unknown>;
   submitNote(stationRunId: string, input: SubmitNoteRequest): Promise<unknown>;
   listTraceEvents(stationRunId: string): Promise<TraceEventSummary[]>;
@@ -256,6 +258,8 @@ export function createStationApiClient(options: StationApiClientOptions): Statio
       request(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/events`, input, await resolveAuthHeaders()),
     requestActorResponse: async (stationRunId, input) =>
       request(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/actor-response`, input, await resolveAuthHeaders()),
+    getActorMovement: async (stationRunId, movementRefId) =>
+      get(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/actor-movements/${encodeURIComponent(movementRefId)}`, await resolveAuthHeaders()),
     synthesizeActorSpeech: async (stationRunId, input) =>
       request(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/voice-synthesis`, input, await resolveAuthHeaders()),
     submitNote: async (stationRunId, input) =>

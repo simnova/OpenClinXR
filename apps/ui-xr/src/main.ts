@@ -308,10 +308,10 @@ import {
   planStationEquipmentMounts,prepareLoadedEnvironmentShell, 
   REAL_EQUIPMENT_GLTF_BY_ID,resolveStationInteriorLightingVariantId, roomPropColourNumbers, 
   roomPropSuppressedByFixtureOwnership,STRETCHER_DECK_TOP_METERS, 
-  type AssembledStationApiClient as StationApiClient,
+  type AssembledStationApiClient as StationApiClient, type ActorMovementSummary,
   stampRoomPropAliasesOnEquipmentRoot,
   stampSuppressedDeclaredEquipmentOntoFixtures,
-  syncRemoteAssembledPhase,} from "@openclinxr/xr-station";
+  syncRemoteAssembledPhase, sendDirectActorUtterance,} from "@openclinxr/xr-station";
 import {
   assembleStationScene,
   buildStationRoomShell,
@@ -323,7 +323,7 @@ import {
   wireStationPointerInteraction,
 } from "@openclinxr/xr-station-room";
 import { applyEnvironmentAffectCue } from "@openclinxr/xr-station-room/station-environment-affect-cue";
-import { addressTermsForRole, type EncounterSyncEvidence, isEncounterSyncSearch, type UtteranceBoxDeps } from "@openclinxr/xr-sync-client/headset";
+import { addressTermsForRole, type EncounterSyncEvidence, isEncounterSyncSearch, mountDirectLearnerUtteranceBox, type UtteranceBoxDeps } from "@openclinxr/xr-sync-client/headset";
 
 const caseOwnedBedsideApproach = createStationBedsideApproachState();
 let frozenScenePlanAdmission: ScenePlanAdmission = { status: "no_plan_carried" };
@@ -546,7 +546,7 @@ declare global {
       __openClinXrPedsDrive?: GeneratedRuntimeDrive;
       __openClinXrPortalTransitionEvidence?: PackagePortalTransitionEvidence;
     __openClinXrRequestLiveVoiceTurn?: typeof requestUnscriptedLiveTurn;
-    __openClinXrBuiltBundlePlay?: { kind: string; bundleIdentity?: string; reason?: string; message?: string };
+    __openClinXrBuiltBundlePlay?: { kind: string; bundleIdentity?: string; reason?: string; message?: string }; __openClinXrActorMovement?: ActorMovementSummary;
    }
  }
 
@@ -4625,7 +4625,7 @@ recordBootPhase("clock_started");
 // openclinxrSpeakFixture=1 (see apps/ui-xr/src/speak-fixture-bridge.ts).
 initPreparedActorAudioBridge({ getSlot: (id) => generatedHumanoidAnimationSlotsByActorId.get(id), triggerDialogue: (ctx) => triggerHumanoidDialogue(ctx.actorId, ctx.spokenText, (ctx.gazeTarget ?? { kind: "learner_camera", actorId: null }) as HumanoidDialogueGazeTarget, ctx.faceEmotion as HumanoidExpressionEmotion | undefined, ctx.req as HumanoidSpeechEvidence["activeActorRuntimeRealismRequirement"] | undefined, ctx.emotionSource as HumanoidDialogueEmotionContext["source"] | undefined) });
 initSpeakFixtureBridge({ triggerDialogue: (actorId: string, text: string): void => { startPreparedActorTurnAudio({ actorId, spokenText: text }); } });
-window.__openClinXrRequestLiveVoiceTurn = requestUnscriptedLiveTurn;
+window.__openClinXrRequestLiveVoiceTurn = requestUnscriptedLiveTurn; mountDirectLearnerUtteranceBox({ box: { doc: document as never, parent: (dialogueLine.parentElement ?? document.body) as never }, cast: () => { const sc = explicitLearnerCase.scenarioForContext() as { actors?: Array<{ actorId: string; role: string; displayName?: string }> } | undefined; return sc?.actors !== undefined && sc.actors.length > 0 ? sc.actors : encounterRuntimeAssetBundle.actors.map((a) => ({ actorId: a.actorId, role: a.role })); }, enabled: () => window.__openClinXrEncounterSync?.state !== "joined", submit: async (actorId, text) => { if (!stationApi || !remoteStationRunId) return "Not connected to the case server yet."; const runId = remoteStationRunId; const result = await sendDirectActorUtterance({ client: stationApi, stationRunId: runId, actorId, text, atSecond: state.elapsedSecond, speak: async ({ caption, response }) => { const parsed = liveActorTurnFromPayload(response as Record<string, unknown>); if (parsed) registerLiveActorTurn(parsed.plan, parsed.execution, "free_text"); dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }); try { const voice = await stationApi.synthesizeActorSpeech(runId, { actorId, voiceId: "", text: caption, atSecond: state.elapsedSecond }); const voiceRecord = voice !== null && typeof voice === "object" ? (voice as Record<string, unknown>) : undefined; const joined = parsed ? liveActorTurnFromPayload({ actorTurnPlan: parsed.plan, actorTurnExecution: voiceRecord?.["actorTurnExecution"] }) : undefined; if (joined?.execution && parsed && joined.execution.planId === parsed.plan.planId && joined.execution.turnId === parsed.plan.turnId) registerLiveActorTurn(joined.plan, joined.execution, "free_text"); const slotForSpeak = generatedHumanoidAnimationSlotsByActorId.get(actorId); if (slotForSpeak?.activeSpeech) attachBakedCuesToSpeech(slotForSpeak, caption, state.scenarioId, voiceRecord?.["audioEvents"], voiceRecord?.["recachedMouthCues"] as Parameters<typeof attachBakedCuesToSpeech>[4]); } catch { /* local dialogue already played; voice synth failure must not block the movement receipt */ } } }); window.__openClinXrActorMovement = result.movement; return result.movementStatusLine; } });
 // C25: ?encounterSync=ws://... joins the xr-sync room; the server's actor turn plays through the live actor-turn consumer.
 if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-sync-client/headset").then(({ startEncounterSyncFromUrl, writeSyncedDoorwayEyebrow, formatSyncedTopicsLabel }) => startEncounterSyncFromUrl({
   gazeView: () => { const cam = (window as unknown as Record<string, PerspectiveCamera | undefined>)["__openClinXrGazeCamera"]; return cam ? { eye: cam.getWorldPosition(new Vector3()), forward: cam.getWorldDirection(new Vector3()), actors: [...generatedHumanoidActorSlotsByActorId].map(([actorId, slot]) => { const at = slot.getWorldPosition(new Vector3()); return { actorId, x: at.x, y: at.y + 1.18, z: at.z }; }) } : undefined; }, search: window.location.search, noteText: () => patientNoteText.value, actorIds: () => encounterRuntimeAssetBundle.actors.map((actor) => actor.actorId), actorAddressTerms: () => encounterRuntimeAssetBundle.actors.map((actor) => ({ actorId: actor.actorId, terms: addressTermsForRole(actor.role) })), nowMs: () => performance.now(), speech: { xrSession: () => (window as unknown as Record<string, unknown>)["__openClinXrXrSession"] as never, inject: window.location.search.includes("encounterMicInject=1") }, publish: (evidence) => { window.__openClinXrEncounterSync = evidence; },

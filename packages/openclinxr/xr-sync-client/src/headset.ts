@@ -9,6 +9,8 @@
 
 
 export { addressTermsForRole } from "./addressed-actor.js";
+export type { DirectLearnerUtteranceDeps, DirectUtteranceCastActor } from "./direct-utterance.js";
+export { mountDirectLearnerUtteranceBox, resolveDirectAddressee } from "./direct-utterance.js";
 export { formatSyncedTopicsLabel, isEncounterSyncSearch, writeSyncedDoorwayEyebrow } from "./encounter-sync-flags.js";
 export type { EncounterSyncEvidence, UtteranceBoxDeps } from "./encounter-turns.js";
 export { startEncounterSyncFromUrl } from "./encounter-turns.js";

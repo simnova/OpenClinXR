@@ -9,6 +9,20 @@
 export {
   createStationApiPersistenceSink,
 } from "./api-client.js";
+export type {
+  ActorMovementSummary,
+} from "./actor-movement.js";
+export {
+  formatActorMovementStatus,
+  validateActorMovementResponse,
+} from "./actor-movement.js";
+export type {
+  DirectActorTurnDeps,
+  DirectActorTurnResult,
+} from "./direct-actor-turn.js";
+export {
+  sendDirectActorUtterance,
+} from "./direct-actor-turn.js";
 export {
   enableCaptureRendererShadowMap,
   isCaptureShadowPath,
