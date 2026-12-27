@@ -4,6 +4,10 @@
 // Reads apps/ui-xr/public/generated-humanoids/<stem>.glb, writes the tier profile with cast-profile.mjs, builds
 // with build.mjs, and replaces lod/<stem>/{manifest.json,tiers/room.glb,tiers/approach.glb}. The full tier is the
 // shipped GLB itself and is not copied. The source and both tiers are then ingested into the asset store. Re-run the visual gate if the actor's geometry changed shape.
+// Selective caps (2048, room + approach) bound only garment/clothing/prop textures; skin, face, eye,
+// eyebrow, eyelash, teeth and tongue textures stay at source resolution via textureKeepImageIndices.
+// No face-region flag: it makes the regional face bundle unavailable (room drops facial morph targets)
+// and raises room triangle counts, while selective caps already preserve face/skin detail.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +25,7 @@ for (const stem of stems) {
   const work = mkdtempSync(join(tmpdir(), `lod-${stem}-`));
   try {
     const profile = join(work, `${stem}.profile.json`);
-    execFileSync(process.execPath, [join(station, "room/cast-profile.mjs"), source, profile], { stdio: "inherit" });
+    execFileSync(process.execPath, [join(station, "room/cast-profile.mjs"), source, profile, "--selective-room-texture-cap", "2048", "--selective-approach-texture-cap", "2048"], { stdio: "inherit" });
     execFileSync(process.execPath, [join(station, "build.mjs"), "--source", source, "--profile", profile, "--out", join(work, "catalog")], { stdio: "inherit" });
     const target = join(humanoids, "lod", stem);
     mkdirSync(join(target, "tiers"), { recursive: true });

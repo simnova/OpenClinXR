@@ -43,9 +43,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/tiers/approach.glb",
-      "sha256": "7e978e0f3f6e771bdc3f8f86e58669354e4539dbf10351d9877625f31ddb5972",
-      "bytes": 77082124,
-      "gitBlob": "ae68a5c76a95ccefc78e48abb13ed0d8e1e5880c",
+      "sha256": "40f2bd8b21198a9cb4d3e392b6d3494fa7e9ce23411a34b60a28e0dbe7b1d89d",
+      "bytes": 47897532,
+      "gitBlob": "7e6e67630bfa9154c58f0bf3156bbcdb43231fa9",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -55,9 +55,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/tiers/room.glb",
-      "sha256": "8a0b68b100949a6c3d9ce8c8f8ccb56ad3f1e9cc6db44f576f63384425d980cd",
-      "bytes": 62139992,
-      "gitBlob": "275c09772cf96a439d286cdff57826d09270ccc2",
+      "sha256": "e1a2c56dff53f40fd609d1f9fa11dd35eb0438a950f6ee6095f629270c66f8be",
+      "bytes": 32955404,
+      "gitBlob": "86709ef732933762ffb924866796732b2e49ab5c",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -67,9 +67,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/approach.glb",
-      "sha256": "e88693bb6ac00b4aa3595453b62fb78d557ffbff351ae5f725893e5958a6112c",
-      "bytes": 45683048,
-      "gitBlob": "a12e54c120ea469220546a4a47c7ec955d6bdf35",
+      "sha256": "aa0851a08431223f39bf55b725837dcc18e2237127c1cc3fc00591527f2fee3f",
+      "bytes": 24345672,
+      "gitBlob": "48daa1aa69f3b90e62783e200f78216221c21c1d",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -79,9 +79,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/room.glb",
-      "sha256": "f19bb03aab1cc1a2bf4708c5c0c640a668d9bdc3bce4a45d0feaac706af6cb2a",
-      "bytes": 43115468,
-      "gitBlob": "bea1d74387a6965be93ad6ec3d3258c08929d448",
+      "sha256": "27cf85a53ec08e8a2dcc30397ec3821006026f6bee4dd053082227681cc84269",
+      "bytes": 21778092,
+      "gitBlob": "6839be1ec5391efa5d252dfad701f7bf19b127ec",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -91,9 +91,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/tiers/approach.glb",
-      "sha256": "b5141ef496727cc21d11c1f20bb3b49787d9bca4be027755462f0263b5523496",
-      "bytes": 70288448,
-      "gitBlob": "110661cf8b51214925b2101263ddb40c48b4ed68",
+      "sha256": "51d6f78ec0d9ea461c1e62c2ec533bfac77007df000787eb8b30f754760cc059",
+      "bytes": 48106064,
+      "gitBlob": "e707a710e92cd6e3e34d721962139436330ec592",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -103,9 +103,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/tiers/room.glb",
-      "sha256": "0e6b9d2d19ffceeaf17acb3c702c9f5c1072aa50cd7454d4d7a30078e2e94613",
-      "bytes": 55519728,
-      "gitBlob": "368e8a504e0ea050b60062d0123a86046db32e00",
+      "sha256": "a260fd204936a18c0f923b3f6ceb807e6e62becc35ee44ca345a7236c1935fdf",
+      "bytes": 33337344,
+      "gitBlob": "1498070725b1815f3873d2924b6716ce620e723d",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -115,9 +115,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/approach.glb",
-      "sha256": "683518c19c0a61bac84a625885f028e6751482fda191e70c41bd007f6fe2e6b1",
-      "bytes": 35975148,
-      "gitBlob": "b2d26c2334da0095048022db67a866586d324fb6",
+      "sha256": "1590c40b78bf2fe962c315a954f80603ec16dd78326612e4315b551266f593eb",
+      "bytes": 20619028,
+      "gitBlob": "3eded7fcce915d06d162f19bea212e0d3548c33b",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -127,9 +127,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/room.glb",
-      "sha256": "6351ce016d861e64613f7f771354c4cb21798fef1348367e60e43472eaacba88",
-      "bytes": 34164816,
-      "gitBlob": "487f0505d7355628a788291aecf4e388da5e5371",
+      "sha256": "e78d0c69e356f743b488cf0236fc1d8abcaff9c78267eb3fdcbba5a88af0235c",
+      "bytes": 18808696,
+      "gitBlob": "0e212a2300706e64cd526fd3fc586c91d8576018",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -139,9 +139,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/tiers/approach.glb",
-      "sha256": "268aa7c17885a00b6dbc2c52b315129d4a7016eb1b8e16dfae53cec7efa01cb3",
-      "bytes": 56002964,
-      "gitBlob": "b416a58eace6469381906bd408d51de4e17e6897",
+      "sha256": "a7464cca34f11d3151af323b1f2bff299ec231463a03e3ec8264d5b20a8cfcfc",
+      "bytes": 28889188,
+      "gitBlob": "9b50e63fe62a6d49e7754502b442f622820ba57d",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -151,9 +151,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/tiers/room.glb",
-      "sha256": "cf0af03cbdb07c2fb240035dcfe77c440c6c757786c2ee8168403d995ded0989",
-      "bytes": 54200496,
-      "gitBlob": "859e4de0a4127c51ce5033d8cb1e4891059f6b72",
+      "sha256": "39caa0b8f2b8a32443b20d1e9841b17fc01e40b94ad87c222c65429bf9c315ae",
+      "bytes": 27086720,
+      "gitBlob": "acc953184fbaa94b4d9fd5339658de5edd5b3b8e",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -163,9 +163,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/tiers/approach.glb",
-      "sha256": "20624d6bf818971effb4d33ad4805b64cea549449ca498d215c8729411aee621",
-      "bytes": 73674336,
-      "gitBlob": "73fe52e9c83c2b8923d672d05ddc23ec7b061be3",
+      "sha256": "32ea817a2fc11c196cfe9a8c4a562712a8175e0d200f02482dc1f3a242b84938",
+      "bytes": 47798720,
+      "gitBlob": "1178a60d0e48c446f90415fb99d217e91f882d5c",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -175,9 +175,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/tiers/room.glb",
-      "sha256": "ab0d47942cf8f9ea3e54cbb7536bb058596727a88c6ea700d8d5a2682b3f0c7b",
-      "bytes": 59259908,
-      "gitBlob": "5db3459b7b1879a7b8edf98d51b458bfa1cec9a9",
+      "sha256": "70f432f4775d37863c41762afa4ed1801f6576d39e1a1a9fdff90b91ec520e06",
+      "bytes": 33384292,
+      "gitBlob": "559abd50eda38b91fefd4db4f5a606c7e9881440",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -187,9 +187,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-nurse-kevin/tiers/approach.glb",
-      "sha256": "bfed37950b0517514d969b224a0421a57b444937f4bb3490860f1d4636b5620f",
-      "bytes": 61556864,
-      "gitBlob": "2928a15a0a279dbd309556658b6871b8f2cc4e44",
+      "sha256": "502d2f80707b4f352d6085d4843b062a0c75c63887979171df1003278cb46821",
+      "bytes": 47360180,
+      "gitBlob": "6581ee3c863032415e23101d4cf588d2b84f669f",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-nurse-kevin/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -199,9 +199,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-nurse-kevin/tiers/room.glb",
-      "sha256": "da4045aa3630805f5439e0f92455648691113c088df32e477f8fa43199866848",
-      "bytes": 49808372,
-      "gitBlob": "62ff6e7faa2e45583946660906b3d9650bbdb129",
+      "sha256": "cda2c6e86309f4ee33ad65015a4f66d30e5aba1278f6c22b797f6b072f0e9330",
+      "bytes": 35611684,
+      "gitBlob": "a8324bdb0ffb7c2e39cdff3b31657f09f8d178ff",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-nurse-kevin/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -211,9 +211,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-patient-child/tiers/approach.glb",
-      "sha256": "658995e36ab810536a239a6f2bbf3b96bc28b205e17d08270d487925e5fc8d0e",
-      "bytes": 60819728,
-      "gitBlob": "a538b89372131a7d736957c3c2baf7fd81d34af3",
+      "sha256": "6aec2acccb2876b60e8854c4864c36a4afc241b5c3a9eca8f9444d61a1e38c10",
+      "bytes": 48421272,
+      "gitBlob": "c546d24a730c1a2ebc3527c85cdda8fc08919b46",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-patient-child/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -223,9 +223,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-patient-child/tiers/room.glb",
-      "sha256": "22e3527c9fb3459b4cd0b63d3fbe529afe3c4737aab9c604daa88d96a2cd6468",
-      "bytes": 46576176,
-      "gitBlob": "3529ce828341968be0453c61025d0a94ceec0643",
+      "sha256": "77b74486b9eed06060b8c101eecdcc47fac48628bd88f27f043f476ad813260b",
+      "bytes": 34177716,
+      "gitBlob": "47e737ca8ebb058ddb9e6a21c6a2630c62e5c3dd",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-patient-child/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -235,9 +235,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-street-adult-male/tiers/approach.glb",
-      "sha256": "73154f3fb541d964c3b583c31e9c72e2826a0c7ec7e989d7ea5cb7ca8bd82b41",
-      "bytes": 69786648,
-      "gitBlob": "08da3945e2d2babd650d2afa894d303bd23d03ef",
+      "sha256": "4eb481500723b64baca30d8fb74053aa43a598b85562a8059f1e9489fd66f37c",
+      "bytes": 46740772,
+      "gitBlob": "92c8251b3216dfd0bd335f20980cd1d5c3428a7b",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-street-adult-male/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
@@ -247,9 +247,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-street-adult-male/tiers/room.glb",
-      "sha256": "8334aa2a93b33802ae93bd01f61adfc7a8369155b4b5b518b3628afbe0decf20",
-      "bytes": 55007612,
-      "gitBlob": "bf54e1a6ac2aa5888831276c04f2688bde8ebf80",
+      "sha256": "6475e977559c1682bdde151b0a97055a1d86fdf67501c87ee034fb8ae66f710f",
+      "bytes": 31961736,
+      "gitBlob": "b6d0f994aab28a90de5e1303c6ade1330e962206",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-street-adult-male/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
