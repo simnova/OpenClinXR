@@ -547,24 +547,21 @@ def _clamp_trajectory(flat: dict, bones) -> dict:
         ang = np.linalg.norm(arr, axis=1)
         scale = np.where(ang > 1e-12, np.sin(ang / 2) / np.maximum(ang, 1e-12), 0.0)
         quats = np.column_stack([arr * scale[:, None], np.cos(ang / 2)])
-        # Binomial [1,4,6,4,1] blur (diffusion std ~1 frame/iteration):
-        # a width-3 kernel needed >80 iterations for the tail ramps the
-        # forward sequential clamp leaves behind (measured).
-        for _it in range(250):
-            qa = quats.copy()
-            n_q = len(quats)
-            for f in range(1, n_q - 1):
-                acc = 6.0 * quats[f]
-                for off, wgt in ((-2, 1.0), (-1, 4.0), (1, 4.0), (2, 1.0)):
-                    nb = quats[min(n_q - 1, max(0, f + off))]
-                    acc = acc + wgt * (nb if float(nb @ quats[f]) >= 0 else -nb)
-                nrm = float(np.linalg.norm(acc))
-                if nrm > 1e-12:
-                    qa[f] = acc / nrm
-            qa[0] = quats[0]
-            qa[-1] = quats[-1]
-            quats = qa
-            # Back to rotvecs (w>=0 canonical) and check the stats.
+        # Windowed binomial [1,4,6,4,1] blur (PHY8): only frames within
+        # +-8 of a violating step/change are blurred (window edges are
+        # anchors). Global blur was tried first: it diffuses over the
+        # whole clip for hundreds of iterations while a local cusp
+        # slowly rounds out, erasing legitimate oscillation (measured:
+        # f41 lying wave swings 6 -> 1). Windowed blur converges on
+        # the violation and leaves the rest of the clip untouched.
+        n_q = len(quats)
+        lim_rad = np.radians(STEP_LIMIT_DEG)
+        acc_rad = np.radians(STEP_CHANGE_LIMIT_DEG)
+        radius = 8
+        prev_bad = None
+        stall = 0
+        for _it in range(600):
+            # --- locate violations from current quats -> rotvecs ---
             qq = quats.copy()
             neg = qq[:, 3] < 0
             qq[neg] *= -1
@@ -574,9 +571,64 @@ def _clamp_trajectory(flat: dict, bones) -> dict:
             arr = qq[:, :3] * sc[:, None]
             arr[0] = 0.0
             arr[-1] = 0.0
-            ms, mc = _track_step_stats({b: arr}, [b])
-            if ms <= STEP_LIMIT_DEG and mc <= STEP_CHANGE_LIMIT_DEG:
+            steps = _step_rotvecs(arr)
+            if not len(steps):
                 break
+            step_deg = np.degrees(np.linalg.norm(steps, axis=1))
+            bad_frames: set[int] = set()
+            for i, sd in enumerate(step_deg):
+                if sd > STEP_LIMIT_DEG:
+                    bad_frames.update((i, i + 1))
+            if float(step_deg[0]) > STEP_CHANGE_LIMIT_DEG:
+                bad_frames.update((0, 1))
+            if float(step_deg[-1]) > STEP_CHANGE_LIMIT_DEG:
+                bad_frames.update((n_q - 2, n_q - 1))
+            if len(steps) > 1:
+                chg = np.degrees(np.linalg.norm(steps[1:] - steps[:-1], axis=1))
+                for i, cd in enumerate(chg):
+                    if cd > STEP_CHANGE_LIMIT_DEG:
+                        bad_frames.update((i, i + 1, i + 2))
+            if not bad_frames:
+                break
+            # If the same violations persist (harmonic fixed point of
+            # this window -- e.g. a virtual last-step violation whose
+            # ramp needs a longer run), double the window radius.
+            bad_key = frozenset(bad_frames)
+            if bad_key == prev_bad:
+                stall += 1
+                if stall >= 25:
+                    radius = min(radius * 2, n_q)
+                    stall = 0
+            else:
+                stall = 0
+                prev_bad = bad_key
+            window: set[int] = set()
+            for f0 in bad_frames:
+                for g in range(max(0, f0 - radius), min(n_q, f0 + radius + 1)):
+                    window.add(g)
+            # --- one blur iteration inside the window only ---
+            qa = quats.copy()
+            for f in sorted(window):
+                if f == 0 or f == n_q - 1:
+                    continue
+                acc = 6.0 * quats[f]
+                for off, wgt in ((-2, 1.0), (-1, 4.0), (1, 4.0), (2, 1.0)):
+                    nb = quats[min(n_q - 1, max(0, f + off))]
+                    acc = acc + wgt * (nb if float(nb @ quats[f]) >= 0 else -nb)
+                nrm = float(np.linalg.norm(acc))
+                if nrm > 1e-12:
+                    qa[f] = acc / nrm
+            quats = qa
+        # Final rotvecs from quats.
+        qq = quats.copy()
+        neg = qq[:, 3] < 0
+        qq[neg] *= -1
+        sin_half = np.linalg.norm(qq[:, :3], axis=1)
+        ang2 = 2.0 * np.arctan2(sin_half, np.clip(qq[:, 3], -1, 1))
+        sc = np.where(sin_half > 1e-9, ang2 / np.maximum(sin_half, 1e-12), 0.0)
+        arr = qq[:, :3] * sc[:, None]
+        arr[0] = 0.0
+        arr[-1] = 0.0
         out[b] = arr
     return out
 
@@ -1081,11 +1133,13 @@ def correct_tracks(
             corrected_frames.update(range(frames))
             continue
         # Window blend (PHY8): spreading the depth correction over a
-        # +-4 frame triangular window instead of duplicating the
+        # +-2 frame triangular window instead of duplicating the
         # previous frame at f alone -- a single-frame blend recreates
         # a step-change spike (step drops to ~0 then jumps back) that
         # the next blur undoes, cycling without converging (measured
-        # on m67 lying raise-left-arm s11).
+        # on m67 lying raise-left-arm s11). (+-4 was tried first and
+        # damped a wave swing on f41 lying wave s42; +-2 converged
+        # both.)
         prev_d = {b: flat[b][0].copy() for b in bones}
         for f in range(1, frames):
             cand = {b: flat[b][f].copy() for b in bones}
@@ -1095,8 +1149,8 @@ def correct_tracks(
                     cand, prev_d,
                     lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R")))
                 corr = {b: _r2m(blended[b]) @ _r2m(cand[b]).T for b in bones}
-                for g in range(max(1, f - 4), min(frames - 1, f + 5)):
-                    w = 1.0 - abs(g - f) / 5.0
+                for g in range(max(1, f - 2), min(frames - 1, f + 3)):
+                    w = 1.0 - abs(g - f) / 3.0
                     if w <= 0:
                         continue
                     for b in bones:
