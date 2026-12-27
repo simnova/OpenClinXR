@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   findSkinMaterials,
+  resetSkinHighIndexCache,
   resolveSkinTier,
   SKIN_HIGH_MANIFEST_SCHEMA,
   skinHighStemFromAssetPath,
@@ -38,11 +39,22 @@ function makeManifest(overrides: Record<string, unknown> = {}) {
 }
 
 function fetchOk(manifest: unknown = makeManifest()) {
-  return vi.fn(async () => ({
+  return vi.fn(async (url: string) => ({
     ok: true,
     status: 200,
-    json: async () => manifest,
+    json: async () =>
+      typeof url === "string" && url.endsWith("/index.json") ? { stems: [STEM] } : manifest,
   })) as unknown as typeof fetch;
+}
+
+/** Index lists STEM as available; every other URL gets `manifestResponse`. */
+function fetchWithManifestResponse(manifestResponse: unknown) {
+  return vi.fn(async (url: string) => {
+    if (typeof url === "string" && url.endsWith("/index.json")) {
+      return { ok: true, status: 200, json: async () => ({ stems: [STEM] }) };
+    }
+    return manifestResponse;
+  }) as unknown as typeof fetch;
 }
 
 function spyDispose(texture: Texture) {
@@ -191,6 +203,7 @@ describe("findSkinMaterials", () => {
 
 describe("upgradeHumanoidSkinToHighTier", () => {
   beforeEach(() => {
+    resetSkinHighIndexCache();
     vi.stubGlobal("window", { location: { search: "" } } as never);
     vi.stubGlobal("performance", { now: () => 100 } as never);
   });
@@ -263,6 +276,7 @@ describe("upgradeHumanoidSkinToHighTier", () => {
       loadTexture,
     });
 
+    expect(fetchImpl).toHaveBeenCalledWith("/generated-humanoids/skin-high/index.json");
     expect(fetchImpl).toHaveBeenCalledWith(
       "/generated-humanoids/skin-high/mpfb-ob-patient-aisha/manifest.json",
     );
@@ -401,13 +415,13 @@ describe("upgradeHumanoidSkinToHighTier", () => {
       assetPath: ASSET_PATH,
       actorId: "patient",
       tier: "high",
-      fetchImpl: vi.fn(async () => ({
+      fetchImpl: fetchWithManifestResponse({
         ok: false,
         status: 404,
         json: async () => {
           throw new Error("no manifest body");
         },
-      })) as unknown as typeof fetch,
+      }),
       loadTexture,
     });
 
@@ -425,6 +439,73 @@ describe("upgradeHumanoidSkinToHighTier", () => {
   });
 
   it.each([
+    ["an empty index", { stems: [] as string[] }],
+    ["an index omitting the stem", { stems: ["mpfb-other-patient"] }],
+  ])(
+    "returns unavailable without fetching the manifest or textures when %s",
+    async (_label, index) => {
+      const fixture = makeSkinMaterialWithOldMaps();
+      const humanoid = makeHumanoid(fixture.material);
+      const loadTexture = trackingLoadTexture([]);
+      const fetchImpl = vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => index,
+      })) as unknown as typeof fetch;
+
+      const result = await upgradeHumanoidSkinToHighTier({
+        humanoid,
+        assetPath: ASSET_PATH,
+        actorId: "patient",
+        tier: "high",
+        fetchImpl,
+        loadTexture,
+      });
+
+      expect(result).toEqual({ status: "unavailable", tier: "high", stem: STEM });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(fetchImpl).toHaveBeenCalledWith("/generated-humanoids/skin-high/index.json");
+      expect(loadTexture).not.toHaveBeenCalled();
+      expect(fixture.material.map).toBe(fixture.oldAlbedo);
+      expect(skinTierStamp(humanoid)).toEqual({ tier: "high", stem: STEM, status: "unavailable" });
+      expect(windowSkinTier()["patient"]).toEqual({
+        tier: "high",
+        stem: STEM,
+        status: "unavailable",
+      });
+    },
+  );
+
+  it("returns unavailable without fetching the manifest when index.json is non-ok", async () => {
+    const fixture = makeSkinMaterialWithOldMaps();
+    const humanoid = makeHumanoid(fixture.material);
+    const loadTexture = trackingLoadTexture([]);
+    const fetchImpl = vi.fn(async () => ({
+      ok: false,
+      status: 404,
+      json: async () => {
+        throw new Error("no index body");
+      },
+    })) as unknown as typeof fetch;
+
+    const result = await upgradeHumanoidSkinToHighTier({
+      humanoid,
+      assetPath: ASSET_PATH,
+      actorId: "patient",
+      tier: "high",
+      fetchImpl,
+      loadTexture,
+    });
+
+    expect(result).toEqual({ status: "unavailable", tier: "high", stem: STEM });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledWith("/generated-humanoids/skin-high/index.json");
+    expect(loadTexture).not.toHaveBeenCalled();
+    expect(fixture.material.map).toBe(fixture.oldAlbedo);
+    expect(skinTierStamp(humanoid)).toEqual({ tier: "high", stem: STEM, status: "unavailable" });
+  });
+
+  it.each([
     ["invalid JSON", { ok: true, status: 200, json: async () => { throw new Error("bad json"); } }],
     ["wrong schema", { ok: true, status: 200, json: async () => makeManifest({ schema: "other.v1" }) }],
     ["missing textures", { ok: true, status: 200, json: async () => makeManifest({ textures: undefined }) }],
@@ -437,7 +518,7 @@ describe("upgradeHumanoidSkinToHighTier", () => {
       humanoid,
       assetPath: ASSET_PATH,
       tier: "high",
-      fetchImpl: vi.fn(async () => response) as unknown as typeof fetch,
+      fetchImpl: fetchWithManifestResponse(response),
       loadTexture: trackingLoadTexture([]),
     });
 

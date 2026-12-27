@@ -195,6 +195,66 @@ function isSkinHighManifest(value: unknown): value is SkinHighManifest {
   );
 }
 
+/**
+ * Stems with a materialized 4K pack, per `baseUrl`. Mirrors `BODY_LOD_INDEX_URL`
+ * in body-lod-runtime.ts: one `index.json` fetch gates every per-stem manifest
+ * fetch, so actors without a pack never request (and 404 on) a manifest.
+ * Cached only for the default global fetch; a custom `fetchImpl` (tests)
+ * always fetches fresh so cases stay isolated and deterministic.
+ */
+const skinHighIndexCache = new Map<string, Promise<ReadonlySet<string>>>();
+
+export function resetSkinHighIndexCache(): void {
+  skinHighIndexCache.clear();
+}
+
+type SkinHighFetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+async function fetchSkinHighIndexStems(
+  fetchImpl: SkinHighFetch,
+  indexUrl: string,
+  signal?: AbortSignal,
+): Promise<ReadonlySet<string>> {
+  try {
+    const response = signal ? await fetchImpl(indexUrl, { signal }) : await fetchImpl(indexUrl);
+    if (!response?.ok) {
+      return new Set<string>();
+    }
+    const data: unknown = await response.json();
+    if (typeof data !== "object" || data === null) {
+      return new Set<string>();
+    }
+    const stems = (data as { stems?: unknown }).stems;
+    return new Set(
+      Array.isArray(stems)
+        ? stems.filter((stem): stem is string => typeof stem === "string")
+        : [],
+    );
+  } catch {
+    return new Set<string>();
+  }
+}
+
+function skinHighIndexStems(
+  normalizedBaseUrl: string,
+  fetchImpl: SkinHighFetch,
+  signal: AbortSignal | undefined,
+  useCache: boolean,
+): Promise<ReadonlySet<string>> {
+  const indexUrl = `${normalizedBaseUrl}/index.json`;
+  if (!useCache) {
+    return fetchSkinHighIndexStems(fetchImpl, indexUrl, signal);
+  }
+  const cached = skinHighIndexCache.get(normalizedBaseUrl);
+  if (cached) {
+    return cached;
+  }
+  // No signal on the cached fetch: one caller's abort must not poison the shared index.
+  const pending = fetchSkinHighIndexStems(fetchImpl, indexUrl, undefined);
+  skinHighIndexCache.set(normalizedBaseUrl, pending);
+  return pending;
+}
+
 export async function upgradeHumanoidSkinToHighTier(
   options: UpgradeHumanoidSkinToHighTierOptions,
 ): Promise<UpgradeHumanoidSkinToHighTierResult> {
@@ -243,6 +303,7 @@ export async function upgradeHumanoidSkinToHighTier(
       return skipped as unknown as UpgradeHumanoidSkinToHighTierResult;
     }
 
+    const usingDefaultFetch = !options.fetchImpl;
     const fetchImpl = options.fetchImpl
       ?? (typeof fetch === "function"
         ? (url: string, init?: RequestInit) => fetch(url, init)
@@ -251,7 +312,21 @@ export async function upgradeHumanoidSkinToHighTier(
       return unavailable();
     }
 
-    const manifestUrl = `${baseUrl.replace(/\/+$/, "")}/${stem}/manifest.json`;
+    const normalizedBaseUrl = baseUrl.replace(/\/+$/, "");
+    const indexStems = await skinHighIndexStems(
+      normalizedBaseUrl,
+      fetchImpl,
+      options.signal,
+      usingDefaultFetch,
+    );
+    if (options.signal?.aborted) {
+      return aborted();
+    }
+    if (!indexStems.has(stem)) {
+      return unavailable();
+    }
+
+    const manifestUrl = `${normalizedBaseUrl}/${stem}/manifest.json`;
     let response: Response;
     try {
       response = options.signal
