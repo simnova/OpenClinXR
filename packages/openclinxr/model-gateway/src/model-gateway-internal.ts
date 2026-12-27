@@ -71,6 +71,7 @@ export type ActorResponseProviderPromptInput = {
   actorRole: string;
   conversationTurn: number;
   learnerUtterance: string;
+  movementRequested?: boolean;
   visibleFacts: string[];
   retrievedMemoryIds: string[];
   traceContextTags: string[];

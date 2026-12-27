@@ -23,6 +23,23 @@ import type {
 } from "./runtime-types.js";
 import { durableEventRef } from "./trace.js";
 
+/**
+ * PHY12 fix 6: stage directions a model writes ("*raises right arm*",
+ * "(nods)", "[waves]") are removed before a reply is shown, spoken or
+ * traced. This is the one place that does it. Asterisk spans must be words
+ * only (no digits), so arithmetic like "I took 2 * 500 mg" survives, and a
+ * parenthetical starting with a digit ("(500 mg)") is kept.
+ */
+export function stripStageDirections(text: string): string {
+  return text
+    .replace(/\*[A-Za-z][A-Za-z\s'’-]*\*/gu, "")
+    .replace(/\((?:[A-Za-z][A-Za-z\s'’-]{0,40})\)/gu, "")
+    .replace(/\[(?:[A-Za-z][A-Za-z\s'’-]{0,40})\]/gu, "")
+    .replace(/\s+/gu, " ")
+    .replace(/\s+([.!?,;:])/gu, "$1")
+    .trim();
+}
+
 export type ActorTurnTraceAppend = (
   session: SessionRecord,
   input: {
@@ -165,6 +182,7 @@ export async function generateActorResponseFromContext(
       actorRole: actor.role,
       conversationTurn: input.conversationTurn,
       learnerUtterance: input.learnerUtterance,
+      ...(input.movementRequested !== undefined ? { movementRequested: input.movementRequested } : {}),
       visibleFacts: input.actorContext.visibleMemory.facts,
       hiddenFacts: [],
       retrievedMemoryIds: input.actorContext.retrievedMemoryIds,
@@ -280,9 +298,17 @@ async function finalizeCommittedActorTurn(args: {
 
   session.actorTurnInProgress = null;
   session.lastSpeakerActorId = input.actorId;
-  session.frozenActorTurnPlans.set(input.actorId, committedPlan);
 
-  const responseText = lockSpokenTextToPlan ? committedPlan.spokenText : args.response.text;
+  // PHY12 fix 6 (one place): stage directions never reach the shown/spoken
+  // reply, the frozen plan, or the trace. Unchanged text keeps the same plan
+  // object (authored plans are frozen and replay-compared by identity).
+  const cleanPlanText = stripStageDirections(committedPlan.spokenText);
+  const cleanPlan: ActorTurnPlan = cleanPlanText === committedPlan.spokenText
+    ? committedPlan
+    : { ...committedPlan, spokenText: cleanPlanText };
+  session.frozenActorTurnPlans.set(input.actorId, cleanPlan);
+
+  const responseText = lockSpokenTextToPlan ? cleanPlan.spokenText : stripStageDirections(args.response.text);
   const bound = bindPersistedActorTurn({
     scenarioId: host.scenario.scenarioId,
     actorId: input.actorId,
@@ -307,10 +333,10 @@ async function finalizeCommittedActorTurn(args: {
     },
   });
   const boundResponse = lockSpokenTextToPlan
-    ? { ...args.response, text: committedPlan.spokenText }
+    ? { ...args.response, text: cleanPlan.spokenText }
     : bound.authoredBinding
-      ? { ...args.response, text: bound.responseText }
-      : args.response;
+      ? { ...args.response, text: stripStageDirections(bound.responseText) }
+      : { ...args.response, text: stripStageDirections(args.response.text) };
 
   const plannedEvent = host.appendTrace(session, {
     eventType: ACTOR_TURN_PLANNED_EVENT_TYPE,
@@ -319,7 +345,7 @@ async function finalizeCommittedActorTurn(args: {
     actorId: input.actorId,
     ...(primaryTag ? { tag: primaryTag } : {}),
     payload: {
-      actorTurnPlan: committedPlan,
+      actorTurnPlan: cleanPlan,
       ...(generatedSource === "capability-gateway"
         ? {
             deterministicDialogue: {
@@ -344,18 +370,18 @@ async function finalizeCommittedActorTurn(args: {
       traceTags: boundResponse.traceTags,
       provenance: boundResponse.provenance,
       durableEventRef: generatedDurableRef,
-      actorTurnPlan: committedPlan,
+      actorTurnPlan: cleanPlan,
       ...(bound.authoredBinding && !lockSpokenTextToPlan ? { authoredBinding: bound.authoredBinding } : {}),
     },
   });
-  const spokenText = lockSpokenTextToPlan ? committedPlan.spokenText : bound.turn.spokenText;
+  const spokenText = lockSpokenTextToPlan ? cleanPlan.spokenText : bound.turn.spokenText;
   const actorTurn: ScenarioRuntimeActorTurn = {
     ...bound.turn,
     responseText: boundResponse.text,
     ...(spokenText !== undefined ? { spokenText } : {}),
     actorResponseEventSequence: actorResponseEvent.sequence,
     durableEventRef: generatedDurableRef,
-    actorTurnPlan: committedPlan,
+    actorTurnPlan: cleanPlan,
   };
   await host.durableStore?.saveActorTurn?.(session.run.stationRunId, actorTurn);
 
@@ -365,7 +391,7 @@ async function finalizeCommittedActorTurn(args: {
     learnerEvent,
     actorResponseEvent,
     historyTakingCoverage,
-    actorTurnPlan: committedPlan,
+    actorTurnPlan: cleanPlan,
     plannedEvent,
   };
 }

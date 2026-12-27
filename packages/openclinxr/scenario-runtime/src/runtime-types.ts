@@ -149,6 +149,8 @@ export type GenerateActorResponseInput = {
   learnerUtterance: string;
   atSecond: number;
   traceContextTags?: string[];
+  /** PHY12 fix 6: the learner asked this actor for an exam movement. */
+  movementRequested?: boolean;
 };
 
 export type RecordRuntimeClinicalActionInput = RecordClinicalActionInput;
@@ -245,6 +247,8 @@ export type GenerateActorResponseFromContextInput = {
   learnerUtterance: string;
   atSecond: number;
   traceContextTags?: string[];
+  /** PHY12 fix 6: forwarded to the model prompt when a movement was asked for. */
+  movementRequested?: boolean;
   actorContext: ActorModelContext;
   conversationTurn: number;
 };

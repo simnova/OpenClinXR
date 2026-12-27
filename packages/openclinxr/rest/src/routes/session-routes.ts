@@ -1,4 +1,5 @@
 import { resolveSessionLearnerId } from "@openclinxr/auth";
+import { dropActorMovementsForSession } from "../actor-movement-store.js";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import {
   type AssembledStationContext,
@@ -30,6 +31,15 @@ export function registerSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>,
     try {
       const summary = sessionRuntime.endEncounter(stationRunId, { atSecond: body.atSecond ?? 0 });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
+      // PHY12 fix 11: this session's exam movements (and their side/seed
+      // state) are dropped when the session ends.
+      dropActorMovementsForSession(ctx.actorMovements, stationRunId);
+      for (const key of [...ctx.lastRaisedSideByActor.keys()]) {
+        if (key.startsWith(`${stationRunId}:`)) ctx.lastRaisedSideByActor.delete(key);
+      }
+      for (const key of [...ctx.actorMovementRequestCounts.keys()]) {
+        if (key.startsWith(`${stationRunId}:`)) ctx.actorMovementRequestCounts.delete(key);
+      }
       return context.json(summary);
     } catch (error) {
       return sessionErrorResponse(context, error);

@@ -20,6 +20,7 @@ import type {
   ApiAssembledExamDispositionRecord,
   ApiAssembledExamRunRecord,
 } from "./runtime-durable-store.js";
+import type { PendingActorMovementEntry } from "./actor-movement-store.js";
 
 /**
  * Typed composition context for the API app (composition-root pattern).
@@ -58,6 +59,12 @@ export type ApiAppContext = {
   readonly assembledExamDispositions: Map<string, ApiAssembledExamDispositionRecord>;
   /** stationRunId → ScenarioRuntime for sessions started with a non-default scenarioId. */
   readonly perSessionRuntime: Map<string, ScenarioRuntime>;
+  /** PHY12: exam movements started by /actor-response, by movement ref id. */
+  readonly actorMovements: Map<string, PendingActorMovementEntry>;
+  /** PHY12 fix 10: `stationRunId:actorId` → last side actually delivered. */
+  readonly lastRaisedSideByActor: Map<string, "left" | "right">;
+  /** PHY12 fix 9: `stationRunId:actorId` → exam-request count (seed input). */
+  readonly actorMovementRequestCounts: Map<string, number>;
   readonly adminScenarioOverrides: Map<string, AdminGraphqlScenario>;
   readonly sceneGenerationRequests: ApiScenarioSceneGenerationRequestRecord[];
   readonly runtimeRealismEvidenceInputReviewDecisions: ApiRuntimeRealismEvidenceInputReviewDecision[];
@@ -116,6 +123,9 @@ export function createApiAppContext(
     assembledExamRuns: new Map<string, ApiAssembledExamRunRecord>(),
     assembledExamDispositions: new Map<string, ApiAssembledExamDispositionRecord>(),
     perSessionRuntime: new Map<string, ScenarioRuntime>(),
+    actorMovements: new Map<string, PendingActorMovementEntry>(),
+    lastRaisedSideByActor: new Map<string, "left" | "right">(),
+    actorMovementRequestCounts: new Map<string, number>(),
     adminScenarioOverrides: new Map<string, AdminGraphqlScenario>(),
     sceneGenerationRequests,
     runtimeRealismEvidenceInputReviewDecisions: [],

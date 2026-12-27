@@ -54,6 +54,9 @@ function buildActorPersonaSystemPrompt(input: ActorResponseRequest): string {
     `Case details you may speak from: ${input.visibleFacts.join(" ") || "none established yet."}`,
     ...(input.traceContextTags.length > 0 ? [`Current encounter focus: ${input.traceContextTags.join(", ")}.`] : []),
     ...communicationProfileLines(input.actorCommunicationProfile),
+    ...(input.movementRequested === true
+      ? ["Answer in spoken words only, briefly, and do not describe or claim an action."]
+      : []),
     "Respond briefly and naturally, in character.",
     "Do not invent or reveal information beyond what the encounter has established.",
   ];

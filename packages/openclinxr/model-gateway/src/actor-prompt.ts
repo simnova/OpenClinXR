@@ -45,6 +45,7 @@ export function buildActorResponseProviderPromptInput(input: ActorResponseReques
     actorRole: input.actorRole,
     conversationTurn: input.conversationTurn,
     learnerUtterance: input.learnerUtterance,
+    ...(input.movementRequested !== undefined ? { movementRequested: input.movementRequested } : {}),
     visibleFacts: [...input.visibleFacts],
     retrievedMemoryIds: [...input.retrievedMemoryIds],
     traceContextTags: [...input.traceContextTags],

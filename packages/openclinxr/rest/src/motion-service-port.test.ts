@@ -219,6 +219,55 @@ describe("resolveActorMovement order: live checked, else saved, else recorded no
     expect(result).toEqual({ state: "none", reason: "posture_not_offered" });
     expect(generate).not.toHaveBeenCalled();
   });
+  it("PHY12 fix 5: a lying saved pose gets no lean-forward, not even a saved clip", async () => {
+    const savedLying = liveClip({ movement: "lean-forward", source: "fallback" });
+    const readText = vi.fn(async (path: string) =>
+      path.endsWith("patient_test_v1__lying__lean-forward.json") ? JSON.stringify(savedLying) : null,
+    );
+    const generate = vi.fn(async () => liveClip({ movement: "lean-forward" }));
+    const result = await resolveActorMovement({
+      movementId: "lean-forward",
+      person: "patient_test_v1",
+      scenario: edChestPainScenario,
+      posePort: { restingPoseForPerson: async () => ({ pose: { bones: {} }, posture: "lying", source: "test" }) },
+      glbForPerson,
+      motionPort: { generate },
+      fallbackDir: "/saved",
+      readText,
+    });
+    expect(result).toEqual({ state: "none", reason: "posture_not_offered" });
+    expect(generate).not.toHaveBeenCalled();
+    expect(readText).not.toHaveBeenCalled();
+  });
+  it("PHY12 fix 9: resolveActorMovement passes the per-request seed to the port", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const port: MotionServicePort = {
+      generate: async (request) => {
+        seen.push(request as unknown as Record<string, unknown>);
+        return liveClip();
+      },
+    };
+    const result = await resolveActorMovement({ ...baseDeps, motionPort: port, seed: 777001 });
+    expect(result.state).toBe("live");
+    expect(seen[0]?.["seed"]).toBe(777001);
+  });
+  it("PHY12 fix 9: the HTTP port sends the request seed, not a fixed 42", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const fetchImpl = (async (_url: string, init: { body: string }) => {
+      seen.push(JSON.parse(init.body) as Record<string, unknown>);
+      return new Response(JSON.stringify(liveClip()), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+    const port = createHttpMotionServicePort({ baseUrl: "http://127.0.0.1:18796", fetchImpl });
+    await port.generate({
+      movement: "raise-right-arm",
+      person: "p1",
+      posture: "seated",
+      glbPath: "/tmp/p1.glb",
+      restingPose: { bones: {} },
+      seed: 424242,
+    });
+    expect(seen[0]?.["seed"]).toBe(424242);
+  });
   it("point-at-monitor without a target records target_point_unavailable", async () => {
     const result = await resolveActorMovement({
       ...baseDeps,

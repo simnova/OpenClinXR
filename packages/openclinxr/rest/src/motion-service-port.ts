@@ -170,6 +170,8 @@ export interface MotionGenerateRequest {
   posture: MotionPosture;
   glbPath: string;
   restingPose: Record<string, unknown>;
+  /** PHY12 fix 9: per-request seed (session + actor + count); absent keeps the trial default. */
+  seed?: number;
 }
 
 export interface MotionServicePort {
@@ -207,7 +209,7 @@ export function createHttpMotionServicePort(deps: {
           rig: { glb: request.glbPath },
           resting_pose: request.restingPose,
           duration: 3.0,
-          seed: 42,
+          seed: request.seed ?? 42,
           steps: 15,
           deadline_ms: deadlineMs,
           fallback: true,
@@ -341,6 +343,8 @@ export async function resolveActorMovement(deps: {
   motionPort: MotionServicePort | null;
   fallbackDir?: string | null;
   readText?: ReadTextFile;
+  /** PHY12 fix 9: forwarded to the motion service so one request does not look identical every time. */
+  seed?: number;
 }): Promise<ResolvedActorMovement> {
   const readText = deps.readText ?? defaultReadText;
   const fallbackDir = deps.fallbackDir ?? null;
@@ -361,8 +365,10 @@ export async function resolveActorMovement(deps: {
   });
   const posture: MotionPosture = resting?.posture ?? deps.postureHint ?? "seated";
 
+  // PHY12 fix 5: a person who lies by the saved pose gets no lean-forward,
+  // not even a saved clip (the pose path bypassed the case-placement gate).
   if (deps.movementId === "lean-forward" && posture === "lying") {
-    return (await tryFallback(posture)) ?? { state: "none", reason: "posture_not_offered" };
+    return { state: "none", reason: "posture_not_offered" };
   }
   // point-at-monitor needs a caller target point in the person's GLB frame;
   // the API has no reliable conversion from room coordinates today, so the
@@ -389,6 +395,7 @@ export async function resolveActorMovement(deps: {
       posture,
       glbPath,
       restingPose: resting.pose,
+      ...(deps.seed !== undefined ? { seed: deps.seed } : {}),
     });
     const validation = validateMotionClip(raw, deps.movementId);
     if (validation.ok) return { state: validation.clip.state, clip: validation.clip };

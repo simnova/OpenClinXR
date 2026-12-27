@@ -33,6 +33,8 @@ export type ActorResponseRequest = {
   actorCommunicationProfile?: ActorCommunicationProfileContext;
   conversationTurn: number;
   learnerUtterance: string;
+  /** PHY12 fix 6: true when the learner asked this actor for an exam movement. */
+  movementRequested?: boolean;
   visibleFacts: string[];
   hiddenFacts: string[];
   retrievedMemoryIds: string[];
