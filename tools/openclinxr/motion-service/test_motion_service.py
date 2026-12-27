@@ -180,6 +180,25 @@ class CollisionTest(unittest.TestCase):
                 self.assertLessEqual(depth, 0.0005)
 
 
+    def test_trunk_carried_hand_is_corrected_via_spine(self):
+        # Lean-style track: only the spine moves; the hand is carried into the
+        # thigh capsule and must be lifted by adjusting the spine bones.
+        skel = synthetic_skeleton()
+        pose = RestingPose.load(synthetic_pose())
+        world = fk_all(skel, pose)
+        frames = 30
+        env = np.sin(np.pi * np.linspace(0, 1, frames)) ** 2
+        tracks = {
+            "spine03": [round(float(v), 4) for v in np.outer(env, [-0.6, 0.0, 0.0]).reshape(-1)]
+        }
+        surfaces = collision.build_surfaces(skel, pose, world, "seated", {"spine03"})
+        fixed, report = collision.correct_tracks(
+            skel, pose, world, tracks, {"spine03"}, surfaces
+        )
+        self.assertGreater(report["worst_depth_before_mm"], 5.0)
+        self.assertLessEqual(report["worst_depth_after_mm"], 0.5)
+
+
 class QueueTest(unittest.TestCase):
     def test_replacement_and_late(self):
         started = threading.Event()

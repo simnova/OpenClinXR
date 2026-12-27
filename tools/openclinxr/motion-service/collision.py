@@ -182,9 +182,21 @@ def _fk_points(skel, pose, rest_world, deltas):
     return {name: pos for name, (_rot, pos) in got.items()}
 
 
+SPINE_BONES = ["spine01", "spine02", "spine03", "spine04"]
+
+
+def _adjustable_bones(deltas, side, allowed) -> list[str]:
+    """Arm bones of this side; if the arm itself may not move (e.g. a trunk
+    lean carries the hand), fall back to the allowed spine bones that carry it."""
+    arm = [b for b in ARM_BONES[side] if b in allowed and b in deltas]
+    if arm:
+        return arm
+    return [b for b in SPINE_BONES if b in allowed and b in deltas]
+
+
 def _lift_side(skel, pose, rest_world, deltas, side, surfaces, allowed) -> bool:
     """Jacobian lift of one side's worst hand point along its surface normal."""
-    adjustable = [b for b in ARM_BONES[side] if b in allowed and b in deltas]
+    adjustable = _adjustable_bones(deltas, side, allowed)
     if not adjustable:
         return False
     for _ in range(6):
@@ -221,9 +233,9 @@ def _lift_side(skel, pose, rest_world, deltas, side, surfaces, allowed) -> bool:
     return hand_depths(positions, surfaces)[side][0] <= 0.0005
 
 
-def _scale_side(skel, pose, rest_world, deltas, side, surfaces) -> None:
-    """Largest scale <=1 on this side's arm deltas that clears (bisection)."""
-    bones = [b for b in ARM_BONES[side] if b in deltas]
+def _scale_side(skel, pose, rest_world, deltas, side, surfaces, allowed=None) -> None:
+    """Largest scale <=1 on this side's adjustable deltas that clears (bisection)."""
+    bones = _adjustable_bones(deltas, side, allowed or set(deltas))
     if not bones:
         return
     original = {b: deltas[b].copy() for b in bones}
@@ -283,7 +295,7 @@ def correct_tracks(
                     changed = True
                 depths = hand_depths(_fk_points(skel, pose, rest_world, deltas), surfaces)
                 if depths[side][0] > 0.0005:
-                    _scale_side(skel, pose, rest_world, deltas, side, surfaces)
+                    _scale_side(skel, pose, rest_world, deltas, side, surfaces, allowed)
                     changed = True
         if changed:
             corrected += 1
