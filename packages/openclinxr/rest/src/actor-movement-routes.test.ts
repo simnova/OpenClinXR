@@ -256,13 +256,13 @@ describe("PHY10 actor movement routes", () => {
     vi.stubEnv("OPENCLINXR_MOTION_SERVICE_URL", "http://127.0.0.1:18991");
     const bodies = stubMotionFetch((body) => new Response(liveClipFor(String(body["movement"])), { status: 200 }));
     for (let request = 0; request < 2; request += 1) {
-      const { movement } = await movementBody("can you raise your right arm?");
+      const { movement } = await movementBody("can you shrug?");
       expect((await app.request(`/sessions/${sessionStationRunId}/actor-movements/${movement.refId}`)).status).toBe(200);
     }
-    // An earlier test's job may still reach this stub, so every seed seen has to be its own.
-    const seeds = bodies.map((body) => body["seed"]);
-    expect(seeds.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(seeds).size).toBe(seeds.length);
+    // Only this test asks for a shrug: jobs of earlier tests may still reach this stub.
+    const seeds = bodies.filter((body) => body["movement"] === "shrug").map((body) => body["seed"]);
+    expect(seeds).toHaveLength(2);
+    expect(seeds[0]).not.toBe(seeds[1]);
     expect(seeds.every((seed) => typeof seed === "number" && seed !== 42)).toBe(true);
   });
 
