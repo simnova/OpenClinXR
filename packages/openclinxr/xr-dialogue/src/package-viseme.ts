@@ -20,6 +20,12 @@ export {
   lipPurseActorIdOf,
   lipPurseWeights,
 } from "./lip-purse-rounding.js";
+export {
+  createGnmExpressionBridge,
+  type GnmExpressionBridge,
+  type GnmExpressionBridgeOptions,
+  type GnmExpressionBridgeUpdate,
+} from "./gnm-expression-runtime-bridge.js";
 export { cachedDictLowerSet, cachedDictNames, cachedResolveMorphTarget } from "./morph-dict-cache.js";
 export { actorRigIndex } from "./rig-index-scope.js";
 export {

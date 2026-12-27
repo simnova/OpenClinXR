@@ -880,12 +880,28 @@
         "kind": "runtime"
       },
       {
+        "name": "createGnmExpressionBridge",
+        "kind": "runtime"
+      },
+      {
         "name": "expressionWeightsForEmotion",
         "kind": "runtime"
       },
       {
         "name": "MOUTH_OPEN_CAP",
         "kind": "runtime"
+      },
+      {
+        "name": "GnmExpressionBridge",
+        "kind": "type"
+      },
+      {
+        "name": "GnmExpressionBridgeOptions",
+        "kind": "type"
+      },
+      {
+        "name": "GnmExpressionBridgeUpdate",
+        "kind": "type"
       },
       {
         "name": "PhonemeCue",
@@ -956,10 +972,6 @@
       {
         "name": "OpenClinXrExamRunSummaryEvidence",
         "kind": "type"
-      },
-      {
-        "name": "persistFormRunQueueSnapshot",
-        "kind": "runtime"
       },
       {
         "name": "readExamRunSummaryOutcomes",

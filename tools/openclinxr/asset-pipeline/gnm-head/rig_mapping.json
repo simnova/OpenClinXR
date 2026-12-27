@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "openclinxr.gnm-head-rig-mapping.v1",
+  "gnm": {
+    "version": "V4",
+    "variant": "HEAD",
+    "rotationFrame": "world_aligned",
+    "coordinateSystem": "glTF: +Y up, metres, face toward +Z, +X is the subject's left",
+    "jointNames": ["neck", "head", "left_eye", "right_eye"],
+    "jointParentIndices": [-1, 0, 1, 1]
+  },
+  "rotationCompositionRule": "GNM world_aligned rotations are parent-relative deltas expressed in world axes (measured on GNM V4: for head-weighted vertices the total is R_neck * R_head, error 5e-6, not R_head alone). Feed each GNM neck-slice, head and eye rotation directly into world_delta_to_bone_local with its target bone's rest world rotation, and let standard FK compose the parents: world delta at neck03 is R_neck, at head is R_neck * R_head, at eye.L/eye.R is R_neck * R_head * R_eye. The glTF node rotation is rest_local * R_local, where R_local is the output of world_delta_to_bone_local. The incremental R_parent_world^-1 * R_total_world step is only for callers who start from a TOTAL world rotation wanted at a bone; applying it to GNM input would strip the neck rotation and is wrong.",
+  "referenceGLB": {
+    "path": "/Volumes/files/src/openclinxr/apps/ui-xr/dist/generated-humanoids/mpfb-gown-adult-patient.glb",
+    "rig": "MakeHuman/MPFB2 default rig (bone names as shipped; not Mixamo)",
+    "checkedBy": "GLB JSON chunk node names + skin inverseBindMatrices (world = inverse(IBM))",
+    "worldPositionsGlTF": {
+      "spine01": [0.0, 1.321112, -0.058391],
+      "neck01": [0.0, 1.528903, 0.009094],
+      "neck02": [3e-06, 1.558697, 0.006457],
+      "neck03": [-0.001023, 1.602875, 0.002878],
+      "head": [0.0, 1.621742, 0.03983],
+      "eye.L": [0.029758, 1.662377, 0.129096],
+      "eye.R": [-0.029758, 1.662377, 0.129096]
+    }
+  },
+  "joints": [
+    {
+      "index": 0,
+      "name": "neck",
+      "parentIndex": -1,
+      "parentName": null,
+      "templatePositionGlTF": [-7.672088395338506e-05, 0.13382373750209808, -0.006858790293335915],
+      "targetBonesMPFB2": ["neck01", "neck02", "neck03"],
+      "targetParentInReference": "spine01 (parent of neck01); GNM neck is a root joint, spine01 itself has no GNM driver and stays at rest",
+      "annyAlias": {
+        "runtimeName": "neck",
+        "primaryAnnyBone": "neck02",
+        "weightSources": ["neck01", "neck02", "neck03"],
+        "source": "tools/openclinxr/asset-pipeline/anny/runtime_bone_map.json (used by anny_rest_skeleton.py)"
+      },
+      "mixamoName": "mixamorig:Neck",
+      "existsInReferenceGLB": {
+        "neck01": true,
+        "neck02": true,
+        "neck03": true,
+        "annyRuntimeName_neck": false,
+        "mixamorig:Neck": false
+      },
+      "notes": "One GNM joint fans out to three MPFB2 neck bones. Rotation is distributed with neckRotationDistribution below (weights sum to 1); position is not retargeted, only rotation."
+    },
+    {
+      "index": 1,
+      "name": "head",
+      "parentIndex": 0,
+      "parentName": "neck",
+      "templatePositionGlTF": [-3.772063064388931e-05, 0.2099265307188034, 0.017556261271238327],
+      "targetBonesMPFB2": ["head"],
+      "targetParentInReference": "neck03",
+      "annyAlias": {
+        "runtimeName": "head",
+        "primaryAnnyBone": "head",
+        "weightSources": ["head", "jaw"],
+        "source": "tools/openclinxr/asset-pipeline/anny/runtime_bone_map.json (used by anny_rest_skeleton.py)"
+      },
+      "mixamoName": "mixamorig:Head",
+      "existsInReferenceGLB": {
+        "head": true,
+        "annyRuntimeName_head": true,
+        "mixamorig:Head": false
+      },
+      "notes": "Direct 1:1 target. Parent differs: GNM head parents the single neck joint; MPFB2 head parents neck03. The GNM head rotation is a parent-relative world-axis delta: feed it directly to world_delta_to_bone_local with head's rest world matrix; FK composes R_neck * R_head (do not pre-apply R_parent_world^-1 * R_total_world, which would strip the neck rotation)."
+    },
+    {
+      "index": 2,
+      "name": "left_eye",
+      "parentIndex": 1,
+      "parentName": "head",
+      "templatePositionGlTF": [0.030839037150144577, 0.30316492915153503, 0.09888789802789688],
+      "targetBonesMPFB2": ["eye.L"],
+      "targetParentInReference": "special05.L, whose parent is special06.L, whose parent is head (eye.L is NOT a direct child of head in the shipped GLB)",
+      "annyAlias": {
+        "runtimeName": "eye.L",
+        "primaryAnnyBone": "eye.L",
+        "weightSources": ["eye.L"],
+        "source": "tools/openclinxr/asset-pipeline/anny/runtime_bone_map.json (used by anny_rest_skeleton.py)"
+      },
+      "mixamoName": "mixamorig:LeftEye",
+      "existsInReferenceGLB": {
+        "eye.L": true,
+        "annyRuntimeName_eye.L": true,
+        "mixamorig:LeftEye": false
+      },
+      "notes": "Subject's left eye: GNM +X. Intermediate MPFB2 bones special06.L/special05.L stay at rest. The GNM eye rotation is a parent-relative world-axis delta: feed it directly to world_delta_to_bone_local with eye.L's rest world matrix; FK through head and the rest intermediates composes R_neck * R_head * R_eye."
+    },
+    {
+      "index": 3,
+      "name": "right_eye",
+      "parentIndex": 1,
+      "parentName": "head",
+      "templatePositionGlTF": [-0.030866222456097603, 0.3031134307384491, 0.09897840023040771],
+      "targetBonesMPFB2": ["eye.R"],
+      "targetParentInReference": "special05.R, whose parent is special06.R, whose parent is head (eye.R is NOT a direct child of head in the shipped GLB)",
+      "annyAlias": {
+        "runtimeName": "eye.R",
+        "primaryAnnyBone": "eye.R",
+        "weightSources": ["eye.R"],
+        "source": "tools/openclinxr/asset-pipeline/anny/runtime_bone_map.json (used by anny_rest_skeleton.py)"
+      },
+      "mixamoName": "mixamorig:RightEye",
+      "existsInReferenceGLB": {
+        "eye.R": true,
+        "annyRuntimeName_eye.R": true,
+        "mixamorig:RightEye": false
+      },
+      "notes": "Subject's right eye: GNM -X. Intermediate MPFB2 bones special06.R/special05.R stay at rest; the GNM eye rotation is parent-relative and goes directly to world_delta_to_bone_local with eye.R's rest world matrix (see left_eye note)."
+    }
+  ],
+  "neckRotationDistribution": {
+    "bones": ["neck01", "neck02", "neck03"],
+    "weights": {
+      "neck01": 0.25,
+      "neck02": 0.35,
+      "neck03": 0.4
+    },
+    "weightSum": 1.0,
+    "method": "Each bone receives the GNM neck world-aligned rotation scaled to its weight fraction (same axis, weight * angle, via scaled_rotation), converted to that bone's local space with its rest world matrix. Applied top-down (neck01, then neck02, then neck03) the fractions compose to the full GNM neck rotation while spreading the pivot along the neck chain instead of rotating about the single low GNM neck joint.",
+    "rationale": "Weights are authored defaults (neck01 0.25, neck02 0.35, neck03 0.40), not measured; they must sum to 1. Upper neck joints take the larger share as an authored choice. Whether head excursion matches GNM is unmeasured: the head position differs because the pivots differ (three MPFB2 neck pivots vs the single GNM neck joint), even though the distributed fractions compose under FK to the full GNM neck delta."
+  },
+  "leftRightConvention": {
+    "gnm": "glTF +X is the subject's left (face toward +Z): left_eye template x = +0.030839, right_eye x = -0.030866.",
+    "referenceGLB": "eye.L world x = +0.029758, eye.R world x = -0.029758 (from inverseBindMatrices): same sign convention, eye.L matches GNM left_eye with no mirroring.",
+    "mixamo": "mixamorig:LeftEye / mixamorig:RightEye are also subject-left/subject-right, but those bones do not exist in the shipped reference GLB."
+  },
+  "gaps": {
+    "jaw": "GNM HEAD has no jaw joint (only neck/head/left_eye/right_eye). Jaw opening/closure lives in the expression basis (e.g. the happy/surprise morph targets move jaw vertices). The MPFB2 reference has a jaw bone under head; it has no GNM joint driver and must be driven from expression weights or kept at rest.",
+    "tongue": "GNM HEAD has no tongue joints; tongue vertices are part of the single head mesh and move through the expression basis (manifest label 19: tongue_center). The MPFB2 reference has tongue00..tongue04 plus tongue05/06/07.L/R bones; none has a GNM driver.",
+    "spine": "GNM neck is a root joint; the reference chain above neck01 is spine01 > spine02... spine01 stays at rest under this mapping.",
+    "eyeChain": "GNM eyes parent directly to head; reference eyes sit under special06/special05 intermediates under head. Rest-pose intermediates make this transparent for rotation retargeting.",
+    "positionScale": "Template positions are recorded in each rig's own space (GNM head-only metres vs full-body reference metres). This mapping retargets rotations only; joint positions are documentation, not a position retarget."
+  }
+}

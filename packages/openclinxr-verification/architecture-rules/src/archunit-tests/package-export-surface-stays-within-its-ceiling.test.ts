@@ -186,7 +186,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // ./package-actor-turn, consumed outside the package by
   // @openclinxr/xr-actor-dialogue (resolved-case dialogue deps) and
   // apps/ui-xr/src/main.ts.
-  "@openclinxr/xr-dialogue": 77,
+  "@openclinxr/xr-dialogue": 81,
   "@openclinxr/xr-exam-flow": 16,
   // 38 -> 40 on 2026-12-27 (PHY11): enqueueActorMovement +
   // setActorMovementGeneration, the checked-clip hand-over the direct
