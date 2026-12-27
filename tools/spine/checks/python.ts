@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Check, fail, REPO, runCmd, tailOf, tmpDir } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, pythonRelevantFile, REPO, runCmd, tailOf, tmpDir } from "../lib.js";
 
 /**
  * Python tests under tools/ (asset-pipeline garment refit, skin, hair, teeth, Anny) ran in
@@ -107,6 +107,24 @@ export const pythonCheck: Check = {
   name: "python",
   risk: "Garment refit, skin, hair and teeth bakers regress with no test run to catch it.",
   run: async () => {
+    const ctx = affectedContext();
+    if (ctx.base !== undefined && ctx.globalReason === undefined) {
+      // These tests live under tools/ but also read package .py helpers and
+      // shipped assets by path, hence lib.pythonRelevantFile. When it runs,
+      // affected mode still runs the whole python suite: the files import
+      // and exec siblings by bare name, so a per-file subset cannot be
+      // proven complete (and the known-gaps staleness rule needs a full run).
+      const relevant = ctx.changed.filter(pythonRelevantFile);
+      if (relevant.length === 0) {
+        logMode("python", "skipped", `base=${ctx.base} changed=${ctx.changed.length} no .py, tools/ or apps/ui-xr/public files changed`);
+        return;
+      }
+      logMode("python", "affected", `base=${ctx.base} python-relevant change (${relevant.slice(0, 3).join(", ")}); running the full python suite`);
+    } else if (ctx.base !== undefined) {
+      logMode("python", "full", `base=${ctx.base} global change ${ctx.globalReason}`);
+    } else {
+      logMode("python", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
+    }
     const python = pythonCommand();
     const probe = await runCmd(python[0] ?? "python3", [...python.slice(1), "-c", `import ${IMPORTS.join(", ")}`]);
     if (probe.code !== 0) fail(`python deps missing; install ${REQUIREMENTS}\n${tailOf(probe.output, 10)}`);

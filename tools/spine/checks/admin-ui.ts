@@ -2,15 +2,17 @@ import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  REPO,
-  affectedBase,
-  changedFilesSince,
+  affectedContext,
+  affectedPackageNames,
   type Check,
-  type RunResult,
   fail,
+  logMode,
+  REPO,
   runCmd,
   tailOf,
-  touchesRootConfig,
+  unknownCodeFiles,
+  workspacePackagesOrEmpty,
+  type RunResult,
 } from "../lib.js";
 
 const PACKAGES = [
@@ -54,27 +56,45 @@ export const adminUiCheck: Check = {
   name: "admin-ui",
   risk: "The case authoring and faculty admin screens break with no test run to catch it.",
   run: async () => {
-    const base = affectedBase();
+    const ctx = affectedContext();
     let selected: AdminPackage[] = [...PACKAGES];
     let mode = "full";
     let everyPackage = true;
-    if (base !== undefined) {
-      const changed = changedFilesSince(base);
-      if (touchesRootConfig(changed)) {
-        mode = `affected base=${base} touches a root config; full`;
-        console.log(`admin-ui: mode=${mode}`);
+    if (ctx.base !== undefined && ctx.globalReason === undefined) {
+      const packages = workspacePackagesOrEmpty();
+      if (packages.length === 0) {
+        mode = `affected base=${ctx.base} workspace graph unavailable; full`;
+        logMode("admin-ui", "full", mode);
       } else {
-        selected = PACKAGES.filter((pkg) => changed.some((file) => file.startsWith(`${pkg.dir}/`)));
-        mode = `affected base=${base} changedFiles=${changed.length} packages=${selected.map((pkg) => pkg.name).join(",") || "none"}`;
-        console.log(`admin-ui: mode=${mode}`);
-        if (selected.length === 0) {
-          console.log("admin-ui: no admin-ui package affected; skipping .test.tsx files");
-          return;
+        const unknown = unknownCodeFiles(ctx.changed, packages);
+        if (unknown.length > 0) {
+          // Code outside every workspace package (test helpers, root schemas)
+          // can be imported by these suites invisibly to the graph.
+          mode = `affected base=${ctx.base} changed code outside the workspace graph (${unknown.slice(0, 3).join(", ")}); all admin packages`;
+          logMode("admin-ui", "affected", mode);
+        } else {
+          // Dependents, not only the changed package: these suites resolve
+          // workspace deps through dist, so a dependency change can break
+          // them without any file in the admin directory changing.
+          const affected = affectedPackageNames(ctx.changed, packages);
+          selected = PACKAGES.filter((pkg) => affected.has(pkg.name));
+          mode = `affected base=${ctx.base} changed=${ctx.changed.length} packages=${selected.map((pkg) => pkg.name).join(",") || "none"}`;
+          if (selected.length === 0) {
+            logMode("admin-ui", "skipped", mode);
+            console.log("admin-ui: no admin-ui package or dependency affected; skipping .test.tsx files");
+            return;
+          }
+          logMode("admin-ui", "affected", mode);
+          everyPackage = selected.length === PACKAGES.length;
         }
-        everyPackage = false;
       }
+    } else if (ctx.base !== undefined) {
+      mode = `affected base=${ctx.base} global change ${ctx.globalReason}; full`;
+      logMode("admin-ui", "full", mode);
+    } else {
+      logMode("admin-ui", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
-    if (base !== undefined) {
+    if (ctx.base !== undefined) {
       // Pre-push runs this check alone; the suites import workspace dist, so build it (cached) first.
       const build = await runCmd("pnpm", ["packages:build"], { timeoutMs: 900_000 });
       if (build.code !== 0) fail(`packages:build failed before admin-ui\n${tailOf(build.output, 30)}`);

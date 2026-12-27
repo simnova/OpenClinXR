@@ -4,8 +4,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadManifest } from "../../openclinxr/asset-store/runtime-assets.js";
 import {
+  affectedContext,
   fail,
   glbMeshNames,
+  logMode,
   readGlbJson,
   REPO,
   sha256File,
@@ -248,6 +250,8 @@ export const licencesCheck: Check = {
   name: "licences",
   risk: "An asset ships without its licence record or attribution.",
   run: async () => {
+    const ctx = affectedContext();
+    logMode("licences", "full", `repository-wide check always runs full${ctx.base ? ` (affected base=${ctx.base} does not narrow it)` : ""}`);
     const notice = readFileSync(NOTICE, "utf8");
     const gaps = new Set(readGaps());
     const live: string[] = [];

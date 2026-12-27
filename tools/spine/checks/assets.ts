@@ -1,11 +1,13 @@
 import { type AssetManifest, checkManifest, runCheck } from "../../openclinxr/asset-store/runtime-assets.js";
-import { type Check, fail, REPO } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, REPO } from "../lib.js";
 
 /** Operator 2026-12-16: bytes live in the asset store; the recipe and provenance that regenerate them stay in git. */
 export const assetsCheck: Check = {
   name: "assets",
   risk: "A stored asset loses the recipe or provenance that regenerates it, or its bytes go back into git.",
   run: async () => {
+    const ctx = affectedContext();
+    logMode("assets", "full", `repository-wide check always runs full${ctx.base ? ` (affected base=${ctx.base} does not narrow it)` : ""}`);
     const problems = runCheck(REPO);
     if (problems.length > 0) fail(`${problems.length} asset-store manifest problems:\n${problems.join("\n")}`);
   },

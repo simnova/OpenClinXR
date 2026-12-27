@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { type Check, fail, REPO, tmpDir } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, REPO, tmpDir } from "../lib.js";
 
 const GAPS_FILE = join(REPO, "tools/spine/known-gaps.txt");
 const PROGRESS_CAPTURE = "openclinxr/humanoid-vetting-captures/mpfb-peds-patient-child-front_lit.png";
@@ -42,6 +42,8 @@ export const siteCheck: Check = {
   name: "site",
   risk: "The public site links to a page or image that does not exist.",
   run: async () => {
+    const ctx = affectedContext();
+    logMode("site", "full", `repository-wide check always runs full${ctx.base ? ` (affected base=${ctx.base} does not narrow it)` : ""}`);
     const tracked = trackedFiles();
     const pages = execFileSync("git", ["ls-files", "docs"], { cwd: REPO, encoding: "utf8" })
       .split("\n")

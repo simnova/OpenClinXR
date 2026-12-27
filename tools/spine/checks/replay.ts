@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SyncConnection } from "@openclinxr/xr-sync-client";
 import type { EncounterServer } from "@openclinxr/xr-sync-server";
-import { type Check, fail } from "../lib.js";
+import {
+  affectedContext,
+  type Check,
+  fail,
+  logMode,
+  relevanceForTargets,
+  runTurboBuild,
+  workspacePackagesOrEmpty,
+} from "../lib.js";
 
 /** Dist only exists after the build check runs: resolve the live modules lazily. */
 async function loadReplayModules(): Promise<{
@@ -110,6 +118,24 @@ export const replayCheck: Check = {
   name: "replay",
   risk: "A recorded encounter cannot be replayed from its trace.",
   run: async () => {
+    const ctx = affectedContext();
+    if (ctx.base !== undefined && ctx.globalReason === undefined) {
+      const packages = workspacePackagesOrEmpty();
+      const rel =
+        packages.length === 0
+          ? { relevant: true, reason: "workspace graph unavailable; running" }
+          : relevanceForTargets(ctx.changed, packages, ["@openclinxr/xr-sync-client", "@openclinxr/xr-sync-server"]);
+      if (!rel.relevant) {
+        logMode("replay", "skipped", `base=${ctx.base} changed=${ctx.changed.length} ${rel.reason}`);
+        return;
+      }
+      logMode("replay", "affected", `base=${ctx.base} ${rel.reason}`);
+      await runTurboBuild(["@openclinxr/xr-sync-client", "@openclinxr/xr-sync-server"], "replay");
+    } else if (ctx.base !== undefined) {
+      logMode("replay", "full", `base=${ctx.base} global change ${ctx.globalReason}`);
+    } else {
+      logMode("replay", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
+    }
     await driveReplay();
   },
   plant: async () => {

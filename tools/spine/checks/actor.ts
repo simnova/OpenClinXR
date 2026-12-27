@@ -3,7 +3,16 @@ import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { extname, join } from "node:path";
 import { chromium } from "playwright";
-import { type Check, fail, REPO } from "../lib.js";
+import {
+  affectedContext,
+  type Check,
+  fail,
+  logMode,
+  relevanceForTargets,
+  REPO,
+  runTurboBuild,
+  workspacePackagesOrEmpty,
+} from "../lib.js";
 
 /**
  * Browser-page `window`: every use below runs inside a Playwright page
@@ -148,6 +157,26 @@ export const actorCheck: Check = {
   name: "actor",
   risk: "The requested patient does not load and a placeholder is shown instead.",
   run: async () => {
+    const ctx = affectedContext();
+    if (ctx.base !== undefined && ctx.globalReason === undefined) {
+      const packages = workspacePackagesOrEmpty();
+      const rel =
+        packages.length === 0
+          ? { relevant: true, reason: "workspace graph unavailable; running" }
+          : relevanceForTargets(ctx.changed, packages, ["@openclinxr/ui-xr"]);
+      if (!rel.relevant) {
+        logMode("actor", "skipped", `base=${ctx.base} changed=${ctx.changed.length} ${rel.reason}`);
+        return;
+      }
+      logMode("actor", "affected", `base=${ctx.base} ${rel.reason}`);
+      // Affected build may have skipped ui-xr when only a public asset
+      // changed; the browser check serves apps/ui-xr/dist, so build it.
+      await runTurboBuild(["@openclinxr/ui-xr"], "actor");
+    } else if (ctx.base !== undefined) {
+      logMode("actor", "full", `base=${ctx.base} global change ${ctx.globalReason}`);
+    } else {
+      logMode("actor", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
+    }
     assertActor(await driveActor(false));
   },
   plant: async () => {

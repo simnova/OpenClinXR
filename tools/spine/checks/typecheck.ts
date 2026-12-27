@@ -1,7 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { affectedBase, changedFilesSince, type Check, fail, runCmd, tailOf, tmpDir, touchesRootConfig } from "../lib.js";
+import {
+  affectedContext,
+  affectedPackagesForScript,
+  type Check,
+  fail,
+  logMode,
+  runCmd,
+  tailOf,
+  tmpDir,
+  workspacePackagesOrEmpty,
+} from "../lib.js";
 
 function nonEvidenceTypecheckFilters(): string[] {
   const out = execFileSync("git", ["ls-files", "packages/*/package.json", "apps/*/package.json"], {
@@ -21,40 +31,49 @@ function nonEvidenceTypecheckFilters(): string[] {
   return filters.sort();
 }
 
+async function runTurboTypecheck(filters: string[], label: string): Promise<void> {
+  const turboCacheDir = process.env["TURBO_CACHE_DIR"] || `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`;
+  const result = await runCmd("pnpm", ["exec", "turbo", "run", "typecheck", ...filters], {
+    timeoutMs: 1_200_000,
+    env: { TURBO_TELEMETRY_DISABLED: "1", DO_NOT_TRACK: "1", TURBO_CACHE_DIR: turboCacheDir },
+  });
+  if (result.code !== 0) fail(`${label} exited ${result.code}\n${tailOf(result.output)}`);
+}
+
 export const typecheckCheck: Check = {
   name: "typecheck",
   risk: "A change in one package breaks another package that uses it.",
   run: async () => {
-    const turboCacheDir = process.env["TURBO_CACHE_DIR"] || `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`;
-    const base = affectedBase();
-    if (base !== undefined && !touchesRootConfig(changedFilesSince(base))) {
-      console.log(`typecheck: SPINE_AFFECTED_BASE=${base}; running packages:typecheck:affected`);
-      const affected = await runCmd("pnpm", ["packages:typecheck:affected"], {
-        timeoutMs: 1_200_000,
-        env: {
-          TURBO_TELEMETRY_DISABLED: "1",
-          DO_NOT_TRACK: "1",
-          TURBO_SCM_BASE: base,
-          TURBO_CACHE_DIR: turboCacheDir,
-        },
-      });
-      if (affected.code !== 0) fail(`packages:typecheck:affected exited ${affected.code}\n${tailOf(affected.output)}`);
-      return;
+    const ctx = affectedContext();
+    if (ctx.base !== undefined && ctx.globalReason === undefined) {
+      const packages = workspacePackagesOrEmpty();
+      const plan = affectedPackagesForScript(ctx.changed, packages, "typecheck");
+      // Full mode deliberately excludes -evidence packages; affected mode
+      // keeps that exclusion so the two modes gate the same set.
+      const names = plan.names.filter((name) => !name.includes("-evidence"));
+      if (packages.length === 0 || plan.unknown.length > 0) {
+        const why =
+          packages.length === 0
+            ? "workspace graph unavailable"
+            : `changed code outside every package (${plan.unknown.slice(0, 3).join(", ")})`;
+        logMode("typecheck", "full", `base=${ctx.base} ${why}; running the full typecheck`);
+      } else if (names.length === 0) {
+        logMode("typecheck", "affected", `base=${ctx.base} changed=${ctx.changed.length} no typechecked package affected; nothing to typecheck`);
+        return;
+      } else {
+        logMode("typecheck", "affected", `base=${ctx.base} changed=${ctx.changed.length} packages=${names.join(",")}`);
+        await runTurboTypecheck(
+          names.map((name) => `--filter=${name}`),
+          "typecheck (affected)",
+        );
+        return;
+      }
+    } else if (ctx.base !== undefined) {
+      logMode("typecheck", "full", `base=${ctx.base} global change ${ctx.globalReason}; running the full typecheck`);
+    } else {
+      logMode("typecheck", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
-    if (base !== undefined) console.log(`typecheck: SPINE_AFFECTED_BASE=${base} touches a root config; running the full typecheck`);
-    const result = await runCmd(
-      "pnpm",
-      ["exec", "turbo", "run", "typecheck", ...nonEvidenceTypecheckFilters()],
-      {
-        timeoutMs: 1_200_000,
-        env: {
-          TURBO_TELEMETRY_DISABLED: "1",
-          DO_NOT_TRACK: "1",
-          TURBO_CACHE_DIR: turboCacheDir,
-        },
-      },
-    );
-    if (result.code !== 0) fail(`typecheck exited ${result.code}\n${tailOf(result.output)}`);
+    await runTurboTypecheck(nonEvidenceTypecheckFilters(), "typecheck");
   },
   plant: async () => {
     const dir = tmpDir("spine-typecheck-plant-");
