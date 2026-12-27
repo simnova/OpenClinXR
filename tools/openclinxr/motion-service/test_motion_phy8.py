@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_motion_service as base  # noqa: E402
 import numpy as np  # noqa: E402
 
+import calculated  # noqa: E402
 import collision  # noqa: E402
 from engine import MotionEngine, StubGenerator  # noqa: E402
 from rig import (  # noqa: E402
@@ -426,6 +427,18 @@ class BreathTest(unittest.TestCase):
             self.assertGreaterEqual(breath["chestRelHeadM"], 0.018, breath)
             self.assertGreaterEqual(breath["chestRelPelvisM"], 0.018, breath)
             self.assertLessEqual(breath["headTravelM"], 0.020, breath)
+
+    def test_seated_breath_moves_the_chest_toward_the_knees_not_the_chair_back(self):
+        skel = Skeleton.from_dict({"nodes": base._extended_nodes()})
+        pose = RestingPose.load(base.synthetic_pose())
+        world = fk_all(skel, pose)
+        _tracks, _frames, offsets = calculated.build_tracks("deep-breath", skel, pose, world, "seated", 1.5, 7)
+        chest = skel.name2idx["spine03"]
+        parent_rot = world[skel.nodes[chest]["parent"]][:3, :3]
+        local = np.asarray(offsets["spine03"], float).reshape(-1, 3)
+        peak = parent_rot @ local[int(np.argmax(np.linalg.norm(local, axis=1)))]
+        thigh = world[skel.name2idx["lowerleg01.L"]][:3, 3] - world[skel.name2idx["upperleg01.L"]][:3, 3]
+        self.assertGreater(float(peak @ thigh), 0.0)
 
 
 class BatchedDepthsTest(unittest.TestCase):

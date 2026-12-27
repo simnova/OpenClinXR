@@ -301,6 +301,20 @@ export class ScenarioRuntime {
     });
   }
 
+  /** A movement the actor agreed to that then could not be played. Evidence only: nobody said or did anything. */
+  recordActorMovementFailure(
+    stationRunId: string,
+    input: { atSecond: number; actorId: string; movementId: string; reason: string },
+  ): TraceEvent {
+    return this.appendTrace(this.requireSession(stationRunId), {
+      eventType: "actor.movement.failed",
+      atSecond: input.atSecond,
+      source: "session-state",
+      actorId: input.actorId,
+      payload: { movementId: input.movementId, reason: input.reason },
+    });
+  }
+
   routeActorInteractionTurn(
     stationRunId: string,
     input: RouteRuntimeActorInteractionInput,

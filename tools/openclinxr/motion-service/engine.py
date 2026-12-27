@@ -93,7 +93,11 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
     wrist_name = f"wrist.{side}"
     shoulder_name = f"upperarm01.{side}"
     tip = next(
-        (n for n in (f"finger2-3.{side}", f"finger2-2.{side}", f"finger2-1.{side}", f"finger3-3.{side}") if n in skel.name2idx),
+        (
+            n
+            for n in (f"finger2-3.{side}", f"finger2-2.{side}", f"finger2-1.{side}", f"finger3-3.{side}")
+            if n in skel.name2idx
+        ),
         None,
     )
     if tip is None or wrist_name not in skel.name2idx or not frames:

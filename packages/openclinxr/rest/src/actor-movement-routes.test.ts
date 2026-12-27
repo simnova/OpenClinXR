@@ -338,11 +338,13 @@ describe("PHY10 actor movement routes", () => {
       const eventsResponse = await app.request(`/sessions/${sessionStationRunId}/trace-events`);
       expect(eventsResponse.status).toBe(200);
       const events = (await eventsResponse.json()) as Array<{
-        tag?: string;
+        eventType: string;
+        source: string;
         actorId?: string;
         payload?: Record<string, unknown>;
       }>;
-      const failure = events.find((event) => event.tag === "actor_movement_failed");
+      const failure = events.find((event) => event.eventType === "actor.movement.failed");
+      expect(failure?.source).toBe("session-state");
       expect(failure?.payload).toMatchObject({ movementId: "raise-right-arm" });
       expect(typeof failure?.payload?.["reason"]).toBe("string");
     });

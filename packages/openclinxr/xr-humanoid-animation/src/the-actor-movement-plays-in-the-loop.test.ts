@@ -524,6 +524,51 @@ describe("PHY11 actor movement in the real loop", () => {
     expect(Math.abs(spine.position.z - baseZ), "bone did not return to its base position").toBeLessThan(1e-6);
   });
 
+  it("PHY14: a breath interrupted at its peak returns the chest to rest, however it is interrupted", () => {
+    const breath = {
+      frames: FRAMES,
+      fps: 30,
+      tracks: { spine03: Array.from({ length: FRAMES * 3 }, () => 0) },
+      translations: {
+        spine03: Array.from({ length: FRAMES }, (_, i) => [0, 0, 0.03 * Math.sin((i / (FRAMES - 1)) * Math.PI)]).flat(),
+      },
+    };
+    const cases = [
+      { name: "another movement", next: [armClip(0.9)] },
+      { name: "a second breath", next: [breath] },
+      { name: "two quick replacements", next: [armClip(0.9), armClip(0.5)] },
+    ];
+    for (const { name, next } of cases) {
+      clearActorMovementPlayer();
+      const events: ActorMovementPlaybackEvent[] = [];
+      setActorMovementEvidenceListener((event) => events.push(event));
+      const built = buildSlot("seated");
+      built.scene.updateMatrixWorld(true);
+      drive(built, 3, 0);
+      const spine = built.bones["spine03"] as THREE.Bone;
+      const rest = spine.position.clone();
+      enqueueActorMovement({ actorId: "patient-1", movementId: "deep-breath", clip: breath });
+      let frame = 3;
+      const step = () => {
+        updateGeneratedHumanoidAnimations(built.ctx, 1 / 60, frame * (1000 / 60), camera, null);
+        frame += 1;
+        return spine.position.distanceTo(rest);
+      };
+      let offset = 0;
+      for (let i = 0; i < FRAMES; i += 1) offset = step();
+      expect(offset, `${name}: not interrupted near the peak`).toBeGreaterThan(0.02);
+      let largest = 0;
+      for (const clip of next) {
+        enqueueActorMovement({ actorId: "patient-1", movementId: "next", clip });
+        for (let i = 0; i < 3; i += 1) largest = Math.max(largest, step());
+      }
+      for (let i = 0; i < 600 && !events.some((e) => e.playback === "finished"); i += 1) largest = Math.max(largest, step());
+      expect(events.some((e) => e.playback === "finished"), name).toBe(true);
+      expect(largest, `${name}: offsets stacked`).toBeLessThan(0.0305);
+      expect(spine.position.distanceTo(rest), `${name}: chest left off its rest position`).toBeLessThan(1e-6);
+    }
+  });
+
   it("PHY14: an over-bound translation track is refused and a rotation-only clip never writes positions", () => {
     clearActorMovementPlayer();
     setActorMovementEvidenceListener(() => undefined);

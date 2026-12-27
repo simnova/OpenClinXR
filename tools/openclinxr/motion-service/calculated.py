@@ -116,8 +116,8 @@ def _shrug_targets(ctx: PersonContext, frac: float, amp_deg: float):
 # PHY14 deep breath: a person breathing in deeply keeps the head and pelvis
 # where they are while the chest and belly rise. The old calculated breath
 # bent the whole spine 12 deg, lifting a lying patient's head ~10 cm off the
-# pillow. The breath is now a bounded translation wedge along the expansion
-# direction (facing when lying, -facing seated/standing): the chest bone
+# pillow. The breath is now a bounded translation wedge along
+# the person's own facing direction, whatever the posture: the chest bone
 # (spine03) rises 30 mm, neighbours taper, and the head is carried only
 # 2 mm -- plus a few degrees of spine rotation for organic feel. The clip
 # carries the offsets as a separate "translations" track (local bone
@@ -153,12 +153,9 @@ def _breath_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str, 
     rng_np = np.random.default_rng(seed)
     amp = float(rng_np.uniform(0.97, 1.05))
     phase = float(rng_np.random())
-    expansion = ctx.facing if posture == "lying" else -ctx.facing
-    sign = 1.0 if posture == "lying" else -1.0
+    expansion = ctx.facing
     rest_rot = {n["name"]: rest_world[i][:3, :3] for i, n in enumerate(skel.nodes)}
-    parent_of = {
-        n["name"]: (skel.nodes[n["parent"]]["name"] if n["parent"] >= 0 else None) for n in skel.nodes
-    }
+    parent_of = {n["name"]: (skel.nodes[n["parent"]]["name"] if n["parent"] >= 0 else None) for n in skel.nodes}
     # Local (parent-space) peak offset per bone: the parent-space vector
     # whose rest-world image is the bone's world-offset step from its
     # parent (ancestors outside the profile -- the root/pelvis -- stay).
@@ -180,10 +177,7 @@ def _breath_tracks(skel: Skeleton, pose: RestingPose, rest_world, posture: str, 
         wobble = 1.0 + 0.06 * np.sin(2 * np.pi * (frac * 2.0 + phase)) * env
         e = env * wobble
         envs.append(e)
-        tg = {
-            b: axis_angle_mat_unit(ctx.side, sign * np.radians(BREATH_ROT_DEG[b]) * e) @ rest_rot[b]
-            for b in rot_bones
-        }
+        tg = {b: axis_angle_mat_unit(ctx.side, np.radians(BREATH_ROT_DEG[b]) * e) @ rest_rot[b] for b in rot_bones}
         if f in (0, n_out - 1):
             tg = {b: rest_rot[b] for b in tg}
         by_frame.append(tg)
@@ -495,7 +489,11 @@ def _point_tracks(
     wrist = ctx.pos[f"wrist.{side}"]
     elbow = ctx.pos[f"lowerarm01.{side}"]
     tip_name = next(
-        (n for n in (f"finger2-3.{side}", f"finger2-2.{side}", f"finger2-1.{side}", f"finger3-3.{side}") if n in ctx.pos),
+        (
+            n
+            for n in (f"finger2-3.{side}", f"finger2-2.{side}", f"finger2-1.{side}", f"finger3-3.{side}")
+            if n in ctx.pos
+        ),
         None,
     )
     # Aim from the STRAIGHTENED index line (wrist -> finger2-1): the

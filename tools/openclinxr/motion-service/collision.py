@@ -1075,7 +1075,7 @@ def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str, 
             failed.append("goal_turn_head_yaw")
     elif movement_id == "deep-breath":
         pos, _rots = _series({"spine01", "spine03", "upperarm01.L", "upperarm01.R", "head", "root"})
-        expansion = frame["facing"] if posture == "lying" else -frame["facing"]
+        expansion = frame["facing"]
         chest_name = "spine03" if "spine03" in pos and len(pos["spine03"]) else "spine01"
         chest_m = head_along_m = pelvis_along_m = head_travel_m = None
         if chest_name in pos and len(pos[chest_name]):
@@ -1087,9 +1087,7 @@ def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str, 
                 head_travel_m = round(float(np.max(np.linalg.norm(pos["head"] - rest_pos["head"], axis=1))), 4)
             if "root" in pos and len(pos["root"]):
                 pelvis_along_m = round(float((pos["root"][k] - rest_pos["root"]) @ expansion), 4)
-        chest_rel_head = (
-            round(chest_m - head_along_m, 4) if chest_m is not None and head_along_m is not None else None
-        )
+        chest_rel_head = round(chest_m - head_along_m, 4) if chest_m is not None and head_along_m is not None else None
         chest_rel_pelvis = (
             round(chest_m - pelvis_along_m, 4) if chest_m is not None and pelvis_along_m is not None else None
         )

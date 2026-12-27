@@ -422,14 +422,11 @@ export function enqueueActorMovement(input: EnqueueActorMovementInput): EnqueueA
     .flatMap((bone) => bone.objects);
   const posFadeOut: Array<{ object: Object3D; startPos: Vector3 }> = [];
   if (previous !== undefined) {
+    // Everything the previous state still held off its base, including what
+    // it was itself fading back from the clip before.
     const stillTranslated = new Set(translatedObjects);
-    for (const bone of previous.bones) {
-      if (bone.translationValues === null) continue;
-      for (const object of bone.objects) {
-        if (!stillTranslated.has(object) && !posFadeOut.some((entry) => entry.object === object)) {
-          posFadeOut.push({ object, startPos: object.position.clone() });
-        }
-      }
+    for (const object of previous.lastBasePos.keys()) {
+      if (!stillTranslated.has(object)) posFadeOut.push({ object, startPos: object.position.clone() });
     }
   }
   const startQuats = snapshotOf(bones.flatMap((bone) => bone.objects));
@@ -462,9 +459,11 @@ export function enqueueActorMovement(input: EnqueueActorMovementInput): EnqueueA
     outPos: new Map(),
     outFadeSeconds: 0,
     lastWritten: seededWritten,
-    lastBase: new Map(),
+    // The displayed pose includes the replaced clip's offset, so its bases
+    // carry over: without them an inhaled chest would become the new rest.
+    lastBase: new Map(previous?.lastBase),
     lastWrittenPos: seededWrittenPos,
-    lastBasePos: new Map(),
+    lastBasePos: new Map(previous?.lastBasePos),
     posFadeOut,
     appliedOnce: false,
   });
@@ -540,6 +539,9 @@ export function stepActorMovementPlayer(
   }
   if (walking) {
     if (!state.appliedOnce) {
+      // A replaced breath may have left bones off their rest position, and
+      // no other writer restores positions.
+      for (const [object, base] of state.lastBasePos) object.position.copy(base);
       releaseOwnedChains(root, OWNER_ID);
       states.delete(actorId);
       emit({ actorId, movementId: state.movementId, playback: "refused", reason: "walking" });

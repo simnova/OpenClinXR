@@ -188,12 +188,11 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
           if (settled.state === "none") {
             try {
               const runtime = resolveSessionRuntime(ctx, stationRunId);
-              runtime.appendLearnerEvent(stationRunId, {
-                eventType: "learner.utterance",
+              runtime.recordActorMovementFailure(stationRunId, {
                 atSecond,
                 actorId: movementActorId,
-                tag: "actor_movement_failed",
-                payload: { movementId: detection.movementId, reason: settled.reason ?? "none" },
+                movementId: detection.movementId,
+                reason: settled.reason ?? "none",
               });
               void persistTraceSnapshot(runtime, persistence, stationRunId).catch(() => undefined);
             } catch {
