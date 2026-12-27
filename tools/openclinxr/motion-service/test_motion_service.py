@@ -857,7 +857,12 @@ class MovementGoalTest(unittest.TestCase):
         skel = Skeleton.from_dict({"nodes": _extended_nodes()})
         pose = RestingPose.load(extended_pose())
         world = fk_all(skel, pose)
-        head_only = {"head": [float(v) for v in np.outer(np.radians(20) * np.sin(np.pi * np.arange(90) / 89) ** 2, [1, 0, 0]).reshape(-1)]}
+        head_only = {
+            "head": [
+                float(v)
+                for v in np.outer(np.radians(20) * np.sin(np.pi * np.arange(90) / 89) ** 2, [1, 0, 0]).reshape(-1)
+            ]
+        }
         goal = collision.goal_checks(skel, pose, world, head_only, "deep-breath", "seated")
         self.assertFalse(goal["passed"], goal)
         self.assertIn("goal_deep_breath_chest", goal["failed"])
@@ -959,7 +964,7 @@ class PointFrameTest(unittest.TestCase):
             "rig": {"skeleton": {"nodes": _extended_nodes()}},
             "resting_pose": pose,
             "target_direction": svc_dir,
-            "correct": False,
+            "correct": True,
         }
         res = eng.generate(req)
         self.assertTrue(res["ok"], res)
@@ -990,12 +995,33 @@ class PointFrameTest(unittest.TestCase):
             "rig": {"skeleton": {"nodes": _extended_nodes()}},
             "resting_pose": pose,
             "target_direction": svc_dir,
+            # The test rig rests its hands inside its thighs, so this checks aim only.
             "correct": False,
         }
         res = eng.generate(req)
         self.assertTrue(res["ok"], res)
         angle, _f = self._runtime_angle(res["tracks"], res["frames"], pose, np.pi / 2, [0.4, svc_dir[1], -2.0])
         self.assertLessEqual(angle, 15.0)
+
+    def test_an_arm_that_points_elsewhere_is_not_served(self):
+        import engine as engine_mod
+
+        aim = {"remainingAngleDeg": 0.0, "indexAngleDeg": 0.0, "armAngleDeg": 40.0, "targetKind": "direction"}
+        req = {
+            "movement": "point-at-monitor",
+            "person": "p1",
+            "posture": "lying",
+            "duration": 3.0,
+            "seed": 7,
+            "rig": {"skeleton": {"nodes": _extended_nodes()}},
+            "resting_pose": _supine_pose(),
+            "target_direction": [0.4, 0.3, 2.0],
+        }
+        self.assertTrue(MotionEngine(StubGenerator()).generate(req)["ok"])
+        with mock.patch.object(engine_mod, "_point_aim", return_value=aim):
+            res = MotionEngine(StubGenerator()).generate(req)
+        self.assertFalse(res["ok"])
+        self.assertIn("goal_point_aim", res["checks"]["failed"])
 
     def test_lying_point_behind_head_is_a_plain_refusal(self):
         eng = MotionEngine(StubGenerator())

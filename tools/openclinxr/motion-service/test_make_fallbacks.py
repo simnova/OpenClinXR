@@ -64,7 +64,9 @@ class MakeFallbacksTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             bundle = _bundle(tmp_path, [{"actorId": "f41"}])
-            engine = _FakeEngine({"ok": False, "status": "failed_checks", "checks": {"passed": False, "failed": ["step"]}})
+            engine = _FakeEngine(
+                {"ok": False, "status": "failed_checks", "checks": {"passed": False, "failed": ["step"]}}
+            )
             summary = run_fallbacks(engine, bundle, tmp_path / "out", movement_ids=["wave"])
             self.assertEqual(summary["written"], [])
             self.assertEqual(len(summary["refused"]), 1)
@@ -115,7 +117,9 @@ class MakeFallbacksTest(unittest.TestCase):
         surfaces = collision.build_surfaces(skel, pose, world, "seated", {"head"})
         surfaces = surfaces + [{"name": "pad", "kind": "plane", "y": float(lowest_hand_y + 0.004)}]
         frames = 90
-        ramp_x = __import__("numpy").sin(__import__("numpy").pi * __import__("numpy").arange(frames) / (frames - 1)) ** 2
+        ramp_x = (
+            __import__("numpy").sin(__import__("numpy").pi * __import__("numpy").arange(frames) / (frames - 1)) ** 2
+        )
         import numpy as np
 
         track = [float(v) for v in np.outer(np.radians(40) * ramp_x, [0, 0, -1]).reshape(-1)]
@@ -146,7 +150,7 @@ class MakeFallbacksTest(unittest.TestCase):
         direction = monitor_direction_for_actor(plan, "p1", "lying", "bed")
         self.assertIsNotNone(direction)
         self.assertAlmostEqual(direction[0], -2.7)
-        self.assertAlmostEqual(direction[1], 1.25 - (0.59 + 0.12))
+        self.assertAlmostEqual(direction[1], 1.10 - (0.59 + 0.12))
         self.assertAlmostEqual(direction[2], 0.0)
 
     def test_monitor_direction_seated_rotation_zero(self):
@@ -161,7 +165,7 @@ class MakeFallbacksTest(unittest.TestCase):
         direction = monitor_direction_for_actor(plan, "f41", "seated", "chair")
         self.assertIsNotNone(direction)
         self.assertAlmostEqual(direction[0], -1.2)
-        self.assertAlmostEqual(direction[1], 0.1)
+        self.assertAlmostEqual(direction[1], 1.10 - 1.15)
         self.assertAlmostEqual(direction[2], 0.3)
 
     def test_monitor_direction_seated_faces_monitor_on_the_left(self):
@@ -176,7 +180,7 @@ class MakeFallbacksTest(unittest.TestCase):
         # Chair rot 180 faces plan -z (north); monitor is east (+x, person's left) and slightly south.
         self.assertGreater(direction[0], 0)
         self.assertLess(direction[2], 0)
-        self.assertAlmostEqual(direction[1], 0.1)
+        self.assertAlmostEqual(direction[1], 1.10 - 1.15)
 
 
 if __name__ == "__main__":

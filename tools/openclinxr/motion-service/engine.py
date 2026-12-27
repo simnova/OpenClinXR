@@ -96,14 +96,15 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
         tv = np.asarray(tval, float)
         tdir = tv - rest_shoulder
         tdir = tdir / max(float(np.linalg.norm(tdir)), 1e-12)
-    tracked = {"wrist.R", tip}
+    shoulder_bone = "upperarm01.R" if "upperarm01.R" in skel.name2idx else "wrist.R"
+    tracked = {"wrist.R", tip, shoulder_bone}
     # PHY11b: aim is judged at the best hold frame in the plateau window
     # (30%-75% of the clip), not one fixed frame -- the lying point now
     # staggers wrist rotation after the arm lift, so the full aim lands
     # later in the hold than the old fixed midpoint.
     lo_f = int(round(0.30 * (frames - 1)))
     hi_f = int(round(0.75 * (frames - 1)))
-    best_f, ang = lo_f, 181.0
+    best_f, ang, arm_ang = lo_f, 181.0, 181.0
     for f in range(lo_f, hi_f + 1):
         d = {b: np.array(v[f * 3 : f * 3 + 3], float) for b, v in tracks.items()}
         got = fk_with_deltas(skel, pose, rest_world, d, tracked)
@@ -116,11 +117,18 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
             want = np.asarray(tval, float) - wr
             want = want / max(float(np.linalg.norm(want)), 1e-12)
         a = float(np.degrees(np.arccos(np.clip(float(idx_dir @ want), -1.0, 1.0))))
-        if a < ang:
-            best_f, ang = f, a
+        # What an onlooker sees is the whole arm: shoulder to fingertip.
+        arm = tp - got[shoulder_bone][1]
+        arm = arm / max(float(np.linalg.norm(arm)), 1e-12)
+        arm_want = tdir if tkind == "direction" else np.asarray(tval, float) - got[shoulder_bone][1]
+        arm_want = arm_want / max(float(np.linalg.norm(arm_want)), 1e-12)
+        arm_a = float(np.degrees(np.arccos(np.clip(float(arm @ arm_want), -1.0, 1.0))))
+        if max(a, arm_a) < max(ang, arm_ang):
+            best_f, ang, arm_ang = f, a, arm_a
     return {
         "peakFrame": int(best_f),
         "indexAngleDeg": round(ang, 2),
+        "armAngleDeg": round(arm_ang, 2),
         "remainingAngleDeg": round(ang, 2),
         "reachable": bool(ang <= 5.0),
         "targetKind": tkind,
@@ -371,11 +379,11 @@ class MotionEngine:
             if collision_report.get("timed_out"):
                 failed = ["correction_timed_out", *failed]
             # PHY11b: the movement goal, measured on these finished tracks.
-            goal = collision_mod.goal_checks(
-                skel, pose, rest_world, tracks, resolved["movement_id"], posture
-            )
+            goal = collision_mod.goal_checks(skel, pose, rest_world, tracks, resolved["movement_id"], posture)
             failed.extend(goal["failed"])
-            point_failed = bool(point_aim and point_aim["remainingAngleDeg"] > POINT_GOAL_DEG)
+            point_failed = bool(
+                point_aim and max(point_aim["remainingAngleDeg"], point_aim["armAngleDeg"]) > POINT_GOAL_DEG
+            )
             if point_failed:
                 failed.append("goal_point_aim")
             checks = {
@@ -383,7 +391,14 @@ class MotionEngine:
                 "passed": not failed,
                 "failed": failed,
                 "goalPassed": bool(goal["passed"] and not point_failed),
-                "goal": {**goal["metrics"], **({"pointAimDeg": point_aim["remainingAngleDeg"]} if point_aim else {})},
+                "goal": {
+                    **goal["metrics"],
+                    **(
+                        {"pointAimDeg": point_aim["remainingAngleDeg"], "pointArmDeg": point_aim["armAngleDeg"]}
+                        if point_aim
+                        else {}
+                    ),
+                },
             }
             if not checks["passed"]:
                 reason = (

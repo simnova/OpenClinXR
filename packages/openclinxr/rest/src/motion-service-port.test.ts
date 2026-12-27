@@ -338,6 +338,23 @@ describe("resolveActorMovement order: live checked, else saved, else recorded no
     });
     expect(result).toEqual({ state: "none", reason: plain });
   });
+  it("serves a saved pointing clip only where the monitor is still in the same direction", async () => {
+    const serve = (saved: unknown) =>
+      resolveActorMovement({
+        ...baseDeps,
+        movementId: "point-at-monitor",
+        motionPort: null,
+        monitorTargetForPerson: async () => [2, 0.1, 1],
+        fallbackDir: "/fallbacks",
+        readText: async (path: string) =>
+          path.endsWith("__seated__point-at-monitor.json")
+            ? JSON.stringify({ ...liveClip({ movement: "point-at-monitor", source: "fallback" }), target_direction: saved })
+            : null,
+      });
+    expect((await serve([4, 0.2, 2])).state).toBe("fallback");
+    expect(await serve([-2, 0.1, 1])).toEqual({ state: "none", reason: "motion_service_off" });
+    expect(await serve(undefined)).toEqual({ state: "none", reason: "motion_service_off" });
+  });
   it("PHY11b: a saved clip whose goal failed is not served", async () => {
     const validation = validateMotionClip(
       liveClip({ source: "fallback", checks: { passed: true, failed: [], goalPassed: false } }),
@@ -384,7 +401,7 @@ describe("monitorDirectionInPersonFrame (PHY11)", () => {
     expect(dir).not.toBeNull();
     expect(dir?.[0]).toBeCloseTo(1.2, 9);
     expect(dir?.[2]).toBeCloseTo(0.3, 9);
-    expect(dir?.[1]).toBeCloseTo(1.25 - 1.15, 9);
+    expect(dir?.[1]).toBeCloseTo(1.1 - 1.15, 9);
   });
   it("supine with head toward runtime -X: a monitor at runtime +Z resolves through the lying frame", () => {
     // heading 0 puts the head at (-cos0, sin0) = (-1, 0); runtime +Z from the
@@ -400,7 +417,7 @@ describe("monitorDirectionInPersonFrame (PHY11)", () => {
     );
     expect(dir?.[0]).toBeCloseTo(0, 9);
     expect(dir?.[2]).toBeCloseTo(1, 9);
-    expect(dir?.[1]).toBeCloseTo(1.25 - (0.72 + 0.12), 9);
+    expect(dir?.[1]).toBeCloseTo(1.1 - (0.72 + 0.12), 9);
   });
   it("PHY11b supine bed with support heading pi: a monitor past the foot end is -X in the service frame", () => {
     // PHY11 proof geometry: bed support yawed pi (head at support +X lands
@@ -418,7 +435,7 @@ describe("monitorDirectionInPersonFrame (PHY11)", () => {
     );
     expect(dir?.[0]).toBeCloseTo(-2.695, 9);
     expect(dir?.[2]).toBeCloseTo(0.01, 9);
-    expect(dir?.[1]).toBeCloseTo(1.25 - (0.59 + 0.12), 9);
+    expect(dir?.[1]).toBeCloseTo(1.1 - (0.59 + 0.12), 9);
   });
   it("PHY11b supine with a non-zero support heading resolves through the support yaw", () => {
     // Support yaw +90deg (bed +X head axis lands at runtime -Z), actor
@@ -449,7 +466,7 @@ describe("monitorDirectionInPersonFrame (PHY11)", () => {
     );
     expect(dir?.[0]).toBeCloseTo(-0.8708, 3);
     expect(dir?.[2]).toBeCloseTo(0.7013, 3);
-    expect(dir?.[1]).toBeCloseTo(0.1, 9);
+    expect(dir?.[1]).toBeCloseTo(1.1 - 1.15, 9);
   });
   it("no monitor in the bundle layout returns null", () => {
     expect(

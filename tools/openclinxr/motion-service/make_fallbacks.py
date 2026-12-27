@@ -45,7 +45,7 @@ from engine import MotionEngine  # noqa: E402
 POSTURE_ALIASES = {"supine": "lying", "lying": "lying", "seated": "seated", "standing": "standing"}
 # Deck tops (m) by support kind, mirroring factory-stations SUPPORT_DECK_TOP_M.
 DECK_TOP_M = {"bed": 0.59, "stretcher": 0.725, "exam_table": 0.83}
-MONITOR_SCREEN_Y_M = 1.25
+MONITOR_SCREEN_Y_M = 1.10
 SHOULDER_Y_M = {"seated": 1.15, "standing": 1.45}
 
 
@@ -80,7 +80,9 @@ def _yaw_for_local_axis(axis: str, target_r: tuple[float, float]) -> float:
     }[axis]
 
 
-def monitor_direction_for_actor(plan: dict | None, actor_id: str, posture: str, support_kind: str = "") -> list[float] | None:
+def monitor_direction_for_actor(
+    plan: dict | None, actor_id: str, posture: str, support_kind: str = ""
+) -> list[float] | None:
     """Direction to the plan's bedside monitor in the service FK frame.
 
     The service FK world is the SUPPORT GLB frame (the resting pose's root
@@ -184,7 +186,9 @@ def run_fallbacks(
                 "correct": True,
             }
             if mov.get("needs_target"):
-                direction = monitor_direction_for_actor(plan, actor_id, posture, str(pose.get("support_kind") or actor.get("supportKind") or ""))
+                direction = monitor_direction_for_actor(
+                    plan, actor_id, posture, str(pose.get("support_kind") or actor.get("supportKind") or "")
+                )
                 if direction is None:
                     skipped.append({"person": actor_id, "movement": movement_id, "reason": "monitor_unavailable"})
                     continue
@@ -195,13 +199,25 @@ def run_fallbacks(
                 refused.append({"person": actor_id, "movement": movement_id, "reason": f"generation_error:{exc}"})
                 continue
             checks = result.get("checks") if isinstance(result, dict) else None
-            if isinstance(result, dict) and result.get("ok") is True and isinstance(checks, dict) and checks.get("passed") is True:
+            if (
+                isinstance(result, dict)
+                and result.get("ok") is True
+                and isinstance(checks, dict)
+                and checks.get("passed") is True
+            ):
+                if "target_direction" in request:
+                    # The app serves this clip only where the monitor is still in this direction.
+                    result = {**result, "target_direction": [float(v) for v in request["target_direction"]]}
                 path = out_dir / f"{actor_id}__{posture}__{movement_id}.json"
                 path.write_text(json.dumps(result))
                 written.append({"person": actor_id, "movement": movement_id, "posture": posture, "path": str(path)})
             else:
                 refused.append(
-                    {"person": actor_id, "movement": movement_id, "reason": _refusal_reason(result if isinstance(result, dict) else {})}
+                    {
+                        "person": actor_id,
+                        "movement": movement_id,
+                        "reason": _refusal_reason(result if isinstance(result, dict) else {}),
+                    }
                 )
     return {"written": written, "refused": refused, "skipped": skipped}
 

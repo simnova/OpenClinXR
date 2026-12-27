@@ -458,7 +458,9 @@ def _scale_side(skel, pose, rest_world, deltas, side, surfaces, allowed=None) ->
         deltas[b] = original[b] * lo
 
 
-def _required_scale(skel, pose, rest_world, deltas, side, surfaces, bones_side, clear_depth: float = 0.0005) -> float | None:
+def _required_scale(
+    skel, pose, rest_world, deltas, side, surfaces, bones_side, clear_depth: float = 0.0005
+) -> float | None:
     """First ladder scale on bones_side whose hand depth clears, else None.
 
     The exact largest clearing scale is not needed (the slope-limited
@@ -957,7 +959,10 @@ def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str) 
     # rigs), which tilts the torso axis badly; use the topmost spine/neck
     # bone actually present instead.
     if "neck02" not in rest_pos:
-        top = next((n for n in ("neck03", "head", "spine01", "spine02", "spine03", "spine04", "spine05") if n in rest_pos), None)
+        top = next(
+            (n for n in ("neck03", "head", "spine01", "spine02", "spine03", "spine04", "spine05") if n in rest_pos),
+            None,
+        )
         if top is not None and "root" in rest_pos:
             torso = rest_pos[top] - rest_pos["root"]
             n = float(np.linalg.norm(torso))
@@ -980,7 +985,9 @@ def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str) 
         return pos, rots
 
     if movement_id in ("raise-right-arm", "raise-left-arm", "raise-both-arms", "wave"):
-        sides = {"raise-right-arm": ["R"], "raise-left-arm": ["L"], "raise-both-arms": ["L", "R"], "wave": ["R"]}[movement_id]
+        sides = {"raise-right-arm": ["R"], "raise-left-arm": ["L"], "raise-both-arms": ["L", "R"], "wave": ["R"]}[
+            movement_id
+        ]
         names = {n for s in sides for n in (f"wrist.{s}", f"upperarm01.{s}")}
         if movement_id == "wave":
             names.add("finger3-3.R")
@@ -1016,9 +1023,11 @@ def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str) 
         min_deg = round(min(yaws), 1) if yaws else 0.0
         metrics["headYaw"] = {"maxDeg": max_deg, "minDeg": min_deg, "maxAbsDeg": max(abs(max_deg), abs(min_deg))}
         both = movement_id == "turn-head"
-        if (both and not (max_deg >= HEAD_YAW_MIN_DEG and min_deg <= -HEAD_YAW_MIN_DEG)) or (
-            movement_id == "turn-head-left" and max_deg < HEAD_YAW_MIN_DEG
-        ) or (movement_id == "turn-head-right" and min_deg > -HEAD_YAW_MIN_DEG):
+        if (
+            (both and not (max_deg >= HEAD_YAW_MIN_DEG and min_deg <= -HEAD_YAW_MIN_DEG))
+            or (movement_id == "turn-head-left" and max_deg < HEAD_YAW_MIN_DEG)
+            or (movement_id == "turn-head-right" and min_deg > -HEAD_YAW_MIN_DEG)
+        ):
             failed.append("goal_turn_head_yaw")
     elif movement_id == "deep-breath":
         pos, _rots = _series({"spine01", "spine03", "upperarm01.L", "upperarm01.R", "head"})
@@ -1209,7 +1218,9 @@ def correct_tracks(
             if deltas is None:
                 deltas = {b: flat[b][f].copy() for b in bones}
             for cand in stages_by_side[side]:
-                s_try = _required_scale(skel, pose, rest_world, deltas, side, surfaces, cand, clear_depth=_clear_limit(side))
+                s_try = _required_scale(
+                    skel, pose, rest_world, deltas, side, surfaces, cand, clear_depth=_clear_limit(side)
+                )
                 if s_try is not None:
                     scales[side][f] = s_try
                     chosen_bones[side][f] = cand
@@ -1377,7 +1388,9 @@ def correct_tracks(
                     # Target side must clear (baseline-relative); the
                     # shared-spine trial must not regress the other side
                     # beyond its pre-trial depth.
-                    return d_try[side][0] <= _clear_limit(side) and d_try[other][0] <= max(_clear_limit(other), other_before)
+                    return d_try[side][0] <= _clear_limit(side) and d_try[other][0] <= max(
+                        _clear_limit(other), other_before
+                    )
 
                 def _try_stage(cand):
                     for s_try in ladder:
@@ -1429,7 +1442,9 @@ def correct_tracks(
             # toward the previous final frame until both sides clear
             # (step-safe; the previous frame cleared by construction).
             if any(depths[side][0] > _clear_limit(side) for side in ("L", "R")):
-                blended = _blend_to_prev(deltas, prev, lambda d_try: all(d_try[s][0] <= _clear_limit(s) for s in ("L", "R")))
+                blended = _blend_to_prev(
+                    deltas, prev, lambda d_try: all(d_try[s][0] <= _clear_limit(s) for s in ("L", "R"))
+                )
                 if blended is not None:
                     deltas, depths = blended
                     corrected_frames.add(f)
@@ -1449,6 +1464,7 @@ def correct_tracks(
             if np.any(over):
                 flat[b][over] *= (wrist_lim / norms[over])[:, None]
                 final = [depths_at(f, flat) for f in range(frames)]
+
     # Smoothness enforcement (PHY8): if any step or step-change still
     # exceeds the bars -- including the steps into the exact-rest last
     # frame and out of frame 0, which the sequential pass cannot see --

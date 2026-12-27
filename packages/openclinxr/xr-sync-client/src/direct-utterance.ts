@@ -10,7 +10,7 @@
  * the same parent the synced box uses, with the shell's keyboard shortcuts
  * suppressed while typing.
  */
-import { addressTermsForRole, vocativeActorId } from "./addressed-actor.js";
+import { addressTermsForRole, type GazeView, gazedActorId as actorInView, vocativeActorId } from "./addressed-actor.js";
 import type { UtteranceBoxDeps, UtteranceBoxElement } from "./encounter-turns.js";
 
 export interface DirectUtteranceCastActor {
@@ -60,7 +60,8 @@ export interface DirectLearnerUtteranceDeps {
    * movement summary stays in window evidence instead. So submit returns void.
    */
   submit(actorId: string, text: string): Promise<void>;
-  gazedActorId?(): string | undefined;
+  /** The learner's view, so a sentence that names nobody goes to the person they look at. */
+  gazeView?(): GazeView | undefined;
   /** False while the synced room owns the conversation (its box is the one to use). */
   enabled?(): boolean;
 }
@@ -100,7 +101,9 @@ export function mountDirectLearnerUtteranceBox(deps: DirectLearnerUtteranceDeps)
       status.textContent = "Please use the other conversation box.";
       return;
     }
-    const actorId = resolveDirectAddressee(text, deps.cast(), deps.gazedActorId?.());
+    const view = deps.gazeView?.();
+    const gazed = view === undefined ? undefined : actorInView(view.eye, view.forward, view.actors);
+    const actorId = resolveDirectAddressee(text, deps.cast(), gazed);
     if (actorId === undefined || actorId === "") return;
     input.value = "";
     caption.textContent = `You said: ${text}`;

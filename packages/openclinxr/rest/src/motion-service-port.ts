@@ -166,8 +166,8 @@ export function createBundlePersonGlbResolver(deps: {
   return async (input) => env["OPENCLINXR_MOTION_ACTOR_GLB"]?.trim() || ((await deps.builtActor(input))?.glb?.abs ?? null);
 }
 
-/** Screen centre height of the mounted bedside monitor in runtime metres. */
-const MONITOR_SCREEN_Y_M = 1.25;
+/** Screen centre height of the bedside monitor, measured in the running room (1.104 m). */
+const MONITOR_SCREEN_Y_M = 1.1;
 
 /**
  * PHY11/PHY11b: direction from a person to the built bundle's monitor,
@@ -405,12 +405,26 @@ export type ResolvedActorMovement =
   | { state: "live" | "fallback"; clip: ValidatedMotionClip }
   | { state: "none"; reason: string };
 
+const SAVED_AIM_LIMIT_DEG = 5;
+
+/** True when the saved pointing clip was made for (nearly) the direction the monitor is in now. */
+function savedAimMatches(raw: unknown, wanted: readonly [number, number, number]): boolean {
+  const saved = isRecord(raw) ? raw["target_direction"] : undefined;
+  if (!Array.isArray(saved) || saved.length !== 3 || !saved.every((v) => typeof v === "number" && Number.isFinite(v))) return false;
+  const [x, y, z] = saved as [number, number, number];
+  const lengths = Math.hypot(x, y, z) * Math.hypot(...wanted);
+  if (!(lengths > 0)) return false;
+  return (x * wanted[0] + y * wanted[1] + z * wanted[2]) / lengths >= Math.cos((SAVED_AIM_LIMIT_DEG * Math.PI) / 180);
+}
+
 async function loadSavedFallbackClip(deps: {
   fallbackDir: string | null | undefined;
   readText: ReadTextFile;
   person: string;
   posture: MotionPosture;
   movementId: ExamMovementId;
+  /** Pointing only: where the monitor is now. A clip aimed elsewhere is not served. */
+  targetDirection?: readonly [number, number, number] | undefined;
 }): Promise<ValidatedMotionClip | null> {
   if (!deps.fallbackDir) return null;
   const candidates = [
@@ -426,6 +440,7 @@ async function loadSavedFallbackClip(deps: {
     } catch {
       continue;
     }
+    if (deps.targetDirection !== undefined && !savedAimMatches(parsed, deps.targetDirection)) continue;
     const validation = validateMotionClip(parsed, deps.movementId);
     if (validation.ok) return { ...validation.clip, state: "fallback" };
   }
@@ -453,6 +468,7 @@ export async function resolveActorMovement(deps: {
 }): Promise<ResolvedActorMovement> {
   const readText = deps.readText ?? defaultReadText;
   const fallbackDir = deps.fallbackDir ?? null;
+  let targetDirection: readonly [number, number, number] | undefined;
   const tryFallback = async (fallbackPosture: MotionPosture): Promise<ResolvedActorMovement | null> => {
     const clip = await loadSavedFallbackClip({
       fallbackDir,
@@ -460,6 +476,7 @@ export async function resolveActorMovement(deps: {
       person: deps.person,
       posture: fallbackPosture,
       movementId: deps.movementId,
+      targetDirection,
     });
     return clip === null ? null : { state: "fallback", clip };
   };
@@ -478,7 +495,6 @@ export async function resolveActorMovement(deps: {
   // PHY11: point-at-monitor aims at the built bundle's real monitor. The
   // target resolver gives the direction in the service FK (support) frame;
   // without a monitor (or without a resolver) the movement is not offered live.
-  let targetDirection: readonly [number, number, number] | undefined;
   if (deps.movementId === "point-at-monitor") {
     try {
       targetDirection =

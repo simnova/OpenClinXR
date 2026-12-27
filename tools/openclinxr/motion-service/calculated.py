@@ -423,8 +423,7 @@ def _point_tracks(
         tdir = _unit(np.asarray(target_point, float) - shoulder)
     if float(tdir @ ctx.facing) < POINT_BEHIND_LIMIT:
         raise ValueError(
-            "point target is behind the person: the monitor is behind or under the person, "
-            "so they cannot point at it"
+            "point target is behind the person: the monitor is behind or under the person, so they cannot point at it"
         )
     # PHY11b: a lying person cannot naturally point back over their own head
     # (the arm would have to pass the head to aim past the head end). Refuse
@@ -432,8 +431,7 @@ def _point_tracks(
     # of the head direction (torso axis).
     if posture == "lying" and float(tdir @ ctx.torso) > 0.85:
         raise ValueError(
-            "monitor behind head: the monitor is behind the person's head, "
-            "so they cannot point at it while lying down"
+            "monitor behind head: the monitor is behind the person's head, so they cannot point at it while lying down"
         )
     n_out = max(2, int(round(duration * retarget_mod.FPS)))
     envs = [_point_env(f / max(n_out - 1, 1), duration) for f in range(n_out)]
@@ -510,9 +508,9 @@ def _point_tracks(
         e = envs[f]
         frac = f / max(n_out - 1, 1)
         if posture == "lying":
-            bump = _smooth(0.02, 0.25, frac) * (1.0 - _smooth(0.32, 0.48, frac)) + _smooth(
-                0.55, 0.75, frac
-            ) * (1.0 - _smooth(0.85, 0.98, frac))
+            bump = _smooth(0.02, 0.25, frac) * (1.0 - _smooth(0.32, 0.48, frac)) + _smooth(0.55, 0.75, frac) * (
+                1.0 - _smooth(0.85, 0.98, frac)
+            )
             arm_dir_f = _unit(arm_dir - ctx.side * (0.7 * bump))
         else:
             arm_dir_f = arm_dir

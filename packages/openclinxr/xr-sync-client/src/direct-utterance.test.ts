@@ -148,3 +148,32 @@ describe("mountDirectLearnerUtteranceBox (PHY10)", () => {
     expect(handle.status.textContent).toBe("The reply failed. Please try again.");
   });
 });
+
+describe("the person in view answers a sentence that names nobody", () => {
+  const people = [
+    { actorId: "patient_robert_v1", x: 0, y: 1, z: -2 },
+    { actorId: "relative_lay2_0", x: 2, y: 1.2, z: 0 },
+  ];
+  const ask = (text: string, forward: { x: number; y: number; z: number }) => {
+    const submit = vi.fn(async () => undefined);
+    const parent = new FakeElement("div");
+    mountDirectLearnerUtteranceBox({
+      box: { doc: { createElement: (tag: string) => new FakeElement(tag) }, parent } as never,
+      cast: () => CAST,
+      submit,
+      gazeView: () => ({ eye: { x: 0, y: 1.6, z: 0 }, forward, actors: people }),
+    });
+    const input = parent.find("direct-utterance-input") as FakeElement;
+    input.value = text;
+    parent.find("direct-utterance-send")?.fire("click");
+    return (submit.mock.calls as unknown as string[][])[0]?.[0];
+  };
+  it("looking at the relative asks the relative; at the patient, the patient; at nobody, the patient", () => {
+    expect(ask("how are you feeling?", { x: 1, y: 0, z: 0 })).toBe("relative_lay2_0");
+    expect(ask("how are you feeling?", { x: 0, y: 0, z: -1 })).toBe("patient_robert_v1");
+    expect(ask("how are you feeling?", { x: 0, y: 0, z: 1 })).toBe("patient_robert_v1");
+  });
+  it("a name still wins over the view", () => {
+    expect(ask("Robert, how are you feeling?", { x: 1, y: 0, z: 0 })).toBe("patient_robert_v1");
+  });
+});

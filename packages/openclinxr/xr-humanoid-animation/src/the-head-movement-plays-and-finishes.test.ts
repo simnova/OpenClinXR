@@ -18,7 +18,7 @@ function quat(axis: THREE.Vector3, deg: number): [number, number, number, number
   return [q.x, q.y, q.z, q.w];
 }
 
-describe("head-bone movement debug", () => {
+describe("head movement", () => {
   it("turn-head clip on supine resting slot finishes", () => {
     clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
@@ -101,8 +101,7 @@ describe("head-bone movement debug", () => {
       maxHeadDeg = Math.max(maxHeadDeg, ang);
       if (events.some((e) => e.playback === "finished")) break;
     }
-    console.log("EVENTS", JSON.stringify(events), "maxHeadDeg", maxHeadDeg.toFixed(1));
     expect(events.map((e) => e.playback)).toContain("finished");
-    expect(maxHeadDeg).toBeGreaterThan(10);
+    expect(maxHeadDeg).toBeGreaterThan(15);
   });
 });
