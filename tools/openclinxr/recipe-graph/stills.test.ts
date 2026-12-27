@@ -14,6 +14,7 @@ import {
   PERSON_STILL_VIEWS,
   StillStore,
   UiXrDevServerManager,
+  childGlbGarmentRefusal,
   defaultRenderPersonStills,
   findGroomForGlb,
   isPersonGlbBytes,
@@ -114,6 +115,219 @@ function fakeProc(): DevServerProcLike & { killed: Array<string | undefined>; li
   };
   return proc;
 }
+
+// ── CH2b child GLB garment guard ─────────────────────────────────────────────
+
+function ringXZ(cx: number, cz: number, rx: number, rz: number, y: number, n = 12): Array<[number, number, number]> {
+  const pts: Array<[number, number, number]> = [];
+  for (let i = 0; i < n; i += 1) {
+    const a = (2 * Math.PI * i) / n;
+    pts.push([cx + rx * Math.cos(a), y, cz + rz * Math.sin(a)]);
+  }
+  return pts;
+}
+
+function mergeTubes(parts: Array<{ pos: number[]; idx: number[] }>): { pos: number[]; idx: number[] } {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (const part of parts) {
+    const off = pos.length / 3;
+    pos.push(...part.pos);
+    idx.push(...part.idx.map((i) => i + off));
+  }
+  return { pos, idx };
+}
+
+function tubePoints(rings: Array<Array<[number, number, number]>>): { pos: number[]; idx: number[] } {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  rings.forEach((ringPts, ringIdx) => {
+    const base = ringPts.length * ringIdx;
+    ringPts.forEach((p) => pos.push(p[0], p[1], p[2]));
+    if (ringIdx === 0) return;
+    const prev = base - ringPts.length;
+    for (let i = 0; i < ringPts.length; i += 1) {
+      const j = (i + 1) % ringPts.length;
+      idx.push(prev + i, base + i, base + j, prev + i, base + j, prev + j);
+    }
+  });
+  return { pos, idx };
+}
+
+function childGlbBytes(opts: {
+  tee?: boolean;
+  tubeTop?: boolean;
+  jeans?: boolean;
+  tightJeans?: boolean;
+  shoes?: boolean;
+  transparentTee?: boolean;
+  facelessJeans?: boolean;
+  oneTriangleJeans?: boolean;
+} = {}): Buffer {
+  const H = 1.4;
+  const ringsOf = (fr: (y: number) => Array<[number, number, number]>, y0: number, y1: number) => {
+    const rings: Array<Array<[number, number, number]>> = [];
+    for (let y = y0; y <= y1 + 1e-9; y += 0.04) rings.push(fr(y));
+    return rings;
+  };
+  const bodyRings = [
+    ...ringsOf((y) => ringXZ(0, 0, 0.15, 0.10, y), 0, H),
+    ...ringsOf((y) => [...ringXZ(-0.08, 0, 0.065, 0.075, y), ...ringXZ(0.08, 0, 0.065, 0.075, y)], 0, 0.62),
+  ];
+  const meshesSpec: Array<{ name: string; pos: number[]; idx: number[]; transparent?: boolean }> = [];
+  const body = tubePoints(bodyRings);
+  meshesSpec.push({ name: "mpfb_test_body_mesh", pos: body.pos, idx: body.idx });
+  if (opts.tee !== false && opts.tubeTop !== true) {
+    const tee = tubePoints(ringsOf((y) => ringXZ(0, 0, 0.17, 0.115, y), 0.80, 1.22));
+    meshesSpec.push({
+      name: "makeclothes_library_toigo_t_shirt_mpfb_test_mesh",
+      pos: tee.pos,
+      idx: tee.idx,
+      transparent: opts.transparentTee === true,
+    });
+  }
+  if (opts.tubeTop === true) {
+    const tube = tubePoints(ringsOf((y) => ringXZ(0, 0, 0.17, 0.115, y), 0.80, 1.22));
+    meshesSpec.push({ name: "makeclothes_library_tube_top_mpfb_test_mesh", pos: tube.pos, idx: tube.idx });
+  }
+  if (opts.jeans !== false) {
+    const legRings = ringsOf((y) => [...ringXZ(-0.08, 0, 0.08, 0.09, y), ...ringXZ(0.08, 0, 0.08, 0.09, y)], 0.06, 0.60);
+    const torsoRings = ringsOf((y) => ringXZ(0, 0, 0.17, 0.115, y), 0.55, 0.85);
+    // CH2c: leg rings carry 24 points, torso rings 12 — tubePoints assumes
+    // uniform rings, so merge two correctly-indexed tubes (the old single
+    // call produced bogus indices past the transition, which vertex-based
+    // coverage never noticed).
+    const jeans = mergeTubes([tubePoints(legRings), tubePoints(torsoRings)]);
+    meshesSpec.push({
+      name: opts.tightJeans === true
+        ? "makeclothes_library_female_tight_jeans_pants_mpfb_test_mesh"
+        : "makeclothes_library_straight_leg_jeans_pants_mpfb_test_mesh",
+      pos: jeans.pos,
+      idx: opts.facelessJeans === true ? [] : opts.oneTriangleJeans === true ? [0, 1, 2] : jeans.idx,
+    });
+  }
+  if (opts.shoes !== false) {
+    const shoeRings = ringsOf((y) => [...ringXZ(-0.08, 0.03, 0.07, 0.09, y), ...ringXZ(0.08, 0.03, 0.07, 0.09, y)], 0, 0.07);
+    const shoe = tubePoints(shoeRings);
+    meshesSpec.push({ name: "makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_test_mesh", pos: shoe.pos, idx: shoe.idx });
+  }
+
+  const binParts: Buffer[] = [];
+  let binOffset = 0;
+  const alloc = (buf: Buffer): { off: number; len: number } => {
+    const padded = Buffer.alloc(Math.ceil(buf.length / 4) * 4);
+    buf.copy(padded);
+    const off = binOffset;
+    binParts.push(padded);
+    binOffset += padded.length;
+    return { off, len: buf.length };
+  };
+  const bufferViews: Array<{ byteOffset: number; byteLength: number }> = [];
+  const accessors: Array<Record<string, unknown>> = [];
+  const meshes = meshesSpec.map((spec) => {
+    const posBuf = Buffer.alloc(spec.pos.length * 4);
+    spec.pos.forEach((v, i) => posBuf.writeFloatLE(v, i * 4));
+    const posAlloc = alloc(posBuf);
+    bufferViews.push({ byteOffset: posAlloc.off, byteLength: posAlloc.len });
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < spec.pos.length; i += 3) {
+      for (let a = 0; a < 3; a += 1) {
+        min[a] = Math.min(min[a] as number, spec.pos[i + a] as number);
+        max[a] = Math.max(max[a] as number, spec.pos[i + a] as number);
+      }
+    }
+    accessors.push({ bufferView: bufferViews.length - 1, componentType: 5126, count: spec.pos.length / 3, type: "VEC3", min, max });
+    const posAcc = accessors.length - 1;
+    const idxBuf = Buffer.alloc(spec.idx.length * 2);
+    spec.idx.forEach((v, i) => idxBuf.writeUInt16LE(v, i * 2));
+    const idxAlloc = alloc(idxBuf);
+    bufferViews.push({ byteOffset: idxAlloc.off, byteLength: idxAlloc.len });
+    accessors.push({ bufferView: bufferViews.length - 1, componentType: 5123, count: spec.idx.length, type: "SCALAR" });
+    const idxAcc = accessors.length - 1;
+    return {
+      name: spec.name,
+      primitives: [{
+        attributes: { POSITION: posAcc },
+        indices: idxAcc,
+        material: meshesSpec.indexOf(spec),
+      }],
+    };
+  });
+  const gltf = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: meshesSpec.map((_, i) => i) }],
+    nodes: meshesSpec.map((spec) => ({ name: spec.name, mesh: meshesSpec.indexOf(spec) })),
+    meshes,
+    materials: meshesSpec.map((spec) => spec.transparent === true
+      ? { name: `mat_${spec.name}`, alphaMode: "BLEND", pbrMetallicRoughness: { baseColorFactor: [0.4, 0.4, 0.4, 0] } }
+      : { name: `mat_${spec.name}` }),
+    accessors,
+    bufferViews,
+    buffers: [{ byteLength: binOffset }],
+  };
+  const jsonBuf = Buffer.from(JSON.stringify(gltf).padEnd(Math.ceil(JSON.stringify(gltf).length / 4) * 4, " "), "utf8");
+  const binBuf = Buffer.concat(binParts);
+  const head = Buffer.alloc(12);
+  head.writeUInt32LE(0x46546c67, 0);
+  head.writeUInt32LE(2, 4);
+  head.writeUInt32LE(12 + 8 + jsonBuf.length + 8 + binBuf.length, 8);
+  const c0 = Buffer.alloc(8);
+  c0.writeUInt32LE(jsonBuf.length, 0);
+  c0.writeUInt32LE(0x4e4f534a, 4);
+  const c1 = Buffer.alloc(8);
+  c1.writeUInt32LE(binBuf.length, 0);
+  c1.writeUInt32LE(0x004e4942, 4);
+  return Buffer.concat([head, c0, jsonBuf, c1, binBuf]);
+}
+
+describe("CH2b child GLB garment guard (stills.ts)", () => {
+  it("a dressed child GLB (marked tee, straight jeans, cloth shoes) passes", () => {
+    expect(childGlbGarmentRefusal(childGlbBytes())).toBe("");
+  });
+
+  it("no shoes refuses", () => {
+    expect(childGlbGarmentRefusal(childGlbBytes({ shoes: false }))).toContain("shoes");
+  });
+
+  it("a tube top does not satisfy the guard", () => {
+    expect(childGlbGarmentRefusal(childGlbBytes({ tubeTop: true }))).toContain("top garment marked for children");
+  });
+
+  it("tight jeans (removed from the children's list) do not satisfy the guard", () => {
+    expect(childGlbGarmentRefusal(childGlbBytes({ tightJeans: true }))).toContain("bottoms marked for children");
+  });
+
+  it("a fully transparent top does not count", () => {
+    expect(childGlbGarmentRefusal(childGlbBytes({ transparentTee: true }))).toContain("top garment marked for children");
+  });
+
+  it("a faceless bottoms mesh does not count", () => {
+    expect(childGlbGarmentRefusal(childGlbBytes({ facelessJeans: true }))).toContain("bottoms marked for children");
+  });
+
+  it("jeans whose indices are one waist triangle (leg positions still in the buffer) refuse", () => {
+    // CH2c (reviews/CH2b FIX 2): coverage needs FACES in each slice.
+    const refusal = childGlbGarmentRefusal(childGlbBytes({ oneTriangleJeans: true }));
+    expect(refusal).toContain("thighs");
+  });
+
+  it("the shipped Maya file reads as tight jeans (unmarked since CH2b) from its real triangles", () => {
+    // CH2c (reviews/CH2b §3): this reads the real GLB instead of seeding
+    // a cache picture. Maya's mesh is female_tight_jeans, removed from
+    // the children's marks in CH2b, so the GLB rule refuses her file;
+    // the server route still draws her because she is a public asset
+    // outside run folders (server.test.ts), never gated by this rule.
+    const maya = join(REPO_ROOT, "apps", "ui-xr", "public", "generated-humanoids", "mpfb-peds-patient-child.glb");
+    expect(childGlbGarmentRefusal(readFileSync(maya))).toContain("bottoms marked for children");
+  });
+
+  it("body-only refuses and unreadable bytes refuse", () => {
+    expect(childGlbGarmentRefusal(childGlbBytes({ tee: false, jeans: false, shoes: false }))).toContain("does not prove a dressed child");
+    expect(childGlbGarmentRefusal(Buffer.from("not a glb"))).toContain("cannot be read");
+  });
+});
 
 describe("stills store routing (J2)", () => {
   it("recognises the canonical views and person views", () => {

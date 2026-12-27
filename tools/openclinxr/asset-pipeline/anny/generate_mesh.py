@@ -28,6 +28,7 @@ import hashlib
 import json
 import math
 import os
+import sys
 import contextlib
 import io
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -1523,10 +1524,132 @@ def _assemble_breast_solve(
     }
 
 
+def _phenotype_macros_module():
+    """CH2b: the one age/weight decision home (body_param/phenotype_macros.py),
+    loaded by path the same way the MPFB materializer loads it — no second copy."""
+    body_param = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..",
+        "packages", "openclinxr", "factory-stations", "src", "body_param",
+    )
+    body_param = os.path.normpath(body_param)
+    if body_param not in sys.path:
+        sys.path.insert(0, body_param)
+    import phenotype_macros
+
+    return phenotype_macros
+
+
+def _weight_volume_probe(values: Dict[str, float], weight_macro: float, height_cm_or_none: Optional[float]) -> float:
+    """Closed helper-free body volume in litres for `values` at `weight_macro`.
+
+    Height is re-solved inside the probe when the case authors a stature
+    (same discipline as _weight_probe); volume is anny.Anthropometry.volume
+    of the triangulated solve-state body, in m³ × 1000."""
+    model, anthropometry = _height_solve_state()
+    kw = {label: float(values[label]) for label in model.phenotype_labels if label in values}
+    kw["weight"] = weight_macro
+    if height_cm_or_none is not None:
+        kw["height"] = _solve_height_macro(kw, height_cm_or_none)
+    import torch
+    with torch.no_grad():
+        out = model.forward(
+            phenotype_kwargs={label: torch.tensor([value], dtype=model.dtype, device=model.device) for label, value in kw.items()}
+        )
+    return float(anthropometry.volume(out["rest_vertices"])) * 1000.0
+
+
+_FAT_SOLVE_MODEL: Optional[Any] = None  # CH2c: all-phenotype model (fat locals live there)
+
+
+def _fat_solve_model() -> Any:
+    """The all-phenotype Anny model used by the CH2c fat-stage volume probe
+    and by the production forward (same shape/local labels as
+    build_real_anny_body's model)."""
+    global _FAT_SOLVE_MODEL
+    if _FAT_SOLVE_MODEL is None:
+        import anny
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            _FAT_SOLVE_MODEL = anny.create_fullbody_model(
+                triangulate_faces=True,
+                extrapolate_phenotypes=True,
+                all_phenotypes=True,
+                local_changes=True,
+            )
+    return _FAT_SOLVE_MODEL
+
+
+def _weight_volume_probe_fat(values: Dict[str, float], weight_macro: float, fat_scale: float, height_cm_or_none: Optional[float]) -> float:
+    """CH2c: closed body volume in litres at (weight_macro, fat_scale) on the
+    all-phenotype model — the fat/measure locals at one uniform scale plus
+    the weight macro (extrapolated past 1.0 by extrapolate_phenotypes).
+    Height macro is solved on the 6-label state exactly as the production
+    forward resolves it, then the all-model forward carries it."""
+    import numpy as np
+    import torch
+
+    macros = _phenotype_macros_module()
+    kw6 = {label: float(values[label]) for label in ("gender", "age", "muscle", "weight", "proportions") if label in values}
+    kw6["weight"] = weight_macro
+    height_macro = _solve_height_macro(kw6, height_cm_or_none) if height_cm_or_none is not None else float(values.get("height", 0.5))
+    model = _fat_solve_model()
+    phenotype_kwargs = {
+        label: torch.tensor([float(values.get(label, 0.5))], dtype=model.dtype, device=model.device)
+        for label in model.phenotype_labels
+        if label in values
+    }
+    phenotype_kwargs["weight"] = torch.tensor([weight_macro], dtype=model.dtype, device=model.device)
+    phenotype_kwargs["height"] = torch.tensor([height_macro], dtype=model.dtype, device=model.device)
+    local_changes_kwargs = {
+        label: torch.tensor([fat_scale if label in macros.CHILD_FAT_LABELS else 0.0], dtype=model.dtype, device=model.device)
+        for label in model.local_change_labels
+    }
+    with torch.no_grad():
+        out = model.forward(phenotype_kwargs=phenotype_kwargs, local_changes_kwargs=local_changes_kwargs)
+    verts = np.asarray(out["rest_vertices"]).reshape(-1, 3)
+    faces = np.asarray(model.faces.cpu())
+    a, b, c = verts[faces[:, 0]], verts[faces[:, 1]], verts[faces[:, 2]]
+    volume_m3 = abs(float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6.0)
+    return volume_m3 * 1000.0
+
+
+def authored_body_age(params: Dict[str, Any]) -> Any:
+    """The age this body is built at; refuses one below 6 or not a usable number."""
+    phenotype = params.get("phenotype", {})
+    # CH2b: the one age decision (phenotype_macros.authored_age_classification).
+    # An ABSENT age keeps the legacy adult default 30 (byte-identical adult
+    # path); a PRESENT age that is text/null/NaN refuses plainly instead of
+    # raising TypeError or silently reading as an adult, and under-6 refuses.
+    _macros = _phenotype_macros_module()
+    _age_present = "age" in params or (isinstance(phenotype, dict) and "age" in phenotype)
+    if "age" in params:
+        _raw_age = params.get("age")
+    elif isinstance(phenotype, dict) and "age" in phenotype:
+        _raw_age = phenotype.get("age")
+    else:
+        _raw_age = 30
+    _age_classification = _macros.authored_age_classification(_raw_age)
+    if _age_classification in ("invalid", "missing") and _age_present:
+        raise SystemExit(
+            f"REFUSE (CH2b): child body age {_raw_age!r} is not a usable number "
+            "of years; an unnamed age is never read as an adult and children "
+            "under 6 are not built."
+        )
+    if _age_classification == "under_6":
+        raise SystemExit(
+            f"REFUSE (CH2): child body age {float(_raw_age):g} is below 6; "
+            "children under 6 are not built."
+        )
+    return _raw_age
+
+
 def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dtype: Any, device: Any) -> Dict[str, Any]:
     phenotype = params.get("phenotype", {})
     role = str(params.get("actor_role") or params.get("actorRole") or "").lower()
-    age_years = float(params.get("age", phenotype.get("age", 30)))
+    _raw_age = authored_body_age(params)
+    _macros = _phenotype_macros_module()
+    _age_classification = _macros.authored_age_classification(_raw_age)
+    age_years = float(_raw_age)
     height_cm = float(phenotype.get("height_cm", 170))
     height_cm_authored = "height_cm" in phenotype
     bmi = float(phenotype.get("bmi", 23.0))
@@ -1555,7 +1678,9 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
     # These labels are dropped by the 6-label height/BMI contract state, so
     # resolving them earlier is byte-identical for every actor.
     if "cupsize" in values:
-        values["cupsize"] = 0.08 if age_years < 13 else 0.35
+        # CH2: every child body (6-17) keeps the small cupsize the under-13
+        # child already had; adults keep 0.35 byte-identical.
+        values["cupsize"] = 0.08 if age_years < 18 else 0.35
     if "firmness" in values:
         values["firmness"] = 0.55
     if "african" in values:
@@ -1573,6 +1698,50 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
             )
             values["weight"] = solved_weight
             _LAST_WEIGHT_SOLVE_INFO = weight_info
+        elif _age_classification == "child" and isinstance(phenotype, dict):
+            # CH2b: a supplied child person's case weight reaches the Anny
+            # guide by VOLUME (closed helper-free mesh × stated density at
+            # the case height), not the adult BMI anchor below. An explicitly
+            # authored weight macro still wins; adults never enter this
+            # branch, so their macros stay byte-identical.
+            _authored_weight = phenotype.get("weight")
+            if (
+                isinstance(_authored_weight, (int, float))
+                and not isinstance(_authored_weight, bool)
+                and math.isfinite(float(_authored_weight))
+            ):
+                values["weight"] = max(0.0, min(1.0, float(_authored_weight)))
+            else:
+                _target_kg = _macros.target_weight_kg(phenotype) if height_cm_authored else None
+                if _target_kg is not None:
+                    _probe_height = height_cm if height_cm_authored else None
+                    try:
+                        # CH2c staged solve: fat=0 in-range probes keep the
+                        # 6-label volume probe (CH2b macros byte-identical);
+                        # fat/extension stages probe the all-phenotype model.
+                        def _child_probe(w, fat, _values=values, _height=_probe_height):
+                            if fat == 0.0 and w <= 1.0:
+                                return _weight_volume_probe(_values, w, _height)
+                            return _weight_volume_probe_fat(_values, w, fat, _height)
+
+                        _solved_weight, _solved_fat, _weight_info = _macros.solve_child_weight_for_volume(
+                            _child_probe, _target_kg, fat_cap=_macros.CHILD_FAT_CAP_ANNY
+                        )
+                    except _macros.WeightSolveRefused as _refused:
+                        raise SystemExit(f"REFUSE (CH2c): {_refused}")
+                    values["weight"] = _solved_weight
+                    _achieved_bmi, _waist_cm = _weight_probe(values, _solved_weight, _probe_height)
+                    _weight_info = {
+                        **_weight_info,
+                        "achievedBMI": _achieved_bmi,
+                        "waistCircumferenceCm": _waist_cm,
+                        "caseHeightCm": height_cm,
+                    }
+                    _LAST_WEIGHT_SOLVE_INFO = _weight_info
+                    if _weight_info.get("warning"):
+                        print(_weight_info["warning"], file=sys.stderr)
+                else:
+                    values["weight"] = max(0.08, min(0.95, (bmi - 13.5) / 23.0))
         else:
             values["weight"] = max(0.08, min(0.95, (bmi - 13.5) / 23.0))
     # aisha-anny T1: the cupsize solve runs in the same gestation gate, AFTER
@@ -1667,6 +1836,15 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
     breast_solve: Optional[Dict[str, Any]] = None
     if gestational_weeks is None:
         local_changes_kwargs = {label: torch.zeros((1,), dtype=model.dtype, device=model.device) for label in model.local_change_labels}
+        # CH2c: a heavy child whose staged solve used the stock fat set
+        # carries that uniform scale into the production forward (the
+        # solve recorded it; fat 0 leaves this byte-identical).
+        _child_fat = float((weight_solve or {}).get("fatScale", 0.0) or 0.0)
+        if _child_fat > 0:
+            _fat_labels = _phenotype_macros_module().CHILD_FAT_LABELS
+            for _label in _fat_labels:
+                if _label in local_changes_kwargs:
+                    local_changes_kwargs[_label] = torch.tensor([_child_fat], dtype=model.dtype, device=model.device)
     else:
         import numpy as np
 
@@ -1799,6 +1977,8 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_source_body(params: Dict[str, Any]) -> Dict[str, Any]:
+    # First, so neither the stand-in body nor a missing body model gets past the age rule.
+    authored_body_age(params)
     if params.get("force_stub_mesh") is True:
         mesh = build_simple_uv_body(params)
         mesh["fallback_reason"] = "force_stub_mesh_param"

@@ -241,6 +241,10 @@ export async function writeBundle(graph: RecipeGraph, record: RunRecord): Promis
   const actors: Array<Record<string, unknown>> = [];
   for (const actorId of actorIds) {
     const nodes = graph.nodes.filter((n) => n.actorId === actorId);
+    // CH2: a person with a missing skin (or any unavailable step) is never
+    // written into a playable bundle. Body and clothes may build; the
+    // bundle waits for skin.
+    if (nodes.some((n) => n.unavailable !== undefined)) return undefined;
     const outOf = (stepId: string, name: string) =>
       nodes.find((n) => n.stepId === stepId)?.outputs.find((o) => o.name === name)?.resolvedPath;
     const glb = outOf("eye_texture", "glb") ?? nodes.find((n) => n.stepId === "humanoid_lod")?.outputs[0]?.resolvedPath;
@@ -526,11 +530,73 @@ export class RunManager {
     try {
       await mkdir(join(record.runDir, "runs", record.runId), { recursive: true });
       await this.persist(record);
+      const stopped = new Map<string, { stepId: string; title: string }>();
       for (const [index, nr] of record.nodes.entries()) {
         if (index > 0 && recompile !== undefined) graph = await recompile();
         const node = graph.nodes.find((n) => n.nodeId === nr.nodeId);
         if (node === undefined) {
           throw new Error(`node "${nr.nodeId}" vanished from graph`);
+        }
+        // CH2/CH2b: an unavailable step (child skin, under-6 body) is
+        // skipped with its plain reason, never spawned; everything
+        // downstream of it stops at ANY depth for the same reason
+        // (transitive through this run's skipped set), except the body
+        // and clothes steps, which do not need the skin step and keep
+        // building when the unavailable ancestor is the skin.
+        const upstream = graph.edges
+          .filter((edge) => edge.to === node.nodeId)
+          .map((edge) => graph.nodes.find((n) => n.nodeId === edge.from))
+          .filter((parent): parent is RecipeNode => parent !== undefined);
+        const stoppedOriginOf = (parent: RecipeNode): { stepId: string; title: string } | undefined => {
+          if (parent.unavailable !== undefined) return { stepId: parent.stepId, title: parent.title };
+          return stopped.get(parent.nodeId);
+        };
+        const BODY_AND_CLOTHES_STEPS = new Set(["anny_guide", "mpfb_bake", "garment_refit"]);
+        const stoppingParent = upstream
+          .map((parent) => ({ parent, origin: stoppedOriginOf(parent) }))
+          .find(({ origin }) => origin !== undefined);
+        // CH2c (reviews/CH2b FIX 3a): the body/clothes exemption holds only
+        // when EVERY stopped ancestor originates at the skin step. The old
+        // first-match test let garment_refit run when mpfb_bake was also
+        // unavailable (age 5.99), because the skin origin was found first.
+        const allOrigins = upstream
+          .map((parent) => stoppedOriginOf(parent))
+          .filter((origin) => origin !== undefined);
+        const exemptBodyOrClothes =
+          BODY_AND_CLOTHES_STEPS.has(node.stepId) &&
+          allOrigins.length > 0 &&
+          allOrigins.every((origin) => origin.stepId === "case_skin");
+        // CH2b: a child gown step in a stored graph refuses at run too
+        // (compile refuses it; this guards a graph built before that rule).
+        // CH2c (reviews/CH2b FIX 3b): ANY unavailable case_skin for this
+        // actor counts — not only today's exact sentence, which a stored
+        // graph from before that wording would not carry.
+        const childSkinGap = graph.nodes.some(
+          (candidate) =>
+            candidate.actorId !== undefined &&
+            candidate.actorId === node.actorId &&
+            candidate.stepId === "case_skin" &&
+            candidate.unavailable !== undefined,
+        );
+        const childGownRefused = node.stepId === "gown_fit" && childSkinGap;
+        if (node.unavailable !== undefined || childGownRefused === true || (stoppingParent !== undefined && !exemptBodyOrClothes)) {
+          const origin = childGownRefused
+            ? { stepId: node.stepId, title: node.title }
+            : node.unavailable !== undefined
+              ? { stepId: node.stepId, title: node.title }
+              : (stoppingParent?.origin as { stepId: string; title: string });
+          stopped.set(node.nodeId, origin);
+          nr.status = "skipped";
+          nr.error = childGownRefused
+            ? "Refused: the hospital gown is not offered to a child. Choose a marked child top and bottoms instead."
+            : node.unavailable ??
+              `Stopped: ${origin.title} is not available for this actor.`;
+          nr.endedAt = new Date().toISOString();
+          const skippedLog = runLogPath(record.runDir, record.runId, nr.nodeId);
+          await mkdir(dirname(skippedLog), { recursive: true });
+          await writeFile(skippedLog, `[recipe] skipped: ${nr.error}\n`);
+          await this.persist(record);
+          continue;
         }
         nr.status = "running";
         nr.startedAt = new Date().toISOString();
