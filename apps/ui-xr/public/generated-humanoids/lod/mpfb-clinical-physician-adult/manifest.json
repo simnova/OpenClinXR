@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-clinical-physician-adult.glb",
+    "bytes": 46372692,
+    "sha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21"
+  },
+  "anatomyProfile": "mpfb-clinical-physician-adult.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 37506,
+      "mode": "geometry-only",
+      "bytes": 43115468,
+      "sha256": "f19bb03aab1cc1a2bf4708c5c0c640a668d9bdc3bce4a45d0feaac706af6cb2a"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 38417,
+      "mode": "geometry-only",
+      "bytes": 45683048,
+      "sha256": "e88693bb6ac00b4aa3595453b62fb78d557ffbff351ae5f725893e5958a6112c"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 46153,
+      "mode": "source",
+      "bytes": 46372692,
+      "sha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}

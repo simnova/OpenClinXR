@@ -78,8 +78,12 @@ tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-head.glb
 /apps/ui-xr/public/generated-humanoids/ed_chest_pain_spouse_adult.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/tiers/approach.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/tiers/room.glb
+/apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/approach.glb
+/apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/room.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/tiers/approach.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/tiers/room.glb
+/apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/approach.glb
+/apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/room.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/tiers/approach.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/tiers/room.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/tiers/approach.glb
@@ -137,3 +141,7 @@ tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-head.glb
 
 # IWSDK dev plugin runtime state (holds a local command credential)
 .iwsdk/
+/apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/approach.glb
+/apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/room.glb
+/apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/approach.glb
+/apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/room.glb

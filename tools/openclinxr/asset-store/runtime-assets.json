@@ -66,6 +66,30 @@
       ]
     },
     {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/approach.glb",
+      "sha256": "e88693bb6ac00b4aa3595453b62fb78d557ffbff351ae5f725893e5958a6112c",
+      "bytes": 45683048,
+      "gitBlob": "a12e54c120ea469220546a4a47c7ec955d6bdf35",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/room.glb",
+      "sha256": "f19bb03aab1cc1a2bf4708c5c0c640a668d9bdc3bce4a45d0feaac706af6cb2a",
+      "bytes": 43115468,
+      "gitBlob": "bea1d74387a6965be93ad6ec3d3258c08929d448",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
       "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/tiers/approach.glb",
       "sha256": "b5141ef496727cc21d11c1f20bb3b49787d9bca4be027755462f0263b5523496",
       "bytes": 70288448,
@@ -83,6 +107,30 @@
       "bytes": 55519728,
       "gitBlob": "368e8a504e0ea050b60062d0123a86046db32e00",
       "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/approach.glb",
+      "sha256": "683518c19c0a61bac84a625885f028e6751482fda191e70c41bd007f6fe2e6b1",
+      "bytes": 35975148,
+      "gitBlob": "b2d26c2334da0095048022db67a866586d324fb6",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/room.glb",
+      "sha256": "6351ce016d861e64613f7f771354c4cb21798fef1348367e60e43472eaacba88",
+      "bytes": 34164816,
+      "gitBlob": "487f0505d7355628a788291aecf4e388da5e5371",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/manifest.json",
       "recipe": [
         "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
         "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",

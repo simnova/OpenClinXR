@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-gown-adult-patient.glb",
+    "bytes": 36074788,
+    "sha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5"
+  },
+  "anatomyProfile": "mpfb-gown-adult-patient.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 34815,
+      "mode": "geometry-only",
+      "bytes": 34164816,
+      "sha256": "6351ce016d861e64613f7f771354c4cb21798fef1348367e60e43472eaacba88"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 35783,
+      "mode": "geometry-only",
+      "bytes": 35975148,
+      "sha256": "683518c19c0a61bac84a625885f028e6751482fda191e70c41bd007f6fe2e6b1"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 44741,
+      "mode": "source",
+      "bytes": 36074788,
+      "sha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}
