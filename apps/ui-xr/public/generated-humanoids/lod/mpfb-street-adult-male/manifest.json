@@ -33,5 +33,17 @@
   "unavailableRegions": [],
   "roomSatisfiedRegions": [],
   "initialTier": "room",
-  "inspectionFallbackTier": "full"
+  "inspectionFallbackTier": "full",
+  "questTiers": {
+    "room": {
+      "url": "tiers/room.quest.glb",
+      "bytes": 31961736,
+      "sha256": "6475e977559c1682bdde151b0a97055a1d86fdf67501c87ee034fb8ae66f710f"
+    },
+    "approach": {
+      "url": "tiers/approach.quest.glb",
+      "bytes": 46740772,
+      "sha256": "4eb481500723b64baca30d8fb74053aa43a598b85562a8059f1e9489fd66f37c"
+    }
+  }
 }
