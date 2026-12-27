@@ -104,6 +104,19 @@ def solve_seated(person, support, P, hl, lat, root_lat):
     thigh_len = float(np.linalg.norm(Rpos("lowerleg01.L") - Rpos("pelvis.L")))
     shin_len = float(np.linalg.norm(Rpos("foot.L") - Rpos("lowerleg01.L")))
     fore_len = float(np.linalg.norm(Rpos("wrist.L") - Rpos("lowerarm01.L")))
+    # CH4 hanging feet (chosen numbers): the effective lower leg is the shin
+    # (knee->ankle) plus the measured ankle-to-sole height; the seat height is
+    # the seat top above the floor. When the effective lower leg is shorter
+    # than the seat height (clinic chairs stay 0.45 m; never shrunk), the
+    # person sits back with thighs supported horizontal and feet hanging:
+    # thigh_down_deg 0 (chosen), shin vertical (chosen, so the knee bend is
+    # 90 deg, inside the chosen 80-100 deg check range), toes dangling down
+    # (chosen toe direction below). Taller people keep the floor rule below
+    # byte-identically (every hanging branch is skipped when not hanging).
+    seat_height_m = float(seat_y - support.ground)
+    lower_leg_len_m = float(shin_len + float(getattr(person, "ankle_h_sole", 0.07)))
+    hanging = bool(lower_leg_len_m < seat_height_m)
+    hanging_toe_dir = unit(np.array([0.0, -0.94, 0.34]))  # chosen: toes ~70 deg below horizontal
     pelv = person.pos_rest[person.seg_id == 0]
     root_y = float(seat_y + (Rpos("root")[1] - pelv[:, 1].min()) + 0.001) if len(pelv) else seat_y + 0.1
     back_off = -0.05
@@ -119,6 +132,8 @@ def solve_seated(person, support, P, hl, lat, root_lat):
     thi = [names["thighL"], names["thighR"]]
     hand_i = [names["handL"], names["handR"]]
     for _it in range(6):
+        if hanging:
+            down = 0.0  # CH4 chosen: thigh horizontal, fully supported by the seat
         old = (root_len, root_y, down, lean, ext, upper_fwd, fore_down)
         seat = dict(
             thigh_down_deg=down,
@@ -127,7 +142,9 @@ def solve_seated(person, support, P, hl, lat, root_lat):
             fore_down_deg=fore_down,
             spine_lean=lean,
             neck_ext=ext,
-            toe_dir=getattr(person, "foot_toe_dir", np.array([0.0, -0.45, 1.0])),
+            toe_dir=hanging_toe_dir
+            if hanging
+            else getattr(person, "foot_toe_dir", np.array([0.0, -0.45, 1.0])),
         )
         locals_try = person.target_locals("seated", seat=seat)
         qsup = dict(locals_try)
@@ -160,6 +177,15 @@ def solve_seated(person, support, P, hl, lat, root_lat):
         dy = float(seat_y + 0.001 - pb[:, 1].min()) if len(pb) else 0.0
         if cv is not None and (person.cloth_seg == 0).any():
             dy = max(dy, float(seat_y - 0.004 - cv[person.cloth_seg == 0][:, 1].min()))
+        if hanging:
+            # Thighs rest on the seat too: seat the root on the lowest of
+            # buttocks/thighs (body and cloth), so the horizontal thighs are
+            # supported instead of penetrating the seat front edge.
+            _tb0 = bv[np.isin(person.seg_id, thi)]
+            if len(_tb0):
+                dy = max(dy, float(seat_y + 0.001 - _tb0[:, 1].min()))
+            if cv is not None and np.isin(person.cloth_seg, thi).any():
+                dy = max(dy, float(seat_y - 0.004 - cv[np.isin(person.cloth_seg, thi)][:, 1].min()))
         dy = float(np.clip(dy, -0.06, 0.06))
         root_y += dy
         hip_y = float(pos.get("pelvis.L", np.array([0.0, root_y, 0]))[1] + dy)
@@ -167,6 +193,9 @@ def solve_seated(person, support, P, hl, lat, root_lat):
         sinp = float(np.clip(drop / max(thigh_len, 1e-9) * 1.0143, -0.18, 0.669))
         down = float(np.degrees(np.arcsin(sinp)))
         reachable_down = bool(drop <= thigh_len * 0.669 / 1.0143 + 0.005)
+        if hanging:
+            down = 0.0
+            reachable_down = True
         tb = bv[np.isin(person.seg_id, thi)]
         band = (
             (tb @ hl >= front - 0.04)
@@ -257,7 +286,15 @@ def solve_seated(person, support, P, hl, lat, root_lat):
             < 0.4
         ):
             break
-    return dict(locals=locals_try, root_len=float(root_len), root_y=float(root_y), reachable=bool(reachable))
+    return dict(
+        locals=locals_try,
+        root_len=float(root_len),
+        root_y=float(root_y),
+        reachable=bool(reachable),
+        feet_mode="hanging" if hanging else "floor",
+        seat_height_m=float(seat_height_m),
+        lower_leg_len_m=float(lower_leg_len_m),
+    )
 
 
 def build_plan(person, support, kind, posture):
@@ -283,6 +320,9 @@ def build_plan(person, support, kind, posture):
     seat = None
     hands_belly = False
     seat_reachable = True
+    feet_mode = None
+    seat_height_m = None
+    lower_leg_len_m = None
     seated_root_len = 0.0
     seated_root_y = 0.0
     if posture == "supine":
@@ -351,6 +391,9 @@ def build_plan(person, support, kind, posture):
         seat_reachable = _sol["reachable"]
         seated_root_len = _sol["root_len"]
         seated_root_y = _sol["root_y"]
+        feet_mode = _sol.get("feet_mode")
+        seat_height_m = _sol.get("seat_height_m")
+        lower_leg_len_m = _sol.get("lower_leg_len_m")
     locals_person = _sol["locals"] if posture == "seated" else person.target_locals(posture, arm=arm, seat=seat)
     Wp, infop = g.fk_quats_pos(locals_person)
 
@@ -517,6 +560,17 @@ def build_plan(person, support, kind, posture):
             stiffs = [k * mul for k in stiffs]
         if posture == "supine" and kind == "bed" and name in ("spine", "chest"):
             stiffs = [k * BED_SPINE_STIFFNESS_FACTOR for k in stiffs]
+        if person.weight < 35:
+            # CH4 (chosen): JOINTS stiffnesses are adult passive values (Nm/rad).
+            # A child-size body (the <35 kg volume branch in body.py) gets them
+            # scaled by weight/70 kg — joint stiffness scales with size^3, hence
+            # with mass at equal density. Measured on Ines (33.6 kg): adult
+            # stiffness never reaches the rest threshold within 75 s of simulated
+            # time (foot/forearm micro-oscillation ~0.01-0.02 rad/s); scaled by
+            # 0.48 she rests at 57.3 s. Bodies at 35 kg and above are unchanged.
+            # Damping below is recomputed from the scaled stiffness, so each
+            # joint keeps its designed damping ratio.
+            stiffs = [k * (person.weight / 70.0) for k in stiffs]
         seg["limits"] = lims
         seg["stiff"] = stiffs
         seg["jspec"] = js
@@ -722,6 +776,9 @@ def build_plan(person, support, kind, posture):
         person=person,
         hands_belly=hands_belly,
         seat_reachable=seat_reachable,
+        feet_mode=feet_mode,
+        seat_height_m=seat_height_m,
+        lower_leg_len_m=lower_leg_len_m,
         pillow_info=pillow_info,
     )
     return plan

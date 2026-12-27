@@ -176,10 +176,20 @@ class Person:
             [in_subtree(g.joint_nodes[j], neck_node) and not h for j, h in zip(self.dom, self.is_head)]
         )
         vol = abs(g.body_volume()) * 1060.0
-        self.weight = float(np.clip(vol, 40, 120)) if 35 <= vol <= 130 else 70.0
-        self.weight_source = (
-            "skin volume x 1060 kg/m3" if 35 <= vol <= 130 else "fallback 70 kg (skin volume implausible)"
-        )
+        if 35 <= vol <= 130:
+            self.weight = float(np.clip(vol, 40, 120))
+            self.weight_source = "skin volume x 1060 kg/m3"
+        elif 12 <= vol < 35:
+            # CH4 (chosen bound 12 kg): a child-size skin volume. Measured on the
+            # CH2/CH3 proof bodies the volume mass tracks the case weight within
+            # ~4% (19.9 vs 19 kg at 6, 33.6 vs 32 kg at 10, 48.3 vs 48 kg at 10),
+            # but the adult 35 kg plausibility floor sent every lighter child to
+            # the 70 kg adult fallback. The adult range above is unchanged.
+            self.weight = float(vol)
+            self.weight_source = "skin volume x 1060 kg/m3 (child-size volume)"
+        else:
+            self.weight = 70.0
+            self.weight_source = "fallback 70 kg (skin volume implausible)"
         self.front_local = {}
         self.side_local = {}
         self.up_local = {}
