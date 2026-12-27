@@ -5,11 +5,58 @@ import type { ApiAppContext } from "../api-app-context.js";
 import { parseActorInteractionSource, persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
 import { asRealTelemetryRecorder, parseStringArray } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
+import { detectExamRequest, type ExamMovementId } from "../exam-request-detection.js";
+import {
+  createBundlePersonGlbResolver,
+  createHttpMotionServicePort,
+  createRestingPosePort,
+  isLoopbackMotionServiceUrl,
+  motionServiceUrlFromEnv,
+  type MotionPosture,
+  type ResolvedActorMovement,
+  resolveActorMovement,
+} from "../motion-service-port.js";
 import { resolveSessionRuntime } from "./session-routes.js";
+
+function postureFromSupportSurface(surface: string | undefined): MotionPosture | null {
+  switch (surface) {
+    case "bed":
+    case "stretcher":
+    case "exam_table":
+      return "lying";
+    case "chair":
+      return "seated";
+    case "none":
+      return "standing";
+    default:
+      return null;
+  }
+}
+
+const EXACT_REASON_BY_DETECTION = {
+  no_match: "not_an_exam_request",
+  negated: "negated",
+  past_tense: "past_tense",
+  ambiguous_other_arm: "ambiguous_other_arm",
+  posture_not_offered: "posture_not_offered",
+} as const;
+
+type PendingActorMovement = {
+  stationRunId: string;
+  movementId: ExamMovementId;
+  promise: Promise<ResolvedActorMovement>;
+};
 
 /** EncounterSession domain routes (composition-root migration). */
 export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
   const { persistence, telemetry } = ctx;
+  // PHY10: in-flight exam movements started by /actor-response. The spoken
+  // reply never waits for these: the job runs detached and the learner
+  // fetches its outcome from GET .../actor-movements/:movementRefId below
+  // (the built-bundle-routes pattern: a fixed API route by reference id).
+  const pendingMovements = new Map<string, PendingActorMovement>();
+  const lastRaisedSideByActor = new Map<string, "left" | "right">();
+  let movementCounter = 0;
 
   app.post(routeById("start-encounter").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
@@ -138,10 +185,90 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
             ...(source ? { source } : {}),
           });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
-      return context.json(result, 201);
+      const routedActorId = "routedActorId" in result ? result.routedActorId : undefined;
+      const movementActorId = actorId || routedActorId || result.actorTurnPlan.actorId;
+      const scenario = sessionRuntime.scenario;
+      const addressedActor = scenario.actors.find((candidate) => candidate.actorId === movementActorId);
+      const sideKey = `${stationRunId}:${movementActorId}`;
+      const detection = detectExamRequest(learnerUtterance, {
+        posture: postureFromSupportSurface(addressedActor?.placement?.supportSurface),
+        lastRaisedSide: lastRaisedSideByActor.get(sideKey) ?? null,
+      });
+      let movement: {
+        id: ExamMovementId | null;
+        refId: string | null;
+        state: "pending" | "none" | "not_offered";
+        reason?: string;
+      } = {
+        id: detection.kind === "request" ? detection.movementId : (detection.movementId ?? null),
+        refId: null,
+        state: "none",
+        reason:
+          detection.kind === "request"
+            ? undefined
+            : EXACT_REASON_BY_DETECTION[detection.reason],
+      };
+      if (detection.kind === "request") {
+        if (detection.movementId === "raise-right-arm") lastRaisedSideByActor.set(sideKey, "right");
+        if (detection.movementId === "raise-left-arm") lastRaisedSideByActor.set(sideKey, "left");
+        const motionUrl = motionServiceUrlFromEnv();
+        if (motionUrl === null) {
+          movement = { ...movement, reason: "motion_service_off" };
+        } else if (!isLoopbackMotionServiceUrl(motionUrl)) {
+          movement = { ...movement, reason: "motion_service_url_not_loopback" };
+        } else {
+          const refId = `mv_${++movementCounter}_${Date.now().toString(36)}`;
+          const promise = resolveActorMovement({
+            movementId: detection.movementId,
+            person: movementActorId,
+            scenario,
+            postureHint: postureFromSupportSurface(addressedActor?.placement?.supportSurface),
+            posePort: createRestingPosePort(),
+            glbForPerson: createBundlePersonGlbResolver({ persistence }),
+            motionPort: createHttpMotionServicePort({ baseUrl: motionUrl }),
+            fallbackDir: process.env["OPENCLINXR_MOTION_FALLBACK_DIR"]?.trim() || null,
+          }).catch((error: unknown): ResolvedActorMovement => ({
+            state: "none",
+            reason: `motion_resolution_failed:${error instanceof Error ? error.message : String(error)}`,
+          }));
+          if (pendingMovements.size >= 100) {
+            const oldest = pendingMovements.keys().next().value;
+            if (oldest !== undefined) pendingMovements.delete(oldest);
+          }
+          pendingMovements.set(refId, { stationRunId, movementId: detection.movementId, promise });
+          movement = { id: detection.movementId, refId, state: "pending" };
+        }
+      } else if (detection.reason === "posture_not_offered") {
+        movement = { ...movement, state: "not_offered" };
+      }
+      return context.json({ ...result, movement }, 201);
     } catch (error) {
       return sessionErrorResponse(context, error);
     }
+  });
+
+  // PHY10: fetch one exam movement started by /actor-response (fixed route
+  // by reference id, like the built-bundle file slots). 200 with the
+  // checked clip, 200 with state "none" + recorded reason, or 202 while
+  // the detached job is still running.
+  app.get("/sessions/:stationRunId/actor-movements/:movementRefId", async (context) => {
+    const stationRunId = context.req.param("stationRunId");
+    const movementRefId = context.req.param("movementRefId");
+    const pending = pendingMovements.get(movementRefId);
+    if (pending === undefined || pending.stationRunId !== stationRunId) {
+      return context.json({ error: "movement_not_found" }, 404);
+    }
+    const settled = await Promise.race([
+      pending.promise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]);
+    if (settled === null) {
+      return context.json({ movementId: pending.movementId, state: "pending" }, 202);
+    }
+    if (settled.state === "none") {
+      return context.json({ movementId: pending.movementId, state: "none", reason: settled.reason });
+    }
+    return context.json({ movementId: pending.movementId, state: settled.clip.state, clip: settled.clip });
   });
 
   app.post(routeById("voice-synthesis").path, async (context) => {

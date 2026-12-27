@@ -1,0 +1,400 @@
+/**
+ * PHY10: the API-side port to the local motion service.
+ *
+ * Configuration: `OPENCLINXR_MOTION_SERVICE_URL` (loopback only; absent
+ * means off). The request deadline sent to the service is 2.0 s and the
+ * hard client time limit is 2.5 s, so the spoken reply path never waits on
+ * movement generation (the route starts this resolution without awaiting
+ * it; see encounter-session-routes.ts).
+ *
+ * Order of answers, per brief: a live clip that passed its checks, else a
+ * saved fallback clip for that person, else no movement with a recorded
+ * reason. Every candidate clip is shape/size validated here before it can
+ * reach a learner (1 MB max, bounded bones/frames, finite rotvecs).
+ *
+ * Resting pose port: `RestingPosePort.restingPoseForPerson` is the one seam
+ * the recipe step (PHY9) and this card share. The default implementation
+ * reads, in order: `OPENCLINXR_RESTING_POSE_FILE`, then
+ * `OPENCLINXR_RESTING_POSE_DIR/<actorId>.json` (or
+ * `<scenarioId>__<actorId>.json`), then
+ * `<runsDir>/<scenarioId>/resting-poses/<actorId>.json`, then
+ * `<runsDir>/<scenarioId>/poses/<actorId>.json`. A pose is the
+ * pose-settle JSON (`openclinxr.settled-pose.v1`); its `posture` field wins
+ * over the case placement when both exist.
+ */
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import type { Scenario } from "@openclinxr/shared-schemas";
+import type { ApiPersistenceSink } from "./api-types.js";
+import { pinFromDecisions, resolveBundleForScenario, runsDirOf } from "./built-bundle-resolution.js";
+import type { ExamMovementId, ExamRequestPosture } from "./exam-request-detection.js";
+
+export type MotionPosture = ExamRequestPosture;
+
+export const MOTION_CLIP_MAX_BYTES = 1_000_000;
+export const MOTION_CLIP_MAX_BONES = 64;
+export const MOTION_CLIP_MAX_FRAMES = 240;
+export const MOTION_SERVICE_DEADLINE_MS = 2_000;
+export const MOTION_SERVICE_TIMEOUT_MS = 2_500;
+
+const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "::1"]);
+
+export function isLoopbackMotionServiceUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    const hostname = url.hostname.replace(/^\[|\]$/gu, "");
+    return (url.protocol === "http:" || url.protocol === "https:") && LOOPBACK_HOSTNAMES.has(hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Env reader: absent/blank means off (null); a non-loopback value stays visible so the route can record why. */
+export function motionServiceUrlFromEnv(env: Record<string, string | undefined> = process.env): string | null {
+  const raw = env["OPENCLINXR_MOTION_SERVICE_URL"]?.trim();
+  return raw === undefined || raw === "" ? null : raw;
+}
+
+/** One person's resting pose (pose-settle JSON) plus its posture when known. */
+export interface RestingPoseForPerson {
+  pose: Record<string, unknown>;
+  posture?: MotionPosture;
+  source: string;
+}
+
+export interface RestingPosePort {
+  restingPoseForPerson(input: { scenarioId: string; actorId: string }): Promise<RestingPoseForPerson | null>;
+}
+
+export type ReadTextFile = (path: string) => Promise<string | null>;
+
+const defaultReadText: ReadTextFile = async (path) =>
+  readFile(path, "utf8").catch(() => null);
+
+function normalizePosture(value: unknown): MotionPosture | undefined {
+  if (value === "seated" || value === "lying" || value === "standing") return value;
+  if (value === "supine") return "lying";
+  return undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function createRestingPosePort(deps: {
+  readText?: ReadTextFile;
+  env?: Record<string, string | undefined>;
+  runsDir?: string;
+} = {}): RestingPosePort {
+  const readText = deps.readText ?? defaultReadText;
+  const env = deps.env ?? process.env;
+  return {
+    async restingPoseForPerson({ scenarioId, actorId }) {
+      const candidates: Array<{ path: string; source: string }> = [];
+      const fileOverride = env["OPENCLINXR_RESTING_POSE_FILE"]?.trim();
+      if (fileOverride) candidates.push({ path: fileOverride, source: "env:OPENCLINXR_RESTING_POSE_FILE" });
+      const dirOverride = env["OPENCLINXR_RESTING_POSE_DIR"]?.trim();
+      if (dirOverride) {
+        candidates.push({ path: join(dirOverride, `${actorId}.json`), source: "env:OPENCLINXR_RESTING_POSE_DIR" });
+        candidates.push({
+          path: join(dirOverride, `${scenarioId}__${actorId}.json`),
+          source: "env:OPENCLINXR_RESTING_POSE_DIR",
+        });
+      }
+      const runsDir = runsDirOf({ runsDir: deps.runsDir });
+      candidates.push({
+        path: join(runsDir, scenarioId, "resting-poses", `${actorId}.json`),
+        source: "runs:resting-poses",
+      });
+      candidates.push({
+        path: join(runsDir, scenarioId, "poses", `${actorId}.json`),
+        source: "runs:poses",
+      });
+      for (const candidate of candidates) {
+        const text = await readText(candidate.path);
+        if (text === null) continue;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text) as unknown;
+        } catch {
+          continue;
+        }
+        if (!isRecord(parsed) || !isRecord(parsed["bones"])) continue;
+        return {
+          pose: parsed,
+          posture: normalizePosture(parsed["posture"]),
+          source: candidate.source,
+        };
+      }
+      return null;
+    },
+  };
+}
+
+/** The person's GLB path on this machine (the motion service reads it directly, loopback-local). */
+export type PersonGlbResolver = (input: { scenario: Scenario; actorId: string }) => Promise<string | null>;
+
+/**
+ * Default GLB resolution: `OPENCLINXR_MOTION_ACTOR_GLB` trial override
+ * first, else the approved built bundle's actor GLB (same resolution the
+ * play routes use). Returns null when the case has no built person.
+ */
+export function createBundlePersonGlbResolver(deps: {
+  persistence: ApiPersistenceSink;
+  env?: Record<string, string | undefined>;
+  runsDir?: string;
+}): PersonGlbResolver {
+  const env = deps.env ?? process.env;
+  return async ({ scenario, actorId }) => {
+    const override = env["OPENCLINXR_MOTION_ACTOR_GLB"]?.trim();
+    if (override) return override;
+    const decisions = (await Promise.resolve(deps.persistence.listScenarioReviewDecisions?.() ?? [])) as Parameters<
+      typeof pinFromDecisions
+    >[0];
+    const pin = pinFromDecisions(decisions, scenario);
+    const resolution = await resolveBundleForScenario({
+      scenario,
+      pin,
+      runsDir: runsDirOf({ runsDir: deps.runsDir }),
+    });
+    if (resolution.kind !== "built") return null;
+    return resolution.actors.find((actor) => actor.actorId === actorId)?.glb?.abs ?? null;
+  };
+}
+
+export interface MotionGenerateRequest {
+  movement: ExamMovementId;
+  person: string;
+  posture: MotionPosture;
+  glbPath: string;
+  restingPose: Record<string, unknown>;
+}
+
+export interface MotionServicePort {
+  generate(request: MotionGenerateRequest): Promise<unknown>;
+}
+
+/**
+ * HTTP port to tools/openclinxr/motion-service (POST /generate, loopback
+ * only). The deadline is the service-side limit; the abort is the hard
+ * 2.5 s client limit. `fallback: true` lets the service answer with its
+ * own saved clip when the live job is late or fails its checks.
+ */
+export function createHttpMotionServicePort(deps: {
+  baseUrl: string;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  deadlineMs?: number;
+}): MotionServicePort {
+  if (!isLoopbackMotionServiceUrl(deps.baseUrl)) {
+    throw new Error(`motion service url must be loopback: ${deps.baseUrl}`);
+  }
+  const baseUrl = deps.baseUrl.replace(/\/$/u, "");
+  const timeoutMs = deps.timeoutMs ?? MOTION_SERVICE_TIMEOUT_MS;
+  const deadlineMs = deps.deadlineMs ?? MOTION_SERVICE_DEADLINE_MS;
+  return {
+    async generate(request) {
+      const doFetch = deps.fetchImpl ?? fetch;
+      const response = await doFetch(`${baseUrl}/generate`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          movement: request.movement,
+          person: request.person,
+          posture: request.posture,
+          rig: { glb: request.glbPath },
+          resting_pose: request.restingPose,
+          duration: 3.0,
+          seed: 42,
+          steps: 15,
+          deadline_ms: deadlineMs,
+          fallback: true,
+          correct: true,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      return (await response.json()) as unknown;
+    },
+  };
+}
+
+export interface ValidatedMotionClip {
+  movementId: ExamMovementId;
+  state: "live" | "fallback";
+  frames: number;
+  fps: number;
+  duration?: number;
+  tracks: Record<string, number[]>;
+  checks: unknown;
+  elapsedMs?: number;
+}
+
+export type MotionClipValidation =
+  | { ok: true; clip: ValidatedMotionClip }
+  | { ok: false; reason: string };
+
+const BONE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+
+/**
+ * Shape/size gate for one service answer. Live answers must carry
+ * `checks.passed === true`; saved fallback clips were passed clips when
+ * saved and may predate the checks field, so an absent/null checks value
+ * is accepted for fallback only (a present failing checks value never is).
+ */
+export function validateMotionClip(raw: unknown, expectedMovementId: ExamMovementId): MotionClipValidation {
+  if (!isRecord(raw)) return { ok: false, reason: "clip_not_object" };
+  if (JSON.stringify(raw).length > MOTION_CLIP_MAX_BYTES) return { ok: false, reason: "clip_too_large" };
+  if (raw["ok"] !== true) {
+    const status = typeof raw["status"] === "string" ? raw["status"] : "unknown";
+    const reason = typeof raw["reason"] === "string" ? raw["reason"] : status;
+    return { ok: false, reason: `service_${reason}` };
+  }
+  if (raw["movement"] !== expectedMovementId) return { ok: false, reason: "movement_mismatch" };
+  const state: ValidatedMotionClip["state"] = raw["source"] === "fallback" ? "fallback" : "live";
+  const checks = raw["checks"];
+  if (state === "live") {
+    if (!isRecord(checks) || checks["passed"] !== true) return { ok: false, reason: "checks_not_passed" };
+  } else if (checks !== null && checks !== undefined) {
+    if (!isRecord(checks) || checks["passed"] !== true) return { ok: false, reason: "checks_not_passed" };
+  }
+  const frames = raw["frames"];
+  const fps = raw["fps"];
+  if (typeof frames !== "number" || !Number.isInteger(frames) || frames < 2 || frames > MOTION_CLIP_MAX_FRAMES) {
+    return { ok: false, reason: "frames_out_of_limits" };
+  }
+  if (fps !== 30) return { ok: false, reason: "fps_not_30" };
+  const tracks = raw["tracks"];
+  if (!isRecord(tracks)) return { ok: false, reason: "tracks_missing" };
+  const boneNames = Object.keys(tracks);
+  if (boneNames.length === 0 || boneNames.length > MOTION_CLIP_MAX_BONES) {
+    return { ok: false, reason: "bones_out_of_limits" };
+  }
+  for (const bone of boneNames) {
+    if (!BONE_NAME.test(bone)) return { ok: false, reason: "bone_name_invalid" };
+    const values = tracks[bone];
+    if (!Array.isArray(values) || values.length !== frames * 3) {
+      return { ok: false, reason: "track_length_mismatch" };
+    }
+    if (!values.every((value) => typeof value === "number" && Number.isFinite(value))) {
+      return { ok: false, reason: "track_value_non_finite" };
+    }
+  }
+  return {
+    ok: true,
+    clip: {
+      movementId: expectedMovementId,
+      state,
+      frames,
+      fps,
+      ...(typeof raw["duration"] === "number" ? { duration: raw["duration"] } : {}),
+      tracks: tracks as Record<string, number[]>,
+      checks: checks ?? null,
+      ...(typeof raw["elapsedMs"] === "number" ? { elapsedMs: raw["elapsedMs"] } : {}),
+    },
+  };
+}
+
+export type ResolvedActorMovement =
+  | { state: "live" | "fallback"; clip: ValidatedMotionClip }
+  | { state: "none"; reason: string };
+
+async function loadSavedFallbackClip(deps: {
+  fallbackDir: string | null | undefined;
+  readText: ReadTextFile;
+  person: string;
+  posture: MotionPosture;
+  movementId: ExamMovementId;
+}): Promise<ValidatedMotionClip | null> {
+  if (!deps.fallbackDir) return null;
+  const candidates = [
+    join(deps.fallbackDir, `${deps.person}__${deps.posture}__${deps.movementId}.json`),
+    join(deps.fallbackDir, `${deps.movementId}.json`),
+  ];
+  for (const path of candidates) {
+    const text = await deps.readText(path);
+    if (text === null) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text) as unknown;
+    } catch {
+      continue;
+    }
+    const validation = validateMotionClip(parsed, deps.movementId);
+    if (validation.ok) return { ...validation.clip, state: "fallback" };
+  }
+  return null;
+}
+
+/**
+ * Resolve one detected exam request to a checked live clip, a saved
+ * fallback clip, or a recorded no-movement reason. Never throws.
+ */
+export async function resolveActorMovement(deps: {
+  movementId: ExamMovementId;
+  person: string;
+  scenario: Scenario;
+  postureHint?: MotionPosture | null;
+  posePort: RestingPosePort;
+  glbForPerson: PersonGlbResolver;
+  motionPort: MotionServicePort | null;
+  fallbackDir?: string | null;
+  readText?: ReadTextFile;
+}): Promise<ResolvedActorMovement> {
+  const readText = deps.readText ?? defaultReadText;
+  const fallbackDir = deps.fallbackDir ?? null;
+  const tryFallback = async (fallbackPosture: MotionPosture): Promise<ResolvedActorMovement | null> => {
+    const clip = await loadSavedFallbackClip({
+      fallbackDir,
+      readText,
+      person: deps.person,
+      posture: fallbackPosture,
+      movementId: deps.movementId,
+    });
+    return clip === null ? null : { state: "fallback", clip };
+  };
+
+  const resting = await deps.posePort.restingPoseForPerson({
+    scenarioId: deps.scenario.scenarioId,
+    actorId: deps.person,
+  });
+  const posture: MotionPosture = resting?.posture ?? deps.postureHint ?? "seated";
+
+  if (deps.movementId === "lean-forward" && posture === "lying") {
+    return (await tryFallback(posture)) ?? { state: "none", reason: "posture_not_offered" };
+  }
+  // point-at-monitor needs a caller target point in the person's GLB frame;
+  // the API has no reliable conversion from room coordinates today, so the
+  // live path is skipped (recorded reason) and only a saved clip can answer.
+  if (deps.movementId === "point-at-monitor") {
+    return (await tryFallback(posture)) ?? { state: "none", reason: "target_point_unavailable" };
+  }
+  if (resting === null) {
+    return (await tryFallback(posture)) ?? { state: "none", reason: "resting_pose_unavailable" };
+  }
+  const glbPath = await deps.glbForPerson({ scenario: deps.scenario, actorId: deps.person });
+  if (glbPath === null) {
+    return (await tryFallback(posture)) ?? { state: "none", reason: "person_glb_unavailable" };
+  }
+  if (deps.motionPort === null) {
+    return (await tryFallback(posture)) ?? { state: "none", reason: "motion_service_off" };
+  }
+
+  let liveReason = "motion_service_error";
+  try {
+    const raw = await deps.motionPort.generate({
+      movement: deps.movementId,
+      person: deps.person,
+      posture,
+      glbPath,
+      restingPose: resting.pose,
+    });
+    const validation = validateMotionClip(raw, deps.movementId);
+    if (validation.ok) return { state: validation.clip.state, clip: validation.clip };
+    liveReason = validation.reason;
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
+    liveReason = name === "TimeoutError" || name === "AbortError" ? "motion_service_timeout" : "motion_service_unavailable";
+  }
+  return (await tryFallback(posture)) ?? { state: "none", reason: liveReason };
+}

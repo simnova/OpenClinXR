@@ -1,0 +1,266 @@
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { describe, expect, it, vi } from "vitest";
+import {
+  createHttpMotionServicePort,
+  createRestingPosePort,
+  isLoopbackMotionServiceUrl,
+  MOTION_CLIP_MAX_BYTES,
+  motionServiceUrlFromEnv,
+  type MotionServicePort,
+  type RestingPosePort,
+  resolveActorMovement,
+  validateMotionClip,
+} from "./motion-service-port.js";
+
+const frames = 90;
+function tracks(bones = ["upperarm01.R", "wrist.R"]) {
+  return Object.fromEntries(bones.map((bone) => [bone, Array.from({ length: frames * 3 }, () => 0)]));
+}
+function liveClip(overrides: Record<string, unknown> = {}) {
+  return {
+    ok: true,
+    status: "done",
+    source: "live",
+    movement: "raise-right-arm",
+    frames,
+    fps: 30,
+    duration: 3,
+    tracks: tracks(),
+    checks: { passed: true, failed: [] },
+    elapsedMs: 42,
+    ...overrides,
+  };
+}
+
+const posePort: RestingPosePort = {
+  restingPoseForPerson: async () => ({
+    pose: { bones: { root: [0, 0, 0, 1] }, posture: "seated" },
+    posture: "seated",
+    source: "test",
+  }),
+};
+const noPosePort: RestingPosePort = { restingPoseForPerson: async () => null };
+const glbForPerson = async () => "/tmp/person.glb";
+const noGlbForPerson = async () => null;
+
+function portReturning(raw: unknown): MotionServicePort {
+  return { generate: async () => raw };
+}
+function portThrowing(error: Error): MotionServicePort {
+  return {
+    generate: async () => {
+      throw error;
+    },
+  };
+}
+
+const baseDeps = {
+  movementId: "raise-right-arm" as const,
+  person: "patient_test_v1",
+  scenario: edChestPainScenario,
+  posePort,
+  glbForPerson,
+};
+
+describe("motion service url env (loopback only, absent means off)", () => {
+  it("absent or blank env is off", () => {
+    expect(motionServiceUrlFromEnv({})).toBeNull();
+    expect(motionServiceUrlFromEnv({ OPENCLINXR_MOTION_SERVICE_URL: "  " })).toBeNull();
+  });
+  it("accepts loopback hosts and refuses others", () => {
+    expect(isLoopbackMotionServiceUrl("http://127.0.0.1:18796")).toBe(true);
+    expect(isLoopbackMotionServiceUrl("http://localhost:18796")).toBe(true);
+    expect(isLoopbackMotionServiceUrl("http://[::1]:18796")).toBe(true);
+    expect(isLoopbackMotionServiceUrl("http://192.168.1.5:18796")).toBe(false);
+    expect(isLoopbackMotionServiceUrl("http://example.com:18796")).toBe(false);
+    expect(isLoopbackMotionServiceUrl("not a url")).toBe(false);
+  });
+  it("the HTTP port refuses a non-loopback base url at construction", () => {
+    expect(() => createHttpMotionServicePort({ baseUrl: "http://example.com:18796" })).toThrow(/loopback/u);
+  });
+  it("the HTTP port posts the engine request shape with the 2.5 s abort and 2.0 s deadline", async () => {
+    const seen: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchImpl = (async (url: string, init: { body: string }) => {
+      seen.push({ url: String(url), body: JSON.parse(init.body) as Record<string, unknown> });
+      return new Response(JSON.stringify(liveClip()), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+    const port = createHttpMotionServicePort({ baseUrl: "http://127.0.0.1:18796", fetchImpl });
+    const raw = await port.generate({
+      movement: "raise-right-arm",
+      person: "p1",
+      posture: "seated",
+      glbPath: "/tmp/p1.glb",
+      restingPose: { bones: {} },
+    });
+    expect(raw).toMatchObject({ ok: true });
+    expect(seen[0]?.url).toBe("http://127.0.0.1:18796/generate");
+    expect(seen[0]?.body).toMatchObject({
+      movement: "raise-right-arm",
+      person: "p1",
+      posture: "seated",
+      rig: { glb: "/tmp/p1.glb" },
+      deadline_ms: 2000,
+      fallback: true,
+      correct: true,
+    });
+  });
+});
+
+describe("validateMotionClip", () => {
+  it("accepts a checked live clip", () => {
+    const result = validateMotionClip(liveClip(), "raise-right-arm");
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.clip.state).toBe("live");
+  });
+  it("rejects failed checks, wrong movement, oversize, bad tracks and too many bones", () => {
+    expect(validateMotionClip(liveClip({ checks: { passed: false, failed: ["step"] } }), "raise-right-arm")).toMatchObject({
+      ok: false,
+      reason: "checks_not_passed",
+    });
+    expect(validateMotionClip(liveClip({ movement: "wave" }), "raise-right-arm")).toMatchObject({
+      ok: false,
+      reason: "movement_mismatch",
+    });
+    expect(validateMotionClip(liveClip({ frames: 241 }), "raise-right-arm")).toMatchObject({ ok: false });
+    expect(validateMotionClip(liveClip({ tracks: { "wrist.R": [0, 0] } }), "raise-right-arm")).toMatchObject({
+      ok: false,
+      reason: "track_length_mismatch",
+    });
+    expect(
+      validateMotionClip(liveClip({ tracks: { "wrist.R": Array.from({ length: frames * 3 }, () => Number.NaN) } }), "raise-right-arm"),
+    ).toMatchObject({ ok: false, reason: "track_value_non_finite" });
+    const manyBones = Object.fromEntries(
+      Array.from({ length: 65 }, (_, i) => [`bone${i}`, Array.from({ length: frames * 3 }, () => 0)]),
+    );
+    expect(validateMotionClip(liveClip({ tracks: manyBones }), "raise-right-arm")).toMatchObject({
+      ok: false,
+      reason: "bones_out_of_limits",
+    });
+    const big = liveClip({ pad: "x".repeat(MOTION_CLIP_MAX_BYTES) });
+    expect(validateMotionClip(big, "raise-right-arm")).toMatchObject({ ok: false, reason: "clip_too_large" });
+  });
+  it("accepts a saved fallback clip without a checks field, but never one with failing checks", () => {
+    const saved = liveClip({ source: "fallback" });
+    delete (saved as Record<string, unknown>)["checks"];
+    const ok = validateMotionClip(saved, "raise-right-arm");
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.clip.state).toBe("fallback");
+    expect(
+      validateMotionClip(liveClip({ source: "fallback", checks: { passed: false, failed: ["hand_depth"] } }), "raise-right-arm"),
+    ).toMatchObject({ ok: false, reason: "checks_not_passed" });
+  });
+  it("rejects a late/error service answer with its status", () => {
+    expect(validateMotionClip({ ok: false, status: "late", reason: "deadline passed while waiting" }, "raise-right-arm")).toMatchObject({
+      ok: false,
+      reason: "service_deadline passed while waiting",
+    });
+  });
+});
+
+describe("resolveActorMovement order: live checked, else saved, else recorded none", () => {
+  it("live checked wins and the fallback is not read", async () => {
+    const readText = vi.fn(async () => null);
+    const result = await resolveActorMovement({
+      ...baseDeps,
+      motionPort: portReturning(liveClip()),
+      fallbackDir: "/saved",
+      readText,
+    });
+    expect(result.state).toBe("live");
+    expect(readText).not.toHaveBeenCalled();
+  });
+  it("failed live checks fall back to the saved clip for that person", async () => {
+    const saved = liveClip({ source: "live" });
+    const readText = async (path: string) => (path.endsWith("patient_test_v1__seated__raise-right-arm.json") ? JSON.stringify(saved) : null);
+    const result = await resolveActorMovement({
+      ...baseDeps,
+      motionPort: portReturning(liveClip({ checks: { passed: false, failed: ["step"] } })),
+      fallbackDir: "/saved",
+      readText,
+    });
+    expect(result.state).toBe("fallback");
+  });
+  it("service down with no saved clip records the reason", async () => {
+    const result = await resolveActorMovement({
+      ...baseDeps,
+      motionPort: portThrowing(new TypeError("fetch failed")),
+      fallbackDir: null,
+    });
+    expect(result).toEqual({ state: "none", reason: "motion_service_unavailable" });
+  });
+  it("timeout is recorded distinctly", async () => {
+    const timeout = new Error("timed out");
+    timeout.name = "TimeoutError";
+    const result = await resolveActorMovement({ ...baseDeps, motionPort: portThrowing(timeout) });
+    expect(result).toEqual({ state: "none", reason: "motion_service_timeout" });
+  });
+  it("motion off with no saved clip records motion_service_off", async () => {
+    const result = await resolveActorMovement({ ...baseDeps, motionPort: null });
+    expect(result).toEqual({ state: "none", reason: "motion_service_off" });
+  });
+  it("missing resting pose or GLB records why, without calling the service", async () => {
+    const generate = vi.fn(async () => liveClip());
+    const noPose = await resolveActorMovement({ ...baseDeps, posePort: noPosePort, motionPort: { generate } });
+    expect(noPose).toEqual({ state: "none", reason: "resting_pose_unavailable" });
+    const noGlb = await resolveActorMovement({ ...baseDeps, glbForPerson: noGlbForPerson, motionPort: { generate } });
+    expect(noGlb).toEqual({ state: "none", reason: "person_glb_unavailable" });
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it("lying lean-forward is not offered even with a live port", async () => {
+    const generate = vi.fn(async () => liveClip({ movement: "lean-forward", tracks: tracks() }));
+    const result = await resolveActorMovement({
+      movementId: "lean-forward",
+      person: "patient_test_v1",
+      scenario: edChestPainScenario,
+      posePort: { restingPoseForPerson: async () => ({ pose: { bones: {} }, posture: "lying", source: "test" }) },
+      glbForPerson,
+      motionPort: { generate },
+    });
+    expect(result).toEqual({ state: "none", reason: "posture_not_offered" });
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it("point-at-monitor without a target records target_point_unavailable", async () => {
+    const result = await resolveActorMovement({
+      ...baseDeps,
+      movementId: "point-at-monitor",
+      motionPort: portReturning(liveClip({ movement: "point-at-monitor" })),
+    });
+    expect(result).toEqual({ state: "none", reason: "target_point_unavailable" });
+  });
+});
+
+describe("createRestingPosePort candidates", () => {
+  it("env file override wins and posture is normalised (supine -> lying)", async () => {
+    const readText = async (path: string) =>
+      path === "/env/pose.json" ? JSON.stringify({ bones: { root: [0, 0, 0, 1] }, posture: "supine" }) : null;
+    const port = createRestingPosePort({
+      readText,
+      env: { OPENCLINXR_RESTING_POSE_FILE: "/env/pose.json" },
+      runsDir: "/runs",
+    });
+    const found = await port.restingPoseForPerson({ scenarioId: "case_v1", actorId: "a1" });
+    expect(found?.posture).toBe("lying");
+    expect(found?.source).toContain("OPENCLINXR_RESTING_POSE_FILE");
+  });
+  it("falls through env dir to the runs candidates in order", async () => {
+    const seen: string[] = [];
+    const readText = async (path: string) => {
+      seen.push(path);
+      return path === "/runs/case_v1/resting-poses/a1.json"
+        ? JSON.stringify({ bones: { root: [0, 0, 0, 1] }, posture: "seated" })
+        : null;
+    };
+    const port = createRestingPosePort({ readText, env: { OPENCLINXR_RESTING_POSE_DIR: "/posedir" }, runsDir: "/runs" });
+    const found = await port.restingPoseForPerson({ scenarioId: "case_v1", actorId: "a1" });
+    expect(found?.source).toBe("runs:resting-poses");
+    expect(seen.slice(0, 2)).toEqual(["/posedir/a1.json", "/posedir/case_v1__a1.json"]);
+  });
+  it("a pose without a bones record is skipped, not returned", async () => {
+    const port = createRestingPosePort({
+      readText: async () => JSON.stringify({ posture: "seated" }),
+      env: { OPENCLINXR_RESTING_POSE_FILE: "/env/pose.json" },
+      runsDir: "/runs",
+    });
+    expect(await port.restingPoseForPerson({ scenarioId: "case_v1", actorId: "a1" })).toBeNull();
+  });
+});

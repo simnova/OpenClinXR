@@ -22,7 +22,7 @@ import {
   recordClinicalAction as recordSessionClinicalAction,
   routeActorInteraction,
 } from "@openclinxr/session-state";
-import type { ActorTurnPlan, InteractionEmotion, ReviewPacket, TraceEvent } from "@openclinxr/shared-schemas";
+import type { ActorTurnPlan, InteractionEmotion, ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-schemas";
 import { collectVoiceStream } from "@openclinxr/voice-gateway";
 import { generateActorResponseFromContext } from "./actor-turn-generation.js";
 import { ACTOR_TURN_EXECUTED_EVENT_TYPE, executionFromFrozenPlan } from "./actor-turn-plan.js";
@@ -88,6 +88,11 @@ export class ScenarioRuntime {
 
   constructor(private readonly options: ScenarioRuntimeOptions) {
     this.conversationPolicy = options.conversationPolicy ?? createDefaultConversationPolicy();
+  }
+
+  /** The case this runtime serves (PHY10: the API reads placement/posture for exam requests). */
+  get scenario(): Scenario {
+    return this.options.scenario;
   }
 
   async startSession(input: StartSessionInput): Promise<RuntimeSessionSummary> {
