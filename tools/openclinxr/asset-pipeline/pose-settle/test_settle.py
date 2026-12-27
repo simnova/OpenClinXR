@@ -1,6 +1,6 @@
-import json, os, struct, sys
+import json, os, struct, sys, tempfile, unittest
+from unittest import mock
 import numpy as np
-import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mujoco
@@ -13,6 +13,9 @@ from supports import Support
 from plan import build_plan
 from measure import measure, pose_checks
 from simulate import simulate
+
+
+CHECK = unittest.TestCase()
 
 
 def box_tris(c=(0, 0.45, 0), h=(0.9, 0.05, 0.45)):
@@ -162,7 +165,7 @@ def test_pillow_bump_lifts_head_only():
 
 
 def test_narrow_support_is_refused():
-    with pytest.raises(Refusal, match="too narrow"):
+    with CHECK.assertRaisesRegex(Refusal, "too narrow"):
         check_width(0.24, 0.34)
     check_width(0.60, 0.34)
 
@@ -509,15 +512,15 @@ def test_seated_solver_on_generated_body_and_chair():
     )  # body sole is above the floor: contact measured is the shoe sole
 
 
-def test_contact_fix_reports_failure_and_leaves_the_arm(monkeypatch):
+def test_contact_fix_reports_failure_and_leaves_the_arm():
     person = fake_person()
     sup = Support(fake_chair(), "chair")
     plan = build_plan(person, sup, "chair", "seated")
     g = person.glb
     W0 = g.fk_mats(plan["qsup"], {plan["root_node"]: plan["root_pos"]})
     W0 = [W0[i] for i in range(len(g.nodes))]
-    monkeypatch.setattr(H, "FOREARM_TWIST_LIMIT_DEG", -1.0)
-    _, W, fix = apply_hand_contact_fix(person, plan, None, W0, plan["root_pos"])
+    with mock.patch.object(H, "FOREARM_TWIST_LIMIT_DEG", -1.0):
+        _, W, fix = apply_hand_contact_fix(person, plan, None, W0, plan["root_pos"])
     assert not fix["L"]["applied"] and fix["L"]["reason"] == "forearm_twist_limit"
     assert np.allclose(W[g.name2node["wrist.L"]], W0[g.name2node["wrist.L"]], atol=1e-6)
     meas = _meas_supine()
@@ -632,12 +635,11 @@ def test_palm_inside_vertical_cloth_face_fails():
 
 
 def test_rest_limit_message_states_real_limit():
-    with pytest.raises(Refusal) as ei:
+    with CHECK.assertRaisesRegex(Refusal, "0.02 seconds"):
         simulate(body_plan(), Support(box_tris(), "bed"), max_seconds=0.02)
-    assert "0.02 seconds" in str(ei.value)
 
 
-def test_glb_parser_tiny(tmp_path):
+def test_glb_parser_tiny():
     pos = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0)
     idx = struct.pack("<3H", 0, 1, 2)
     js = {
@@ -670,7 +672,18 @@ def test_glb_parser_tiny(tmp_path):
         + b"BIN\0"
         + binb
     )
-    p = tmp_path / "tiny.glb"
-    p.write_bytes(data)
-    tris = GLB(str(p)).static_tris()
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "tiny.glb")
+        with open(path, "wb") as f:
+            f.write(data)
+        tris = GLB(path).static_tris()
     assert tris.shape == (1, 3, 3) and np.allclose(tris[0, 1], [1, 0, 0])
+
+
+def load_tests(loader, tests, pattern):
+    found = [f for name, f in globals().items() if name.startswith("test_") and callable(f)]
+    return unittest.TestSuite(unittest.FunctionTestCase(f) for f in found)
+
+
+if __name__ == "__main__":
+    unittest.main()
