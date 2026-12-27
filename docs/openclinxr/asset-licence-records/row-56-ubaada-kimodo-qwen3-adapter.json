@@ -1,0 +1,14 @@
+{
+  "id": "row-56-ubaada-kimodo-qwen3-adapter",
+  "section": "Acquired",
+  "rowIndex": 56,
+  "cells": [
+    "`ubaada/kimodo-qwen3-0.6b-adapter` (weights, HF)",
+    "**Apache-2.0 as declared in the README frontmatter on disk — verified 2026-12-26** (`license: apache-2.0` in `~/.openclinxr-tools/motion-service/models/ubaada/kimodo-qwen3-0.6b-adapter/README.md`). **What the licence does not state:** the adapter folder contains no LICENSE file (only README.md, config.json, adapter.safetensors), so no licence text is on disk to verify against, and nothing in the folder states training-data terms or output terms. The folder's own config.json states the adapter targets `nvidia/Kimodo-SOMA-RP-v1.2` on base `Qwen/Qwen3-Embedding-0.6B`; that provenance statement is not a licence grant over the Kimodo weights, which remain under row-55.",
+    "LoRA-style text-encoder adapter (67 MB `adapter.safetensors` plus projector) mapping Qwen3-Embedding-0.6B embeddings into Kimodo's conditioning space",
+    "2026-12-26, copied offline from the operator demo scratch models to `~/.openclinxr-tools/motion-service/models` (outside repo); no download",
+    "Build-time/local runtime only: encodes prompts inside the motion service. Adapter weights are not committed or shipped.",
+    "**Keep, tool-local.** "
+  ],
+  "note": "PHY5 record. The apache-2.0 declaration is the README tag on disk; the absence of a LICENSE file in the folder is recorded plainly in cell 2."
+}

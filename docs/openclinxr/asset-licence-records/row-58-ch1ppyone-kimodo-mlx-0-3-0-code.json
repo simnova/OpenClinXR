@@ -1,0 +1,14 @@
+{
+  "id": "row-58-ch1ppyone-kimodo-mlx-0-3-0-code",
+  "section": "Acquired",
+  "rowIndex": 58,
+  "cells": [
+    "`ch1ppyone/kimodo-mlx` v0.3.0 (code, PyPI wheel)",
+    "**MIT AND Apache-2.0 — verified 2026-12-26** from the installed package metadata (`License-Expression: MIT AND Apache-2.0` in the venv dist-info METADATA) and its license files: `LICENSE` is the MIT License, Copyright (c) 2026 NomaDamas (the original project, retained); `LICENSE-APACHE` is Apache License 2.0 for the NVIDIA Kimodo components; `ATTRIBUTION.md` lists the other origins (Apple MLX MIT, LLM2Vec MIT, LocalAI kimodo.cpp Apache-2.0, GGML MIT) and states new independent code uses MIT. **What the licence does not state:** MIT/Apache clearance here covers code only — it does not state terms for the separately downloaded Kimodo-SOMA-RP-v1.2 weights (row-55, NVIDIA Open Model License) and grants no rights in those weights or their outputs beyond that licence. ATTRIBUTION.md states the repositories contain no model weights.",
+    "Apple Silicon MLX port of NVIDIA Kimodo (generation pipeline: Qwen text encoder, diffusion sampling, SOMA 77-joint decode at 30 Hz)",
+    "2026-12-26, installed offline from the local uv cache into `~/.openclinxr-tools/motion-service/venv` (kimodo-mlx==0.3.0, Python 3.12); outside repo",
+    "Local runtime tool for the motion service (`KimodoGenerator` wraps its `Pipeline`). Not imported by any shipped package; generated tracks only leave the machine.",
+    "**Keep, tool-local.** Supersedes the local clone recorded in row-39 for this service's runtime; row-39 records the earlier NomaDamas clone and is left as-is. "
+  ],
+  "note": "PHY5 record, same place and form as row-39 (kimodo-mlx code). Claims limited to the dist-info files read on disk 2026-12-26."
+}

@@ -1,0 +1,14 @@
+{
+  "id": "row-57-qwen-qwen3-embedding-0-6b",
+  "section": "Acquired",
+  "rowIndex": 57,
+  "cells": [
+    "`Qwen/Qwen3-Embedding-0.6B` (weights, HF)",
+    "**Apache-2.0 as declared in the README frontmatter on disk — verified 2026-12-26** (`license: apache-2.0` in `~/.openclinxr-tools/motion-service/models/Qwen/Qwen3-Embedding-0.6B/README.md`). **What the licence does not state:** the folder contains no LICENSE file (README.md, config.json, model.safetensors, tokenizer files only), so no licence text is on disk to verify the declaration against; the README prose also calls the Qwen family \"proprietary\" while its frontmatter declares apache-2.0, and both facts are recorded here rather than resolved. Upstream base-model terms (`base_model: Qwen/Qwen3-0.6B-Base` in the same frontmatter) are not in the folder.",
+    "0.6B-parameter text embedding model (1.1 GB `model.safetensors`), used as the frozen base under the row-56 adapter",
+    "2026-12-26, copied offline from the operator demo scratch models to `~/.openclinxr-tools/motion-service/models` (outside repo); no download",
+    "Build-time/local runtime only: embeds prompt text inside the motion service. Weights are not committed or shipped.",
+    "**Keep, tool-local.** "
+  ],
+  "note": "PHY5 record. Declaration and its limits are stated from the files on disk, 2026-12-26."
+}

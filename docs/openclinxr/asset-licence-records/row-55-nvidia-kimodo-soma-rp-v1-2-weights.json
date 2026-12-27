@@ -1,0 +1,14 @@
+{
+  "id": "row-55-nvidia-kimodo-soma-rp-v1-2-weights",
+  "section": "Acquired",
+  "rowIndex": 55,
+  "cells": [
+    "`nvidia/Kimodo-SOMA-RP-v1.2` (weights, HF)",
+    "**NVIDIA Open Model License — verified 2026-12-26** from the LICENSE file on disk (`~/.openclinxr-tools/motion-service/models/nvidia/Kimodo-SOMA-RP-v1.2/LICENSE`, 162 lines): models are commercially usable, Derivative Models may be created and distributed, and **Section 2.4** states NVIDIA claims no ownership rights in outputs (\"You are responsible for outputs and their subsequent uses\"). Redistribution (Section 3) requires giving recipients the agreement plus a Notice file: \"Licensed by NVIDIA Corporation under the NVIDIA Open Model License\". **What the licence does not state:** it does not state the training-data terms for this checkpoint. The README on disk says Kimodo-SOMA-RP-v1.2 is trained on the proprietary Bones Rigplay dataset and on corrected training splits (v1.1 had leaked BONES-SEED test sequences in training); the Rigplay terms are unpublished, so NVIDIA's provenance claim was read, not independently verified — the same caveat recorded for v1.1 in row-36.",
+    "77-joint SOMA motion diffusion checkpoint, 1.1 GB (`model.safetensors`), loaded locally by the motion service",
+    "2026-12-26, copied offline from the operator demo scratch models to `~/.openclinxr-tools/motion-service/models` (outside repo); no download",
+    "Build-time/local runtime only: generates motion tracks inside `tools/openclinxr/motion-service`. Weights are not committed, shipped, or redistributed; only generated tracks leave the machine.",
+    "**Keep, tool-local.** Generated clips rest on the Section 2.4 output statement, the same reading as row-36; no new operator clearance is claimed in this record. "
+  ],
+  "note": "PHY5 record, same place and form as row-36/row-40. Licence claims are limited to the files read on disk on 2026-12-26."
+}
