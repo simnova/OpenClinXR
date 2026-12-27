@@ -1005,6 +1005,8 @@ describe("compileRecipeGraph supplied person (G1)", () => {
       "strand_hair",
       "cast_bind_check",
       "humanoid_lod",
+      // PHY9: the lying patient also settles onto the stretcher.
+      "resting_pose",
     ]);
 
     const bake = nodes.find((n) => n.stepId === "mpfb_bake")!;
@@ -1097,12 +1099,22 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(upperOf(offered).choices ?? []).toContain("hospital_gown");
     expect(upperOf(never).choices ?? []).not.toContain("hospital_gown");
     // The identity: same actor steps, same order, same commands, no gown_fit.
+    // PHY9 scoping: the resting_pose command legitimately follows the
+    // placement (stretcher/supine vs chair/seated), so the identity covers
+    // the person chain up to humanoid_lod; the resting pose is asserted to
+    // differ by support instead of being silently placement-independent.
     const actorShape = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) =>
       graph.nodes
-        .filter((n) => n.actorId === G1_ACTOR)
+        .filter((n) => n.actorId === G1_ACTOR && n.stepId !== "resting_pose")
         .map((n) => ({ stepId: n.stepId, command: n.command }));
     expect(actorShape(offered).map((n) => n.stepId)).not.toContain("gown_fit");
     expect(actorShape(offered)).toEqual(actorShape(never));
+    const restingOf = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) =>
+      graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "resting_pose")!;
+    expect(restingOf(offered).params.find((p) => p.dest === "support_kind")?.value).toBe("stretcher");
+    expect(restingOf(offered).params.find((p) => p.dest === "posture")?.value).toBe("supine");
+    expect(restingOf(never).params.find((p) => p.dest === "support_kind")?.value).toBe("chair");
+    expect(restingOf(never).params.find((p) => p.dest === "posture")?.value).toBe("seated");
   });
 
   // K6 §4d: the compiled gown_fit command must really RUN hospital_gown.py.

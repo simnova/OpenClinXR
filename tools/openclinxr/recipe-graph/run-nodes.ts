@@ -216,6 +216,7 @@ const HEAVY_STEP_IDS = new Set([
   "room_chain",
   "equipment_generate",
   "humanoid_lod",
+  "resting_pose",
 ]);
 
 export function wrapHeavyCommand(node: RecipeNode): string[] {
@@ -263,11 +264,21 @@ export async function writeBundle(graph: RecipeGraph, record: RunRecord): Promis
       const h = await hashOutputPath(output.resolvedPath);
       if (h !== undefined) hashes[output.resolvedPath] = h;
     }
+    // PHY9: the settled resting pose rides the bundle where the graph built
+    // one (lying/seated actor); absent, the actor entry is unchanged.
+    const poseNode = nodes.find((n) => n.stepId === "resting_pose");
+    const restingPose = poseNode?.outputs.find((o) => o.name === "pose")?.resolvedPath;
+    if (poseNode !== undefined && (restingPose === undefined || !existsSync(restingPose))) return undefined;
+    if (restingPose !== undefined) {
+      const h = await hashOutputPath(restingPose);
+      if (h !== undefined) hashes[restingPose] = h;
+    }
     actors.push({
       actorId,
       glb,
       lod: lodManifest ?? null,
       hair,
+      ...(restingPose !== undefined ? { restingPose } : {}),
       hashes,
     });
   }
@@ -306,16 +317,21 @@ export async function writeBundle(graph: RecipeGraph, record: RunRecord): Promis
   return path;
 }
 
-/** Entry node plus all downstream nodes, in topological order (deterministic). */
-export function planRunOrder(graph: RecipeGraph, entryNodeId: string): string[] {
-  const ids = new Set(graph.nodes.map((n) => n.nodeId));
-  if (!ids.has(entryNodeId)) throw new RunError(404, `unknown node "${entryNodeId}"`);
+function downstreamMap(graph: RecipeGraph): Map<string, string[]> {
   const downstream = new Map<string, string[]>();
   for (const e of graph.edges) {
     const list = downstream.get(e.from) ?? [];
     list.push(e.to);
     downstream.set(e.from, list);
   }
+  return downstream;
+}
+
+/** Entry node plus all downstream nodes (the closure a run of that entry covers). */
+function downstreamClosure(graph: RecipeGraph, entryNodeId: string): Set<string> {
+  const ids = new Set(graph.nodes.map((n) => n.nodeId));
+  if (!ids.has(entryNodeId)) throw new RunError(404, `unknown node "${entryNodeId}"`);
+  const downstream = downstreamMap(graph);
   const closure = new Set<string>([entryNodeId]);
   const queue = [entryNodeId];
   while (queue.length > 0) {
@@ -328,6 +344,11 @@ export function planRunOrder(graph: RecipeGraph, entryNodeId: string): string[] 
       }
     }
   }
+  return closure;
+}
+
+function topologicalOrder(graph: RecipeGraph, closure: ReadonlySet<string>, entryLabel: string): string[] {
+  const downstream = downstreamMap(graph);
   const indegree = new Map<string, number>();
   for (const id of closure) indegree.set(id, 0);
   for (const e of graph.edges) {
@@ -353,9 +374,14 @@ export function planRunOrder(graph: RecipeGraph, entryNodeId: string): string[] 
     }
   }
   if (order.length !== closure.size) {
-    throw new RunError(400, `cycle in recipe graph downstream of "${entryNodeId}"`);
+    throw new RunError(400, `cycle in recipe graph downstream of "${entryLabel}"`);
   }
   return order;
+}
+
+/** Entry node plus all downstream nodes, in topological order (deterministic). */
+export function planRunOrder(graph: RecipeGraph, entryNodeId: string): string[] {
+  return topologicalOrder(graph, downstreamClosure(graph, entryNodeId), entryNodeId);
 }
 
 /** RFC 6901 pointer read; undefined when any segment is absent. */
@@ -427,15 +453,17 @@ export class RunManager {
       throw new RunError(409, `a run is already in progress for "${scenarioId}"`);
     }
     // G2-5b: one press starts ONE server-side run covering every entry
-    // (each actor's bake closure plus the room), in the order given.
+    // (each actor's bake closure plus the room). PHY9: the union of the
+    // entry closures is topologically sorted as one graph, so a node with
+    // edges from two entries (resting_pose: person + room_layout) runs
+    // after BOTH upstreams, never at its first entry's position.
     const entries = Array.isArray(entryNodeId) ? entryNodeId : [entryNodeId];
     if (entries.length === 0) throw new RunError(400, "no entry node given");
-    const order: string[] = [];
+    const union = new Set<string>();
     for (const entry of entries) {
-      for (const nodeId of planRunOrder(graph, entry)) {
-        if (!order.includes(nodeId)) order.push(nodeId);
-      }
+      for (const nodeId of downstreamClosure(graph, entry)) union.add(nodeId);
     }
+    const order = topologicalOrder(graph, union, entries.join(", "));
     const runId = `run_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
     const record: RunRecord = {
       runId,

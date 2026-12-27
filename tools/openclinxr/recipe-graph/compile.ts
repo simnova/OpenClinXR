@@ -28,7 +28,7 @@ import {
   resolveHairColour,
 } from "@openclinxr/factory-stations/hair-menu";
 import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/factory-stations/room-chain";
-import { planRoomLayout, type RoomLayoutCaseInput } from "@openclinxr/factory-stations/room-layout";
+import { planRoomLayout, roomLayoutCoordinates, type RoomLayoutCaseInput } from "@openclinxr/factory-stations/room-layout";
 import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
@@ -46,6 +46,7 @@ import { GOWN_HOST_TOP_TOKEN, gownFitStep } from "./steps/gown-fit.js";
 import { humanoidLodStep } from "./steps/humanoid-lod.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 import { measureRoomLayoutSizes } from "./room-layout-measure.js";
+import { restingPoseStep } from "./steps/resting-pose.js";
 import { roomChainStep } from "./steps/room-chain.js";
 import { roomLayoutStep } from "./steps/room-layout.js";
 import { hairGenerateStep, strandHairStep } from "./steps/strand-hair.js";
@@ -1691,6 +1692,113 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
 }
 
 /**
+ * PHY9: the resting_pose nodes for a SAVED case — one per actor the layout
+ * puts lying on a support or seated on a chair, after that actor's clothed
+ * person (eye_texture GLB) and after room_layout. The wrapper runs settle.py
+ * against the support GLB the layout chose (the same shipped GLB the runtime
+ * mounts) and writes the pose JSON + a posed preview GLB under the actor's
+ * stem; room_chain's folder is untouched. Standing actors and built-in
+ * (shipped) cases get no node, so their graphs stay byte-identical.
+ */
+function buildRestingPoseNodes(ctx: Ctx, layoutNode: RecipeNode, planRaw: string): void {
+  let plan: { status?: unknown; items?: Array<Record<string, unknown>> };
+  try {
+    plan = JSON.parse(planRaw) as typeof plan;
+  } catch {
+    return;
+  }
+  if (plan.status !== "planned" || !Array.isArray(plan.items)) return;
+  const desc = describeTool(restingPoseStep.tool);
+  assertBindDests(restingPoseStep, desc);
+  const toolAbs = resolve(REPO, restingPoseStep.tool);
+  const param = (view: Partial<RecipeParamView> & Pick<RecipeParamView, "dest" | "value" | "origin">): RecipeParamView => ({
+    flags: [],
+    positional: false,
+    type: "string",
+    required: false,
+    default: null,
+    choices: null,
+    nargs: null,
+    repeatable: false,
+    help: null,
+    source: { from: "param" },
+    editable: false,
+    ...view,
+  });
+  for (const item of plan.items) {
+    const actorId = typeof item["actorId"] === "string" ? item["actorId"] : undefined;
+    if (actorId === undefined) continue;
+    let supportKind: string | undefined;
+    let posture: "supine" | "seated" | undefined;
+    if (item["kind"] === "support" && typeof item["supportKind"] === "string") {
+      supportKind = item["supportKind"];
+      posture = "supine";
+    } else if (item["kind"] === "chair") {
+      supportKind = "chair";
+      posture = "seated";
+    }
+    if (supportKind === undefined || posture === undefined) continue;
+    const supportFile = supportKind === "chair"
+      ? roomLayoutCoordinates.CHAIR_GLB_FILE
+      : roomLayoutCoordinates.SUPPORT_GLB_FILE[supportKind as keyof typeof roomLayoutCoordinates.SUPPORT_GLB_FILE];
+    if (supportFile === undefined) continue;
+    const personNode = ctx.nodes.find((n) => n.actorId === actorId && n.stepId === "eye_texture");
+    const personGlb = personNode?.outputs.find((o) => o.name === "glb")?.resolvedPath;
+    if (personNode === undefined || personGlb === undefined) continue;
+    const stem = suppliedStemFor(ctx.scenarioId, ctx.scenario["version"], actorId);
+    const actorRecord = ((ctx.scenario["actors"] as Array<Record<string, unknown>> | undefined) ?? [])
+      .find((row) => typeof row === "object" && row !== null && String(row["actorId"]) === actorId);
+    const supportGlb = resolve(REPO, "apps/ui-xr/public/xr-assets/medical-equipment", supportFile);
+    const posePath = join(ctx.runDir, stem, "resting_pose", `${stem}.resting-pose.json`);
+    const posedGlbPath = join(ctx.runDir, stem, "resting_pose", `${stem}.resting-pose.glb`);
+    const nodeId = `${stem}__resting_pose`;
+    const params: RecipeParamView[] = [
+      param({ dest: "person", flags: ["--person"], type: "path", value: personGlb, origin: "bind", source: { from: "artifact", ref: "eye_texture.glb" }, help: "the clothed person GLB (eye_texture output)" }),
+      param({ dest: "support", flags: ["--support"], type: "path", value: supportGlb, origin: "bind", source: { from: "const", value: supportGlb }, help: "the support GLB the room layout chose" }),
+      param({ dest: "support_kind", flags: ["--support-kind"], type: "string", choices: ["bed", "stretcher", "exam_table", "chair"], value: supportKind, origin: "bind", source: { from: "const", value: supportKind }, help: "support kind settle.py settles onto" }),
+      param({ dest: "posture", flags: ["--posture"], type: "string", choices: ["supine", "seated"], value: posture, origin: "bind", source: { from: "const", value: posture }, help: "lying or seated, from the layout placement" }),
+      param({ dest: "out", flags: ["--out"], type: "path", value: posePath, origin: "bind", source: { from: "output", name: "pose" }, help: "the settled resting pose JSON (with input fingerprints and warnings)" }),
+      param({ dest: "posed_out", flags: ["--posed-out"], type: "path", value: posedGlbPath, origin: "bind", source: { from: "output", name: "posedGlb" }, help: "the posed preview GLB shown as this step's picture" }),
+    ];
+    const node: RecipeNode = {
+      nodeId,
+      stepId: restingPoseStep.stepId,
+      title: restingPoseStep.title,
+      family: "actor",
+      actorId,
+      ...(typeof actorRecord?.["displayName"] === "string" ? { actorName: actorRecord["displayName"] as string } : {}),
+      stem,
+      tool: restingPoseStep.tool,
+      toolSha256: desc.toolSha256,
+      runKind: restingPoseStep.runKind,
+      params,
+      outputs: restingPoseStep.outputs.map((o) => ({
+        ...o,
+        resolvedPath: o.name === "pose" ? posePath : posedGlbPath,
+        exists: existsSync(o.name === "pose" ? posePath : posedGlbPath),
+      })),
+      command: ["mise", "exec", "--", "python3", toolAbs, "--person", personGlb, "--support", supportGlb, "--support-kind", supportKind, "--posture", posture, "--out", posePath, "--posed-out", posedGlbPath],
+      state: { kind: "cached", reason: "compiled", commandHash: "" },
+    };
+    ctx.nodes.push(node);
+    ctx.edges.push({
+      edgeId: `${personNode.nodeId}::${nodeId}::person`,
+      from: personNode.nodeId,
+      fromOutput: "glb",
+      to: nodeId,
+      toInput: "person",
+    });
+    ctx.edges.push({
+      edgeId: `${layoutNode.nodeId}::${nodeId}::plan`,
+      from: layoutNode.nodeId,
+      fromOutput: "plan",
+      to: nodeId,
+      toInput: "plan",
+    });
+  }
+}
+
+/**
  * The scenario-to-equipment link rule: an equipment string attaches an
  * equipment_generate node only on an exact known-subject match — the same
  * rule the factory's own equipmentGeneratePayloadFromSpec applies. Anything
@@ -1931,6 +2039,10 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
         to: chainNode.nodeId,
         toInput: "plan",
       });
+      // PHY9: lying/seated actors settle onto their planned support, after
+      // the clothed person and the layout, before play (the bundle).
+      const planRawForPose = layoutNode.params.find((p) => p.dest === "plan")?.value;
+      if (typeof planRawForPose === "string") buildRestingPoseNodes(ctx, layoutNode, planRawForPose);
     }
   }
   for (const m of resolveScenarioEquipment(scenario as Record<string, unknown>).matched) {
