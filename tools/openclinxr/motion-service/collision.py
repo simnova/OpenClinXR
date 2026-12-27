@@ -1080,20 +1080,32 @@ def correct_tracks(
         if all(max(d[0] for d in fd.values()) <= 0.0005 for fd in final):
             corrected_frames.update(range(frames))
             continue
+        # Window blend (PHY8): spreading the depth correction over a
+        # +-4 frame triangular window instead of duplicating the
+        # previous frame at f alone -- a single-frame blend recreates
+        # a step-change spike (step drops to ~0 then jumps back) that
+        # the next blur undoes, cycling without converging (measured
+        # on m67 lying raise-left-arm s11).
         prev_d = {b: flat[b][0].copy() for b in bones}
         for f in range(1, frames):
             cand = {b: flat[b][f].copy() for b in bones}
             d_now = _depths_of(cand)
             if any(d_now[s][0] > 0.0005 for s in ("L", "R")):
-                cand, d_now = _blend_to_prev(
+                blended, d_now = _blend_to_prev(
                     cand, prev_d,
                     lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R")))
-                for b in bones:
-                    flat[b][f] = cand[b]
-                corrected_frames.add(f)
+                corr = {b: _r2m(blended[b]) @ _r2m(cand[b]).T for b in bones}
+                for g in range(max(1, f - 4), min(frames - 1, f + 5)):
+                    w = 1.0 - abs(g - f) / 5.0
+                    if w <= 0:
+                        continue
+                    for b in bones:
+                        flat[b][g] = _mtrv(_slerp(np.eye(3), corr[b], w) @ _r2m(flat[b][g]))
+                    corrected_frames.add(g)
+                cand = {b: flat[b][f].copy() for b in bones}
             final[f] = d_now
             prev_d = {b: flat[b][f].copy() for b in bones}
-        final[0] = depths_at(0, flat)
+        final = [depths_at(f, flat) for f in range(frames)]
     # Final wrist-limit enforcement (95 deg) on the output tracks.
     wrist_lim = np.radians(95.0)
     for b in bones:
