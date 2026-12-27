@@ -157,4 +157,31 @@ describe("a resting-pose actor in the frame loop (PHY9)", () => {
     expect(role).not.toHaveBeenCalled();
     void slot;
   });
+
+  it.each(["supine", "seated"] as const)("breathing does not build up while no support is mounted, then the pose lands on it (%s)", (posture) => {
+    const { scene, ctx, root, rootBone, supportGlb, pose } = buildRestingSlot(posture);
+    const camera = { position: { x: 0, y: 1.6, z: 3 } } as unknown as THREE.PerspectiveCamera;
+    const supportSlot = supportGlb.parent as THREE.Object3D;
+    // Another support is already loaded; the actor's own one is still loading.
+    const other = new THREE.Group();
+    other.userData["openClinXrPlannedSupport"] = true;
+    other.userData["fixtureSlotId"] = "other";
+    other.position.set(4, 0, 0);
+    other.add(new THREE.Group());
+    supportSlot.remove(supportGlb);
+    for (let frame = 0; frame < 300; frame += 1) {
+      updateGeneratedHumanoidAnimations(ctx, 1 / 30, frame * (1000 / 30), camera);
+      expect(Math.abs(root.position.y)).toBeLessThan(0.007);
+      expect(Math.abs(root.scale.y - 1)).toBeLessThan(0.007);
+    }
+    scene.remove(supportSlot);
+    scene.add(other);
+    updateGeneratedHumanoidAnimations(ctx, 1 / 30, 10_000, camera);
+    supportSlot.add(supportGlb);
+    scene.add(supportSlot);
+    scene.updateMatrixWorld(true);
+    updateGeneratedHumanoidAnimations(ctx, 1 / 30, 10_033, camera);
+    const expected = new THREE.Vector3(...pose.root_position_support_frame).applyMatrix4(supportGlb.matrixWorld.clone());
+    expect(rootBone.getWorldPosition(new THREE.Vector3()).distanceTo(expected)).toBeLessThanOrEqual(0.012);
+  });
 });

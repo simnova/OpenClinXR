@@ -8,6 +8,7 @@ import { asRealTelemetryRecorder, parseStringArray } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { detectExamRequest, type ExamMovementId } from "../exam-request-detection.js";
 import {
+  createBuiltActorResolver,
   createBundlePersonGlbResolver,
   createHttpMotionServicePort,
   createRestingPosePort,
@@ -113,13 +114,14 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
         movement = { ...movement, reason: "motion_service_url_not_loopback" };
       } else {
         const refId = `mv_${++movementCounter}_${Date.now().toString(36)}`;
+        const builtActor = createBuiltActorResolver({ persistence });
         const promise = resolveActorMovement({
           movementId: detection.movementId,
           person: movementActorId,
           scenario,
           postureHint: postureFromSupportSurface(addressedActor?.placement?.supportSurface),
-          posePort: createRestingPosePort(),
-          glbForPerson: createBundlePersonGlbResolver({ persistence }),
+          posePort: createRestingPosePort({ builtActor }),
+          glbForPerson: createBundlePersonGlbResolver({ builtActor }),
           motionPort: createHttpMotionServicePort({ baseUrl: motionUrl }),
           fallbackDir: process.env["OPENCLINXR_MOTION_FALLBACK_DIR"]?.trim() || null,
           seed,

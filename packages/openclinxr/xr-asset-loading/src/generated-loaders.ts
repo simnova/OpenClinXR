@@ -93,6 +93,9 @@ export function frameComparatorCaptureOnNamedActor(
   });
 }
 
+/** The person stays hidden until the pose file answers, so the wait is bounded. */
+const RESTING_POSE_TIMEOUT_MS = 10_000;
+
 export function loadGeneratedHumanoidIntoActorSlot(
   ctx: AssetLoadingContext,
   actorSlot: Group,
@@ -100,9 +103,9 @@ export function loadGeneratedHumanoidIntoActorSlot(
 ): void {
   // PHY9: fetch the settled resting pose alongside the GLB; the compose below
   // awaits it so typed pose writers never run for an actor that carries one.
-  // A failed fetch is no pose (typed rules then behave exactly as before).
+  // A failed or late fetch is no pose (typed rules then behave exactly as before).
   const restingPosePromise: Promise<unknown> | undefined = options.builtBundle?.restingPoseUrl !== undefined && typeof fetch === "function"
-    ? fetch(options.builtBundle.restingPoseUrl, { cache: "no-store" })
+    ? fetch(options.builtBundle.restingPoseUrl, { cache: "no-store", signal: AbortSignal.timeout(RESTING_POSE_TIMEOUT_MS) })
       .then((response) => (response.ok ? response.json() as Promise<unknown> : undefined))
       .catch(() => undefined)
     : undefined;
@@ -168,8 +171,10 @@ export function loadGeneratedHumanoidIntoActorSlot(
         (humanoid.userData as Record<string, unknown>)["openClinXrBodyLodCatalogUrl"] = options.builtBundle.lodCatalogUrl;
       }
       // PHY9: the settled pose rides the humanoid root; xr-pose parses/validates
-      // it (a malformed stamp is no pose there) and the loop applies it as rest.
-      const hasRestingPose = restingPoseRaw !== null && typeof restingPoseRaw === "object";
+      // it and the loop applies it as rest. A file of another kind is not stamped,
+      // so the typed rules below still place the person.
+      const hasRestingPose = typeof restingPoseRaw === "object" && restingPoseRaw !== null
+        && (restingPoseRaw as { schema?: unknown }).schema === "openclinxr.settled-pose.v1";
       if (hasRestingPose) {
         (humanoid.userData as Record<string, unknown>)["openClinXrRestingPose"] = restingPoseRaw;
         (humanoid.userData as Record<string, unknown>)["openClinXrRestingPoseUrl"] = options.builtBundle?.restingPoseUrl;

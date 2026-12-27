@@ -102,6 +102,13 @@ function normalizedQuat(value: readonly [number, number, number, number]): Quate
   return new Quaternion(value[0], value[1], value[2], value[3]).normalize();
 }
 
+function isWithin(object: Object3D, ancestor: Object3D): boolean {
+  for (let node: Object3D | null = object; node !== null; node = node.parent) {
+    if (node === ancestor) return true;
+  }
+  return false;
+}
+
 function resolveRestingBones(humanoid: Object3D, pose: RestingPose): ResolvedRestingBones {
   const raw = humanoid.userData?.[RESTING_POSE_USER_DATA_KEY] as object;
   let byHumanoid = resolvedCache.get(raw);
@@ -110,7 +117,8 @@ function resolveRestingBones(humanoid: Object3D, pose: RestingPose): ResolvedRes
     resolvedCache.set(raw, byHumanoid);
   }
   const hit = byHumanoid.get(humanoid);
-  if (hit !== undefined) return hit;
+  // A swapped rig leaves the cached bones outside this humanoid: resolve again.
+  if (hit !== undefined && hit.rootObjects.length > 0 && hit.rootObjects.every((bone) => isWithin(bone, humanoid))) return hit;
   const jointNames = collectJointNames(humanoid);
   const byObject = new Map<Object3D, Quaternion>();
   const rootObjects: Object3D[] = [];
@@ -135,16 +143,18 @@ function resolveRestingBones(humanoid: Object3D, pose: RestingPose): ResolvedRes
 }
 
 const supportCache = new WeakMap<Object3D, Object3D>();
+const unsupportedRoots = new WeakMap<Object3D, { position: Vector3; quaternion: Quaternion; scale: Vector3 }>();
 
 /**
  * The mounted support GLB root for this actor, if the room stage has loaded
  * it: the planned-support slot the actor's placement names (its first child
  * is the GLB scene, normalised before it is added), else the nearest planned
- * support slot to the actor slot.
+ * support slot to the actor slot. The nearest one is only a stand-in while the
+ * named one is still loading, so it is never remembered for a named actor.
  */
 export function findRestingPoseSupport(humanoid: Object3D): Object3D | undefined {
   const cached = supportCache.get(humanoid);
-  if (cached !== undefined) return cached;
+  if (cached?.parent) return cached;
   let sceneRoot: Object3D = humanoid;
   while (sceneRoot.parent) sceneRoot = sceneRoot.parent;
   let required: string | undefined;
@@ -175,7 +185,7 @@ export function findRestingPoseSupport(humanoid: Object3D): Object3D | undefined
   const slot = named ?? best;
   const support = slot?.children[0] ?? slot;
   if (support !== undefined && slot !== undefined && slot.children.length > 0) {
-    supportCache.set(humanoid, support);
+    if (named !== undefined || fixtureSlotId === undefined) supportCache.set(humanoid, support);
     return support;
   }
   return undefined;
@@ -192,6 +202,13 @@ export function findRestingPoseSupport(humanoid: Object3D): Object3D | undefined
 export function applyRestingPoseFrame(humanoid: Object3D): RestingPose | undefined {
   const pose = restingPoseOnRoot(humanoid);
   if (pose === undefined) return undefined;
+  // The caller adds breathing to the root after this call. Without a support to
+  // solve against, the root must go back to where it was before the first one.
+  let unsupported = unsupportedRoots.get(humanoid);
+  if (unsupported === undefined) {
+    unsupported = { position: humanoid.position.clone(), quaternion: humanoid.quaternion.clone(), scale: humanoid.scale.clone() };
+    unsupportedRoots.set(humanoid, unsupported);
+  }
   const resolved = resolveRestingBones(humanoid, pose);
   for (const [object, quat] of resolved.byObject) {
     object.quaternion.copy(quat);
@@ -225,6 +242,10 @@ export function applyRestingPoseFrame(humanoid: Object3D): RestingPose | undefin
     humanoid.quaternion.copy(quaternion);
     humanoid.scale.copy(scale);
     humanoid.updateMatrixWorld(true);
+  } else {
+    humanoid.position.copy(unsupported.position);
+    humanoid.quaternion.copy(unsupported.quaternion);
+    humanoid.scale.copy(unsupported.scale);
   }
   humanoid.userData["openClinXrRestingPoseState"] = {
     posture: pose.posture,

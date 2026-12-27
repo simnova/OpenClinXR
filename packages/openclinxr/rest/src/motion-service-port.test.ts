@@ -1,5 +1,6 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it, vi } from "vitest";
+import type { ResolvedActor } from "./built-bundle-resolution.js";
 import {
   createHttpMotionServicePort,
   createRestingPosePort,
@@ -285,31 +286,30 @@ describe("createRestingPosePort candidates", () => {
     const port = createRestingPosePort({
       readText,
       env: { OPENCLINXR_RESTING_POSE_FILE: "/env/pose.json" },
-      runsDir: "/runs",
     });
-    const found = await port.restingPoseForPerson({ scenarioId: "case_v1", actorId: "a1" });
+    const found = await port.restingPoseForPerson({ scenario: edChestPainScenario, actorId: "a1" });
     expect(found?.posture).toBe("lying");
     expect(found?.source).toContain("OPENCLINXR_RESTING_POSE_FILE");
   });
-  it("falls through env dir to the runs candidates in order", async () => {
+  it("falls through the env dir to the pose of the approved bundle", async () => {
     const seen: string[] = [];
     const readText = async (path: string) => {
       seen.push(path);
-      return path === "/runs/case_v1/resting-poses/a1.json"
-        ? JSON.stringify({ bones: { root: [0, 0, 0, 1] }, posture: "seated" })
-        : null;
+      return path === "/pinned/a1.json" ? JSON.stringify({ bones: { root: [0, 0, 0, 1] }, posture: "seated" }) : null;
     };
-    const port = createRestingPosePort({ readText, env: { OPENCLINXR_RESTING_POSE_DIR: "/posedir" }, runsDir: "/runs" });
-    const found = await port.restingPoseForPerson({ scenarioId: "case_v1", actorId: "a1" });
-    expect(found?.source).toBe("runs:resting-poses");
-    expect(seen.slice(0, 2)).toEqual(["/posedir/a1.json", "/posedir/case_v1__a1.json"]);
+    const builtActor = async ({ actorId }: { actorId: string }) =>
+      actorId === "a1" ? ({ restingPose: { abs: "/pinned/a1.json", rel: "a1.json" } } as unknown as ResolvedActor) : null;
+    const port = createRestingPosePort({ readText, env: { OPENCLINXR_RESTING_POSE_DIR: "/posedir" }, builtActor });
+    const found = await port.restingPoseForPerson({ scenario: edChestPainScenario, actorId: "a1" });
+    expect(found?.source).toBe("bundle:resting-pose");
+    expect(seen).toEqual(["/posedir/a1.json", `/posedir/${edChestPainScenario.scenarioId}__a1.json`, "/pinned/a1.json"]);
+    expect(await port.restingPoseForPerson({ scenario: edChestPainScenario, actorId: "nobody" })).toBeNull();
   });
   it("a pose without a bones record is skipped, not returned", async () => {
     const port = createRestingPosePort({
       readText: async () => JSON.stringify({ posture: "seated" }),
       env: { OPENCLINXR_RESTING_POSE_FILE: "/env/pose.json" },
-      runsDir: "/runs",
     });
-    expect(await port.restingPoseForPerson({ scenarioId: "case_v1", actorId: "a1" })).toBeNull();
+    expect(await port.restingPoseForPerson({ scenario: edChestPainScenario, actorId: "a1" })).toBeNull();
   });
 });

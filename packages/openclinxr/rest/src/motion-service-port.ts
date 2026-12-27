@@ -16,9 +16,8 @@
  * the recipe step (PHY9) and this card share. The default implementation
  * reads, in order: `OPENCLINXR_RESTING_POSE_FILE`, then
  * `OPENCLINXR_RESTING_POSE_DIR/<actorId>.json` (or
- * `<scenarioId>__<actorId>.json`), then
- * `<runsDir>/<scenarioId>/resting-poses/<actorId>.json`, then
- * `<runsDir>/<scenarioId>/poses/<actorId>.json`. A pose is the
+ * `<scenarioId>__<actorId>.json`), then the pose file of the approved built
+ * bundle, the same file the play routes serve. A pose is the
  * pose-settle JSON (`openclinxr.settled-pose.v1`); its `posture` field wins
  * over the case placement when both exist.
  */
@@ -27,7 +26,7 @@ import { join } from "node:path";
 
 import type { Scenario } from "@openclinxr/shared-schemas";
 import type { ApiPersistenceSink } from "./api-types.js";
-import { pinFromDecisions, resolveBundleForScenario, runsDirOf } from "./built-bundle-resolution.js";
+import { pinFromDecisions, type Resolution, type ResolvedActor, resolveBundleForScenario, runsDirOf } from "./built-bundle-resolution.js";
 import type { ExamMovementId, ExamRequestPosture } from "./exam-request-detection.js";
 
 export type MotionPosture = ExamRequestPosture;
@@ -66,7 +65,7 @@ export interface RestingPoseForPerson {
 }
 
 export interface RestingPosePort {
-  restingPoseForPerson(input: { scenarioId: string; actorId: string }): Promise<RestingPoseForPerson | null>;
+  restingPoseForPerson(input: { scenario: Scenario; actorId: string }): Promise<RestingPoseForPerson | null>;
 }
 
 export type ReadTextFile = (path: string) => Promise<string | null>;
@@ -84,15 +83,38 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** One person of the approved built bundle, or null when the case has none. */
+type BuiltActorResolver = (input: { scenario: Scenario; actorId: string }) => Promise<ResolvedActor | null>;
+
+/** Resolves the approved bundle once: a movement needs both the person and the pose from it. */
+export function createBuiltActorResolver(deps: { persistence: ApiPersistenceSink; runsDir?: string }): BuiltActorResolver {
+  let resolution: Promise<Resolution> | undefined;
+  const resolve = async (scenario: Scenario): Promise<Resolution> => {
+    const decisions = (await Promise.resolve(deps.persistence.listScenarioReviewDecisions?.() ?? [])) as Parameters<
+      typeof pinFromDecisions
+    >[0];
+    return resolveBundleForScenario({
+      scenario,
+      pin: pinFromDecisions(decisions, scenario),
+      runsDir: runsDirOf(deps.runsDir === undefined ? {} : { runsDir: deps.runsDir }),
+    });
+  };
+  return async ({ scenario, actorId }) => {
+    resolution ??= resolve(scenario);
+    const resolved = await resolution;
+    return resolved.kind === "built" ? (resolved.actors.find((actor) => actor.actorId === actorId) ?? null) : null;
+  };
+}
+
 export function createRestingPosePort(deps: {
   readText?: ReadTextFile;
   env?: Record<string, string | undefined>;
-  runsDir?: string;
+  builtActor?: BuiltActorResolver;
 } = {}): RestingPosePort {
   const readText = deps.readText ?? defaultReadText;
   const env = deps.env ?? process.env;
   return {
-    async restingPoseForPerson({ scenarioId, actorId }) {
+    async restingPoseForPerson({ scenario, actorId }) {
       const candidates: Array<{ path: string; source: string }> = [];
       const fileOverride = env["OPENCLINXR_RESTING_POSE_FILE"]?.trim();
       if (fileOverride) candidates.push({ path: fileOverride, source: "env:OPENCLINXR_RESTING_POSE_FILE" });
@@ -100,19 +122,12 @@ export function createRestingPosePort(deps: {
       if (dirOverride) {
         candidates.push({ path: join(dirOverride, `${actorId}.json`), source: "env:OPENCLINXR_RESTING_POSE_DIR" });
         candidates.push({
-          path: join(dirOverride, `${scenarioId}__${actorId}.json`),
+          path: join(dirOverride, `${scenario.scenarioId}__${actorId}.json`),
           source: "env:OPENCLINXR_RESTING_POSE_DIR",
         });
       }
-      const runsDir = runsDirOf(deps.runsDir === undefined ? {} : { runsDir: deps.runsDir });
-      candidates.push({
-        path: join(runsDir, scenarioId, "resting-poses", `${actorId}.json`),
-        source: "runs:resting-poses",
-      });
-      candidates.push({
-        path: join(runsDir, scenarioId, "poses", `${actorId}.json`),
-        source: "runs:poses",
-      });
+      const bundlePose = (await deps.builtActor?.({ scenario, actorId }))?.restingPose;
+      if (bundlePose) candidates.push({ path: bundlePose.abs, source: "bundle:resting-pose" });
       for (const candidate of candidates) {
         const text = await readText(candidate.path);
         if (text === null) continue;
@@ -144,26 +159,11 @@ export type PersonGlbResolver = (input: { scenario: Scenario; actorId: string })
  * play routes use). Returns null when the case has no built person.
  */
 export function createBundlePersonGlbResolver(deps: {
-  persistence: ApiPersistenceSink;
+  builtActor: BuiltActorResolver;
   env?: Record<string, string | undefined>;
-  runsDir?: string;
 }): PersonGlbResolver {
   const env = deps.env ?? process.env;
-  return async ({ scenario, actorId }) => {
-    const override = env["OPENCLINXR_MOTION_ACTOR_GLB"]?.trim();
-    if (override) return override;
-    const decisions = (await Promise.resolve(deps.persistence.listScenarioReviewDecisions?.() ?? [])) as Parameters<
-      typeof pinFromDecisions
-    >[0];
-    const pin = pinFromDecisions(decisions, scenario);
-    const resolution = await resolveBundleForScenario({
-      scenario,
-      pin,
-      runsDir: runsDirOf(deps.runsDir === undefined ? {} : { runsDir: deps.runsDir }),
-    });
-    if (resolution.kind !== "built") return null;
-    return resolution.actors.find((actor) => actor.actorId === actorId)?.glb?.abs ?? null;
-  };
+  return async (input) => env["OPENCLINXR_MOTION_ACTOR_GLB"]?.trim() || ((await deps.builtActor(input))?.glb?.abs ?? null);
 }
 
 export interface MotionGenerateRequest {
@@ -362,7 +362,7 @@ export async function resolveActorMovement(deps: {
   };
 
   const resting = await deps.posePort.restingPoseForPerson({
-    scenarioId: deps.scenario.scenarioId,
+    scenario: deps.scenario,
     actorId: deps.person,
   });
   const posture: MotionPosture = resting?.posture ?? deps.postureHint ?? "seated";

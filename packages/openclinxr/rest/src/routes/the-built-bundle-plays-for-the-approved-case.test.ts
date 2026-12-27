@@ -24,6 +24,7 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiApplication } from "../api-application.js";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "../api-types.js";
+import { createBuiltActorResolver } from "../motion-service-port.js";
 import { authoredScenarioContentIdentity } from "../scenario-review-promotion.js";
 import { registerAdminGraphqlRoutes } from "./admin-graphql-routes.js";
 import { registerAuthoringRoutes } from "./authoring-routes.js";
@@ -1113,6 +1114,10 @@ describe("P1 built bundle play (server)", () => {
     const slot = await app.request(body.actors[0]!.restingPose as string);
     expect(slot.status).toBe(200);
     expect(await slot.text()).toBe(readFileSync(snapshotPath(fixture, pin, fixture.files["restingPose"]!), "utf8"));
+    // The motion service gets the same person and pose files the learner plays.
+    const builtActor = createBuiltActorResolver({ persistence: sink, runsDir: fixture.runsDir });
+    const served = await builtActor({ scenario: sink.stored(), actorId: ACTOR_ID });
+    expect(served?.restingPose?.abs).toBe(snapshotPath(fixture, pin, fixture.files["restingPose"]!));
     // A damaged pose in the snapshot refuses learners, precisely for faculty.
     writeFileSync(snapshotPath(fixture, pin, fixture.files["restingPose"]!), "CORRUPTED!");
     const learner = await learnerGet(app);
