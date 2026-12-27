@@ -14,12 +14,12 @@ import argparse
 import os
 import copy
 import json
-import math
 import re
 from pathlib import Path
 
 import numpy as np
 import trimesh
+from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import Delaunay, cKDTree
@@ -858,249 +858,104 @@ def tuck(g: Surface, waist, still=None):
     return float(drop.max())
 
 
-WAISTBAND_BAND_M, WAISTBAND_FADE_M, WAISTBAND_CLEAR_M = 0.055, 0.085, 0.0025
-WAISTBAND_GAP_TARGET_M = 0.012
-# Stated edge limit for the waistband move: no welded cloth edge stretches
-# past WAISTBAND_EDGE_MAX_RATIO of its bind length (compression is the
-# gather a taken-in waistband makes, guarded only against gross collapse
-# at WAISTBAND_EDGE_MIN_RATIO) (CH2c). The rim band is pinned at its
-# target clearance; the fade below it carries a harmonic field, and any
-# edge still stretching past the limit spreads the change further down
-# the hip (the fade zone extends ring by ring) until the limit holds.
-WAISTBAND_EDGE_MIN_RATIO, WAISTBAND_EDGE_MAX_RATIO = 0.4, 1.5
-
-
+# The top WAISTBAND_BAND_M of the trousers comes in to WAISTBAND_CLEAR_M off the shirt, easing out over WAISTBAND_FADE_M.
+WAISTBAND_BAND_M, WAISTBAND_FADE_M, WAISTBAND_CLEAR_M = 0.055, 0.085, 0.003
+WAIST_RAYS = 72
+WAISTBAND_GAP_TARGET_M = 0.012  # a waistband already this close is left as it was
 UNDER_M = 0.008  # below the waistband a tucked top lies this far beneath the (undrawn) skin
-RIM_M, SEAT_M = 0.004, 0.012  # it starts this far below the trouser top and is seated this much lower
+RIM_M, SEAT_M = 0.006, 0.012  # it starts this far below the trouser top and is seated this much lower
 
 
-def waistband(g: Surface, body: Surface, under, still, torso_mask):
-    """CH2c: draw the trousers' top rim band in to even clearance over
-    what is under it (body torso, plus any garment fitted before it — a
-    tucked top), fading out below the band over WAISTBAND_FADE_M.
+def waist_gap(g: Surface, body: Surface, under, depths):
+    """Air between the trousers and what they cover, by direction round the waist and depth below the trouser top.
 
-    Radial by construction: at each vertex's own height, the target
-    radius is the farthest under-surface radius in the same angular
-    sector (+WAISTBAND_CLEAR_M) — the tray flare is a radial stand-off,
-    and a nearest-point/signed-distance target leaves it standing (the
-    nearest under point sits down the hip, diagonally in). Runs AFTER
-    lift(): lift's multi-pose field (seated-clearance demands accumulated
-    into bind space) otherwise pushes the rim back out to its library
-    flare (measured Mara: 26.7 mm proof gap with the step before lift,
-    13.0 mm after). The check-pose clearances in the report judge the
-    seated result.
-    Off unless the largest rim sector gap exceeds
-    WAISTBAND_GAP_TARGET_M, so an adult garment already within target is
-    untouched. Returns a report dict; positions unchanged when off."""
-    p = g.p[g.one].copy()
-    ytop = float(p[:, 1].max())
-    # The pinned band covers the physical waistband AND the top 12% of
-    # the garment (the rim the proof measure judges), whichever is taller.
-    band_m = max(WAISTBAND_BAND_M, 0.12 * (ytop - float(p[:, 1].min())))
-    weight = np.clip((p[:, 1] - (ytop - band_m - WAISTBAND_FADE_M)) / WAISTBAND_FADE_M, 0, 1)
-    rim = weight >= 1.0
-    report = {"applied": False, "gapBeforeMm": None, "gapAfterMm": None, "maxMoveMm": 0.0, "edgeRatioMin": None, "edgeRatioMax": None}
-    if not rim.any() or not len(g.tri):
+    Read along rays from the waist axis, so a corner standing off at the hip is seen as the eye sees it.
+    Returns the axis, the ray angles, the trouser top per angle and the gaps in metres (nan: no cloth there)."""
+    cloth = g.p[g.one]
+    high = cloth[cloth[:, 1] > cloth[:, 1].max() - WAISTBAND_BAND_M]
+    axis = (high.min(0) + high.max(0))[[0, 2]] / 2  # not the median: most vertices sit in the buckle
+    turn = np.arctan2(high[:, 2] - axis[1], high[:, 0] - axis[0])
+    angles = np.arange(-np.pi, np.pi, 2 * np.pi / WAIST_RAYS)
+    apart = np.abs((turn[None] - angles[:, None] + np.pi) % (2 * np.pi) - np.pi)
+    top = np.array([high[row < max(row.min() + 1e-9, 1.5 * np.pi / WAIST_RAYS), 1].max() for row in apart])
+    reach = np.linalg.norm(high[:, [0, 2]] - axis, axis=1).max()
+    solids = [(body.p, body.tri)] + [(s.p, s.tri) for s in under]
+    p = np.concatenate([q for q, _ in solids])
+    t = np.concatenate([t + o for (_, t), o in zip(solids, np.cumsum([0, *[len(q) for q, _ in solids]]))])
+    t = t[(np.linalg.norm(p[t][:, :, [0, 2]] - axis, axis=2) < 1.3 * reach).all(1)]  # no sleeves, no arms
+    a, d = np.meshgrid(np.arange(len(angles)), np.arange(len(depths)), indexing="ij")
+    way = np.stack([np.cos(angles), np.zeros(len(angles)), np.sin(angles)], 1)[a.ravel()]
+    start = np.stack([np.full(a.size, axis[0]), top[a.ravel()] - np.asarray(depths)[d.ravel()], np.full(a.size, axis[1])], 1)
+
+    def radius(points, tris, pick):
+        out = np.full(len(start), np.nan)
+        mesh = trimesh.Trimesh(points, tris, process=False)
+        at, ray, _ = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh).intersects_location(start, way, multiple_hits=True)
+        far = np.linalg.norm(at - start[ray], axis=1)
+        order = np.argsort(-far if pick == "first" else far)
+        out[ray[order]] = far[order]  # the last write wins
+        return out
+
+    return axis, angles, top, (radius(g.p, g.tri, "first") - radius(p, t, "last")).reshape(a.shape)
+
+
+def waistband(g: Surface, body: Surface, under, still):
+    """Draw the trousers' waistband in to the body, or to the tucked shirt over it.
+
+    Every part at one place round the waist moves in by the same amount, so belt, loops and buckle keep their
+    shape. Runs after lift(), which pushes the rim out for the seated pose. Does nothing when the largest gap is
+    within WAISTBAND_GAP_TARGET_M. Returns a report."""
+    depths = np.arange(0.004, WAISTBAND_BAND_M + WAISTBAND_FADE_M, 0.005)
+    band = depths <= WAISTBAND_BAND_M
+    axis, angles, top, gap = waist_gap(g, body, under, depths)
+    report = {"applied": False, "gapBeforeMm": round(1000 * float(np.nanmax(gap[:, band], initial=0)), 1)}
+    if report["gapBeforeMm"] <= 1000 * WAISTBAND_GAP_TARGET_M:
         return report
-    torso_p = body.p[torso_mask] if torso_mask is not None and torso_mask.any() else body.p
-    under_p = np.concatenate([torso_p, *[s.p for s in under]]) if under else torso_p
-    sectors = 16
-    half_band = 0.010
-
-    def sector_radii(q):
-        """Per point: (centre, under radius in its sector at its height)."""
-        centres = np.zeros((len(q), 2))
-        radii = np.full(len(q), np.nan)
-        for i, pt in enumerate(q):
-            half = half_band
-            band_t = torso_p[np.abs(torso_p[:, 1] - pt[1]) <= half]
-            while len(band_t) < 8 and half < 0.04:
-                half *= 2
-                band_t = torso_p[np.abs(torso_p[:, 1] - pt[1]) <= half]
-            if len(band_t) < 8:
-                continue
-            cx, cz = float(np.median(band_t[:, 0])), float(np.median(band_t[:, 2]))
-            centres[i] = (cx, cz)
-            band_u = under_p[np.abs(under_p[:, 1] - pt[1]) <= half]
-            if not len(band_u):
-                continue
-            ang = math.atan2(pt[2] - cz, pt[0] - cx)
-            rel = (np.arctan2(band_u[:, 2] - cz, band_u[:, 0] - cx) - ang + np.pi) % (2 * np.pi) - np.pi
-            sel = band_u[np.abs(rel) <= np.pi / sectors]
-            if len(sel):
-                radii[i] = float(np.max(np.linalg.norm(sel[:, [0, 2]] - (cx, cz), axis=1)))
-        return centres, radii
-
-    centres, under_r = sector_radii(p)
-    have = np.isfinite(under_r)
-    cur_r = np.linalg.norm(p[:, [0, 2]] - centres, axis=1)
-    gap = np.where(have, cur_r - under_r, -np.inf)
-    gap_before = float(gap[rim].max()) if rim.any() else 0.0
-    report["gapBeforeMm"] = round(gap_before * 1000, 1)
-    if gap_before <= WAISTBAND_GAP_TARGET_M:
-        return report
-    # Inward-only radial targets at each vertex's own height (y kept, so
-    # belt/buckle profile rides along unchanged).
-    target_r = under_r + WAISTBAND_CLEAR_M
-    pull = np.where(have & (target_r < cur_r), cur_r - np.minimum(target_r, cur_r), 0.0)
-    delta = p[:, [0, 2]] - centres
-    dlen = np.maximum(np.linalg.norm(delta, axis=1), 1e-12)
-    raw = np.zeros_like(p)
-    raw[:, [0, 2]] = -delta / dlen[:, None] * pull[:, None]
-    raw[still] = 0
-    raw[~have] = 0
-    disp = raw * weight[:, None]
-    # Rim band pinned at target; fade verts carry the harmonic field down
-    # to zero at the zone edge (neighbours share the move, so no single
-    # edge carries the whole pull-in).
-    pinned = (rim & (pull > 0)) | still | (weight <= 0)
-    disp[still] = 0
-    for _ in range(240):
-        smoothed = g.mean(disp)
-        new = disp.copy()
-        new[~pinned] = smoothed[~pinned]
-        if np.max(np.abs(new - disp)) < 1e-7:
-            disp = new
-            break
-        disp = new
-    def clamp_inside(field):
-        """Push fade verts the radial pull-in leaves inside the body
-        surface (curvature between sector samples) back out to a small
-        clearance along the body normal. Incremental and smoothed:
-        each round applies at most 6 mm of the remaining depth,
-        neighbour-smoothed, then re-measures — a one-shot full-depth
-        correction stretches the deep vert's edges past the limit,
-        and a purely smoothed one-shot dilutes to nothing."""
-        for _ in range(10):
-            _hit, hit_n, dist_b, _tb, _bb = near(p + field, body.p[body.tri])
-            inside = (weight > 0) & (dist_b < 0.002) & ~still
-            if not inside.any():
-                break
-            corr = np.where(inside[:, None], hit_n * (0.002 - dist_b)[:, None], 0.0)
-            cn = np.linalg.norm(corr, axis=1, keepdims=True)
-            corr = corr * np.minimum(1.0, 0.006 / np.maximum(cn, 1e-12))
-            for _s in range(3):
-                corr = np.where(inside[:, None], 0.5 * corr + 0.5 * g.mean(corr), 0.0)
-            field = field + corr
-            field[still] = 0
-        return field
-
-    disp = clamp_inside(disp)
-    tri = g.id[g.tri]
-    tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]
-    edges = np.unique(np.sort(np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]), axis=1), axis=0)
-    edges = edges[edges[:, 0] != edges[:, 1]]
-    base_len = np.linalg.norm(p[edges[:, 0]] - p[edges[:, 1]], axis=1)
-    # Sub-3mm edges (belt-loop/stitch detail and weld artefacts) carry no
-    # cloth strain meaning — their absolute stretch under the smooth
-    # field is a millimetre or two; the stated limit judges real edges.
-    real = base_len >= 0.003
-    edges, base_len = edges[real], base_len[real]
-
-    def edge_ratios(q):
-        return np.linalg.norm(q[edges[:, 0]] - q[edges[:, 1]], axis=1) / np.maximum(base_len, 1e-12)
-
-    # Stretch ease: pull free verts on over-stretched edges toward their
-    # neighbours; an edge between two pinned verts (rim to below-zone)
-    # extends the fade zone one ring down the hip instead.
-    free = ~pinned
-
-    def ease(field, rounds):
-        for _round in range(rounds):
-            r = edge_ratios(p + field)
-            bad = np.flatnonzero(r > WAISTBAND_EDGE_MAX_RATIO)
-            if DEBUG and _round % 50 == 0:
-                print(f"      waistband ease round {_round}: bad={len(bad)} max={r.max():.2f}", flush=True)
-            if not len(bad):
-                break
-            moved = False
-            for ei in bad:
-                a, b = edges[ei]
-                fa, fb = free[a], free[b]
-                if rim[a] and rim[b] and not still[a] and not still[b]:
-                    # Rim-rim edge (sector-boundary pull jump around the
-                    # waist): ease mutually — the staying vert is drawn in
-                    # by its neighbour, the pulling vert gives a little
-                    # back. Mutual movement is required even when one side
-                    # is pinned: freeing only the staying vert pulls it
-                    # inside the body and the clamp pushes it back out,
-                    # ping-ponging forever (measured Leo hip edge 2.84x).
-                    mid = 0.5 * (field[a] + field[b])
-                    field[a] += 0.25 * (mid - field[a])
-                    field[b] += 0.25 * (mid - field[b])
-                    moved = True
-                elif fa and not fb:
-                    field[a] = 0.5 * (field[a] + field[b]); moved = True
-                elif fb and not fa:
-                    field[b] = 0.5 * (field[b] + field[a]); moved = True
-                elif fa and fb:
-                    mid = 0.5 * (field[a] + field[b])
-                    field[a] = 0.5 * (field[a] + mid); field[b] = 0.5 * (field[b] + mid); moved = True
-                else:
-                    # both pinned, not rim-rim: unpin the non-rim end and
-                    # carry it halfway (extends the fade zone down the hip).
-                    for v, other in ((a, b), (b, a)):
-                        if not rim[v] and not still[v]:
-                            free[v] = True
-                            field[v] = 0.5 * field[other]
-                            moved = True
-                            break
-            if not moved:
-                break
-        return field
-
-    disp = ease(disp, 400)
-    # The ease can pull clamped verts back inside (mutual rim moves);
-    # clamp again and re-ease briefly so BOTH limits hold at the end:
-    # no vert inside the body beyond the 2 mm clearance, and no real
-    # edge stretched past the stated limit.
-    disp = clamp_inside(disp)
-    disp = ease(disp, 60)
-    disp = clamp_inside(disp)
-    disp = ease(disp, 60)
-    disp = clamp_inside(disp)
-    disp = ease(disp, 120)
-    disp = clamp_inside(disp)
-    disp[still] = 0
-    new_p = p + disp
-    _c2, under_r2 = sector_radii(new_p)
-    cur_r2 = np.linalg.norm(new_p[:, [0, 2]] - _c2, axis=1)
-    gap2 = np.where(np.isfinite(under_r2), cur_r2 - under_r2, -np.inf)
-    report.update({
-        "applied": True,
-        "gapAfterMm": round(float(gap2[rim].max()) * 1000, 1) if rim.any() else None,
-        "maxMoveMm": round(float(np.linalg.norm(disp, axis=1).max()) * 1000, 1) if len(disp) else 0.0,
-        "edgeRatioMin": round(float(edge_ratios(new_p).min()), 3),
-        "edgeRatioMax": round(float(edge_ratios(new_p).max()), 3),
-    })
-    if DEBUG:
-        _r = edge_ratios(new_p)
-        for _ei in np.argsort(-_r)[:3]:
-            _a, _b = edges[_ei]
-            print(f"      waistband worst edge r={_r[_ei]:.2f} base={base_len[_ei] * 1000:.1f}mm "
-                  f"a={np.round(p[_a], 3)}->{np.round(new_p[_a], 3)} b={np.round(p[_b], 3)}->{np.round(new_p[_b], 3)} "
-                  f"rim={rim[_a]},{rim[_b]} pull={pull[_a] * 1000:.1f},{pull[_b] * 1000:.1f}mm "
-                  f"free={free[_a]},{free[_b]} still={still[_a]},{still[_b]} w={weight[_a]:.2f},{weight[_b]:.2f}", flush=True)
-    g.p = new_p[g.id]
+    start = g.p[g.one].copy()
+    for _ in range(3):  # smoothing leaves a little behind each time
+        pull = np.clip(gap - WAISTBAND_CLEAR_M, 0, None)
+        pull = np.where(np.isnan(pull), 0, pull)
+        pull[:, ~band] = np.minimum(pull[:, ~band], pull[:, band][:, -1:])  # the hip never moves more than the waistband
+        pull = np.minimum(gaussian_filter(pull, (1.0, 1.5), mode=("wrap", "nearest")), np.where(np.isnan(gap), np.inf, pull))
+        p = g.p[g.one]
+        off = p[:, [0, 2]] - axis
+        far = np.linalg.norm(off, axis=1)
+        turn = np.arctan2(off[:, 1], off[:, 0])
+        depth = np.interp(turn, angles, top, period=2 * np.pi) - p[:, 1]
+        ring = (turn + np.pi) / (2 * np.pi) * WAIST_RAYS
+        level = np.clip((depth - depths[0]) / (depths[1] - depths[0]), 0, len(depths) - 1)
+        move = map_coordinates(np.concatenate([pull, pull[:1]]), [ring, level], order=1, mode="nearest")
+        move *= np.clip(1 - (depth - WAISTBAND_BAND_M) / WAISTBAND_FADE_M, 0, 1)
+        move[still] = 0
+        p = p.copy()
+        p[:, [0, 2]] -= off * (move / np.maximum(far, 1e-9))[:, None]
+        g.p = p[g.id]
+        gap = waist_gap(g, body, under, depths)[3]
+    report.update(applied=True, gapAfterMm=round(1000 * float(np.nanmax(gap[:, band], initial=0)), 1),
+                  maxMoveMm=round(1000 * float(np.linalg.norm(g.p[g.one] - start, axis=1).max()), 1))
     return report
+
+
+def below_trouser_top(points, g: Surface):
+    """How far each point lies below the trouser top in its own direction round the waist, in metres."""
+    cloth = g.p[g.one]
+    high = cloth[cloth[:, 1] > cloth[:, 1].max() - WAISTBAND_BAND_M]
+    axis = (high.min(0) + high.max(0))[[0, 2]] / 2  # not the median: most vertices sit in the buckle
+    turn = lambda v: np.arctan2(v[:, 2] - axis[1], v[:, 0] - axis[0])  # noqa: E731
+    sector = ((turn(high) + np.pi) / (2 * np.pi) * TUCK_SECTORS).astype(int) % TUCK_SECTORS
+    rim = np.array([high[sector == k, 1].max() if (sector == k).any() else np.nan for k in range(TUCK_SECTORS)])
+    centre, found = (np.arange(TUCK_SECTORS) + 0.5) / TUCK_SECTORS * 2 * np.pi - np.pi, np.isfinite(rim)
+    return np.interp(turn(points), centre[found], rim[found], period=2 * np.pi) - points[:, 1]
 
 
 def seat_under(top: Surface, g: Surface, body: Surface):
     """Sink the part of a tucked top that is under the trousers, so it cannot show through the belt.
 
-    The waistband step draws the trousers in close and its stretch limit gives a little back. Nothing below the
-    trouser top is seen, so that part of the shirt moves to UNDER_M beneath the skin, easing in below the edge.
-    Returns the largest move in metres."""
-    p, cloth = top.p[top.one], g.p[g.one]
-    high = cloth[cloth[:, 1] > cloth[:, 1].max() - WAISTBAND_BAND_M]
-    axis = np.median(high[:, [0, 2]], axis=0)
-    turn = lambda v: np.arctan2(v[:, 2] - axis[1], v[:, 0] - axis[0])  # noqa: E731
-    sector = ((turn(high) + np.pi) / (2 * np.pi) * TUCK_SECTORS).astype(int) % TUCK_SECTORS
-    rim = np.array([high[sector == k, 1].max() if (sector == k).any() else np.nan for k in range(TUCK_SECTORS)])
-    centre, found = (np.arange(TUCK_SECTORS) + 0.5) / TUCK_SECTORS * 2 * np.pi - np.pi, np.isfinite(rim)
-    below = np.interp(turn(p), centre[found], rim[found], period=2 * np.pi) - p[:, 1]
+    Nothing below the trouser top is seen, so that part of the shirt moves to UNDER_M beneath the skin, easing in
+    below the edge. Returns the largest move in metres."""
+    p = top.p[top.one]
     _, _, off, _, _ = near(p, g.p[g.tri])
-    share = np.clip((below - RIM_M) / SEAT_M, 0, 1) * (np.abs(off) < POKE_M)
+    share = np.clip((below_trouser_top(p, g) - RIM_M) / SEAT_M, 0, 1) * (np.abs(off) < POKE_M)
     q, out, d, _, _ = near(p, body.p[body.tri])
     new = np.where(((share > 0) & (d > -UNDER_M))[:, None], p + share[:, None] * (q - UNDER_M * out - p), p)
     top.p = new[top.id]
@@ -1653,7 +1508,6 @@ def run(a) -> dict:
     library = dict(x.split("=", 1) for x in a.library)
     segments = segment_weights(skin, names)
     group = segments.argmax(1)
-    torso_mask = group == segment_kinds(names)[0].index("torso")
     global DEBUG_NAMES
     DEBUG_NAMES = names
     shoes = [Surface(doc, blob, [q], len(joints)) for m in doc["meshes"] if "footwear" in m.get("name", "").lower()
@@ -1724,13 +1578,22 @@ def run(a) -> dict:
         # clearance in bind (the refit criterion) is unchanged;
         # layers/shoes still apply.
         lift_poses = poses[:1] if is_draped_mesh(m) else poses
+        fitted = g.p.copy()
         report.setdefault("lift_mm", {})[m["name"]] = round(1000 * lift(g, skin, group, done, lift_poses, skin_gap, shoes, fixed, cap, segments), 1)
+        if any(k in m["name"] for k in PANTS_LIKE) and len(lift_poses) > 1:
+            # Room for sitting belongs in the seat, not at the waist: the band keeps the lift of the standing pose
+            # alone, or it stands off all round like a tray.
+            seated, g.p = g.p, fitted
+            lift(g, skin, group, done, lift_poses[:1], skin_gap, shoes, fixed, cap, segments)
+            depth = fitted[:, 1].max() - fitted[:, 1]
+            low = np.clip((depth - WAISTBAND_BAND_M) / WAISTBAND_FADE_M, 0, 1)[:, None]
+            g.p = low * seated + (1 - low) * g.p
         # CH2c waistband: trousers only, AFTER lift (lift's multi-pose
         # field otherwise pushes the rim back out to the library flare),
         # over body torso + garments fitted before it (a tucked top); off
         # unless the rim sector gap exceeds the 12 mm target.
         if any(k in m["name"] for k in PANTS_LIKE):
-            report.setdefault("waistband", {})[m["name"]] = waistband(g, skin, done, fixed, torso_mask)
+            report.setdefault("waistband", {})[m["name"]] = waistband(g, skin, done, fixed)
             for (tm, tp), t in zip(worn, done):
                 if "shirt" in tm["name"] and (moved := seat_under(t, g, skin)):
                     report.setdefault("seated_under_mm", {})[tm["name"]] = round(1000 * moved, 1)
@@ -1944,9 +1807,19 @@ def run(a) -> dict:
         show, _n = hide_draped_covered_skin(show, cents_posed, n_posed,
                                             cloth_p, cloth_t, torso_only)
         draped_hidden += _n
+    # The men's jeans have slits below the waistband. With a tucked top, trunk skin in there is never meant to be seen.
+    tucked = any("shirt" in m["name"] for m in (n for n, _ in worn))
+    trousers = [g for (m, _), g in zip(worn, done) if any(k in m["name"] for k in PANTS_LIKE)]
+    waist_hidden = 0
+    if tucked and trousers:
+        trunk = np.isin(segment_weights(pick, names)[pick.tri].mean(1).argmax(1),
+                        [k for k, kind in enumerate(segment_kinds(names)[0]) if kind == "torso" or kind.startswith("thigh")])
+        under = trunk & (below_trouser_top(cents, trousers[0]) > RIM_M)
+        waist_hidden = int((show & under).sum())
+        show &= ~under
     report["skin"] = {"shown": int((show & ~was).sum()), "hidden": int((~show & was).sum()),
                       "low_shoe_hidden": low_hidden, "gown_hidden": gown_hidden,
-                      "draped_torso_hidden": draped_hidden}
+                      "draped_torso_hidden": draped_hidden, "under_waistband_hidden": waist_hidden}
     move_triangles(doc, out, body, prims, pick.tris, show)
     while len(out) % 4:
         out.append(0)

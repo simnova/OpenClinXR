@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CH2c garment_refit rules: waistband pull-in (on/off, edge limits),
+"""CH2c garment_refit rules: waistband pull-in (on/off, spacing, axis),
 face-sample clearance measure, and the extended poke hide in skin_to_draw.
 
 Each test fails without its rule: vertex-only clearance reads 0% inside
@@ -92,29 +92,39 @@ class WaistbandTest(unittest.TestCase):
         body = self._body()
         g, ys = self._trousers()
         before = g.p.copy()
-        report = gr.waistband(g, body, [], np.zeros(len(g.p), bool), np.ones(len(body.p), bool))
+        report = gr.waistband(g, body, [], np.zeros(len(g.p), bool))
         self.assertTrue(report["applied"])
         self.assertGreater(report["gapBeforeMm"], 12.0)
         self.assertLessEqual(report["gapAfterMm"], 12.0, report)
-        # verts well below the fade zone do not move (the ease may extend
-        # the fade a ring or two down the hip, never to the mid-thigh)
         low = before[:, 1] < 0.50
-        self.assertTrue(np.allclose(g.p[low], before[low]), "fade must pin the hip below the band")
-        # stated edge limits hold on every real (>=3 mm) welded edge
-        tri = g.id[g.tri]
-        def lens(q):
-            return np.concatenate([np.linalg.norm(q[tri[:, j]] - q[tri[:, (j + 1) % 3]], axis=1) for j in range(3)])
-        base_lens = lens(before)
-        ratios = (lens(g.p) / base_lens)[base_lens >= 0.003]
-        self.assertGreaterEqual(ratios.min(), gr.WAISTBAND_EDGE_MIN_RATIO)
-        self.assertLessEqual(ratios.max(), gr.WAISTBAND_EDGE_MAX_RATIO)
-        self.assertAlmostEqual(report["edgeRatioMax"], float(ratios.max()), places=2)
+        self.assertTrue(np.allclose(g.p[low], before[low]), "the legs below the fade must not move")
+
+    def test_parts_at_one_place_keep_their_spacing(self):
+        """A belt 4 mm outside the band comes in with it, so loops and buckle are not crushed flat."""
+        g, _ys = self._trousers()
+        n = len(g.p)
+        out = g.p.copy()
+        far = np.linalg.norm(out[:, [0, 2]], axis=1, keepdims=True)
+        out[:, [0, 2]] *= (far + 0.004) / far
+        both = FakeSurface(np.concatenate([g.p, out]), np.concatenate([g.tri, g.tri + n]))
+        gr.waistband(both, self._body(), [], np.zeros(2 * n, bool))
+        radius = np.linalg.norm(both.p[:, [0, 2]], axis=1)
+        np.testing.assert_allclose(radius[n:] - radius[:n], 0.004, atol=0.0005)
+
+    def test_gap_is_read_round_the_middle_even_with_a_dense_buckle(self):
+        """Mara's waist: most trouser vertices sit in the buckle, which must not drag the axis to the belly."""
+        g, _ys = self._trousers()
+        buckle = np.repeat([[0.0, 0.64, 0.14]], 4000, 0) + np.random.default_rng(0).normal(0, 0.003, (4000, 3))
+        buckle[:, 1] = np.minimum(buckle[:, 1], 0.65)
+        dense = FakeSurface(np.concatenate([g.p, buckle]), g.tri)
+        axis = gr.waist_gap(dense, self._body(), [], np.array([0.01]))[0]
+        np.testing.assert_allclose(axis, 0, atol=0.01)
 
     def test_rim_within_target_is_untouched(self):
         body = self._body()
         g, _ys = self._trousers(flare=False)
         before = g.p.copy()
-        report = gr.waistband(g, body, [], np.zeros(len(g.p), bool), np.ones(len(body.p), bool))
+        report = gr.waistband(g, body, [], np.zeros(len(g.p), bool))
         self.assertFalse(report["applied"])
         self.assertTrue(np.array_equal(g.p, before), "off for a within-target rim (adult rule)")
 
