@@ -152,35 +152,52 @@ export function childMovementAllowed(movementId: string): boolean {
  * the existing MakeClothes fit + refit (never an adult garment scaled
  * down) and passed the same bind checks as its adult row. The verdict
  * names the bodies it was measured on (CH2 proof, store
- * `cleanup-2026-12-19/ch2-work`): ages 6, 10 and 15, a girl and a boy
- * each, one slim (girl 6) and one heavy (boy 10) among them. The claimed
- * range 6-17 interpolates between the tested 15-year-old bodies and the
- * same garment's passing adult row at 18+; 17 is inside the range, 18 is
- * an adult and needs no mark. No cached garment is shorts (`find` over the
+ * `cleanup-2026-12-19/ch2-work`, refit and bind-checked again in the CH2b
+ * rebuild on the volume-solved bodies): ages 6, 10 and 15, a girl and a
+ * boy each, one slim (girl 6) and one heavy (boy 10) among them. The
+ * claimed range is ages 6 up to but not including 18 (`ageMin <= age <
+ * ageMax` — 17.5 is a child and is inside; 18 is an adult and needs no
+ * mark), interpolating between the tested 15-year-old bodies and the same
+ * garment's passing adult row at 18+. Each mark records the sexes it was
+ * actually TESTED on (`testedSexes`, CH2b): a garment is offered/accepted
+ * only for a tested sex. No cached garment is shorts (`find` over the
  * provider cache found none, CH2), so no shorts row exists here and none
- * was downloaded; bottoms coverage comes from the jeans/trousers rows.
- * Scrub pieces are NOT marked: the materializer's own fit refuses scrub
+ * was downloaded; bottoms coverage comes from the jeans rows. Scrub
+ * pieces are NOT marked: the materializer's own fit refuses scrub
  * trousers on the CH2 child bodies ("Cannot refit as we are not inside",
  * girl 10 and boy 15 direct bakes) and the swap route's scrub mesh names
  * do not resolve in the bind check, so scrub pyjama wear for children
  * stays unproved and unmarked (CH2 results).
  *
- * `file` is the `.mhclo` basename the garment table keys rows by, or ""
- * for the one case-layer token (`short_sleeve_exam_tshirt`, the pediatric
- * asthma patient's authored exam top — a case token, not a library file).
+ * `file` is the `.mhclo` basename the garment table keys rows by. The
+ * case-layer token `short_sleeve_exam_tshirt` (the pediatric asthma
+ * patient's authored exam top) is NOT a mark of its own (CH2b review):
+ * it maps to the real tucked T-shirt file's mark (TOKEN_ALIASES below),
+ * dropped as a claimed garment pass of its own.
+ *
+ * CH2b: `punkduck_female_tight_jeans` was removed from this list (the
+ * owner: straight-leg jeans pass on every body, so girls lose nothing,
+ * and a marked list that agrees with the render guard matters more than
+ * a second skinny jean).
  */
 export interface ChildGarmentMark {
   file: string;
   token: string;
   slot: "upper" | "lower" | "shoe";
   covers: readonly string[];
+  /** Inclusive lower age bound in years. */
   ageMin: number;
+  /** Exclusive upper bound: covered ages are ageMin <= age < ageMax. */
   ageMax: number;
+  /** Sexes this garment was actually fitted and bind-checked on. */
+  testedSexes: readonly ("female" | "male")[];
   verdict: string;
 }
 
 const CH2_BODIES =
-  "measured CH2 on bodies aged 6, 10 and 15 (girl and boy each; slim girl 6, heavy boy 10), fit new to each child body plus refit, bind a-e standing and seated";
+  "measured CH2 on bodies aged 6, 10 and 15 (girl and boy each; slim girl 6, heavy boy 10), fit new to each child body plus refit, bind a-e standing and seated; refit and bind-checked again in the CH2b rebuild on the volume-solved bodies";
+
+const BOTH_SEXES: readonly ("female" | "male")[] = ["female", "male"];
 
 export const CHILD_GARMENT_MARKS: readonly ChildGarmentMark[] = [
   {
@@ -189,7 +206,8 @@ export const CHILD_GARMENT_MARKS: readonly ChildGarmentMark[] = [
     slot: "upper",
     covers: ["chest", "belly"],
     ageMin: 6,
-    ageMax: 17,
+    ageMax: 18,
+    testedSexes: BOTH_SEXES,
     verdict: `pass: ${CH2_BODIES}`,
   },
   {
@@ -198,7 +216,8 @@ export const CHILD_GARMENT_MARKS: readonly ChildGarmentMark[] = [
     slot: "upper",
     covers: ["chest", "belly"],
     ageMin: 6,
-    ageMax: 17,
+    ageMax: 18,
+    testedSexes: BOTH_SEXES,
     verdict: `pass: ${CH2_BODIES}`,
   },
   {
@@ -207,7 +226,8 @@ export const CHILD_GARMENT_MARKS: readonly ChildGarmentMark[] = [
     slot: "lower",
     covers: ["hips", "thighs"],
     ageMin: 6,
-    ageMax: 17,
+    ageMax: 18,
+    testedSexes: BOTH_SEXES,
     verdict: `pass: ${CH2_BODIES}`,
   },
   {
@@ -216,17 +236,11 @@ export const CHILD_GARMENT_MARKS: readonly ChildGarmentMark[] = [
     slot: "lower",
     covers: ["hips", "thighs"],
     ageMin: 6,
-    ageMax: 17,
-    verdict: `pass on boy bodies: ${CH2_BODIES}`,
-  },
-  {
-    file: "punkduck_female_tight_jeans.mhclo",
-    token: "punkduck_female_tight_jeans",
-    slot: "lower",
-    covers: ["hips", "thighs"],
-    ageMin: 6,
-    ageMax: 17,
-    verdict: `pass on girl bodies: ${CH2_BODIES}`,
+    ageMax: 18,
+    // CH2 tested boys only; CH2b fitted it new to the three girl bodies
+    // too (refit + bind a-e + guard coverage pass), so both sexes now.
+    testedSexes: BOTH_SEXES,
+    verdict: `pass on boy and girl bodies: ${CH2_BODIES}`,
   },
   {
     file: "toigo_mj_cloth_shoes.mhclo",
@@ -234,27 +248,59 @@ export const CHILD_GARMENT_MARKS: readonly ChildGarmentMark[] = [
     slot: "shoe",
     covers: [],
     ageMin: 6,
-    ageMax: 17,
+    ageMax: 18,
+    testedSexes: BOTH_SEXES,
     verdict: `pass: ${CH2_BODIES}`,
   },
-  {
-    file: "",
-    token: "short_sleeve_exam_tshirt",
-    slot: "upper",
-    covers: ["chest", "belly"],
-    ageMin: 6,
-    ageMax: 17,
-    verdict:
-      "pass: case-layer token authored for the pediatric patient's own exam top (pediatric-asthma case); not a library fit",
-  },
 ];
+
+/**
+ * CH2b: case tokens that name a REAL marked garment file, mapped to that
+ * file's mark. `short_sleeve_exam_tshirt` is the pediatric patient's
+ * authored exam top; the garment it really is (and the one the recipe
+ * builds) is the tucked T-shirt, so it reads that mark — it is not a
+ * garment that passed as its own library fit.
+ */
+const CHILD_GARMENT_TOKEN_ALIASES: Readonly<Record<string, string>> = {
+  short_sleeve_exam_tshirt: "toigo_basic_tucked_t-shirt",
+};
 
 /** The mark for a garment token/file (basename, `.mhclo` optional), if any. */
 export function childGarmentMarkForToken(token: string): ChildGarmentMark | undefined {
   const base = (token.split("/").filter((part) => part.length > 0).at(-1) ?? token)
     .toLowerCase()
     .replace(/\.mhclo$/i, "");
-  return CHILD_GARMENT_MARKS.find((mark) => mark.token === base || mark.file === `${base}.mhclo`);
+  const aliased = CHILD_GARMENT_TOKEN_ALIASES[base] ?? base;
+  return CHILD_GARMENT_MARKS.find((mark) => mark.token === aliased || mark.file === `${aliased}.mhclo`);
+}
+
+/**
+ * CH2b: THE one age decision, mirroring
+ * `phenotype_macros.authored_age_classification` (the Python builders
+ * import that one; this is its TS twin for the recipe tool, pinned by
+ * tests on both sides). "missing" = no usable stated age at all;
+ * "invalid" = text/NaN/infinity (never read as an adult); "under_6" =
+ * a real number below 6 (5.99 refuses); "child" = [6, 18) (17.5 is a
+ * child); "adult" = 18+.
+ */
+export function caseAgeClassification(age: unknown): "missing" | "invalid" | "under_6" | "child" | "adult" {
+  if (age === undefined || age === null) return "missing";
+  if (typeof age !== "number" || !Number.isFinite(age)) return "invalid";
+  if (age < 6) return "under_6";
+  if (age < 18) return "child";
+  return "adult";
+}
+
+/** A child's sex for garment marking, from the phenotype words (female first). */
+function childSexOf(actor: Rec): "female" | "male" | undefined {
+  const phenotype = phenotypeOf(actor);
+  const direct = str(phenotype["sex"]);
+  if (direct === "female" || direct === "male") return direct;
+  const presentation = str(phenotype["gender_presentation"])?.toLowerCase();
+  if (presentation === undefined) return undefined;
+  if (presentation.includes("female")) return "female";
+  if (presentation.includes("male")) return "male";
+  return undefined;
 }
 
 /**
@@ -267,10 +313,24 @@ export function childGarmentMarkForToken(token: string): ChildGarmentMark | unde
  * adult-named tokens never count.
  */
 export const CHILD_GARMENT_TOKENS: Readonly<
-  Record<string, { slot: "upper" | "lower" | "shoe" | "full"; covers: readonly string[] }>
-> = Object.fromEntries(
-  CHILD_GARMENT_MARKS.map((mark) => [mark.token, { slot: mark.slot, covers: mark.covers }]),
-);
+  Record<string, { slot: "upper" | "lower" | "shoe" | "full"; covers: readonly string[]; testedSexes: readonly ("female" | "male")[] }>
+> = {
+  ...Object.fromEntries(
+    CHILD_GARMENT_MARKS.map((mark) => [
+      mark.token,
+      { slot: mark.slot, covers: mark.covers, testedSexes: mark.testedSexes },
+    ]),
+  ),
+  // CH2b: the exam-top token reads the real T-shirt's mark (see aliases).
+  ...Object.fromEntries(
+    Object.entries(CHILD_GARMENT_TOKEN_ALIASES).map(([token, target]) => {
+      const mark = CHILD_GARMENT_MARKS.find((candidate) => candidate.token === target);
+      return mark === undefined
+        ? []
+        : [token, { slot: mark.slot, covers: mark.covers, testedSexes: mark.testedSexes }];
+    }),
+  ),
+};
 
 function garmentMarkedForChild(token: string): boolean {
   if (childGarmentMarkForToken(token) !== undefined) return true;
@@ -712,21 +772,32 @@ export function childSafetyProblems(scenarioInput: unknown): string[] {
       );
     }
 
-    // CH2: a marked garment worn outside its tested child age range is an
-    // R4 problem for that child (the range filter the recipe offers use).
+    // CH2/CH2b: a marked garment worn outside its tested child age range
+    // or on a sex it was not tested on is an R4 problem for that child
+    // (the same filter the recipe offers use). Covered ages are
+    // ageMin <= age < ageMax, so 17.5 is inside and 18 is an adult.
     const childAge = actorAgeYears(child);
-    if (childAge !== undefined) {
-      for (const token of tokens) {
-        const mark = childGarmentMarkForToken(token);
-        if (mark !== undefined && (childAge < mark.ageMin || childAge > mark.ageMax)) {
-          problems.push(
-            problem(
-              "CH1.R4",
-              `${actorName(child)} wears "${token}", which is marked for children aged ${mark.ageMin} to ${mark.ageMax}; this child is ${childAge}.`,
-              `use a garment marked for this child's age (${mark.ageMin}-${mark.ageMax} for "${token}"); no adult clothes scaled down.`,
-            ),
-          );
-        }
+    const childSex = childSexOf(child);
+    for (const token of tokens) {
+      const mark = childGarmentMarkForToken(token);
+      if (mark === undefined) continue;
+      if (childAge !== undefined && (childAge < mark.ageMin || childAge >= mark.ageMax)) {
+        problems.push(
+          problem(
+            "CH1.R4",
+            `${actorName(child)} wears "${token}", which is marked for children aged ${mark.ageMin} to under ${mark.ageMax}; this child is ${childAge}.`,
+            `use a garment marked for this child's age (${mark.ageMin} to under ${mark.ageMax} for "${token}"); no adult clothes scaled down.`,
+          ),
+        );
+      }
+      if (mark.testedSexes.length < 2 && (childSex === undefined || !mark.testedSexes.includes(childSex))) {
+        problems.push(
+          problem(
+            "CH1.R4",
+            `${actorName(child)} wears "${token}", which was tested only on ${mark.testedSexes.join(" and ")} child bodies; this child is ${childSex ?? "of unstated sex"}.`,
+            `use a garment tested on this child's sex ("${token}" was tested only on ${mark.testedSexes.join(" and ")} bodies); no adult clothes scaled down.`,
+          ),
+        );
       }
     }
 

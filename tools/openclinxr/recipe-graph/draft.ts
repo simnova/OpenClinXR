@@ -276,10 +276,13 @@ function filterGarmentChoices(
     // J1-1: only "pass" rows of the garment table's fifth field are offered;
     // failed rows and lab coats (worn over a scrub top) never are.
     if (!offerable(token)) return false;
-    // CH2: a child sees only child-marked garments covering this age. The
-    // injected `offerable` in tests replaces the table's pass check only;
-    // the child mark + range always read the real garment table.
-    if (child && !garmentChildOfferable(token, childAge)) return false;
+    // CH2/CH2b: a child sees only child-marked garments covering this age
+    // and tested on this child's sex. The injected `offerable` in tests
+    // replaces the table's pass check only; the child mark + range + sex
+    // always read the real garment table.
+    const childSex = sex === "female" || sex === "male" ? sex : undefined;
+    const childMarked = child && garmentChildOfferable(token, childAge, childSex);
+    if (child && !childMarked) return false;
     // K4 gown pose gate: the AI draft can never pick the hospital gown
     // for a patient who does not lie on a bed/stretcher/exam table
     // (seated on a chair, or standing/walking), even when a compiled
@@ -291,8 +294,11 @@ function filterGarmentChoices(
     if (destKind === "upper" && kind !== "upper" && !(isPatient && kind === "dress")) return false;
     if (destKind === "lower" && kind !== "lower" && kind !== "dress") return false;
     if (destKind === "shoe" && kind !== "shoe") return false;
-    if (lower.includes("female") && sex !== "female") return false;
-    if (!lower.includes("female") && lower.includes("male") && sex !== "male") return false;
+    // Name-based sex words are the adult heuristic; for a child the
+    // mark's tested sexes (childMarked above) already decided — e.g. the
+    // classic jeans are now tested on girls too (CH2b), male name or not.
+    if (!childMarked && lower.includes("female") && sex !== "female") return false;
+    if (!childMarked && !lower.includes("female") && lower.includes("male") && sex !== "male") return false;
     if (isStaff) {
       if (destKind !== "shoe" && !lower.includes("scrub")) return false;
     } else {

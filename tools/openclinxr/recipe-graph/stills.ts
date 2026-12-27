@@ -207,6 +207,292 @@ export function findGroomForGlb(glbPath: string): GroomSidecar | undefined {
   return undefined;
 }
 
+// ── CH2b child still guard ────────────────────────────────────────────────────
+//
+// The same rule as child_render_guard.py, server-side for the recipe
+// still route: a child's GLB is refused (plain sentence, before any
+// rendering) unless child-MARKED garments' faces cover chest, belly,
+// hips and thighs at several heights with no uncovered band between
+// them, and shoes are at the feet. A garment that is fully transparent
+// (baseColorFactor alpha 0) or has no faces never counts. Marked
+// fragments mirror MARKED_GARMENT_FRAGMENTS in child_render_guard.py,
+// pinned to CHILD_GARMENT_MARKS by the agreement test there and by
+// stills.test.ts below.
+
+const MARKED_CHILD_FRAGMENTS: ReadonlyArray<{ fragment: string; kind: "upper" | "lower" | "shoe" }> = [
+  { fragment: "toigo_t_shirt", kind: "upper" },
+  { fragment: "fisherman_sweater", kind: "upper" },
+  { fragment: "straight_leg_jeans", kind: "lower" },
+  { fragment: "classic_jeans", kind: "lower" },
+  { fragment: "cloth_shoes", kind: "shoe" },
+];
+
+type GlbPrimitivePoints = {
+  name: string;
+  kind: "upper" | "lower" | "shoe" | "body" | "other";
+  points: Array<[number, number, number]>;
+  faces: number;
+  transparent: boolean;
+};
+
+type Mat4 = number[]; // row-major 4x4
+
+function mat4Identity(): Mat4 {
+  return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+}
+
+function mat4Multiply(a: Mat4, b: Mat4): Mat4 {
+  const out = new Array<number>(16).fill(0);
+  for (let r = 0; r < 4; r += 1) {
+    for (let c = 0; c < 4; c += 1) {
+      let sum = 0;
+      for (let k = 0; k < 4; k += 1) sum += a[r * 4 + k] * b[k * 4 + c];
+      out[r * 4 + c] = sum;
+    }
+  }
+  return out;
+}
+
+function mat4FromNode(node: Record<string, unknown>): Mat4 {
+  const matrix = node["matrix"] as number[] | undefined;
+  if (Array.isArray(matrix) && matrix.length === 16) {
+    // glTF matrices are column-major; convert to row-major.
+    const out = new Array<number>(16);
+    for (let r = 0; r < 4; r += 1) {
+      for (let c = 0; c < 4; c += 1) out[r * 4 + c] = matrix[c * 4 + r] ?? 0;
+    }
+    return out;
+  }
+  const t = (node["translation"] as number[] | undefined) ?? [0, 0, 0];
+  const q = (node["rotation"] as number[] | undefined) ?? [0, 0, 0, 1];
+  const s = (node["scale"] as number[] | undefined) ?? [1, 1, 1];
+  const [x, y, z, w] = q;
+  const rot: Mat4 = [
+    1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 0,
+    2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 0,
+    2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y), 0,
+    0, 0, 0, 1,
+  ];
+  const scl: Mat4 = [s[0] ?? 1, 0, 0, 0, 0, s[1] ?? 1, 0, 0, 0, 0, s[2] ?? 1, 0, 0, 0, 0, 1];
+  const trn: Mat4 = [1, 0, 0, t[0] ?? 0, 0, 1, 0, t[1] ?? 0, 0, 0, 1, t[2] ?? 0, 0, 0, 0, 1];
+  return mat4Multiply(trn, mat4Multiply(rot, scl));
+}
+
+function applyMat4(m: Mat4, x: number, y: number, z: number): [number, number, number] {
+  return [
+    m[0] * x + m[1] * y + m[2] * z + m[3],
+    m[4] * x + m[5] * y + m[6] * z + m[7],
+    m[8] * x + m[9] * y + m[10] * z + m[11],
+  ];
+}
+
+interface GlbJson {
+  meshes?: Array<{ name?: string; primitives?: Array<Record<string, unknown>> }>;
+  nodes?: Array<Record<string, unknown>>;
+  scenes?: Array<{ nodes?: number[] }>;
+  materials?: Array<{ name?: string; alphaMode?: string; pbrMetallicRoughness?: { baseColorFactor?: number[] } }>;
+  accessors?: Array<{ bufferView?: number; byteOffset?: number; componentType?: number; count?: number }>;
+  bufferViews?: Array<{ byteOffset?: number; byteStride?: number }>;
+}
+
+function glbPrimitives(data: Uint8Array): GlbPrimitivePoints[] | undefined {
+  try {
+    if (data.length < 20) return undefined;
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(16, true) !== 0x4e4f534a) return undefined;
+    const jsonLength = view.getUint32(12, true);
+    const gltf = JSON.parse(new TextDecoder().decode(data.subarray(20, 20 + jsonLength))) as GlbJson;
+    const binStart = 20 + jsonLength + 8;
+    const accessors = gltf.accessors ?? [];
+    const bufferViews = gltf.bufferViews ?? [];
+
+    const readPositions = (prim: Record<string, unknown>): Array<[number, number, number]> => {
+      const attributes = prim["attributes"] as Record<string, number> | undefined;
+      const accIdx = attributes?.["POSITION"];
+      if (accIdx === undefined) return [];
+      const acc = accessors[accIdx];
+      if (acc === undefined || acc.bufferView === undefined || acc.componentType !== 5126) return [];
+      const bv = bufferViews[acc.bufferView];
+      if (bv === undefined) return [];
+      const stride = bv.byteStride ?? 12;
+      const off = binStart + (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+      const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      const out: Array<[number, number, number]> = [];
+      for (let i = 0; i < (acc.count ?? 0); i += 1) {
+        out.push([dv.getFloat32(off + i * stride, true), dv.getFloat32(off + i * stride + 4, true), dv.getFloat32(off + i * stride + 8, true)]);
+      }
+      return out;
+    };
+    const faceCount = (prim: Record<string, unknown>): number => {
+      const mode = typeof prim["mode"] === "number" ? (prim["mode"] as number) : 4;
+      if (mode !== 4) return 0;
+      const idx = prim["indices"] as number | undefined;
+      if (idx === undefined) {
+        const attributes = prim["attributes"] as Record<string, number> | undefined;
+        const posAcc = attributes?.["POSITION"] === undefined ? undefined : accessors[attributes["POSITION"] as number];
+        return Math.floor((posAcc?.count ?? 0) / 3);
+      }
+      const acc = accessors[idx];
+      return Math.floor((acc?.count ?? 0) / 3);
+    };
+
+    const classify = (meshName: string, matName: string): GlbPrimitivePoints["kind"] => {
+      const hay = `${meshName} ${matName}`.toLowerCase();
+      for (const { fragment, kind } of MARKED_CHILD_FRAGMENTS) {
+        if (hay.includes(fragment)) return kind;
+      }
+      if (/body_mesh|_body(_|$)/u.test(meshName.toLowerCase())) return "body";
+      return "other";
+    };
+
+    const results: GlbPrimitivePoints[] = [];
+    const nodes = gltf.nodes ?? [];
+    const meshes = gltf.meshes ?? [];
+    const visit = (nodeIdx: number, parent: Mat4, depth: number): void => {
+      if (depth > 64) return;
+      const node = nodes[nodeIdx];
+      if (node === undefined) return;
+      const world = mat4Multiply(parent, mat4FromNode(node));
+      const meshIdx = node["mesh"] as number | undefined;
+      if (meshIdx !== undefined && meshes[meshIdx] !== undefined) {
+        const mesh = meshes[meshIdx] as { name?: string; primitives?: Array<Record<string, unknown>> };
+        for (const prim of mesh.primitives ?? []) {
+          const matIdx = prim["material"] as number | undefined;
+          const mat = matIdx === undefined ? undefined : gltf.materials?.[matIdx];
+          const matName = mat?.name ?? "";
+          const meshName = mesh.name ?? (node["name"] as string | undefined) ?? "";
+          const kind = classify(meshName, matName);
+          if (kind === "other") continue;
+          const alpha = mat?.pbrMetallicRoughness?.baseColorFactor?.[3];
+          const points = readPositions(prim).map(([x, y, z]) => applyMat4(world, x, y, z));
+          results.push({ name: meshName || matName, kind, points, faces: faceCount(prim), transparent: alpha === 0 });
+        }
+      }
+      for (const child of (node["children"] as number[] | undefined) ?? []) visit(child, world, depth + 1);
+    };
+    const sceneNodes = gltf.scenes?.[0]?.nodes ?? nodes.map((_, i) => i);
+    for (const root of sceneNodes) visit(root, mat4Identity(), 0);
+    return results;
+  } catch {
+    return undefined;
+  }
+}
+
+const CHILD_COVERAGE_BANDS: ReadonlyArray<{ part: string; fractions: number[]; kinds: Array<"upper" | "lower"> }> = [
+  { part: "chest", fractions: [0.68, 0.72, 0.76], kinds: ["upper"] },
+  { part: "belly", fractions: [0.54, 0.58, 0.62], kinds: ["upper", "lower"] },
+  { part: "hips", fractions: [0.46, 0.5, 0.54], kinds: ["lower"] },
+  { part: "thighs", fractions: [0.26, 0.32, 0.38], kinds: ["lower"] },
+];
+const CHILD_CONTINUITY_FRACTIONS = Array.from({ length: 11 }, (_, i) => 0.36 + 0.04 * i);
+const CHILD_SLICE_HALF = 0.015;
+const CHILD_MIN_SECTORS = 6;
+const CHILD_MIN_SLICE_POINTS = 8;
+
+function upperMedian(sorted: number[]): number {
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
+
+/**
+ * CH2b: plain refusal sentence when this GLB does not prove a dressed
+ * child (marked top + bottoms + shoes covering chest, belly, hips and
+ * thighs at several heights, no uncovered band), else null. Unreadable
+ * GLB bytes also refuse — coverage cannot be proved from numbers.
+ */
+export function childGlbGarmentRefusal(data: Uint8Array): string {
+  const prims = glbPrimitives(data);
+  const refuse = (detail: string): string =>
+    `This child's picture is refused: ${detail}. Nothing was rendered.`;
+  if (prims === undefined) {
+    return refuse("the GLB cannot be read, so its clothes cannot be proved from numbers");
+  }
+  const countable = prims.filter((p) => p.faces > 0 && !p.transparent);
+  const bodyPoints = countable.filter((p) => p.kind === "body").flatMap((p) => p.points);
+  if (bodyPoints.length === 0) {
+    return refuse("no body mesh is in the GLB, so coverage cannot be proved from numbers");
+  }
+  const heights = bodyPoints.map((p) => p[1]);
+  const base = Math.min(...heights);
+  const stature = Math.max(...heights) - base;
+  if (!(stature > 0)) {
+    return refuse("the body mesh has no measurable height");
+  }
+  const byKind = (kind: "upper" | "lower" | "shoe") =>
+    countable.filter((p) => p.kind === kind).flatMap((p) => p.points);
+  const upper = byKind("upper");
+  const lower = byKind("lower");
+  const shoe = byKind("shoe");
+
+  const sliceHalf = CHILD_SLICE_HALF * stature;
+  const sliceBody = (fraction: number) =>
+    bodyPoints.filter((p) => Math.abs(p[1] - (base + fraction * stature)) <= sliceHalf);
+  const torsoSlice = (fraction: number) => {
+    const points = sliceBody(fraction);
+    if (points.length === 0) return [];
+    const xs = points.map((p) => p[0]);
+    const midX = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const widest = Math.max(...xs.map((x) => Math.abs(x - midX)));
+    const torso = points.filter((p) => Math.abs(p[0] - midX) <= 0.6 * widest);
+    return torso.length > 0 ? torso : points;
+  };
+  const medianOf = (values: number[]): number => upperMedian([...values].sort((a, b) => a - b));
+  const torsoCentre = (fraction: number): [number, number] | undefined => {
+    const raw = sliceBody(fraction);
+    const torso = torsoSlice(fraction);
+    if (raw.length === 0 || torso.length === 0) return undefined;
+    const xs = raw.map((p) => p[0]);
+    return [(Math.min(...xs) + Math.max(...xs)) / 2, medianOf(torso.map((p) => p[2]))];
+  };
+  const garmentSlice = (points: Array<[number, number, number]>, fraction: number) =>
+    points.filter((p) => Math.abs(p[1] - (base + fraction * stature)) <= sliceHalf);
+  const sectorsAround = (points: Array<[number, number, number]>, cx: number, cz: number): number => {
+    const seen = new Set<number>();
+    for (const [x, , z] of points) {
+      const angle = Math.atan2(z - cz, x - cx);
+      seen.add(Math.floor(((angle + Math.PI) / (2 * Math.PI)) * 8) % 8);
+    }
+    return seen.size;
+  };
+  const sectorOk = (kinds: Array<"upper" | "lower">, fraction: number): boolean => {
+    const centre = torsoCentre(fraction);
+    if (centre === undefined) return false;
+    const source = kinds.flatMap((k) => (k === "upper" ? upper : lower));
+    if (fraction < 0.44 && kinds.includes("lower")) {
+      const torso = torsoSlice(fraction);
+      for (const side of [0, 1] as const) {
+        const legBody = torso.filter((p) => (p[0] < centre[0]) === (side === 0));
+        const legGarment = garmentSlice(lower, fraction).filter((p) => (p[0] < centre[0]) === (side === 0));
+        if (legBody.length < 4 || legGarment.length < CHILD_MIN_SLICE_POINTS) return false;
+        const lc: [number, number] = [medianOf(legBody.map((p) => p[0])), medianOf(legBody.map((p) => p[2]))];
+        if (sectorsAround(legGarment, lc[0], lc[1]) < CHILD_MIN_SECTORS) return false;
+      }
+      return true;
+    }
+    const points = garmentSlice(source, fraction);
+    return points.length >= CHILD_MIN_SLICE_POINTS && sectorsAround(points, centre[0], centre[1]) >= CHILD_MIN_SECTORS;
+  };
+
+  const missing: string[] = [];
+  if (upper.length === 0) missing.push("a visible top garment marked for children");
+  if (lower.length === 0) missing.push("visible bottoms marked for children");
+  if (shoe.length === 0) missing.push("visible shoes marked for children");
+  for (const band of CHILD_COVERAGE_BANDS) {
+    if (!band.fractions.every((f) => sectorOk(band.kinds, f))) {
+      missing.push(`a garment covering the ${band.part} at several heights`);
+    }
+  }
+  const uncovered = CHILD_CONTINUITY_FRACTIONS.filter((f) => !sectorOk(["upper", "lower"], f));
+  if (uncovered.length > 0) {
+    missing.push(`no uncovered band between the top and the bottoms (uncovered at ${uncovered.map((f) => f.toFixed(2)).join(", ")} of stature)`);
+  }
+  const shoeOk = shoe.length >= 4 && Math.max(...shoe.map((p) => p[1])) <= base + 0.12 * stature;
+  if (shoe.length > 0 && !shoeOk) missing.push("shoes at the feet");
+  if (missing.length > 0) {
+    return refuse(`the GLB does not prove a dressed child (missing: ${missing.join("; ")})`);
+  }
+  return "";
+}
+
 /** A person GLB carries skins; equipment/room GLBs do not. Read from the GLB's own JSON chunk. */
 export function isPersonGlbBytes(data: Uint8Array): boolean {
   try {

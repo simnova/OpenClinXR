@@ -205,9 +205,9 @@ describe("CH1 recipe build and first draft", () => {
     const rows = [...garmentTable().values()];
     expect(rows.length).toBeGreaterThan(0);
     const marked = rows.filter((row) => row.childGarment).map((row) => row.token).sort();
+    // CH2b: punkduck_female_tight_jeans removed by the owner.
     expect(marked).toEqual([
       "elvs_jeans_straight_leg",
-      "punkduck_female_tight_jeans",
       "punkduck_male_classic_jeans",
       "toigo_basic_tucked_t-shirt",
       "toigo_fisherman_sweater",
@@ -215,26 +215,38 @@ describe("CH1 recipe build and first draft", () => {
     ]);
     for (const row of rows.filter((candidate) => candidate.childGarment)) {
       expect(row.childAgeMin, row.token).toBe(6);
-      expect(row.childAgeMax, row.token).toBe(17);
+      expect(row.childAgeMax, row.token).toBe(18);
       expect(row.childVerdict, row.token).toContain("pass");
       expect(row.childVerdict, row.token).toContain("6, 10 and 15");
       expect(row.offerable, row.token).toBe(true);
+      expect(row.childSexes, row.token).toBeDefined();
     }
     // Adult-only rows (pass or fail) carry no child mark.
-    for (const token of ["crudegown", "elvs_crude_t-shirt_male", "mindfront_male_trousers_1", "hospital_gown", "cargo_pants"]) {
+    for (const token of ["crudegown", "elvs_crude_t-shirt_male", "mindfront_male_trousers_1", "hospital_gown", "cargo_pants", "punkduck_female_tight_jeans"]) {
       expect(garmentRowForToken(token)?.childGarment, token).toBe(false);
     }
     expect(garmentRowForToken("hospital_gown")?.childAgeMin).toBeUndefined();
+    // CH2b: the exam-top token maps to the real T-shirt row in the recipe.
+    expect(garmentRowForToken("short_sleeve_exam_tshirt")?.token).toBe("toigo_basic_tucked_t-shirt");
+    expect(garmentChildOfferable("short_sleeve_exam_tshirt", 8, "female")).toBe(true);
   });
 
-  it("CH2 range filter: marked garments cover 6 and 17, not 5; adult-only garments cover no child age", () => {
+  it("CH2 range filter: marked garments cover 6, 17 and 17.5, not 5 or 18; adult-only garments cover no child age", () => {
     expect(garmentChildOfferable("toigo_basic_tucked_t-shirt", 6)).toBe(true);
     expect(garmentChildOfferable("toigo_basic_tucked_t-shirt", 17)).toBe(true);
+    expect(garmentChildOfferable("toigo_basic_tucked_t-shirt", 17.5)).toBe(true);
     expect(garmentChildOfferable("toigo_basic_tucked_t-shirt", 5)).toBe(false);
     expect(garmentChildOfferable("toigo_basic_tucked_t-shirt", 18)).toBe(false);
     expect(garmentChildOfferable("elvs_crude_t-shirt_male", 10)).toBe(false);
     expect(garmentChildOfferable("crudegown", 10)).toBe(false);
     expect(garmentChildOfferable("toigo_mj_cloth_shoes", undefined)).toBe(false);
+    // CH2b sex rule: classic jeans tested on boy bodies (CH2) and girl
+    // bodies (CH2b rebuild), so both sexes are offered them.
+    expect(garmentChildOfferable("punkduck_male_classic_jeans", 10, "male")).toBe(true);
+    expect(garmentChildOfferable("punkduck_male_classic_jeans", 10, "female")).toBe(true);
+    expect(garmentChildOfferable("punkduck_male_classic_jeans", 10)).toBe(true);
+    expect(garmentChildOfferable("elvs_jeans_straight_leg", 10, "female")).toBe(true);
+    expect(garmentChildOfferable("punkduck_female_tight_jeans", 10, "female")).toBe(false);
   });
 
   it("CH2 bundle gate: an actor with an unavailable step (child skin) is never written into a playable bundle", async () => {

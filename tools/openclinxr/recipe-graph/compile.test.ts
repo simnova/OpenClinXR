@@ -959,9 +959,12 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     const adultSkin = adult.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "case_skin")!;
     expect(adultSkin.unavailable).toBeUndefined();
 
-    // Child (age 10): only marked garments whose range covers 10; the gown
-    // and every adult-only pass row are gone. Skin is unavailable in plain
-    // words, the bake is buildable, and refit reads the bake directly.
+    // Child girl (age 10): only marked garments whose range covers 10 and
+    // that were tested on girls; the gown and every adult-only pass row
+    // are gone. CH2b: tight jeans removed from the children's list;
+    // classic jeans tested on the girl bodies in the rebuild, so offered.
+    // Skin is unavailable in plain words, the bake is buildable, and
+    // refit reads the bake directly.
     const child = await compileRecipeGraph(G1_ID, {
       runDir: mkdtempSync(join(tmpdir(), "rg-ch2-child10-")),
       scenario: childScenario(10),
@@ -973,7 +976,19 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     ]);
     expect(childChoices.lower).toEqual([
       "elvs_jeans_straight_leg",
-      "punkduck_female_tight_jeans",
+      "punkduck_male_classic_jeans",
+    ]);
+
+    // Child boy (age 10): the same marked lower choices.
+    const boyScenario = childScenario(10);
+    const boyPhenotype = ((boyScenario["actors"] as Array<Record<string, unknown>>)[0]!["phenotype"]) as Record<string, unknown>;
+    boyPhenotype["gender_presentation"] = "male_child";
+    const boy = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch2b-boy10-")),
+      scenario: boyScenario,
+    });
+    expect(garmentChoices(boy).lower).toEqual([
+      "elvs_jeans_straight_leg",
       "punkduck_male_classic_jeans",
     ]);
     expect(childChoices.shoe).toEqual(["toigo_mj_cloth_shoes"]);
@@ -986,13 +1001,43 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     const refitGlb = childRefit.command[childRefit.command.indexOf("--glb") + 1];
     expect(refitGlb).toContain("mpfb_bake");
 
-    // Age 17 is inside every marked range; age 5 is offered nothing and
-    // its bake node carries the under-6 refusal in plain words.
+    // Age 17 and 17.5 are inside every marked range (17.5 is a child with
+    // clothes); age 5 is offered nothing and its bake node carries the
+    // under-6 refusal in plain words.
     const seventeen = await compileRecipeGraph(G1_ID, {
       runDir: mkdtempSync(join(tmpdir(), "rg-ch2-child17-")),
       scenario: childScenario(17),
     });
     expect(garmentChoices(seventeen).upper).toEqual(childChoices.upper);
+    const seventeenHalf = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch2b-child175-")),
+      scenario: childScenario(17.5),
+    });
+    expect(garmentChoices(seventeenHalf).upper).toEqual(childChoices.upper);
+    expect(garmentChoices(seventeenHalf).lower).toEqual(childChoices.lower);
+    const seventeenHalfBake = seventeenHalf.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+    expect(seventeenHalfBake.unavailable).toBeUndefined();
+
+    // CH2b: a stored hospital-gown pick on a child is refused in compile.
+    const gownChild = childScenario(10);
+    (gownChild["actors"] as Array<Record<string, unknown>>)[0]!["placement"] = { supportSurface: "stretcher" };
+    gownChild["factoryRecipe"] = {
+      version: 1,
+      picks: [{ targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true }],
+    };
+    await expect(
+      compileRecipeGraph(G1_ID, { runDir: mkdtempSync(join(tmpdir(), "rg-ch2b-gownchild-")), scenario: gownChild }),
+    ).rejects.toThrow(/hospital gown is not offered to a child/);
+
+    // CH2b: a NaN age gets no body (plain unavailable bake), never an adult.
+    const nanChild = childScenario(10);
+    (((nanChild["actors"] as Array<Record<string, unknown>>)[0]!["phenotype"]) as Record<string, unknown>)["age"] = Number.NaN;
+    const nanGraph = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch2b-nanchild-")),
+      scenario: nanChild,
+    });
+    const nanBake = nanGraph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+    expect(nanBake.unavailable).toContain("not a usable number");
     const five = await compileRecipeGraph(G1_ID, {
       runDir: mkdtempSync(join(tmpdir(), "rg-ch2-child5-")),
       scenario: childScenario(5),

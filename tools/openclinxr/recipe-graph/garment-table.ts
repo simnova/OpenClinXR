@@ -42,9 +42,12 @@ export type GarmentRow = {
    * row. Adult clothes scaled down are never marked.
    */
   childGarment: boolean;
-  /** CH2: tested child age range for a marked garment (undefined unmarked). */
+  /** CH2: tested child age range for a marked garment (undefined unmarked).
+   * Covered ages are childAgeMin <= age < childAgeMax (17.5 inside, 18 adult). */
   childAgeMin?: number;
   childAgeMax?: number;
+  /** CH2b: sexes the garment was actually tested on (undefined unmarked). */
+  childSexes?: readonly ("female" | "male")[];
   /** CH2: verdict next to the adult row (measured, with the bodies used). */
   childVerdict?: string;
   /** Poses the row was tested in, parsed from the fifth field's
@@ -84,7 +87,12 @@ export function garmentTable(): ReadonlyMap<string, GarmentRow> {
       offerable: status === "pass",
       childGarment: mark !== undefined,
       ...(mark !== undefined
-        ? { childAgeMin: mark.ageMin, childAgeMax: mark.ageMax, childVerdict: mark.verdict }
+        ? {
+            childAgeMin: mark.ageMin,
+            childAgeMax: mark.ageMax,
+            childSexes: mark.testedSexes,
+            childVerdict: mark.verdict,
+          }
         : {}),
       ...(poses !== undefined && poses.length > 0 ? { posesTested: poses } : {}),
     };
@@ -94,9 +102,18 @@ export function garmentTable(): ReadonlyMap<string, GarmentRow> {
   return out;
 }
 
+/**
+ * CH2b: the exam-top case token maps to the real tucked T-shirt file in
+ * the recipe (it is not a garment that passed as its own fit).
+ */
+export const EXAM_TSHIRT_TOKEN = "short_sleeve_exam_tshirt";
+export const EXAM_TSHIRT_FILE = "toigo_basic_tucked_t-shirt.mhclo";
+
 /** Row for a choice token or a resolved .mhclo path, else undefined. */
 export function garmentRowForToken(token: string): GarmentRow | undefined {
   const base = token.split("/").filter((part) => part.length > 0).at(-1) ?? token;
+  const lower = base.toLowerCase().replace(/\.mhclo$/i, "");
+  if (lower === EXAM_TSHIRT_TOKEN) return garmentTable().get(EXAM_TSHIRT_FILE);
   const file = base.toLowerCase().endsWith(".mhclo") ? base.toLowerCase() : `${base.toLowerCase()}.mhclo`;
   return garmentTable().get(file) ?? garmentTable().get(base.toLowerCase());
 }
@@ -107,19 +124,33 @@ export function garmentOfferable(token: string): boolean {
 }
 
 /**
- * CH2 range filter: offerable to a child of `ageYears` exactly when the
- * row passes, is child-marked, and the tested child range covers the age.
- * Adults never consult this (their choices are byte-identical to before).
+ * CH2/CH2b range+sex filter: offerable to a child of `ageYears` exactly
+ * when the row passes, is child-marked, the tested range covers the age
+ * (ageMin <= age < ageMax, so 17.5 is inside), and — for a garment tested
+ * on one sex only — the child's sex is that tested sex (an unstated sex
+ * never satisfies a one-sex mark). Adults never consult this (their
+ * choices are byte-identical to before).
  */
-export function garmentChildOfferable(token: string, ageYears: number | undefined): boolean {
+export function garmentChildOfferable(
+  token: string,
+  ageYears: number | undefined,
+  sex?: "female" | "male",
+): boolean {
   const row = garmentRowForToken(token);
   if (row === undefined || !row.offerable || !row.childGarment) return false;
-  if (ageYears === undefined) return false;
+  if (ageYears === undefined || !Number.isFinite(ageYears)) return false;
+  if (
+    row.childSexes !== undefined &&
+    row.childSexes.length < 2 &&
+    (sex === undefined || !row.childSexes.includes(sex))
+  ) {
+    return false;
+  }
   return (
     row.childAgeMin !== undefined &&
     row.childAgeMax !== undefined &&
     ageYears >= row.childAgeMin &&
-    ageYears <= row.childAgeMax
+    ageYears < row.childAgeMax
   );
 }
 

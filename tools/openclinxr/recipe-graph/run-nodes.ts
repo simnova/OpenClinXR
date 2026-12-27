@@ -530,24 +530,55 @@ export class RunManager {
     try {
       await mkdir(join(record.runDir, "runs", record.runId), { recursive: true });
       await this.persist(record);
+      const stopped = new Map<string, { stepId: string; title: string }>();
       for (const [index, nr] of record.nodes.entries()) {
         if (index > 0 && recompile !== undefined) graph = await recompile();
         const node = graph.nodes.find((n) => n.nodeId === nr.nodeId);
         if (node === undefined) {
           throw new Error(`node "${nr.nodeId}" vanished from graph`);
         }
-        // CH2: an unavailable step (child skin, under-6 body) is skipped
-        // with its plain reason, never spawned; steps downstream of it
-        // stop for the same reason instead of failing on a missing input.
-        const upstreamUnavailable = graph.edges
+        // CH2/CH2b: an unavailable step (child skin, under-6 body) is
+        // skipped with its plain reason, never spawned; everything
+        // downstream of it stops at ANY depth for the same reason
+        // (transitive through this run's skipped set), except the body
+        // and clothes steps, which do not need the skin step and keep
+        // building when the unavailable ancestor is the skin.
+        const upstream = graph.edges
           .filter((edge) => edge.to === node.nodeId)
           .map((edge) => graph.nodes.find((n) => n.nodeId === edge.from))
-          .find((parent) => parent?.unavailable !== undefined);
-        if (node.unavailable !== undefined || upstreamUnavailable !== undefined) {
+          .filter((parent): parent is RecipeNode => parent !== undefined);
+        const stoppedOriginOf = (parent: RecipeNode): { stepId: string; title: string } | undefined => {
+          if (parent.unavailable !== undefined) return { stepId: parent.stepId, title: parent.title };
+          return stopped.get(parent.nodeId);
+        };
+        const BODY_AND_CLOTHES_STEPS = new Set(["anny_guide", "mpfb_bake", "garment_refit"]);
+        const stoppingParent = upstream
+          .map((parent) => ({ parent, origin: stoppedOriginOf(parent) }))
+          .find(({ origin }) => origin !== undefined);
+        const exemptBodyOrClothes =
+          BODY_AND_CLOTHES_STEPS.has(node.stepId) && stoppingParent?.origin?.stepId === "case_skin";
+        // CH2b: a child gown step in a stored graph refuses at run too
+        // (compile refuses it; this guards a graph built before that rule).
+        const childSkinGap = graph.nodes.some(
+          (candidate) =>
+            candidate.actorId !== undefined &&
+            candidate.actorId === node.actorId &&
+            candidate.stepId === "case_skin" &&
+            candidate.unavailable?.includes("not available yet for this child") === true,
+        );
+        const childGownRefused = node.stepId === "gown_fit" && childSkinGap;
+        if (node.unavailable !== undefined || childGownRefused === true || (stoppingParent !== undefined && !exemptBodyOrClothes)) {
+          const origin = childGownRefused
+            ? { stepId: node.stepId, title: node.title }
+            : node.unavailable !== undefined
+              ? { stepId: node.stepId, title: node.title }
+              : (stoppingParent?.origin as { stepId: string; title: string });
+          stopped.set(node.nodeId, origin);
           nr.status = "skipped";
-          nr.error =
-            node.unavailable ??
-            `Stopped: ${upstreamUnavailable?.title ?? "An earlier step"} is not available for this actor.`;
+          nr.error = childGownRefused
+            ? "Refused: the hospital gown is not offered to a child. Choose a marked child top and bottoms instead."
+            : node.unavailable ??
+              `Stopped: ${origin.title} is not available for this actor.`;
           nr.endedAt = new Date().toISOString();
           const skippedLog = runLogPath(record.runDir, record.runId, nr.nodeId);
           await mkdir(dirname(skippedLog), { recursive: true });

@@ -12,6 +12,7 @@
 // list (the recipe garment table reads it) and the age reader.
 export {
   actorAgeYears,
+  caseAgeClassification,
   CHILD_GARMENT_MARKS,
   CHILD_SENSITIVE_EXAM_MESSAGE,
   childGarmentMarkForToken,

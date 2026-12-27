@@ -1,57 +1,62 @@
-"""CH2 absolute rule: no undressed or partly dressed child is ever rendered.
+"""CH2/CH2b absolute rule: no undressed or partly dressed child is rendered.
 
-`assert_child_clothed_for_render` is the ONE function every child render of
-the CH2 card goes through. It refuses (raises `ChildRenderRefused`, writing
-nothing) unless the scene holds VISIBLE garments covering chest, belly, hips
-and thighs: a top (upper garment), bottoms (lower garment) and shoes must
-all be present and visible, and a dress/gown never counts on its own (a gown
-is worn only over a top and shorts/bottoms). Hidden objects never count.
+`assert_child_clothed_for_render` is the ONE function every child render
+goes through (the CH2b proof renders call `assert_blender_scene_clothed`
+in Blender before any render; the recipe stills route applies the same
+rule server-side in stills.ts). It refuses (raises `ChildRenderRefused`,
+writing nothing) unless the scene holds garments covering chest, belly,
+hips and thighs — judged from garment FACES around the body at several
+heights, never from one plane through a bounding box:
+
+- accepted garments are ONLY the child-marked ones (CHILD_GARMENT_MARKS in
+  shared-schemas; the fragments below are pinned to that list by
+  child_render_guard_test.py, so a polo, tube top, wool/cargo trousers or
+  bootcut jeans can never satisfy this guard);
+- a garment that is fully transparent (alpha 0) or has no faces never
+  counts;
+- chest needs the top's faces around the body at several heights, hips
+  and thighs need the bottoms', belly needs top-or-waistband, and a
+  continuity sweep between thighs and chest refuses any uncovered band
+  between the top's hem and the waistband;
+- a dress/gown never substitutes for a top and bottoms.
 
 The guard is bpy-free at import: callers pass plain object records
-({"name", "hidden", "bbox_min", "bbox_max"} in world coordinates, height
-axis 2 in Blender's z-up frame). `assert_blender_scene_clothed` builds those
-records from the live Blender scene for the proof render script.
-
-Coverage bands are stature fractions of the body's own measured height
-(chest 0.72, belly 0.58, hips 0.50, thigh 0.32) — guard bands for deciding
-whether a garment mesh spans the region, not clinical measurements. The
-body is judged from numbers only; this module never renders anything.
+({"name", "hidden", "bbox_min", "bbox_max", "vertices", "face_count",
+"alpha"} — vertices in world coordinates, height axis 2 in Blender's
+z-up frame). `assert_blender_scene_clothed` builds those records from
+the live Blender scene. The body is judged from numbers only; this
+module never renders anything.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, field
 
 
 class ChildRenderRefused(RuntimeError):
     """The scene does not prove a dressed child; no render may proceed."""
 
 
-# Library mesh-name fragments (GARMENTS_BY_FILE in the MPFB materializer).
-# Classification is by the garment's own library name, never by guessing.
-UPPER_FRAGMENTS = (
-    "toigo_t_shirt",
-    "crude_t_shirt",
-    "fisherman_sweater",
-    "scrub_shirt",
-    "male_polo_shirt",
-    "tube_top",
-)
-LOWER_FRAGMENTS = (
-    "straight_leg_jeans",
-    "classic_jeans",
-    "tight_jeans",
-    "bootcut_jeans",
-    "cargo_pants",
-    "wool_pants",
-    "male_trouser",
-    "scrub_pants",
-    "shorts",
-)
-SHOE_FRAGMENTS = (
-    "cloth_shoes",
-    "footwear",
-    "flats",
-)
+# CH2b: accepted mesh-name fragments, DERIVED from the child-marked list
+# (CHILD_GARMENT_MARKS tokens -> the mesh names those files produce):
+#   toigo_basic_tucked_t-shirt  -> toigo_t_shirt          (upper)
+#   toigo_fisherman_sweater     -> fisherman_sweater      (upper)
+#   elvs_jeans_straight_leg     -> straight_leg_jeans     (lower)
+#   punkduck_male_classic_jeans -> classic_jeans          (lower)
+#   toigo_mj_cloth_shoes        -> cloth_shoes            (shoe)
+# child_render_guard_test.py pins this table to CHILD_GARMENT_MARKS so the
+# two can never disagree. (Sex testing of the classic jeans lives in the
+# marks/R4/compile offering; this render guard proves coverage.)
+MARKED_GARMENT_FRAGMENTS = {
+    "toigo_t_shirt": "upper",
+    "fisherman_sweater": "upper",
+    "straight_leg_jeans": "lower",
+    "classic_jeans": "lower",
+    "cloth_shoes": "shoe",
+}
+UPPER_FRAGMENTS = tuple(f for f, kind in MARKED_GARMENT_FRAGMENTS.items() if kind == "upper")
+LOWER_FRAGMENTS = tuple(f for f, kind in MARKED_GARMENT_FRAGMENTS.items() if kind == "lower")
+SHOE_FRAGMENTS = tuple(f for f, kind in MARKED_GARMENT_FRAGMENTS.items() if kind == "shoe")
 DRESS_FRAGMENTS = (
     "hospital_gown",
     "library_gown",
@@ -65,31 +70,52 @@ class SceneObjectRecord:
     hidden: bool
     bbox_min: tuple
     bbox_max: tuple
+    vertices: tuple = field(default_factory=tuple)
+    face_count: int | None = None
+    alpha: float = 1.0
 
 
 def _record(obj):
     if isinstance(obj, SceneObjectRecord):
         return obj
+    vertices = tuple(tuple(float(v) for v in point) for point in obj.get("vertices", ()))
+    face_count = obj.get("face_count")
+    if face_count is None and "faces" in obj:
+        faces = obj["faces"]
+        face_count = len(faces) if faces is not None else 0
     return SceneObjectRecord(
         name=str(obj["name"]),
         hidden=bool(obj.get("hidden", False)),
-        bbox_min=tuple(float(v) for v in obj["bbox_min"]),
-        bbox_max=tuple(float(v) for v in obj["bbox_max"]),
+        bbox_min=tuple(float(v) for v in obj["bbox_min"]) if "bbox_min" in obj else _bbox(vertices),
+        bbox_max=tuple(float(v) for v in obj["bbox_max"]) if "bbox_max" in obj else _bbox(vertices, upper=True),
+        vertices=vertices,
+        face_count=None if face_count is None else int(face_count),
+        alpha=float(obj.get("alpha", 1.0)),
     )
 
 
+def _bbox(vertices, upper=False):
+    if not vertices:
+        return (0.0, 0.0, 0.0)
+    pick = max if upper else min
+    return tuple(pick(point[i] for point in vertices) for i in range(3))
+
+
 def classify_garment(name: str) -> str | None:
-    """'upper' | 'lower' | 'shoe' | 'dress' | None from a mesh/object name."""
+    """'upper' | 'lower' | 'shoe' | 'dress' | None from a mesh/object name.
+
+    Only child-marked fragments classify as upper/lower/shoe (CH2b);
+    dresses are named for reporting but never count toward coverage.
+    """
     lower = name.lower()
     if any(fragment in lower for fragment in DRESS_FRAGMENTS):
         return "dress"
-    if any(fragment in lower for fragment in SHOE_FRAGMENTS):
-        return "shoe"
-    if any(fragment in lower for fragment in UPPER_FRAGMENTS):
-        return "upper"
-    if any(fragment in lower for fragment in LOWER_FRAGMENTS):
-        return "lower"
-    return None
+    kind = None
+    for fragment, fragment_kind in MARKED_GARMENT_FRAGMENTS.items():
+        if fragment in lower:
+            kind = fragment_kind
+            break
+    return kind
 
 
 def is_body_name(name: str) -> bool:
@@ -100,22 +126,38 @@ def is_body_name(name: str) -> bool:
 
 
 COVERAGE_BANDS = (
-    ("chest", 0.72),
-    ("belly", 0.58),
-    ("hips", 0.50),
-    ("thighs", 0.32),
+    ("chest", (0.68, 0.72, 0.76), ("upper",)),
+    ("belly", (0.54, 0.58, 0.62), ("upper", "lower")),
+    ("hips", (0.46, 0.50, 0.54), ("lower",)),
+    ("thighs", (0.26, 0.32, 0.38), ("lower",)),
 )
+# Continuity sweep (fractions of stature): no uncovered band anywhere
+# between the thigh band and the chest band — the hem-to-waistband gap.
+CONTINUITY_FRACTIONS = tuple(0.36 + 0.04 * i for i in range(11))  # 0.36..0.76
 SHOE_MAX_FRACTION = 0.12
+SLICE_HALF_WIDTH_FRACTION = 0.015
+MIN_SECTORS = 6  # of 8 horizontal sectors around the body axis
+MIN_SLICE_POINTS = 8
 
 
 def assert_child_clothed_for_render(objects, height_axis: int = 2) -> dict:
-    """Refuse unless visible top + bottoms + shoes cover the four bands.
+    """Refuse unless marked garments' faces cover the four bands at
+    several heights with no uncovered band between them.
 
     Returns a summary dict naming the garments relied on. Raises
     ChildRenderRefused with a plain sentence listing what is missing.
     """
     records = [_record(obj) for obj in objects]
-    visible = [rec for rec in records if not rec.hidden]
+
+    def axis_low(rec):
+        if rec.vertices:
+            return min(point[height_axis] for point in rec.vertices)
+        return rec.bbox_min[height_axis]
+
+    def axis_high(rec):
+        if rec.vertices:
+            return max(point[height_axis] for point in rec.vertices)
+        return rec.bbox_max[height_axis]
 
     bodies = [rec for rec in records if is_body_name(rec.name)]
     if not bodies:
@@ -123,66 +165,145 @@ def assert_child_clothed_for_render(objects, height_axis: int = 2) -> dict:
             "child render refused: no body mesh in the scene, so coverage "
             "cannot be proved from numbers; nothing was rendered"
         )
-
-    def lo(rec):
-        return rec.bbox_min[height_axis]
-
-    def hi(rec):
-        return rec.bbox_max[height_axis]
-
-    body = max(bodies, key=lambda rec: hi(rec) - lo(rec))
-    base = lo(body)
-    stature = hi(body) - base
+    body = max(bodies, key=lambda rec: axis_high(rec) - axis_low(rec))
+    base = axis_low(body)
+    stature = axis_high(body) - base
     if stature <= 0:
         raise ChildRenderRefused(
             "child render refused: the body mesh has no measurable height; "
             "nothing was rendered"
         )
 
+    def countable(rec) -> bool:
+        # Visible, has faces, and not fully transparent (CH2b).
+        return not rec.hidden and rec.face_count not in (None, 0) and rec.alpha > 0
+
     garments = {kind: [] for kind in ("upper", "lower", "shoe", "dress")}
-    for rec in visible:
+    for rec in records:
         kind = classify_garment(rec.name)
-        if kind is not None:
+        if kind is not None and countable(rec):
             garments[kind].append(rec)
 
-    def band_height(fraction):
-        return base + fraction * stature
+    horizontal = [axis for axis in range(3) if axis != height_axis]
+    body_points = list(body.vertices)
 
-    def covers(kind_records, fraction):
-        height = band_height(fraction)
-        return any(lo(rec) <= height <= hi(rec) for rec in kind_records)
+    def _median(values):
+        ordered = sorted(values)
+        return ordered[len(ordered) // 2]
+
+    def slice_points(fraction):
+        centre_h = base + fraction * stature
+        half = SLICE_HALF_WIDTH_FRACTION * stature
+        return [p for p in body_points if abs(p[height_axis] - centre_h) <= half]
+
+    def _slice_midpoint_x(points):
+        # Midpoint of the slice extremes: symmetric (hands/elbows both
+        # sides in bind pose), unlike any median, which lands inside one
+        # leg cluster where the slice is bimodal.
+        xs = [p[horizontal[0]] for p in points]
+        return (min(xs) + max(xs)) / 2.0
+
+    def torso_slice_points(fraction):
+        # The central band of the slice: hands hang outside it and are
+        # vertex-dense, so a mean/median over every body vertex in the
+        # slice would be dragged toward the hands.
+        points = slice_points(fraction)
+        if not points:
+            return []
+        centre_x = _slice_midpoint_x(points)
+        widest = max(abs(p[horizontal[0]] - centre_x) for p in points)
+        return [p for p in points if abs(p[horizontal[0]] - centre_x) <= 0.6 * widest] or points
+
+    def torso_centre(fraction):
+        raw = slice_points(fraction)
+        torso = torso_slice_points(fraction)
+        if not raw or not torso:
+            return None
+        return (
+            _slice_midpoint_x(raw),
+            _median([p[horizontal[1]] for p in torso]),
+        )
+
+    def garment_slice_points(kinds, fraction):
+        centre_h = base + fraction * stature
+        half = SLICE_HALF_WIDTH_FRACTION * stature
+        points = []
+        for kind in kinds:
+            for rec in garments[kind]:
+                points.extend(p for p in rec.vertices if abs(p[height_axis] - centre_h) <= half)
+        return points
+
+    def sectors_around(points, centre) -> int:
+        seen = set()
+        for point in points:
+            angle = math.atan2(point[horizontal[1]] - centre[1], point[horizontal[0]] - centre[0])
+            seen.add(int(((angle + math.pi) / (2 * math.pi)) * 8) % 8)
+        return len(seen)
+
+    def sector_ok(kinds, fraction) -> bool:
+        centre = torso_centre(fraction)
+        if centre is None:
+            return False
+        if fraction < 0.44 and "lower" in kinds:
+            # Thighs are two leg tubes, not one ring around the torso axis:
+            # each side's garment must wrap its own leg.
+            body_slice = torso_slice_points(fraction)
+            for side in (0, 1):
+                leg_body = [
+                    p for p in body_slice
+                    if (p[horizontal[0]] < centre[0]) == (side == 0)
+                ]
+                leg_garment = [
+                    p for p in garment_slice_points(("lower",), fraction)
+                    if (p[horizontal[0]] < centre[0]) == (side == 0)
+                ]
+                if len(leg_body) < 4 or len(leg_garment) < MIN_SLICE_POINTS:
+                    return False
+                leg_centre = (
+                    _median([p[horizontal[0]] for p in leg_body]),
+                    _median([p[horizontal[1]] for p in leg_body]),
+                )
+                if sectors_around(leg_garment, leg_centre) < MIN_SECTORS:
+                    return False
+            return True
+        points = garment_slice_points(kinds, fraction)
+        return len(points) >= MIN_SLICE_POINTS and sectors_around(points, centre) >= MIN_SECTORS
 
     missing = []
-    # A dress/gown counts toward coverage bands but NEVER substitutes for a
-    # top and bottoms: every child render has top, bottoms and shoes on.
     if not garments["upper"]:
-        missing.append("a visible top garment")
+        missing.append("a visible top garment marked for children")
     if not garments["lower"]:
-        missing.append("visible bottoms")
+        missing.append("visible bottoms marked for children")
     if not garments["shoe"]:
-        missing.append("visible shoes")
-    # Chest is covered by a top (or dress) only. The belly band may be
-    # covered by the top tucked in OR by the bottoms' waistband over it
-    # (measured CH2: the tucked tee's hem sits inside the jeans waistband,
-    # whose top edge crosses the belly band on the girl bodies).
-    band_records = {
-        "chest": garments["upper"] + garments["dress"],
-        "belly": garments["upper"] + garments["lower"] + garments["dress"],
-        "hips": garments["lower"] + garments["dress"],
-        "thighs": garments["lower"] + garments["dress"],
-    }
-    for part, fraction in COVERAGE_BANDS:
-        if not covers(band_records[part], fraction):
-            missing.append(f"a garment covering the {part}")
-    shoe_ok = any(hi(rec) <= base + SHOE_MAX_FRACTION * stature for rec in garments["shoe"])
+        missing.append("visible shoes marked for children")
+
+    covered_bands = []
+    for part, fractions, kinds in COVERAGE_BANDS:
+        if all(sector_ok(kinds, fraction) for fraction in fractions):
+            covered_bands.append(part)
+        else:
+            missing.append(f"a garment covering the {part} at several heights")
+
+    uncovered = [f for f in CONTINUITY_FRACTIONS if not sector_ok(("upper", "lower"), f)]
+    if uncovered:
+        missing.append(
+            "no uncovered band between the top and the bottoms (uncovered at "
+            + ", ".join(f"{f:.2f}" for f in uncovered)
+            + " of stature)"
+        )
+
+    shoe_ok = False
+    for rec in garments["shoe"]:
+        heights = [p[height_axis] for p in rec.vertices] or [axis_low(rec), axis_high(rec)]
+        if heights and max(heights) <= base + SHOE_MAX_FRACTION * stature and len(heights) >= 4:
+            shoe_ok = True
     if garments["shoe"] and not shoe_ok:
         missing.append("shoes at the feet")
 
     if missing:
         raise ChildRenderRefused(
-            "child render refused: the scene does not hold visible garments "
-            f"covering chest, belly, hips and thighs (missing: {'; '.join(missing)}); "
-            "nothing was rendered"
+            "child render refused: the scene does not prove a dressed child "
+            f"(missing: {'; '.join(missing)}); nothing was rendered"
         )
     return {
         "body": body.name,
@@ -191,32 +312,62 @@ def assert_child_clothed_for_render(objects, height_axis: int = 2) -> dict:
         "lower": [rec.name for rec in garments["lower"]],
         "shoe": [rec.name for rec in garments["shoe"]],
         "dress": [rec.name for rec in garments["dress"]],
-        "coveredBands": [part for part, _ in COVERAGE_BANDS],
+        "coveredBands": covered_bands,
+        "continuityChecked": [round(f, 2) for f in CONTINUITY_FRACTIONS],
     }
 
 
-def blender_scene_records():
-    """World-bbox records from the live Blender scene (imported lazily)."""
-    import bpy
+def _material_alpha(material) -> float:
+    color = getattr(material, "diffuse_color", None)
+    if color is not None and len(color) >= 4:
+        return float(color[3])
+    node_tree = getattr(material, "node_tree", None)
+    if node_tree is not None:
+        for node in getattr(node_tree, "nodes", ()):
+            inputs = getattr(node, "inputs", None)
+            if inputs is None:
+                continue
+            try:
+                alpha_input = inputs["Alpha"]
+            except Exception:
+                continue
+            return float(alpha_input.default_value)
+    return 1.0
+
+
+def blender_scene_records(bpy_module=None, vector_cls=None):
+    """World records from the live Blender scene (bpy imported lazily;
+    tests inject a fake bpy + Vector through the same seams)."""
+    if bpy_module is None:
+        import bpy as bpy_module  # noqa: PLC0415
+    if vector_cls is None:
+        from mathutils import Vector as vector_cls  # noqa: PLC0415
 
     records = []
-    for obj in bpy.context.scene.objects:
+    for obj in bpy_module.context.scene.objects:
         if obj.type != "MESH":
             continue
-        corners = [obj.matrix_world @ __import__("mathutils").Vector(corner) for corner in obj.bound_box]
-        mins = tuple(min(corner[i] for corner in corners) for i in range(3))
-        maxs = tuple(max(corner[i] for corner in corners) for i in range(3))
+        world = obj.matrix_world
+        vertices = tuple(
+            tuple(float(v) for v in (world @ vector_cls(vertex.co)))
+            for vertex in getattr(obj.data, "vertices", ())
+        )
+        materials = getattr(obj.data, "materials", ()) or ()
+        alpha = min((_material_alpha(m) for m in materials), default=1.0)
         records.append(
             SceneObjectRecord(
                 name=obj.name,
-                hidden=bool(obj.hide_render or obj.hide_viewport),
-                bbox_min=mins,
-                bbox_max=maxs,
+                hidden=bool(getattr(obj, "hide_render", False) or getattr(obj, "hide_viewport", False)),
+                bbox_min=_bbox(vertices),
+                bbox_max=_bbox(vertices, upper=True),
+                vertices=vertices,
+                face_count=len(getattr(obj.data, "polygons", ())),
+                alpha=alpha,
             )
         )
     return records
 
 
-def assert_blender_scene_clothed() -> dict:
-    """The one call every CH2 child Blender render makes before rendering."""
-    return assert_child_clothed_for_render(blender_scene_records())
+def assert_blender_scene_clothed(bpy_module=None, vector_cls=None) -> dict:
+    """The one call every child Blender render makes before rendering."""
+    return assert_child_clothed_for_render(blender_scene_records(bpy_module, vector_cls))

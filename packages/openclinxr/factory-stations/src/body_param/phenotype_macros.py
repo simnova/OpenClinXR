@@ -46,27 +46,184 @@ CHILD_BODY_MIN_AGE = 6.0
 CHILD_BODY_MAX_AGE = 17.999
 
 
-def child_body_age_refusal(age: object) -> str | None:
-    """Plain refusal sentence when a case age is a child under 6, else None.
+def authored_age_classification(age: object) -> str:
+    """CH2b: THE one age decision every builder shares (generate_mesh.py,
+    the MPFB materializer; compile.ts mirrors it in shared-schemas).
 
-    Non-numeric or missing ages return None here: the caller's own
-    required-field refusal already names those. NaN refuses (it is not a
-    usable age and must never read as an adult).
+    Returns "missing" (None/absent), "invalid" (text, bool, NaN, infinity —
+    an unnamed age is never read as an adult), "under_6" (a real number
+    below 6, so 5.99 refuses), "child" (6 up to but not including 18, so
+    17.5 is a child) or "adult" (18 and over).
     """
+    if age is None:
+        return "missing"
     if isinstance(age, bool) or not isinstance(age, (int, float)):
-        return None
+        return "invalid"
     years = float(age)
-    if years != years:  # NaN
-        return (
-            "refusing: child body age is not a number; children under 6 are "
-            "not built and an unnamed age is never read as an adult (CH2)"
-        )
+    if years != years or years in (float("inf"), float("-inf")):
+        return "invalid"
     if years < CHILD_BODY_MIN_AGE:
+        return "under_6"
+    if years < 18.0:
+        return "child"
+    return "adult"
+
+
+def child_body_age_refusal(age: object) -> str | None:
+    """Plain refusal sentence for an age that may not build a child body.
+
+    Fires for "under_6" and "invalid"/"missing" classifications (CH2b: NaN,
+    null and text ages refuse instead of silently reading as adults);
+    returns None for "child" and "adult". Callers whose age is genuinely
+    optional (generate_mesh's absent-age adult default) classify the raw
+    authored value themselves and only call this on a present age.
+    """
+    classification = authored_age_classification(age)
+    if classification == "under_6":
         return (
-            f"refusing: child body age {years:g} is below 6; children under 6 "
+            f"refusing: child body age {float(age):g} is below 6; children under 6 "
             "are not built (CH2)"
         )
+    if classification == "invalid":
+        return (
+            f"refusing: child body age {age!r} is not a usable number of years; "
+            "children under 6 are not built and an unnamed age is never read "
+            "as an adult (CH2)"
+        )
+    if classification == "missing":
+        return (
+            "refusing: no child body age is stated; children under 6 are not "
+            "built and an unnamed age is never read as an adult (CH2)"
+        )
     return None
+
+
+# CH2b: a supplied child's case weight reaches the body by VOLUME, not by
+# the adult BMI anchor in _bmi_to_weight_macro below (BMI 25 ≈ average is
+# an adult anchor; it left the heavy 10-year-old Leo 30% light). The solve
+# probes the model's own closed, helper-free body mesh volume at the case
+# height and bisects the weight macro (bounded [0, 1], a fixed small
+# number of probes) so volume × BODY_DENSITY_KG_PER_LITRE matches the case
+# weight. Within 5% is the target; a nearest endpoint within 15% builds
+# with a plain warning naming both numbers; beyond 15% the build refuses.
+BODY_DENSITY_KG_PER_LITRE = 1.0
+WEIGHT_SOLVE_TARGET_TOLERANCE = 0.05
+WEIGHT_SOLVE_REFUSE_TOLERANCE = 0.15
+WEIGHT_SOLVE_BISECT_STEPS = 8
+
+
+class WeightSolveRefused(RuntimeError):
+    """The nearest reachable body is beyond the 15% refusal tolerance."""
+
+    def __init__(self, info: dict):
+        self.info = info
+        super().__init__(
+            "refusing: case weight "
+            f"{info['targetKg']:g} kg cannot be reached by the weight macro "
+            f"range (0..1); the nearest body measures {info['achievedKg']:.1f} kg "
+            f"({info['errorPercent']:.1f}% away, beyond 15%); no body is built"
+        )
+
+
+def target_weight_kg(authored: dict) -> float | None:
+    """The case weight in kg: authored weight_kg, else bmi × height²."""
+    weight = authored.get("weight_kg")
+    if isinstance(weight, (int, float)) and not isinstance(weight, bool):
+        kg = float(weight)
+        if kg == kg and kg > 0:
+            return kg
+    bmi = authored.get("bmi")
+    height_cm = authored.get("height_cm")
+    if (
+        isinstance(bmi, (int, float)) and not isinstance(bmi, bool)
+        and isinstance(height_cm, (int, float)) and not isinstance(height_cm, bool)
+    ):
+        bmi_f, height_f = float(bmi), float(height_cm)
+        if bmi_f == bmi_f and height_f == height_f and bmi_f > 0 and height_f > 0:
+            return bmi_f * (height_f / 100.0) ** 2
+    return None
+
+
+def solve_weight_macro_for_volume(probe_litres, target_kg: float, *, density: float = BODY_DENSITY_KG_PER_LITRE) -> tuple[float, dict]:
+    """Bisect the weight macro in [0, 1] so probe volume × density hits target_kg.
+
+    `probe_litres(weight_macro)` returns the closed helper-free body volume
+    in litres at the case height. Fixed probing: the two endpoints, then
+    WEIGHT_SOLVE_BISECT_STEPS bisection probes, then one final probe at the
+    rounded macro actually returned — deterministic for a given model.
+    Returns (macro, info); raises WeightSolveRefused (carrying the same
+    info) when even the nearest endpoint is beyond 15% of the target.
+    """
+    target = float(target_kg)
+    if target != target or target <= 0:
+        raise ValueError(f"refusing: case weight {target_kg!r} kg is not a usable positive number")
+    probes = 0
+
+    def probe(macro_value: float) -> float:
+        nonlocal probes
+        probes += 1
+        return float(probe_litres(macro_value)) * density
+
+    lo, hi = 0.0, 1.0
+    kg_lo = probe(lo)
+    kg_hi = probe(hi)
+    info: dict = {
+        "targetKg": target,
+        "densityKgPerLitre": density,
+        "probes": probes,
+        "method": (
+            "bisection on the weight macro (bounded 0..1, "
+            f"{WEIGHT_SOLVE_BISECT_STEPS} fixed steps after the endpoints) so the "
+            "closed helper-free body mesh volume at the case height times the "
+            "stated density matches the case weight"
+        ),
+    }
+
+    def finish(macro_value: float, achieved_kg: float) -> tuple[float, dict]:
+        error = abs(achieved_kg - target) / target
+        rounded = round(float(macro_value), 4)
+        if rounded != float(macro_value):
+            achieved_kg = probe(rounded)
+            error = abs(achieved_kg - target) / target
+            macro_value = rounded
+        info.update({
+            "weightMacro": float(macro_value),
+            "achievedKg": achieved_kg,
+            "errorFraction": error,
+            "errorPercent": error * 100.0,
+            "probes": probes,
+        })
+        if error > WEIGHT_SOLVE_REFUSE_TOLERANCE:
+            info["outcome"] = "refused_beyond_15pct"
+            raise WeightSolveRefused(info)
+        if error <= WEIGHT_SOLVE_TARGET_TOLERANCE:
+            info["outcome"] = "within_5pct"
+            info["warning"] = None
+        else:
+            info["outcome"] = "nearest_warning"
+            info["warning"] = (
+                f"WARNING: case weight {target:g} kg cannot be reached by the weight "
+                f"macro range (0..1); the nearest body measures {achieved_kg:.1f} kg "
+                f"({error * 100.0:.1f}% away) and is built as the nearest"
+            )
+        return float(macro_value), info
+
+    f_lo = kg_lo - target
+    f_hi = kg_hi - target
+    if f_lo >= 0 and f_hi >= 0:
+        return finish(lo, kg_lo)
+    if f_lo <= 0 and f_hi <= 0:
+        return finish(hi, kg_hi)
+    # Target bracketed between the endpoints: bisect on the sign change.
+    for _ in range(WEIGHT_SOLVE_BISECT_STEPS):
+        mid = (lo + hi) / 2.0
+        kg_mid = probe(mid)
+        if (kg_mid - target) * f_lo <= 0:
+            hi, f_hi = mid, kg_mid - target
+        else:
+            lo, f_lo = mid, kg_mid - target
+    solved = (lo + hi) / 2.0
+    return finish(solved, probe(solved))
 
 
 def assert_child_body_age(age: object) -> None:

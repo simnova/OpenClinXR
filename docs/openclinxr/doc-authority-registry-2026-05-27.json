@@ -5533,13 +5533,6 @@
       "rationale": "Unclassified Markdown; review before using as instruction."
     },
     {
-      "path": "results/CH2.md",
-      "authority": "evidence",
-      "agentInstructionWeight": "low",
-      "action": "treat-as-evidence",
-      "rationale": "CH2 card result: child bodies/clothes measurements, bind verdicts, failures and not-tested list for the cleanup-2026-12-19 lane."
-    },
-    {
       "path": "templates/decision-record.md",
       "authority": "current-reference",
       "agentInstructionWeight": "medium",

@@ -6,7 +6,7 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
-import { caseNeedsNewDraftVersion, childSafetyProblems, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
+import { caseNeedsNewDraftVersion, childSafetyProblems, forkScenarioAsNextDraft, isChildActor, validateScenario } from "@openclinxr/shared-schemas";
 
 import {
   buildOpenItems,
@@ -29,7 +29,7 @@ import {
 } from "./factory-recipe.js";
 import { RunManager, type RunRecord, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, runStatePath } from "./run-nodes.js";
 import type { RenderStillFn } from "./stills.js";
-import { isStillView, StillStore } from "./stills.js";
+import { childGlbGarmentRefusal, isStillView, StillStore } from "./stills.js";
 import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
 import {
   planCaseParam,
@@ -130,6 +130,15 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
   const repoRoot = deps.repoRoot ?? process.cwd();
   const runs = new RunManager({ repoRoot });
   const knownRunDirs = new Set<string>();
+  // CH2b: every compiled graph is remembered by its runDir so the still
+  // route can decide — from the run/graph, never from the request —
+  // whether a GLB belongs to a child step.
+  const knownGraphs = new Map<string, RecipeGraph>();
+  const registerGraph = (graph: RecipeGraph): void => {
+    const dir = normalize(graph.runDir);
+    knownRunDirs.add(dir);
+    knownGraphs.set(dir, graph);
+  };
   const stills = new StillStore({ storeDir: deps.stillsDir, renderStill: deps.renderStill });
 
   const isUnknownScenario = (err: unknown): boolean =>
@@ -236,13 +245,109 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       }
       if (saved !== undefined) {
         const graph = await deps.compile(scenarioId, saved);
-        knownRunDirs.add(normalize(graph.runDir));
+        registerGraph(graph);
         return buildOpenItems(saved, graph);
       }
     }
     const graph = await deps.compile(scenarioId);
-    knownRunDirs.add(normalize(graph.runDir));
+    registerGraph(graph);
     return buildOpenItems(scenarioLikeFromGraph(graph), graph);
+  };
+
+  /**
+   * CH2b: is this graph actor a child, decided from the graph itself
+   * (anny-guide phenotype params, the supplied phenotype file, or the
+   * child-skin unavailable marker compile stamps). Undefined when the
+   * graph cannot tell — the still route refuses in that case rather
+   * than guessing from the request.
+   */
+  const graphActorIsChild = async (graph: RecipeGraph, actorId: string): Promise<boolean | undefined> => {
+    if (
+      graph.nodes.some(
+        (n) =>
+          n.actorId === actorId &&
+          n.stepId === "case_skin" &&
+          n.unavailable?.includes("not available yet for this child") === true,
+      )
+    ) {
+      return true;
+    }
+    const anny = graph.nodes.find((n) => n.actorId === actorId && n.stepId === "anny_guide");
+    const raw = anny?.params.find((p) => p.dest === "params")?.value;
+    let parsed: Record<string, unknown> | undefined;
+    try {
+      parsed =
+        typeof raw === "string"
+          ? (JSON.parse(raw) as Record<string, unknown>)
+          : (raw as Record<string, unknown> | undefined);
+    } catch {
+      parsed = undefined;
+    }
+    if (parsed !== undefined && parsed !== null && typeof parsed === "object") {
+      const phenotype =
+        parsed["phenotype"] !== null && typeof parsed["phenotype"] === "object"
+          ? (parsed["phenotype"] as Record<string, unknown>)
+          : parsed;
+      const role = typeof parsed["actor_role"] === "string" ? parsed["actor_role"] : undefined;
+      return isChildActor({ actorId, ...(role !== undefined ? { role } : {}), phenotype });
+    }
+    const stem = graph.nodes.find((n) => n.actorId === actorId && n.stem !== undefined)?.stem;
+    if (stem !== undefined) {
+      try {
+        const doc = JSON.parse(await readFile(join(graph.runDir, stem, "phenotype.json"), "utf8")) as Record<string, unknown>;
+        const phenotype = (doc["phenotype"] as Record<string, unknown> | undefined) ?? doc;
+        return isChildActor({ actorId, phenotype });
+      } catch {
+        return undefined;
+      }
+    }
+    return undefined;
+  };
+
+  /**
+   * CH2b child still guard (server-side, before any rendering): when the
+   * GLB belongs to a child step — decided from the registered run/graph,
+   * never from the request — refuse with a plain sentence unless marked
+   * top, bottoms and shoes cover the child in the GLB itself. A file
+   * inside a run folder whose owner cannot be told is refused too. Files
+   * outside run folders (shipped public assets) are not gated here.
+   */
+  const childStillRefusal = async (p: string): Promise<string | null> => {
+    const runsRoot = join(STORE_DIR, "recipe-runs");
+    const inKnownRun = [...knownGraphs.keys()].some((d) => insideDir(p, d));
+    if (!inKnownRun && !insideDir(p, runsRoot)) return null;
+    const graph =
+      [...knownGraphs.entries()]
+        .filter(([dir]) => insideDir(p, dir))
+        .sort((a, b) => b[0].length - a[0].length)[0]?.[1];
+    if (graph === undefined) {
+      return "This picture is refused: the file is inside a recipe run folder, and the server cannot tell whose it is, so it cannot prove the person in it is dressed. Nothing was rendered.";
+    }
+    const target = normalize(p);
+    const node = graph.nodes.find((candidate) =>
+      candidate.outputs.some((o) => {
+        const resolved = o.resolvedPath ?? o.path.split("{runDir}").join(graph.runDir);
+        return normalize(resolved) === target;
+      }),
+    );
+    if (node === undefined) {
+      return "This picture is refused: the file is inside a recipe run folder, and the server cannot tell which step made it, so it cannot prove the person in it is dressed. Nothing was rendered.";
+    }
+    if (node.actorId === undefined) return null;
+    const child = await graphActorIsChild(graph, node.actorId);
+    if (child === undefined) {
+      return "This picture is refused: the server cannot tell from the recipe graph whether this person is a child, so it cannot prove they are dressed. Nothing was rendered.";
+    }
+    if (!child) return null;
+    if (node.stepId === "anny_guide" || node.stepId === "uncast") {
+      return "This picture is refused: a guide or body-only output of a child is never drawn. Nothing was rendered.";
+    }
+    const bytes = await readFile(p).catch(() => undefined);
+    if (bytes === undefined) {
+      return "This picture is refused: the GLB cannot be read, so its clothes cannot be proved from numbers. Nothing was rendered.";
+    }
+    const refusal = childGlbGarmentRefusal(new Uint8Array(bytes));
+    return refusal.length > 0 ? refusal : null;
   };
 
   /**
@@ -276,7 +381,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       );
     }
     const graph = await deps.compile(scenarioId, saved);
-    knownRunDirs.add(normalize(graph.runDir));
+    registerGraph(graph);
     const node = graph.nodes.find((n) => n.nodeId === nodeId);
     if (node === undefined) return json({ error: `unknown node "${nodeId}"` }, 404);
     const param = node.params.find((p) => p.dest === dest);
@@ -392,7 +497,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
     const savedResult = await deps.savedCase?.save(toSave);
     const freshSaved = await deps.savedCase?.load(scenarioId);
     const fresh = await deps.compile(scenarioId, freshSaved ?? toSave);
-    knownRunDirs.add(normalize(fresh.runDir));
+    registerGraph(fresh);
     return json({ wrote: { file: `saved case ${scenarioId} v${savedResult?.version ?? String(toSave["version"])}`, kind, pointer }, graph: fresh });
   };
 
@@ -419,7 +524,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       return json({ error: "AI drafting is not set up. You can fill in the list yourself." }, 503);
     }
     const graph = await deps.compile(scenarioId, saved);
-    knownRunDirs.add(normalize(graph.runDir));
+    registerGraph(graph);
     let result;
     try {
       result = await performRecipeDraft({
@@ -454,7 +559,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
     await deps.savedCase?.save(toSave);
     const freshSaved = await deps.savedCase?.load(scenarioId);
     const fresh = await deps.compile(scenarioId, freshSaved ?? toSave);
-    knownRunDirs.add(normalize(fresh.runDir));
+    registerGraph(fresh);
     return json({ applied: result.applied, draft: result.record, graph: fresh });
   };
 
@@ -509,6 +614,10 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         }
         const st = await stat(p).catch(() => undefined);
         if (st === undefined || !st.isFile()) return json({ error: "not found" }, 404);
+        // CH2b: the child still guard runs BEFORE any rendering (and
+        // before any cached picture can be served).
+        const childRefusal = await childStillRefusal(p);
+        if (childRefusal !== null) return json({ error: childRefusal }, 403);
         try {
           const still = await stills.getStill(p, viewRaw);
           return new Response(new Uint8Array(still.bytes), {
@@ -534,7 +643,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       if (rest.length === 2 && rest[1] === "graph" && req.method === "GET") {
         const scenarioId = decodeURIComponent(rest[0] as string);
         const graph = await compileFor(scenarioId);
-        knownRunDirs.add(normalize(graph.runDir));
+        registerGraph(graph);
         return json(graph);
       }
 
@@ -636,7 +745,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         const value = rec["value"];
         const dryRun = rec["dryRun"] === true;
         const graph = await deps.compile(scenarioId);
-        knownRunDirs.add(normalize(graph.runDir));
+        registerGraph(graph);
         const node = graph.nodes.find((n) => n.nodeId === nodeId);
         if (node === undefined) return json({ error: `unknown node "${nodeId}"` }, 404);
         const param = node.params.find((p) => p.dest === dest);
@@ -663,7 +772,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
           }
           writeCaseParam({ sourceFile: file, actorId: node.actorId, pointer: param.source.pointer, value, param });
           const fresh = await deps.compile(scenarioId);
-          knownRunDirs.add(normalize(fresh.runDir));
+          registerGraph(fresh);
           return json({ wrote: { file, kind: "case", pointer: param.source.pointer }, graph: fresh });
         }
         if (param.source.from === "param") {
@@ -701,7 +810,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
             param,
           });
           const fresh = await deps.compile(scenarioId);
-          knownRunDirs.add(normalize(fresh.runDir));
+          registerGraph(fresh);
           return json({ wrote: { file, kind: "override", pointer: wrote.pointer }, graph: fresh });
         }
         return json({ error: `param "${dest}" is not editable (source ${param.source.from})` }, 400);
@@ -729,7 +838,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
           return json({ error: "body needs {nodeId: string} or {nodeIds: string[]}" }, 400);
         }
         const graph = await compileFor(scenarioId);
-        knownRunDirs.add(normalize(graph.runDir));
+        registerGraph(graph);
         // CH1: recipe build blocks before any heavy step while a child
         // rule is broken. A saved case is checked whole; a built-in is
         // checked from its graph view, so only the actor-derived rules
@@ -762,7 +871,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         if (record === undefined) {
           const graph = await compileFor(scenarioId).catch(() => undefined);
           if (graph !== undefined) {
-            knownRunDirs.add(normalize(graph.runDir));
+            registerGraph(graph);
             record =
               runId === "latest"
                 ? await readLatestPersistedRun(graph.runDir)

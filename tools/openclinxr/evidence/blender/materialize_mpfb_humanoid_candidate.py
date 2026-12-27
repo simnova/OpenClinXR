@@ -1084,7 +1084,7 @@ def phenotype_numeric_block(manifest_id):
     if _SUPPLIED_PHENOTYPE is not None:
         return {
             k: _SUPPLIED_PHENOTYPE[k]
-            for k in ("height_cm", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
+            for k in ("height_cm", "weight_kg", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
             if k in _SUPPLIED_PHENOTYPE
         }
     if not manifest_id:
@@ -1098,7 +1098,7 @@ def phenotype_numeric_block(manifest_id):
         block = input_params.get("phenotype", {})
         numeric = {
             k: block[k]
-            for k in ("height_cm", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
+            for k in ("height_cm", "weight_kg", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
             if k in block
         }
         # The manifest authors age at input_params.age (top level), OUTSIDE the
@@ -6194,6 +6194,7 @@ def derive_macro_dict(reference, reference_id=None):
 _LAST_RACE_SOURCE = "default"
 _LAST_AGE_SOURCE = "default"
 _HEIGHT_SOLVE_RECORD: dict = {}
+_WEIGHT_SOLVE_RECORD: dict = {}  # CH2b: supplied-child volume weight solve (empty = not run)
 
 
 def _reference_age_years(reference_id):
@@ -6266,6 +6267,63 @@ def measure_glb_body(path):
         "chestSpanMeters": span(0.68, 0.76),
         "waistSpanMeters": span(0.55, 0.62),
     }
+
+
+def measure_glb_body_volume(path):
+    """CH2b: closed, helper-free body volume in litres from a probe GLB.
+
+    Signed tetrahedra sum over the body primitive(s) — every non-garment,
+    non-hidden primitive's faces (the probe export is helper-stripped, so
+    this is the whole closed body). Returns |volume| in litres (m³ × 1000).
+    Pure-python like measure_glb_body; node transforms are identity on the
+    probe export (the same assumption measure_glb_body already makes).
+    """
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != b"glTF":
+        raise RuntimeError(f"#328: not a GLB: {path}")
+    json_len = struct.unpack("<I", data[12:16])[0]
+    gltf = json.loads(data[20 : 20 + json_len])
+    bin_start = 20 + json_len + 8
+    bviews = gltf["bufferViews"]
+    accessors = gltf["accessors"]
+    exclude = re.compile(r"hidden|makeclothes|garment|toigo|boot|shoe|scalp|hair", re.I)
+    fmt_by_type = {5121: "B", 5123: "H", 5125: "I"}
+
+    def values(acc_idx):
+        acc = accessors[acc_idx]
+        bv = bviews[acc["bufferView"]]
+        off = bin_start + bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        if acc["componentType"] == 5126:
+            count = acc["count"]
+            stride = bv.get("byteStride", 12)
+            return count, [struct.unpack_from("<fff", data, off + i * stride) for i in range(count)]
+        fmt = fmt_by_type[acc["componentType"]]
+        size = struct.calcsize("<" + fmt)
+        stride = bv.get("byteStride", size)
+        return acc["count"], [struct.unpack_from("<" + fmt, data, off + i * stride)[0] for i in range(acc["count"])]
+
+    total = 0.0
+    found = False
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            mat_idx = prim.get("material")
+            mat_name = gltf.get("materials", [])[mat_idx].get("name", "") if mat_idx is not None else ""
+            if exclude.search(mat_name) or exclude.search(mesh.get("name", "")):
+                continue
+            if "indices" not in prim:
+                continue
+            _, pos = values(prim["attributes"]["POSITION"])
+            _, idx = values(prim["indices"])
+            for i in range(0, len(idx) - 2, 3):
+                ax, ay, az = pos[idx[i]]
+                bx, by, bz = pos[idx[i + 1]]
+                cx, cy, cz = pos[idx[i + 2]]
+                total += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6.0
+            found = True
+    if not found:
+        raise RuntimeError(f"CH2b: no body primitive found in probe GLB {path}")
+    return abs(total) * 1000.0
 
 
 def _bake_and_export_probe(macro, out_path):
@@ -7725,19 +7783,21 @@ def main():
     if not args.reference:
         _numeric = phenotype_numeric_block(args.eye_colour_reference)
         if _numeric:
-            from phenotype_macros import derive_macro_dict_from_authored_phenotype  # noqa: E402
+            from phenotype_macros import (  # noqa: E402
+                WeightSolveRefused,
+                authored_age_classification,
+                derive_macro_dict_from_authored_phenotype,
+                solve_weight_macro_for_volume,
+                target_weight_kg,
+            )
 
             macro, _macro_derivation = derive_macro_dict_from_authored_phenotype(_numeric)
             # CH2: a child body (authored age under 18) never carries the
             # adult female default bust (cupsize/firmness 0.5). An authored
             # float in the phenotype still wins through the derivation above;
             # only the unauthored default is zeroed, and adults are untouched.
-            _authored_age = _numeric.get("age")
-            if (
-                isinstance(_authored_age, (int, float))
-                and not isinstance(_authored_age, bool)
-                and _authored_age < 18
-            ):
+            _age_classification = authored_age_classification(_numeric.get("age"))
+            if _age_classification == "child":
                 if "cupsize" not in _numeric:
                     macro["cupsize"] = 0.0
                 if "firmness" not in _numeric:
@@ -7758,6 +7818,89 @@ def main():
                 f"MACRO_SOLVED height={macro['height']} "
                 f"target_stature={float(_numeric['height_cm']) / 100.0:.4f}"
             )
+            # CH2b: a supplied child's case weight reaches the MPFB body by
+            # VOLUME at the case height (the adult BMI anchor left Leo 30%
+            # light). Bounded bisection over the probe GLBs; an explicitly
+            # authored weight macro wins (derivation above); adults and the
+            # reference route never enter, so their macros are unchanged.
+            _weight_target_kg = target_weight_kg(_numeric)
+            _authored_weight_macro = _numeric.get("weight")
+            if (
+                _age_classification == "child"
+                and _weight_target_kg is not None
+                and not (
+                    isinstance(_authored_weight_macro, (int, float))
+                    and not isinstance(_authored_weight_macro, bool)
+                )
+            ):
+                _wt_dir = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.weight-solve"
+                _wt_dir.mkdir(parents=True, exist_ok=True)
+
+                def _volume_probe(w):
+                    _m = dict(macro)
+                    _m["weight"] = round(float(w), 4)
+                    _out = _wt_dir / f"probe_w{_m['weight']:.4f}.glb"
+                    try:
+                        _bake_and_export_probe(_m, _out)
+                        return measure_glb_body_volume(str(_out))
+                    finally:
+                        _out.unlink(missing_ok=True)
+
+                try:
+                    _w_solved, _w_info = solve_weight_macro_for_volume(_volume_probe, _weight_target_kg)
+                except WeightSolveRefused as _refused:
+                    raise RuntimeError(str(_refused)) from None
+                finally:
+                    import shutil
+
+                    shutil.rmtree(_wt_dir, ignore_errors=True)
+                macro["weight"] = round(float(_w_solved), 4)
+                # Re-solve height at the solved weight (stature depends on
+                # the other macros), then measure the final body once.
+                _tmp2 = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.height-resolve"
+                _tmp2.mkdir(parents=True, exist_ok=True)
+                try:
+                    h_solved = solve_height_macro(macro, float(_numeric["height_cm"]) / 100.0, _tmp2)
+                finally:
+                    import shutil
+
+                    shutil.rmtree(_tmp2, ignore_errors=True)
+                macro["height"] = round(h_solved, 4)
+                _final_dir = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.weight-final"
+                _final_dir.mkdir(parents=True, exist_ok=True)
+                try:
+                    _final_out = _final_dir / "final.glb"
+                    _final_meas = _bake_and_export_probe(macro, _final_out)
+                    _final_litres = measure_glb_body_volume(str(_final_out))
+                finally:
+                    import shutil
+
+                    shutil.rmtree(_final_dir, ignore_errors=True)
+                _final_kg = _final_litres * _w_info["densityKgPerLitre"]
+                _final_error = abs(_final_kg - _weight_target_kg) / _weight_target_kg
+                if _final_error > 0.15:
+                    raise RuntimeError(
+                        f"refusing: case weight {_weight_target_kg:g} kg cannot be reached; "
+                        f"the solved body measures {_final_kg:.1f} kg "
+                        f"({_final_error * 100.0:.1f}% away, beyond 15%); no body is built"
+                    )
+                _w_info = {
+                    **_w_info,
+                    "heightMacro": macro["height"],
+                    "finalVolumeLitres": _final_litres,
+                    "finalKg": _final_kg,
+                    "finalErrorPercent": _final_error * 100.0,
+                    "finalStatureMeters": round(float(_final_meas["statureMeters"]), 4),
+                }
+                _WEIGHT_SOLVE_RECORD.update(_w_info)
+                print(f"WEIGHT_SOLVE {json.dumps(_w_info)}")
+                if _w_info.get("warning"):
+                    print(_w_info["warning"])
+                elif _final_error > 0.05:
+                    print(
+                        f"WARNING: case weight {_weight_target_kg:g} kg; the solved body "
+                        f"measures {_final_kg:.1f} kg ({_final_error * 100.0:.1f}% away)"
+                    )
 
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
@@ -11782,6 +11925,8 @@ def main():
             )
         ),
         "heightSolve": _hs,
+        # CH2b: present only when the supplied-child volume weight solve ran.
+        **({"weightSolveMpfb": dict(_WEIGHT_SOLVE_RECORD)} if _WEIGHT_SOLVE_RECORD else {}),
         "statureMeters": round(final_measure["statureMeters"], 4),
         "chestSpanMeters": round(final_measure["chestSpanMeters"], 4),
         "waistSpanMeters": round(final_measure["waistSpanMeters"], 4),

@@ -28,6 +28,7 @@ import hashlib
 import json
 import math
 import os
+import sys
 import contextlib
 import io
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -1523,18 +1524,68 @@ def _assemble_breast_solve(
     }
 
 
+def _phenotype_macros_module():
+    """CH2b: the one age/weight decision home (body_param/phenotype_macros.py),
+    loaded by path the same way the MPFB materializer loads it — no second copy."""
+    body_param = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..",
+        "packages", "openclinxr", "factory-stations", "src", "body_param",
+    )
+    body_param = os.path.normpath(body_param)
+    if body_param not in sys.path:
+        sys.path.insert(0, body_param)
+    import phenotype_macros
+
+    return phenotype_macros
+
+
+def _weight_volume_probe(values: Dict[str, float], weight_macro: float, height_cm_or_none: Optional[float]) -> float:
+    """Closed helper-free body volume in litres for `values` at `weight_macro`.
+
+    Height is re-solved inside the probe when the case authors a stature
+    (same discipline as _weight_probe); volume is anny.Anthropometry.volume
+    of the triangulated solve-state body, in m³ × 1000."""
+    model, anthropometry = _height_solve_state()
+    kw = {label: float(values[label]) for label in model.phenotype_labels if label in values}
+    kw["weight"] = weight_macro
+    if height_cm_or_none is not None:
+        kw["height"] = _solve_height_macro(kw, height_cm_or_none)
+    import torch
+    with torch.no_grad():
+        out = model.forward(
+            phenotype_kwargs={label: torch.tensor([value], dtype=model.dtype, device=model.device) for label, value in kw.items()}
+        )
+    return float(anthropometry.volume(out["rest_vertices"])) * 1000.0
+
+
 def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dtype: Any, device: Any) -> Dict[str, Any]:
     phenotype = params.get("phenotype", {})
     role = str(params.get("actor_role") or params.get("actorRole") or "").lower()
-    age_years = float(params.get("age", phenotype.get("age", 30)))
-    # CH2: children under 6 are not built on any route (ages 6-17 build;
-    # 18+ is the adult path). The age default above is 30, so only an
-    # authored under-6 age can fire this.
-    if age_years < 6:
+    # CH2b: the one age decision (phenotype_macros.authored_age_classification).
+    # An ABSENT age keeps the legacy adult default 30 (byte-identical adult
+    # path); a PRESENT age that is text/null/NaN refuses plainly instead of
+    # raising TypeError or silently reading as an adult, and under-6 refuses.
+    _macros = _phenotype_macros_module()
+    _age_present = "age" in params or (isinstance(phenotype, dict) and "age" in phenotype)
+    if "age" in params:
+        _raw_age = params.get("age")
+    elif isinstance(phenotype, dict) and "age" in phenotype:
+        _raw_age = phenotype.get("age")
+    else:
+        _raw_age = 30
+    _age_classification = _macros.authored_age_classification(_raw_age)
+    if _age_classification in ("invalid", "missing") and _age_present:
         raise SystemExit(
-            f"REFUSE (CH2): child body age {age_years:g} is below 6; "
+            f"REFUSE (CH2b): child body age {_raw_age!r} is not a usable number "
+            "of years; an unnamed age is never read as an adult and children "
+            "under 6 are not built."
+        )
+    if _age_classification == "under_6":
+        raise SystemExit(
+            f"REFUSE (CH2): child body age {float(_raw_age):g} is below 6; "
             "children under 6 are not built."
         )
+    age_years = float(_raw_age)
     height_cm = float(phenotype.get("height_cm", 170))
     height_cm_authored = "height_cm" in phenotype
     bmi = float(phenotype.get("bmi", 23.0))
@@ -1583,6 +1634,42 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
             )
             values["weight"] = solved_weight
             _LAST_WEIGHT_SOLVE_INFO = weight_info
+        elif _age_classification == "child" and isinstance(phenotype, dict):
+            # CH2b: a supplied child person's case weight reaches the Anny
+            # guide by VOLUME (closed helper-free mesh × stated density at
+            # the case height), not the adult BMI anchor below. An explicitly
+            # authored weight macro still wins; adults never enter this
+            # branch, so their macros stay byte-identical.
+            _authored_weight = phenotype.get("weight")
+            if (
+                isinstance(_authored_weight, (int, float))
+                and not isinstance(_authored_weight, bool)
+                and math.isfinite(float(_authored_weight))
+            ):
+                values["weight"] = max(0.0, min(1.0, float(_authored_weight)))
+            else:
+                _target_kg = _macros.target_weight_kg(phenotype) if height_cm_authored else None
+                if _target_kg is not None:
+                    _probe_height = height_cm if height_cm_authored else None
+                    try:
+                        _solved_weight, _weight_info = _macros.solve_weight_macro_for_volume(
+                            lambda w: _weight_volume_probe(values, w, _probe_height), _target_kg
+                        )
+                    except _macros.WeightSolveRefused as _refused:
+                        raise SystemExit(f"REFUSE (CH2b): {_refused}")
+                    values["weight"] = _solved_weight
+                    _achieved_bmi, _waist_cm = _weight_probe(values, _solved_weight, _probe_height)
+                    _weight_info = {
+                        **_weight_info,
+                        "achievedBMI": _achieved_bmi,
+                        "waistCircumferenceCm": _waist_cm,
+                        "caseHeightCm": height_cm,
+                    }
+                    _LAST_WEIGHT_SOLVE_INFO = _weight_info
+                    if _weight_info.get("warning"):
+                        print(_weight_info["warning"], file=sys.stderr)
+                else:
+                    values["weight"] = max(0.08, min(0.95, (bmi - 13.5) / 23.0))
         else:
             values["weight"] = max(0.08, min(0.95, (bmi - 13.5) / 23.0))
     # aisha-anny T1: the cupsize solve runs in the same gestation gate, AFTER
