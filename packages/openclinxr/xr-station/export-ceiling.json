@@ -1,0 +1,4 @@
+{
+  "ceiling": 50,
+  "notes": "47 -> 50 on 2026-12-26: ActorMovementSummary, createDirectActorUtteranceSubmit and directUtteranceCast, consumed by apps/ui-xr/src/main.ts (typed questions)."
+}

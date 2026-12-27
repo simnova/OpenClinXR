@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { checkerExportSets, REPO_ROOT } from "./entrypoint-imports-resolve.js";
 
 /**
@@ -11,7 +11,8 @@ import { checkerExportSets, REPO_ROOT } from "./entrypoint-imports-resolve.js";
  * importer outside their own package. Nothing refused growth, so S2 alone added 122
  * promoted names in one lane and every later lane could add more the same way. A public
  * name is a contract: it must be carried by a consumer outside the package, or by a
- * deliberate ceiling change in the test that reads this count.
+ * deliberate ceiling change in that package's own `export-ceiling.json` (feature-owned:
+ * parallel lanes touching different packages no longer collide in one centralized map).
  *
  * WHAT IS COUNTED, PRECISELY. For every workspace package (a `package.json` under `apps/`,
  * `apps/arena/`, `packages/cellix/`, `packages/openclinxr/`, `packages/openclinxr/stations/`,
@@ -139,9 +140,82 @@ export function packageExportSurface(repoRoot: string = REPO_ROOT): Map<string, 
   return surface;
 }
 
+export type ExportCeilingParseResult = {
+  ceiling?: number;
+  errors: string[];
+};
+
 /**
- * Violations of a per-package ceiling map: a count above its ceiling, or a package absent
- * from the map (a new package must be given a deliberate ceiling before it may publish).
+ * Parse one package-owned `export-ceiling.json` (`{ "ceiling": <number>, "notes": "<rationale>" }`).
+ * Pure, so malformed/negative fixtures are testable without touching the workspace. Every
+ * problem is reported with the package name; a valid file yields exactly one ceiling.
+ */
+export function parseExportCeiling(raw: string, packageName: string): ExportCeilingParseResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {
+      errors: [
+        `${packageName}: export-ceiling.json is malformed JSON — fix it to { "ceiling": <non-negative integer>, "notes": "<rationale>" }`,
+      ],
+    };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {
+      errors: [
+        `${packageName}: export-ceiling.json must be an object { "ceiling": <non-negative integer>, "notes": "<rationale>" }`,
+      ],
+    };
+  }
+  const record = parsed as Record<string, unknown>;
+  const errors: string[] = [];
+  const ceiling = record["ceiling"];
+  if (typeof ceiling !== "number" || !Number.isInteger(ceiling) || ceiling < 0) {
+    errors.push(
+      `${packageName}: export-ceiling.json "ceiling" must be a non-negative integer — got ${JSON.stringify(ceiling)}`,
+    );
+  }
+  if (typeof record["notes"] !== "string") {
+    errors.push(
+      `${packageName}: export-ceiling.json "notes" must be a string rationale — got ${JSON.stringify(record["notes"])}`,
+    );
+  }
+  return errors.length === 0 ? { ceiling: ceiling as number, errors } : { errors };
+}
+
+/**
+ * Every workspace package's ceiling, loaded from the `export-ceiling.json` beside its
+ * `package.json`. A missing or invalid file is an error (never silently uncapped or
+ * assumed zero), so a new package must be given a deliberate ceiling before it may publish.
+ */
+export function loadExportCeilings(repoRoot: string = REPO_ROOT): {
+  ceilings: Record<string, number>;
+  errors: string[];
+} {
+  const ceilings: Record<string, number> = {};
+  const errors: string[] = [];
+  for (const pkg of workspacePackages(repoRoot)) {
+    const file = join(pkg.dir, "export-ceiling.json");
+    if (!existsSync(file)) {
+      errors.push(
+        `${pkg.name}: missing export-ceiling.json (${relative(repoRoot, file)}) — add one deliberately with a non-negative integer ceiling`,
+      );
+      continue;
+    }
+    const parsed = parseExportCeiling(readFileSync(file, "utf8"), pkg.name);
+    if (parsed.errors.length > 0) {
+      errors.push(...parsed.errors.map((e) => e.replace(pkg.name, `${pkg.name} (${relative(repoRoot, file)})`)));
+    } else if (parsed.ceiling !== undefined) {
+      ceilings[pkg.name] = parsed.ceiling;
+    }
+  }
+  return { ceilings, errors };
+}
+
+/**
+ * Violations of a per-package ceiling map: a count above its ceiling, or a package with
+ * no ceiling loaded from its `export-ceiling.json` (see `loadExportCeilings`).
  */
 export function exportSurfaceViolations(
   surface: ReadonlyMap<string, number>,
@@ -151,7 +225,9 @@ export function exportSurfaceViolations(
   for (const [name, count] of [...surface.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const ceiling = ceilings[name];
     if (ceiling === undefined) {
-      violations.push(`${name}: ${count} exported name(s) but no ceiling in the map — add one deliberately`);
+      violations.push(
+        `${name}: ${count} exported name(s) but no ceiling in export-ceiling.json — add one deliberately`,
+      );
     } else if (count > ceiling) {
       violations.push(`${name}: ${count} exported name(s) exceeds its ceiling of ${ceiling}`);
     }

@@ -1,0 +1,4 @@
+{
+  "ceiling": 21,
+  "notes": "19 -> 20 on 2026-12-26: mountDirectLearnerUtteranceBox, consumed by apps/ui-xr/src/main.ts (typed questions without the sync room). 20 -> 21 on 2026-12-27 (PHY11): gazeViewOf, consumed by apps/ui-xr/src/main.ts (who the learner looks at, for the typed box and the sync room alike)."
+}

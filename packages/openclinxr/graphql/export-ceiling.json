@@ -1,0 +1,4 @@
+{
+  "ceiling": 41,
+  "notes": "38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables published from ./client, consumed outside the package by @openclinxr/ui-route-shared's admin client (getFacultyScenarioCase)."
+}
