@@ -240,8 +240,11 @@ describe("PHY11 actor movement in the real loop", () => {
     built.scene.updateMatrixWorld(true);
     control.scene.updateMatrixWorld(true);
 
-    drive(built, 3, 0);
+    // PHY11b: the loop reconciles against each ctx's live cast, so drive
+    // the control ctx first; the built ctx (the production-shaped one,
+    // both actors in one cast) registers patient-1 last before enqueue.
     drive(control, 3, 0);
+    drive(built, 3, 0);
     const result = enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
     expect(result).toEqual({ playback: "playing" });
 
@@ -315,6 +318,100 @@ describe("PHY11 actor movement in the real loop", () => {
     expect(events).toContainEqual(expect.objectContaining({ playback: "replaced", movementId: "raise-right-arm" }));
     expect(events).toContainEqual(expect.objectContaining({ playback: "playing", movementId: "wave" }));
     expect(events.map((e) => e.playback)).toContain("finished");
+  });
+
+  it("PHY11b frame rates: 30, 72 and 90 fps give the same pose at the same time within 1 deg, and the end is always reached", () => {
+    // Peak angular speed ~270 deg/s: above the old 5 deg/frame cap at
+    // 30 fps (150 deg/s) but below the per-second cap (300 deg/s), so the
+    // old per-frame limiter lagged at 30 fps while 72/90 fps did not.
+    const clip = armClip(1.6);
+    const poseAt = new Map<number, Map<number, THREE.Quaternion>>();
+    const finishedAt = new Map<number, boolean>();
+    for (const fps of [30, 72, 90]) {
+      clearActorMovementPlayer();
+      const events: ActorMovementPlaybackEvent[] = [];
+      setActorMovementEvidenceListener((event) => events.push(event));
+      const built = buildSlot("supine");
+      built.scene.updateMatrixWorld(true);
+      drive(built, 3, 0);
+      expect(enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip }).playback).toBe("playing");
+      const dt = 1 / fps;
+      const snapshots = new Map<number, THREE.Quaternion>();
+      const totalFrames = Math.round(6 * fps);
+      for (let i = 1; i <= totalFrames; i += 1) {
+        updateGeneratedHumanoidAnimations(built.ctx, dt, i * (1000 / fps), camera, null);
+        const elapsed = i * dt;
+        for (const t of [0.5, 1.0]) {
+          if (Math.abs(elapsed - t) < dt / 2) {
+            snapshots.set(t, (built.bones["upperarm01.R"] as THREE.Bone).quaternion.clone());
+          }
+        }
+      }
+      poseAt.set(fps, snapshots);
+      finishedAt.set(fps, events.map((e) => e.playback).includes("finished"));
+      const restingUpper = quatOf(built.resting?.["upperarm01.R"] as [number, number, number, number]);
+      const end = (built.bones["upperarm01.R"] as THREE.Bone).quaternion;
+      expect(sameQuatWithin(end, restingUpper, 1e-6), `end pose at ${fps} fps`).toBe(true);
+      expect(built.root.userData["openClinXrOwnedBoneChains"], `claims at ${fps} fps`).toBeUndefined();
+    }
+    for (const t of [0.5, 1.0]) {
+      const at30 = poseAt.get(30)?.get(t) as THREE.Quaternion;
+      const at72 = poseAt.get(72)?.get(t) as THREE.Quaternion;
+      const at90 = poseAt.get(90)?.get(t) as THREE.Quaternion;
+      expect(angleDeg(at30, at90), `30 vs 90 fps at ${t}s`).toBeLessThanOrEqual(1);
+      expect(angleDeg(at72, at90), `72 vs 90 fps at ${t}s`).toBeLessThanOrEqual(1);
+    }
+    expect([...finishedAt.values()]).toEqual([true, true, true]);
+  });
+
+  it("PHY11b station close / case change: a playing movement stops cleanly, claims released, no player state left", () => {
+    clearActorMovementPlayer();
+    const events: ActorMovementPlaybackEvent[] = [];
+    setActorMovementEvidenceListener((event) => events.push(event));
+    const built = buildSlot("supine");
+    built.scene.updateMatrixWorld(true);
+    drive(built, 3, 0);
+    enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
+    drive(built, 30, 3);
+    expect(built.root.userData["openClinXrOwnedBoneChains"], "claims while playing").toBeDefined();
+
+    // Station closes: no live slots any more.
+    (built.ctx as unknown as { slots: unknown[] }).slots = [];
+    drive(built, 2, 33);
+    expect(built.root.userData["openClinXrOwnedBoneChains"], "claims after close").toBeUndefined();
+    expect(events).toContainEqual(expect.objectContaining({ playback: "refused", reason: "case_changed" }));
+    // The module-level scene registry forgot the actor too.
+    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "wave", clip: armClip(0.9) })).toEqual({
+      playback: "refused",
+      reason: "wrong_actor",
+    });
+
+    // A new case: same actor id, new root. The old movement must not apply.
+    const rebuilt = buildSlot("supine", "patient-1");
+    rebuilt.scene.updateMatrixWorld(true);
+    drive(rebuilt, 10, 0);
+    const restingUpper = quatOf(rebuilt.resting?.["upperarm01.R"] as [number, number, number, number]);
+    const shown = (rebuilt.bones["upperarm01.R"] as THREE.Bone).quaternion;
+    expect(sameQuatWithin(shown, restingUpper, 1e-6), "new case root shows only its resting pose").toBe(true);
+  });
+
+  it("walking mid-play: the movement fades out, finishes, and releases its claims", () => {
+    clearActorMovementPlayer();
+    const events: ActorMovementPlaybackEvent[] = [];
+    setActorMovementEvidenceListener((event) => events.push(event));
+    const built = buildSlot("standing");
+    built.scene.updateMatrixWorld(true);
+    drive(built, 3, 0);
+    enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
+    drive(built, 20, 3);
+    const walkingDrive: HumanoidRuntimeDrive = { actorId: "patient-1", locomotion: 1 };
+    drive(built, 300, 23, walkingDrive);
+    expect(events.map((e) => e.playback)).toContain("finished");
+    expect(events.filter((e) => e.playback === "refused")).toEqual([]);
+    expect(built.root.userData["openClinXrOwnedBoneChains"]).toBeUndefined();
+    const base = built.idleBase["upperarm01.R"] as THREE.Quaternion;
+    const end = (built.bones["upperarm01.R"] as THREE.Bone).quaternion;
+    expect(sameQuatWithin(end, base, 1e-6)).toBe(true);
   });
 
   it("a clip whose delta returns to rest early still finishes (out-snapshot equals base)", () => {

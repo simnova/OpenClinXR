@@ -19,8 +19,15 @@
  *   last rendered pose). Bones the old clip drove but the new one does not
  *   fade back to the frame base and are then left to the other writers.
  * - Start and end crossfades are quaternion slerps with an adaptive duration:
- *   `T = maxAngleDeg / 200` seconds (min 0.3 s), so at 60 fps the smoothstep's
- *   peak step is `angle * 1.5 / (60 * T) <= 5 deg` per frame.
+ *   `T = maxAngleDeg / 180` seconds (min 0.3 s), so the smoothstep's peak
+ *   angular speed is `angle * 1.5 / T <= 270 deg` per SECOND of loop time
+ *   (PHY11b: speeds are per second, never per frame, so playback speed and
+ *   poses at a given time do not depend on the frame rate).
+ * - Station close / case change: the loop calls
+ *   `reconcileActorMovementPlayers` with the live slots each frame; a
+ *   movement whose actor or root is gone is stopped there (claims released,
+ *   player state dropped, refused `case_changed`), so no module state from
+ *   a closed station survives into the next case.
  * - While active (including fades) the driven bones are claimed at weight 1
  *   via `declareOwnedChains`; the clinical-idle pass then skips them entirely
  *   (verified against the real idle code in the PHY11 tests).
@@ -77,10 +84,16 @@ export type EnqueueActorMovementResult = {
 const OWNER_ID = "openclinxr.actor-movement-player";
 const MIN_FADE_S = 0.3;
 const MAX_FADE_S = 1.2;
-/** Peak smoothstep step at 60 fps is angleDeg * 1.5 / (60 * T); T = angle/200 keeps it <= 5 deg. */
-const FADE_DEG_PER_SECOND = 200;
-/** Slew limit per frame at 60 fps: a transition never steps more than this (spec: 6 deg). */
-const MAX_STEP_DEG = 5;
+/** Peak smoothstep speed is angleDeg * 1.5 / T; T = angle/180 keeps it <= 270 deg/s. */
+const FADE_DEG_PER_SECOND = 180;
+/**
+ * Slew limit in degrees per SECOND of loop time (PHY11b: was 5 deg per
+ * frame, which made the same clip play at 150 deg/s at 30 fps and
+ * 450 deg/s at 90 fps). 300 deg/s is 5 deg per frame at 60 fps (the old
+ * per-frame cap and inside the 6 deg/frame-at-60fps spec), now independent
+ * of frame rate: the allowed step each frame is 300 * deltaSeconds.
+ */
+const MAX_STEP_DEG_PER_SECOND = 300;
 
 type ResolvedBone = {
   values: readonly number[];
@@ -146,6 +159,31 @@ export function setActorMovementEvidenceListener(
 
 export function setActorMovementGeneration(generation: string): void {
   currentGeneration = generation;
+}
+
+/**
+ * PHY11b: stop movements whose actor left the station or whose root was
+ * replaced by a new case. The animation loop calls this with the live
+ * slots every frame, before stepping them. Claims are released on the old
+ * root, the playing state is dropped, and the scene registry forgets the
+ * actor, so nothing from a closed station survives in the module maps.
+ */
+export function reconcileActorMovementPlayers(
+  active: ReadonlyArray<{ actorId: string; root: Object3D }>,
+): void {
+  const live = new Map(active.map((entry) => [entry.actorId, entry.root] as const));
+  for (const [actorId, state] of [...states]) {
+    const root = live.get(actorId);
+    if (root === undefined || root !== state.root) {
+      releaseOwnedChains(state.root, OWNER_ID);
+      states.delete(actorId);
+      emit({ actorId, movementId: state.movementId, playback: "refused", reason: "case_changed" });
+    }
+  }
+  for (const actorId of [...rootsByActorId.keys()]) {
+    if (!live.has(actorId)) rootsByActorId.delete(actorId);
+  }
+  for (const [actorId, root] of live) rootsByActorId.set(actorId, root);
 }
 
 /** Test isolation: drop every queued/playing movement and the scene registry. */
@@ -217,13 +255,14 @@ function frameBaseOf(state: PlayerState, object: Object3D): Quaternion {
   return object.quaternion.clone();
 }
 
-/** Write `desired`, slew-limited to MAX_STEP_DEG from what was last displayed. */
-function writeLimited(state: PlayerState, object: Object3D, desired: Quaternion): void {
+/** Write `desired`, slew-limited to MAX_STEP_DEG_PER_SECOND * deltaSeconds from what was last displayed. */
+function writeLimited(state: PlayerState, object: Object3D, desired: Quaternion, deltaSeconds: number): void {
   const previous = state.lastWritten.get(object);
   let value = desired;
   if (previous !== undefined) {
+    const maxStepDeg = MAX_STEP_DEG_PER_SECOND * Math.max(0, deltaSeconds);
     const angle = angleDegBetween(previous, desired);
-    if (angle > MAX_STEP_DEG) value = previous.clone().slerp(desired, MAX_STEP_DEG / angle);
+    if (angle > maxStepDeg) value = previous.clone().slerp(desired, maxStepDeg / angle);
   }
   object.quaternion.copy(value);
   state.lastWritten.set(object, object.quaternion.clone());
@@ -357,13 +396,13 @@ function finishState(state: PlayerState): void {
   emit({ actorId: state.actorId, movementId: state.movementId, playback: "finished" });
 }
 
-function writeOrphans(state: PlayerState, u: number): void {
+function writeOrphans(state: PlayerState, u: number, deltaSeconds: number): void {
   for (const orphan of state.orphans) {
     if (orphan.done) continue;
     for (const object of orphan.objects) {
       const start = orphan.start.get(object) as Quaternion;
       const base = frameBaseOf(state, object);
-      writeLimited(state, object, start.clone().slerp(base, u));
+      writeLimited(state, object, start.clone().slerp(base, u), deltaSeconds);
       state.lastBase.set(object, base);
     }
     if (u >= 1) orphan.done = true;
@@ -423,10 +462,10 @@ export function stepActorMovementPlayer(
         state.lastBase.set(object, base);
         const target = clipTarget(bone, base);
         const start = state.startQuats.get(object) as Quaternion;
-        writeLimited(state, object, start.clone().slerp(target, u));
+        writeLimited(state, object, start.clone().slerp(target, u), deltaSeconds);
       }
     }
-    writeOrphans(state, u);
+    writeOrphans(state, u, deltaSeconds);
     state.appliedOnce = true;
     declareOwnedChains(root, OWNER_ID, claimNames(state), undefined, undefined, 1);
     if (u >= 1) {
@@ -443,7 +482,7 @@ export function stepActorMovementPlayer(
       // Transition frame writes the snapshot itself (u = 0): no jump.
       for (const bone of state.bones) {
         for (const object of bone.objects) {
-          writeLimited(state, object, state.outQuats.get(object) as Quaternion);
+          writeLimited(state, object, state.outQuats.get(object) as Quaternion, deltaSeconds);
         }
       }
       state.appliedOnce = true;
@@ -454,10 +493,10 @@ export function stepActorMovementPlayer(
       for (const object of bone.objects) {
         const base = frameBaseOf(state, object);
         state.lastBase.set(object, base);
-        writeLimited(state, object, clipTarget(bone, base));
+        writeLimited(state, object, clipTarget(bone, base), deltaSeconds);
       }
     }
-    writeOrphans(state, 1);
+    writeOrphans(state, 1, deltaSeconds);
     state.appliedOnce = true;
     declareOwnedChains(root, OWNER_ID, claimNames(state), undefined, undefined, 1);
     return;
@@ -478,11 +517,11 @@ export function stepActorMovementPlayer(
       // leave ~1e-4 deg of float error, which a strict reach tolerance would
       // never accept (measured stuck in "out" on head clips ending at rest).
       const desired = u >= 1 ? base : from.clone().slerp(base, u);
-      writeLimited(state, object, desired);
+      writeLimited(state, object, desired, deltaSeconds);
       if (angleDegBetween(object.quaternion, base) > 1e-3) reachedBase = false;
     }
   }
-  writeOrphans(state, 1);
+  writeOrphans(state, 1, deltaSeconds);
   state.appliedOnce = true;
   if (u >= 1 && reachedBase) {
     finishState(state);

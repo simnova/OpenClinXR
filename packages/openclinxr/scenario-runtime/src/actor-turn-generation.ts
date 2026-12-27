@@ -192,6 +192,8 @@ export async function generateActorResponseFromContext(
       conversationTurn: input.conversationTurn,
       learnerUtterance: input.learnerUtterance,
       ...(input.movementRequested !== undefined ? { movementRequested: input.movementRequested } : {}),
+      ...(input.movementLabel !== undefined ? { movementLabel: input.movementLabel } : {}),
+      ...(input.movementCannotDo !== undefined ? { movementCannotDo: input.movementCannotDo } : {}),
       visibleFacts: input.actorContext.visibleMemory.facts,
       hiddenFacts: [],
       retrievedMemoryIds: input.actorContext.retrievedMemoryIds,

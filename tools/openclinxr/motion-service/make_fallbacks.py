@@ -18,7 +18,11 @@ decomposition the API uses); without a layout or monitor that movement is
 skipped with a recorded reason. Actors without a saved resting pose (e.g.
 standing people) are skipped with a recorded reason.
 
-Exit status is 0 only when every requested clip was written.
+Exit status is 1 only when a generated clip was refused; skipped clips
+(no resting pose, a posture that does not offer the movement, no monitor
+in the plan) are recorded and do not fail the run (PHY11b review fix: a
+standing actor or a lying lean-forward skip used to exit 1 despite every
+writable clip being written).
 
 --stub runs the deterministic pattern generator without loading the models
 (used by tests). Real runs load Kimodo exactly like server.py.
@@ -59,28 +63,67 @@ def _plan_item(plan: dict, actor_id: str) -> dict | None:
     return None
 
 
+# Support GLB head-end local axis by kind (room_layout/coordinates.ts
+# SUPPORT_HEAD_LOCAL_AXIS; the chair's front axis is +z there too).
+HEAD_AXIS = {"bed": "+x", "stretcher": "-z", "exam_table": "-x", "chair": "+z"}
+
+
+def _yaw_for_local_axis(axis: str, target_r: tuple[float, float]) -> float:
+    """three.js yaw whose local axis lands on a runtime XZ direction
+    (room_layout/coordinates.ts yawForLocalAxis)."""
+    tx, tz = target_r
+    return {
+        "+x": math.atan2(-tz, tx),
+        "-x": math.atan2(tz, -tx),
+        "+z": math.atan2(tx, tz),
+        "-z": math.atan2(-tx, -tz),
+    }[axis]
+
+
 def monitor_direction_for_actor(plan: dict | None, actor_id: str, posture: str, support_kind: str = "") -> list[float] | None:
-    """Direction to the plan's bedside monitor in the person's GLB frame, or None."""
+    """Direction to the plan's bedside monitor in the service FK frame.
+
+    The service FK world is the SUPPORT GLB frame (the resting pose's root
+    sits in support coordinates), and runtime places that frame by the
+    support's yaw, so: plan delta -> runtime delta (planDirectionToRuntime:
+    x stays, z flips) -> inverse support yaw. This is the same chain the
+    API sender uses (motion-service-port.ts monitorDirectionInPersonFrame
+    with the support's headingRadians); the two must agree or a saved
+    point clip aims opposite the live one (PHY11b: the old anatomical
+    side/torso decomposition assumed every lying support frame had the
+    head toward -X, which flipped bed/stretcher aims by 180 deg)."""
     if plan is None:
         return None
     actor_item = _plan_item(plan, actor_id)
     monitor = next((i for i in plan.get("items", []) if i.get("equipmentId") == "bedside-monitor"), None)
     if actor_item is None or monitor is None or "centre" not in actor_item or "centre" not in monitor:
         return None
-    dx = float(monitor["centre"]["x"]) - float(actor_item["centre"]["x"])
-    dz = float(monitor["centre"]["z"]) - float(actor_item["centre"]["z"])
+    dx_plan = float(monitor["centre"]["x"]) - float(actor_item["centre"]["x"])
+    dz_plan = float(monitor["centre"]["z"]) - float(actor_item["centre"]["z"])
+    vr_x, vr_z = dx_plan, -dz_plan  # plan -> runtime direction
     rot = float(actor_item.get("rotationDeg", 0) or 0)
     if posture == "lying":
+        kind = str(actor_item.get("supportKind") or support_kind or "")
+        axis = HEAD_AXIS.get(kind)
+        if axis is None:
+            return None
         local_w = float(actor_item.get("localW", 0) or 0)
         local_d = float(actor_item.get("localD", 0) or 0)
         default_rot = 90.0 if local_d > local_w else 0.0
-        torso = _rotate_plan(-1.0, 0.0, rot - default_rot)  # head direction, plan coords
-        side = _rotate_plan(torso[0], torso[1], -90.0)  # person's left, plan coords
-        deck = DECK_TOP_M.get(support_kind, 0.78)
-        return [-(dx * torso[0] + dz * torso[1]), MONITOR_SCREEN_Y_M - (deck + 0.12), -(dx * side[0] + dz * side[1])]
-    front = _rotate_plan(0.0, 1.0, rot)  # facing direction, plan coords
-    side = _rotate_plan(front[0], front[1], 90.0)  # person's left, plan coords
-    return [dx * side[0] + dz * side[1], MONITOR_SCREEN_Y_M - SHOULDER_Y_M[posture], dx * front[0] + dz * front[1]]
+        head_plan = _rotate_plan(-1.0, 0.0, rot - default_rot)
+        theta = _yaw_for_local_axis(axis, (head_plan[0], -head_plan[1]))
+        deck = DECK_TOP_M.get(kind, 0.78)
+        dy = MONITOR_SCREEN_Y_M - (deck + 0.12)
+    elif posture == "standing":
+        front_plan = _rotate_plan(0.0, 1.0, rot)
+        theta = _yaw_for_local_axis("+z", (front_plan[0], -front_plan[1]))
+        dy = MONITOR_SCREEN_Y_M - SHOULDER_Y_M[posture]
+    else:  # seated on a chair: support yaw is the chair front yaw (+z axis)
+        front_plan = _rotate_plan(0.0, 1.0, rot)
+        theta = _yaw_for_local_axis("+z", (front_plan[0], -front_plan[1]))
+        dy = MONITOR_SCREEN_Y_M - SHOULDER_Y_M[posture]
+    c, s = math.cos(theta), math.sin(theta)
+    return [c * vr_x - s * vr_z, dy, s * vr_x + c * vr_z]
 
 
 def _refusal_reason(result: dict) -> str:
@@ -208,7 +251,7 @@ def main() -> None:
     print(
         f"SUMMARY written={len(summary['written'])} refused={len(summary['refused'])} skipped={len(summary['skipped'])}"
     )
-    sys.exit(0 if not summary["refused"] and not summary["skipped"] else 1)
+    sys.exit(1 if summary["refused"] else 0)
 
 
 if __name__ == "__main__":

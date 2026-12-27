@@ -170,20 +170,28 @@ export function createBundlePersonGlbResolver(deps: {
 const MONITOR_SCREEN_Y_M = 1.25;
 
 /**
- * PHY11: direction from a person to the built bundle's monitor, expressed in
- * the person's own (GLB) frame — the frame the motion service's FK and its
- * `target_direction` aim check work in (`rig.person_frame`: side/torso/facing).
+ * PHY11/PHY11b: direction from a person to the built bundle's monitor,
+ * expressed in the frame the motion service's FK works in.
  *
- * Runtime basis (three.js yaw θ = layout headingRadians; local +Z maps to
- * (sinθ, cosθ) and local +X to (cosθ, −sinθ) in runtime XZ — see
- * factory-stations room_layout/coordinates.ts):
- * - seated/standing: anatomical side = +X_glb, torso = +Y_glb, facing = +Z_glb;
- *   runtime facing = (sinθ, cosθ), runtime side = (cosθ, −sinθ).
- * - supine: anatomical side = −Z_glb, torso (toward the head) = −X_glb,
- *   facing (chest up) = +Y_glb; runtime head direction = (−cosθ, sinθ)
- *   (supineHeadingForHeadDirection), runtime side = torso × up.
+ * That frame is the SUPPORT GLB frame, not the upright person GLB frame:
+ * the saved resting pose's root sits in support coordinates (bed head
+ * toward support +X, stretcher head toward support −Z), the service FK
+ * world is those coordinates, and the runtime places the support by its
+ * headingRadians yaw (three.js Ry(θ): local +X maps to (cosθ, −sinθ) and
+ * local +Z to (sinθ, cosθ) in runtime XZ). So the service-frame direction
+ * is the inverse support yaw applied to the runtime actor→monitor vector.
+ * The old supine branch instead decomposed runtime→anatomical axes and
+ * then assumed side = −Z_glb / torso = −X_glb for every support, which is
+ * only the exam-table frame: for the bed in the PHY11 proof it returned
+ * the exact opposite horizontal direction and the patient pointed at the
+ * headboard while the service aim check (same wrong vector) passed.
+ *
+ * Seated: the chair support's heading equals the actor heading (both are
+ * the chair front direction), so this reduces to the old side/facing
+ * decomposition. Standing has no support: the actor heading is the yaw.
  * The vertical component is monitor screen height minus shoulder height
- * (seated 1.15 m, standing 1.45 m, supine support deck + 0.12 m).
+ * (seated 1.15 m, standing 1.45 m, supine support deck + 0.12 m); a yaw
+ * leaves the world-up component unchanged.
  * Returns null when the layout has no such actor or no bedside monitor.
  */
 export function monitorDirectionInPersonFrame(
@@ -197,22 +205,18 @@ export function monitorDirectionInPersonFrame(
   if (actor === undefined || monitor === undefined) return null;
   const dx = monitor.position.x - actor.position.x;
   const dz = monitor.position.z - actor.position.z;
-  const sin = Math.sin(actor.headingRadians);
-  const cos = Math.cos(actor.headingRadians);
+  const support = layout.supports.find((candidate) => candidate.actorId === actorId);
+  const theta = support?.headingRadians ?? actor.headingRadians;
+  const sin = Math.sin(theta);
+  const cos = Math.cos(theta);
+  const svcX = cos * dx - sin * dz;
+  const svcZ = sin * dx + cos * dz;
   if (actor.posture === "supine") {
-    const torsoX = -cos;
-    const torsoZ = sin;
-    const sideX = -torsoZ;
-    const sideZ = torsoX;
-    const deck = layout.supports.find((support) => support.actorId === actorId)?.deckTopYMeters ?? 0.78;
-    return [-(dx * torsoX + dz * torsoZ), MONITOR_SCREEN_Y_M - (deck + 0.12), -(dx * sideX + dz * sideZ)];
+    const deck = support?.deckTopYMeters ?? 0.78;
+    return [svcX, MONITOR_SCREEN_Y_M - (deck + 0.12), svcZ];
   }
-  const facingX = sin;
-  const facingZ = cos;
-  const sideX = cos;
-  const sideZ = -sin;
   const shoulderY = actor.posture === "seated" ? 1.15 : 1.45;
-  return [dx * sideX + dz * sideZ, MONITOR_SCREEN_Y_M - shoulderY, dx * facingX + dz * facingZ];
+  return [svcX, MONITOR_SCREEN_Y_M - shoulderY, svcZ];
 }
 
 /** PHY11: the monitor-direction resolver input: scenario + actor (+ posture hint). */
@@ -338,6 +342,12 @@ export function validateMotionClip(raw: unknown, expectedMovementId: ExamMovemen
   if (!isRecord(raw)) return { ok: false, reason: "clip_not_object" };
   if (JSON.stringify(raw).length > MOTION_CLIP_MAX_BYTES) return { ok: false, reason: "clip_too_large" };
   if (raw["ok"] !== true) {
+    // PHY11b: a plain refusal (e.g. the monitor is behind the person's
+    // head) carries a sentence, not a code; keep it verbatim so the
+    // recorded reason reads plainly and no fallback is served for it.
+    if (typeof raw["plainReason"] === "string" && raw["plainReason"].length > 0) {
+      return { ok: false, reason: raw["plainReason"] };
+    }
     const status = typeof raw["status"] === "string" ? raw["status"] : "unknown";
     const reason = typeof raw["reason"] === "string" ? raw["reason"] : status;
     return { ok: false, reason: `service_${reason}` };
@@ -349,6 +359,10 @@ export function validateMotionClip(raw: unknown, expectedMovementId: ExamMovemen
     if (!isRecord(checks) || checks["passed"] !== true) return { ok: false, reason: "checks_not_passed" };
   } else if (checks !== null && checks !== undefined) {
     if (!isRecord(checks) || checks["passed"] !== true) return { ok: false, reason: "checks_not_passed" };
+    // PHY11b: a saved clip whose movement goal failed is never served.
+    // (Files saved before goals existed have no goalPassed and keep the
+    // legacy behaviour above.)
+    if (checks["goalPassed"] === false) return { ok: false, reason: "goal_not_passed" };
   }
   const frames = raw["frames"];
   const fps = raw["fps"];
@@ -462,8 +476,8 @@ export async function resolveActorMovement(deps: {
     return { state: "none", reason: "posture_not_offered" };
   }
   // PHY11: point-at-monitor aims at the built bundle's real monitor. The
-  // target resolver gives the direction in the person's GLB frame; without a
-  // monitor (or without a resolver) the movement is not offered live.
+  // target resolver gives the direction in the service FK (support) frame;
+  // without a monitor (or without a resolver) the movement is not offered live.
   let targetDirection: readonly [number, number, number] | undefined;
   if (deps.movementId === "point-at-monitor") {
     try {
@@ -473,10 +487,15 @@ export async function resolveActorMovement(deps: {
       targetDirection = undefined;
     }
     if (targetDirection === undefined) {
-      return (await tryFallback(posture)) ?? {
-        state: "none",
-        reason: deps.monitorTargetForPerson !== undefined ? "monitor_unavailable" : "target_point_unavailable",
-      };
+      // PHY11b review fix: when a resolver exists and says there is no
+      // monitor in this bundle, the movement is not offered at all -- a
+      // saved clip from another bundle would point at a monitor that is
+      // not here. Without a resolver (legacy wiring) a saved clip may
+      // still answer, as before.
+      if (deps.monitorTargetForPerson !== undefined) {
+        return { state: "none", reason: "monitor_unavailable" };
+      }
+      return (await tryFallback(posture)) ?? { state: "none", reason: "target_point_unavailable" };
     }
   }
   if (resting === null) {
@@ -504,6 +523,11 @@ export async function resolveActorMovement(deps: {
     const validation = validateMotionClip(raw, deps.movementId);
     if (validation.ok) return { state: validation.clip.state, clip: validation.clip };
     liveReason = validation.reason;
+    // PHY11b: a plain refusal (monitor behind the person's head) is final:
+    // no saved clip aims anywhere sensible for this geometry either.
+    if (isRecord(raw) && typeof raw["plainReason"] === "string" && raw["plainReason"].length > 0) {
+      return { state: "none", reason: validation.reason };
+    }
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     liveReason = name === "TimeoutError" || name === "AbortError" ? "motion_service_timeout" : "motion_service_unavailable";

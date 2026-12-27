@@ -151,6 +151,10 @@ export type GenerateActorResponseInput = {
   traceContextTags?: string[];
   /** PHY12 fix 6: the learner asked this actor for an exam movement. */
   movementRequested?: boolean;
+  /** PHY11b: plain verb phrase for the movement ("point at the monitor"). */
+  movementLabel?: string;
+  /** PHY11b: the movement is already known to be refused before this reply. */
+  movementCannotDo?: boolean;
 };
 
 export type RecordRuntimeClinicalActionInput = RecordClinicalActionInput;
@@ -249,6 +253,9 @@ export type GenerateActorResponseFromContextInput = {
   traceContextTags?: string[];
   /** PHY12 fix 6: forwarded to the model prompt when a movement was asked for. */
   movementRequested?: boolean;
+  /** PHY11b: forwarded to the model prompt (see GenerateActorResponseInput). */
+  movementLabel?: string;
+  movementCannotDo?: boolean;
   actorContext: ActorModelContext;
   conversationTurn: number;
 };

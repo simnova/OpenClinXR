@@ -54,9 +54,15 @@ function buildActorPersonaSystemPrompt(input: ActorResponseRequest): string {
     `Case details you may speak from: ${input.visibleFacts.join(" ") || "none established yet."}`,
     ...(input.traceContextTags.length > 0 ? [`Current encounter focus: ${input.traceContextTags.join(", ")}.`] : []),
     ...communicationProfileLines(input.actorCommunicationProfile),
-    ...(input.movementRequested === true
-      ? ["Answer in spoken words only, briefly, and do not describe or claim an action."]
-      : []),
+    ...(input.movementCannotDo === true
+      ? [
+          `You cannot ${input.movementLabel ?? "do that movement"} now. Say briefly, in spoken words only, that you cannot do it, and do not describe or claim an action.`,
+        ]
+      : input.movementRequested === true
+        ? [
+            `You are about to try to ${input.movementLabel ?? "do the movement the learner asked for"} while you answer. Answer in spoken words only, briefly, without refusing or describing a result, without saying you cannot do it or that you can only speak, and do not describe or claim an action.`,
+          ]
+        : []),
     "Respond briefly and naturally, in character.",
     "Do not invent or reveal information beyond what the encounter has established.",
   ];

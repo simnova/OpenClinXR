@@ -124,6 +124,46 @@ class MakeFallbacksTest(unittest.TestCase):
         checks = collision.check_tracks(skel, pose, world, corrected, surfaces)
         self.assertTrue(checks["passed"], checks)
 
+    def test_monitor_direction_lying_bed_points_toward_the_feet(self):
+        # PHY11b: bed head axis is +X in the support frame, so a monitor
+        # past the foot end (plan east of a west-headed bed) is -X in the
+        # service frame, not +X. The old anatomical decomposition assumed
+        # head toward -X for every support and flipped this by 180 deg.
+        plan = {
+            "items": [
+                {
+                    "actorId": "p1",
+                    "kind": "support",
+                    "supportKind": "bed",
+                    "centre": {"x": 1.0, "z": 2.0},
+                    "rotationDeg": 0,
+                    "localW": 2.1,
+                    "localD": 0.9,
+                },
+                {"equipmentId": "bedside-monitor", "kind": "equipment", "centre": {"x": 3.7, "z": 2.0}},
+            ]
+        }
+        direction = monitor_direction_for_actor(plan, "p1", "lying", "bed")
+        self.assertIsNotNone(direction)
+        self.assertAlmostEqual(direction[0], -2.7)
+        self.assertAlmostEqual(direction[1], 1.25 - (0.59 + 0.12))
+        self.assertAlmostEqual(direction[2], 0.0)
+
+    def test_monitor_direction_seated_rotation_zero(self):
+        # Chair rot 0 faces plan south; runtime front is -Z, support yaw
+        # pi, so a monitor plan-east/south lands at service (-1.2, ., +0.3).
+        plan = {
+            "items": [
+                {"actorId": "f41", "kind": "chair", "centre": {"x": 2.0, "z": 3.0}, "rotationDeg": 0},
+                {"equipmentId": "bedside-monitor", "kind": "equipment", "centre": {"x": 3.2, "z": 3.3}},
+            ]
+        }
+        direction = monitor_direction_for_actor(plan, "f41", "seated", "chair")
+        self.assertIsNotNone(direction)
+        self.assertAlmostEqual(direction[0], -1.2)
+        self.assertAlmostEqual(direction[1], 0.1)
+        self.assertAlmostEqual(direction[2], 0.3)
+
     def test_monitor_direction_seated_faces_monitor_on_the_left(self):
         plan = {
             "items": [

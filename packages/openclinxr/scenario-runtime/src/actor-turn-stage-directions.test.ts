@@ -179,4 +179,21 @@ describe("generateActorResponseFromContext stage directions (PHY12 fix 6)", () =
     await generateActorResponseFromContext(host, session, input({ movementRequested: true }));
     expect(adapter.requests[0]?.movementRequested).toBe(true);
   });
+
+  it("PHY11b: threads the movement label and cannot-do flag only when set", async () => {
+    const adapter = new StageDirectionAdapter();
+    const { host, session } = harness(adapter);
+    await generateActorResponseFromContext(
+      host,
+      session,
+      input({ movementRequested: true, movementLabel: "point at the monitor", movementCannotDo: true }),
+    );
+    expect(adapter.requests[0]?.movementLabel).toBe("point at the monitor");
+    expect(adapter.requests[0]?.movementCannotDo).toBe(true);
+    const plain = new StageDirectionAdapter();
+    const second = harness(plain);
+    await generateActorResponseFromContext(second.host, second.session, input());
+    expect(plain.requests[0]?.movementLabel).toBeUndefined();
+    expect(plain.requests[0]?.movementCannotDo).toBeUndefined();
+  });
 });

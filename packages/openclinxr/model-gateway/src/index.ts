@@ -35,6 +35,10 @@ export type ActorResponseRequest = {
   learnerUtterance: string;
   /** PHY12 fix 6: true when the learner asked this actor for an exam movement. */
   movementRequested?: boolean;
+  /** PHY11b: plain verb phrase for the movement about to be tried ("point at the monitor"). */
+  movementLabel?: string;
+  /** PHY11b: true when the movement is already known to be refused before this reply. */
+  movementCannotDo?: boolean;
   visibleFacts: string[];
   hiddenFacts: string[];
   retrievedMemoryIds: string[];

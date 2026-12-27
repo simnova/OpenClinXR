@@ -98,6 +98,34 @@ describe("PHY12 fix 6: movement-request prompt instruction", () => {
     const without = String((fetchImpl.mock.calls[1] as unknown as [string, RequestInit])[1].body);
     expect(without).not.toContain("do not describe or claim an action");
   });
+
+  it("PHY11b: names the movement about to be tried and forbids refusing or describing a result", async () => {
+    const Ctor = adapterCtor();
+    const fetchImpl = okFetch();
+    const a = new Ctor!({ providerId: "ox-alpha", baseUrl: "https://openrouter.ai/api/v1", model: "m-test", fetchImpl: fetchImpl as unknown as typeof fetch });
+    await a.generateActorResponse({ ...TURN, movementRequested: true, movementLabel: "point at the monitor" });
+    const body = String((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body);
+    expect(body).toContain("about to try to point at the monitor");
+    expect(body).toContain("without refusing or describing a result");
+    expect(body).toContain("without saying you cannot do it or that you can only speak");
+    expect(body).toContain("spoken words only");
+  });
+
+  it("PHY11b: a movement already known to be refused says plainly they cannot do it", async () => {
+    const Ctor = adapterCtor();
+    const fetchImpl = okFetch();
+    const a = new Ctor!({ providerId: "ox-alpha", baseUrl: "https://openrouter.ai/api/v1", model: "m-test", fetchImpl: fetchImpl as unknown as typeof fetch });
+    await a.generateActorResponse({
+      ...TURN,
+      movementRequested: true,
+      movementLabel: "point at the monitor",
+      movementCannotDo: true,
+    });
+    const body = String((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body);
+    expect(body).toContain("You cannot point at the monitor now");
+    expect(body).toContain("Say briefly, in spoken words only, that you cannot do it");
+    expect(body).not.toContain("about to try to point at the monitor");
+  });
 });
 
 const ATTACK: gateway.ActorResponseRequest = {

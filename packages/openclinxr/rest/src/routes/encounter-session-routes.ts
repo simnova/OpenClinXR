@@ -69,6 +69,21 @@ function asksSensitiveExamOnChild(scenario: Scenario | undefined, text: string, 
   return sensitiveExamRequestAboutChild(text, addressed, scenario);
 }
 
+/** PHY11b: plain verb phrases for the reply prompt (never learner-visible codes). */
+const MOVEMENT_LABEL_BY_ID: Readonly<Record<ExamMovementId, string>> = {
+  "raise-right-arm": "raise your right arm",
+  "raise-left-arm": "raise your left arm",
+  "raise-both-arms": "raise both arms",
+  wave: "wave",
+  "point-at-monitor": "point at the monitor",
+  "lean-forward": "lean forward",
+  "turn-head": "turn your head",
+  "turn-head-left": "turn your head left",
+  "turn-head-right": "turn your head right",
+  shrug: "shrug",
+  "deep-breath": "take a deep breath",
+};
+
 let movementCounter = 0;
 
 /** EncounterSession domain routes (composition-root migration). */
@@ -328,13 +343,22 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
       // both are made at the same time, and the prompt can carry the movement
       // instruction. A routed question only knows its person afterwards.
       const early = actorId.length > 0 ? beginActorMovement(stationRunId, actorId, learnerUtterance, sessionRuntime.scenario) : undefined;
+      // PHY11b: the reply prompt names the movement about to be tried, or
+      // says plainly that it cannot be done when that is already known
+      // before the reply (posture gate, or the synchronous no-service /
+      // no-case refusals in beginActorMovement).
+      const earlyMovement = early?.movement;
+      const movementCannotDo =
+        earlyMovement?.state === "not_offered" || (early?.requested === true && earlyMovement?.state === "none");
       const result = actorId.length > 0
         ? await sessionRuntime.generateActorResponse(stationRunId, {
             actorId,
             learnerUtterance,
             atSecond,
             traceContextTags,
-            ...(early?.requested ? { movementRequested: true } : {}),
+            ...(early?.requested || movementCannotDo ? { movementRequested: true } : {}),
+            ...(earlyMovement?.id ? { movementLabel: MOVEMENT_LABEL_BY_ID[earlyMovement.id] } : {}),
+            ...(movementCannotDo ? { movementCannotDo: true } : {}),
           })
         : await sessionRuntime.generateRoutedActorResponse(stationRunId, {
             learnerUtterance,

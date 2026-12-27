@@ -20,7 +20,7 @@ import {
   computeAffectRampIntensity, computeHumanoidEyeMotionMetrics, normalizeHumanoidAnimationAngle,
   resetHumanoidFaceRigControls, roundHumanoidExpressionWeights, updateHumanoidEmotionExpression, visemeOpenness,
 } from "./face-rig.js";
-import { stepActorMovementPlayer } from "./actor-movement-player.js";
+import { reconcileActorMovementPlayers, stepActorMovementPlayer } from "./actor-movement-player.js";
 import { snapshotLocoGroundTap } from "./loco-ground-tap-mod.js";
 import { driveSlotLocomotion } from "./locomotion-clip-playback-mod.js";
 import { resolveIdleLifePhaseSeconds } from "./locomotion-drive-clock-mod.js";
@@ -131,6 +131,9 @@ export function updateGeneratedHumanoidAnimations(
       drive = merged;
     }
   }
+  // PHY11b: a movement whose actor/root is no longer live (station closed
+  // or case changed) stops here, claims released, before any slot steps.
+  reconcileActorMovementPlayers(ctx.slots.map((slot) => ({ actorId: slot.actorId, root: slot.root })));
   const actorCues: HumanoidActingCueRecord[] = [];
   const anyActorSpeaking = ctx.slots.some((entry) => entry.activeSpeech !== undefined);
   for (const slot of ctx.slots) {

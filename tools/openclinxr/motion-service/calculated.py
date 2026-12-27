@@ -1,4 +1,6 @@
-"""Calculated movements (no Kimodo): turn head, shrug, deep breath.
+"""Calculated movements (no Kimodo): turn head, shrug, deep breath, lean,
+point-at-monitor, and (PHY11b) raise/wave as the deterministic backup the
+engine serves when the keyed clip misses its goal.
 
 Each movement is a set of waypoints (fraction of the clip, per-bone world
 rotation axis + angle in the person's rest frame). Angles interpolate with
@@ -420,7 +422,19 @@ def _point_tracks(
     else:
         tdir = _unit(np.asarray(target_point, float) - shoulder)
     if float(tdir @ ctx.facing) < POINT_BEHIND_LIMIT:
-        raise ValueError("point target is behind the person: the arm cannot point there")
+        raise ValueError(
+            "point target is behind the person: the monitor is behind or under the person, "
+            "so they cannot point at it"
+        )
+    # PHY11b: a lying person cannot naturally point back over their own head
+    # (the arm would have to pass the head to aim past the head end). Refuse
+    # in plain words instead of serving a contorted aim. 0.85 ~ within 32 deg
+    # of the head direction (torso axis).
+    if posture == "lying" and float(tdir @ ctx.torso) > 0.85:
+        raise ValueError(
+            "monitor behind head: the monitor is behind the person's head, "
+            "so they cannot point at it while lying down"
+        )
     n_out = max(2, int(round(duration * retarget_mod.FPS)))
     envs = [_point_env(f / max(n_out - 1, 1), duration) for f in range(n_out)]
     wrist = ctx.pos["wrist.R"]
@@ -446,26 +460,185 @@ def _point_tracks(
         rot = rotation_from_to(rest_dir, peak_dir)
         return rotvec_to_mat(mat_to_rotvec(rot) * e)
 
+    # PHY11b: when lying and pointing along the body (toward the feet), the
+    # arm aimed exactly along the target drags the curled fingers through
+    # the thigh/blanket surface, and collision correction then scales the
+    # whole arm back toward rest (measured: wrist aim degraded to 15 deg,
+    # shoulder-to-tip to 19.5 deg). Elevate the ARM segments 15 deg above
+    # the target line (toward the chest-facing axis) while the wrist index
+    # still aims exactly at the target: the hand rides ~14 cm higher over
+    # the thigh, correction leaves the aim intact, and shoulder-to-tip
+    # lands ~11 deg off the target line -- inside the 15 deg in-app bar.
+    arm_dir = tdir
+    if posture == "lying":
+        away = ctx.facing - tdir * float(tdir @ ctx.facing)
+        away_norm = float(np.linalg.norm(away))
+        if away_norm > 1e-6:
+            away = away / away_norm
+            arm_dir = _unit(tdir * np.cos(np.radians(15.0)) + away * np.sin(np.radians(15.0)))
+
+    # PHY11b: when lying, stagger the wrist/finger rotation after the arm
+    # has lifted (and undo it before the arm descends). Rotating the wrist
+    # while the hand is still low sweeps the thumb through the thigh
+    # capsule (measured depth 55 mm at rise frames 5-17, thumb points
+    # finger1-2/1-3.R), and correction then scales the arm toward rest at
+    # those frames, its slope-limited envelope destroying the hold aim.
+    # At height the same rotation is clear of the thigh by >80 mm.
+    if posture == "lying":
+        hold_end = min(0.75, 0.30 + 0.6 / max(duration, 0.1))
+        wrist_envs = [
+            min(
+                _smooth(0.30, 0.48, f / max(n_out - 1, 1)),
+                1.0 - _smooth(hold_end, min(0.96, hold_end + 0.18), f / max(n_out - 1, 1)),
+            )
+            for f in range(n_out)
+        ]
+    else:
+        wrist_envs = envs
+
+    # PHY11b abduction detour (lying only): the resting right hand sits in
+    # the corner between pad (below) and thigh capsule (medial), thumb
+    # 4 mm into the capsule proxy. Lifting/rotating from there sweeps the
+    # thumb through the capsule (55-62 mm over frames 5-18 and 60-84,
+    # measured) and correction scales the arm back toward rest, destroying
+    # the hold aim. Instead the arm peak direction is offset outward
+    # (away from the midline) by up to ~35 deg during the rise and again
+    # during the descent, returning to the true aim direction for the
+    # hold itself.
     by_frame = []
     for f in range(n_out):
         e = envs[f]
+        frac = f / max(n_out - 1, 1)
+        if posture == "lying":
+            bump = _smooth(0.02, 0.25, frac) * (1.0 - _smooth(0.32, 0.48, frac)) + _smooth(
+                0.55, 0.75, frac
+            ) * (1.0 - _smooth(0.85, 0.98, frac))
+            arm_dir_f = _unit(arm_dir - ctx.side * (0.7 * bump))
+        else:
+            arm_dir_f = arm_dir
         tg: dict = {}
         if "upperarm01.R" in rest_rot:
-            tg["upperarm01.R"] = env_rot(rest_upper_dir, tdir, e) @ rest_rot["upperarm01.R"]
+            tg["upperarm01.R"] = env_rot(rest_upper_dir, arm_dir_f, e) @ rest_rot["upperarm01.R"]
         if "lowerarm01.R" in rest_rot:
-            tg["lowerarm01.R"] = env_rot(rest_fore_dir, tdir, e) @ rest_rot["lowerarm01.R"]
+            tg["lowerarm01.R"] = env_rot(rest_fore_dir, arm_dir_f, e) @ rest_rot["lowerarm01.R"]
         if mid_name and mid_name in rest_rot:
-            tg[mid_name] = env_rot(rest_mid_dir, tdir, e) @ rest_rot[mid_name]
+            tg[mid_name] = env_rot(rest_mid_dir, arm_dir_f, e) @ rest_rot[mid_name]
         if "wrist.R" in rest_rot:
-            tg["wrist.R"] = env_rot(rest_index_dir, tdir, e) @ rest_rot["wrist.R"]
+            tg["wrist.R"] = env_rot(rest_index_dir, tdir, wrist_envs[f]) @ rest_rot["wrist.R"]
         if f in (0, n_out - 1):
             tg = {b: rest_rot[b] for b in tg}
         by_frame.append(tg)
     tracks = retarget_mod.world_targets_to_tracks(skel, pose, rest_world, by_frame, list(by_frame[0].keys()))
-    for bone, arr in _finger_delta_tracks(ctx, rest_rot, envs, "R").items():
+    for bone, arr in _finger_delta_tracks(ctx, rest_rot, wrist_envs, "R").items():
         vals = [round(float(v), 4) + 0.0 for v in arr.reshape(-1)]
         if max((abs(x) for x in vals), default=0.0) >= 0.008:
             tracks[bone] = vals
+    tracks = retarget_mod.limit_steps(tracks)
+    return tracks, n_out
+
+
+def _env_rot_of(rest_dir, peak_dir, e):
+    rot = rotation_from_to(rest_dir, peak_dir)
+    return rotvec_to_mat(mat_to_rotvec(rot) * e)
+
+
+def _arm_specs(ctx, side, dirs):
+    """(bone, rest segment dir, peak segment dir) for one raised arm."""
+    pos = ctx.pos
+
+    def seg_spec(bone, a, b, peak):
+        if bone not in pos or a not in pos or b not in pos:
+            return None
+        return (bone, _unit(pos[b] - pos[a]), peak)
+
+    specs = [
+        seg_spec(f"upperarm01.{side}", f"upperarm01.{side}", f"lowerarm01.{side}", dirs["upper"]),
+        seg_spec(f"lowerarm01.{side}", f"lowerarm01.{side}", f"wrist.{side}", dirs["fore"]),
+        seg_spec(f"lowerarm02.{side}", f"lowerarm02.{side}", f"wrist.{side}", dirs["fore"]),
+    ]
+    tip = next((n for n in (f"finger3-1.{side}", f"finger3-3.{side}") if n in pos), None)
+    if tip is not None:
+        specs.append(seg_spec(f"wrist.{side}", f"wrist.{side}", tip, dirs["hand"]))
+    return [s for s in specs if s is not None]
+
+
+def _raise_tracks(skel, pose, rest_world, posture, duration, seed, sides):
+    """Raise one/both arms, calculated (PHY11b backup for the keyed path).
+
+    Segment directions are the keyed path's designed peak (_raise_dirs) on
+    this person; the track interpolates rest -> peak with a smooth window
+    and back, exactly like _point_tracks aims its segments."""
+    from keyposes import _raise_dirs
+
+    ctx = PersonContext(skel, pose, rest_world, posture)
+    rest_rot = {n["name"]: rest_world[i][:3, :3] for i, n in enumerate(skel.nodes)}
+    rng = np.random.default_rng(seed)
+    specs = []
+    for side in sides:
+        specs.extend(_arm_specs(ctx, side, _raise_dirs(ctx, side, rng)))
+    n_out = max(2, int(round(duration * retarget_mod.FPS)))
+    by_frame = []
+    for f in range(n_out):
+        frac = f / max(n_out - 1, 1)
+        e = _env(frac, 0.06, 0.38, 0.62, 0.94)
+        tg = {}
+        for bone, rest_dir, peak_dir in specs:
+            if bone in rest_rot:
+                tg[bone] = _env_rot_of(rest_dir, peak_dir, e) @ rest_rot[bone]
+        if f in (0, n_out - 1):
+            tg = {b: rest_rot[b] for b in tg}
+        by_frame.append(tg)
+    tracks = retarget_mod.world_targets_to_tracks(skel, pose, rest_world, by_frame, list(by_frame[0].keys()))
+    tracks = retarget_mod.limit_steps(tracks)
+    return tracks, n_out
+
+
+def _wave_tracks(skel, pose, rest_world, posture, duration, seed):
+    """Wave, calculated (PHY11b backup): right arm raised (the keyed wave's
+    designed base), forearm/hand swinging side to side about the same axis
+    the keyed specs use (torso when lying, facing when seated/standing)."""
+    from keyposes import _raise_dirs
+
+    ctx = PersonContext(skel, pose, rest_world, posture)
+    rest_rot = {n["name"]: rest_world[i][:3, :3] for i, n in enumerate(skel.nodes)}
+    rng = np.random.default_rng(seed)
+    if posture == "lying":
+        out = -ctx.side
+
+        def _elev(deg, out_amt, head_amt):
+            a = np.radians(deg)
+            return _unit(ctx.up * np.sin(a) + out * np.cos(a) * out_amt + ctx.torso * head_amt)
+
+        base = {
+            "upper": _elev(58, 1.0, 0.05),
+            "fore": _unit(ctx.up + out * 0.15),
+            "hand": _unit(ctx.up + out * 0.15),
+        }
+        swing_axis = ctx.torso
+        tilt_max = 28.0
+    else:
+        base = _raise_dirs(ctx, "R", rng)
+        swing_axis = ctx.facing
+        tilt_max = 26.0
+    base_specs = _arm_specs(ctx, "R", base)
+    n_out = max(2, int(round(duration * retarget_mod.FPS)))
+    by_frame = []
+    for f in range(n_out):
+        frac = f / max(n_out - 1, 1)
+        e = _env(frac, 0.04, 0.22, 0.78, 0.97)
+        window = _env(frac, 0.30, 0.38, 0.80, 0.92)
+        tilt = np.radians(tilt_max) * np.sin(2 * np.pi * (frac - 0.36) / 0.28) * window
+        swing = axis_angle_mat_unit(swing_axis, float(tilt))
+        tg = {}
+        for bone, rest_dir, peak_dir in base_specs:
+            if bone not in rest_rot:
+                continue
+            peak = peak_dir if bone.startswith("upperarm") else swing @ peak_dir
+            tg[bone] = _env_rot_of(rest_dir, peak, e) @ rest_rot[bone]
+        if f in (0, n_out - 1):
+            tg = {b: rest_rot[b] for b in tg}
+        by_frame.append(tg)
+    tracks = retarget_mod.world_targets_to_tracks(skel, pose, rest_world, by_frame, list(by_frame[0].keys()))
     tracks = retarget_mod.limit_steps(tracks)
     return tracks, n_out
 
@@ -478,6 +651,10 @@ CALCULATED_IDS = (
     "deep-breath",
     "lean-forward",
     "point-at-monitor",
+    "raise-right-arm",
+    "raise-left-arm",
+    "raise-both-arms",
+    "wave",
 )
 
 
@@ -493,6 +670,11 @@ def build_tracks(
     target_direction=None,
 ):
     """Tracks for a calculated movement. Returns (tracks, frames)."""
+    if movement_id in ("raise-right-arm", "raise-left-arm", "raise-both-arms"):
+        sides = {"raise-right-arm": ["R"], "raise-left-arm": ["L"], "raise-both-arms": ["L", "R"]}[movement_id]
+        return _raise_tracks(skel, pose, rest_world, posture, duration, seed, sides)
+    if movement_id == "wave":
+        return _wave_tracks(skel, pose, rest_world, posture, duration, seed)
     if movement_id == "lean-forward":
         return _lean_tracks(skel, pose, rest_world, posture, duration, seed)
     if movement_id == "point-at-monitor":

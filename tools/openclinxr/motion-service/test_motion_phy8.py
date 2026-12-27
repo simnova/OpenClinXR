@@ -120,11 +120,15 @@ class FinalCheckTest(unittest.TestCase):
             self.assertEqual(helped.result["source"], "fallback")
 
     def test_target_behind_the_person_is_refused_quickly(self):
+        # PHY11b: a point the person cannot naturally make is a plain
+        # refusal result (not an exception, not a served clip).
         eng = MotionEngine(StubGenerator())
         skel, _pose, world = _extended()
         behind = -person_frame(skel, world)["facing"]
-        with self.assertRaisesRegex(ValueError, "behind the person"):
-            eng.generate(base.extended_request(movement="point-at-monitor", target_direction=behind.tolist()))
+        res = eng.generate(base.extended_request(movement="point-at-monitor", target_direction=behind.tolist()))
+        self.assertFalse(res["ok"], res)
+        self.assertEqual(res["status"], "refused")
+        self.assertIn("behind the person", res["plainReason"])
 
 
 class LeanTest(unittest.TestCase):

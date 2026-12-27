@@ -368,11 +368,14 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(seen[-1], 8)
 
     def test_cached_answer_reports_real_time(self):
+        # PHY11b: use a calculated movement (deterministic first-attempt
+        # pass) -- stub keyed seeds may legitimately miss their goal and
+        # retry to the next seed, which caches under that seed instead.
         eng = MotionEngine(StubGenerator())
-        eng.generate(synthetic_request(seed=41))
+        eng.generate(extended_request(movement="turn-head-left", seed=42))
         clock = iter([100.0, 100.0123])
         with mock.patch("engine.time.perf_counter", lambda: next(clock)):
-            answer = eng.generate(synthetic_request(seed=41))
+            answer = eng.generate(extended_request(movement="turn-head-left", seed=42))
         self.assertTrue(answer["cached"])
         self.assertAlmostEqual(answer["elapsedMs"], 12.3, places=2)
 
@@ -674,9 +677,13 @@ class QueueTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "f41__seated__wave.json").write_text(json.dumps(clip))
             eng = MotionEngine(_SlowStub(0.45), fallback_dir=tmp)
-            req = synthetic_request(movement="wave", person="f41", fallback=True)
+            # PHY11b: extended rig (neck02 present) so the calculated wave
+            # backup passes its goal after the slow stub attempts miss it.
+            req = extended_request(movement="wave", person="f41", fallback=True, duration=3.0)
             job = eng.submit(req, deadline_ms=60)
-            self.assertTrue(job.event.wait(timeout=5.0), "late fallback job hung")
+            # PHY11b: three slow stub attempts precede the calculated backup,
+            # so the late answer takes longer than the old single attempt.
+            self.assertTrue(job.event.wait(timeout=30.0), "late fallback job hung")
             self.assertEqual(job.result["source"], "fallback")
             self.assertTrue(job.result["ok"])
             self.assertIn("lateLiveMs", job.result)
@@ -786,6 +793,230 @@ class NoWarmupTest(unittest.TestCase):
                 sys.modules.pop("kimodo_mlx", None)
             else:
                 sys.modules["kimodo_mlx"] = saved
+
+
+def _supine_pose() -> dict:
+    """Extended synthetic rig laid supine in a support frame: root rotated
+    -90 deg about X, so torso (toward head) is -Z, facing (chest) is +Y,
+    side (person's left) is +X -- a stretcher-like support frame."""
+    pose = extended_pose()
+    pose["posture"] = "lying"
+    pose["support_kind"] = "stretcher"
+    pose["root_position_support_frame"] = [0, 0.78, 0]
+    pose["bones"] = {"root": [-0.7071067811865476, 0, 0, 0.7071067811865476]}
+    return pose
+
+
+def _angle_deg(a, b) -> float:
+    a = np.asarray(a, float)
+    b = np.asarray(b, float)
+    cos = float(a @ b / max(np.linalg.norm(a) * np.linalg.norm(b), 1e-12))
+    return float(np.degrees(np.arccos(np.clip(cos, -1.0, 1.0))))
+
+
+class MovementGoalTest(unittest.TestCase):
+    """PHY11b: a clip that does not do the movement is not served."""
+
+    def test_raise_goal_passes_on_a_real_raise_and_fails_on_flat_tracks(self):
+        eng = MotionEngine(StubGenerator())
+        res = eng.generate(synthetic_request(seed=42))
+        self.assertTrue(res["ok"], res.get("checks"))
+        self.assertTrue(res["checks"]["goalPassed"])
+        self.assertGreaterEqual(res["checks"]["goal"]["raiseR"]["riseFromRestM"], 0.20)
+        skel = synthetic_skeleton()
+        pose = RestingPose.load(synthetic_pose())
+        world = fk_all(skel, pose)
+        flat = {b: [0.0] * (45 * 3) for b in ("upperarm01.R", "lowerarm01.R", "lowerarm02.R", "wrist.R")}
+        goal = collision.goal_checks(skel, pose, world, flat, "raise-right-arm", "seated")
+        self.assertFalse(goal["passed"])
+        self.assertIn("goal_raise_right_arm", goal["failed"])
+
+    def test_turn_head_goal_measures_yaw_not_head_travel(self):
+        eng = MotionEngine(StubGenerator())
+        res = eng.generate(extended_request(movement="turn-head"))
+        self.assertTrue(res["ok"], res.get("checks"))
+        yaw = res["checks"]["goal"]["headYaw"]
+        self.assertGreaterEqual(yaw["maxDeg"], 25.0)
+        self.assertLessEqual(yaw["minDeg"], -25.0)
+        skel = Skeleton.from_dict({"nodes": _extended_nodes()})
+        pose = RestingPose.load(extended_pose())
+        world = fk_all(skel, pose)
+        x = np.sin(np.pi * np.arange(90) / 89) ** 2
+        small = {"head": [float(v) for v in np.outer(np.radians(10) * x, [0, 1, 0]).reshape(-1)]}
+        goal = collision.goal_checks(skel, pose, world, small, "turn-head", "seated")
+        self.assertFalse(goal["passed"])
+        self.assertIn("goal_turn_head_yaw", goal["failed"])
+
+    def test_deep_breath_goal_is_chest_expansion(self):
+        eng = MotionEngine(StubGenerator())
+        res = eng.generate(extended_request(movement="deep-breath"))
+        self.assertTrue(res["ok"], res.get("checks"))
+        breath = res["checks"]["goal"]["deepBreath"]
+        self.assertGreaterEqual(breath["chestExpansionM"], 0.020)
+        self.assertIn("spine extension", breath["drivenBy"])
+        skel = Skeleton.from_dict({"nodes": _extended_nodes()})
+        pose = RestingPose.load(extended_pose())
+        world = fk_all(skel, pose)
+        head_only = {"head": [float(v) for v in np.outer(np.radians(20) * np.sin(np.pi * np.arange(90) / 89) ** 2, [1, 0, 0]).reshape(-1)]}
+        goal = collision.goal_checks(skel, pose, world, head_only, "deep-breath", "seated")
+        self.assertFalse(goal["passed"], goal)
+        self.assertIn("goal_deep_breath_chest", goal["failed"])
+
+    def test_wave_goal_requires_side_to_side_swings(self):
+        eng = MotionEngine(StubGenerator())
+        res = eng.generate(extended_request(movement="wave", duration=3.0))
+        self.assertTrue(res["ok"], res.get("checks"))
+        self.assertGreaterEqual(res["checks"]["goal"]["wave"]["sideToSideTraversals"], 2)
+        # The stub's raise-only pattern, judged as a wave, has no swings.
+        raise_res = eng.generate(extended_request(movement="raise-right-arm", duration=3.0))
+        skel = Skeleton.from_dict({"nodes": _extended_nodes()})
+        pose = RestingPose.load(extended_pose())
+        world = fk_all(skel, pose)
+        goal = collision.goal_checks(skel, pose, world, raise_res["tracks"], "wave", "seated")
+        self.assertFalse(goal["passed"], goal)
+        self.assertIn("goal_wave_swings", goal["failed"])
+
+    def test_calculated_backup_serves_raise_when_keyed_misses_goal(self):
+        # The push-through-thigh stub pattern drives the arm backward/down:
+        # every keyed seed misses the raise goal, so the engine must serve
+        # the calculated raise instead of the flattened keyed clip.
+        eng = MotionEngine(StubGenerator(pattern="push-through-thigh"))
+        res = eng.generate(synthetic_request(seed=42))
+        self.assertTrue(res["ok"], res.get("checks"))
+        self.assertTrue(res.get("calculatedBackup"), res)
+        self.assertEqual(res["kind"], "calculated")
+        self.assertGreaterEqual(res["checks"]["goal"]["raiseR"]["riseFromRestM"], 0.20)
+
+    def test_calculated_lying_raise_survives_correction(self):
+        # PHY11b ratchet regression (synthetic form): on a lying rig the
+        # designed raise must still elevate the wrist after correction --
+        # the old repair ladder returned every penetrating frame to rest.
+        import calculated as calculated_mod
+
+        skel = Skeleton.from_dict({"nodes": _extended_nodes()})
+        pose = RestingPose.load(_supine_pose())
+        world = fk_all(skel, pose)
+        tracks, frames = calculated_mod.build_tracks("raise-right-arm", skel, pose, world, "lying", 3.0, 42)
+        surfaces = collision.build_surfaces(skel, pose, world, "lying", set(tracks))
+        corrected, _report = collision.correct_tracks(skel, pose, world, tracks, set(tracks), surfaces)
+        goal = collision.goal_checks(skel, pose, world, corrected, "raise-right-arm", "lying")
+        self.assertTrue(goal["passed"], goal)
+        self.assertGreaterEqual(goal["metrics"]["raiseR"]["riseFromRestM"], 0.20)
+
+
+class PointFrameTest(unittest.TestCase):
+    """PHY11b item 1, through both sides: plan sender direction -> service
+    FK (calculated point) -> support-yaw runtime matrix -> angle to the
+    runtime monitor vector, for supine and seated at non-zero headings."""
+
+    def _runtime_angle(self, tracks, frames, pose, theta_support, runtime_target):
+        skel = Skeleton.from_dict({"nodes": _extended_nodes()})
+        pose_obj = RestingPose.load(pose)
+        world = fk_all(skel, pose_obj)
+        # Hold frame: where the index tip is farthest from the shoulder.
+        best_f, best_dir = 0, None
+        tracked = {"upperarm01.R", "finger2-3.R"}
+        for f in range(frames):
+            d = {b: np.array(v[f * 3 : f * 3 + 3], float) for b, v in tracks.items()}
+            got = fk_with_deltas(skel, pose_obj, world, d, tracked)
+            vec = got["finger2-3.R"][1] - got["upperarm01.R"][1]
+            if best_dir is None or np.linalg.norm(vec) > np.linalg.norm(best_dir):
+                best_f, best_dir = f, vec
+        svc_dir = best_dir / max(np.linalg.norm(best_dir), 1e-12)
+        c, s = np.cos(theta_support), np.sin(theta_support)
+        runtime_dir = np.array([c * svc_dir[0] + s * svc_dir[2], svc_dir[1], -s * svc_dir[0] + c * svc_dir[2]])
+        return _angle_deg(runtime_dir, np.asarray(runtime_target, float)), best_f
+
+    def test_supine_point_aims_at_monitor_in_runtime(self):
+        from make_fallbacks import monitor_direction_for_actor
+
+        plan = {
+            "items": [
+                {
+                    "actorId": "p1",
+                    "kind": "support",
+                    "supportKind": "stretcher",
+                    "centre": {"x": 1.0, "z": 2.0},
+                    "rotationDeg": 90,
+                    "localW": 0.9,
+                    "localD": 2.1,
+                },
+                {"equipmentId": "bedside-monitor", "kind": "equipment", "centre": {"x": 3.0, "z": 1.6}},
+            ]
+        }
+        svc_dir = monitor_direction_for_actor(plan, "p1", "lying", "stretcher")
+        self.assertIsNotNone(svc_dir)
+        # Head plan-west, stretcher head axis -Z -> support yaw +90 deg.
+        # Plan delta (2.0 east, -0.4 north) -> runtime (2.0, -dz_plan=+0.4).
+        eng = MotionEngine(StubGenerator())
+        pose = _supine_pose()
+        req = {
+            "movement": "point-at-monitor",
+            "person": "p1",
+            "posture": "lying",
+            "duration": 3.0,
+            "seed": 7,
+            "rig": {"skeleton": {"nodes": _extended_nodes()}},
+            "resting_pose": pose,
+            "target_direction": svc_dir,
+            "correct": False,
+        }
+        res = eng.generate(req)
+        self.assertTrue(res["ok"], res)
+        angle, _f = self._runtime_angle(res["tracks"], res["frames"], pose, np.pi / 2, [2.0, svc_dir[1], 0.4])
+        self.assertLessEqual(angle, 15.0)
+
+    def test_seated_point_aims_at_monitor_in_runtime(self):
+        from make_fallbacks import monitor_direction_for_actor
+
+        plan = {
+            "items": [
+                {"actorId": "p1", "kind": "chair", "centre": {"x": 2.0, "z": 2.0}, "rotationDeg": 270},
+                {"equipmentId": "bedside-monitor", "kind": "equipment", "centre": {"x": 2.4, "z": 4.0}},
+            ]
+        }
+        svc_dir = monitor_direction_for_actor(plan, "p1", "seated", "chair")
+        self.assertIsNotNone(svc_dir)
+        # Chair front plan-east at rot270 -> runtime east -> support yaw
+        # atan2(1, 0) = +90 deg. Plan delta (0.4, 2.0) -> runtime (0.4, -2.0).
+        eng = MotionEngine(StubGenerator())
+        pose = extended_pose()
+        req = {
+            "movement": "point-at-monitor",
+            "person": "p1",
+            "posture": "seated",
+            "duration": 3.0,
+            "seed": 7,
+            "rig": {"skeleton": {"nodes": _extended_nodes()}},
+            "resting_pose": pose,
+            "target_direction": svc_dir,
+            "correct": False,
+        }
+        res = eng.generate(req)
+        self.assertTrue(res["ok"], res)
+        angle, _f = self._runtime_angle(res["tracks"], res["frames"], pose, np.pi / 2, [0.4, svc_dir[1], -2.0])
+        self.assertLessEqual(angle, 15.0)
+
+    def test_lying_point_behind_head_is_a_plain_refusal(self):
+        eng = MotionEngine(StubGenerator())
+        pose = _supine_pose()
+        # Torso (toward head) is -Z in this support frame; aiming along it
+        # points past the head end.
+        req = {
+            "movement": "point-at-monitor",
+            "person": "p1",
+            "posture": "lying",
+            "duration": 3.0,
+            "seed": 7,
+            "rig": {"skeleton": {"nodes": _extended_nodes()}},
+            "resting_pose": pose,
+            "target_direction": [0.0, 0.2, -1.0],
+            "correct": False,
+        }
+        res = eng.generate(req)
+        self.assertFalse(res["ok"], res)
+        self.assertEqual(res["status"], "refused")
+        self.assertIn("behind the person's head", res["plainReason"])
 
 
 if __name__ == "__main__":

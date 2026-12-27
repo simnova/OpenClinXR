@@ -76,7 +76,11 @@ class StubGenerator:
         t = np.linspace(0.0, 1.0, frames)
         env = np.zeros(frames) if neutral else np.sin(np.pi * np.clip(t, 0, 1)) ** 2
         rng = np.random.default_rng(seed)
-        amp = 1.15 + 0.05 * float(rng.random()) if not neutral else 0.0
+        # PHY11b: the stub raise must clear the shoulder line like the real
+        # keyed raises do (1.7 rad about the shoulder puts the hand above
+        # shoulder height); at the old 1.15-1.2 rad it stopped ~20 cm below
+        # the shoulder, which the movement goal now rightly refuses.
+        amp = 1.7 + 0.05 * float(rng.random()) if not neutral else 0.0
         rest = _stub_rest_joints()
         joints = np.tile(rest, (frames, 1, 1))
         grot = np.tile(np.eye(3), (frames, 77, 1, 1))

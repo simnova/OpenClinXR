@@ -307,6 +307,44 @@ describe("resolveActorMovement order: live checked, else saved, else recorded no
     expect(result).toEqual({ state: "none", reason: "monitor_unavailable" });
     expect(generate).not.toHaveBeenCalled();
   });
+  it("PHY11b review: no monitor in the bundle means no saved fallback either", async () => {
+    const readText = async (path: string) =>
+      path.endsWith("__seated__point-at-monitor.json")
+        ? JSON.stringify(liveClip({ movement: "point-at-monitor", source: "fallback" }))
+        : null;
+    const result = await resolveActorMovement({
+      ...baseDeps,
+      movementId: "point-at-monitor",
+      motionPort: portReturning(liveClip({ movement: "point-at-monitor" })),
+      monitorTargetForPerson: async () => null,
+      fallbackDir: "/fallbacks",
+      readText,
+    });
+    expect(result).toEqual({ state: "none", reason: "monitor_unavailable" });
+  });
+  it("PHY11b: a plain behind-the-head refusal is final and serves no fallback", async () => {
+    const plain = "monitor behind head: the monitor is behind the person's head, so they cannot point at it while lying down";
+    const readText = async (path: string) =>
+      path.endsWith("__seated__point-at-monitor.json")
+        ? JSON.stringify(liveClip({ movement: "point-at-monitor", source: "fallback" }))
+        : null;
+    const result = await resolveActorMovement({
+      ...baseDeps,
+      movementId: "point-at-monitor",
+      motionPort: portReturning({ ok: false, status: "refused", reason: "monitor_behind_head", plainReason: plain }),
+      monitorTargetForPerson: async () => [0.1, 0.2, -1],
+      fallbackDir: "/fallbacks",
+      readText,
+    });
+    expect(result).toEqual({ state: "none", reason: plain });
+  });
+  it("PHY11b: a saved clip whose goal failed is not served", async () => {
+    const validation = validateMotionClip(
+      liveClip({ source: "fallback", checks: { passed: true, failed: [], goalPassed: false } }),
+      "raise-right-arm",
+    );
+    expect(validation).toMatchObject({ ok: false, reason: "goal_not_passed" });
+  });
   it("PHY11: the HTTP port forwards target_direction", async () => {
     const seen: Array<Record<string, unknown>> = [];
     const fetchImpl = (async (_url: string, init: { body: string }) => {
@@ -363,6 +401,55 @@ describe("monitorDirectionInPersonFrame (PHY11)", () => {
     expect(dir?.[0]).toBeCloseTo(0, 9);
     expect(dir?.[2]).toBeCloseTo(1, 9);
     expect(dir?.[1]).toBeCloseTo(1.25 - (0.72 + 0.12), 9);
+  });
+  it("PHY11b supine bed with support heading pi: a monitor past the foot end is -X in the service frame", () => {
+    // PHY11 proof geometry: bed support yawed pi (head at support +X lands
+    // at runtime -X, headboard west), actor heading 0 (supine convention),
+    // monitor at runtime +X past the foot end. Service direction must be
+    // toward the feet: -X. The old anatomical decomposition returned +X
+    // (toward the headboard) and the patient pointed the wrong way.
+    const dir = monitorDirectionInPersonFrame(
+      layoutWith({
+        supports: [{ actorId: "p1", supportKind: "bed", glbFileName: "bed.glb", fixtureSlotId: "bed", position: { x: 0, z: 0 }, headingRadians: Math.PI, footprintMeters: { w: 2, d: 0.9 }, deckTopYMeters: 0.59 }],
+        actors: [{ actorId: "p1", posture: "supine", position: { x: -0.875, z: -0.135 }, headingRadians: 0 }],
+        equipment: [{ equipmentId: "bedside_monitor_equipment", planEquipmentId: "bedside-monitor", position: { x: 1.82, z: -0.145 }, headingRadians: -Math.PI / 2, label: "Monitor" }],
+      }),
+      "p1",
+    );
+    expect(dir?.[0]).toBeCloseTo(-2.695, 9);
+    expect(dir?.[2]).toBeCloseTo(0.01, 9);
+    expect(dir?.[1]).toBeCloseTo(1.25 - (0.59 + 0.12), 9);
+  });
+  it("PHY11b supine with a non-zero support heading resolves through the support yaw", () => {
+    // Support yaw +90deg (bed +X head axis lands at runtime -Z), actor
+    // heading -90deg (supine convention for that head direction). A
+    // monitor at runtime +X from the actor is service +Z: the old
+    // decomposition returned -Z.
+    const dir = monitorDirectionInPersonFrame(
+      layoutWith({
+        supports: [{ actorId: "p1", supportKind: "bed", glbFileName: "bed.glb", fixtureSlotId: "bed", position: { x: 0, z: 0 }, headingRadians: Math.PI / 2, footprintMeters: { w: 2, d: 0.9 }, deckTopYMeters: 0.72 }],
+        actors: [{ actorId: "p1", posture: "supine", position: { x: 0, z: 0 }, headingRadians: -Math.PI / 2 }],
+        equipment: [{ equipmentId: "bedside_monitor_equipment", planEquipmentId: "bedside-monitor", position: { x: 1, z: 0 }, headingRadians: 0, label: "Monitor" }],
+      }),
+      "p1",
+    );
+    expect(dir?.[0]).toBeCloseTo(0, 9);
+    expect(dir?.[2]).toBeCloseTo(1, 9);
+  });
+  it("PHY11b seated with a non-zero heading resolves through the chair yaw", () => {
+    // Chair/actor heading 2.0 rad; monitor at runtime (+1.0, +0.5).
+    // Inverse yaw: x' = cos2*1 - sin2*0.5 = -0.8708, z' = sin2*1 + cos2*0.5 = 0.7013.
+    const dir = monitorDirectionInPersonFrame(
+      layoutWith({
+        supports: [{ actorId: "p1", supportKind: "chair", glbFileName: "chair.glb", fixtureSlotId: "family_chair", position: { x: 0, z: 0 }, headingRadians: 2.0, footprintMeters: { w: 0.4, d: 0.4 }, seatHeightMeters: 0.45 }],
+        actors: [{ actorId: "p1", posture: "seated", position: { x: 0, z: 0 }, headingRadians: 2.0 }],
+        equipment: [{ equipmentId: "bedside_monitor_equipment", planEquipmentId: "bedside-monitor", position: { x: 1, z: 0.5 }, headingRadians: 0, label: "Monitor" }],
+      }),
+      "p1",
+    );
+    expect(dir?.[0]).toBeCloseTo(-0.8708, 3);
+    expect(dir?.[2]).toBeCloseTo(0.7013, 3);
+    expect(dir?.[1]).toBeCloseTo(0.1, 9);
   });
   it("no monitor in the bundle layout returns null", () => {
     expect(

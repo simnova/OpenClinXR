@@ -28,7 +28,7 @@ import time
 
 import numpy as np
 
-from rig import RestingPose, Skeleton, fk_with_deltas
+from rig import RestingPose, Skeleton, fk_with_deltas, person_frame
 
 WRIST_LIMIT_DEG = 95.0
 CORRECTION_BUDGET_S = 1.5
@@ -838,6 +838,231 @@ def check_tracks(skel, pose, rest_world, tracks, surfaces) -> dict:
     }
 
 
+# --- Movement goals (PHY11b): a clip that does not visibly do the movement
+# must not pass just because it is smooth and clear of surfaces. Each goal
+# is measured from the finished (post-correction) tracks by the same FK the
+# checks above use, against bars set from the designed peaks:
+# - raise: designed peaks lift the wrist 0.39-0.53 m from rest (measured on
+#   the real rigs, lying and seated) and at/above the shoulder line; the
+#   bar (0.20 m rise, wrist no more than 2 cm below the shoulder line at
+#   peak rise) is roughly half the designed rise, so natural fill-in
+#   variation passes while a flattened 8 cm scrape (0.00 m rise, measured)
+#   fails.
+# - wave: the raised wrist must swing side to side -- at least two
+#   traversals of >=5 cm across its midline while raised (designed swings
+#   are ~10-25 cm peak to peak).
+# - turn head: yaw of the head's facing direction about the torso (neck)
+#   axis, designed at 45 deg each way; bar 25 deg each way asked for.
+# - deep breath: there is no ribcage scaling in this rig -- the calculated
+#   breath rotates spine05..spine01 cumulatively 12 deg about the side axis
+#   (plus neck/head extension and a shoulder roll), which carries the
+#   chest joint (spine01) ~56 mm along the expansion direction. The goal
+#   measures that carried chest displacement (>=20 mm, about a third of
+#   designed), never head travel.
+# - lean forward: trunk chord (root->neck02) angle, designed 27-33 deg;
+#   bar 18 deg. Shrug: shoulder joints toward the head, designed >=2 cm;
+#   bar 12 mm. Point-at-monitor is judged in engine.py from its aim angle.
+
+RAISE_RISE_MIN_M = 0.20
+RAISE_SHOULDER_MIN_M = -0.02
+WAVE_SWING_MIN_M = 0.05
+WAVE_TRAVERSALS_MIN = 2
+HEAD_YAW_MIN_DEG = 25.0
+BREATH_CHEST_MIN_M = 0.020
+LEAN_CHORD_MIN_DEG = 18.0
+SHRUG_RISE_MIN_M = 0.012
+
+
+def _goal_series(skel, pose, rest_world, tracks, tracked):
+    bones = list(tracks)
+    frames = len(np.asarray(tracks[bones[0]], float)) // 3 if bones else 0
+    flat = {b: np.asarray(tracks[b], float).reshape(-1, 3) for b in bones}
+    pos = {n: [] for n in tracked}
+    rots = {n: [] for n in tracked}
+    for f in range(frames):
+        deltas = {b: flat[b][f] for b in bones}
+        got = fk_with_deltas(skel, pose, rest_world, deltas, set(tracked))
+        for n in tracked:
+            if n in got:
+                rots[n].append(got[n][0])
+                pos[n].append(got[n][1])
+    return {n: np.array(v, float) for n, v in pos.items()}, rots, frames
+
+
+def _raise_metrics(pos, rest_pos, frame, away, side):
+    wrist = pos.get(f"wrist.{side}")
+    shoulder = pos.get(f"upperarm01.{side}")
+    if wrist is None or shoulder is None or len(wrist) == 0:
+        return None
+    rest_wrist = rest_pos[f"wrist.{side}"]
+    rest_shoulder = rest_pos[f"upperarm01.{side}"]
+    rise = (wrist - rest_wrist) @ away
+    k = int(np.argmax(rise))
+    travel = float(np.max(np.linalg.norm(wrist - rest_wrist, axis=1)))
+    return {
+        "riseFromRestM": round(float(rise[k]), 3),
+        "aboveShoulderM": round(float((wrist[k] - rest_shoulder) @ away), 3),
+        "wristTravelM": round(travel, 3),
+        "peakFrame": k,
+    }
+
+
+def _raise_ok(metrics) -> bool:
+    return (
+        metrics is not None
+        and metrics["riseFromRestM"] >= RAISE_RISE_MIN_M
+        and metrics["aboveShoulderM"] >= RAISE_SHOULDER_MIN_M
+    )
+
+
+def _wave_swing_count(wrist, shoulder_rest, side_axis, away, rest_wrist) -> tuple[int, float]:
+    """Side-to-side traversals of the raised wrist across its midline."""
+    if wrist is None or len(wrist) == 0:
+        return 0, 0.0
+    side_values = (wrist - shoulder_rest) @ side_axis
+    rise = (wrist - rest_wrist) @ away
+    raised = [i for i in range(len(wrist)) if rise[i] >= 0.15]
+    if len(raised) < 3:
+        return 0, 0.0
+    vals = np.array([side_values[i] for i in raised])
+    # Light smoothing (window 3) so one-frame FK jitter cannot count.
+    if len(vals) >= 3:
+        vals = np.array([np.mean(vals[max(0, i - 1) : i + 2]) for i in range(len(vals))])
+    span = float(np.max(vals) - np.min(vals))
+    centre = float((np.max(vals) + np.min(vals)) / 2)
+    hi, lo = centre + WAVE_SWING_MIN_M / 2, centre - WAVE_SWING_MIN_M / 2
+    state = 0
+    count = 0
+    for v in vals:
+        if v >= hi:
+            if state == -1:
+                count += 1
+            state = 1
+        elif v <= lo:
+            if state == 1:
+                count += 1
+            state = -1
+    return count, round(span, 3)
+
+
+def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str) -> dict:
+    """Did the finished clip actually do the movement? (Beside check_tracks.)
+
+    Returns {"passed", "failed", "metrics"}; movements without a goal here
+    (free prompts, point-at-monitor -- judged by its aim angle in
+    engine.py) pass with applicable=False."""
+    frame = person_frame(skel, rest_world)
+    rest_pos = frame["positions"]
+    # person_frame falls back to a hip when neck02 is absent (small test
+    # rigs), which tilts the torso axis badly; use the topmost spine/neck
+    # bone actually present instead.
+    if "neck02" not in rest_pos:
+        top = next((n for n in ("neck03", "head", "spine01", "spine02", "spine03", "spine04", "spine05") if n in rest_pos), None)
+        if top is not None and "root" in rest_pos:
+            torso = rest_pos[top] - rest_pos["root"]
+            n = float(np.linalg.norm(torso))
+            if n > 1e-9:
+                torso = torso / n
+                side = frame["side"] - torso * float(frame["side"] @ torso)
+                sn = float(np.linalg.norm(side))
+                if sn > 1e-9:
+                    side = side / sn
+                    facing = np.cross(side, torso)
+                    facing = facing / max(float(np.linalg.norm(facing)), 1e-12)
+                    torso2 = np.cross(facing, side)
+                    frame = {**frame, "side": side, "torso_up": torso2, "facing": facing}
+    away = frame["facing"] if posture == "lying" else frame["torso_up"]
+    failed: list[str] = []
+    metrics: dict = {"movementId": movement_id, "posture": posture}
+
+    def _series(names):
+        pos, rots, _frames = _goal_series(skel, pose, rest_world, tracks, {n for n in names if n in rest_pos})
+        return pos, rots
+
+    if movement_id in ("raise-right-arm", "raise-left-arm", "raise-both-arms", "wave"):
+        sides = {"raise-right-arm": ["R"], "raise-left-arm": ["L"], "raise-both-arms": ["L", "R"], "wave": ["R"]}[movement_id]
+        names = {n for s in sides for n in (f"wrist.{s}", f"upperarm01.{s}")}
+        if movement_id == "wave":
+            names.add("finger3-3.R")
+        pos, _rots = _series(names)
+        for s in sides:
+            m = _raise_metrics(pos, rest_pos, frame, away, s)
+            metrics[f"raise{s}"] = m
+            if not _raise_ok(m):
+                failed.append(f"goal_raise_{'right' if s == 'R' else 'left'}_arm")
+        if movement_id == "wave":
+            count, span = _wave_swing_count(
+                pos.get("wrist.R"), rest_pos["upperarm01.R"], frame["side"], away, rest_pos["wrist.R"]
+            )
+            metrics["wave"] = {"sideToSideTraversals": count, "sideSpanM": span}
+            if count < WAVE_TRAVERSALS_MIN:
+                failed.append("goal_wave_swings")
+    elif movement_id in ("turn-head", "turn-head-left", "turn-head-right"):
+        pos, rots = _series({"head"})
+        yaws: list[float] = []
+        if "head" in rots and rots["head"]:
+            rest_rot = rest_world[skel.name2idx["head"]][:3, :3]
+            torso = frame["torso_up"]
+            f_rest = frame["facing"]
+            fr = f_rest - torso * float(f_rest @ torso)
+            fr = fr / max(float(np.linalg.norm(fr)), 1e-12)
+            for r in rots["head"]:
+                rel = r @ rest_rot.T
+                f_cur = rel @ f_rest
+                fc = f_cur - torso * float(f_cur @ torso)
+                fc = fc / max(float(np.linalg.norm(fc)), 1e-12)
+                yaws.append(float(np.degrees(np.arctan2(float(np.cross(fr, fc) @ torso), float(fr @ fc)))))
+        max_deg = round(max(yaws), 1) if yaws else 0.0
+        min_deg = round(min(yaws), 1) if yaws else 0.0
+        metrics["headYaw"] = {"maxDeg": max_deg, "minDeg": min_deg, "maxAbsDeg": max(abs(max_deg), abs(min_deg))}
+        both = movement_id == "turn-head"
+        if (both and not (max_deg >= HEAD_YAW_MIN_DEG and min_deg <= -HEAD_YAW_MIN_DEG)) or (
+            movement_id == "turn-head-left" and max_deg < HEAD_YAW_MIN_DEG
+        ) or (movement_id == "turn-head-right" and min_deg > -HEAD_YAW_MIN_DEG):
+            failed.append("goal_turn_head_yaw")
+    elif movement_id == "deep-breath":
+        pos, _rots = _series({"spine01", "spine03", "upperarm01.L", "upperarm01.R", "head"})
+        expansion = frame["facing"] if posture == "lying" else -frame["facing"]
+        chest_name = "spine01" if "spine01" in pos and len(pos["spine01"]) else "spine03"
+        chest_m = None
+        if chest_name in pos and len(pos[chest_name]):
+            along = (pos[chest_name] - rest_pos[chest_name]) @ expansion
+            chest_m = round(float(np.max(along)), 4)
+        metrics["deepBreath"] = {
+            "chestExpansionM": chest_m,
+            "chestBone": chest_name,
+            "drivenBy": "spine extension rotation (spine05..spine01 cumulative) carrying chest and shoulders; no ribcage scaling",
+        }
+        if chest_m is None or chest_m < BREATH_CHEST_MIN_M:
+            failed.append("goal_deep_breath_chest")
+    elif movement_id == "lean-forward":
+        pos, _rots = _series({"neck02", "root"})
+        chord_deg = 0.0
+        if "neck02" in pos and "root" in pos and len(pos["neck02"]):
+            rest_chord = rest_pos["neck02"] - rest_pos["root"]
+            rest_u = rest_chord / max(float(np.linalg.norm(rest_chord)), 1e-12)
+            for a, b in zip(pos["neck02"], pos["root"]):
+                v = a - b
+                v = v / max(float(np.linalg.norm(v)), 1e-12)
+                chord_deg = max(chord_deg, float(np.degrees(np.arccos(np.clip(float(v @ rest_u), -1.0, 1.0)))))
+        metrics["leanForward"] = {"trunkChordDeg": round(chord_deg, 1)}
+        if chord_deg < LEAN_CHORD_MIN_DEG:
+            failed.append("goal_lean_forward")
+    elif movement_id == "shrug":
+        pos, _rots = _series({"upperarm01.L", "upperarm01.R"})
+        rises = {}
+        for s in ("L", "R"):
+            n = f"upperarm01.{s}"
+            if n in pos and len(pos[n]):
+                rises[s] = round(float(np.max((pos[n] - rest_pos[n]) @ frame["torso_up"])), 4)
+        metrics["shrug"] = {"shoulderRiseM": rises}
+        if not rises or max(rises.values()) < SHRUG_RISE_MIN_M:
+            failed.append("goal_shrug")
+    else:
+        return {"passed": True, "failed": [], "metrics": {**metrics, "applicable": False}}
+    return {"passed": not failed, "failed": failed, "metrics": metrics}
+
+
 def correct_tracks(
     skel: Skeleton,
     pose: RestingPose,
@@ -1127,6 +1352,22 @@ def correct_tracks(
                 if depths[side][0] <= _clear_limit(side):
                     continue
                 accepted = None
+                # PHY11b ratchet fix: the 0.0 rung (rest) clears the
+                # baseline-relative bar by construction at EVERY frame, so
+                # accepting it whenever the first step toward the target
+                # pushes a hand point deeper than its rest depth reset the
+                # arm to rest frame after frame (measured on the g1 lying
+                # patient: right thumb rest depth 4.1 mm into the thigh
+                # capsule; raising the right arm sweeps the thumb deeper
+                # for the first frames, every rung down to 0.1 failed, and
+                # 0.0 flattened the whole clip to ~8 cm of travel while the
+                # left arm, whose thumb exits its capsule immediately, kept
+                # 77 cm). But 0.0 clamped toward a RAISED previous frame is
+                # also the gradual-decay step on the return path, so the
+                # rung stays -- with a progress guard in _try_stage: a
+                # scale-0 trial that lands back on the previous frame
+                # (no progress) is rejected and the repair falls through
+                # to the Jacobian lift / blend instead.
                 ladder = (0.85, 0.7, 0.55, 0.4, 0.25, 0.1, 0.0)
 
                 other = "R" if side == "L" else "L"
@@ -1144,6 +1385,10 @@ def correct_tracks(
                         for b in cand:
                             trial[b] = deltas[b] * s_try
                         trial_c, _ch = _clamp_to_prev(trial, prev, prev_step)
+                        if s_try == 0.0 and all(
+                            float(np.linalg.norm(_step_vec(trial_c[b], prev[b]))) < 1e-6 for b in cand
+                        ):
+                            continue  # no progress from prev: would ratchet at rest
                         d_try = _depths_of(trial_c)
                         if _accepts(d_try):
                             return trial_c, d_try
@@ -1212,8 +1457,30 @@ def correct_tracks(
     # smoothed trajectory penetrates, walk forward blending
     # penetrating frames toward their (repaired) predecessor --
     # depth-safe and step-safe, at the cost of a few frames of lag.
+    # PHY11b: _steps_ok's internal margins (9.5/2.5) are stricter than the
+    # check bars (10/3.0); a stage-2 result at 9.5/2.50 already passes the
+    # checks, and running blur+blend attempts on it only made it worse
+    # (measured on calculated lying wave: attempt 0 at 9.5/2.50, attempt 5
+    # at 9.5/8.56, never converging back). So break as soon as the actual
+    # check bars pass with a rounding margin (9.8/2.9; 4-decimal rounding
+    # moves a step by <0.01 deg), and keep the best attempt seen.
+    def _depths_clear(fd_list):
+        return all(max(d[0] - rest_side_depth[s] for s, d in fd.items()) <= 0.0005 for fd in fd_list)
+
+    _best_flat = None
+    _best_score = None
+
+    def _remember(fl, fd_list):
+        nonlocal _best_flat, _best_score
+        s_deg, c_deg = _track_step_stats(fl, bones)
+        score = (0 if (_depths_clear(fd_list) and s_deg <= 9.8 and c_deg <= 2.9) else 1, max(s_deg, c_deg))
+        if _best_score is None or score < _best_score:
+            _best_score = score
+            _best_flat = {b: fl[b].copy() for b in bones}
+
     for _attempt in range(6):
-        if _steps_ok(flat, bones):
+        _remember(flat, final)
+        if _steps_ok(flat, bones) or (_best_score is not None and _best_score[0] == 0):
             break
         if time.monotonic() > give_up_at:
             report["timed_out"] = True
@@ -1250,6 +1517,14 @@ def correct_tracks(
                 cand = {b: flat[b][f].copy() for b in bones}
             final[f] = d_now
             prev_d = {b: flat[b][f].copy() for b in bones}
+        final = [depths_at(f, flat) for f in range(frames)]
+    _remember(flat, final)
+    if _best_flat is not None and _best_score is not None:
+        _s_now, _c_now = _track_step_stats(flat, bones)
+        _now_score = (0 if (_depths_clear(final) and _s_now <= 9.8 and _c_now <= 2.9) else 1, max(_s_now, _c_now))
+        if _best_score < _now_score:
+            flat = _best_flat
+    if not _steps_ok(flat, bones):
         final = [depths_at(f, flat) for f in range(frames)]
     worst_after = max((max(d[0] for d in frame_depths.values()) for frame_depths in final), default=0.0)
     out = {}

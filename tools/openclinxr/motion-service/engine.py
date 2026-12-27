@@ -37,6 +37,28 @@ from rig import RestingPose, Skeleton, fk_all, fk_with_deltas
 FPS = 30.0
 # A pointing hand further off than this misleads whoever looks along it.
 POINT_MISS_LIMIT_DEG = 25.0
+# PHY11b goal: the index aim at the hold must land within this of the target
+# direction or the clip is not served (the in-app bar is the same 15 deg,
+# shoulder-to-fingertip against shoulder-to-screen-centre).
+POINT_GOAL_DEG = 15.0
+
+
+def _point_refusal(exc: ValueError, movement_id: str) -> dict | None:
+    """Plain refusal for a point the person cannot naturally make."""
+    msg = str(exc)
+    if "monitor behind head" in msg:
+        reason = "monitor_behind_head"
+    elif "point target is behind the person" in msg:
+        reason = "monitor_behind_person"
+    else:
+        return None
+    return {
+        "ok": False,
+        "status": "refused",
+        "reason": reason,
+        "plainReason": msg,
+        "movement": movement_id,
+    }
 
 
 def _fingerprint(obj) -> str:
@@ -75,22 +97,27 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
         tdir = tv - rest_shoulder
         tdir = tdir / max(float(np.linalg.norm(tdir)), 1e-12)
     tracked = {"wrist.R", tip}
-    # Peak = middle of the pointing hold plateau (calculated.py
-    # _point_env: rise ends at 30% of the clip, hold lasts ~0.6 s).
-    hold_end = min(0.75, 0.30 + 0.6 / max(float(duration), 0.1))
-    best_f = int(round(0.5 * (0.30 + hold_end) * (frames - 1)))
-    best_f = min(max(best_f, 0), frames - 1)
-    d = {b: np.array(v[best_f * 3 : best_f * 3 + 3], float) for b, v in tracks.items()}
-    got = fk_with_deltas(skel, pose, rest_world, d, tracked)
-    wr, tp = got["wrist.R"][1], got[tip][1]
-    idx_dir = tp - wr
-    idx_dir = idx_dir / max(float(np.linalg.norm(idx_dir)), 1e-12)
-    if tkind == "direction":
-        want = tdir
-    else:
-        want = np.asarray(tval, float) - wr
-        want = want / max(float(np.linalg.norm(want)), 1e-12)
-    ang = float(np.degrees(np.arccos(np.clip(float(idx_dir @ want), -1.0, 1.0))))
+    # PHY11b: aim is judged at the best hold frame in the plateau window
+    # (30%-75% of the clip), not one fixed frame -- the lying point now
+    # staggers wrist rotation after the arm lift, so the full aim lands
+    # later in the hold than the old fixed midpoint.
+    lo_f = int(round(0.30 * (frames - 1)))
+    hi_f = int(round(0.75 * (frames - 1)))
+    best_f, ang = lo_f, 181.0
+    for f in range(lo_f, hi_f + 1):
+        d = {b: np.array(v[f * 3 : f * 3 + 3], float) for b, v in tracks.items()}
+        got = fk_with_deltas(skel, pose, rest_world, d, tracked)
+        wr, tp = got["wrist.R"][1], got[tip][1]
+        idx_dir = tp - wr
+        idx_dir = idx_dir / max(float(np.linalg.norm(idx_dir)), 1e-12)
+        if tkind == "direction":
+            want = tdir
+        else:
+            want = np.asarray(tval, float) - wr
+            want = want / max(float(np.linalg.norm(want)), 1e-12)
+        a = float(np.degrees(np.arccos(np.clip(float(idx_dir @ want), -1.0, 1.0))))
+        if a < ang:
+            best_f, ang = f, a
     return {
         "peakFrame": int(best_f),
         "indexAngleDeg": round(ang, 2),
@@ -120,6 +147,12 @@ class MotionEngine:
         if not path.is_file():
             return None
         clip = json.loads(path.read_text())
+        # PHY11b: a saved clip whose own goal check failed is never served.
+        # (Files saved before goals existed carry no goalPassed and are
+        # served as before; make_fallbacks only writes goal-passing clips.)
+        checks = clip.get("checks") if isinstance(clip, dict) else None
+        if isinstance(checks, dict) and checks.get("goalPassed") is False:
+            return None
         return {**clip, "source": "fallback", "ok": True}
 
     def fallback_for(self, request: dict, live_result: dict) -> dict | None:
@@ -148,6 +181,65 @@ class MotionEngine:
 
     # -- main synchronous generation ---------------------------------------------------
     def generate(self, request: dict) -> dict:
+        """Serve a clip that passes its checks AND its movement goal.
+
+        PHY11b order: the requested seed, then the next seeds, then the
+        calculated movement when one exists for this movement, then the
+        caller's fallback handling (queue/API), then a plain refusal. A
+        point-at-monitor refusal (monitor behind the person/head) returns
+        immediately as a refused result with a plain reason -- retrying the
+        same geometry cannot help. Deadline-aware: with a caller
+        deadline_ms, seed retries stop once half the budget is spent when a
+        calculated backup exists (the backup is the cheap deterministic
+        path), and stop entirely once the budget is spent."""
+        started_mono = time.monotonic()
+        resolved = movements_mod.resolve(request, self.movements)
+        seed0 = int(request.get("seed", 42)) & 0x7FFFFFFF
+        deadline_ms = request.get("deadline_ms")
+        deadline_s = float(deadline_ms) / 1000.0 if deadline_ms else None
+        movement_id = resolved["movement_id"]
+        can_backup = resolved["kind"] != "calculated" and movement_id in calculated_mod.CALCULATED_IDS
+        seeds = [seed0, (seed0 + 1) & 0x7FFFFFFF, (seed0 + 2) & 0x7FFFFFFF]
+        last_failure: dict | None = None
+        attempts = 0
+        for i, sd in enumerate(seeds):
+            if i > 0:
+                elapsed = time.monotonic() - started_mono
+                if deadline_s is not None and elapsed >= deadline_s:
+                    break
+                if deadline_s is not None and can_backup and elapsed >= deadline_s * 0.5:
+                    break
+            attempts += 1
+            try:
+                result = self._generate_once({**request, "seed": sd}, force_calculated=False)
+            except ValueError as exc:
+                refused = _point_refusal(exc, movement_id)
+                if refused is not None:
+                    return refused
+                raise
+            if result.get("ok"):
+                return {**result, "attempts": attempts}
+            last_failure = result
+            if result.get("reason") == "target_not_reached":
+                # Deterministic calculated geometry; next seeds aim identically.
+                break
+        if can_backup:
+            attempts += 1
+            try:
+                result = self._generate_once(request, force_calculated=True)
+            except ValueError as exc:
+                refused = _point_refusal(exc, movement_id)
+                if refused is not None:
+                    return refused
+                raise
+            if result.get("ok"):
+                return {**result, "attempts": attempts, "calculatedBackup": True}
+            last_failure = result
+        if last_failure is not None:
+            return {**last_failure, "attempts": attempts}
+        return {"ok": False, "status": "failed_checks", "reason": "no_attempt", "movement": movement_id}
+
+    def _generate_once(self, request: dict, force_calculated: bool = False) -> dict:
         started = time.perf_counter()
         resolved = movements_mod.resolve(request, self.movements)
         duration = float(request.get("duration", 3.0))
@@ -156,7 +248,7 @@ class MotionEngine:
         steps = clamp_steps(request.get("steps", getattr(self.generator, "default_steps", 15)))
         person = str(request.get("person") or "")
         posture = resolved["posture"]
-        kind = resolved["kind"]
+        kind = "calculated" if force_calculated else resolved["kind"]
         _tkind, target_val = _target_from_request(request)
         if resolved.get("needs_target") and target_val is None:
             # PHY8: point-at-monitor with no caller target is an error;
@@ -180,6 +272,7 @@ class MotionEngine:
                 rig_fp,
                 rest_fp,
                 bool(request.get("correct", True)),
+                bool(force_calculated),
                 json.dumps(target_val, sort_keys=True, default=str) if target_val is not None else None,
             ],
             sort_keys=True,
@@ -269,34 +362,48 @@ class MotionEngine:
             tracks, collision_report = collision_mod.correct_tracks(
                 skel, pose, rest_world, tracks, set(allowed), surfaces
             )
-        if request.get("correct", True):
-            checks = collision_mod.check_tracks(skel, pose, rest_world, tracks, surfaces)
-            if collision_report.get("timed_out"):
-                checks = {**checks, "passed": False, "failed": ["correction_timed_out", *checks["failed"]]}
-            if not checks["passed"]:
-                return {
-                    "ok": False,
-                    "status": "failed_checks",
-                    "reason": ", ".join(checks["failed"]),
-                    "movement": resolved["movement_id"],
-                    "checks": checks,
-                    "elapsedMs": round((time.perf_counter() - started) * 1000.0, 1),
-                }
-        else:
-            checks = None
         point_aim = None
         if resolved["movement_id"] == "point-at-monitor" and target_val is not None:
             point_aim = _point_aim(skel, pose, rest_world, tracks, frames, _tkind, target_val, duration=duration)
-            if point_aim and point_aim["remainingAngleDeg"] > POINT_MISS_LIMIT_DEG:
-                return {
+        if request.get("correct", True):
+            checks = collision_mod.check_tracks(skel, pose, rest_world, tracks, surfaces)
+            failed = list(checks["failed"])
+            if collision_report.get("timed_out"):
+                failed = ["correction_timed_out", *failed]
+            # PHY11b: the movement goal, measured on these finished tracks.
+            goal = collision_mod.goal_checks(
+                skel, pose, rest_world, tracks, resolved["movement_id"], posture
+            )
+            failed.extend(goal["failed"])
+            point_failed = bool(point_aim and point_aim["remainingAngleDeg"] > POINT_GOAL_DEG)
+            if point_failed:
+                failed.append("goal_point_aim")
+            checks = {
+                **checks,
+                "passed": not failed,
+                "failed": failed,
+                "goalPassed": bool(goal["passed"] and not point_failed),
+                "goal": {**goal["metrics"], **({"pointAimDeg": point_aim["remainingAngleDeg"]} if point_aim else {})},
+            }
+            if not checks["passed"]:
+                reason = (
+                    "target_not_reached"
+                    if point_aim and point_aim["remainingAngleDeg"] > POINT_MISS_LIMIT_DEG
+                    else ", ".join(failed)
+                )
+                failure = {
                     "ok": False,
                     "status": "failed_checks",
-                    "reason": "target_not_reached",
+                    "reason": reason,
                     "movement": resolved["movement_id"],
                     "checks": checks,
-                    "pointAim": point_aim,
                     "elapsedMs": round((time.perf_counter() - started) * 1000.0, 1),
                 }
+                if point_aim is not None:
+                    failure["pointAim"] = point_aim
+                return failure
+        else:
+            checks = None
         result = {
             "ok": True,
             "status": "done",
