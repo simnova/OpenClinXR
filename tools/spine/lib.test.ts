@@ -166,8 +166,18 @@ describe("python relevance", () => {
 describe("rename-aware changed files", () => {
   it("lists both sides of a rename with --no-renames and detects the rename with detection", () => {
     const dir = mkdtempSync(join(tmpdir(), "spine-rename-"));
+    // Git hooks export GIT_DIR etc. to children; without stripping them the
+    // temp repo's git (and changedFilesSince/renamedFilesSince, which inherit
+    // process.env) would operate on the hook's repository instead.
+    const hookVars = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"] as const;
+    const savedEnv: Record<string, string | undefined> = Object.fromEntries(hookVars.map((key) => [key, process.env[key]]));
+    const env = { ...process.env };
+    for (const key of hookVars) {
+      delete env[key];
+      delete process.env[key];
+    }
     try {
-      const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] });
       git("init", "-q");
       git("config", "user.email", "spine-test@example.invalid");
       git("config", "user.name", "spine-test");
@@ -192,6 +202,11 @@ describe("rename-aware changed files", () => {
       expect(renamed).toContain(newPath);
       expect(renamedFilesSince("HEAD", dir)).toEqual([]);
     } finally {
+      for (const key of hookVars) {
+        const saved = savedEnv[key];
+        if (saved === undefined) delete process.env[key];
+        else process.env[key] = saved;
+      }
       rmSync(dir, { recursive: true, force: true });
     }
   });
