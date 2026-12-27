@@ -386,6 +386,66 @@
       "recipe": []
     },
     {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/albedo.webp",
+      "sha256": "e04ce07f148f2d7d1ef9fc3b5d9dd9fa617fd6bbec865c04a3f11601daccece9",
+      "bytes": 916500,
+      "gitBlob": "808d76060a231c455d3a5d8fed57eb930b7b5722",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/normal.png",
+      "sha256": "08e3759df4eede18211954c36e3d60cfee0afe7e2c9a298dc3c69afdaf1abc65",
+      "bytes": 14136599,
+      "gitBlob": "40ee21e3d978d369e1b89a87ff856113c181c457",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/roughness.png",
+      "sha256": "4efa5109895d1e72476c70bd1e898681c6f2b52f62ab6f5c87b5aeaf0e755c03",
+      "bytes": 2287534,
+      "gitBlob": "3bd93d9602f0c730ee6c22c4c4d941304c7c905c",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/albedo.webp",
+      "sha256": "20ea12a62eb84f13c6b2957026462a86567aadee69d0e3556bf7a268a0179b9c",
+      "bytes": 1191388,
+      "gitBlob": "de4fbdadfcc36ba524c76d8b8a13a5d153d083bd",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/normal.png",
+      "sha256": "be23313d51632e41985eea0ad574c33a54013ea6a46789afdac57bbf256af83f",
+      "bytes": 14639121,
+      "gitBlob": "54cee2b2dcd3cac508070c8f7c0199ed2e02fd69",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/roughness.png",
+      "sha256": "78ad0c8a1c68a2d64302bdb7e756bce279753356afc0de3d46d2c70786beb077",
+      "bytes": 3094103,
+      "gitBlob": "639757613cb9ba787f7224cd62e68540ffcade3f",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/ed-exam-bay-shell.glb",
       "sha256": "e390697fea990ea41701fc220224c94b1be2b18ce4cde9778e892261c07124f9",
       "bytes": 16802424,
