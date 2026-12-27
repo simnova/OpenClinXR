@@ -26,6 +26,7 @@ import {
   type BodyLodTierIndex,
 } from "./body-lod-runtime.js";
 import { rebindHeadLockedTeeth } from "./rebind-head-locked-teeth.js";
+import { upgradeHumanoidSkinToHighTier } from "./skin-high-tier.js";
 
 export { rebindHeadLockedTeeth };
 
@@ -415,6 +416,7 @@ export function loadGeneratedHumanoidIntoActorSlot(
         ...(humanoidSourceProvenance ? { humanoidSourceProvenance } : {}),
       });
       ctx.recordBootPhase("generated_humanoid_asset_loaded");
+      void upgradeHumanoidSkinToHighTier({ humanoid, assetPath: actorSpecificAssetPath, actorId: options.actorId });
       } catch (composeError) {
         // Loud-and-degrade (#187): keep the session up, restore the primitive, surface the cause.
         console.error("[ui-xr] humanoid compose failed after GLB load", actorSpecificAssetPath, composeError);
