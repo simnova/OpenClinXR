@@ -410,6 +410,7 @@ describe("AdminApp", () => {
     fireEvent.change(screen.getByLabelText("Clinical rationale"), {
       target: { value: "Clinical rationale from faculty reviewer for local formative only." },
     });
+    fireEvent.change(screen.getByLabelText("Clinical reviewer specialty"), { target: { value: "pediatrician" } });
     fireEvent.click(screen.getByRole("button", { name: "Submit clinical decision" }));
 
     expect(await screen.findByText("Review decision recorded")).toBeInTheDocument();
@@ -419,6 +420,7 @@ describe("AdminApp", () => {
       version: 1,
       reviewerRole: "clinical",
       reviewerId: "admin_clinical_reviewer",
+      reviewerSpecialty: "pediatrician",
       decision: "APPROVED",
       comments: "Clinical rationale from faculty reviewer for local formative only.",
       evidenceRefs: [

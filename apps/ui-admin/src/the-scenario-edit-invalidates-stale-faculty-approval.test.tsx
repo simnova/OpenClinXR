@@ -335,6 +335,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     fireEvent.change(screen.getByLabelText("Clinical rationale"), {
       target: { value: "Re-reviewed edited stem for local formative only." },
     });
+    fireEvent.change(screen.getByLabelText("Clinical reviewer specialty"), { target: { value: "pediatrician" } });
     fireEvent.click(screen.getByRole("button", { name: "Submit clinical decision" }));
 
     await waitFor(() => {
@@ -343,6 +344,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
           scenarioId: edited.scenarioId,
           version: 1,
           reviewerRole: "clinical",
+          reviewerSpecialty: "pediatrician",
           comments: "Re-reviewed edited stem for local formative only.",
           evidenceRefs: expect.arrayContaining([
             `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${authoredScenarioContentIdentity(edited)}`,

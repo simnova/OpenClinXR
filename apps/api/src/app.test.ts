@@ -14,7 +14,7 @@ import type {
   ApiScenarioReviewDecisionRecord,
   ApiStationRunQueueSnapshot,
 } from "@openclinxr/rest";
-import { createOpenClinXrApiProtocolPosture } from "@openclinxr/rest";
+import { authoredScenarioContentIdentity, createOpenClinXrApiProtocolPosture } from "@openclinxr/rest";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import {
@@ -5428,8 +5428,21 @@ describe("exam assembly draws from authored scenarios, not just the fixture bank
   });
 
   it("lets an APPROVED authored scenario appear as a station when it adds coverage", async () => {
+    // The case has a child in it, so its clinical approval counts only with a pediatrician's statement.
+    const scenario = authored("authored_case_v1", "approved");
     const app = createApiApp(undefined, {
-      listAuthoredScenarios: () => [authored("authored_case_v1", "approved")],
+      listAuthoredScenarios: () => [scenario],
+      listScenarioReviewDecisions: () => [{
+        scenarioId: scenario.scenarioId,
+        version: scenario.version,
+        reviewerRole: "clinical",
+        reviewerId: "reviewer_1",
+        reviewerSpecialty: "pediatrician",
+        decision: "approved",
+        comments: "Reviewed.",
+        evidenceRefs: [`authoredContentIdentity:${authoredScenarioContentIdentity(scenario)}`],
+        reviewedAt: "2026-12-27T17:00:00.000Z",
+      }],
     });
     const res = await app.request("/exam-blueprints/step2cs-seed/readiness");
     const body = (await res.json()) as { consideredScenarioIds?: string[] };
