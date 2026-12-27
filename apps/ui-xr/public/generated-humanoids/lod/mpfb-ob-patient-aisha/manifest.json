@@ -10,16 +10,16 @@
     "room": {
       "url": "tiers/room.glb",
       "triangles": 87464,
-      "mode": "geometry-and-textures",
-      "bytes": 33384292,
-      "sha256": "70f432f4775d37863c41762afa4ed1801f6576d39e1a1a9fdff90b91ec520e06"
+      "mode": "geometry-only",
+      "bytes": 59259908,
+      "sha256": "ab0d47942cf8f9ea3e54cbb7536bb058596727a88c6ea700d8d5a2682b3f0c7b"
     },
     "approach": {
       "url": "tiers/approach.glb",
       "triangles": 110388,
-      "mode": "geometry-and-textures",
-      "bytes": 47798720,
-      "sha256": "32ea817a2fc11c196cfe9a8c4a562712a8175e0d200f02482dc1f3a242b84938"
+      "mode": "geometry-only",
+      "bytes": 73674336,
+      "sha256": "20624d6bf818971effb4d33ad4805b64cea549449ca498d215c8729411aee621"
     },
     "full": {
       "url": "tiers/full.glb",

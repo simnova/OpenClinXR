@@ -22,9 +22,17 @@ export type BodyLodReadback = {
   catalog: boolean;
 };
 
+/**
+ * Distant-tier asset variant. "high" is the default shipped room/approach tier (source-resolution
+ * textures for the server-rendered OpenCloudXR Mac path); "quest" is the selective 2048 px
+ * non-skin sibling tier for native Quest only.
+ */
+export type BodyLodAssetVariant = "quest" | "high";
+
 export type BodyLodQueryConfig = {
   enabled: boolean;
   forceTier: BodyLodTierIndex | null;
+  assets: BodyLodAssetVariant;
 };
 
 type CatalogRecord = { catalog: HumanoidLodCatalog; url: URL };
@@ -44,6 +52,10 @@ export type BodyLodRuntimeDependencies = {
   loadCatalog?: (url: string) => Promise<CatalogRecord | null>;
   loadTierRoot?: (url: URL) => Promise<Object3D>;
   swapTier?: typeof swapHumanoidLodTier;
+  /** Factory-default distant-tier variant; per-update `assets` overrides it. */
+  assets?: BodyLodAssetVariant;
+  search?: string;
+  userAgent?: string;
 };
 
 /** Stems with a shipped catalog. One fetch per page; an actor outside it never requests a catalog (no 404s). */
@@ -128,6 +140,8 @@ export type BodyLodInitialLoadInput = {
   assetPath: string;
   distanceM: number | null;
   search: string;
+  /** Page user agent for Quest-tier selection; defaults to the global navigator user agent. */
+  userAgent?: string;
   /**
    * Deepest tier the first GLB may be. A supine actor's contact solve reads the body's vertices: the
    * approach tier keeps the full vertex arrays and solves the same pose, the room tier is re-meshed
@@ -144,7 +158,7 @@ function pickInitialTier(input: BodyLodInitialLoadInput, forceTier: BodyLodTierI
 
 export function tryResolveBodyLodInitialLoadSync(input: BodyLodInitialLoadInput): BodyLodInitialLoad | null {
   const full = { url: input.assetPath, tier: 0 as BodyLodTierIndex };
-  const config = readBodyLodQueryConfig(input.search);
+  const config = readBodyLodQueryConfig(input.search, input.userAgent);
   if (!config.enabled) return full;
   if (input.distanceM === null && config.forceTier === null) return full;
   if (input.distanceM === null) return null;
@@ -156,12 +170,15 @@ export function tryResolveBodyLodInitialLoadSync(input: BodyLodInitialLoadInput)
 
 export async function resolveBodyLodInitialLoad(
   input: BodyLodInitialLoadInput,
-  dependencies: { loadCatalog?: (url: string) => Promise<CatalogRecord | null> } = {},
+  dependencies: {
+    loadCatalog?: (url: string) => Promise<CatalogRecord | null>;
+    tierExists?: (url: URL) => Promise<boolean>;
+  } = {},
 ): Promise<BodyLodInitialLoad> {
   const full = { url: input.assetPath, tier: 0 as BodyLodTierIndex };
   const sync = tryResolveBodyLodInitialLoadSync(input);
   if (sync) return sync;
-  const config = readBodyLodQueryConfig(input.search);
+  const config = readBodyLodQueryConfig(input.search, input.userAgent);
   const identity = actorCatalogIdentity(input.assetPath);
   if (input.distanceM === null || !identity) return full;
   const picked = pickInitialTier(input, config.forceTier);
@@ -170,10 +187,16 @@ export async function resolveBodyLodInitialLoad(
   const catalog = await loadCatalog(identity.catalogUrl).catch((): null => null);
   if (!catalog) return full;
   const tier = TIER_BY_INDEX[picked];
-  return {
-    url: resolveHumanoidLodSelection(catalog.catalog, catalog.url, { tier }).asset.url.href,
-    tier: picked,
-  };
+  const baseUrl = resolveHumanoidLodSelection(catalog.catalog, catalog.url, { tier }).asset.url;
+  const questUrl = bodyLodTierUrlForVariant(baseUrl, tier, config.assets);
+  let url = questUrl;
+  if (questUrl.href !== baseUrl.href) {
+    // A stem with no Quest sibling keeps the high-quality tier instead of failing on a 404.
+    const tierExists = dependencies.tierExists ?? defaultBodyLodTierExists;
+    const exists = await tierExists(questUrl).catch((): boolean => false);
+    if (!exists) url = baseUrl;
+  }
+  return { url: url.href, tier: picked };
 }
 
 function initialTierFor(root: Group): BodyLodTierIndex {
@@ -181,7 +204,53 @@ function initialTierFor(root: Group): BodyLodTierIndex {
   return raw === 0 || raw === 1 || raw === 2 ? raw : 0;
 }
 
-export function readBodyLodQueryConfig(search: string): BodyLodQueryConfig {
+function pageUserAgent(explicit?: string): string {
+  if (explicit !== undefined) return explicit;
+  return typeof navigator !== "undefined" ? navigator.userAgent : "";
+}
+
+function pageSearch(explicit?: string): string {
+  if (explicit !== undefined) return explicit;
+  return typeof window !== "undefined" ? window.location.search : "";
+}
+
+/**
+ * Variant for distant tiers: ?openclinxrBodyLodAssets=quest|high wins; otherwise native Quest is
+ * the OculusBrowser user agent. OpenCloudXR renders server-side on the Mac, so its page user agent
+ * is never OculusBrowser and it keeps the high-quality tiers.
+ */
+export function resolveBodyLodAssetVariant(search?: string, userAgent?: string): BodyLodAssetVariant {
+  const param = new URLSearchParams(pageSearch(search)).get("openclinxrBodyLodAssets");
+  if (param === "quest" || param === "high") return param;
+  return /OculusBrowser/u.test(pageUserAgent(userAgent)) ? "quest" : "high";
+}
+
+const SHIPPED_DISTANT_TIER_PATH = /^\/generated-humanoids\/lod\/[^/]+\/tiers\/(?:room|approach)\.glb$/u;
+
+/**
+ * Quest sibling URL for a shipped room/approach tier, or the URL unchanged. Only catalog URLs under
+ * /generated-humanoids/lod/<stem>/tiers/ are rewritten: built-bundle catalogs keep their own tiers.
+ */
+export function bodyLodTierUrlForVariant(
+  url: URL,
+  tier: HumanoidLodTier,
+  assets: BodyLodAssetVariant,
+): URL {
+  if (assets !== "quest" || tier === "full" || !SHIPPED_DISTANT_TIER_PATH.test(url.pathname)) return url;
+  const rewritten = new URL(url.href);
+  rewritten.pathname = url.pathname.replace(/\/(room|approach)\.glb$/u, "/$1.quest.glb");
+  return rewritten;
+}
+
+async function defaultBodyLodTierExists(url: URL): Promise<boolean> {
+  try {
+    return (await fetch(url, { method: "HEAD" })).ok;
+  } catch {
+    return false;
+  }
+}
+
+export function readBodyLodQueryConfig(search: string, userAgent?: string): BodyLodQueryConfig {
   const params = new URLSearchParams(search);
   const forced = params.get("openclinxrBodyLodForceTier");
   return {
@@ -189,6 +258,7 @@ export function readBodyLodQueryConfig(search: string): BodyLodQueryConfig {
     forceTier: forced === "0" || forced === "1" || forced === "2"
       ? Number(forced) as BodyLodTierIndex
       : null,
+    assets: resolveBodyLodAssetVariant(search, userAgent),
   };
 }
 
@@ -197,6 +267,8 @@ export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDepende
   const loadCatalog = dependencies.loadCatalog ?? defaultCatalogLoader;
   const loadTierRoot = dependencies.loadTierRoot ?? defaultTierRootLoader;
   const swapTier = dependencies.swapTier ?? swapHumanoidLodTier;
+  const defaultAssets: BodyLodAssetVariant = dependencies.assets
+    ?? resolveBodyLodAssetVariant(dependencies.search, dependencies.userAgent);
   const catalogCache = new Map<string, Promise<CatalogRecord | null>>();
   const tierCache = new Map<string, Promise<Object3D>>();
   const failedTiers = new Set<string>();
@@ -213,8 +285,9 @@ export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDepende
     return pending;
   }
 
-  function tierRootFor(stem: string, tier: HumanoidLodTier, url: URL): Promise<Object3D> {
-    const key = `${stem}:${tier}`;
+  function tierRootFor(url: URL): Promise<Object3D> {
+    // Keyed by the resolved URL so the Quest sibling and the high-quality tier cache separately.
+    const key = url.href;
     const cached = tierCache.get(key);
     if (cached) return cached;
     const pending = loadTierRoot(url).catch((error: unknown) => {
@@ -239,23 +312,37 @@ export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDepende
     });
   }
 
-  function ensureTier(state: ActorState): void {
+  function ensureTier(state: ActorState, assets: BodyLodAssetVariant): void {
     if (!state.catalog || state.pending || state.currentTier === state.desiredTier) return;
     const requested = state.desiredTier;
     const tier = TIER_BY_INDEX[requested];
-    if (failedTiers.has(`${state.stem}:${tier}`)) return;
     // The full tier is the shipped actor GLB (the catalog pins its sha256 as the source); catalogs ship only
     // room and approach, and the browser cache already holds the full bytes.
-    const url = tier === "full"
+    const baseUrl = tier === "full"
       ? new URL(String(state.root.userData["openClinXrAssetPath"]), state.catalog.url)
       : resolveHumanoidLodSelection(state.catalog.catalog, state.catalog.url, { tier }).asset.url;
-    state.pending = tierRootFor(state.stem, tier, url).then((tierRoot) => {
+    const questUrl = bodyLodTierUrlForVariant(baseUrl, tier, assets);
+    const fallbackUrl = questUrl.href !== baseUrl.href ? baseUrl : null;
+    let url = questUrl;
+    if (fallbackUrl && failedTiers.has(url.href)) url = fallbackUrl;
+    if (failedTiers.has(url.href)) return;
+    const requestedUrl = url;
+    const loadPromise = !fallbackUrl || requestedUrl.href === fallbackUrl.href
+      ? tierRootFor(requestedUrl)
+      : tierRootFor(requestedUrl).catch((error: unknown) => {
+        // Missing Quest sibling: use the high-quality tier for this and later swaps.
+        failedTiers.add(requestedUrl.href);
+        console.warn("[ui-xr] body LOD Quest tier unavailable; using high-quality tier", state.stem, tier, error);
+        return tierRootFor(fallbackUrl);
+      });
+    state.pending = loadPromise.then((tierRoot) => {
       if (actors.get(state.actorId) !== state || state.desiredTier !== requested) return;
       swapTier(state.root, tierRoot);
       state.currentTier = requested;
     }).catch((error: unknown) => {
       // Keep the current live tier and never retry this tier in this session.
-      failedTiers.add(`${state.stem}:${tier}`);
+      failedTiers.add(requestedUrl.href);
+      if (fallbackUrl) failedTiers.add(fallbackUrl.href);
       console.warn("[ui-xr] body LOD tier unavailable", state.stem, tier, error);
     }).finally(() => {
       state.pending = null;
@@ -268,6 +355,7 @@ export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDepende
     presenting: boolean;
     enabled?: boolean;
     forceTier?: BodyLodTierIndex | null;
+    assets?: BodyLodAssetVariant;
   }): Record<string, BodyLodReadback> {
     const readback: Record<string, BodyLodReadback> = {};
     for (const actor of input.actors) {
@@ -300,7 +388,7 @@ export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDepende
           { presenting: input.presenting },
         ));
         ensureCatalog(state, identity.catalogUrl);
-        ensureTier(state);
+        ensureTier(state, input.assets ?? defaultAssets);
       }
       readback[actor.actorId] = {
         stem: state.stem,
