@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -109,4 +109,38 @@ it("rejects an already-aborted acquisition without queueing a waiter", async () 
   })).rejects.toThrow("pre-aborted");
   expect(launched).toBe(0);
   expect(readComputeSlotsStatus().pools.find((entry) => entry.pool === "gpu")?.waiters).toEqual([]);
+});
+
+it("keeps a neighbour's lock that is still being written, and clears it once it is old", async () => {
+  root = mkdtempSync(path.join(tmpdir(), `openclinxr-slot-unwritten-${process.pid}-`));
+  process.env["OPENCLINXR_LOCK_ROOT"] = root;
+  process.env["OPENCLINXR_SLOTS_GPU"] = "1";
+  const queue = path.join(root, "gpu", "queue");
+  mkdirSync(queue, { recursive: true });
+  const lock = path.join(root, "gpu", "slot-0.json");
+  const ticket = path.join(queue, "2000-01-01T00:00:00.000Z-1-unwritten.json");
+  writeFileSync(lock, "");
+  writeFileSync(ticket, "");
+
+  const early = withComputeSlot("gpu", { label: "early", signal: AbortSignal.timeout(600) }, () => "ran");
+  await expect(early).rejects.toThrow();
+  expect(existsSync(lock)).toBe(true);
+  expect(existsSync(ticket)).toBe(true);
+
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(lock, old, old);
+  utimesSync(ticket, old, old);
+  expect(await withComputeSlot("gpu", { label: "late" }, () => "ran")).toBe("ran");
+  expect(existsSync(ticket)).toBe(false);
+});
+
+it("lets every job that starts at the same moment have its turn", async () => {
+  root = mkdtempSync(path.join(tmpdir(), `openclinxr-slot-burst-${process.pid}-`));
+  process.env["OPENCLINXR_LOCK_ROOT"] = root;
+  process.env["OPENCLINXR_SLOTS_GPU"] = "2";
+  const done = await Promise.all(
+    Array.from({ length: 6 }, (_, index) => withComputeSlot("gpu", { label: `job-${index}` }, () => index)),
+  );
+  expect(done).toEqual([0, 1, 2, 3, 4, 5]);
+  expect(existsSync(path.join(root, "gpu", "slot-0.json"))).toBe(false);
 });

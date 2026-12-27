@@ -2,21 +2,23 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import {
   appendFileSync,
-  closeSync,
   existsSync,
+  linkSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { appendFile, mkdir, open, readdir, readFile, stat, unlink } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, stat, unlink } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import path from "node:path";
 
 const DEFAULT_SIZES = { blender: 2, "browser-capture": 1, gpu: 1, heavy: 2 } as const;
+/** An unreadable lock or ticket this young may still be being written, so it is not treated as dead. */
+const UNREADABLE_GRACE_MS = 10_000;
 const activeClaims = new Map<string, ActiveClaim>();
 const activeTickets = new Set<string>();
 const heldPools = new AsyncLocalStorage<Map<string, ReentrantHold>>();
@@ -77,6 +79,26 @@ function parseJson<T>(text: string): T | null {
   }
 }
 
+/**
+ * Creates a record that other processes only ever see complete; throws EEXIST when it is taken.
+ * Creating the file and then filling it let a neighbour read it empty and delete it as dead:
+ * a deleted ticket waits forever and a deleted lock lets two jobs hold one slot.
+ */
+function publishRecord(file: string, record: HolderFile | TicketFile): void {
+  const draft = `${file}.${randomUUID()}.draft`;
+  try {
+    writeFileSync(draft, `${JSON.stringify(record)}\n`, { flag: "wx" });
+    linkSync(draft, file);
+  } finally {
+    rmSync(draft, { force: true });
+  }
+}
+
+function mayBeDead(record: { pid?: number } | null, mtimeMs: number): boolean {
+  if (record?.pid === undefined) return Date.now() - mtimeMs > UNREADABLE_GRACE_MS;
+  return !isAlive(record.pid);
+}
+
 function usageRecord(claim: ActiveClaim, waitedMs: number, exit: string): Record<string, unknown> {
   return {
     pool: claim.pool,
@@ -115,7 +137,7 @@ async function removeIfDead(file: string): Promise<boolean> {
   try {
     before = await stat(file);
     const record = parseJson<{ pid?: number }>(await readFile(file, "utf8"));
-    if (record?.pid !== undefined && isAlive(record.pid)) return false;
+    if (!mayBeDead(record, before.mtimeMs)) return false;
     const after = await stat(file);
     if (before.ino !== after.ino || before.mtimeMs !== after.mtimeMs) return false;
     await unlink(file);
@@ -156,9 +178,7 @@ async function tryClaim(pool: string, size: number, meta: Required<ComputeSlotMe
       token,
     };
     try {
-      const handle = await open(file, "wx");
-      await handle.writeFile(`${JSON.stringify(holder)}\n`);
-      await handle.close();
+      publishRecord(file, holder);
       return { slot, file, token };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -229,9 +249,7 @@ export async function withComputeSlot<T>(
   const ticketPath = path.join(queueDir, ticketId);
   const normalizedMeta = { label: meta.label, cwd: meta.cwd ?? process.cwd() };
   const ticket: TicketFile = { ...normalizedMeta, pid: process.pid, hostname: hostname(), createdAt: new Date().toISOString() };
-  const ticketHandle = await open(ticketPath, "wx");
-  await ticketHandle.writeFile(`${JSON.stringify(ticket)}\n`);
-  await ticketHandle.close();
+  publishRecord(ticketPath, ticket);
   activeTickets.add(ticketPath);
   installSignalHandlers();
 
@@ -293,7 +311,7 @@ function removeIfDeadSync(file: string): boolean {
   try {
     const before = statSync(file);
     const record = readRecord<{ pid?: number }>(file);
-    if (record?.pid !== undefined && isAlive(record.pid)) return false;
+    if (!mayBeDead(record, before.mtimeMs)) return false;
     const after = statSync(file);
     if (before.ino !== after.ino || before.mtimeMs !== after.mtimeMs) return false;
     unlinkSync(file);
@@ -337,9 +355,7 @@ function tryClaimSync(
       token,
     };
     try {
-      const fd = openSync(file, "wx");
-      writeFileSync(fd, `${JSON.stringify(holder)}\n`);
-      closeSync(fd);
+      publishRecord(file, holder);
       return { slot, file, token };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -375,9 +391,7 @@ export function withComputeSlotSync<T>(pool: string, meta: ComputeSlotMeta, fn: 
     hostname: hostname(),
     createdAt: new Date().toISOString(),
   };
-  const ticketFd = openSync(ticketPath, "wx");
-  writeFileSync(ticketFd, `${JSON.stringify(ticket)}\n`);
-  closeSync(ticketFd);
+  publishRecord(ticketPath, ticket);
   activeTickets.add(ticketPath);
   installSignalHandlers();
   const startedWaitingAt = Date.now();
