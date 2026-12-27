@@ -1,15 +1,25 @@
 /**
- * PHY10: deterministic exam-request detection on the server.
+ * PHY10/PHY12: deterministic exam-request detection on the server.
  *
  * The learner's free sentence is matched against one phrase table per
  * movement id from the local motion service list
- * (`tools/openclinxr/motion-service/movements.json`). One movement per turn:
- * phrases are tried in the table order below (both-arms before one arm,
- * both-ways head turn before one-way). A sentence only counts as a request
- * when it carries a request wrapper ("can you", "could you", "please", ...)
- * or starts with the movement verb (imperative). Mentions and past-tense
- * questions ("did you raise your arm?") are not requests. A negated request
- * ("don't raise your arm", "don't move") is not a request either.
+ * (`tools/openclinxr/motion-service/movements.json`). Every pattern yields a
+ * candidate with the index of its verb in the sentence; candidates are tried
+ * in sentence order, so in "raise your right arm and then wave" the first
+ * movement asked for wins (PHY12), not a fixed movement priority.
+ *
+ * A candidate counts only when the movement verb is what is asked for:
+ * - a request wrapper ("can you", "would you mind", "please", ...) or an
+ *   imperative clause start ("raise ...", "try lifting ...", "go ahead and
+ *   shrug", "right arm up, please");
+ * - not embedded under a reporting verb or a subordinate clause ("can you
+ *   describe the wave of pain?", "tell me if it hurts when you raise your
+ *   right arm?", "please tell the nurse to raise her right arm");
+ * - not a noun mention ("the wave of pain" is not the verb "wave");
+ * - not negated or past tense in its own clause ("don't raise your left
+ *   arm, raise your right" asks for the right arm: clauses are comma /
+ *   "but" / "then" spans, so only the negated clause is refused);
+ * - not about a third person ("raise her right arm").
  *
  * Deliberate narrowing vs movements.json: wave's "say hello" pattern is not
  * used — asking the patient to speak is dialogue, not a movement request.
@@ -53,19 +63,26 @@ export interface ExamRequestDetectionContext {
   lastRaisedSide?: "left" | "right" | null;
 }
 
-const RAISE_VERB = "(?:raise|lift|hold up|put up|bring up)";
+const RAISE_VERB = "(?:raise|raising|lift|lifting|hold up|holding up|put up|putting up|bring up|bringing up)";
 const REQUEST_WRAPPER =
-  /\b(?:can you|could you|will you|would you|please|i need you to|i'?d like you to|i want you to)\b/u;
-const IMPERATIVE_START =
-  /^\s*(?:please\s+|now\s+|ok(?:ay)?\s+)?(raise|lift|hold|put|bring|wave|point|lean|sit|bend|turn|look|shrug|breathe|inhale|take|show)\b/u;
+  /\b(?:can you|could you|will you|would you|would you mind|please|i need you to|i'?d like you to|i'?d like to see you|i want you to|let'?s have you|let me see you)\b/u;
+const IMPERATIVE_CLAUSE_START =
+  /^\s*(?:(?:please|now|ok(?:ay)?)\s+(?:raise|lift|hold|put|bring|wave|point|lean|sit|bend|turn|look|shrug|breathe|inhale|take|show|right|left)\b|(?:go ahead and|let'?s have you|let me see you|try)\s+(?:raise|raising|lift|lifting|hold|holding|put|putting|bring|bringing|wave|waving|point|pointing|lean|leaning|sit|sitting|bend|bending|turn|turning|look|looking|shrug|shrugging|breathe|breathing|inhale|inhaling|take|taking|show)\b|(?:raise|lift|hold|put|bring|wave|point|lean|sit|bend|turn|look|shrug|breathe|inhale|take|show|right|left)\b)/u;
 
-const NEGATED =
-  /\b(?:do not|don't|dont|never|no need to|please do not)\b[^,;]{0,40}\b(?:move|raise|lift|turn|lean|wave|shrug|breathe|take|point|sit|bend)\b/u;
 const STANDALONE_REFUSAL = /\b(?:do not|don't|dont)\s+move\b/u;
-
+const NEGATION_BEFORE = /\b(?:do\s+not|don't|dont|never|no\s+need\s+to)\b[^,;]{0,40}$/u;
 const PAST_AUXILIARY =
-  /\b(?:did|have|has|had|were|was)\b[^,;]{0,24}\b(?:raise|raised|lift|lifted|wave|waved|turn|turned|lean|leaned|shrug|shrugged|point|pointed|breathe|take|took)\b/u;
+  /\b(?:did|have|has|had|were|was)\b[^,;]{0,24}\b(?:raise|raised|raising|lift|lifted|lifting|wave|waved|waving|turn|turned|turning|lean|leaned|leaning|shrug|shrugged|shrugging|point|pointed|pointing|breathe|take|took|taking)\b/u;
 const PAST_TIME = /\b(?:yesterday|earlier|last night|last time|last week|just now|already)\b/u;
+
+// PHY12 embedded-clause guards, applied to the text before the candidate verb
+// inside its own clause.
+const REPORTING_QUESTION =
+  /\b(?:tell|telling|say|saying|describe|describing|explain|mention|report|show|let\s+me\s+know)\b[^,;]{0,48}\b(?:if|whether|what|when|where|how|why)\b/u;
+const SUBORDINATE_TAIL = /\b(?:when|whenever|if|whether)\s+(?:you\s+)?$/u;
+const TELL_TO_TAIL = /\b(?:tell|telling|ask|asking|instruct|get)\s+(?:\w+\s+){0,3}to\s+$/u;
+const THIRD_PERSON_IN_MATCH = /\b(?:her|his|their)\s+(?:right\s+|left\s+|both\s+|other\s+)?(?:arm|hand|head|shoulders?)\b/u;
+const ARTICLE_TAIL = /\b(?:the|a|an|that|this)\s+$/u;
 
 function normalizeSentences(text: string): string[] {
   return text
@@ -76,88 +93,116 @@ function normalizeSentences(text: string): string[] {
     .filter((part) => part.length > 0);
 }
 
-function isRequestForm(sentence: string): boolean {
-  return REQUEST_WRAPPER.test(sentence) || IMPERATIVE_START.test(sentence);
+/** Clause spans inside one sentence: commas, "but", "and then", "then". */
+function clauseSpans(sentence: string): Array<{ start: number; end: number }> {
+  const spans: Array<{ start: number; end: number }> = [];
+  const separator = /[,;]|\bbut\b|\band then\b|\bthen\b/gu;
+  let start = 0;
+  for (const match of sentence.matchAll(separator)) {
+    const index = match.index ?? 0;
+    if (index > start) spans.push({ start, end: index });
+    start = index + match[0].length;
+  }
+  spans.push({ start, end: sentence.length });
+  return spans.filter((span) => sentence.slice(span.start, span.end).trim().length > 0);
 }
 
-/** Stripped imperative check used only by the direction-less turn-head phrase. */
-function startsWithTurnHead(sentence: string): boolean {
-  const stripped = sentence
-    .replace(/^\s*(?:please\s+|now\s+|ok(?:ay)?\s+|can you\s+|could you\s+|will you\s+|would you\s+)/u, "")
-    .trim();
-  return /^turn\s+(?:your\s+)?head\b/u.test(stripped);
+type Candidate =
+  | { movementId: ExamMovementId; index: number; priority: number }
+  | { ambiguousOtherArm: true; index: number; priority: number };
+
+function firstIndex(sentence: string, pattern: RegExp): number {
+  const match = pattern.exec(sentence);
+  return match === null ? -1 : match.index;
 }
 
-type RawMatch = { movementId: ExamMovementId } | { ambiguousOtherArm: true } | undefined;
+/** Every pattern's first match in the sentence, as position-ordered candidates. */
+function matchCandidates(sentence: string, context: ExamRequestDetectionContext): Candidate[] {
+  const candidates: Candidate[] = [];
+  const add = (movementId: ExamMovementId, pattern: RegExp, priority: number): void => {
+    const index = firstIndex(sentence, pattern);
+    if (index >= 0) candidates.push({ movementId, index, priority });
+  };
 
-function matchSentence(sentence: string, context: ExamRequestDetectionContext): RawMatch {
-  const bothArms = new RegExp(
-    String.raw`\b${RAISE_VERB}\s+(?:your\s+)?(?:both\s+|two\s+)?(?:arms|hands)\b`,
-    "u",
+  add(
+    "raise-both-arms",
+    new RegExp(String.raw`\b${RAISE_VERB}\s+(?:your\s+|her\s+|his\s+|their\s+)?(?:both\s+|two\s+)?(?:arms|hands)\b`, "u"),
+    0,
   );
-  // "raise your arms" (plural, no side word) is both arms; a side word is
-  // handled by the one-arm patterns below because this pattern has none.
-  if (bothArms.test(sentence)) return { movementId: "raise-both-arms" };
 
-  const otherArm = new RegExp(String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bother\s+(?:arm|hand)\b`, "u");
-  if (otherArm.test(sentence)) {
-    if (context.lastRaisedSide === "right") return { movementId: "raise-left-arm" };
-    if (context.lastRaisedSide === "left") return { movementId: "raise-right-arm" };
-    return { ambiguousOtherArm: true };
+  const otherIndex = firstIndex(sentence, new RegExp(String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bother\s+(?:arm|hand)\b`, "u"));
+  if (otherIndex >= 0) {
+    if (context.lastRaisedSide === "right") candidates.push({ movementId: "raise-left-arm", index: otherIndex, priority: 1 });
+    else if (context.lastRaisedSide === "left") candidates.push({ movementId: "raise-right-arm", index: otherIndex, priority: 1 });
+    else candidates.push({ ambiguousOtherArm: true, index: otherIndex, priority: 1 });
   }
 
-  if (
-    /\bturn\s+(?:your\s+)?head\b[^,;]{0,32}\b(?:left\s+and\s+right|right\s+and\s+left)\b/u.test(sentence)
-    || /\bturn\s+(?:your\s+)?head\b[^,;]{0,20}\bside\s+to\s+side\b/u.test(sentence)
-    || /\blook\s+(?:left\s+and\s+right|right\s+and\s+left|side\s+to\s+side|from\s+side\s+to\s+side)\b/u.test(sentence)
-  ) {
-    return { movementId: "turn-head" };
-  }
-  if (startsWithTurnHead(sentence) && !/\b(?:left|right)\b/u.test(sentence)) {
-    return { movementId: "turn-head" };
-  }
-
-  if (/\bpoint\s+(?:at|to)\s+(?:the\s+)?(?:monitor|chart|screen)\b/u.test(sentence)
-    || /\bshow\s+me\s+(?:the\s+)?(?:monitor|chart|screen)\b/u.test(sentence)) {
-    return { movementId: "point-at-monitor" };
-  }
-
-  if (/\b(?:lean|sit|bend)\s+forward\b/u.test(sentence)) {
-    return { movementId: "lean-forward" };
-  }
-
-  if (/\bturn\s+(?:your\s+)?head\b[^,;]{0,24}\bleft\b/u.test(sentence)
-    || /\blook\s+(?:to\s+)?(?:your\s+)?left\b/u.test(sentence)
-    || /\blook\s+over\s+(?:your\s+)?left\s+shoulder\b/u.test(sentence)) {
-    return { movementId: "turn-head-left" };
-  }
-  if (/\bturn\s+(?:your\s+)?head\b[^,;]{0,24}\bright\b/u.test(sentence)
-    || /\blook\s+(?:to\s+)?(?:your\s+)?right\b/u.test(sentence)
-    || /\blook\s+over\s+(?:your\s+)?right\s+shoulder\b/u.test(sentence)) {
-    return { movementId: "turn-head-right" };
-  }
-
-  if (/\b(?:deep\s+breath|take\s+a\s+(?:deep\s+)?breath|breathe\s+deeply|inhale\s+deeply|breath\s+deeply)\b/u.test(sentence)) {
-    return { movementId: "deep-breath" };
-  }
-
-  if (/\bshrug\b/u.test(sentence)) return { movementId: "shrug" };
-
-  if (/\bwave\b/u.test(sentence)) return { movementId: "wave" };
-
-  const rightArm = new RegExp(
-    String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bright\s+(?:arm|hand)\b|\b${RAISE_VERB}\s+your\s+right\b|\bright\s+(?:arm|hand)\s+(?:up|please)\b`,
-    "u",
+  add(
+    "turn-head",
+    /\b(?:turn|turning)\s+(?:your\s+)?head\b[^,;]{0,32}\b(?:left\s+and\s+right|right\s+and\s+left)\b|\b(?:turn|turning)\s+(?:your\s+)?head\b[^,;]{0,20}\bside\s+to\s+side\b|\b(?:look|looking)\s+(?:left\s+and\s+right|right\s+and\s+left|side\s+to\s+side|from\s+side\s+to\s+side)\b|\b(?:turn|turning)\s+(?:your\s+)?head\b(?![^,;]{0,24}\b(?:left|right)\b)/u,
+    2,
   );
-  if (rightArm.test(sentence)) return { movementId: "raise-right-arm" };
 
-  const leftArm = new RegExp(
-    String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bleft\s+(?:arm|hand)\b|\b${RAISE_VERB}\s+your\s+left\b|\bleft\s+(?:arm|hand)\s+(?:up|please)\b`,
-    "u",
+  add(
+    "point-at-monitor",
+    /\b(?:point|pointing)\s+(?:at|to)\s+(?:the\s+)?(?:monitor|chart|screen)\b|\bshow\s+me\s+(?:the\s+)?(?:monitor|chart|screen)\b/u,
+    3,
   );
-  if (leftArm.test(sentence)) return { movementId: "raise-left-arm" };
 
-  return undefined;
+  add("lean-forward", /\b(?:lean|leaning|sit|sitting|bend|bending)\s+forward\b/u, 4);
+
+  add(
+    "turn-head-left",
+    /\b(?:turn|turning)\s+(?:your\s+)?head\b[^,;]{0,24}\bleft\b|\b(?:look|looking)\s+(?:to\s+)?(?:your\s+)?left\b|\b(?:look|looking)\s+over\s+(?:your\s+)?left\s+shoulder\b/u,
+    5,
+  );
+  add(
+    "turn-head-right",
+    /\b(?:turn|turning)\s+(?:your\s+)?head\b[^,;]{0,24}\bright\b|\b(?:look|looking)\s+(?:to\s+)?(?:your\s+)?right\b|\b(?:look|looking)\s+over\s+(?:your\s+)?right\s+shoulder\b/u,
+    6,
+  );
+
+  add(
+    "deep-breath",
+    /\b(?:take|taking)\s+a\s+(?:deep\s+)?breath\b|\b(?:breathe|breathing)\s+deeply\b|\b(?:inhale|inhaling)\s+deeply\b|\bbreath\s+deeply\b|\bdeep\s+breath\b/u,
+    7,
+  );
+
+  // Noun uses ("the wave of pain", "a shrug") are not the movement verb.
+  const shrugIndex = firstIndex(sentence, /\b(?:shrug|shrugging)\b/u);
+  if (shrugIndex > 0 && !ARTICLE_TAIL.test(sentence.slice(Math.max(0, shrugIndex - 16), shrugIndex))) {
+    candidates.push({ movementId: "shrug", index: shrugIndex, priority: 8 });
+  } else if (shrugIndex === 0) {
+    candidates.push({ movementId: "shrug", index: shrugIndex, priority: 8 });
+  }
+
+  const waveIndex = firstIndex(sentence, /\b(?:wave|waving)\b(?!\s+of\b)/u);
+  if (waveIndex >= 0 && !ARTICLE_TAIL.test(sentence.slice(Math.max(0, waveIndex - 16), waveIndex))) {
+    candidates.push({ movementId: "wave", index: waveIndex, priority: 9 });
+  }
+
+  add(
+    "raise-right-arm",
+    new RegExp(
+      String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bright\s+(?:arm|hand)\b|\b${RAISE_VERB}\s+(?:your|her|his|their)\s+right\b|\bright\s+(?:arm|hand)\s+(?:up|please)\b`,
+      "u",
+    ),
+    10,
+  );
+  add(
+    "raise-left-arm",
+    new RegExp(
+      String.raw`\b${RAISE_VERB}\b[^,;]{0,24}\bleft\s+(?:arm|hand)\b|\b${RAISE_VERB}\s+(?:your|her|his|their)\s+left\b|\bleft\s+(?:arm|hand)\s+(?:up|please)\b`,
+      "u",
+    ),
+    11,
+  );
+
+  return candidates.sort((a, b) => a.index - b.index || a.priority - b.priority);
+}
+
+function isRequestForm(sentence: string, clauseText: string): boolean {
+  return REQUEST_WRAPPER.test(sentence) || IMPERATIVE_CLAUSE_START.test(clauseText);
 }
 
 /**
@@ -167,29 +212,41 @@ function matchSentence(sentence: string, context: ExamRequestDetectionContext): 
 export function detectExamRequest(text: string, context: ExamRequestDetectionContext = {}): ExamRequestDetection {
   let deferred: Extract<ExamRequestDetection, { kind: "none" }> | undefined;
   for (const sentence of normalizeSentences(text)) {
-    if (STANDALONE_REFUSAL.test(sentence)) {
-      return { kind: "none", reason: "negated" };
+    const spans = clauseSpans(sentence);
+    if (STANDALONE_REFUSAL.test(sentence)) deferred ??= { kind: "none", reason: "negated" };
+    for (const candidate of matchCandidates(sentence, context)) {
+      const span = spans.find((s) => candidate.index >= s.start && candidate.index < s.end) ?? spans[spans.length - 1];
+      if (span === undefined) continue;
+      const clauseText = sentence.slice(span.start, span.end);
+      const beforeInClause = sentence.slice(span.start, candidate.index);
+      const matchText = sentence.slice(candidate.index, span.end);
+
+      if (THIRD_PERSON_IN_MATCH.test(matchText)) continue;
+      if (REPORTING_QUESTION.test(beforeInClause) || SUBORDINATE_TAIL.test(beforeInClause) || TELL_TO_TAIL.test(beforeInClause)) {
+        continue;
+      }
+      if (NEGATION_BEFORE.test(beforeInClause)) {
+        if ("movementId" in candidate) deferred ??= { kind: "none", reason: "negated", movementId: candidate.movementId };
+        else deferred ??= { kind: "none", reason: "negated" };
+        continue;
+      }
+      // "let's have you take a breath" is a request wrapper, not the past
+      // auxiliary "have": drop that phrase before the past-tense check.
+      const clauseToVerb = sentence.slice(span.start, candidate.index + 12).replace(/\blet'?s\s+have\s+you\b/gu, "let you");
+      if (PAST_AUXILIARY.test(clauseToVerb) || PAST_TIME.test(clauseText)) {
+        if ("movementId" in candidate) deferred ??= { kind: "none", reason: "past_tense", movementId: candidate.movementId };
+        continue;
+      }
+      if ("ambiguousOtherArm" in candidate) {
+        deferred ??= { kind: "none", reason: "ambiguous_other_arm" };
+        continue;
+      }
+      if (!isRequestForm(sentence, clauseText)) continue;
+      if (candidate.movementId === "lean-forward" && context.posture === "lying") {
+        return { kind: "none", reason: "posture_not_offered", movementId: "lean-forward" };
+      }
+      return { kind: "request", movementId: candidate.movementId };
     }
-    const match = matchSentence(sentence, context);
-    if (match === undefined) continue;
-    if ("ambiguousOtherArm" in match) {
-      deferred ??= { kind: "none", reason: "ambiguous_other_arm" };
-      continue;
-    }
-    const { movementId } = match;
-    if (NEGATED.test(sentence)) {
-      return { kind: "none", reason: "negated", movementId };
-    }
-    const past = PAST_AUXILIARY.test(sentence) || PAST_TIME.test(sentence);
-    if (past) {
-      deferred ??= { kind: "none", reason: "past_tense", movementId };
-      continue;
-    }
-    if (!isRequestForm(sentence)) continue;
-    if (movementId === "lean-forward" && context.posture === "lying") {
-      return { kind: "none", reason: "posture_not_offered", movementId };
-    }
-    return { kind: "request", movementId };
   }
   return deferred ?? { kind: "none", reason: "no_match" };
 }

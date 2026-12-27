@@ -57,6 +57,32 @@ const REQUESTS: Case[] = [
   { text: "can you raise your right?", expected: "raise-right-arm" },
   { text: "hold up your left arm", expected: "raise-left-arm" },
   { text: "put up your right arm please", expected: "raise-right-arm" },
+  // PHY12: wrappers and gerunds the PHY10 table missed.
+  { text: "Would you mind raising your right arm?", expected: "raise-right-arm" },
+  { text: "Would you mind waving at me?", expected: "wave" },
+  { text: "Try lifting your left arm", expected: "raise-left-arm" },
+  { text: "Try raising both arms", expected: "raise-both-arms" },
+  { text: "I'd like to see you raise both arms", expected: "raise-both-arms" },
+  { text: "I'd like to see you raise your right arm", expected: "raise-right-arm" },
+  { text: "Let's have you take a deep breath", expected: "deep-breath" },
+  { text: "Let's have you raise your left arm", expected: "raise-left-arm" },
+  { text: "Go ahead and shrug", expected: "shrug" },
+  { text: "Go ahead and wave at me", expected: "wave" },
+  { text: "Right arm up, please", expected: "raise-right-arm" },
+  { text: "Left hand up, please", expected: "raise-left-arm" },
+  { text: "please take a breath", expected: "deep-breath" },
+  { text: "Would you mind taking a deep breath?", expected: "deep-breath" },
+  { text: "Would you mind turning your head left?", expected: "turn-head-left" },
+  { text: "raise your right arm and then wave", expected: "raise-right-arm" },
+  { text: "wave and then raise your right arm", expected: "wave" },
+  { text: "don't raise your left arm, raise your right arm", expected: "raise-right-arm" },
+  { text: "please don't wave, raise your left arm", expected: "raise-left-arm" },
+  { text: "can you point at the monitor and then wave?", expected: "point-at-monitor" },
+  { text: "hold up your right hand please", expected: "raise-right-arm" },
+  { text: "let me see you raise your left arm", expected: "raise-left-arm" },
+  { text: "could you turn your head side to side?", expected: "turn-head" },
+  { text: "take a breath please", expected: "deep-breath" },
+  { text: "would you mind leaning forward please", expected: "lean-forward" },
 ];
 
 const NON_REQUESTS: Case[] = [
@@ -97,14 +123,43 @@ const NON_REQUESTS: Case[] = [
   { text: "she raised her left arm during the examination", expected: null },
   { text: "can you tell me about the monitor alarm?", expected: null },
   { text: "please sit down and rest", expected: null },
+  // PHY12: the movement verb is mentioned or embedded, not asked for.
+  { text: "Could you tell me if it hurts when you raise your right arm?", expected: null },
+  { text: "Can you describe the wave of pain?", expected: null },
+  { text: "Can you say what happens when you turn your head left?", expected: null },
+  { text: "Please tell the nurse to raise her right arm", expected: null },
+  { text: "Could you point to where it hurts?", expected: null },
+  { text: "Can you describe what happens when you lift your left arm?", expected: null },
+  { text: "Tell me whether you can raise your right arm", expected: null },
+  { text: "What happens when you wave?", expected: null },
+  { text: "Does it hurt when you turn your head to the right?", expected: null },
+  { text: "Can you tell me how far you can raise your left arm?", expected: null },
+  { text: "Please ask her to shrug", expected: null },
+  { text: "Tell the doctor to turn his head left", expected: null },
+  { text: "can you describe how it feels to raise your left arm?", expected: null },
+  { text: "would you mind telling me when you raise your right arm?", expected: null },
+  { text: "if you raise your right arm, does it hurt?", expected: null },
+  { text: "when you turn your head left, tell me if it hurts", expected: null },
+  { text: "he told me to raise my right arm", expected: null },
+  { text: "she can wave her hand at me", expected: null },
+  { text: "a wave of nausea came over her", expected: null },
+  { text: "please describe the wave of pain", expected: null },
+  { text: "can you point out where it hurts?", expected: null },
+  { text: "what happens when you shrug?", expected: null },
+  { text: "did you wave your hand to say hello earlier?", expected: null },
+  { text: "the nurse raised her right arm during the examination", expected: null },
+  { text: "can you point to where the pain is?", expected: null },
+  { text: "please tell me if you can turn your head left", expected: null },
+  { text: "how does it feel when you take a deep breath?", expected: null },
+  { text: "can you say whether it hurts to raise your right arm?", expected: null },
 ];
 
 describe("exam request detection (PHY10 table)", () => {
-  it("the table has at least 60 sentences and at least half are non-requests", () => {
-    expect(REQUESTS.length + NON_REQUESTS.length).toBeGreaterThanOrEqual(60);
+  it("the table has at least 120 sentences and at least half are non-requests", () => {
+    expect(REQUESTS.length + NON_REQUESTS.length).toBeGreaterThanOrEqual(120);
     expect(NON_REQUESTS.length * 2).toBeGreaterThanOrEqual(REQUESTS.length + NON_REQUESTS.length);
-    expect(REQUESTS.length).toBeGreaterThanOrEqual(30);
-    expect(NON_REQUESTS.length).toBeGreaterThanOrEqual(30);
+    expect(REQUESTS.length).toBeGreaterThanOrEqual(60);
+    expect(NON_REQUESTS.length).toBeGreaterThanOrEqual(60);
   });
 
   for (const testCase of [...REQUESTS, ...NON_REQUESTS]) {
