@@ -555,16 +555,28 @@ export class RunManager {
         const stoppingParent = upstream
           .map((parent) => ({ parent, origin: stoppedOriginOf(parent) }))
           .find(({ origin }) => origin !== undefined);
+        // CH2c (reviews/CH2b FIX 3a): the body/clothes exemption holds only
+        // when EVERY stopped ancestor originates at the skin step. The old
+        // first-match test let garment_refit run when mpfb_bake was also
+        // unavailable (age 5.99), because the skin origin was found first.
+        const allOrigins = upstream
+          .map((parent) => stoppedOriginOf(parent))
+          .filter((origin) => origin !== undefined);
         const exemptBodyOrClothes =
-          BODY_AND_CLOTHES_STEPS.has(node.stepId) && stoppingParent?.origin?.stepId === "case_skin";
+          BODY_AND_CLOTHES_STEPS.has(node.stepId) &&
+          allOrigins.length > 0 &&
+          allOrigins.every((origin) => origin.stepId === "case_skin");
         // CH2b: a child gown step in a stored graph refuses at run too
         // (compile refuses it; this guards a graph built before that rule).
+        // CH2c (reviews/CH2b FIX 3b): ANY unavailable case_skin for this
+        // actor counts — not only today's exact sentence, which a stored
+        // graph from before that wording would not carry.
         const childSkinGap = graph.nodes.some(
           (candidate) =>
             candidate.actorId !== undefined &&
             candidate.actorId === node.actorId &&
             candidate.stepId === "case_skin" &&
-            candidate.unavailable?.includes("not available yet for this child") === true,
+            candidate.unavailable !== undefined,
         );
         const childGownRefused = node.stepId === "gown_fit" && childSkinGap;
         if (node.unavailable !== undefined || childGownRefused === true || (stoppingParent !== undefined && !exemptBodyOrClothes)) {

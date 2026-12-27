@@ -106,17 +106,60 @@ def normalized_values(params):
 
 
 class AdultMacroByteEqualTest(unittest.TestCase):
-    def test_adult_weight_and_cupsize_byte_equal_to_pre_ch2b(self):
+    # CH2c (reviews/CH2b §3): golden LITERALS recorded from the adult
+    # outputs as they stood before CH2c — not recomputed from the same
+    # formula the code uses, so an adult macro drift fails here even if
+    # someone edits both sides of the old assertion together.
+    GOLDEN_ADULTS = {
+        "F41": (
+            {"age": 41, "phenotype": {"age": 41, "gender_presentation": "female", "bmi": 24.0, "build": "average"}},
+            {"gender": 0.85, "age": 0.748718, "muscle": 0.5, "weight": 0.456522, "height": 0.73913,
+             "proportions": 0.5, "cupsize": 0.35, "firmness": 0.55, "african": 0.18, "asian": 0.22, "caucasian": 0.6},
+        ),
+        "M67": (
+            {"age": 67, "phenotype": {"age": 67, "gender_presentation": "male", "bmi": 32.0, "build": "heavy_adult"}},
+            {"gender": 0.15, "age": 0.882051, "muscle": 0.5, "weight": 0.804348, "height": 0.73913,
+             "proportions": 0.5, "cupsize": 0.35, "firmness": 0.55, "african": 0.18, "asian": 0.22, "caucasian": 0.6},
+        ),
+    }
+
+    def test_adult_macros_byte_equal_to_golden_literals(self):
         # No height_cm authored: the height solve (and its model) never runs,
         # so this pins the pure macro translation only.
+        for name, (params, golden) in self.GOLDEN_ADULTS.items():
+            with self.subTest(adult=name):
+                values = normalized_values(params)
+                for label, expected in golden.items():
+                    self.assertAlmostEqual(values[label], expected, places=6, msg=f"{name}.{label}")
+                self.assertIsNone(GEN_MESH._LAST_WEIGHT_SOLVE_INFO)
+
+    def test_heavy_child_builds_through_staged_solve(self):
+        # CH2c: Leo (10 y, 140 cm, 48 kg) — unreachable at weight<=1 (35.8 kg
+        # max, CH2b), builds via fat stage + weight extension within 5% on
+        # the REAL Anny probe (not a fake linear probe).
         params = {
-            "age": 41,
-            "phenotype": {"age": 41, "gender_presentation": "female", "bmi": 24.0, "build": "average"},
+            "age": 10,
+            "body_profile": "pediatric_school_age",
+            "pose": "standing_neutral",
+            "actor_role": "patient",
+            "phenotype": {
+                "age": 10,
+                "gender_presentation": "male_child",
+                "height_cm": 140,
+                "weight_kg": 48,
+                "bmi": 24.5,
+                "build": "heavy",
+                "skin_tone": "warm_light_child",
+            },
         }
-        values = normalized_values(params)
-        self.assertAlmostEqual(values["weight"], max(0.08, min(0.95, (24.0 - 13.5) / 23.0)), places=6)
-        self.assertAlmostEqual(values["cupsize"], 0.35, places=6)
-        self.assertIsNone(GEN_MESH._LAST_WEIGHT_SOLVE_INFO)
+        rc, output, obj, manifest = run_cli(params)
+        self.assertEqual(rc, 0, output)
+        self.assertTrue(obj.exists())
+        info = json.loads(manifest.read_text(encoding="utf-8"))["weightSolve"]
+        self.assertEqual(info["fatScale"], 0.4)
+        self.assertGreater(info["weightMacro"], 1.0)
+        self.assertLessEqual(abs(info["achievedKg"] - 48.0) / 48.0, 0.05, info)
+        self.assertIn(info["stage"], ("weight_extended_at_fat_cap", "capped_both"))
 
     def test_child_authored_weight_macro_wins_over_solve(self):
         params = {

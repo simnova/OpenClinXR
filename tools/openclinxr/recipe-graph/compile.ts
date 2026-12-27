@@ -2044,11 +2044,25 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
       buildRegistryNode(ctx, step, actor, phenotype, null);
       continue;
     }
+    // CH2c (reviews/CH2b FIX 4): the non-supplied (stem) loop carries the
+    // same age stamps as the supplied loop. A child at age 5, or an age
+    // that is text/NaN, previously still produced a runnable bake and
+    // skin here; now the one age decision stamps the bake unavailable
+    // (under-6, or present-but-unusable age) and the skin unavailable
+    // for a child, exactly as supplied actors. A MISSING age keeps the
+    // legacy stem behaviour (shipped cast actors may state no age).
+    const stemAgeClass = caseAgeClassification(phenotype["age"]);
+    const stemActorIsChild = isChildActor(actor) || stemAgeClass === "child" || stemAgeClass === "under_6";
+    const stemChildForGown = stemActorIsChild || stemAgeClass === "invalid";
     for (const step of stepsForActor(
       ACTOR_STEPS,
-      !isChildActor(actor) && actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype),
+      !stemChildForGown && actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype),
+      stemActorIsChild,
     )) {
-      buildRegistryNode(ctx, step, actor, phenotype, stem);
+      const node = buildRegistryNode(ctx, step, actor, phenotype, stem);
+      if (stemActorIsChild && step.stepId === "case_skin") node.unavailable = CHILD_SKIN_UNAVAILABLE;
+      if (stemAgeClass === "under_6" && step.stepId === "mpfb_bake") node.unavailable = CHILD_UNDER_6_UNAVAILABLE;
+      if (stemAgeClass === "invalid" && step.stepId === "mpfb_bake") node.unavailable = CHILD_AGE_INVALID_UNAVAILABLE;
     }
     const manifestPath = join(HERE, "..", "asset-pipeline", "humanoid-chain", "manifests", `${stem}.post-export.json`);
     if (existsSync(manifestPath)) {

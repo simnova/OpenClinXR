@@ -127,6 +127,17 @@ function ringXZ(cx: number, cz: number, rx: number, rz: number, y: number, n = 1
   return pts;
 }
 
+function mergeTubes(parts: Array<{ pos: number[]; idx: number[] }>): { pos: number[]; idx: number[] } {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (const part of parts) {
+    const off = pos.length / 3;
+    pos.push(...part.pos);
+    idx.push(...part.idx.map((i) => i + off));
+  }
+  return { pos, idx };
+}
+
 function tubePoints(rings: Array<Array<[number, number, number]>>): { pos: number[]; idx: number[] } {
   const pos: number[] = [];
   const idx: number[] = [];
@@ -151,6 +162,7 @@ function childGlbBytes(opts: {
   shoes?: boolean;
   transparentTee?: boolean;
   facelessJeans?: boolean;
+  oneTriangleJeans?: boolean;
 } = {}): Buffer {
   const H = 1.4;
   const ringsOf = (fr: (y: number) => Array<[number, number, number]>, y0: number, y1: number) => {
@@ -181,13 +193,17 @@ function childGlbBytes(opts: {
   if (opts.jeans !== false) {
     const legRings = ringsOf((y) => [...ringXZ(-0.08, 0, 0.08, 0.09, y), ...ringXZ(0.08, 0, 0.08, 0.09, y)], 0.06, 0.60);
     const torsoRings = ringsOf((y) => ringXZ(0, 0, 0.17, 0.115, y), 0.55, 0.85);
-    const jeans = tubePoints([...legRings, ...torsoRings]);
+    // CH2c: leg rings carry 24 points, torso rings 12 — tubePoints assumes
+    // uniform rings, so merge two correctly-indexed tubes (the old single
+    // call produced bogus indices past the transition, which vertex-based
+    // coverage never noticed).
+    const jeans = mergeTubes([tubePoints(legRings), tubePoints(torsoRings)]);
     meshesSpec.push({
       name: opts.tightJeans === true
         ? "makeclothes_library_female_tight_jeans_pants_mpfb_test_mesh"
         : "makeclothes_library_straight_leg_jeans_pants_mpfb_test_mesh",
       pos: jeans.pos,
-      idx: opts.facelessJeans === true ? [] : jeans.idx,
+      idx: opts.facelessJeans === true ? [] : opts.oneTriangleJeans === true ? [0, 1, 2] : jeans.idx,
     });
   }
   if (opts.shoes !== false) {
@@ -289,6 +305,22 @@ describe("CH2b child GLB garment guard (stills.ts)", () => {
 
   it("a faceless bottoms mesh does not count", () => {
     expect(childGlbGarmentRefusal(childGlbBytes({ facelessJeans: true }))).toContain("bottoms marked for children");
+  });
+
+  it("jeans whose indices are one waist triangle (leg positions still in the buffer) refuse", () => {
+    // CH2c (reviews/CH2b FIX 2): coverage needs FACES in each slice.
+    const refusal = childGlbGarmentRefusal(childGlbBytes({ oneTriangleJeans: true }));
+    expect(refusal).toContain("thighs");
+  });
+
+  it("the shipped Maya file reads as tight jeans (unmarked since CH2b) from its real triangles", () => {
+    // CH2c (reviews/CH2b §3): this reads the real GLB instead of seeding
+    // a cache picture. Maya's mesh is female_tight_jeans, removed from
+    // the children's marks in CH2b, so the GLB rule refuses her file;
+    // the server route still draws her because she is a public asset
+    // outside run folders (server.test.ts), never gated by this rule.
+    const maya = join(REPO_ROOT, "apps", "ui-xr", "public", "generated-humanoids", "mpfb-peds-patient-child.glb");
+    expect(childGlbGarmentRefusal(readFileSync(maya))).toContain("bottoms marked for children");
   });
 
   it("body-only refuses and unreadable bytes refuse", () => {

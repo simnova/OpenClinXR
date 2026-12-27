@@ -73,16 +73,22 @@ class SceneObjectRecord:
     vertices: tuple = field(default_factory=tuple)
     face_count: int | None = None
     alpha: float = 1.0
+    # CH2c (reviews/CH2b FIX 2): vertex-index faces, when the caller has
+    # them (the Blender path always does). Coverage is proved from FACE
+    # centroids in each slice, never from buffer vertices alone: a
+    # garment whose indices are one waist triangle while leg positions
+    # sit in the buffer covers nothing at the thighs.
+    faces: tuple | None = None
 
 
 def _record(obj):
     if isinstance(obj, SceneObjectRecord):
         return obj
     vertices = tuple(tuple(float(v) for v in point) for point in obj.get("vertices", ()))
+    faces = obj.get("faces") if isinstance(obj, dict) else getattr(obj, "faces", None)
     face_count = obj.get("face_count")
-    if face_count is None and "faces" in obj:
-        faces = obj["faces"]
-        face_count = len(faces) if faces is not None else 0
+    if face_count is None and faces is not None:
+        face_count = len(faces)
     return SceneObjectRecord(
         name=str(obj["name"]),
         hidden=bool(obj.get("hidden", False)),
@@ -91,6 +97,7 @@ def _record(obj):
         vertices=vertices,
         face_count=None if face_count is None else int(face_count),
         alpha=float(obj.get("alpha", 1.0)),
+        faces=None if faces is None else tuple(tuple(int(i) for i in face) for face in faces),
     )
 
 
@@ -225,12 +232,26 @@ def assert_child_clothed_for_render(objects, height_axis: int = 2) -> dict:
         )
 
     def garment_slice_points(kinds, fraction):
+        # CH2c: coverage is proved from FACE CENTROIDS in the slice. A
+        # record with no face indices (faces is None) contributes no
+        # points: buffer vertices alone never prove coverage (reviews/
+        # CH2b FIX 2 — one waist triangle with leg positions in the
+        # buffer passed the old vertex test).
         centre_h = base + fraction * stature
         half = SLICE_HALF_WIDTH_FRACTION * stature
         points = []
         for kind in kinds:
             for rec in garments[kind]:
-                points.extend(p for p in rec.vertices if abs(p[height_axis] - centre_h) <= half)
+                if rec.faces is None:
+                    continue
+                for face in rec.faces:
+                    if len(face) < 3 or max(face) >= len(rec.vertices):
+                        continue
+                    cx = sum(rec.vertices[i][height_axis] for i in face[:3]) / 3
+                    if abs(cx - centre_h) <= half:
+                        points.append(tuple(
+                            sum(rec.vertices[i][axis] for i in face[:3]) / 3 for axis in range(3)
+                        ))
         return points
 
     def sectors_around(points, centre) -> int:
@@ -295,7 +316,8 @@ def assert_child_clothed_for_render(objects, height_axis: int = 2) -> dict:
     shoe_ok = False
     for rec in garments["shoe"]:
         heights = [p[height_axis] for p in rec.vertices] or [axis_low(rec), axis_high(rec)]
-        if heights and max(heights) <= base + SHOE_MAX_FRACTION * stature and len(heights) >= 4:
+        has_faces = rec.faces is None or len(rec.faces) > 0
+        if heights and has_faces and max(heights) <= base + SHOE_MAX_FRACTION * stature and len(heights) >= 4:
             shoe_ok = True
     if garments["shoe"] and not shoe_ok:
         missing.append("shoes at the feet")
@@ -318,12 +340,22 @@ def assert_child_clothed_for_render(objects, height_axis: int = 2) -> dict:
 
 
 def _material_alpha(material) -> float:
+    """Rendered alpha: the MINIMUM of every stated alpha (CH2c, reviews/
+    CH2b FIX 1). Real Blender materials keep diffuse_color alpha at 1.0
+    while the Principled BSDF Alpha input is 0, so the old diffuse-first
+    return never ran the node walk and a fully transparent marked shirt
+    still counted. A Principled Alpha that is LINKED (driven by a
+    texture/network) states no scalar default: it contributes nothing
+    here, exactly as an unlinked 1.0 does not hide a diffuse 0."""
+    alphas = []
     color = getattr(material, "diffuse_color", None)
     if color is not None and len(color) >= 4:
-        return float(color[3])
+        alphas.append(float(color[3]))
     node_tree = getattr(material, "node_tree", None)
     if node_tree is not None:
         for node in getattr(node_tree, "nodes", ()):
+            if getattr(node, "type", None) != "BSDF_PRINCIPLED" and "Principled" not in str(getattr(node, "name", "")):
+                continue
             inputs = getattr(node, "inputs", None)
             if inputs is None:
                 continue
@@ -331,8 +363,13 @@ def _material_alpha(material) -> float:
                 alpha_input = inputs["Alpha"]
             except Exception:
                 continue
-            return float(alpha_input.default_value)
-    return 1.0
+            if getattr(alpha_input, "links", None):
+                continue
+            try:
+                alphas.append(float(alpha_input.default_value))
+            except Exception:
+                continue
+    return min(alphas) if alphas else 1.0
 
 
 def blender_scene_records(bpy_module=None, vector_cls=None):
@@ -353,7 +390,13 @@ def blender_scene_records(bpy_module=None, vector_cls=None):
             for vertex in getattr(obj.data, "vertices", ())
         )
         materials = getattr(obj.data, "materials", ()) or ()
-        alpha = min((_material_alpha(m) for m in materials), default=1.0)
+        alpha = min((_material_alpha(m) for m in materials if m is not None), default=1.0)
+        faces = []
+        for polygon in getattr(obj.data, "polygons", ()):
+            try:
+                faces.append(tuple(int(i) for i in polygon.vertices))
+            except Exception:
+                continue
         records.append(
             SceneObjectRecord(
                 name=obj.name,
@@ -363,6 +406,7 @@ def blender_scene_records(bpy_module=None, vector_cls=None):
                 vertices=vertices,
                 face_count=len(getattr(obj.data, "polygons", ())),
                 alpha=alpha,
+                faces=tuple(faces),
             )
         )
     return records

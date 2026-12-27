@@ -406,6 +406,68 @@ describe("run-nodes CH2b unavailable propagation", () => {
     expect(gownRec?.error).toContain("hospital gown is not offered to a child");
     expect(existsSync(join(runDir, "gown.txt"))).toBe(false);
   });
+
+  it("CH2c: garment_refit does NOT run when the bake is also unavailable (skin origin found first)", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-ch2c-refit-"));
+    const bake = fileNode("bake", writeCmd(join(runDir, "bake.txt")), [outFor(runDir, "bake")], {
+      stepId: "mpfb_bake",
+      actorId: "kid",
+      unavailable: "Refusing: child body age 5.99 is below 6; children under 6 are not built (CH2).",
+    });
+    const skin = fileNode("skin", writeCmd(join(runDir, "skin.txt")), [outFor(runDir, "skin")], {
+      stepId: "case_skin",
+      actorId: "kid",
+      unavailable: "Case skin is not available yet for this child.",
+    });
+    const refit = fileNode("refit", writeCmd(join(runDir, "refit.txt")), [outFor(runDir, "refit")], {
+      stepId: "garment_refit",
+      actorId: "kid",
+    });
+    const edge = (from: string, to: string) => ({ edgeId: `${from}::${to}`, from, fromOutput: "out", to, toInput: "in" });
+    const graph: RecipeGraph = {
+      schema: "openclinxr.recipe-graph.v1",
+      scenarioId: "ch2c-refit",
+      runDir,
+      nodes: [bake, skin, refit],
+      // skin edge first: the old first-origin exemption saw case_skin here.
+      edges: [edge("bake", "skin"), edge("skin", "refit"), edge("bake", "refit")],
+    };
+    const runner = new RunManager({ repoRoot: runDir });
+    const { runId } = runner.startRun("ch2c-refit", graph, "bake");
+    await waitFor(runner, "ch2c-refit", runId);
+    const rec = runner.getRun("ch2c-refit", runId);
+    const byId = new Map(rec?.nodes.map((n) => [n.nodeId, n]));
+    expect(byId.get("refit")?.status).toBe("skipped");
+    expect(existsSync(join(runDir, "refit.txt"))).toBe(false);
+  });
+
+  it("CH2c: a stored child gown refuses under older skin-unavailable wording, even unconnected", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-ch2c-gown-"));
+    const skin = fileNode("skin", writeCmd(join(runDir, "skin.txt")), [outFor(runDir, "skin")], {
+      stepId: "case_skin",
+      actorId: "kid",
+      unavailable: "Skin: not offered for this actor (older wording).",
+    });
+    const gown = fileNode("gown", writeCmd(join(runDir, "gown.txt")), [outFor(runDir, "gown")], {
+      stepId: "gown_fit",
+      actorId: "kid",
+    });
+    const graph: RecipeGraph = {
+      schema: "openclinxr.recipe-graph.v1",
+      scenarioId: "ch2c-gown",
+      runDir,
+      nodes: [skin, gown],
+      edges: [],
+    };
+    const runner = new RunManager({ repoRoot: runDir });
+    const { runId } = runner.startRun("ch2c-gown", graph, ["skin", "gown"]);
+    await waitFor(runner, "ch2c-gown", runId);
+    const rec = runner.getRun("ch2c-gown", runId);
+    const gownRec = rec?.nodes.find((n) => n.nodeId === "gown");
+    expect(gownRec?.status).toBe("skipped");
+    expect(gownRec?.error).toContain("hospital gown is not offered to a child");
+    expect(existsSync(join(runDir, "gown.txt"))).toBe(false);
+  });
 });
 
 describe("run-nodes recompile between nodes", () => {

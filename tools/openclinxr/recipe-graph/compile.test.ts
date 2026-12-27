@@ -1051,6 +1051,15 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(fiveBake.state.kind).toBe("unavailable");
   });
 
+  it("CH2c: an adult stem actor on the non-supplied loop keeps runnable skin and bake (stamps are child/invalid-only)", { timeout: 120000 }, async () => {
+    const graph = await compileRecipeGraph(SCENARIO, { runDir: mkdtempSync(join(tmpdir(), "rg-ch2c-stemadult-")) });
+    const skin = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "case_skin")!;
+    expect(skin).toBeDefined();
+    expect(skin.unavailable).toBeUndefined();
+    const bake = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "mpfb_bake")!;
+    expect(bake.unavailable).toBeUndefined();
+  });
+
   it("K4 gown pose gate: lying offered, chair not offered, a gown ask for a seated/standing patient refused", { timeout: 120000 }, async () => {
     const withPlacement = (supportSurface: string, picks: Array<Record<string, unknown>> = []) => {
       const scenario = g1Scenario(picks);

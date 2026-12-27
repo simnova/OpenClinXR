@@ -1066,8 +1066,19 @@ function ch2bTube(rings: Array<Array<[number, number, number]>>): { pos: number[
   return { pos, idx };
 }
 
+function ch2bMergeTubes(parts: Array<{ pos: number[]; idx: number[] }>): { pos: number[]; idx: number[] } {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (const part of parts) {
+    const off = pos.length / 3;
+    pos.push(...part.pos);
+    idx.push(...part.idx.map((i) => i + off));
+  }
+  return { pos, idx };
+}
+
 /** Minimal GLB with a tube body and (optionally) marked tee/jeans/shoes meshes. */
-function ch2bGlbBytes(dressed: boolean): Buffer {
+function ch2bGlbBytes(dressed: boolean, skinned = false): Buffer {
   const ringsOf = (fr: (y: number) => Array<[number, number, number]>, y0: number, y1: number) => {
     const rings: Array<Array<[number, number, number]>> = [];
     for (let y = y0; y <= y1 + 1e-9; y += 0.04) rings.push(fr(y));
@@ -1082,9 +1093,11 @@ function ch2bGlbBytes(dressed: boolean): Buffer {
   if (dressed) {
     const tee = ch2bTube(ringsOf((y) => ch2bRing(0, 0, 0.17, 0.115, y), 0.80, 1.22));
     specs.push({ name: "makeclothes_library_toigo_t_shirt_mpfb_test_mesh", pos: tee.pos, idx: tee.idx });
-    const jeans = ch2bTube([
-      ...ringsOf((y) => [...ch2bRing(-0.08, 0, 0.08, 0.09, y), ...ch2bRing(0.08, 0, 0.08, 0.09, y)], 0.06, 0.60),
-      ...ringsOf((y) => ch2bRing(0, 0, 0.17, 0.115, y), 0.55, 0.85),
+    // CH2c: merge correctly-indexed tubes (24-pt leg rings, 12-pt torso
+    // rings) — one tubePoints call produced bogus indices past the join.
+    const jeans = ch2bMergeTubes([
+      ch2bTube(ringsOf((y) => [...ch2bRing(-0.08, 0, 0.08, 0.09, y), ...ch2bRing(0.08, 0, 0.08, 0.09, y)], 0.06, 0.60)),
+      ch2bTube(ringsOf((y) => ch2bRing(0, 0, 0.17, 0.115, y), 0.55, 0.85)),
     ]);
     specs.push({ name: "makeclothes_library_straight_leg_jeans_pants_mpfb_test_mesh", pos: jeans.pos, idx: jeans.idx });
     const shoe = ch2bTube(ringsOf((y) => [...ch2bRing(-0.08, 0.03, 0.07, 0.09, y), ...ch2bRing(0.08, 0.03, 0.07, 0.09, y)], 0, 0.07));
@@ -1133,6 +1146,7 @@ function ch2bGlbBytes(dressed: boolean): Buffer {
     accessors,
     bufferViews,
     buffers: [{ byteLength: binLen }],
+    ...(skinned ? { skins: [{ joints: [0], inverseBindMatrices: 0 }] } : {}),
   };
   const jsonText = JSON.stringify(gltf);
   const jsonBuf = Buffer.from(jsonText.padEnd(Math.ceil(jsonText.length / 4) * 4, " "), "utf8");
@@ -1151,7 +1165,7 @@ function ch2bGlbBytes(dressed: boolean): Buffer {
 }
 
 describe("CH2b: recipe still route refuses a child's undressed GLB before rendering", () => {
-  function makeChildFixture(age: number) {
+  function makeChildFixture(age: unknown) {
     const tmp = mkdtempSync(join(tmpdir(), "rg-ch2b-still-"));
     const runDir = join(tmp, "run");
     mkdirSync(runDir, { recursive: true });
@@ -1159,10 +1173,13 @@ describe("CH2b: recipe still route refuses a child's undressed GLB before render
     const bodyGlb = join(runDir, "kid", "mpfb_bake", "kid.glb");
     const guideGlb = join(runDir, "kid", "anny_guide", "kid.glb");
     const unknownGlb = join(runDir, "kid", "mystery.glb");
+    const orphanGlb = join(runDir, "kid", "orphan_bake", "kid.glb");
     for (const [p, dressed] of [[dressedGlb, true], [bodyGlb, false], [guideGlb, true], [unknownGlb, false]] as Array<[string, boolean]>) {
       mkdirSync(dirname(p), { recursive: true });
       writeFileSync(p, ch2bGlbBytes(dressed));
     }
+    mkdirSync(dirname(orphanGlb), { recursive: true });
+    writeFileSync(orphanGlb, ch2bGlbBytes(false, true));
     const node = (nodeId: string, stepId: string, glb: string, params: RecipeParamView[] = []): RecipeNode => ({
       nodeId,
       stepId,
@@ -1183,9 +1200,10 @@ describe("CH2b: recipe still route refuses a child's undressed GLB before render
       value: JSON.stringify({
         age,
         actor_role: "patient",
-        phenotype: { age, gender_presentation: age < 18 ? "female_child" : "female", height_cm: 130 },
+        phenotype: { age, gender_presentation: typeof age === "number" && age < 18 ? "female_child" : "female", height_cm: 130 },
       }),
     });
+    const { actorId: _dropActorId, ...orphanNodeBase } = node("orphan__mpfb_bake", "mpfb_bake", orphanGlb);
     const graph: RecipeGraph = {
       schema: "openclinxr.recipe-graph.v1",
       scenarioId: "ch2b_child_case",
@@ -1194,6 +1212,7 @@ describe("CH2b: recipe still route refuses a child's undressed GLB before render
         node("kid__anny_guide", "anny_guide", guideGlb, [annyParams]),
         node("kid__mpfb_bake", "mpfb_bake", bodyGlb),
         node("kid__garment_refit", "garment_refit", dressedGlb),
+        orphanNodeBase,
       ],
       edges: [],
       savedCase: true,
@@ -1215,7 +1234,7 @@ describe("CH2b: recipe still route refuses a child's undressed GLB before render
         }
       },
     });
-    return { handler, tmp, dressedGlb, bodyGlb, guideGlb, unknownGlb, calls };
+    return { handler, tmp, dressedGlb, bodyGlb, guideGlb, unknownGlb, orphanGlb, calls };
   }
 
   const stillUrl = (p: string) => `http://x/api/recipe/still?path=${encodeURIComponent(p)}&view=front`;
@@ -1260,6 +1279,26 @@ describe("CH2b: recipe still route refuses a child's undressed GLB before render
     expect(res.status).toBe(403);
     const body = (await res.json()) as { error: string };
     expect(body.error).toContain("cannot tell");
+    expect(calls).toEqual([]);
+  });
+
+  it("CH2c: a text age in the graph is treated as a child for the still guard (never an adult)", async () => {
+    const { handler, bodyGlb, calls } = makeChildFixture("8");
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(bodyGlb)));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("does not prove a dressed child");
+    expect(calls).toEqual([]);
+  });
+
+  it("CH2c: a person GLB whose node names no actor is refused (cannot tell whose)", async () => {
+    const { handler, orphanGlb, calls } = makeChildFixture(10);
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(orphanGlb)));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("cannot tell whose it is");
     expect(calls).toEqual([]);
   });
 

@@ -14,6 +14,7 @@ import argparse
 import os
 import copy
 import json
+import math
 import re
 from pathlib import Path
 
@@ -857,6 +858,229 @@ def tuck(g: Surface, waist, still=None):
     return float(drop.max())
 
 
+WAISTBAND_BAND_M, WAISTBAND_FADE_M, WAISTBAND_CLEAR_M = 0.055, 0.085, 0.0025
+WAISTBAND_GAP_TARGET_M = 0.012
+# Stated edge limit for the waistband move: no welded cloth edge stretches
+# past WAISTBAND_EDGE_MAX_RATIO of its bind length (compression is the
+# gather a taken-in waistband makes, guarded only against gross collapse
+# at WAISTBAND_EDGE_MIN_RATIO) (CH2c). The rim band is pinned at its
+# target clearance; the fade below it carries a harmonic field, and any
+# edge still stretching past the limit spreads the change further down
+# the hip (the fade zone extends ring by ring) until the limit holds.
+WAISTBAND_EDGE_MIN_RATIO, WAISTBAND_EDGE_MAX_RATIO = 0.4, 1.5
+
+
+def waistband(g: Surface, body: Surface, under, still, torso_mask):
+    """CH2c: draw the trousers' top rim band in to even clearance over
+    what is under it (body torso, plus any garment fitted before it — a
+    tucked top), fading out below the band over WAISTBAND_FADE_M.
+
+    Radial by construction: at each vertex's own height, the target
+    radius is the farthest under-surface radius in the same angular
+    sector (+WAISTBAND_CLEAR_M) — the tray flare is a radial stand-off,
+    and a nearest-point/signed-distance target leaves it standing (the
+    nearest under point sits down the hip, diagonally in). Runs AFTER
+    lift(): lift's multi-pose field (seated-clearance demands accumulated
+    into bind space) otherwise pushes the rim back out to its library
+    flare (measured Mara: 26.7 mm proof gap with the step before lift,
+    13.0 mm after). The check-pose clearances in the report judge the
+    seated result.
+    Off unless the largest rim sector gap exceeds
+    WAISTBAND_GAP_TARGET_M, so an adult garment already within target is
+    untouched. Returns a report dict; positions unchanged when off."""
+    p = g.p[g.one].copy()
+    ytop = float(p[:, 1].max())
+    # The pinned band covers the physical waistband AND the top 12% of
+    # the garment (the rim the proof measure judges), whichever is taller.
+    band_m = max(WAISTBAND_BAND_M, 0.12 * (ytop - float(p[:, 1].min())))
+    weight = np.clip((p[:, 1] - (ytop - band_m - WAISTBAND_FADE_M)) / WAISTBAND_FADE_M, 0, 1)
+    rim = weight >= 1.0
+    report = {"applied": False, "gapBeforeMm": None, "gapAfterMm": None, "maxMoveMm": 0.0, "edgeRatioMin": None, "edgeRatioMax": None}
+    if not rim.any() or not len(g.tri):
+        return report
+    torso_p = body.p[torso_mask] if torso_mask is not None and torso_mask.any() else body.p
+    under_p = np.concatenate([torso_p, *[s.p for s in under]]) if under else torso_p
+    sectors = 16
+    half_band = 0.010
+
+    def sector_radii(q):
+        """Per point: (centre, under radius in its sector at its height)."""
+        centres = np.zeros((len(q), 2))
+        radii = np.full(len(q), np.nan)
+        for i, pt in enumerate(q):
+            half = half_band
+            band_t = torso_p[np.abs(torso_p[:, 1] - pt[1]) <= half]
+            while len(band_t) < 8 and half < 0.04:
+                half *= 2
+                band_t = torso_p[np.abs(torso_p[:, 1] - pt[1]) <= half]
+            if len(band_t) < 8:
+                continue
+            cx, cz = float(np.median(band_t[:, 0])), float(np.median(band_t[:, 2]))
+            centres[i] = (cx, cz)
+            band_u = under_p[np.abs(under_p[:, 1] - pt[1]) <= half]
+            if not len(band_u):
+                continue
+            ang = math.atan2(pt[2] - cz, pt[0] - cx)
+            rel = (np.arctan2(band_u[:, 2] - cz, band_u[:, 0] - cx) - ang + np.pi) % (2 * np.pi) - np.pi
+            sel = band_u[np.abs(rel) <= np.pi / sectors]
+            if len(sel):
+                radii[i] = float(np.max(np.linalg.norm(sel[:, [0, 2]] - (cx, cz), axis=1)))
+        return centres, radii
+
+    centres, under_r = sector_radii(p)
+    have = np.isfinite(under_r)
+    cur_r = np.linalg.norm(p[:, [0, 2]] - centres, axis=1)
+    gap = np.where(have, cur_r - under_r, -np.inf)
+    gap_before = float(gap[rim].max()) if rim.any() else 0.0
+    report["gapBeforeMm"] = round(gap_before * 1000, 1)
+    if gap_before <= WAISTBAND_GAP_TARGET_M:
+        return report
+    # Inward-only radial targets at each vertex's own height (y kept, so
+    # belt/buckle profile rides along unchanged).
+    target_r = under_r + WAISTBAND_CLEAR_M
+    pull = np.where(have & (target_r < cur_r), cur_r - np.minimum(target_r, cur_r), 0.0)
+    delta = p[:, [0, 2]] - centres
+    dlen = np.maximum(np.linalg.norm(delta, axis=1), 1e-12)
+    raw = np.zeros_like(p)
+    raw[:, [0, 2]] = -delta / dlen[:, None] * pull[:, None]
+    raw[still] = 0
+    raw[~have] = 0
+    disp = raw * weight[:, None]
+    # Rim band pinned at target; fade verts carry the harmonic field down
+    # to zero at the zone edge (neighbours share the move, so no single
+    # edge carries the whole pull-in).
+    pinned = (rim & (pull > 0)) | still | (weight <= 0)
+    disp[still] = 0
+    for _ in range(240):
+        smoothed = g.mean(disp)
+        new = disp.copy()
+        new[~pinned] = smoothed[~pinned]
+        if np.max(np.abs(new - disp)) < 1e-7:
+            disp = new
+            break
+        disp = new
+    def clamp_inside(field):
+        """Push fade verts the radial pull-in leaves inside the body
+        surface (curvature between sector samples) back out to a small
+        clearance along the body normal. Incremental and smoothed:
+        each round applies at most 6 mm of the remaining depth,
+        neighbour-smoothed, then re-measures — a one-shot full-depth
+        correction stretches the deep vert's edges past the limit,
+        and a purely smoothed one-shot dilutes to nothing."""
+        for _ in range(10):
+            _hit, hit_n, dist_b, _tb, _bb = near(p + field, body.p[body.tri])
+            inside = (weight > 0) & (dist_b < 0.002) & ~still
+            if not inside.any():
+                break
+            corr = np.where(inside[:, None], hit_n * (0.002 - dist_b)[:, None], 0.0)
+            cn = np.linalg.norm(corr, axis=1, keepdims=True)
+            corr = corr * np.minimum(1.0, 0.006 / np.maximum(cn, 1e-12))
+            for _s in range(3):
+                corr = np.where(inside[:, None], 0.5 * corr + 0.5 * g.mean(corr), 0.0)
+            field = field + corr
+            field[still] = 0
+        return field
+
+    disp = clamp_inside(disp)
+    tri = g.id[g.tri]
+    tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]
+    edges = np.unique(np.sort(np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]), axis=1), axis=0)
+    edges = edges[edges[:, 0] != edges[:, 1]]
+    base_len = np.linalg.norm(p[edges[:, 0]] - p[edges[:, 1]], axis=1)
+    # Sub-3mm edges (belt-loop/stitch detail and weld artefacts) carry no
+    # cloth strain meaning — their absolute stretch under the smooth
+    # field is a millimetre or two; the stated limit judges real edges.
+    real = base_len >= 0.003
+    edges, base_len = edges[real], base_len[real]
+
+    def edge_ratios(q):
+        return np.linalg.norm(q[edges[:, 0]] - q[edges[:, 1]], axis=1) / np.maximum(base_len, 1e-12)
+
+    # Stretch ease: pull free verts on over-stretched edges toward their
+    # neighbours; an edge between two pinned verts (rim to below-zone)
+    # extends the fade zone one ring down the hip instead.
+    free = ~pinned
+
+    def ease(field, rounds):
+        for _round in range(rounds):
+            r = edge_ratios(p + field)
+            bad = np.flatnonzero(r > WAISTBAND_EDGE_MAX_RATIO)
+            if DEBUG and _round % 50 == 0:
+                print(f"      waistband ease round {_round}: bad={len(bad)} max={r.max():.2f}", flush=True)
+            if not len(bad):
+                break
+            moved = False
+            for ei in bad:
+                a, b = edges[ei]
+                fa, fb = free[a], free[b]
+                if rim[a] and rim[b] and not still[a] and not still[b]:
+                    # Rim-rim edge (sector-boundary pull jump around the
+                    # waist): ease mutually — the staying vert is drawn in
+                    # by its neighbour, the pulling vert gives a little
+                    # back. Mutual movement is required even when one side
+                    # is pinned: freeing only the staying vert pulls it
+                    # inside the body and the clamp pushes it back out,
+                    # ping-ponging forever (measured Leo hip edge 2.84x).
+                    mid = 0.5 * (field[a] + field[b])
+                    field[a] += 0.25 * (mid - field[a])
+                    field[b] += 0.25 * (mid - field[b])
+                    moved = True
+                elif fa and not fb:
+                    field[a] = 0.5 * (field[a] + field[b]); moved = True
+                elif fb and not fa:
+                    field[b] = 0.5 * (field[b] + field[a]); moved = True
+                elif fa and fb:
+                    mid = 0.5 * (field[a] + field[b])
+                    field[a] = 0.5 * (field[a] + mid); field[b] = 0.5 * (field[b] + mid); moved = True
+                else:
+                    # both pinned, not rim-rim: unpin the non-rim end and
+                    # carry it halfway (extends the fade zone down the hip).
+                    for v, other in ((a, b), (b, a)):
+                        if not rim[v] and not still[v]:
+                            free[v] = True
+                            field[v] = 0.5 * field[other]
+                            moved = True
+                            break
+            if not moved:
+                break
+        return field
+
+    disp = ease(disp, 400)
+    # The ease can pull clamped verts back inside (mutual rim moves);
+    # clamp again and re-ease briefly so BOTH limits hold at the end:
+    # no vert inside the body beyond the 2 mm clearance, and no real
+    # edge stretched past the stated limit.
+    disp = clamp_inside(disp)
+    disp = ease(disp, 60)
+    disp = clamp_inside(disp)
+    disp = ease(disp, 60)
+    disp = clamp_inside(disp)
+    disp = ease(disp, 120)
+    disp = clamp_inside(disp)
+    disp[still] = 0
+    new_p = p + disp
+    _c2, under_r2 = sector_radii(new_p)
+    cur_r2 = np.linalg.norm(new_p[:, [0, 2]] - _c2, axis=1)
+    gap2 = np.where(np.isfinite(under_r2), cur_r2 - under_r2, -np.inf)
+    report.update({
+        "applied": True,
+        "gapAfterMm": round(float(gap2[rim].max()) * 1000, 1) if rim.any() else None,
+        "maxMoveMm": round(float(np.linalg.norm(disp, axis=1).max()) * 1000, 1) if len(disp) else 0.0,
+        "edgeRatioMin": round(float(edge_ratios(new_p).min()), 3),
+        "edgeRatioMax": round(float(edge_ratios(new_p).max()), 3),
+    })
+    if DEBUG:
+        _r = edge_ratios(new_p)
+        for _ei in np.argsort(-_r)[:3]:
+            _a, _b = edges[_ei]
+            print(f"      waistband worst edge r={_r[_ei]:.2f} base={base_len[_ei] * 1000:.1f}mm "
+                  f"a={np.round(p[_a], 3)}->{np.round(new_p[_a], 3)} b={np.round(p[_b], 3)}->{np.round(new_p[_b], 3)} "
+                  f"rim={rim[_a]},{rim[_b]} pull={pull[_a] * 1000:.1f},{pull[_b] * 1000:.1f}mm "
+                  f"free={free[_a]},{free[_b]} still={still[_a]},{still[_b]} w={weight[_a]:.2f},{weight[_b]:.2f}", flush=True)
+    g.p = new_p[g.id]
+    return report
+
+
 def tighten(g: Surface, body: Surface, skip, still):
     """Bring the garment toward the skin it covers, keeping RELIEF of its distance above TIGHT_TO_M."""
     p = g.p[g.one]
@@ -1193,6 +1417,27 @@ def clearance(g, body, pose, skip):
     return [round(float(x), 1) for x in (*np.percentile(d, [1, 50, 90]), (d < 0).mean() * 100)]
 
 
+def face_clearance(g, body, pose, skip):
+    """CH2c corrected measure: cloth FACE samples (centroids + edge
+    midpoints) inside the body, not only cloth vertices.
+
+    The vertex-only figure hid the stills2 holes: bind-pose vertices sat
+    0.0% inside while 7-12 tee triangles per child had a centroid or
+    edge midpoint inside the body (coarse cloth chords sag between
+    lifted vertices on a dense body), and drawn skin triangles poked
+    through those same panels. Returns [%samples inside, %tris with any
+    sample inside, min sample mm] per pose."""
+    tri = body.tri if skip is None else body.tri[~skip[body.tri].any(1)]
+    gp = g.posed(pose)[0]
+    gt = gp[g.tri]
+    if not len(gt):
+        return [0.0, 0.0, 0.0]
+    samples = np.concatenate([gt.mean(1), (gt[:, 0] + gt[:, 1]) / 2, (gt[:, 1] + gt[:, 2]) / 2, (gt[:, 2] + gt[:, 0]) / 2])
+    d = near(samples, body.posed(pose)[0][tri])[2] * 1000
+    per_tri = d.reshape(4, len(gt))
+    return [round(float((d < 0).mean() * 100), 3), round(float((per_tri < 0).any(0).mean() * 100), 3), round(float(d.min()), 1)]
+
+
 def write_weights(doc, out, prim, w):
     top = np.argsort(-w, axis=1)[:, :4]
     v = np.take_along_axis(w, top, 1)
@@ -1236,8 +1481,63 @@ def skin_to_draw(body: Surface, garments, poses, head, was):
         q, _, dist, _, bary = near(c[todo], np.concatenate(wear)[np.concatenate([t for _, t in cloth])])
         through = ((c[todo] - q) * n[todo]).sum(1) > 0
         poke = through & (np.abs(dist) < POKE_M) & (bary > 1e-6).all(1)
+        # CH2c (skin through sleeves/shoulder seams, stills2): the old
+        # centroid+interior test missed two poke shapes the pictures
+        # showed — (a) a skin triangle whose CENTROID is through a cloth
+        # EDGE (nearest cloth point on a triangle edge at the sleeve-cap
+        # crease, barycentric component 0) yet deep inside the panel
+        # (measured Tomas: 45+33 upper-arm tris, up to 8.6 mm out, hit
+        # points ~70 mm from any cloth boundary vertex), and (b) a
+        # PARTIAL poke: centroid under the cloth, a corner or edge
+        # midpoint outside it (dense body mesh vs coarse cloth chords).
+        # Sample centroid + corners + edge midpoints of every near-cloth
+        # candidate; a sample counts as through when it lies outside the
+        # cloth along the skin normal within POKE_M and its cloth hit is
+        # either panel-interior or >12 mm from every cloth boundary
+        # vertex (hem/neck/cuff skin, whose hits sit on boundary edges,
+        # stays drawn).
+        near_cloth = np.abs(dist) < POKE_M + 0.05
+        if near_cloth.any():
+            cand = todo[near_cloth]
+            bnd_pts = [b for k, (g, _o) in enumerate(cloth) for b in [_cloth_boundary_points(wear[k], g.tri)] if len(b)]
+            bnd_tree = cKDTree(np.concatenate(bnd_pts)) if bnd_pts else None
+            bt = p[body.tri[cand]]
+            samples = np.concatenate([bt.mean(1), bt[:, 0], bt[:, 1], bt[:, 2],
+                                      (bt[:, 0] + bt[:, 1]) / 2, (bt[:, 1] + bt[:, 2]) / 2, (bt[:, 2] + bt[:, 0]) / 2])
+            q2, _n2, d2, _t2, bary2 = near(samples, np.concatenate(wear)[np.concatenate([t for _, t in cloth])])
+            through2 = ((samples - q2) * np.tile(unit(n[cand]), (7, 1))).sum(1) > 0.0005
+            interior2 = (bary2 > 1e-6).all(1)
+            if bnd_tree is not None:
+                interior2 = interior2 | (bnd_tree.query(q2)[0] > 0.012)
+            # CH2c stills3 specks: pokes NEAR a cloth edge (cuff rim,
+            # armpit junction, back collar) fail the interior/boundary
+            # tests yet sit visibly ON the cloth from outside. They share
+            # one geometry: cloth lies directly behind the sample along
+            # the skin normal. Legitimate skin past a hem has no cloth
+            # behind it (the ray enters the limb and exits past the
+            # hem). Add that back-ray criterion for through samples.
+            back_hit = np.zeros(len(samples), bool)
+            through_near = through2 & (np.abs(d2) < POKE_M)
+            if through_near.any():
+                cloth_mesh = trimesh.Trimesh(
+                    np.concatenate(wear), np.concatenate([t for _, t in cloth]), process=False)
+                inter = trimesh.ray.ray_pyembree.RayMeshIntersector(cloth_mesh)
+                org = samples[through_near]
+                dirs = -np.tile(unit(n[cand]), (7, 1))[through_near]
+                loc, ray, _face = inter.intersects_location(org, dirs, multiple_hits=True)
+                if len(ray):
+                    dist_back = np.linalg.norm(loc - org[ray], axis=1)
+                    order = np.lexsort((dist_back, ray))
+                    ray_s, dist_s = ray[order], dist_back[order]
+                    first = np.r_[True, ray_s[1:] != ray_s[:-1]]
+                    back_hit[np.flatnonzero(through_near)[ray_s[first][dist_s[first] < POKE_M]]] = True
+                interior2 = interior2 | back_hit
+            poke2 = (through2 & (np.abs(d2) < POKE_M) & interior2).reshape(7, len(cand)).any(0)
+            poke[np.flatnonzero(near_cloth)[poke2]] = True
         pierced[todo[poke]] = True
         todo = todo[~poke]
+        if not len(todo):
+            continue
         hit = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh).intersects_any(
             np.repeat(c[todo], rays.shape[1], 0), rays[todo].reshape(-1, 3)).reshape(len(todo), -1)
         show[todo[~hit.all(1)]] = True
@@ -1327,6 +1627,7 @@ def run(a) -> dict:
     library = dict(x.split("=", 1) for x in a.library)
     segments = segment_weights(skin, names)
     group = segments.argmax(1)
+    torso_mask = group == segment_kinds(names)[0].index("torso")
     global DEBUG_NAMES
     DEBUG_NAMES = names
     shoes = [Surface(doc, blob, [q], len(joints)) for m in doc["meshes"] if "footwear" in m.get("name", "").lower()
@@ -1340,6 +1641,7 @@ def run(a) -> dict:
         cap = bulge_cap(start[g.one], skin, group)
         report.setdefault("bulge_cap_mm", {})[m["name"]] = sorted({round(float(x) * 1000, 1) for x in cap})
         before = [clearance(g, shipped, q, foot) for q in poses]
+        face_before = [face_clearance(g, shipped, q, foot) for q in poses]
         if part := next((k for k in library if k in m["name"]), None):
             if base is None:
                 body_uv = np.concatenate([decode(doc, blob, q["attributes"]["TEXCOORD_0"]).astype(float) if "TEXCOORD_0" in
@@ -1397,6 +1699,12 @@ def run(a) -> dict:
         # layers/shoes still apply.
         lift_poses = poses[:1] if is_draped_mesh(m) else poses
         report.setdefault("lift_mm", {})[m["name"]] = round(1000 * lift(g, skin, group, done, lift_poses, skin_gap, shoes, fixed, cap, segments), 1)
+        # CH2c waistband: trousers only, AFTER lift (lift's multi-pose
+        # field otherwise pushes the rim back out to the library flare),
+        # over body torso + garments fitted before it (a tucked top); off
+        # unless the rim sector gap exceeds the 12 mm target.
+        if any(k in m["name"] for k in PANTS_LIKE):
+            report.setdefault("waistband", {})[m["name"]] = waistband(g, skin, done, fixed, torso_mask)
         # the lift moved vertices: keep only bones the skin carries where they now sit
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
         g.w = near_bones(g.w[g.one], g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
@@ -1415,7 +1723,9 @@ def run(a) -> dict:
         acc = doc["accessors"][p["attributes"]["POSITION"]]
         acc["min"], acc["max"] = [np.float32(g.p).min(0).tolist(), np.float32(g.p).max(0).tolist()]
         after = [clearance(g, skin, q, foot) for q in poses]
-        report[m["name"]] = {"before": before, "after": after}
+        face_after = [face_clearance(g, skin, q, foot) for q in poses]
+        report[m["name"]] = {"before": before, "after": after,
+                             "faceSamplesBefore": face_before, "faceSamplesAfter": face_after}
         done.append(g)
     # K3 shoe fit: low shoes are expanded off the foot where the bake fit
     # intersected it (shell/insole clearance), before any skin decision
@@ -1641,12 +1951,14 @@ def main() -> None:
         write_sidecar(a.provenance, a.output_provenance or a.provenance, pre, a.out.read_bytes(), args, report["skin"])
     print(a.glb.name)
     for k, v in report.items():
-        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm", "shoe_lift_mm", "shoe_weight_changed_verts"):
+        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm", "shoe_lift_mm", "shoe_weight_changed_verts", "waistband"):
             print("  ", k, v)
             continue
         print("  ", k[-60:], "[p1, median, p90 mm, % inside] per pose, bind first")
         for tag in ("before", "after"):
             print("      ", tag, v[tag])
+        if "faceSamplesAfter" in v:
+            print("       face samples [% inside, % tris any-inside, min mm] before", v["faceSamplesBefore"], "after", v["faceSamplesAfter"])
 
 
 if __name__ == "__main__":

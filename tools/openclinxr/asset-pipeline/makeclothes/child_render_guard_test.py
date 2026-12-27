@@ -80,8 +80,18 @@ def shoe_points():
     return pts
 
 
-def rec(name, points, hidden=False, alpha=1.0, faces=100):
-    return {"name": name, "hidden": hidden, "vertices": points, "face_count": faces, "alpha": alpha}
+def auto_faces(points):
+    return [(i, i + 1, i + 2) for i in range(len(points) - 2)]
+
+
+def rec(name, points, hidden=False, alpha=1.0, faces=100, face_indices="auto"):
+    record = {"name": name, "hidden": hidden, "vertices": points, "face_count": faces, "alpha": alpha}
+    if face_indices == "auto":
+        record["faces"] = auto_faces(points)
+        record["face_count"] = len(record["faces"])
+    elif face_indices is not None:
+        record["faces"] = face_indices
+    return record
 
 
 BODY = rec("mpfb_test_body_mesh", body_points())
@@ -170,9 +180,25 @@ class ChildRenderGuardTest(unittest.TestCase):
             assert_child_clothed_for_render([BODY, ghost, JEANS, SHOES])
 
     def test_no_faces_garment_does_not_count(self):
-        empty = rec(JEANS["name"], JEANS["vertices"], faces=0)
+        empty = rec(JEANS["name"], JEANS["vertices"], faces=0, face_indices=[])
         with self.assertRaises(ChildRenderRefused):
             assert_child_clothed_for_render([BODY, TEE, empty, SHOES])
+
+    def test_vertex_only_garment_never_proves_coverage(self):
+        # CH2c (reviews/CH2b FIX 2): buffer vertices at every height with
+        # a nonzero face_count but NO face indices prove no slice.
+        vertex_only = rec(JEANS["name"], JEANS["vertices"], face_indices=None)
+        with self.assertRaises(ChildRenderRefused):
+            assert_child_clothed_for_render([BODY, TEE, vertex_only, SHOES])
+
+    def test_one_waist_triangle_jeans_refused(self):
+        # The reviewer's counterexample: jeans indices are one waist
+        # triangle, leg positions still in the buffer. Faces in the
+        # thigh slices do not exist, so coverage must refuse.
+        mutant = rec(JEANS["name"], JEANS["vertices"], face_indices=[(0, 1, 2)])
+        with self.assertRaises(ChildRenderRefused) as caught:
+            assert_child_clothed_for_render([BODY, TEE, mutant, SHOES])
+        self.assertIn("thighs", str(caught.exception))
 
     def test_hidden_garment_does_not_count(self):
         hidden = rec(TEE["name"], TEE["vertices"], hidden=True)
@@ -211,24 +237,43 @@ class _FakeMatrix:
         return tuple(other)
 
 
+class _FakeAlphaInput:
+    def __init__(self, value, linked=False):
+        self.default_value = value
+        self.links = [object()] if linked else []
+
+
+class _FakeNode:
+    def __init__(self, alpha):
+        self.type = "BSDF_PRINCIPLED"
+        self.name = "Principled BSDF"
+        self.inputs = {"Alpha": _FakeAlphaInput(alpha)}
+
+
 class _FakeMaterial:
-    def __init__(self, alpha=1.0):
+    def __init__(self, alpha=1.0, principled_alpha=None):
         self.diffuse_color = (0.5, 0.5, 0.5, alpha)
+        self.node_tree = type("NT", (), {"nodes": [_FakeNode(principled_alpha)]})() if principled_alpha is not None else None
+
+
+class _FakePolygon:
+    def __init__(self, vertices):
+        self.vertices = vertices
 
 
 class _FakeMeshData:
-    def __init__(self, points, alpha=1.0, faces=50):
+    def __init__(self, points, alpha=1.0, principled_alpha=None):
         self.vertices = [_FakeVertex(p) for p in points]
-        self.polygons = [None] * faces
-        self.materials = [_FakeMaterial(alpha)]
+        self.polygons = [_FakePolygon(f) for f in auto_faces(points)]
+        self.materials = [_FakeMaterial(alpha, principled_alpha)]
 
 
 class _FakeObject:
-    def __init__(self, name, points, hidden=False, alpha=1.0):
+    def __init__(self, name, points, hidden=False, alpha=1.0, principled_alpha=None):
         self.name = name
         self.type = "MESH"
         self.matrix_world = _FakeMatrix()
-        self.data = _FakeMeshData(points, alpha=alpha)
+        self.data = _FakeMeshData(points, alpha=alpha, principled_alpha=principled_alpha)
         self.hide_render = hidden
         self.hide_viewport = False
 
@@ -238,11 +283,11 @@ class _FakeBpy:
         self.context = type("Ctx", (), {"scene": type("Scene", (), {"objects": objects})()})()
 
 
-def _fake_scene(tee_alpha=1.0, tee_hidden=False):
+def _fake_scene(tee_alpha=1.0, tee_hidden=False, tee_principled_alpha=None):
     return _FakeBpy([
         _FakeObject("mpfb_test_body_mesh", body_points()),
         _FakeObject("makeclothes_library_toigo_t_shirt_mpfb_test_mesh", tee_points(),
-                    hidden=tee_hidden, alpha=tee_alpha),
+                    hidden=tee_hidden, alpha=tee_alpha, principled_alpha=tee_principled_alpha),
         _FakeObject("makeclothes_library_straight_leg_jeans_pants_mpfb_test_mesh", jeans_points()),
         _FakeObject("makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_test_mesh", shoe_points()),
     ])
@@ -260,6 +305,14 @@ class AssertBlenderSceneClothedFakeBpyTest(unittest.TestCase):
     def test_hidden_top_refused_through_assert_blender_scene_clothed(self):
         with self.assertRaises(ChildRenderRefused):
             assert_blender_scene_clothed(_fake_scene(tee_hidden=True), vector_cls=lambda c: tuple(c))
+
+    def test_principled_alpha_zero_refused_even_when_diffuse_alpha_is_one(self):
+        # CH2c (reviews/CH2b FIX 1): real Blender materials keep
+        # diffuse_color alpha 1.0 while Principled BSDF Alpha is 0.
+        with self.assertRaises(ChildRenderRefused):
+            assert_blender_scene_clothed(
+                _fake_scene(tee_alpha=1.0, tee_principled_alpha=0.0), vector_cls=lambda c: tuple(c)
+            )
 
 
 if __name__ == "__main__":

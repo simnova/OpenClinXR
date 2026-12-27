@@ -1558,6 +1558,61 @@ def _weight_volume_probe(values: Dict[str, float], weight_macro: float, height_c
     return float(anthropometry.volume(out["rest_vertices"])) * 1000.0
 
 
+_FAT_SOLVE_MODEL: Optional[Any] = None  # CH2c: all-phenotype model (fat locals live there)
+
+
+def _fat_solve_model() -> Any:
+    """The all-phenotype Anny model used by the CH2c fat-stage volume probe
+    and by the production forward (same shape/local labels as
+    build_real_anny_body's model)."""
+    global _FAT_SOLVE_MODEL
+    if _FAT_SOLVE_MODEL is None:
+        import anny
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            _FAT_SOLVE_MODEL = anny.create_fullbody_model(
+                triangulate_faces=True,
+                extrapolate_phenotypes=True,
+                all_phenotypes=True,
+                local_changes=True,
+            )
+    return _FAT_SOLVE_MODEL
+
+
+def _weight_volume_probe_fat(values: Dict[str, float], weight_macro: float, fat_scale: float, height_cm_or_none: Optional[float]) -> float:
+    """CH2c: closed body volume in litres at (weight_macro, fat_scale) on the
+    all-phenotype model — the fat/measure locals at one uniform scale plus
+    the weight macro (extrapolated past 1.0 by extrapolate_phenotypes).
+    Height macro is solved on the 6-label state exactly as the production
+    forward resolves it, then the all-model forward carries it."""
+    import numpy as np
+    import torch
+
+    macros = _phenotype_macros_module()
+    kw6 = {label: float(values[label]) for label in ("gender", "age", "muscle", "weight", "proportions") if label in values}
+    kw6["weight"] = weight_macro
+    height_macro = _solve_height_macro(kw6, height_cm_or_none) if height_cm_or_none is not None else float(values.get("height", 0.5))
+    model = _fat_solve_model()
+    phenotype_kwargs = {
+        label: torch.tensor([float(values.get(label, 0.5))], dtype=model.dtype, device=model.device)
+        for label in model.phenotype_labels
+        if label in values
+    }
+    phenotype_kwargs["weight"] = torch.tensor([weight_macro], dtype=model.dtype, device=model.device)
+    phenotype_kwargs["height"] = torch.tensor([height_macro], dtype=model.dtype, device=model.device)
+    local_changes_kwargs = {
+        label: torch.tensor([fat_scale if label in macros.CHILD_FAT_LABELS else 0.0], dtype=model.dtype, device=model.device)
+        for label in model.local_change_labels
+    }
+    with torch.no_grad():
+        out = model.forward(phenotype_kwargs=phenotype_kwargs, local_changes_kwargs=local_changes_kwargs)
+    verts = np.asarray(out["rest_vertices"]).reshape(-1, 3)
+    faces = np.asarray(model.faces.cpu())
+    a, b, c = verts[faces[:, 0]], verts[faces[:, 1]], verts[faces[:, 2]]
+    volume_m3 = abs(float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6.0)
+    return volume_m3 * 1000.0
+
+
 def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dtype: Any, device: Any) -> Dict[str, Any]:
     phenotype = params.get("phenotype", {})
     role = str(params.get("actor_role") or params.get("actorRole") or "").lower()
@@ -1652,11 +1707,19 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
                 if _target_kg is not None:
                     _probe_height = height_cm if height_cm_authored else None
                     try:
-                        _solved_weight, _weight_info = _macros.solve_weight_macro_for_volume(
-                            lambda w: _weight_volume_probe(values, w, _probe_height), _target_kg
+                        # CH2c staged solve: fat=0 in-range probes keep the
+                        # 6-label volume probe (CH2b macros byte-identical);
+                        # fat/extension stages probe the all-phenotype model.
+                        def _child_probe(w, fat, _values=values, _height=_probe_height):
+                            if fat == 0.0 and w <= 1.0:
+                                return _weight_volume_probe(_values, w, _height)
+                            return _weight_volume_probe_fat(_values, w, fat, _height)
+
+                        _solved_weight, _solved_fat, _weight_info = _macros.solve_child_weight_for_volume(
+                            _child_probe, _target_kg, fat_cap=_macros.CHILD_FAT_CAP_ANNY
                         )
                     except _macros.WeightSolveRefused as _refused:
-                        raise SystemExit(f"REFUSE (CH2b): {_refused}")
+                        raise SystemExit(f"REFUSE (CH2c): {_refused}")
                     values["weight"] = _solved_weight
                     _achieved_bmi, _waist_cm = _weight_probe(values, _solved_weight, _probe_height)
                     _weight_info = {
@@ -1764,6 +1827,15 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
     breast_solve: Optional[Dict[str, Any]] = None
     if gestational_weeks is None:
         local_changes_kwargs = {label: torch.zeros((1,), dtype=model.dtype, device=model.device) for label in model.local_change_labels}
+        # CH2c: a heavy child whose staged solve used the stock fat set
+        # carries that uniform scale into the production forward (the
+        # solve recorded it; fat 0 leaves this byte-identical).
+        _child_fat = float((weight_solve or {}).get("fatScale", 0.0) or 0.0)
+        if _child_fat > 0:
+            _fat_labels = _phenotype_macros_module().CHILD_FAT_LABELS
+            for _label in _fat_labels:
+                if _label in local_changes_kwargs:
+                    local_changes_kwargs[_label] = torch.tensor([_child_fat], dtype=model.dtype, device=model.device)
     else:
         import numpy as np
 

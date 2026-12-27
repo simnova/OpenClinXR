@@ -6,7 +6,7 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
-import { caseNeedsNewDraftVersion, childSafetyProblems, forkScenarioAsNextDraft, isChildActor, validateScenario } from "@openclinxr/shared-schemas";
+import { caseAgeClassification, caseNeedsNewDraftVersion, childSafetyProblems, forkScenarioAsNextDraft, isChildActor, validateScenario } from "@openclinxr/shared-schemas";
 
 import {
   buildOpenItems,
@@ -29,7 +29,7 @@ import {
 } from "./factory-recipe.js";
 import { RunManager, type RunRecord, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, runStatePath } from "./run-nodes.js";
 import type { RenderStillFn } from "./stills.js";
-import { childGlbGarmentRefusal, isStillView, StillStore } from "./stills.js";
+import { childGlbGarmentRefusal, isPersonGlbBytes, isStillView, StillStore } from "./stills.js";
 import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
 import {
   planCaseParam,
@@ -264,10 +264,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
   const graphActorIsChild = async (graph: RecipeGraph, actorId: string): Promise<boolean | undefined> => {
     if (
       graph.nodes.some(
-        (n) =>
-          n.actorId === actorId &&
-          n.stepId === "case_skin" &&
-          n.unavailable?.includes("not available yet for this child") === true,
+        (n) => n.actorId === actorId && n.stepId === "case_skin" && n.unavailable !== undefined,
       )
     ) {
       return true;
@@ -283,11 +280,25 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
     } catch {
       parsed = undefined;
     }
+    // CH2c (reviews/CH2b FIX 5a): the one age decision leads. A stated
+    // age classifies here exactly as in compile/generate_mesh — child
+    // and under-6 are children; a present-but-unusable age (text, NaN)
+    // is treated as a child for guard purposes (dressed proof required),
+    // never silently as an adult; a stated adult age is an adult. Only
+    // a missing age falls through to the word-signal helper.
+    const ageDecision = (phenotype: Record<string, unknown>): boolean | undefined => {
+      const cls = caseAgeClassification(phenotype["age"]);
+      if (cls === "child" || cls === "under_6" || cls === "invalid") return true;
+      if (cls === "adult") return false;
+      return undefined;
+    };
     if (parsed !== undefined && parsed !== null && typeof parsed === "object") {
       const phenotype =
         parsed["phenotype"] !== null && typeof parsed["phenotype"] === "object"
           ? (parsed["phenotype"] as Record<string, unknown>)
           : parsed;
+      const decided = ageDecision(phenotype);
+      if (decided !== undefined) return decided;
       const role = typeof parsed["actor_role"] === "string" ? parsed["actor_role"] : undefined;
       return isChildActor({ actorId, ...(role !== undefined ? { role } : {}), phenotype });
     }
@@ -296,6 +307,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       try {
         const doc = JSON.parse(await readFile(join(graph.runDir, stem, "phenotype.json"), "utf8")) as Record<string, unknown>;
         const phenotype = (doc["phenotype"] as Record<string, unknown> | undefined) ?? doc;
+        const decided = ageDecision(phenotype);
+        if (decided !== undefined) return decided;
         return isChildActor({ actorId, phenotype });
       } catch {
         return undefined;
@@ -333,7 +346,16 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
     if (node === undefined) {
       return "This picture is refused: the file is inside a recipe run folder, and the server cannot tell which step made it, so it cannot prove the person in it is dressed. Nothing was rendered.";
     }
-    if (node.actorId === undefined) return null;
+    if (node.actorId === undefined) {
+      // CH2c (reviews/CH2b FIX 5b): a person GLB (skinned) whose step
+      // names no actor cannot be proved an adult's — refuse it. A
+      // non-person file (equipment/room) is not gated here.
+      const bytes = await readFile(p).catch(() => undefined);
+      if (bytes !== undefined && isPersonGlbBytes(new Uint8Array(bytes))) {
+        return "This picture is refused: the file is a person inside a recipe run folder, and the server cannot tell whose it is, so it cannot prove they are dressed. Nothing was rendered.";
+      }
+      return null;
+    }
     const child = await graphActorIsChild(graph, node.actorId);
     if (child === undefined) {
       return "This picture is refused: the server cannot tell from the recipe graph whether this person is a child, so it cannot prove they are dressed. Nothing was rendered.";

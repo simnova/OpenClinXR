@@ -233,6 +233,11 @@ type GlbPrimitivePoints = {
   points: Array<[number, number, number]>;
   faces: number;
   transparent: boolean;
+  // CH2c (reviews/CH2b FIX 2): world-space triangle CENTROIDS of this
+  // garment primitive, from its real indices (or sequential triples for
+  // an unindexed primitive). Coverage is proved from these, never from
+  // buffer positions alone.
+  faceCentroids?: Array<[number, number, number]>;
 };
 
 type Mat4 = number[]; // row-major 4x4
@@ -336,6 +341,36 @@ function glbPrimitives(data: Uint8Array): GlbPrimitivePoints[] | undefined {
       return Math.floor((acc?.count ?? 0) / 3);
     };
 
+    const readIndices = (prim: Record<string, unknown>, vertexCount: number): Array<[number, number, number]> => {
+      const mode = typeof prim["mode"] === "number" ? (prim["mode"] as number) : 4;
+      if (mode !== 4) return [];
+      const idx = prim["indices"] as number | undefined;
+      if (idx === undefined) {
+        const out: Array<[number, number, number]> = [];
+        for (let i = 0; i + 2 < vertexCount; i += 3) out.push([i, i + 1, i + 2]);
+        return out;
+      }
+      const acc = accessors[idx];
+      const bv = acc?.bufferView === undefined ? undefined : bufferViews[acc.bufferView];
+      if (acc === undefined || bv === undefined) return [];
+      const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      const off = binStart + (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+      const stride = bv.byteStride ?? (acc.componentType === 5121 ? 1 : acc.componentType === 5123 ? 2 : 4);
+      const count = acc.count ?? 0;
+      const readOne = (i: number): number => {
+        const at = off + i * stride;
+        if (acc.componentType === 5121) return dv.getUint8(at);
+        if (acc.componentType === 5125) return dv.getUint32(at, true);
+        return dv.getUint16(at, true);
+      };
+      const out: Array<[number, number, number]> = [];
+      for (let i = 0; i + 2 < count; i += 3) {
+        const a = readOne(i), b = readOne(i + 1), c = readOne(i + 2);
+        if (a < vertexCount && b < vertexCount && c < vertexCount) out.push([a, b, c]);
+      }
+      return out;
+    };
+
     const classify = (meshName: string, matName: string): GlbPrimitivePoints["kind"] => {
       const hay = `${meshName} ${matName}`.toLowerCase();
       for (const { fragment, kind } of MARKED_CHILD_FRAGMENTS) {
@@ -365,7 +400,14 @@ function glbPrimitives(data: Uint8Array): GlbPrimitivePoints[] | undefined {
           if (kind === "other") continue;
           const alpha = mat?.pbrMetallicRoughness?.baseColorFactor?.[3];
           const points = readPositions(prim).map(([x, y, z]) => applyMat4(world, x, y, z));
-          results.push({ name: meshName || matName, kind, points, faces: faceCount(prim), transparent: alpha === 0 });
+          const faceCentroids =
+            kind === "body"
+              ? undefined
+              : readIndices(prim, points.length).map(([a, b, c]) => {
+                  const pa = points[a]!, pb = points[b]!, pc = points[c]!;
+                  return [(pa[0] + pb[0] + pc[0]) / 3, (pa[1] + pb[1] + pc[1]) / 3, (pa[2] + pb[2] + pc[2]) / 3] as [number, number, number];
+                });
+          results.push({ name: meshName || matName, kind, points, faces: faceCount(prim), transparent: alpha === 0, faceCentroids });
         }
       }
       for (const child of (node["children"] as number[] | undefined) ?? []) visit(child, world, depth + 1);
@@ -422,6 +464,12 @@ export function childGlbGarmentRefusal(data: Uint8Array): string {
   const upper = byKind("upper");
   const lower = byKind("lower");
   const shoe = byKind("shoe");
+  // CH2c: slice coverage is proved from garment FACE centroids (real
+  // indices), never from buffer positions alone.
+  const byKindCentroids = (kind: "upper" | "lower") =>
+    countable.filter((p) => p.kind === kind).flatMap((p) => p.faceCentroids ?? []);
+  const upperC = byKindCentroids("upper");
+  const lowerC = byKindCentroids("lower");
 
   const sliceHalf = CHILD_SLICE_HALF * stature;
   const sliceBody = (fraction: number) =>
@@ -456,12 +504,12 @@ export function childGlbGarmentRefusal(data: Uint8Array): string {
   const sectorOk = (kinds: Array<"upper" | "lower">, fraction: number): boolean => {
     const centre = torsoCentre(fraction);
     if (centre === undefined) return false;
-    const source = kinds.flatMap((k) => (k === "upper" ? upper : lower));
+    const source = kinds.flatMap((k) => (k === "upper" ? upperC : lowerC));
     if (fraction < 0.44 && kinds.includes("lower")) {
       const torso = torsoSlice(fraction);
       for (const side of [0, 1] as const) {
         const legBody = torso.filter((p) => (p[0] < centre[0]) === (side === 0));
-        const legGarment = garmentSlice(lower, fraction).filter((p) => (p[0] < centre[0]) === (side === 0));
+        const legGarment = garmentSlice(lowerC, fraction).filter((p) => (p[0] < centre[0]) === (side === 0));
         if (legBody.length < 4 || legGarment.length < CHILD_MIN_SLICE_POINTS) return false;
         const lc: [number, number] = [medianOf(legBody.map((p) => p[0])), medianOf(legBody.map((p) => p[2]))];
         if (sectorsAround(legGarment, lc[0], lc[1]) < CHILD_MIN_SECTORS) return false;
