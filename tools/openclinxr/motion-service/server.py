@@ -66,7 +66,7 @@ def make_handler(engine: MotionEngine):
                 else:
                     result = {"ok": False, "status": "late", "reason": "deadline passed while waiting"}
                     if body.get("fallback"):
-                        clip = engine._fallback_for(body, result)
+                        clip = engine.fallback_for(body, result)
                         if clip is not None:
                             result = clip
                 self._send_json(200, result)
@@ -89,7 +89,10 @@ def main() -> None:
     parser.add_argument("--cache-max", type=int, default=32)
     parser.add_argument("--fallback-dir", default=os.environ.get("MOTION_FALLBACK_DIR", ""))
     parser.add_argument("--stub", action="store_true", help="pattern generator, no models")
-    parser.add_argument("--no-warmup", action="store_true")
+    parser.add_argument(
+        "--no-warmup", action="store_true",
+        help="skip the warmup + test generation at load (first clip may be slower)",
+    )
     args = parser.parse_args()
     if args.host not in LOOPBACK:
         raise SystemExit(f"refusing non-loopback host {args.host!r}")
@@ -97,10 +100,14 @@ def main() -> None:
         generator = StubGenerator()
         generator.ready = True  # type: ignore[attr-defined]
     else:
-        generator = KimodoGenerator(args.models_dir, precision=args.precision, steps=args.steps)
+        from generators import clamp_steps
+
+        generator = KimodoGenerator(
+            args.models_dir, precision=args.precision, steps=clamp_steps(args.steps)
+        )
         print(f"[motion-service] loading Kimodo-SOMA-RP-v1.2 + Qwen3 adapter ({args.precision})...", flush=True)
         t0 = time.perf_counter()
-        generator.load()
+        generator.load(warmup=not args.no_warmup)
         print(f"[motion-service] ready in {time.perf_counter() - t0:.2f}s", flush=True)
     engine = MotionEngine(
         generator,

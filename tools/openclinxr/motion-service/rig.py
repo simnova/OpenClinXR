@@ -32,21 +32,11 @@ def q_to_mat(q) -> np.ndarray:
 
 
 def mat_to_q(m: np.ndarray) -> np.ndarray:
-    t = float(np.trace(m))
-    q = np.empty(4)
-    if t > 0:
-        s = np.sqrt(t + 1.0) * 2
-        q[:] = [(m[2, 1] - m[1, 2]) / s, (m[0, 2] - m[2, 0]) / s, (m[1, 0] - m[0, 1]) / s, s / 4]
-    elif m[0, 0] > m[1, 1] and m[0, 0] > m[2, 2]:
-        s = np.sqrt(1.0 + m[0, 0] - m[1, 1] - m[2, 2]) * 2
-        q[:] = [s / 4, (m[0, 1] + m[1, 0]) / s, (m[0, 2] + m[2, 0]) / s, (m[2, 1] - m[1, 2]) / s]
-    elif m[1, 1] > m[2, 2]:
-        s = np.sqrt(1.0 + m[1, 1] - m[0, 0] - m[2, 2]) * 2
-        q[:] = [(m[0, 1] + m[1, 0]) / s, s / 4, (m[1, 2] + m[2, 1]) / s, (m[0, 2] - m[2, 0]) / s]
-    else:
-        s = np.sqrt(1.0 + m[2, 2] - m[0, 0] - m[1, 1]) * 2
-        q[:] = [(m[0, 2] + m[2, 0]) / s, (m[0, 1] + m[1, 0]) / s, s / 4, (m[1, 0] - m[0, 1]) / s]
-    q /= np.linalg.norm(q)
+    # Delegates to the verified batch extraction below. (The original
+    # hand-written z-dominant branch had wrong indices and returned wrong
+    # quaternions for ~28% of rotations over ~120 deg; caught by the PHY7
+    # batch-equivalence test against scipy-verified round-trips.)
+    q = _quats_from_mats_batch(np.asarray(m, float)[None])[0]
     return q if q[3] >= 0 else -q
 
 
@@ -58,6 +48,153 @@ def rotvec_to_mat(r) -> np.ndarray:
     ax = r / ang
     k = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0.0]])
     return np.eye(3) + np.sin(ang) * k + (1 - np.cos(ang)) * (k @ k)
+
+
+def _unit(v) -> np.ndarray:
+    v = np.asarray(v, float)
+    n = float(np.linalg.norm(v))
+    return v / n if n > 1e-12 else v
+
+
+def axis_angle_mat(axis, angle_rad: float) -> np.ndarray:
+    """Rotation matrix about a world axis (Rodrigues)."""
+    return rotvec_to_mat(_unit(axis) * float(angle_rad))
+
+
+def axis_angle_mat_unit(axis, angle_rad: float) -> np.ndarray:
+    """axis_angle_mat for an already-unit axis (hot paths in calculated)."""
+    return rotvec_to_mat(np.asarray(axis, float) * float(angle_rad))
+
+
+def rotation_from_to(a, b) -> np.ndarray:
+    """Minimal-arc rotation taking unit vector a to unit vector b."""
+    a = _unit(a)
+    b = _unit(b)
+    cosang = float(np.clip(a @ b, -1.0, 1.0))
+    if cosang > 1.0 - 1e-10:
+        return np.eye(3)
+    if cosang < -1.0 + 1e-6:
+        ref = np.array([1.0, 0, 0]) if abs(a[0]) < 0.9 else np.array([0.0, 1, 0])
+        axis = _unit(np.cross(a, ref))
+        return axis_angle_mat(axis, np.pi)
+    axis = np.cross(a, b)
+    return axis_angle_mat(axis, float(np.arccos(cosang)))
+
+
+def slerp_mat(a: np.ndarray, b: np.ndarray, t: float) -> np.ndarray:
+    """Rotation interpolation between matrices a and b by fraction t."""
+    rel = mat_to_rotvec(a.T @ b)
+    return rotvec_to_mat(rel * float(t)) @ a
+
+
+def rotvecs_to_mats_batch(arr: np.ndarray) -> np.ndarray:
+    """Rodrigues for [T,3] rotvecs -> [T,3,3] rotation matrices."""
+    arr = np.asarray(arr, float)
+    ang = np.linalg.norm(arr, axis=1)
+    scale = np.where(ang > 1e-12, 1.0 / np.maximum(ang, 1e-12), 0.0)
+    axis = arr * scale[:, None]
+    x, y, z = axis[:, 0], axis[:, 1], axis[:, 2]
+    c = np.cos(ang)
+    s = np.sin(ang)
+    C = 1.0 - c
+    mats = np.empty((len(arr), 3, 3))
+    mats[:, 0, 0] = c + x * x * C
+    mats[:, 0, 1] = x * y * C - z * s
+    mats[:, 0, 2] = x * z * C + y * s
+    mats[:, 1, 0] = y * x * C + z * s
+    mats[:, 1, 1] = c + y * y * C
+    mats[:, 1, 2] = y * z * C - x * s
+    mats[:, 2, 0] = z * x * C - y * s
+    mats[:, 2, 1] = z * y * C + x * s
+    mats[:, 2, 2] = c + z * z * C
+    return mats
+
+
+def mats_to_rotvecs_batch(mats: np.ndarray) -> np.ndarray:
+    """Rotation matrices [T,3,3] -> rotvecs [T,3] (quaternion Shepperd)."""
+    mats = np.asarray(mats, float)
+    quats = _quats_from_mats_batch(mats)
+    neg = quats[:, 3] < 0
+    quats[neg] *= -1
+    sin_half = np.linalg.norm(quats[:, :3], axis=1)
+    ang = 2.0 * np.arctan2(sin_half, np.clip(quats[:, 3], -1, 1))
+    scale = np.where(sin_half > 1e-9, ang / np.maximum(sin_half, 1e-12), 0.0)
+    return quats[:, :3] * scale[:, None]
+
+
+def _quats_from_mats_batch(mats: np.ndarray) -> np.ndarray:
+    """Branch-exact quaternion extraction (largest-component branch)."""
+    m00, m01, m02 = mats[:, 0, 0], mats[:, 0, 1], mats[:, 0, 2]
+    m10, m11, m12 = mats[:, 1, 0], mats[:, 1, 1], mats[:, 1, 2]
+    m20, m21, m22 = mats[:, 2, 0], mats[:, 2, 1], mats[:, 2, 2]
+    trace = m00 + m11 + m22
+    quats = np.empty((len(mats), 4))
+    branch = np.argmax(np.column_stack([trace, m00, m11, m22]), axis=1)
+    # branch 0: trace largest
+    sel = branch == 0
+    if np.any(sel):
+        qw = np.sqrt(np.maximum(0.0, 1.0 + trace[sel])) / 2
+        d = np.maximum(4 * qw, 1e-12)
+        quats[sel] = np.column_stack([
+            (m21[sel] - m12[sel]) / d, (m02[sel] - m20[sel]) / d,
+            (m10[sel] - m01[sel]) / d, qw])
+    sel = branch == 1
+    if np.any(sel):
+        qx = np.sqrt(np.maximum(0.0, 1.0 + m00[sel] - m11[sel] - m22[sel])) / 2
+        d = np.maximum(4 * qx, 1e-12)
+        quats[sel] = np.column_stack([
+            qx, (m01[sel] + m10[sel]) / d, (m02[sel] + m20[sel]) / d,
+            (m21[sel] - m12[sel]) / d])
+    sel = branch == 2
+    if np.any(sel):
+        qy = np.sqrt(np.maximum(0.0, 1.0 + m11[sel] - m00[sel] - m22[sel])) / 2
+        d = np.maximum(4 * qy, 1e-12)
+        quats[sel] = np.column_stack([
+            (m01[sel] + m10[sel]) / d, qy, (m12[sel] + m21[sel]) / d,
+            (m02[sel] - m20[sel]) / d])
+    sel = branch == 3
+    if np.any(sel):
+        qz = np.sqrt(np.maximum(0.0, 1.0 + m22[sel] - m00[sel] - m11[sel])) / 2
+        d = np.maximum(4 * qz, 1e-12)
+        quats[sel] = np.column_stack([
+            (m02[sel] + m20[sel]) / d, (m12[sel] + m21[sel]) / d, qz,
+            (m10[sel] - m01[sel]) / d])
+    norms = np.linalg.norm(quats, axis=1, keepdims=True)
+    return quats / np.maximum(norms, 1e-12)
+
+
+def person_frame(skel: Skeleton, rest_world: list[np.ndarray]) -> dict:
+    """Right-handed person axes at rest: side (+X to person's left), torso-up
+    (root -> neck, toward the head), facing (side x torso-up).
+
+    Seated this is the usual GLB frame (facing +Z, toes confirm the sign);
+    lying it gives torso-up toward the head end and facing up off the pad.
+    """
+    pos = {n["name"]: rest_world[i][:3, 3] for i, n in enumerate(skel.nodes)}
+
+    def p(name, fallback):
+        return pos.get(name, fallback)
+
+    left_hip = p("upperleg01.L", pos.get("pelvis.L", np.zeros(3)))
+    right_hip = p("upperleg01.R", pos.get("pelvis.R", np.zeros(3)))
+    side = _unit(left_hip - right_hip)
+    torso = _unit(p("neck02", left_hip) - p("root", right_hip))
+    facing_raw = np.cross(side, torso)
+    if float(np.linalg.norm(facing_raw)) < 1e-6:
+        facing_raw = p("toe1-1.L", left_hip) - p("foot.L", left_hip)
+    facing = _unit(facing_raw)
+    if abs(float(torso[1])) > 0.7 and "toe1-1.L" in pos and "foot.L" in pos:
+        toe = (pos["toe1-1.L"] + pos.get("toe1-1.R", pos["toe1-1.L"])) / 2
+        ank = (pos["foot.L"] + pos.get("foot.R", pos["foot.L"])) / 2
+        if float((toe - ank) @ facing) < 0:
+            facing = -facing
+    side = _unit(side - torso * float(side @ torso))
+    facing = _unit(np.cross(side, torso))
+    torso = _unit(np.cross(facing, side))
+    return {
+        "side": side, "torso_up": torso, "facing": facing,
+        "world_up": np.array([0.0, 1.0, 0.0]), "positions": pos,
+    }
 
 
 def mat_to_rotvec(m: np.ndarray) -> np.ndarray:
@@ -79,6 +216,8 @@ class Skeleton:
         self.roots = roots
         self.name2idx = {n["name"]: i for i, n in enumerate(nodes) if n["name"]}
         self.depth = self._depths()
+        self._diag_mats = [np.diag(n["scale"]) for n in nodes]
+        self._all_unit_scale = all(bool(np.all(n["scale"] == 1.0)) for n in nodes)
 
     def _depths(self) -> list[int]:
         depth = [0] * len(self.nodes)
@@ -198,8 +337,17 @@ class RestingPose:
         return self.bones.get(name, skel.nodes[idx]["q"])
 
     def local_mats(self, skel: Skeleton) -> dict[int, np.ndarray]:
-        """Resting local rotation matrices per node index (scale handled in local_mat)."""
-        return {i: q_to_mat(self.local_q(skel, i)) for i in range(len(skel.nodes))}
+        """Resting local rotation matrices per node index (scale handled in local_mat).
+
+        Cached per skeleton on the pose object: FK runs this per frame."""
+        cache = getattr(self, "_lm_cache", None)
+        if cache is None:
+            cache = {}
+            self._lm_cache = cache
+        key = id(skel)
+        if key not in cache:
+            cache[key] = {i: q_to_mat(self.local_q(skel, i)) for i in range(len(skel.nodes))}
+        return cache[key]
 
 
 def fk_all(skel: Skeleton, pose: RestingPose) -> list[np.ndarray]:
@@ -236,20 +384,61 @@ def fk_with_deltas(
     Only bones in `deltas` change their local rotation (rest @ R(delta)); every
     ancestor outside the tracked/delta set keeps its resting world matrix.
     """
-    wanted: set[str] = set(tracked) | set(deltas)
-    # Close over ancestors: a bone between a moved ancestor and a tracked
-    # descendant must be recomputed with its resting local under the moved
-    # parent world, not taken from the resting world matrices.
-    stack = [skel.name2idx[n] for n in wanted if n in skel.name2idx]
-    while stack:
-        parent = skel.nodes[stack.pop()]["parent"]
-        if parent >= 0 and skel.nodes[parent]["name"] not in wanted:
-            wanted.add(skel.nodes[parent]["name"])
-            stack.append(parent)
-    order = sorted(
-        (skel.name2idx[n] for n in wanted if n in skel.name2idx),
-        key=lambda i: skel.depth[i],
-    )
+    # Node visit order (tracked + deltas closed over ancestors), cached per
+    # skeleton: collision evaluates FK hundreds of times with the same sets.
+    cache = getattr(skel, "_fk_order_cache", None)
+    if cache is None:
+        cache = {}
+        skel._fk_order_cache = cache
+    cache_key = (frozenset(tracked), frozenset(deltas))
+    order = cache.get(cache_key)
+    if order is None:
+        wanted: set[str] = set(tracked) | set(deltas)
+        # Close over ancestors: a bone between a moved ancestor and a tracked
+        # descendant must be recomputed with its resting local under the moved
+        # parent world, not taken from the resting world matrices.
+        stack = [skel.name2idx[n] for n in wanted if n in skel.name2idx]
+        while stack:
+            parent = skel.nodes[stack.pop()]["parent"]
+            if parent >= 0 and skel.nodes[parent]["name"] not in wanted:
+                wanted.add(skel.nodes[parent]["name"])
+                stack.append(parent)
+        order = sorted(
+            (skel.name2idx[n] for n in wanted if n in skel.name2idx),
+            key=lambda i: skel.depth[i],
+        )
+        cache[cache_key] = order
+    rest_local = pose.local_mats(skel)
+    if skel._all_unit_scale:
+        # Fast path (all our GLBs and test rigs): 3x3 rotation + position
+        # propagation instead of building a 4x4 local matrix per node.
+        root_idx = skel.name2idx.get(pose.root_name)
+        current3: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+        out3: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        for i in order:
+            name = skel.nodes[i]["name"]
+            parent = skel.nodes[i]["parent"]
+            if parent in current3:
+                rp, pp = current3[parent]
+            elif parent >= 0:
+                rp = rest_world[parent][:3, :3]
+                pp = rest_world[parent][:3, 3]
+            else:
+                rp = np.eye(3)
+                pp = np.zeros(3)
+            if name in deltas:
+                rw = rp @ (rest_local[i] @ rotvec_to_mat(deltas[name]))
+            else:
+                rw = rp @ rest_local[i]
+            if i == root_idx and pose.root_pos is not None:
+                t = pose.root_pos
+            else:
+                t = skel.nodes[i]["t"]
+            pw = pp + rp @ t
+            current3[i] = (rw, pw)
+            if name in tracked:
+                out3[name] = (rw.copy(), pw.copy())
+        return out3
     current: dict[int, np.ndarray] = {}
     out: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     for i in order:
@@ -258,13 +447,15 @@ def fk_with_deltas(
         parent_world = current.get(parent, rest_world[parent] if parent >= 0 else np.eye(4))
         if parent_world is None:
             parent_world = np.eye(4)
-        q = pose.local_q(skel, i)
         if name in deltas:
-            local_rot = q_to_mat(q) @ rotvec_to_mat(deltas[name])
+            local_rot = rest_local[i] @ rotvec_to_mat(deltas[name])
         else:
-            local_rot = q_to_mat(q)
+            local_rot = rest_local[i]
         local = np.eye(4)
-        local[:3, :3] = local_rot @ np.diag(skel.nodes[i]["scale"])
+        if skel._all_unit_scale:
+            local[:3, :3] = local_rot
+        else:
+            local[:3, :3] = local_rot @ skel._diag_mats[i]
         local[:3, 3] = skel.nodes[i]["t"]
         if i == skel.name2idx.get(pose.root_name) and pose.root_pos is not None:
             local[:3, 3] = pose.root_pos
