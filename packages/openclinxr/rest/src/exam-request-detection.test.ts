@@ -94,12 +94,15 @@ const NON_REQUESTS: Case[] = [
   { text: "raise your voice please", expected: null },
   { text: "the other arm hurts too", expected: null },
   { text: "when did the pain start?", expected: null },
+  { text: "she raised her left arm during the examination", expected: null },
+  { text: "can you tell me about the monitor alarm?", expected: null },
+  { text: "please sit down and rest", expected: null },
 ];
 
 describe("exam request detection (PHY10 table)", () => {
   it("the table has at least 60 sentences and at least half are non-requests", () => {
     expect(REQUESTS.length + NON_REQUESTS.length).toBeGreaterThanOrEqual(60);
-    expect(NON_REQUESTS.length).toBeGreaterThanOrEqual(REQUESTS.length / 2);
+    expect(NON_REQUESTS.length * 2).toBeGreaterThanOrEqual(REQUESTS.length + NON_REQUESTS.length);
     expect(REQUESTS.length).toBeGreaterThanOrEqual(30);
     expect(NON_REQUESTS.length).toBeGreaterThanOrEqual(30);
   });
