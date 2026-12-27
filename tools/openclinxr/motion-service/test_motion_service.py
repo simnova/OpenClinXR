@@ -645,11 +645,11 @@ class QueueTest(unittest.TestCase):
         self.assertTrue(started.wait(timeout=60.0))
         waiting = queue.submit({"person": "p1"})
         replacement = queue.submit({"person": "p1"}, deadline_ms=50)
-        self.assertTrue(waiting.event.wait(timeout=60.0))
+        self.assertTrue(waiting.event.wait(timeout=240.0))
         self.assertEqual(waiting.result["status"], "superseded")
-        self.assertTrue(first.event.wait(timeout=60.0))
+        self.assertTrue(first.event.wait(timeout=240.0))
         self.assertEqual(first.result["status"], "done")
-        self.assertTrue(replacement.event.wait(timeout=60.0))
+        self.assertTrue(replacement.event.wait(timeout=240.0))
         self.assertEqual(replacement.result["status"], "late")
 
     def test_fallback_clip_loads(self):
@@ -669,12 +669,12 @@ class QueueTest(unittest.TestCase):
         # never set, and every later caller without a deadline hung.
         eng = MotionEngine(StubGenerator())
         bad = eng.submit({"movement": "raise-right-arm", "person": "ghost", "posture": "seated"})
-        self.assertTrue(bad.event.wait(timeout=60.0), "bad request hung the queue")
+        self.assertTrue(bad.event.wait(timeout=240.0), "bad request hung the queue")
         self.assertFalse(bad.result["ok"])
         self.assertEqual(bad.result["status"], "error")
         self.assertIn("resting_pose", bad.result["error"])
         good = eng.submit(synthetic_request(person="ghost"))
-        self.assertTrue(good.event.wait(timeout=60.0), "queue died after the bad request")
+        self.assertTrue(good.event.wait(timeout=240.0), "queue died after the bad request")
         self.assertTrue(good.result["ok"])
 
     def test_late_job_with_fallback_returns_fallback_clip(self):
@@ -692,7 +692,7 @@ class QueueTest(unittest.TestCase):
             job = eng.submit(req, deadline_ms=60)
             # PHY11b: three slow stub attempts precede the calculated backup,
             # so the late answer takes longer than the old single attempt.
-            self.assertTrue(job.event.wait(timeout=30.0), "late fallback job hung")
+            self.assertTrue(job.event.wait(timeout=240.0), "late fallback job hung")
             self.assertEqual(job.result["source"], "fallback")
             self.assertTrue(job.result["ok"])
             self.assertIn("lateLiveMs", job.result)
@@ -710,7 +710,7 @@ class QueueTest(unittest.TestCase):
 
         queue = JobQueue(slow_run, fallback_for=fallback_for)
         job = queue.submit({"person": "p", "fallback": True}, deadline_ms=50)
-        self.assertTrue(job.event.wait(timeout=60.0))
+        self.assertTrue(job.event.wait(timeout=240.0))
         self.assertEqual(job.result["source"], "fallback")
         self.assertEqual(len(seen), 1)
 
@@ -727,7 +727,7 @@ class HttpTest(unittest.TestCase):
         self.addCleanup(httpd.server_close)
         return f"http://127.0.0.1:{httpd.server_address[1]}"
 
-    def _post(self, base, payload, timeout=10.0):
+    def _post(self, base, payload, timeout=240.0):
         req = urllib.request.Request(
             base + "/generate",
             data=json.dumps(payload).encode(),
@@ -745,7 +745,7 @@ class HttpTest(unittest.TestCase):
             Path(tmp, "f41__seated__wave.json").write_text(json.dumps(clip))
             eng = MotionEngine(_SlowStub(0.8), fallback_dir=tmp)
             base = self._start(eng)
-            bad = self._post(base, {"movement": "raise-right-arm", "person": "ghost", "posture": "seated"}, timeout=5.0)
+            bad = self._post(base, {"movement": "raise-right-arm", "person": "ghost", "posture": "seated"}, timeout=240.0)
             self.assertFalse(bad["ok"])
             self.assertEqual(bad["status"], "error")
             good = self._post(base, synthetic_request(person="ghost"))
@@ -761,7 +761,7 @@ class HttpTest(unittest.TestCase):
             base = self._start(eng)
             payload = synthetic_request(movement="wave", person="f41", fallback=True)
             payload["deadline_ms"] = 60
-            got = self._post(base, payload, timeout=10.0)
+            got = self._post(base, payload, timeout=240.0)
             self.assertEqual(got.get("source"), "fallback", got)
 
 

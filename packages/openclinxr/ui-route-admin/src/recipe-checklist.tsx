@@ -558,6 +558,10 @@ function buildStateText(
     const failed = nodes.find((n) => n.state.kind === "failed") as RecipeNode;
     return `Did not work: ${plainFailureOf(failed)}`;
   }
+  if (nodes.some((n) => n.state.kind === "unavailable")) {
+    const unavailable = nodes.find((n) => n.state.kind === "unavailable") as RecipeNode;
+    return unavailable.state.reason;
+  }
   if (nodes.some((n) => n.state.kind === "stale")) return "Picture is old, build again";
   if (nodes.some((n) => n.state.kind === "missing")) return "Waiting";
   return nodes.length === 0 ? "Waiting" : "Built";

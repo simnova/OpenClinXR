@@ -1038,3 +1038,291 @@ describe("recipe stills route", () => {
     expect(body.stderr).toContain("blender exploded");
   });
 });
+
+// ── CH2b child still guard on the server route ────────────────────────────────
+
+function ch2bRing(cx: number, cz: number, rx: number, rz: number, y: number, n = 12): Array<[number, number, number]> {
+  const pts: Array<[number, number, number]> = [];
+  for (let i = 0; i < n; i += 1) {
+    const a = (2 * Math.PI * i) / n;
+    pts.push([cx + rx * Math.cos(a), y, cz + rz * Math.sin(a)]);
+  }
+  return pts;
+}
+
+function ch2bTube(rings: Array<Array<[number, number, number]>>): { pos: number[]; idx: number[] } {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  rings.forEach((ringPts, ringIdx) => {
+    const base = ringPts.length * ringIdx;
+    ringPts.forEach((p) => pos.push(p[0], p[1], p[2]));
+    if (ringIdx === 0) return;
+    const prev = base - ringPts.length;
+    for (let i = 0; i < ringPts.length; i += 1) {
+      const j = (i + 1) % ringPts.length;
+      idx.push(prev + i, base + i, base + j, prev + i, base + j, prev + j);
+    }
+  });
+  return { pos, idx };
+}
+
+function ch2bMergeTubes(parts: Array<{ pos: number[]; idx: number[] }>): { pos: number[]; idx: number[] } {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (const part of parts) {
+    const off = pos.length / 3;
+    pos.push(...part.pos);
+    idx.push(...part.idx.map((i) => i + off));
+  }
+  return { pos, idx };
+}
+
+/** Minimal GLB with a tube body and (optionally) marked tee/jeans/shoes meshes. */
+function ch2bGlbBytes(dressed: boolean, skinned = false): Buffer {
+  const ringsOf = (fr: (y: number) => Array<[number, number, number]>, y0: number, y1: number) => {
+    const rings: Array<Array<[number, number, number]>> = [];
+    for (let y = y0; y <= y1 + 1e-9; y += 0.04) rings.push(fr(y));
+    return rings;
+  };
+  const specs: Array<{ name: string; pos: number[]; idx: number[] }> = [];
+  const body = ch2bTube([
+    ...ringsOf((y) => ch2bRing(0, 0, 0.15, 0.10, y), 0, 1.4),
+    ...ringsOf((y) => [...ch2bRing(-0.08, 0, 0.065, 0.075, y), ...ch2bRing(0.08, 0, 0.065, 0.075, y)], 0, 0.62),
+  ]);
+  specs.push({ name: "mpfb_test_body_mesh", pos: body.pos, idx: body.idx });
+  if (dressed) {
+    const tee = ch2bTube(ringsOf((y) => ch2bRing(0, 0, 0.17, 0.115, y), 0.80, 1.22));
+    specs.push({ name: "makeclothes_library_toigo_t_shirt_mpfb_test_mesh", pos: tee.pos, idx: tee.idx });
+    // CH2c: merge correctly-indexed tubes (24-pt leg rings, 12-pt torso
+    // rings) — one tubePoints call produced bogus indices past the join.
+    const jeans = ch2bMergeTubes([
+      ch2bTube(ringsOf((y) => [...ch2bRing(-0.08, 0, 0.08, 0.09, y), ...ch2bRing(0.08, 0, 0.08, 0.09, y)], 0.06, 0.60)),
+      ch2bTube(ringsOf((y) => ch2bRing(0, 0, 0.17, 0.115, y), 0.55, 0.85)),
+    ]);
+    specs.push({ name: "makeclothes_library_straight_leg_jeans_pants_mpfb_test_mesh", pos: jeans.pos, idx: jeans.idx });
+    const shoe = ch2bTube(ringsOf((y) => [...ch2bRing(-0.08, 0.03, 0.07, 0.09, y), ...ch2bRing(0.08, 0.03, 0.07, 0.09, y)], 0, 0.07));
+    specs.push({ name: "makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_test_mesh", pos: shoe.pos, idx: shoe.idx });
+  }
+  const binParts: Buffer[] = [];
+  let binLen = 0;
+  const alloc = (buf: Buffer): number => {
+    const padded = Buffer.alloc(Math.ceil(buf.length / 4) * 4);
+    buf.copy(padded);
+    binParts.push(padded);
+    const off = binLen;
+    binLen += padded.length;
+    return off;
+  };
+  const bufferViews: Array<{ byteOffset: number; byteLength: number }> = [];
+  const accessors: Array<Record<string, unknown>> = [];
+  const meshes = specs.map((spec, meshIdx) => {
+    const posBuf = Buffer.alloc(spec.pos.length * 4);
+    spec.pos.forEach((v, i) => posBuf.writeFloatLE(v, i * 4));
+    bufferViews.push({ byteOffset: alloc(posBuf), byteLength: posBuf.length });
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < spec.pos.length; i += 3) {
+      for (let a = 0; a < 3; a += 1) {
+        min[a] = Math.min(min[a] as number, spec.pos[i + a] as number);
+        max[a] = Math.max(max[a] as number, spec.pos[i + a] as number);
+      }
+    }
+    accessors.push({ bufferView: bufferViews.length - 1, componentType: 5126, count: spec.pos.length / 3, type: "VEC3", min, max });
+    const posAcc = accessors.length - 1;
+    const idxBuf = Buffer.alloc(spec.idx.length * 2);
+    spec.idx.forEach((v, i) => idxBuf.writeUInt16LE(v, i * 2));
+    bufferViews.push({ byteOffset: alloc(idxBuf), byteLength: idxBuf.length });
+    accessors.push({ bufferView: bufferViews.length - 1, componentType: 5123, count: spec.idx.length, type: "SCALAR" });
+    const idxAcc = accessors.length - 1;
+    return { name: spec.name, primitives: [{ attributes: { POSITION: posAcc }, indices: idxAcc, material: meshIdx }] };
+  });
+  const gltf = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: specs.map((_, i) => i) }],
+    nodes: specs.map((spec, i) => ({ name: spec.name, mesh: i })),
+    meshes,
+    materials: specs.map((spec) => ({ name: `mat_${spec.name}` })),
+    accessors,
+    bufferViews,
+    buffers: [{ byteLength: binLen }],
+    ...(skinned ? { skins: [{ joints: [0], inverseBindMatrices: 0 }] } : {}),
+  };
+  const jsonText = JSON.stringify(gltf);
+  const jsonBuf = Buffer.from(jsonText.padEnd(Math.ceil(jsonText.length / 4) * 4, " "), "utf8");
+  const binBuf = Buffer.concat(binParts);
+  const head = Buffer.alloc(12);
+  head.writeUInt32LE(0x46546c67, 0);
+  head.writeUInt32LE(2, 4);
+  head.writeUInt32LE(12 + 8 + jsonBuf.length + 8 + binBuf.length, 8);
+  const c0 = Buffer.alloc(8);
+  c0.writeUInt32LE(jsonBuf.length, 0);
+  c0.writeUInt32LE(0x4e4f534a, 4);
+  const c1 = Buffer.alloc(8);
+  c1.writeUInt32LE(binBuf.length, 0);
+  c1.writeUInt32LE(0x004e4942, 4);
+  return Buffer.concat([head, c0, jsonBuf, c1, binBuf]);
+}
+
+describe("CH2b: recipe still route refuses a child's undressed GLB before rendering", () => {
+  function makeChildFixture(age: unknown) {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-ch2b-still-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const dressedGlb = join(runDir, "kid", "garment_refit", "kid.glb");
+    const bodyGlb = join(runDir, "kid", "mpfb_bake", "kid.glb");
+    const guideGlb = join(runDir, "kid", "anny_guide", "kid.glb");
+    const unknownGlb = join(runDir, "kid", "mystery.glb");
+    const orphanGlb = join(runDir, "kid", "orphan_bake", "kid.glb");
+    for (const [p, dressed] of [[dressedGlb, true], [bodyGlb, false], [guideGlb, true], [unknownGlb, false]] as Array<[string, boolean]>) {
+      mkdirSync(dirname(p), { recursive: true });
+      writeFileSync(p, ch2bGlbBytes(dressed));
+    }
+    mkdirSync(dirname(orphanGlb), { recursive: true });
+    writeFileSync(orphanGlb, ch2bGlbBytes(false, true));
+    const node = (nodeId: string, stepId: string, glb: string, params: RecipeParamView[] = []): RecipeNode => ({
+      nodeId,
+      stepId,
+      title: stepId,
+      family: "actor",
+      actorId: "kid",
+      tool: "node",
+      toolSha256: "test",
+      runKind: "node",
+      params,
+      outputs: [{ name: "glb", kind: "glb", path: glb, resolvedPath: glb, exists: true }],
+      command: ["node", "-e", "1"],
+      state: { kind: "cached", reason: "test", commandHash: "" },
+    });
+    const annyParams = paramView({
+      dest: "params",
+      source: { from: "param" },
+      value: JSON.stringify({
+        age,
+        actor_role: "patient",
+        phenotype: { age, gender_presentation: typeof age === "number" && age < 18 ? "female_child" : "female", height_cm: 130 },
+      }),
+    });
+    const { actorId: _dropActorId, ...orphanNodeBase } = node("orphan__mpfb_bake", "mpfb_bake", orphanGlb);
+    const graph: RecipeGraph = {
+      schema: "openclinxr.recipe-graph.v1",
+      scenarioId: "ch2b_child_case",
+      runDir,
+      nodes: [
+        node("kid__anny_guide", "anny_guide", guideGlb, [annyParams]),
+        node("kid__mpfb_bake", "mpfb_bake", bodyGlb),
+        node("kid__garment_refit", "garment_refit", dressedGlb),
+        orphanNodeBase,
+      ],
+      edges: [],
+      savedCase: true,
+      scenarioVersion: 1,
+      scenarioIdentity: "identity-ch2b",
+    };
+    const calls: string[] = [];
+    const handler = createRecipeServer({
+      compile: async () => graph,
+      scenarioFile: () => join(tmp, "case.ts"),
+      overridesFile: (id: string) => join(tmp, `${id}.recipe.json`),
+      listScenarios: async () => [],
+      stillsDir: join(tmp, "stills"),
+      renderStill: async (glbPath: string, outDir: string) => {
+        calls.push(glbPath);
+        mkdirSync(outDir, { recursive: true });
+        for (const v of ["front", "side", "three_quarter_left", "three_quarter_right"]) {
+          writeFileSync(join(outDir, `${v}.png`), `png:${v}`);
+        }
+      },
+    });
+    return { handler, tmp, dressedGlb, bodyGlb, guideGlb, unknownGlb, orphanGlb, calls };
+  }
+
+  const stillUrl = (p: string) => `http://x/api/recipe/still?path=${encodeURIComponent(p)}&view=front`;
+
+  async function registerGraph(handler: RecipeFetchHandler): Promise<void> {
+    const res = await handler(new Request("http://x/api/recipe/ch2b_child_case/graph"));
+    expect(res.status).toBe(200);
+  }
+
+  it("a dressed child GLB from a child step still draws", async () => {
+    const { handler, dressedGlb, calls } = makeChildFixture(10);
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(dressedGlb)));
+    expect(res.status).toBe(200);
+    expect(calls).toEqual([dressedGlb]);
+  });
+
+  it("a body-only child bake GLB is refused before any rendering", async () => {
+    const { handler, bodyGlb, calls } = makeChildFixture(10);
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(bodyGlb)));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("does not prove a dressed child");
+    expect(calls).toEqual([]);
+  });
+
+  it("a guide output of a child is never drawn, even with clothes in the bytes", async () => {
+    const { handler, guideGlb, calls } = makeChildFixture(10);
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(guideGlb)));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("never drawn");
+    expect(calls).toEqual([]);
+  });
+
+  it("a file inside a known run folder with no owning node is refused (cannot tell)", async () => {
+    const { handler, unknownGlb, calls } = makeChildFixture(10);
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(unknownGlb)));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("cannot tell");
+    expect(calls).toEqual([]);
+  });
+
+  it("CH2c: a text age in the graph is treated as a child for the still guard (never an adult)", async () => {
+    const { handler, bodyGlb, calls } = makeChildFixture("8");
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(bodyGlb)));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("does not prove a dressed child");
+    expect(calls).toEqual([]);
+  });
+
+  it("CH2c: a person GLB whose node names no actor is refused (cannot tell whose)", async () => {
+    const { handler, orphanGlb, calls } = makeChildFixture(10);
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(orphanGlb)));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("cannot tell whose it is");
+    expect(calls).toEqual([]);
+  });
+
+  it("an adult step's body-only GLB still draws (guard is child-scoped)", async () => {
+    const { handler, bodyGlb, calls } = makeChildFixture(41);
+    await registerGraph(handler);
+    const res = await handler(new Request(stillUrl(bodyGlb)));
+    expect(res.status).toBe(200);
+    expect(calls).toEqual([bodyGlb]);
+  });
+
+  it("the shipped Maya file (public asset, outside run folders) still draws", async () => {
+    const { handler, tmp } = makeChildFixture(10);
+    await registerGraph(handler);
+    const maya = join(REPO_ROOT, "apps", "ui-xr", "public", "generated-humanoids", "mpfb-peds-patient-child.glb");
+    // Maya is a skinned person GLB: seed the still cache for her exact
+    // bytes so the route serves her picture without a browser capture.
+    const { createHash } = await import("node:crypto");
+    const sha = createHash("sha256").update(readFileSync(maya)).digest("hex");
+    const cacheDir = join(tmp, "stills", sha, "person");
+    mkdirSync(cacheDir, { recursive: true });
+    writeFileSync(join(cacheDir, "front.png"), "png:maya-front");
+    const res = await handler(new Request(stillUrl(maya)));
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("png:maya-front");
+  });
+});

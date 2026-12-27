@@ -418,10 +418,34 @@ describe("F2c-1 open items: one server rule for draft, button and words", () => 
     garmentLicencePermitted: () => true,
   };
 
-  it("a child actor gets no garment candidates and every garment is nothing-to-choose", () => {
+  it("CH2: a child actor is offered only child-marked garments covering the child's age and tested on the child's sex", () => {
     const s = scenario();
     const actors = s["actors"] as Array<Record<string, unknown>>;
     ((actors[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)["age"] = 9;
+    const graph = graphFor(s);
+    // Offer straight-leg jeans in the graph too: CH2b removed tight jeans
+    // from the children's list; classic jeans are tested on girls too.
+    const lowerParam = graph.nodes.find((n) => n.actorId === PATIENT && n.stepId === "mpfb_bake")!
+      .params.find((p) => p.dest === "lower_mhclo")!;
+    lowerParam.choices = [...(lowerParam.choices ?? []), "elvs_jeans_straight_leg"];
+    const result = buildOpenItems(s, graph, garmentDeps);
+    const openKeys = result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);
+    const upper = result.open.find((c) => c.targetId === PATIENT && c.param === "upper_mhclo");
+    const lower = result.open.find((c) => c.targetId === PATIENT && c.param === "lower_mhclo");
+    const shoe = result.open.find((c) => c.targetId === PATIENT && c.param === "shoe_mhclo");
+    // Marked + in range + tested on her sex: tucked tee, classic and
+    // straight-leg jeans (graph order), cloth shoes.
+    expect(upper?.choices).toEqual(["toigo_basic_tucked_t-shirt"]);
+    expect(lower?.choices).toEqual(["punkduck_male_classic_jeans", "elvs_jeans_straight_leg"]);
+    expect(shoe?.choices).toEqual(["toigo_mj_cloth_shoes"]);
+    // Non-garment looks for the same child are still open.
+    expect(openKeys).toContain(`${PATIENT}/eye_texture/colour`);
+  });
+
+  it("CH2: a child aged 5 (below every marked range) gets no garment candidates", () => {
+    const s = scenario();
+    const actors = s["actors"] as Array<Record<string, unknown>>;
+    ((actors[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)["age"] = 5;
     const result = buildOpenItems(s, graphFor(s), garmentDeps);
     const openKeys = result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);
     const nothingKeys = result.nothingToChoose.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);

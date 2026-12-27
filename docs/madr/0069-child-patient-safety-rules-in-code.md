@@ -105,6 +105,49 @@ validation list, in plain words. No new page.
 - Making child bodies, clothes, skin, hair or furniture, and changing
   `plan_from_case.py`, stay out of this card.
 
+## CH2 update (2026-12-27, card CH2)
+
+Child bodies and clothes now build for ages 6-17 (under 6 refuses in the
+Anny guide, the materializer and the recipe bake node). The one marked
+list is `CHILD_GARMENT_MARKS` in `child-safety.ts`: each row was fitted
+new to child bodies (ages 6, 10 and 15, girl and boy each) through the
+MakeClothes fit and refit and passed the adult row's bind checks
+standing and in the refit check pose; no cached shorts exist, and scrub
+pieces are not marked (the materializer fit refuses them on child
+bodies). The recipe garment table reads its `childGarment` marking and
+range from that list, R3/R4 use it (including the age range), and the
+recipe offers a child only marked garments covering the child's age.
+Skin stays unavailable for children in the recipe view (body and clothes
+buildable, no playable bundle) until the skin card; the under-18 refusal
+in `plan_from_case.py` is unchanged. No undressed child is ever rendered:
+`child_render_guard.py` refuses any child render whose scene does not
+hold visible top, bottoms and shoes covering chest, belly, hips and
+thighs.
+
+## CH2b update (2026-12-27, card CH2b)
+
+Owner findings on CH2, applied: (1) a supplied child's case weight now
+reaches both bodies by volume — the weight macro is bisected (bounded
+0..1) so the closed helper-free mesh volume × 1.0 kg/L at the case
+height matches the case weight within 5%, builds the nearest with a
+plain warning within 15%, and refuses beyond 15%; an authored weight
+macro still wins and adult macros are byte-identical. (2) The marked
+list drops `punkduck_female_tight_jeans`, records tested sexes per mark
+(classic jeans were tested on the girl bodies in the rebuild too), and
+covers ages 6 to under 18 (17.5 is a child
+with clothes); `short_sleeve_exam_tshirt` maps to the real tucked
+T-shirt instead of claiming its own pass. (3) The render guard accepts
+only marked garments, requires their faces around the body at several
+heights with no uncovered band, and ignores transparent or faceless
+garments; the recipe stills route applies the same rule server-side
+from the run/graph and refuses files in run folders it cannot place.
+(4) One age classification (`authored_age_classification` in Python,
+`caseAgeClassification` in TS) decides child/adult/refuse everywhere:
+NaN, null and text ages refuse, 5.99 refuses, 17.5 is a child. Child
+hospital gowns are refused in recipe, compile and run (stored picks
+included), and an unavailable step stops its downstream at any depth
+except body and clothes, which do not need the skin step.
+
 ## Limits known on 2026-12-27
 
 - The app records which review step was signed, not the reviewer's

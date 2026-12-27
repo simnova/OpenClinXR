@@ -259,9 +259,16 @@ export type RecipeNode = {
   identityWhen?: { report: string; pointer: string; equals: unknown; from: string; to: string };
   /** The argv the run endpoint spawns for this node, resolved. */
   command: string[];
+  /**
+   * CH2: plain sentence when this step cannot be built for this actor at
+   * all (e.g. case skin for a child — the next card). The server annotates
+   * the node state from it, the run endpoint refuses the node, and no
+   * playable bundle is written while an actor carries one.
+   */
+  unavailable?: string;
   /** Server-computed freshness state for the recipe graph UI. */
   state: {
-    kind: "cached" | "stale" | "missing" | "failed";
+    kind: "cached" | "stale" | "missing" | "failed" | "unavailable";
     reason: string;
     commandHash: string;
     lastRun?: {
