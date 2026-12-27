@@ -1613,9 +1613,9 @@ def _weight_volume_probe_fat(values: Dict[str, float], weight_macro: float, fat_
     return volume_m3 * 1000.0
 
 
-def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dtype: Any, device: Any) -> Dict[str, Any]:
+def authored_body_age(params: Dict[str, Any]) -> Any:
+    """The age this body is built at; refuses one below 6 or not a usable number."""
     phenotype = params.get("phenotype", {})
-    role = str(params.get("actor_role") or params.get("actorRole") or "").lower()
     # CH2b: the one age decision (phenotype_macros.authored_age_classification).
     # An ABSENT age keeps the legacy adult default 30 (byte-identical adult
     # path); a PRESENT age that is text/null/NaN refuses plainly instead of
@@ -1640,6 +1640,15 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
             f"REFUSE (CH2): child body age {float(_raw_age):g} is below 6; "
             "children under 6 are not built."
         )
+    return _raw_age
+
+
+def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dtype: Any, device: Any) -> Dict[str, Any]:
+    phenotype = params.get("phenotype", {})
+    role = str(params.get("actor_role") or params.get("actorRole") or "").lower()
+    _raw_age = authored_body_age(params)
+    _macros = _phenotype_macros_module()
+    _age_classification = _macros.authored_age_classification(_raw_age)
     age_years = float(_raw_age)
     height_cm = float(phenotype.get("height_cm", 170))
     height_cm_authored = "height_cm" in phenotype
@@ -1968,6 +1977,8 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_source_body(params: Dict[str, Any]) -> Dict[str, Any]:
+    # First, so neither the stand-in body nor a missing body model gets past the age rule.
+    authored_body_age(params)
     if params.get("force_stub_mesh") is True:
         mesh = build_simple_uv_body(params)
         mesh["fallback_reason"] = "force_stub_mesh_param"

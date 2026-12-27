@@ -32,6 +32,24 @@ def load_module(path: Path, name: str):
 GEN_MESH = load_module(HERE / "generate_mesh.py", "generate_mesh")
 
 
+# The body model is not in the spine's pinned requirements; without it only the refusals can run.
+needs_body_model = unittest.skipUnless(importlib.util.find_spec("anny") and importlib.util.find_spec("torch"), "needs anny and torch")
+
+
+def obj_volume_litres(path: Path) -> float:
+    """Closed volume of the written mesh, so the test reads the body itself and not the solver's record of it."""
+    verts, volume = [], 0.0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("v "):
+            verts.append([float(x) for x in line.split()[1:4]])
+        elif line.startswith("f "):
+            corners = [verts[int(x.split("/")[0]) - 1] for x in line.split()[1:]]
+            for b, c in zip(corners[1:], corners[2:]):
+                a = corners[0]
+                volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6
+    return abs(volume) * 1000
+
+
 def run_cli(params: dict) -> tuple[int, str, Path, Path]:
     tmp = Path(tempfile.mkdtemp(prefix="genmesh-child-"))
     params_path = tmp / "params.json"
@@ -85,6 +103,7 @@ class GenerateMeshChildCliTest(unittest.TestCase):
     def test_age_nan_refused_through_cli(self):
         self.assert_refused(child_params(float("nan")), "not a usable number")
 
+    @needs_body_model
     def test_missing_age_adult_default_still_builds(self):
         params = child_params(41)
         del params["age"]
@@ -123,6 +142,7 @@ class AdultMacroByteEqualTest(unittest.TestCase):
         ),
     }
 
+    @needs_body_model
     def test_adult_macros_byte_equal_to_golden_literals(self):
         # No height_cm authored: the height solve (and its model) never runs,
         # so this pins the pure macro translation only.
@@ -133,6 +153,7 @@ class AdultMacroByteEqualTest(unittest.TestCase):
                     self.assertAlmostEqual(values[label], expected, places=6, msg=f"{name}.{label}")
                 self.assertIsNone(GEN_MESH._LAST_WEIGHT_SOLVE_INFO)
 
+    @needs_body_model
     def test_heavy_child_builds_through_staged_solve(self):
         # CH2c: Leo (10 y, 140 cm, 48 kg) — unreachable at weight<=1 (35.8 kg
         # max, CH2b), builds via fat stage + weight extension within 5% on
@@ -159,8 +180,10 @@ class AdultMacroByteEqualTest(unittest.TestCase):
         self.assertEqual(info["fatScale"], 0.4)
         self.assertGreater(info["weightMacro"], 1.0)
         self.assertLessEqual(abs(info["achievedKg"] - 48.0) / 48.0, 0.05, info)
+        self.assertAlmostEqual(obj_volume_litres(obj), 48.0, delta=2.4)
         self.assertIn(info["stage"], ("weight_extended_at_fat_cap", "capped_both"))
 
+    @needs_body_model
     def test_child_authored_weight_macro_wins_over_solve(self):
         params = {
             "age": 10,
