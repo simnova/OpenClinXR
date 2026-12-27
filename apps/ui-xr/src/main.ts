@@ -117,7 +117,7 @@ import {
   type HumanoidSpeechPlayback as PackageHumanoidSpeechPlayback,
   resolveHumanoidGazeTargetWorld as resolvePackageHumanoidGazeTargetWorld,
   startHumanoidEmotionTransition as startPackageHumanoidEmotionTransition,
-  updateGeneratedHumanoidAnimations as updatePackageGeneratedHumanoidAnimations,
+  updateGeneratedHumanoidAnimations as updatePackageGeneratedHumanoidAnimations, enqueueActorMovement as enqueuePackageActorMovement, setActorMovementGeneration as setPackageActorMovementGeneration,
   updateHumanoidEmotionExpression as updatePackageHumanoidEmotionExpression,
 } from "@openclinxr/xr-humanoid-animation";
 import { createFixedClockFrameState, stepFixedClockFrame } from "@openclinxr/xr-humanoid-animation/fixed-timestep-clock";
@@ -4603,7 +4603,7 @@ mountDirectLearnerUtteranceBox({
     triggerDialogue: (actorId, text) => { triggerHumanoidDialogue(actorId, text, { kind: "learner_camera", actorId: null }); },
     slotForActor: (actorId) => generatedHumanoidAnimationSlotsByActorId.get(actorId),
     attachCues: (slot, caption, scenarioId, audioEvents, recached) => { attachBakedCuesToSpeech(slot as never, caption, scenarioId, audioEvents as never, recached as Parameters<typeof attachBakedCuesToSpeech>[4]); },
-    onMovement: (movement) => { window.__openClinXrActorMovement = movement; },
+    onMovement: (movement) => { window.__openClinXrActorMovement = movement; }, playMovementClip: (req) => enqueuePackageActorMovement(req), setMovementGeneration: (g) => setPackageActorMovementGeneration(g),
   }),
 });
 // C25: ?encounterSync=ws://... joins the xr-sync room; the server's actor turn plays through the live actor-turn consumer.

@@ -11,7 +11,7 @@ export {
 export type { OwnedChain } from "./chain-ownership.js";
 // The chain-ownership seam a motion executor declares against. Named, not a star: this file's
 // header says a star republishes a module wholesale.
-export { boneIsOwned } from "./chain-ownership.js";
+export { boneIsOwned, declareOwnedChains, releaseOwnedChains } from "./chain-ownership.js";
 export {
   applyGeneratedHumanoidClinicalIdlePosture,
   applyHumanoidJointRotationsByAlias,

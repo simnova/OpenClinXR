@@ -9,6 +9,11 @@
 export {
   updateGeneratedHumanoidAnimations,
 } from "./animation-loop.js";
+// PHY11: the checked-clip hand-over a direct utterance makes into the frame loop.
+export {
+  enqueueActorMovement,
+  setActorMovementGeneration,
+} from "./actor-movement-player.js";
 export {
   humanoidBlinkIntervalMs,
 } from "./conversational-eye-schedule.js";

@@ -188,13 +188,18 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // apps/ui-xr/src/main.ts.
   "@openclinxr/xr-dialogue": 77,
   "@openclinxr/xr-exam-flow": 16,
-  "@openclinxr/xr-humanoid-animation": 38,
+  // 38 -> 40 on 2026-12-27 (PHY11): enqueueActorMovement +
+  // setActorMovementGeneration, the checked-clip hand-over the direct
+  // utterance wiring in apps/ui-xr calls into the frame loop's player.
+  "@openclinxr/xr-humanoid-animation": 40,
   "@openclinxr/xr-humanoid-animation-evidence": 4,
   "@openclinxr/xr-locomotion": 25,
   // 30 -> 32 on 2026-12-26 (PHY9): applyRestingPoseFrame (used by
   // xr-humanoid-animation's loop) + applyMovementOnRestingPose (the one
   // resting-pose movement function the next card connects).
-  "@openclinxr/xr-pose": 32,
+  // 32 -> 34 on 2026-12-27 (PHY11): declareOwnedChains + releaseOwnedChains,
+  // the claim the loop's movement player sets at weight 1 while a clip plays.
+  "@openclinxr/xr-pose": 34,
   // 118 -> 119 on 2026-12-25 (P2): formatConversationTurnStatePanelLines
   // published from the root, consumed outside the package by
   // apps/ui-xr/src/main.ts (moved out of the app for its line budget).

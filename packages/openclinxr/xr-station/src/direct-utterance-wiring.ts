@@ -12,7 +12,7 @@
 
 import type { StationApiClient } from "./api-client.js";
 import { sendDirectActorUtterance } from "./direct-actor-turn.js";
-import type { ActorMovementSummary } from "./actor-movement.js";
+import type { ActorMovementSummary, ValidatedActorMovementClip } from "./actor-movement.js";
 
 export interface DirectUtteranceCastActorInput {
   actorId: string;
@@ -75,6 +75,15 @@ export interface DirectActorUtteranceSubmitDeps {
   slotForActor: (actorId: string) => unknown;
   attachCues: (slot: unknown, caption: string, scenarioId: string, audioEvents: unknown, recachedMouthCues: unknown) => void;
   onMovement: (movement: ActorMovementSummary) => void;
+  /** PHY11: hands a checked clip to the movement player; absent means no player is wired (refused/no_player). */
+  playMovementClip?: (input: {
+    actorId: string;
+    movementId: string | null;
+    clip: ValidatedActorMovementClip;
+    generation: string;
+  }) => { playback: "playing" | "refused"; reason?: string };
+  /** PHY11: publishes this turn's case generation so a clip from an older case is refused. */
+  setMovementGeneration?: (generation: string) => void;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -102,6 +111,11 @@ export function createDirectActorUtteranceSubmit(
     if (client === undefined || runId === undefined) {
       throw new Error("direct utterance not connected");
     }
+    // PHY11: this turn's case generation. A clip arriving after the run or
+    // case changed (or after a newer question replaced this turn) is refused.
+    const scenarioIdAtSubmit = deps.scenarioId();
+    const generation = `${runId}#${scenarioIdAtSubmit}#${turn}`;
+    deps.setMovementGeneration?.(generation);
     const result = await sendDirectActorUtterance({
       client,
       stationRunId: runId,
@@ -109,6 +123,13 @@ export function createDirectActorUtteranceSubmit(
       text,
       atSecond: deps.atSecond(),
       notice: (message) => deps.setDialogueText(message),
+      onMovementClip: ({ actorId: clipActorId, movementId, clip }) => {
+        if (turn !== latestTurn || deps.stationRunId() !== runId || deps.scenarioId() !== scenarioIdAtSubmit) {
+          return { playback: "refused" as const, reason: "case_changed" };
+        }
+        if (deps.playMovementClip === undefined) return { playback: "refused" as const, reason: "no_player" };
+        return deps.playMovementClip({ actorId: clipActorId, movementId, clip, generation });
+      },
       speak: async ({ caption, response }) => {
         const parsed = deps.parseLiveTurn(response as Record<string, unknown>);
         if (parsed) deps.registerLiveTurn(parsed.plan, parsed.execution, "free_text");

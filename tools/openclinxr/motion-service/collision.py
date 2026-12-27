@@ -458,13 +458,15 @@ def _scale_side(skel, pose, rest_world, deltas, side, surfaces, allowed=None) ->
         deltas[b] = original[b] * lo
 
 
-def _required_scale(skel, pose, rest_world, deltas, side, surfaces, bones_side) -> float | None:
+def _required_scale(skel, pose, rest_world, deltas, side, surfaces, bones_side, clear_depth: float = 0.0005) -> float | None:
     """First ladder scale on bones_side whose hand depth clears, else None.
 
     The exact largest clearing scale is not needed (the slope-limited
     envelope smooths the sequence anyway), so we try a coarse ladder and
     take the first clearing rung -- typically one or two evaluations for
-    the few-mm penetrations of calculated movements."""
+    the few-mm penetrations of calculated movements. `clear_depth` is the
+    caller's clearance bar (baseline-relative in correct_tracks: the rest
+    pose's own depth when it already penetrates)."""
     if not bones_side:
         return 1.0
     original = {b: deltas[b].copy() for b in bones_side}
@@ -476,7 +478,7 @@ def _required_scale(skel, pose, rest_world, deltas, side, surfaces, bones_side) 
         return _depths_now(skel, pose, rest_world, trial, surfaces)[0][side][0]
 
     for scale in (0.85, 0.7, 0.55, 0.4, 0.25, 0.1, 0.0):
-        if depth_at(scale) <= 0.0005:
+        if depth_at(scale) <= clear_depth:
             return scale
     return None  # no rung clears on these bones; a wider stage must handle it
 
@@ -913,6 +915,18 @@ def correct_tracks(
         return _depths_now(skel, pose, rest_world, deltas, surfaces)[0]
 
     rest_depths = _depths_now(skel, pose, rest_world, zero_deltas, surfaces)[0]
+    # Baseline-relative clearance (PHY11): a settled resting pose can itself
+    # sit a few mm into a surface (the pose-settle accepted it; check_tracks
+    # reports it). Correction must only remove penetration BEYOND that rest
+    # depth -- against an absolute bar no trial can clear, the repair pass
+    # ratcheted every frame back to its predecessor and flattened the whole
+    # clip to rest (measured: turn-head/raise on the g1 lying patient, whose
+    # resting hands are 4.1 mm into the pad, came out all-zero yet "passed").
+    rest_side_depth = {side: rest_depths[side][0] for side in ("L", "R")}
+
+    def _clear_limit(side: str) -> float:
+        return max(0.0005, rest_side_depth[side])
+
     initial = _initial_depths_batched(skel, pose, rest_world, flat, bones, frames, surfaces)
     worst_before = 0.0
     if initial is None:
@@ -930,9 +944,13 @@ def correct_tracks(
     # starts/ends exactly at rest and meets the step/step-change bars
     # needs no repair search at all (e.g. a correctly designed lying
     # deep breath -- chest moves ~1 cm, hands never press the pad).
+    worst_excess = 0.0
+    for fd in initial:
+        for side in ("L", "R"):
+            worst_excess = max(worst_excess, fd[side][0] - rest_side_depth[side])
     if (
         bones
-        and worst_before <= 0.0005
+        and worst_excess <= 0.0005
         and all(not np.any(flat[b][0]) and not np.any(flat[b][-1]) for b in bones)
         and _steps_ok(flat, bones)
     ):
@@ -961,12 +979,12 @@ def correct_tracks(
         depths = initial[f]
         deltas = None
         for side in ("L", "R"):
-            if depths[side][0] <= 0.0005 or not stages_by_side[side]:
+            if depths[side][0] <= _clear_limit(side) or not stages_by_side[side]:
                 continue
             if deltas is None:
                 deltas = {b: flat[b][f].copy() for b in bones}
             for cand in stages_by_side[side]:
-                s_try = _required_scale(skel, pose, rest_world, deltas, side, surfaces, cand)
+                s_try = _required_scale(skel, pose, rest_world, deltas, side, surfaces, cand, clear_depth=_clear_limit(side))
                 if s_try is not None:
                     scales[side][f] = s_try
                     chosen_bones[side][f] = cand
@@ -1104,9 +1122,9 @@ def correct_tracks(
             depths = _depths_of(deltas)
         else:
             depths = final[f]
-        if any(depths[side][0] > 0.0005 for side in ("L", "R")):
+        if any(depths[side][0] > _clear_limit(side) for side in ("L", "R")):
             for side in ("L", "R"):
-                if depths[side][0] <= 0.0005:
+                if depths[side][0] <= _clear_limit(side):
                     continue
                 accepted = None
                 ladder = (0.85, 0.7, 0.55, 0.4, 0.25, 0.1, 0.0)
@@ -1115,9 +1133,10 @@ def correct_tracks(
                 other_before = depths[other][0]
 
                 def _accepts(d_try):
-                    # Target side must clear; the shared-spine trial must
-                    # not regress the other side beyond its pre-trial depth.
-                    return d_try[side][0] <= 0.0005 and d_try[other][0] <= max(0.0005, other_before)
+                    # Target side must clear (baseline-relative); the
+                    # shared-spine trial must not regress the other side
+                    # beyond its pre-trial depth.
+                    return d_try[side][0] <= _clear_limit(side) and d_try[other][0] <= max(_clear_limit(other), other_before)
 
                 def _try_stage(cand):
                     for s_try in ladder:
@@ -1136,7 +1155,7 @@ def correct_tracks(
                     accepted = _try_stage(cand)
                     if accepted is not None:
                         break
-                if accepted is None and depths[side][0] > 0.005:
+                if accepted is None and depths[side][0] > max(0.005, rest_side_depth[side] + 0.0045):
                     # Jacobian lift (arm bones) from the clamped candidate:
                     # lifts the hand over the surface without scaling the
                     # spine trajectory down (the ratchet measured above).
@@ -1164,8 +1183,8 @@ def correct_tracks(
             # shared spine scaling. If anything still penetrates, blend
             # toward the previous final frame until both sides clear
             # (step-safe; the previous frame cleared by construction).
-            if any(depths[side][0] > 0.0005 for side in ("L", "R")):
-                blended = _blend_to_prev(deltas, prev, lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R")))
+            if any(depths[side][0] > _clear_limit(side) for side in ("L", "R")):
+                blended = _blend_to_prev(deltas, prev, lambda d_try: all(d_try[s][0] <= _clear_limit(s) for s in ("L", "R")))
                 if blended is not None:
                     deltas, depths = blended
                     corrected_frames.add(f)
@@ -1201,7 +1220,7 @@ def correct_tracks(
             return tracks, report
         flat = _clamp_trajectory(flat, bones)
         final = [depths_at(f, flat) for f in range(frames)]
-        if all(max(d[0] for d in fd.values()) <= 0.0005 for fd in final):
+        if all(max(d[0] - rest_side_depth[s] for s, d in fd.items()) <= 0.0005 for fd in final):
             corrected_frames.update(range(frames))
             continue
         # Window blend (PHY8): spreading the depth correction over a
@@ -1216,9 +1235,9 @@ def correct_tracks(
         for f in range(1, frames):
             cand = {b: flat[b][f].copy() for b in bones}
             d_now = _depths_of(cand)
-            if any(d_now[s][0] > 0.0005 for s in ("L", "R")):
+            if any(d_now[s][0] > _clear_limit(s) for s in ("L", "R")):
                 blended, d_now = _blend_to_prev(
-                    cand, prev_d, lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R"))
+                    cand, prev_d, lambda d_try: all(d_try[s][0] <= _clear_limit(s) for s in ("L", "R"))
                 )
                 corr = {b: _r2m(blended[b]) @ _r2m(cand[b]).T for b in bones}
                 for g in range(max(1, f - 2), min(frames - 1, f + 3)):

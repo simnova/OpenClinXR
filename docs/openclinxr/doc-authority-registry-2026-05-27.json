@@ -7,7 +7,7 @@
     "agent-methodology": 118,
     "current-reference": 206,
     "archive-candidate": 160,
-    "evidence": 229,
+    "evidence": 230,
     "temporary": 54,
     "protected-policy": 10,
     "agent-memory": 34,
@@ -5531,6 +5531,13 @@
       "agentInstructionWeight": "none",
       "action": "summarize-before-use",
       "rationale": "Unclassified Markdown; review before using as instruction."
+    },
+    {
+      "path": "results/PHY11.md",
+      "authority": "evidence",
+      "agentInstructionWeight": "low",
+      "action": "treat-as-evidence",
+      "rationale": "PHY11 completion record: checked-clip movement playback in the real app, measured travel/clearance against clip FK, test commands and results, failures found (collision-correction baseline defect, fade-out reach tolerance), and explicit not-tested list. Evidence for the PHY11 card only."
     },
     {
       "path": "templates/decision-record.md",

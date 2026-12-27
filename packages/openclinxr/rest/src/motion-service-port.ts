@@ -26,7 +26,7 @@ import { join } from "node:path";
 
 import type { Scenario } from "@openclinxr/shared-schemas";
 import type { ApiPersistenceSink } from "./api-types.js";
-import { pinFromDecisions, type Resolution, type ResolvedActor, resolveBundleForScenario, runsDirOf } from "./built-bundle-resolution.js";
+import { pinFromDecisions, type Resolution, type ResolvedActor, type ServedLayout, resolveBundleForScenario, runsDirOf } from "./built-bundle-resolution.js";
 import type { ExamMovementId, ExamRequestPosture } from "./exam-request-detection.js";
 
 export type MotionPosture = ExamRequestPosture;
@@ -166,6 +166,90 @@ export function createBundlePersonGlbResolver(deps: {
   return async (input) => env["OPENCLINXR_MOTION_ACTOR_GLB"]?.trim() || ((await deps.builtActor(input))?.glb?.abs ?? null);
 }
 
+/** Screen centre height of the mounted bedside monitor in runtime metres. */
+const MONITOR_SCREEN_Y_M = 1.25;
+
+/**
+ * PHY11: direction from a person to the built bundle's monitor, expressed in
+ * the person's own (GLB) frame — the frame the motion service's FK and its
+ * `target_direction` aim check work in (`rig.person_frame`: side/torso/facing).
+ *
+ * Runtime basis (three.js yaw θ = layout headingRadians; local +Z maps to
+ * (sinθ, cosθ) and local +X to (cosθ, −sinθ) in runtime XZ — see
+ * factory-stations room_layout/coordinates.ts):
+ * - seated/standing: anatomical side = +X_glb, torso = +Y_glb, facing = +Z_glb;
+ *   runtime facing = (sinθ, cosθ), runtime side = (cosθ, −sinθ).
+ * - supine: anatomical side = −Z_glb, torso (toward the head) = −X_glb,
+ *   facing (chest up) = +Y_glb; runtime head direction = (−cosθ, sinθ)
+ *   (supineHeadingForHeadDirection), runtime side = torso × up.
+ * The vertical component is monitor screen height minus shoulder height
+ * (seated 1.15 m, standing 1.45 m, supine support deck + 0.12 m).
+ * Returns null when the layout has no such actor or no bedside monitor.
+ */
+export function monitorDirectionInPersonFrame(
+  layout: ServedLayout,
+  actorId: string,
+): readonly [number, number, number] | null {
+  const actor = layout.actors.find((candidate) => candidate.actorId === actorId);
+  const monitor = layout.equipment.find(
+    (candidate) => candidate.equipmentId === "bedside_monitor_equipment" || candidate.planEquipmentId === "bedside-monitor",
+  );
+  if (actor === undefined || monitor === undefined) return null;
+  const dx = monitor.position.x - actor.position.x;
+  const dz = monitor.position.z - actor.position.z;
+  const sin = Math.sin(actor.headingRadians);
+  const cos = Math.cos(actor.headingRadians);
+  if (actor.posture === "supine") {
+    const torsoX = -cos;
+    const torsoZ = sin;
+    const sideX = -torsoZ;
+    const sideZ = torsoX;
+    const deck = layout.supports.find((support) => support.actorId === actorId)?.deckTopYMeters ?? 0.78;
+    return [-(dx * torsoX + dz * torsoZ), MONITOR_SCREEN_Y_M - (deck + 0.12), -(dx * sideX + dz * sideZ)];
+  }
+  const facingX = sin;
+  const facingZ = cos;
+  const sideX = cos;
+  const sideZ = -sin;
+  const shoulderY = actor.posture === "seated" ? 1.15 : 1.45;
+  return [dx * sideX + dz * sideZ, MONITOR_SCREEN_Y_M - shoulderY, dx * facingX + dz * facingZ];
+}
+
+/** PHY11: the monitor-direction resolver input: scenario + actor (+ posture hint). */
+export type MonitorTargetForPerson = (input: {
+  scenario: Scenario;
+  actorId: string;
+  posture: MotionPosture;
+}) => Promise<readonly [number, number, number] | null>;
+
+/**
+ * Default monitor target: the approved built bundle's served layout (the same
+ * resolution the play routes use). Null when the bundle is not built/approved,
+ * carries no layout, or has no bedside monitor — the movement is then not offered.
+ */
+export function createBundleMonitorTargetResolver(deps: {
+  persistence: ApiPersistenceSink;
+  runsDir?: string;
+}): MonitorTargetForPerson {
+  let resolution: Promise<Resolution> | undefined;
+  const resolve = async (scenario: Scenario): Promise<Resolution> => {
+    const decisions = (await Promise.resolve(deps.persistence.listScenarioReviewDecisions?.() ?? [])) as Parameters<
+      typeof pinFromDecisions
+    >[0];
+    return resolveBundleForScenario({
+      scenario,
+      pin: pinFromDecisions(decisions, scenario),
+      runsDir: runsDirOf(deps.runsDir === undefined ? {} : { runsDir: deps.runsDir }),
+    });
+  };
+  return async ({ scenario, actorId }) => {
+    resolution ??= resolve(scenario);
+    const resolved = await resolution;
+    if (resolved.kind !== "built" || resolved.layout === undefined) return null;
+    return monitorDirectionInPersonFrame(resolved.layout, actorId);
+  };
+}
+
 export interface MotionGenerateRequest {
   movement: ExamMovementId;
   person: string;
@@ -174,6 +258,8 @@ export interface MotionGenerateRequest {
   restingPose: Record<string, unknown>;
   /** PHY12 fix 9: per-request seed (session + actor + count); absent keeps the trial default. */
   seed?: number;
+  /** PHY11: point-at-monitor only — unit-free direction in the person's GLB frame. */
+  targetDirection?: readonly [number, number, number];
 }
 
 export interface MotionServicePort {
@@ -212,6 +298,7 @@ export function createHttpMotionServicePort(deps: {
           resting_pose: request.restingPose,
           duration: 3.0,
           seed: request.seed ?? 42,
+          ...(request.targetDirection !== undefined ? { target_direction: [...request.targetDirection] } : {}),
           steps: MOTION_STEPS,
           deadline_ms: deadlineMs,
           fallback: true,
@@ -347,6 +434,8 @@ export async function resolveActorMovement(deps: {
   readText?: ReadTextFile;
   /** PHY12 fix 9: forwarded to the motion service so one request does not look identical every time. */
   seed?: number;
+  /** PHY11: point-at-monitor target direction in the person's GLB frame; absent keeps the recorded refusal. */
+  monitorTargetForPerson?: MonitorTargetForPerson;
 }): Promise<ResolvedActorMovement> {
   const readText = deps.readText ?? defaultReadText;
   const fallbackDir = deps.fallbackDir ?? null;
@@ -372,11 +461,23 @@ export async function resolveActorMovement(deps: {
   if (deps.movementId === "lean-forward" && posture === "lying") {
     return { state: "none", reason: "posture_not_offered" };
   }
-  // point-at-monitor needs a caller target point in the person's GLB frame;
-  // the API has no reliable conversion from room coordinates today, so the
-  // live path is skipped (recorded reason) and only a saved clip can answer.
+  // PHY11: point-at-monitor aims at the built bundle's real monitor. The
+  // target resolver gives the direction in the person's GLB frame; without a
+  // monitor (or without a resolver) the movement is not offered live.
+  let targetDirection: readonly [number, number, number] | undefined;
   if (deps.movementId === "point-at-monitor") {
-    return (await tryFallback(posture)) ?? { state: "none", reason: "target_point_unavailable" };
+    try {
+      targetDirection =
+        (await deps.monitorTargetForPerson?.({ scenario: deps.scenario, actorId: deps.person, posture })) ?? undefined;
+    } catch {
+      targetDirection = undefined;
+    }
+    if (targetDirection === undefined) {
+      return (await tryFallback(posture)) ?? {
+        state: "none",
+        reason: deps.monitorTargetForPerson !== undefined ? "monitor_unavailable" : "target_point_unavailable",
+      };
+    }
   }
   if (resting === null) {
     return (await tryFallback(posture)) ?? { state: "none", reason: "resting_pose_unavailable" };
@@ -398,6 +499,7 @@ export async function resolveActorMovement(deps: {
       glbPath,
       restingPose: resting.pose,
       ...(deps.seed !== undefined ? { seed: deps.seed } : {}),
+      ...(targetDirection !== undefined ? { targetDirection } : {}),
     });
     const validation = validateMotionClip(raw, deps.movementId);
     if (validation.ok) return { state: validation.clip.state, clip: validation.clip };

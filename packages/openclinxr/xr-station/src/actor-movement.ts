@@ -18,6 +18,10 @@ export type ActorMovementSummary = {
   fps?: number;
   boneCount?: number;
   checksPassed?: boolean;
+  /** PHY11: the person the checked clip was handed to the player for. */
+  actorId?: string;
+  /** PHY11: player disposition of the checked clip (later states arrive via the player's evidence listener). */
+  playback?: "playing" | "finished" | "replaced" | "refused";
 };
 
 export type ValidatedActorMovementClip = {

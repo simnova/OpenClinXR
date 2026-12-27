@@ -19,6 +19,7 @@ import { detectExamRequest, type ExamMovementId } from "../exam-request-detectio
 import { readJsonBody } from "../json-body.js";
 import {
   createBuiltActorResolver,
+  createBundleMonitorTargetResolver,
   createBundlePersonGlbResolver,
   createHttpMotionServicePort,
   createRestingPosePort,
@@ -140,6 +141,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
           motionPort: createHttpMotionServicePort({ baseUrl: motionUrl }),
           fallbackDir: process.env["OPENCLINXR_MOTION_FALLBACK_DIR"]?.trim() || null,
           seed,
+          monitorTargetForPerson: createBundleMonitorTargetResolver({ persistence }),
         }).catch((error: unknown): ResolvedActorMovement => ({
           state: "none",
           reason: `motion_resolution_failed:${error instanceof Error ? error.message : String(error)}`,

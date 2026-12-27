@@ -1,10 +1,12 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it, vi } from "vitest";
 import type { ResolvedActor } from "./built-bundle-resolution.js";
+import type { ServedLayout } from "./built-bundle-resolution.js";
 import {
   createHttpMotionServicePort,
   createRestingPosePort,
   isLoopbackMotionServiceUrl,
+  monitorDirectionInPersonFrame,
   MOTION_CLIP_MAX_BYTES,
   motionServiceUrlFromEnv,
   type MotionServicePort,
@@ -276,6 +278,99 @@ describe("resolveActorMovement order: live checked, else saved, else recorded no
       motionPort: portReturning(liveClip({ movement: "point-at-monitor" })),
     });
     expect(result).toEqual({ state: "none", reason: "target_point_unavailable" });
+  });
+  it("PHY11: point-at-monitor with a bundle monitor target goes live with the direction in the person's frame", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const port: MotionServicePort = {
+      generate: async (request) => {
+        seen.push(request as unknown as Record<string, unknown>);
+        return liveClip({ movement: "point-at-monitor" });
+      },
+    };
+    const result = await resolveActorMovement({
+      ...baseDeps,
+      movementId: "point-at-monitor",
+      motionPort: port,
+      monitorTargetForPerson: async () => [0.4, 0.1, -0.9],
+    });
+    expect(result.state).toBe("live");
+    expect(seen[0]?.["targetDirection"]).toEqual([0.4, 0.1, -0.9]);
+  });
+  it("PHY11: a bundle with no monitor does not offer point-at-monitor and never calls the service", async () => {
+    const generate = vi.fn(async () => liveClip({ movement: "point-at-monitor" }));
+    const result = await resolveActorMovement({
+      ...baseDeps,
+      movementId: "point-at-monitor",
+      motionPort: { generate },
+      monitorTargetForPerson: async () => null,
+    });
+    expect(result).toEqual({ state: "none", reason: "monitor_unavailable" });
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it("PHY11: the HTTP port forwards target_direction", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const fetchImpl = (async (_url: string, init: { body: string }) => {
+      seen.push(JSON.parse(init.body) as Record<string, unknown>);
+      return new Response(JSON.stringify(liveClip({ movement: "point-at-monitor" })), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+    const port = createHttpMotionServicePort({ baseUrl: "http://127.0.0.1:18796", fetchImpl });
+    await port.generate({
+      movement: "point-at-monitor",
+      person: "p1",
+      posture: "lying",
+      glbPath: "/tmp/p1.glb",
+      restingPose: { bones: {} },
+      targetDirection: [0.4, 0.1, -0.9],
+    });
+    expect(seen[0]?.["target_direction"]).toEqual([0.4, 0.1, -0.9]);
+  });
+});
+
+describe("monitorDirectionInPersonFrame (PHY11)", () => {
+  const layoutWith = (overrides: Partial<ServedLayout>): ServedLayout => ({
+    room: { widthM: 4, depthM: 4, ceilingHeightM: 2.6 },
+    supports: [],
+    actors: [],
+    equipment: [],
+    wallFixtures: [],
+    ...overrides,
+  });
+  it("seated facing runtime +Z: a monitor to the person's left is +X in the GLB frame", () => {
+    const dir = monitorDirectionInPersonFrame(
+      layoutWith({
+        actors: [{ actorId: "p1", posture: "seated", position: { x: 0, z: 0 }, headingRadians: 0 }],
+        equipment: [{ equipmentId: "bedside_monitor_equipment", planEquipmentId: "bedside-monitor", position: { x: 1.2, z: 0.3 }, headingRadians: 0, label: "Monitor" }],
+      }),
+      "p1",
+    );
+    expect(dir).not.toBeNull();
+    expect(dir?.[0]).toBeCloseTo(1.2, 9);
+    expect(dir?.[2]).toBeCloseTo(0.3, 9);
+    expect(dir?.[1]).toBeCloseTo(1.25 - 1.15, 9);
+  });
+  it("supine with head toward runtime -X: a monitor at runtime +Z resolves through the lying frame", () => {
+    // heading 0 puts the head at (-cos0, sin0) = (-1, 0); runtime +Z from the
+    // actor is the person's right side, which is -Z_glb... side_glb is -Z, so
+    // d·side = -(dz) = -1 and glb z = -(d·side) = +1. Torso component is 0.
+    const dir = monitorDirectionInPersonFrame(
+      layoutWith({
+        supports: [{ actorId: "p1", supportKind: "bed", glbFileName: "bed.glb", fixtureSlotId: "bed", position: { x: 0, z: 0 }, headingRadians: 0, footprintMeters: { w: 2, d: 0.9 }, deckTopYMeters: 0.72 }],
+        actors: [{ actorId: "p1", posture: "supine", position: { x: 0, z: 0 }, headingRadians: 0 }],
+        equipment: [{ equipmentId: "bedside_monitor_equipment", planEquipmentId: "bedside-monitor", position: { x: 0, z: 1 }, headingRadians: 0, label: "Monitor" }],
+      }),
+      "p1",
+    );
+    expect(dir?.[0]).toBeCloseTo(0, 9);
+    expect(dir?.[2]).toBeCloseTo(1, 9);
+    expect(dir?.[1]).toBeCloseTo(1.25 - (0.72 + 0.12), 9);
+  });
+  it("no monitor in the bundle layout returns null", () => {
+    expect(
+      monitorDirectionInPersonFrame(
+        layoutWith({ actors: [{ actorId: "p1", posture: "seated", position: { x: 0, z: 0 }, headingRadians: 0 }] }),
+        "p1",
+      ),
+    ).toBeNull();
   });
 });
 

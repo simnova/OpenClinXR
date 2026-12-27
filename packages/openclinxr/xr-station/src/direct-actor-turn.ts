@@ -7,8 +7,9 @@
  * the movement, and a slow or failed movement never changes the reply. A
  * 202 pending answer is polled every 500 ms for at most 6 s, then reported
  * as state "none" with reason "late" (fix 2). The fetched clip is checked
- * with validateActorMovementResponse. Applying the clip to the body is a
- * later card; this function receives and checks it and returns a summary.
+ * with validateActorMovementResponse. PHY11: a checked clip is handed to
+ * `onMovementClip` (the player) with the actor id; this function still
+ * returns only a summary, never technical text for the learner.
  * The summary is evidence for window.__openClinXrActorMovement (fix 3); it is
  * never shown to the learner.
  */
@@ -16,6 +17,7 @@
 import type { StationApiClient } from "./api-client.js";
 import {
   type ActorMovementSummary,
+  type ValidatedActorMovementClip,
   validateActorMovementResponse,
 } from "./actor-movement.js";
 
@@ -35,6 +37,16 @@ export interface DirectActorTurnDeps {
   movementPollTimeoutMs?: number;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  /**
+   * PHY11: hands the CHECKED clip (and the addressed actor id) to the movement
+   * player. Called exactly once per validated live/fallback clip, in parallel
+   * with speaking. The return value is recorded on the movement summary.
+   */
+  onMovementClip?: (input: {
+    actorId: string;
+    movementId: string | null;
+    clip: ValidatedActorMovementClip;
+  }) => { playback: "playing" | "refused"; reason?: string };
 }
 
 export interface DirectActorTurnResult {
@@ -103,8 +115,25 @@ async function fetchMovementWithPolling(
     } catch {
       return { movementId: ref.id, state: "invalid", reason: "movement_fetch_failed" };
     }
-    const summary = validateActorMovementResponse(fetched).summary;
-    if (summary.state !== "pending") return summary;
+    const validated = validateActorMovementResponse(fetched);
+    const { summary } = validated;
+    if (summary.state !== "pending") {
+      if (validated.clip !== undefined && deps.onMovementClip !== undefined) {
+        let handover: { playback: "playing" | "refused"; reason?: string };
+        try {
+          handover = deps.onMovementClip({ actorId: deps.actorId, movementId: summary.movementId, clip: validated.clip });
+        } catch {
+          handover = { playback: "refused", reason: "player_error" };
+        }
+        return {
+          ...summary,
+          actorId: deps.actorId,
+          playback: handover.playback,
+          ...(handover.reason !== undefined ? { reason: handover.reason } : {}),
+        };
+      }
+      return summary;
+    }
     const elapsed = now() - startedAt;
     if (elapsed >= timeoutMs) {
       return late;

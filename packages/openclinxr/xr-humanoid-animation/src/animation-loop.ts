@@ -20,6 +20,7 @@ import {
   computeAffectRampIntensity, computeHumanoidEyeMotionMetrics, normalizeHumanoidAnimationAngle,
   resetHumanoidFaceRigControls, roundHumanoidExpressionWeights, updateHumanoidEmotionExpression, visemeOpenness,
 } from "./face-rig.js";
+import { stepActorMovementPlayer } from "./actor-movement-player.js";
 import { snapshotLocoGroundTap } from "./loco-ground-tap-mod.js";
 import { driveSlotLocomotion } from "./locomotion-clip-playback-mod.js";
 import { resolveIdleLifePhaseSeconds } from "./locomotion-drive-clock-mod.js";
@@ -337,6 +338,15 @@ export function updateGeneratedHumanoidAnimations(
         posture.yaw = from + normalizeHumanoidAnimationAngle(yaw - from) * (1 - Math.exp(-deltaSeconds / SPEECH_YAW_EASE_S));
         slot.root.rotation.y = posture.yaw;
       }
+      // PHY11: a checked exam movement is the LAST body writer this frame —
+      // after mixer, resting pose, idle/role, seated/supine pose, locomotion,
+      // gaze/viseme, breathing and the speech cue — and before skinning.
+      stepActorMovementPlayer(
+        slot.root,
+        slot.actorId,
+        deltaSeconds,
+        slotDrive !== null && locomotionAppliesToThisSlot && (generatedDriveScalar(slotDrive.locomotion) ?? 0) > 0,
+      );
     });
   }
   ctx.recordActingCueEvidence(actorCues);

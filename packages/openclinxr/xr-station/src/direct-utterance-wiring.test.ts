@@ -114,6 +114,97 @@ describe("createDirectActorUtteranceSubmit (PHY12 fix 8)", () => {
     expect(movements).toEqual([expect.objectContaining({ movementId: "raise-right-arm", state: "live" })]);
   });
 
+  it("PHY11: a checked clip is handed to playMovementClip with actor, clip and this turn's generation", async () => {
+    const handed: unknown[] = [];
+    const generations: string[] = [];
+    const client = {
+      requestActorResponse: vi.fn(async () => ({
+        response: { text: "Of course." },
+        movement: { id: "raise-right-arm", refId: "mv_1", state: "pending" },
+      })),
+      getActorMovement: vi.fn(async () => liveMovement()),
+      synthesizeActorSpeech: vi.fn(async () => ({ actorTurnExecution: { planId: "p1", turnId: "t1" }, audioEvents: [] })),
+    };
+    const movements: unknown[] = [];
+    const submit = createDirectActorUtteranceSubmit({
+      client: () => client,
+      stationRunId: () => "run_1",
+      atSecond: () => 12,
+      scenarioId: () => "case_v1",
+      parseLiveTurn: () => undefined,
+      registerLiveTurn: () => undefined,
+      setDialogueText: () => undefined,
+      triggerDialogue: () => undefined,
+      slotForActor: () => undefined,
+      attachCues: () => undefined,
+      onMovement: (movement) => {
+        movements.push(movement);
+      },
+      playMovementClip: (input) => {
+        handed.push(input);
+        return { playback: "playing" };
+      },
+      setMovementGeneration: (generation) => {
+        generations.push(generation);
+      },
+    });
+    await submit("patient_1", "can you raise your right arm?");
+    await vi.waitFor(() => expect(movements).toHaveLength(1));
+    expect(generations).toEqual(["run_1#case_v1#1"]);
+    expect(handed).toEqual([
+      expect.objectContaining({
+        actorId: "patient_1",
+        movementId: "raise-right-arm",
+        generation: "run_1#case_v1#1",
+        clip: expect.objectContaining({ frames: 90, fps: 30 }),
+      }),
+    ]);
+    expect(movements).toEqual([expect.objectContaining({ state: "live", playback: "playing", actorId: "patient_1" })]);
+  });
+
+  it("PHY11: a clip arriving after the case (run) changed is refused as case_changed and never reaches the player", async () => {
+    let runId: string | undefined = "run_1";
+    let releaseMovement: ((value: unknown) => void) | undefined;
+    const movementGate = new Promise<unknown>((resolve) => {
+      releaseMovement = resolve;
+    });
+    const client = {
+      requestActorResponse: vi.fn(async () => ({
+        response: { text: "Of course." },
+        movement: { id: "raise-right-arm", refId: "mv_1", state: "pending" },
+      })),
+      getActorMovement: vi.fn(() => movementGate),
+      synthesizeActorSpeech: vi.fn(async () => ({ actorTurnExecution: { planId: "p1", turnId: "t1" }, audioEvents: [] })),
+    };
+    const played: unknown[] = [];
+    const movements: unknown[] = [];
+    const submit = createDirectActorUtteranceSubmit({
+      client: () => client,
+      stationRunId: () => runId,
+      atSecond: () => 12,
+      scenarioId: () => "case_v1",
+      parseLiveTurn: () => undefined,
+      registerLiveTurn: () => undefined,
+      setDialogueText: () => undefined,
+      triggerDialogue: () => undefined,
+      slotForActor: () => undefined,
+      attachCues: () => undefined,
+      onMovement: (movement) => {
+        movements.push(movement);
+      },
+      playMovementClip: (input) => {
+        played.push(input);
+        return { playback: "playing" };
+      },
+    });
+    await submit("patient_1", "can you raise your right arm?");
+    runId = "run_2"; // the case changed while the clip was in flight
+    releaseMovement?.(liveMovement());
+    await vi.waitFor(() => expect(movements).toHaveLength(1));
+    expect(played).toEqual([]);
+    expect(movements).toEqual([expect.objectContaining({ playback: "refused", reason: "case_changed" })]);
+  });
+
   it("throws when not connected so the box can show its plain failure sentence", async () => {
     const submit = createDirectActorUtteranceSubmit({
       client: () => undefined,

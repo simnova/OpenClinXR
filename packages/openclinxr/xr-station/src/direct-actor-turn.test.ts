@@ -196,6 +196,64 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
     expect(await result.movement).toEqual({ movementId: null, state: "none", reason: "not_an_exam_request" });
   });
 
+  it("PHY11: the checked clip is handed to onMovementClip with the actor id, and the summary records playback", async () => {
+    const handed: unknown[] = [];
+    const client = fakeClient();
+    const result = await sendDirectActorUtterance({
+      client,
+      stationRunId: "run_1",
+      actorId: "patient_test_v1",
+      text: "can you raise your right arm?",
+      atSecond: 12,
+      speak: () => undefined,
+      onMovementClip: (input) => {
+        handed.push(input);
+        return { playback: "playing" };
+      },
+    });
+    const summary = await result.movement;
+    expect(summary).toMatchObject({
+      movementId: "raise-right-arm",
+      state: "live",
+      actorId: "patient_test_v1",
+      playback: "playing",
+    });
+    expect(handed).toEqual([
+      expect.objectContaining({
+        actorId: "patient_test_v1",
+        movementId: "raise-right-arm",
+        clip: expect.objectContaining({ frames, fps: 30, tracks: expect.objectContaining({ "wrist.R": expect.any(Array) }) }),
+      }),
+    ]);
+  });
+
+  it("PHY11: a refused hand-over is recorded on the summary with its reason, and a throwing player never breaks the turn", async () => {
+    const refused = await sendDirectActorUtterance({
+      client: fakeClient(),
+      stationRunId: "run_1",
+      actorId: "patient_test_v1",
+      text: "can you raise your right arm?",
+      atSecond: 12,
+      speak: () => undefined,
+      onMovementClip: () => ({ playback: "refused", reason: "walking" }),
+    });
+    expect(await refused.movement).toMatchObject({ playback: "refused", reason: "walking", actorId: "patient_test_v1" });
+
+    const throwing = await sendDirectActorUtterance({
+      client: fakeClient(),
+      stationRunId: "run_1",
+      actorId: "patient_test_v1",
+      text: "can you raise your right arm?",
+      atSecond: 12,
+      speak: () => undefined,
+      onMovementClip: () => {
+        throw new Error("player down");
+      },
+    });
+    expect(throwing.caption).toBe("Of course, like this.");
+    expect(await throwing.movement).toMatchObject({ playback: "refused", reason: "player_error" });
+  });
+
   it("fetch failure and invalid clip are summarised, not thrown", async () => {
     const client = fakeClient({
       getActorMovement: vi.fn(async () => {
