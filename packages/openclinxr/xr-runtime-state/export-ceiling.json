@@ -1,0 +1,4 @@
+{
+  "ceiling": 119,
+  "notes": "118 -> 119 on 2026-12-25 (P2): formatConversationTurnStatePanelLines published from the root, consumed outside the package by apps/ui-xr/src/main.ts (moved out of the app for its line budget)."
+}
