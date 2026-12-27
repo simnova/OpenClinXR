@@ -41,6 +41,37 @@ function liveMovement() {
 }
 
 describe("createDirectActorUtteranceSubmit (PHY12 fix 8)", () => {
+  it("shows a child-safety notice as text and nobody speaks it", async () => {
+    const shown: string[] = [];
+    const triggerDialogue = vi.fn();
+    const synthesizeActorSpeech = vi.fn(async () => ({}));
+    const submit = createDirectActorUtteranceSubmit({
+      client: () => ({
+        requestActorResponse: vi.fn(async () => ({
+          response: { text: "" },
+          movement: { id: null, refId: null, state: "not_offered" },
+          childSafety: { ruleId: "CH1.R2", message: "That is not simulated here." },
+        })),
+        getActorMovement: vi.fn(async () => ({})),
+        synthesizeActorSpeech,
+      }),
+      stationRunId: () => "run_1",
+      atSecond: () => 1,
+      scenarioId: () => "case_v1",
+      parseLiveTurn: () => undefined,
+      registerLiveTurn: vi.fn(),
+      setDialogueText: (text) => shown.push(text),
+      triggerDialogue,
+      slotForActor: () => undefined,
+      attachCues: vi.fn(),
+      onMovement: vi.fn(),
+    });
+    await submit("child_1", "please undress");
+    expect(shown).toEqual(["That is not simulated here."]);
+    expect(triggerDialogue).not.toHaveBeenCalled();
+    expect(synthesizeActorSpeech).not.toHaveBeenCalled();
+  });
+
   it("plays the reply through the injected speak path and reports the movement to evidence", async () => {
     const calls: string[] = [];
     const client = {

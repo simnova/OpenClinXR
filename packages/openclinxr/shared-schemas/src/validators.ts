@@ -1,15 +1,7 @@
 import { Ajv2020, type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
 import * as ajvFormatsModule from "ajv-formats";
+import { childSafetyProblems } from "./child-safety.js";
 import { clinicalBlockSemanticErrors } from "./clinical-block.js";
-import {
-  ActorCardSchema,
-  AssetManifestSchema,
-  CaseEmotionPolicySchema,
-  CommunicationProfileSchema,
-  EnvironmentManifestSchema,
-  ExamBlueprintSchema,
-  ScenarioSchema,
-} from "./schemas.js";
 import {
   DynamicEncounterFactoryPlanningProjectionSchema,
   DynamicEncounterFactoryProjectionArtifactSchema,
@@ -23,6 +15,15 @@ import {
   TraceEventSchema,
   VoiceProviderAuditSchema,
 } from "./runtime-schemas.js";
+import {
+  ActorCardSchema,
+  AssetManifestSchema,
+  CaseEmotionPolicySchema,
+  CommunicationProfileSchema,
+  EnvironmentManifestSchema,
+  ExamBlueprintSchema,
+  ScenarioSchema,
+} from "./schemas.js";
 
 export type ValidationResult = { ok: true } | { ok: false; errors: string[] };
 
@@ -160,6 +161,16 @@ export function validateScenario(value: unknown): ValidationResult {
       };
     };
   };
+  // CH1: an approved child case must pass the child-safety rules. Drafts
+  // stay savable (saving shows the same sentences as warnings); approval
+  // is where they block.
+  if (scenario.status === "approved") {
+    const childProblems = childSafetyProblems(value);
+    if (childProblems.length > 0) {
+      return { ok: false, errors: childProblems };
+    }
+  }
+
   if (scenario.status === "approved" && Object.values(scenario.review).some((state) => state !== "approved")) {
     return {
       ok: false,

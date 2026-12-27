@@ -34,7 +34,10 @@ const GRAPHQL_PATH = routeById("admin-graphql-execute").path;
 const CASE_ID = "approval_survives_promotion_v1";
 // Built-in bank case at stage_0, so first-review cloning also exercises the
 // stage_0 -> stage_1 promotion write (the ED fixture already ships stage_1).
-const BUILT_IN_ID = "peds_asthma_parent_anxiety_v1";
+// CH1 note: the peds asthma built-in used here before now breaks child-safety
+// rules (R3/R7/R8) and its approval is refused, so the promotion proof uses
+// the adult stage_0 built-in instead; the intent is unchanged.
+const BUILT_IN_ID = "adult_abdominal_pain_v1";
 const ROLES = ["clinical", "psychometric", "legal", "simulationQa"] as const;
 
 const DETAIL_QUERY = `

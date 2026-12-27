@@ -644,8 +644,11 @@ describe("OpenClinXR API startup", () => {
             version: 1,
             reviewerRole: "clinical",
             reviewerId: "pediatrician_001",
-            decision: "APPROVED",
-            comments: "Clinical approval recorded in the default startup sink.",
+            // CH1: approval of this built-in is refused while it breaks
+            // child-safety rules (R3/R7/R8); a changes-requested decision
+            // still proves the default sink persists review decisions.
+            decision: "CHANGES_REQUESTED",
+            comments: "Clinical review recorded in the default startup sink.",
             evidenceRefs: [
               "evidence:peds:clinical:startup",
               `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${startupReviewIdentity()}`,
@@ -670,9 +673,9 @@ describe("OpenClinXR API startup", () => {
     await expect(detailResponse.json()).resolves.toMatchObject({
       data: {
         scenario: {
-          status: "READY_FOR_REVIEW",
+          status: "DRAFT",
           review: {
-            clinical: "approved",
+            clinical: "changes_requested",
           },
         },
       },

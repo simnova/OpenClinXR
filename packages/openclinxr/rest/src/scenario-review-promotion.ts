@@ -5,7 +5,7 @@ import {
 } from "@openclinxr/graphql";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
-import type { Scenario } from "@openclinxr/shared-schemas";
+import { childSafetyProblems, type Scenario } from "@openclinxr/shared-schemas";
 import {
   BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX,
   snapshotCompleteBundleForScenario,
@@ -361,6 +361,24 @@ function findBankFixtureScenario(scenarioId: string, version: number): Scenario 
   return scenarioBank.find(
     (candidate) => candidate.scenarioId === scenarioId && candidate.version === version,
   );
+}
+
+/**
+ * CH1: the child-safety problems of the complete case behind a review
+ * listing (authored document, else bank fixture, else the listing copy —
+ * the same resolution `bindScenarioReviewDecisionToAuthoredIdentity`
+ * binds against). Empty for adult cases. Approval throws on these;
+ * saving only warns.
+ */
+export async function childSafetyApprovalProblems(
+  persistence: ApiPersistenceSink,
+  listedScenario: { scenarioId: string; version: number } & Record<string, unknown>,
+): Promise<string[]> {
+  const complete =
+    (await findAuthoredScenarioDocument(persistence, listedScenario.scenarioId, listedScenario.version)) ??
+    findBankFixtureScenario(listedScenario.scenarioId, listedScenario.version) ??
+    listedScenario;
+  return childSafetyProblems(complete);
 }
 
 /**

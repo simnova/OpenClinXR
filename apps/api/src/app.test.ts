@@ -3817,13 +3817,13 @@ describe("OpenClinXR API shell", () => {
         operationName: "SubmitScenarioReview",
         variables: {
           input: {
-            scenarioId: "peds_asthma_parent_anxiety_v1",
+            scenarioId: "ed_chest_pain_priority_v1",
             version: 1,
             reviewerRole: "clinical",
-            reviewerId: "pediatrician_001",
+            reviewerId: "clinician_001",
             decision: "APPROVED",
             comments: "Clinical objectives are plausible for local formative review.",
-            evidenceRefs: ["authoredContentIdentity:321aebd4", "evidence:peds:clinical:2026-05-04"],
+            evidenceRefs: ["authoredContentIdentity:1b2d4edd", "evidence:ed:clinical:2026-05-04"],
           },
         },
       }),
@@ -3844,7 +3844,7 @@ describe("OpenClinXR API shell", () => {
     expect(reviewResponse.status).toBe(200);
     expect(reviewed.errors).toBeUndefined();
     expect(reviewed.data?.submitScenarioReview).toMatchObject({
-      scenarioId: "peds_asthma_parent_anxiety_v1",
+      scenarioId: "ed_chest_pain_priority_v1",
       status: "READY_FOR_REVIEW",
       review: {
         clinical: "approved",
@@ -3856,13 +3856,13 @@ describe("OpenClinXR API shell", () => {
     expect(JSON.stringify(reviewed)).not.toContain("hiddenFacts");
     expect(scenarioReviewDecisions).toEqual([
       expect.objectContaining({
-        scenarioId: "peds_asthma_parent_anxiety_v1",
+        scenarioId: "ed_chest_pain_priority_v1",
         version: 1,
         reviewerRole: "clinical",
-        reviewerId: "pediatrician_001",
+        reviewerId: "clinician_001",
         decision: "approved",
         comments: "Clinical objectives are plausible for local formative review.",
-        evidenceRefs: ["authoredContentIdentity:321aebd4", "evidence:peds:clinical:2026-05-04"],
+        evidenceRefs: ["authoredContentIdentity:1b2d4edd", "evidence:ed:clinical:2026-05-04"],
       }),
     ]);
     expect(Date.parse(scenarioReviewDecisions[0]?.reviewedAt ?? "")).not.toBeNaN();
@@ -3873,7 +3873,7 @@ describe("OpenClinXR API shell", () => {
       body: JSON.stringify({
         query: scenarioReviewDecisionsDocument.source,
         operationName: "ScenarioReviewDecisions",
-        variables: { scenarioId: "peds_asthma_parent_anxiety_v1", version: 1 },
+        variables: { scenarioId: "ed_chest_pain_priority_v1", version: 1 },
       }),
     });
     const decisions = await json(decisionsResponse) as {
@@ -3885,13 +3885,13 @@ describe("OpenClinXR API shell", () => {
     expect(decisions.errors).toBeUndefined();
     expect(decisions.data?.scenarioReviewDecisions).toEqual([
       expect.objectContaining({
-        scenarioId: "peds_asthma_parent_anxiety_v1",
+        scenarioId: "ed_chest_pain_priority_v1",
         version: 1,
         reviewerRole: "clinical",
-        reviewerId: "pediatrician_001",
+        reviewerId: "clinician_001",
         decision: "approved",
         comments: "Clinical objectives are plausible for local formative review.",
-        evidenceRefs: ["authoredContentIdentity:321aebd4", "evidence:peds:clinical:2026-05-04"],
+        evidenceRefs: ["authoredContentIdentity:1b2d4edd", "evidence:ed:clinical:2026-05-04"],
       }),
     ]);
     expect(JSON.stringify(decisions)).not.toContain("hiddenFacts");
@@ -3902,7 +3902,7 @@ describe("OpenClinXR API shell", () => {
       body: JSON.stringify({
         query: scenarioDetailDocument.source,
         operationName: "ScenarioDetail",
-        variables: { scenarioId: "peds_asthma_parent_anxiety_v1", version: 1 },
+        variables: { scenarioId: "ed_chest_pain_priority_v1", version: 1 },
       }),
     });
     const detail = await json(detailResponse) as { data?: { scenario: { status: string; review: { clinical: string } } | null } };
@@ -3920,14 +3920,17 @@ describe("OpenClinXR API shell", () => {
       body: JSON.stringify({
         query: scenarioDetailDocument.source,
         operationName: "ScenarioDetail",
-        variables: { scenarioId: "peds_asthma_parent_anxiety_v1", version: 1 },
+        variables: { scenarioId: "ed_chest_pain_priority_v1", version: 1 },
       }),
     });
     const restartedDetail = await json(restartedDetailResponse) as { data?: { scenario: { status: string; review: { clinical: string } } | null } };
 
     expect(restartedDetailResponse.status).toBe(200);
+    // CH1 note: the ED bank fixture ships with all gates approved, so the
+    // persisted clone reads APPROVED after restart (the pediatric fixture
+    // shipped draft gates and read READY_FOR_REVIEW here).
     expect(restartedDetail.data?.scenario).toMatchObject({
-      status: "READY_FOR_REVIEW",
+      status: "APPROVED",
       review: { clinical: "approved" },
     });
   });
@@ -5153,6 +5156,8 @@ describe("authored scenario persistence routes", () => {
       saved: true,
       scenarioId: "authored_case_v1",
       version: authoredScenario.version,
+      // CH1: child-safety warnings ride on save (empty for this adult case).
+      warnings: [],
     });
   });
 
@@ -5491,8 +5496,10 @@ describe("a scenario becomes exam-eligible only by passing review, never by asse
     };
   }
 
+  // CH1 note: adult ED base, because approval of a case cloned from the
+  // pediatric fixture is refused while it breaks child-safety rules.
   const candidate = (status: "approved" | "draft") => ({
-    ...pediatricAsthmaScenario,
+    ...edChestPainScenario,
     scenarioId: "review_gated_case_v1",
     title: "authored review_gated_case_v1",
     status,
@@ -5501,7 +5508,7 @@ describe("a scenario becomes exam-eligible only by passing review, never by asse
     ...(status === "approved"
       ? {
         review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
-        governance: { ...pediatricAsthmaScenario.governance, validationStage: "stage_1_expert_reviewed" },
+        governance: { ...edChestPainScenario.governance, validationStage: "stage_1_expert_reviewed" },
       }
       : {}),
   });
@@ -5553,7 +5560,7 @@ describe("a scenario becomes exam-eligible only by passing review, never by asse
               reviewerId: `reviewer_${reviewerRole}`,
               decision: "APPROVED",
               comments: `${reviewerRole} gate approved for local formative review.`,
-              evidenceRefs: [`authoredContentIdentity:9dd79622`, `evidence:review_gated_case_v1:${reviewerRole}`],
+              evidenceRefs: [`authoredContentIdentity:1959330e`, `evidence:review_gated_case_v1:${reviewerRole}`],
             },
           },
         }),
@@ -5668,12 +5675,13 @@ describe("promotion does not advance a governance claim without recording its ba
     };
   }
 
+  // CH1 note: adult ED base (see candidate above); stage pinned to stage_0.
   const draft = () => ({
-    ...pediatricAsthmaScenario,
+    ...edChestPainScenario,
     scenarioId: "governance_basis_case_v1",
     title: "authored governance_basis_case_v1",
     status: "draft" as const,
-    governance: { ...pediatricAsthmaScenario.governance, validationStage: "stage_0_synthetic_draft" as const },
+    governance: { ...edChestPainScenario.governance, validationStage: "stage_0_synthetic_draft" as const },
   });
 
   const approveGates = async (app: ReturnType<typeof createApiApp>, roles: readonly string[]) => {
@@ -5693,7 +5701,7 @@ describe("promotion does not advance a governance claim without recording its ba
               reviewerId: `reviewer_${reviewerRole}`,
               decision: "APPROVED",
               comments: `${reviewerRole} gate reviewed.`,
-              evidenceRefs: [`authoredContentIdentity:bb14bbae`, `evidence:governance_basis_case_v1:${reviewerRole}`],
+              evidenceRefs: [`authoredContentIdentity:8ae20e3a`, `evidence:governance_basis_case_v1:${reviewerRole}`],
             },
           },
         }),

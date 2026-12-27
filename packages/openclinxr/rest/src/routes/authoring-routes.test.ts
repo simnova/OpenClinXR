@@ -1,4 +1,5 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { ApiApplication } from "../api-application.js";
@@ -121,5 +122,32 @@ describe("authoring routes", () => {
       "proof_case_two_v1",
     ]);
     expect(persistence.stored.size).toBe(2);
+  });
+
+  it("CH1: saving a child case succeeds with child-safety warnings; an adult case warns nothing", async () => {
+    const persistence = memoryAuthored();
+    const app = createApp(persistence);
+
+    const childSave = await app.request(routeById("save-authored-scenario").path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: pediatricAsthmaScenario }),
+    });
+    expect(childSave.status).toBe(201);
+    const childBody = (await childSave.json()) as { saved: boolean; warnings: string[] };
+    expect(childBody.saved).toBe(true);
+    expect(childBody.warnings.join(" ")).toContain("[CH1.R3]");
+    expect(childBody.warnings.join(" ")).toContain("[CH1.R8]");
+    // Saving is not blocked: the draft lands so the author can fix it.
+    expect(persistence.stored.size).toBe(1);
+
+    const adultSave = await app.request(routeById("save-authored-scenario").path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: { ...edChestPainScenario, scenarioId: "adult_warn_case_v1" } }),
+    });
+    expect(adultSave.status).toBe(201);
+    const adultBody = (await adultSave.json()) as { warnings: string[] };
+    expect(adultBody.warnings).toEqual([]);
   });
 });

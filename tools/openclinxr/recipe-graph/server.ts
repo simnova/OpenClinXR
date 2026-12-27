@@ -6,14 +6,14 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
-import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
+import { caseNeedsNewDraftVersion, childSafetyProblems, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
 
 import {
   buildOpenItems,
   DRAFT_REFUSAL_MESSAGE,
-  performRecipeDraft,
   type DraftCompleteFn,
   type DraftOpenItems,
+  performRecipeDraft,
 } from "./draft.js";
 import {
   applyCasePointerEdit,
@@ -27,7 +27,7 @@ import {
   scenarioIdentityOf,
   targetIdForNode,
 } from "./factory-recipe.js";
-import { RunManager, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, runStatePath, type RunRecord } from "./run-nodes.js";
+import { RunManager, type RunRecord, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, runStatePath } from "./run-nodes.js";
 import type { RenderStillFn } from "./stills.js";
 import { isStillView, StillStore } from "./stills.js";
 import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
@@ -443,6 +443,14 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
     if (!validation.ok) {
       return json({ error: DRAFT_REFUSAL_MESSAGE }, 422);
     }
+    // CH1: a draft that adds a child-safety problem is not saved. Gaps the
+    // case already had (weight, objectives) stay on the author's list; the
+    // draft cannot fill them, and approval and build still block on them.
+    const alreadyThere = new Set(childSafetyProblems(saved));
+    const childProblems = childSafetyProblems(toSave).filter((problem) => !alreadyThere.has(problem));
+    if (childProblems.length > 0) {
+      return json({ error: `The AI draft was not saved. ${childProblems.join(" ")}` }, 422);
+    }
     await deps.savedCase?.save(toSave);
     const freshSaved = await deps.savedCase?.load(scenarioId);
     const fresh = await deps.compile(scenarioId, freshSaved ?? toSave);
@@ -722,6 +730,24 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         }
         const graph = await compileFor(scenarioId);
         knownRunDirs.add(normalize(graph.runDir));
+        // CH1: recipe build blocks before any heavy step while a child
+        // rule is broken. A saved case is checked whole; a built-in is
+        // checked from its graph view, so only the actor-derived rules
+        // (age, caregiver, clothes, own sources, weight) can fire there —
+        // the graph view holds no objectives or governance to judge by.
+        const savedForCheck = await deps.savedCase?.load(scenarioId).catch(() => undefined);
+        const allChildProblems = childSafetyProblems(savedForCheck ?? scenarioLikeFromGraph(graph));
+        const blockingChildProblems =
+          savedForCheck !== undefined
+            ? allChildProblems
+            : allChildProblems.filter((problem) =>
+                ["[CH1.R0]", "[CH1.R1]", "[CH1.R3]", "[CH1.R4]", "[CH1.R5]", "[CH1.R8]"].some((id) =>
+                  problem.startsWith(id),
+                ),
+              );
+        if (blockingChildProblems.length > 0) {
+          return json({ error: blockingChildProblems.join(" ") }, 400);
+        }
         const started = runs.startRun(scenarioId, graph, entryNodeIds, () => compileFor(scenarioId));
         return json(started);
       }

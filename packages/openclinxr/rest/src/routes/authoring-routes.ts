@@ -1,14 +1,14 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import { createLearnerScenarioView } from "@openclinxr/scenario-fixtures";
-import { type Scenario, validateScenario } from "@openclinxr/shared-schemas";
+import { childSafetyProblems, type Scenario, validateScenario } from "@openclinxr/shared-schemas";
 import type { Context, Hono } from "hono";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { readJsonBody } from "../json-body.js";
 import { coerceAuthoredScenarioWriteAgainstStore } from "../scenario-review-promotion.js";
-import { registerScenarioProposalRoutes } from "./scenario-proposal/index.js";
 import { registerBuiltBundleRoutes } from "./built-bundle-routes.js";
+import { registerScenarioProposalRoutes } from "./scenario-proposal/index.js";
 
 /**
  * Learner-address paths (U6c). `/scenarios` is also an SPA page route in the
@@ -52,7 +52,17 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
     // which the panel then shows as stale by content identity) instead of
     // the pre-edit scenario the submit path left behind.
     ctx.adminScenarioOverrides?.delete(`${scenario.scenarioId}:${scenario.version}`);
-    return context.json({ saved: true, scenarioId: scenario.scenarioId, version: scenario.version }, 201);
+    // CH1: child-safety problems are shown as warnings on save. Saving a
+    // draft is allowed so authors can fix them; approval blocks instead.
+    return context.json(
+      {
+        saved: true,
+        scenarioId: scenario.scenarioId,
+        version: scenario.version,
+        warnings: childSafetyProblems(scenario),
+      },
+      201,
+    );
   };
 
   // U6c secrecy by ADDRESS, not by token presence. The full case (clinical

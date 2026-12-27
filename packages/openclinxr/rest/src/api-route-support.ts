@@ -78,14 +78,14 @@ import type {
   RuntimeReviewPacket,
   RuntimeTraceEvents,
 } from "./api-types.js";
+import { completeBundleIdentityForScenario } from "./built-bundle-resolution.js";
 import {
   appendAssembledExamFacultyDispositionCommand,
   facultyDispositionConflictBody,
   facultyDispositionStores,
   readAssembledExamFacultyDisposition,
 } from "./routes/faculty-disposition-service/index.js";
-import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
-import { completeBundleIdentityForScenario } from "./built-bundle-resolution.js";
+import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, childSafetyApprovalProblems, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
 
 /** Route-level helpers shared by the per-domain route modules (composition-root migration). */
 
@@ -960,6 +960,17 @@ export function createAdminGraphqlRoot(
       validateScenarioReviewDecisionInput(input);
 
       const reviewDecision = await bindScenarioReviewDecisionToAuthoredIdentity(toApiScenarioReviewDecisionRecord(input, reviewGate), scenario, persistence);
+
+      // CH1: an approval decision on a child case blocks while any
+      // child-safety rule is broken (saving only warns). Runs after the
+      // identity bind so stale/missing identity still refuses first, as
+      // before. Changes-requested decisions are unaffected.
+      if (input.decision === AdminGraphqlReviewDecision.Approved) {
+        const childProblems = await childSafetyApprovalProblems(persistence, scenario as unknown as { scenarioId: string; version: number } & Record<string, unknown>);
+        if (childProblems.length > 0) {
+          throw new Error(`Scenario approval refused: ${childProblems.join(" ")}`);
+        }
+      }
       // P1: the server resolves and snapshots the built bundle at approval.
       await bindBuiltBundleIdentityToReviewDecision(reviewDecision, persistence);
       const nextScenario = applyScenarioReviewDecision(scenario, reviewDecision);

@@ -6,14 +6,25 @@
  * from what the tree actually consumes, then proved by `pnpm packages:typecheck:agent`.
  */
 
+// CH1: only the five names other packages consume are published; the rest
+// of child-safety.ts (rules-as-data, garment/movement tables, age reader)
+// stays package-internal for its own tests.
 export {
-  classifyScenarioEquipmentBinding,
-  EQUIPMENT_BINDING_PRECEDENCE,
-} from "./equipment-binding.js";
+  CHILD_SENSITIVE_EXAM_MESSAGE,
+  childMovementAllowed,
+  childSafetyProblems,
+  detectSensitiveExamRequest,
+  isChildActor,
+  sensitiveExamRequestAboutChild,
+} from "./child-safety.js";
 export {
   caseNeedsNewDraftVersion,
   forkScenarioAsNextDraft,
 } from "./draft-fork.js";
+export {
+  classifyScenarioEquipmentBinding,
+  EQUIPMENT_BINDING_PRECEDENCE,
+} from "./equipment-binding.js";
 export { effectiveBreakAfterStationOrders } from "./exam-break-orders.js";
 export type {
   ProductionStationId,
@@ -32,10 +43,10 @@ export type {
   DialogueEmotion,
   DynamicEncounterFactoryProjectionArtifact,
   ExamBlueprint,
-  FactoryRecipe,
-  FactoryRecipePick,
   ExamBlueprintTiming,
   ExamStationSlot,
+  FactoryRecipe,
+  FactoryRecipePick,
   InteractionEmotion,
   PatientNote,
   ProviderHealth,

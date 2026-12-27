@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { hasFacultyAccess } from "@openclinxr/auth";
-import { validateScenario } from "@openclinxr/shared-schemas";
+import { childSafetyProblems, validateScenario } from "@openclinxr/shared-schemas";
 import type { Hono } from "hono";
-import { readJsonBody } from "../../json-body.js";
 import type { ApiAppContext } from "../../api-app-context.js";
 import type { ApiAppVariables } from "../../api-types.js";
+import { readJsonBody } from "../../json-body.js";
 import {
   applyFacultyPatch,
   approvalBlockers,
@@ -61,7 +61,10 @@ export function registerScenarioProposalRoutes(
       notEvidenceFor: [...SCENARIO_PROPOSAL_NOT_EVIDENCE_FOR],
     };
     store.set(proposalId, record);
-    return context.json({ proposal: record }, 201);
+    // CH1 first draft: the model-generated case is checked the same way.
+    // Creating the draft only warns — faculty patches exist to fix a draft;
+    // approval below blocks until the child-safety problems are gone.
+    return context.json({ proposal: record, childSafetyWarnings: childSafetyProblems(record.currentRevision) }, 201);
   });
 
   app.get(`${SCENARIO_PROPOSALS_PATH}/:proposalId`, async (context) => {
@@ -128,6 +131,11 @@ export function registerScenarioProposalRoutes(
     const blockers = approvalBlockers(existing, parsed.value.acceptedFieldPaths);
     if (blockers.length > 0) {
       return context.json({ error: "unreviewed_generated_fields", blockers }, 409);
+    }
+    // CH1: approval blocks while any child-safety rule is broken.
+    const childProblems = childSafetyProblems(existing.currentRevision);
+    if (childProblems.length > 0) {
+      return context.json({ error: "child_safety_blocked", problems: childProblems }, 409);
     }
     if (!persistence.saveAuthoredScenario) {
       return context.json({ error: "authored_scenario_persistence_unavailable" }, 503);

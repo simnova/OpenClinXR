@@ -5,7 +5,7 @@ import {
   authoredScenarioContentIdentity,
   MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR,
   STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR,toAdminGraphqlScenario, } from "@openclinxr/rest";
-import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { createApiApp } from "./index.js";
@@ -41,8 +41,11 @@ function memorySink(): ApiPersistenceSink {
 }
 
 function draftScenario(overrides: Partial<Scenario> = {}): Scenario {
+  // CH1 note: this mechanics proof approves through all four gates, so its
+  // fixture is the adult ED case; the pediatric fixture's approval is
+  // refused while it breaks child-safety rules (CH1.R3/R7/R8).
   return {
-    ...pediatricAsthmaScenario,
+    ...edChestPainScenario,
     scenarioId: SCENARIO_ID,
     title: "authored stale_identity_case_v1",
     status: "draft",
@@ -52,6 +55,9 @@ function draftScenario(overrides: Partial<Scenario> = {}): Scenario {
       legal: "draft",
       simulationQa: "draft",
     },
+    // The ED fixture ships stage_1; the save path coerces a client-claimed
+    // stage back to the held one, which would move the content identity.
+    governance: { ...edChestPainScenario.governance, validationStage: "stage_0_synthetic_draft" },
     ...overrides,
   };
 }

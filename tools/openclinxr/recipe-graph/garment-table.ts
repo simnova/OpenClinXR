@@ -32,12 +32,33 @@ export type GarmentRow = {
   status: GarmentStatus;
   /** True only for "pass" rows: the garment may be offered as a choice. */
   offerable: boolean;
+  /**
+   * CH1.R4 marking: true only when this garment really is a child's
+   * garment. No GARMENTS_BY_FILE row is one today — every row is an adult
+   * library garment fitted to adult bodies — so this is false for every
+   * row until a real child garment passes this table and its file is
+   * added to CHILD_MARKED_GARMENT_FILES. Adult clothes scaled down are
+   * never marked.
+   */
+  childGarment: boolean;
   /** Poses the row was tested in, parsed from the fifth field's
    * "Poses tested: ..." sentence (K4); undefined when the row states none. */
   posesTested?: string;
 };
 
 let cached: Map<string, GarmentRow> | undefined;
+
+/**
+ * CH1.R4: garment files marked as children's garments in this table.
+ * Empty today, deliberately: read from GARMENTS_BY_FILE + the provider
+ * cache the way draft.ts reads them, no row is a child's garment (the
+ * draft offers a child actor no clothes for exactly this reason). A
+ * garment is added here only when it really is a child's garment and
+ * passes this table; the one child-marked case layer
+ * (`short_sleeve_exam_tshirt`) is a case token, not a library file, and
+ * is marked in `@openclinxr/shared-schemas` CHILD_GARMENT_TOKENS.
+ */
+export const CHILD_MARKED_GARMENT_FILES: ReadonlySet<string> = new Set<string>();
 
 export function garmentStatusOf(offer: string): GarmentStatus {
   if (offer.startsWith("worn over a scrub top")) return "worn over a scrub top";
@@ -66,6 +87,7 @@ export function garmentTable(): ReadonlyMap<string, GarmentRow> {
       offer: String(offer),
       status,
       offerable: status === "pass",
+      childGarment: CHILD_MARKED_GARMENT_FILES.has(file.toLowerCase()),
       ...(poses !== undefined && poses.length > 0 ? { posesTested: poses } : {}),
     };
     out.set(file.toLowerCase(), row);

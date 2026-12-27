@@ -17,8 +17,10 @@
  * logged, and neither is the prompt.
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
+
+import { isChildActor } from "@openclinxr/shared-schemas";
 
 import { licencePermissivenessRank, resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
 import { packSlugFromPath } from "../asset-pipeline/makeclothes/makehuman-catalogue.js";
@@ -246,6 +248,11 @@ const STAFF_ROLES = new Set([
  * — patient: everyday clothes or gown; staff: scrubs. No child garments
  * exist in the cache, so a child actor is offered no clothes (honest empty)
  * rather than an adult garment.
+ *
+ * CH1.R4: "child" here is the CH1 definition — any actor under 18 (the
+ * shared `isChildActor` check, so a pediatric-profile actor with no stated
+ * age is also refused adult garments), not the old under-13 cut that let
+ * 13–17-year-olds be offered adult clothes scaled down.
  */
 function filterGarmentChoices(
   tokens: string[],
@@ -254,8 +261,7 @@ function filterGarmentChoices(
   deps: GarmentDraftDeps,
 ): string[] {
   const phenotype = (actor?.["phenotype"] as Record<string, unknown> | undefined) ?? {};
-  const age = typeof phenotype["age"] === "number" ? phenotype["age"] : undefined;
-  if (age !== undefined && age < 13) return [];
+  if (actor !== undefined && isChildActor(actor)) return [];
   const role = typeof actor?.["role"] === "string" ? (actor["role"] as string).toLowerCase() : "";
   const sex = sexOf(phenotype);
   const isStaff = STAFF_ROLES.has(role);
@@ -717,6 +723,7 @@ export const DRAFT_SYSTEM_PROMPT = [
   "Do not derive skin tone, build, or hair colour or style from the illness or the role; vary them by the seed (the facts given), not by the diagnosis or the job.",
   "Return only JSON of the form {\"picks\":[{\"targetId\":\"...\",\"stepId\":\"...\",\"param\":\"...\",\"value\":...}]} matching the schema. No other keys, no prose.",
   "Never choose age, sex, a name, anatomy, signs of illness, findings, spoken text, a file path or a command — those params are never listed.",
+  "CH1 child safety: for an actor under 18 (a pediatric profile counts), never choose adult makeup, an adult hair style, or an adult skin-photo look; clothes are never offered for a child, so choose nothing adult in their place.",
   "supportSuggestion, when listed, is where the patient rests; choose one of its choices as a suggestion for review.",
 ].join("\n");
 

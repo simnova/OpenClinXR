@@ -108,6 +108,7 @@ export function createDirectActorUtteranceSubmit(
       actorId,
       text,
       atSecond: deps.atSecond(),
+      notice: (message) => deps.setDialogueText(message),
       speak: async ({ caption, response }) => {
         const parsed = deps.parseLiveTurn(response as Record<string, unknown>);
         if (parsed) deps.registerLiveTurn(parsed.plan, parsed.execution, "free_text");

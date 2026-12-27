@@ -1,5 +1,5 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
-import type { Scenario } from "@openclinxr/shared-schemas";
+import { childSafetyProblems, type Scenario } from "@openclinxr/shared-schemas";
 import { StringListField } from "@openclinxr/ui-shared/admin-string-list-field";
 import {
   Alert,
@@ -96,6 +96,8 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
   const [baseDraft, setBaseDraft] = useState<Scenario>(() => initialScenario ?? buildNewCaseScenario());
   const [formKey, setFormKey] = useState(0);
   const [validation, setValidation] = useState<ValidationView>(() => validateScenarioDraft(baseDraft));
+  // CH1: child-safety problems ride in the same validation problem list below.
+  const [childProblems, setChildProblems] = useState<string[]>(() => childSafetyProblems(baseDraft));
   const [exportJson, setExportJson] = useState<string>(() => exportScenarioJson(baseDraft));
   const [touchTags, setTouchTags] = useState<string[]>(() => collectTouchResponseTraceTags(baseDraft));
   const [importText, setImportText] = useState("");
@@ -134,6 +136,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
     const values = form.getFieldsValue(true) as ScenarioFormValues;
     const merged = mergeFormValuesIntoScenario(baseDraft, values);
     setValidation(validateScenarioDraft(merged));
+    setChildProblems(childSafetyProblems(merged));
     setExportJson(exportScenarioJson(merged));
     setTouchTags(collectTouchResponseTraceTags(merged));
     setCopied(false);
@@ -143,6 +146,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
     (scenario: Scenario) => {
       setBaseDraft(scenario);
       setValidation(validateScenarioDraft(scenario));
+      setChildProblems(childSafetyProblems(scenario));
       setExportJson(exportScenarioJson(scenario));
       setTouchTags(collectTouchResponseTraceTags(scenario));
       setImportError(null);
@@ -556,7 +560,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
 
       <div className="case-authoring-output-grid">
         <Card title="Validation" size="small">
-          {validation.ok ? (
+          {validation.ok && childProblems.length === 0 ? (
             <Alert type="success" showIcon message="Case validates against ScenarioSchema." />
           ) : (
             <Alert
@@ -565,7 +569,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
               message="Resolve validation issues before export"
               description={
                 <ul aria-label="Validation errors" style={{ margin: 0, paddingLeft: 18 }}>
-                  {validation.errors.map((error, index) => (
+                  {[...(validation.ok ? [] : validation.errors), ...childProblems].map((error, index) => (
                     <li key={`${index}-${error}`}>{error}</li>
                   ))}
                 </ul>

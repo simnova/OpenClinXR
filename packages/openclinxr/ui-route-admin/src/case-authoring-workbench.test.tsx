@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { validateScenario } from "@openclinxr/shared-schemas";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Form } from "antd";
@@ -81,6 +82,15 @@ describe("CaseAuthoringWorkbench", () => {
 
     const region = screen.getByLabelText("Encounter case authoring");
     expect(findUnsafeClaimLanguage(region.textContent ?? "")).toEqual([]);
+  });
+
+  it("CH1: a breaking child case shows its child-safety problems in the validation list", () => {
+    render(<CaseAuthoringWorkbench initialScenario={pediatricAsthmaScenario} />);
+
+    const list = screen.getByLabelText("Validation errors");
+    expect(list).toHaveTextContent("[CH1.R3]");
+    expect(list).toHaveTextContent("[CH1.R8]");
+    expect(list).toHaveTextContent("Fix:");
   });
 
   it("focuses the requested section when opened from the guided flow", async () => {

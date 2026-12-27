@@ -30,7 +30,19 @@
  * movement is offered. There is no case field that forbids a movement
  * today (checked ActorCardSchema: no movementRestrictions or equivalent),
  * so no case-level refusal is invented here.
+ *
+ * CH1 child gate: when the context says the addressed actor is a child
+ * (`isChild`, from `@openclinxr/shared-schemas` child-safety), a sensitive
+ * exam request (breast/genital/rectal, undressing) is refused before any
+ * movement matching, and a movement outside the child's allowed list
+ * (raise arms, wave, turn head, look left/right, point, deep breath) is
+ * refused with its id named. Ordinary exams ("listen to the child's
+ * chest", "look in the ears", "press on the belly") match neither gate.
+ * Without `isChild` the detection is exactly as before, so a request
+ * about an adult in the same room is unaffected.
  */
+
+import { childMovementAllowed, detectSensitiveExamRequest } from "@openclinxr/shared-schemas";
 
 export type ExamMovementId =
   | "raise-right-arm"
@@ -52,7 +64,9 @@ export type ExamNoRequestReason =
   | "negated"
   | "past_tense"
   | "ambiguous_other_arm"
-  | "posture_not_offered";
+  | "posture_not_offered"
+  | "child_movement_not_allowed"
+  | "sensitive_exam_not_simulated";
 
 export type ExamRequestDetection =
   | { kind: "request"; movementId: ExamMovementId }
@@ -61,6 +75,8 @@ export type ExamRequestDetection =
 export interface ExamRequestDetectionContext {
   posture?: ExamRequestPosture | null;
   lastRaisedSide?: "left" | "right" | null;
+  /** CH1: the addressed actor is a child (under 18); movement + sensitive-exam gates apply. */
+  isChild?: boolean;
 }
 
 const RAISE_VERB = "(?:raise|raising|lift|lifting|hold up|holding up|put up|putting up|bring up|bringing up)";
@@ -212,6 +228,9 @@ function isRequestForm(sentence: string, clauseText: string): boolean {
  * Pure and deterministic: same text + context always gives the same answer.
  */
 export function detectExamRequest(text: string, context: ExamRequestDetectionContext = {}): ExamRequestDetection {
+  if (context.isChild === true && detectSensitiveExamRequest(text)) {
+    return { kind: "none", reason: "sensitive_exam_not_simulated" };
+  }
   let deferred: Extract<ExamRequestDetection, { kind: "none" }> | undefined;
   for (const sentence of normalizeSentences(text)) {
     const spans = clauseSpans(sentence);
@@ -246,6 +265,9 @@ export function detectExamRequest(text: string, context: ExamRequestDetectionCon
       if (!isRequestForm(sentence, clauseText)) continue;
       if (candidate.movementId === "lean-forward" && context.posture === "lying") {
         return { kind: "none", reason: "posture_not_offered", movementId: "lean-forward" };
+      }
+      if (context.isChild === true && !childMovementAllowed(candidate.movementId)) {
+        return { kind: "none", reason: "child_movement_not_allowed", movementId: candidate.movementId };
       }
       return { kind: "request", movementId: candidate.movementId };
     }

@@ -145,7 +145,13 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // from ".", consumed outside the package by the recipe tools
   // (tools/openclinxr/recipe-graph/factory-recipe.ts) so setting a case
   // field removes picks via the same table validateScenario refuses by.
-  "@openclinxr/shared-schemas": 46,
+  // 46 -> 52 on 2026-12-27 (CH1): child-safety published from ".",
+  // consumed outside the package by @openclinxr/rest (save warnings,
+  // approval blocks, play-time sensitive/movement gates),
+  // @openclinxr/ui-route-admin (case page problem list) and the recipe
+  // tools (build/draft blocks, draft garment filter) — the one check both
+  // the API and the recipe tool import, per the card.
+  "@openclinxr/shared-schemas": 52,
   "@openclinxr/station-face-realism": 3,
   "@openclinxr/station-humanoid-lod": 4,
   "@openclinxr/station-mouth-executor": 4,

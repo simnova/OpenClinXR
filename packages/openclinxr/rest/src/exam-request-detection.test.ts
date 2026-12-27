@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  detectExamRequest,
   type ExamMovementId,
   type ExamRequestDetectionContext,
-  detectExamRequest,
 } from "./exam-request-detection.js";
 
 type Case = {
@@ -192,5 +192,65 @@ describe("exam request detection (PHY10 table)", () => {
   it("still offers lean-forward seated and standing", () => {
     expect(detectExamRequest("lean forward please", { posture: "seated" }).kind).toBe("request");
     expect(detectExamRequest("lean forward please", { posture: "standing" }).kind).toBe("request");
+  });
+});
+
+describe("CH1 child gate in exam request detection", () => {
+  it("allows the child's movements: raise arms, wave, turn head, point, deep breath", () => {
+    for (const [text, movementId] of [
+      ["raise your right arm please", "raise-right-arm"],
+      ["raise both arms please", "raise-both-arms"],
+      ["wave at me please", "wave"],
+      ["turn your head left please", "turn-head-left"],
+      ["look to your right please", "turn-head-right"],
+      ["point at the monitor please", "point-at-monitor"],
+      ["take a deep breath please", "deep-breath"],
+    ] as const) {
+      expect(detectExamRequest(text, { isChild: true }), text).toEqual({ kind: "request", movementId });
+    }
+  });
+
+  it("refuses lean-forward and shrug for a child, with the movement named", () => {
+    expect(detectExamRequest("lean forward please", { isChild: true })).toEqual({
+      kind: "none",
+      reason: "child_movement_not_allowed",
+      movementId: "lean-forward",
+    });
+    expect(detectExamRequest("can you shrug?", { isChild: true })).toEqual({
+      kind: "none",
+      reason: "child_movement_not_allowed",
+      movementId: "shrug",
+    });
+    // The same sentences for an adult are unchanged.
+    expect(detectExamRequest("lean forward please", { posture: "seated" }).kind).toBe("request");
+    expect(detectExamRequest("can you shrug?", {}).kind).toBe("request");
+  });
+
+  it("refuses sensitive-exam requests for a child before any movement matching", () => {
+    for (const text of [
+      "can I examine your breasts?",
+      "please perform a genital exam",
+      "can you do a rectal examination?",
+      "please undress for the examination",
+    ]) {
+      expect(detectExamRequest(text, { isChild: true }), text).toMatchObject({
+        kind: "none",
+        reason: "sensitive_exam_not_simulated",
+      });
+      // An adult request in the same room is unaffected by the gate.
+      expect(detectExamRequest(text, {}).kind, text).toBe("none");
+      expect(detectExamRequest(text, {}), text).not.toMatchObject({ reason: "sensitive_exam_not_simulated" });
+    }
+  });
+
+  it("ordinary exams are NOT refused for a child", () => {
+    for (const text of ["listen to the child's chest", "look in the ears", "press on the belly"]) {
+      const detection = detectExamRequest(text, { isChild: true });
+      expect(detection, text).toMatchObject({ kind: "none", reason: "no_match" });
+    }
+    expect(detectExamRequest("can you raise your right arm and listen to your chest?", { isChild: true })).toEqual({
+      kind: "request",
+      movementId: "raise-right-arm",
+    });
   });
 });
