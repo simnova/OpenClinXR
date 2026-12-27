@@ -38,3 +38,4 @@ A trial can inform production only when:
 - [0065 — kevin-collar: drop the 8 leaking unhidden tris (L), keep index-only selection](0065-kevin-collar-drop-leaking-unhidden-tris.md)
 - [0066 — post-export hair material-maps stage (MAPS-TOIGO)](0066-post-export-hair-material-maps-stage.md)
 - [0067 — post-export stage registry](0067-post-export-stage-registry.md)
+- [0068 — local text-to-motion model as a Mac runtime service](0068-local-text-to-motion-mac-runtime-service.md)

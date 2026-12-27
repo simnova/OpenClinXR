@@ -13,7 +13,7 @@
     "agent-memory": 34,
     "generated-evidence": 11,
     "historical-synthesis": 18,
-    "decision-record": 53
+    "decision-record": 54
   },
   "entries": [
     {
@@ -3665,6 +3665,13 @@
     },
     {
       "path": "docs/madr/0067-post-export-stage-registry.md",
+      "authority": "decision-record",
+      "agentInstructionWeight": "medium",
+      "action": "treat-as-evidence",
+      "rationale": "Architecture decision record; durable context but subordinate to protected guardrails and active queue."
+    },
+    {
+      "path": "docs/madr/0068-local-text-to-motion-mac-runtime-service.md",
       "authority": "decision-record",
       "agentInstructionWeight": "medium",
       "action": "treat-as-evidence",
