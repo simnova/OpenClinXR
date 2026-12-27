@@ -870,6 +870,10 @@ WAISTBAND_GAP_TARGET_M = 0.012
 WAISTBAND_EDGE_MIN_RATIO, WAISTBAND_EDGE_MAX_RATIO = 0.4, 1.5
 
 
+UNDER_M = 0.008  # below the waistband a tucked top lies this far beneath the (undrawn) skin
+RIM_M, SEAT_M = 0.004, 0.012  # it starts this far below the trouser top and is seated this much lower
+
+
 def waistband(g: Surface, body: Surface, under, still, torso_mask):
     """CH2c: draw the trousers' top rim band in to even clearance over
     what is under it (body torso, plus any garment fitted before it — a
@@ -1079,6 +1083,28 @@ def waistband(g: Surface, body: Surface, under, still, torso_mask):
                   f"free={free[_a]},{free[_b]} still={still[_a]},{still[_b]} w={weight[_a]:.2f},{weight[_b]:.2f}", flush=True)
     g.p = new_p[g.id]
     return report
+
+
+def seat_under(top: Surface, g: Surface, body: Surface):
+    """Sink the part of a tucked top that is under the trousers, so it cannot show through the belt.
+
+    The waistband step draws the trousers in close and its stretch limit gives a little back. Nothing below the
+    trouser top is seen, so that part of the shirt moves to UNDER_M beneath the skin, easing in below the edge.
+    Returns the largest move in metres."""
+    p, cloth = top.p[top.one], g.p[g.one]
+    high = cloth[cloth[:, 1] > cloth[:, 1].max() - WAISTBAND_BAND_M]
+    axis = np.median(high[:, [0, 2]], axis=0)
+    turn = lambda v: np.arctan2(v[:, 2] - axis[1], v[:, 0] - axis[0])  # noqa: E731
+    sector = ((turn(high) + np.pi) / (2 * np.pi) * TUCK_SECTORS).astype(int) % TUCK_SECTORS
+    rim = np.array([high[sector == k, 1].max() if (sector == k).any() else np.nan for k in range(TUCK_SECTORS)])
+    centre, found = (np.arange(TUCK_SECTORS) + 0.5) / TUCK_SECTORS * 2 * np.pi - np.pi, np.isfinite(rim)
+    below = np.interp(turn(p), centre[found], rim[found], period=2 * np.pi) - p[:, 1]
+    _, _, off, _, _ = near(p, g.p[g.tri])
+    share = np.clip((below - RIM_M) / SEAT_M, 0, 1) * (np.abs(off) < POKE_M)
+    q, out, d, _, _ = near(p, body.p[body.tri])
+    new = np.where(((share > 0) & (d > -UNDER_M))[:, None], p + share[:, None] * (q - UNDER_M * out - p), p)
+    top.p = new[top.id]
+    return float(np.linalg.norm(new - p, axis=1).max())
 
 
 def tighten(g: Surface, body: Surface, skip, still):
@@ -1705,6 +1731,12 @@ def run(a) -> dict:
         # unless the rim sector gap exceeds the 12 mm target.
         if any(k in m["name"] for k in PANTS_LIKE):
             report.setdefault("waistband", {})[m["name"]] = waistband(g, skin, done, fixed, torso_mask)
+            for (tm, tp), t in zip(worn, done):
+                if "shirt" in tm["name"] and (moved := seat_under(t, g, skin)):
+                    report.setdefault("seated_under_mm", {})[tm["name"]] = round(1000 * moved, 1)
+                    write_back(doc, out, tp["attributes"]["POSITION"], t.p)
+                    acc = doc["accessors"][tp["attributes"]["POSITION"]]
+                    acc["min"], acc["max"] = [np.float32(t.p).min(0).tolist(), np.float32(t.p).max(0).tolist()]
         # the lift moved vertices: keep only bones the skin carries where they now sit
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
         g.w = near_bones(g.w[g.one], g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
@@ -1951,7 +1983,7 @@ def main() -> None:
         write_sidecar(a.provenance, a.output_provenance or a.provenance, pre, a.out.read_bytes(), args, report["skin"])
     print(a.glb.name)
     for k, v in report.items():
-        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm", "shoe_lift_mm", "shoe_weight_changed_verts", "waistband"):
+        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm", "shoe_lift_mm", "shoe_weight_changed_verts", "waistband", "seated_under_mm"):
             print("  ", k, v)
             continue
         print("  ", k[-60:], "[p1, median, p90 mm, % inside] per pose, bind first")

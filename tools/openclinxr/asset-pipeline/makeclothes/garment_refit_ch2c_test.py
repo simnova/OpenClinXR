@@ -57,6 +57,22 @@ def ring(radius, y, n=24, cx=0.0, cz=0.0):
     return np.stack([cx + radius * np.cos(a), np.full(n, y), cz + radius * np.sin(a)], 1)
 
 
+class SeatUnderTest(unittest.TestCase):
+    def test_shirt_outside_the_belt_sinks_under_it_and_stays_put_above(self):
+        body = FakeSurface(*tube([ring(0.080, y) for y in np.arange(0.0, 0.951, 0.05)]))
+        trousers = FakeSurface(*tube([ring(0.084, y) for y in np.arange(0.05, 0.661, 0.02)]))
+        shirt = FakeSurface(*tube([ring(0.087, y) for y in np.arange(0.56, 0.90, 0.02)]))
+        start, top = shirt.p.copy(), trousers.p[:, 1].max()
+        moved = gr.seat_under(shirt, trousers, body)
+        self.assertGreater(moved, 0.007)
+        radius = np.linalg.norm(shirt.p[:, [0, 2]], axis=1)
+        under = start[:, 1] < top - 0.017
+        self.assertTrue(under.any())
+        self.assertLess(radius[under].max(), 0.080)
+        above = start[:, 1] > top - 0.003
+        np.testing.assert_array_equal(shirt.p[above], start[above])
+
+
 class WaistbandTest(unittest.TestCase):
     def _body(self):
         rings = [ring(0.08, y) for y in np.arange(0.0, 0.951, 0.05)]
