@@ -242,6 +242,14 @@ describe("RV1 pediatrician clinical sign-off", () => {
       reviewerSpecialty: "clinician",
     });
     expect(errorText(refused17)).toContain("not pediatrician");
+    const signing = memoryAuthored();
+    signing.saveAuthoredScenario?.(seventeen);
+    const accepted17 = await submitReview(compose(signing), seventeen, {
+      reviewerRole: "clinical",
+      decision: "APPROVED",
+      reviewerSpecialty: "pediatrician",
+    });
+    expect(errorText(accepted17)).toBe("");
 
     const eighteen = passingChildScenario();
     phenotypeOf(eighteen)["age"] = 18;

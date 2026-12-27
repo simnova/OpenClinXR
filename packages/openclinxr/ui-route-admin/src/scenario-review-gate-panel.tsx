@@ -427,7 +427,9 @@ export function ScenarioReviewGatePanel({
   const clinicalBoundIdentity = latestClinicalHistory === undefined
     ? undefined
     : (authoredContentIdentityFromEvidenceRefs(latestClinicalHistory.evidenceRefs) ?? boundValues.clinical);
-  const pediatricianStatementNotice = clinicalPediatricianRequired === true
+  // An age that cannot be read arrives here as no age, so the server's own gate also counts: it reads draft beside
+  // a current approval only when that approval does not count.
+  const pediatricianStatementNotice = (clinicalPediatricianRequired === true || scenario.review.clinical === "draft")
     && staleNotice === null
     && latestClinicalHistory?.decision === "approved"
     && latestClinicalHistory.reviewerSpecialty !== "pediatrician"
@@ -436,7 +438,7 @@ export function ScenarioReviewGatePanel({
     ? {
         title: "Clinical approval needs a pediatrician statement",
         description:
-          "The recorded clinical approval does not state a pediatrician specialty, so it does not count for this child case and the case is not approved for learners. Record the clinical decision again and choose pediatrician as your specialty.",
+          "The recorded clinical approval does not state a pediatrician specialty, so it does not count: this case has someone under 18, or an age that cannot be read. The case is not approved for learners. Record the clinical decision again and choose pediatrician as your specialty.",
       }
     : null;
 

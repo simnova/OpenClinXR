@@ -531,6 +531,42 @@ describe("ScenarioReviewGatePanel", () => {
     expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
   });
 
+  it("RV1: an unreadable age reaches the page as no age, and the server gate still explains itself", async () => {
+    const complete = {
+      ...baseScenario,
+      review: { clinical: "draft", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [
+      "clinical",
+      "psychometric",
+      "legal",
+      "simulationQa",
+    ].map((reviewerRole) => ({
+      scenarioId: complete.scenarioId,
+      version: 1,
+      reviewerRole,
+      reviewerId: `admin_${reviewerRole}_reviewer`,
+      decision: "approved",
+      comments: `${reviewerRole} decision recorded.`,
+      evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    })));
+    render(
+      <ScenarioReviewGatePanel
+        scenario={complete}
+        clinicalPediatricianRequired={false}
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText(/Clinical approval needs a pediatrician statement/)).toBeInTheDocument();
+    expect(screen.getByText(/does not state a pediatrician specialty, so it does not count/)).toBeInTheDocument();
+    expect(screen.getByText("Clinical: pending")).toBeInTheDocument();
+    expect(screen.getByText("Faculty review not complete: Clinical.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
+  });
+
   it("RV1 counterweight: the same child case with a pediatrician clinical statement is complete", async () => {
     const complete = {
       ...baseScenario,
@@ -543,7 +579,7 @@ describe("ScenarioReviewGatePanel", () => {
         reviewerRole: "clinical",
         reviewerId: "admin_clinical_reviewer",
         reviewerSpecialty: "pediatrician",
-        decision: "APPROVED",
+        decision: "approved",
         comments: "Clinical decision recorded.",
         evidenceRefs: ["authoredContentIdentity:serveridentity1"],
         reviewedAt: "2026-05-04T09:00:00.000Z",
@@ -553,7 +589,7 @@ describe("ScenarioReviewGatePanel", () => {
         version: 1,
         reviewerRole,
         reviewerId: `admin_${reviewerRole}_reviewer`,
-        decision: "APPROVED",
+        decision: "approved",
         comments: `${reviewerRole} decision recorded.`,
         evidenceRefs: ["authoredContentIdentity:serveridentity1"],
         reviewedAt: "2026-05-04T09:00:00.000Z",
