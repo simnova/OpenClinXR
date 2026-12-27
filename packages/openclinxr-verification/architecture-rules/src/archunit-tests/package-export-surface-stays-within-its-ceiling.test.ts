@@ -185,7 +185,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-humanoid-animation": 38,
   "@openclinxr/xr-humanoid-animation-evidence": 4,
   "@openclinxr/xr-locomotion": 25,
-  "@openclinxr/xr-pose": 30,
+  // 30 -> 32 on 2026-12-26 (PHY9): applyRestingPoseFrame (used by
+  // xr-humanoid-animation's loop) + applyMovementOnRestingPose (the one
+  // resting-pose movement function the next card connects).
+  "@openclinxr/xr-pose": 32,
   // 118 -> 119 on 2026-12-25 (P2): formatConversationTurnStatePanelLines
   // published from the root, consumed outside the package by
   // apps/ui-xr/src/main.ts (moved out of the app for its line budget).

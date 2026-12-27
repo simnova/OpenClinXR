@@ -80,22 +80,23 @@ function readChains(host: OwnableRoot): OwnedChain[] {
 }
 
 /** Claim `boneNames` for `ownerId`, replacing that owner's prior claim. Idempotent. */
-function declareOwnedChains(
+export function declareOwnedChains(
   host: OwnableRoot,
   ownerId: string,
   boneNames: readonly string[],
   action?: { isScheduled(): boolean },
   reference?: Record<string, readonly [number, number, number, number]>,
+  weight?: number,
 ): OwnedChain[] {
   if (!host.userData) return [];
   const next = [...readChains(host).filter((chain) => chain.ownerId !== ownerId)];
-  if (boneNames.length > 0) next.push({ ownerId, boneNames: [...boneNames], ...(action ? { action } : {}), ...(reference ? { reference } : {}) });
+  if (boneNames.length > 0) next.push({ ownerId, boneNames: [...boneNames], ...(action ? { action } : {}), ...(reference ? { reference } : {}), ...(weight !== undefined ? { weight } : {}) });
   host.userData[RESPONSE_OVERLAY_KEY] = next;
   return next;
 }
 
 /** Release `ownerId`'s claim. Bones fall back to the support hold on the next frame. */
-function releaseOwnedChains(host: OwnableRoot, ownerId: string): OwnedChain[] {
+export function releaseOwnedChains(host: OwnableRoot, ownerId: string): OwnedChain[] {
   if (!host.userData) return [];
   const next = readChains(host).filter((chain) => chain.ownerId !== ownerId);
   if (next.length === 0) delete host.userData[RESPONSE_OVERLAY_KEY];
