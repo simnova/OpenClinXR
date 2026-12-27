@@ -83,7 +83,7 @@ import { consumeLiveActorTurn,
 import { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 import { type ActorTurnPlayback, attachBakedCuesToSpeech,
   type InitialDialogueScenarioInput, type LiveActorTurnConsumption, playFrozenActorTurnOnSlot, requestUnscriptedLiveTurn, resolveLiveActorTurnForTrace } from "@openclinxr/xr-dialogue/package-actor-turn";
-import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
+import { applyNamedSpeechVisemes, createGnmExpressionBridge, type GnmExpressionBridge, type GnmExpressionBridgeOptions, type GnmExpressionBridgeUpdate } from "@openclinxr/xr-dialogue/package-viseme";
 import {
   advanceFormRunClock as advancePackageFormRunClock,
   buildExamFlowEvidence as buildPackageExamFlowEvidence,
@@ -97,7 +97,6 @@ import {
   type OpenClinXrExamFlowEvidence as PackageOpenClinXrExamFlowEvidence,
   type OpenClinXrExamFormRunEvidence as PackageOpenClinXrExamFormRunEvidence,
   type OpenClinXrExamRunSummaryEvidence as PackageOpenClinXrExamRunSummaryEvidence,
-  persistFormRunQueueSnapshot as persistPackageFormRunQueueSnapshot,
   readExamRunSummaryOutcomes as readPackageExamRunSummaryOutcomes,
 } from "@openclinxr/xr-exam-flow";
 import {
@@ -2752,7 +2751,6 @@ async function createStationScene(): Promise<StationSceneRuntime> {
   const hideRoomForCleanCapture = cleanHumanoidSourceComparatorCapture && !edBayVisibleCapture;
   const selectedScenarioRuntimeMismatch = isSelectedScenarioRuntimeBundleMismatch();
   reportRuntimeBundleScenarioMatch();
-  const _selectedStationContext = stationContextForSelectedScenario();
   const camera = installStationLayoutView(scene, canvas, new PerspectiveCamera(faceDetailCapture ? 48 : generatedSceneOverviewCapture ? 60 : actorCloseCapture ? 42 : 52, 1, 0.1, 100)); (window as unknown as Record<string, unknown>)["__openClinXrGazeCamera"] = camera;
   // #342b — only the product's own wide default framing is re-derived for a closed generated
   // room. The capture framings below are authored for a specific subject (a face, one actor)
@@ -4221,6 +4219,7 @@ function seatedRoleClipAutoLoopActive(humanoidRoot: Object3D, actorId: string): 
   return carveout?.admitted === true;
 }
 
+const gnmExpressionBridge: GnmExpressionBridge = createGnmExpressionBridge({ search: window.location.search, loadHead: (url) => new GLTFLoader().loadAsync(url) } satisfies GnmExpressionBridgeOptions);
 function updateGeneratedHumanoidAnimations(
   deltaSeconds: number,
   nowMs: number,
@@ -4229,6 +4228,7 @@ function updateGeneratedHumanoidAnimations(
   locomotionOrders?: ReadonlyMap<string, LocomotionOrderInput> | null,
 ): void {
   updatePackageGeneratedHumanoidAnimations(humanoidAnimationContext, deltaSeconds, nowMs, camera, drive ?? null, locomotionOrders ?? null, window.__openClinXrDebugScene ?? null);
+  gnmExpressionBridge.update({ patientActorId: runtimePatientActorId(), slots: generatedHumanoidAnimationSlots, scene: window.__openClinXrDebugScene ?? null, camera, nowMs, deltaSeconds } satisfies GnmExpressionBridgeUpdate);
 }
 
 /** Capture-gated physics bone apply (#83 split from main for file-size freeze). */

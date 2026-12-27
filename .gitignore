@@ -66,6 +66,10 @@ tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-anterior.glb
 tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-head.glb
 tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-head.glb
 
+# GNM compact-16 head for the opt-in ?gnmExpressionMode=1 path (derived from the GNM V4 HEAD model). Regenerate with
+# <gnm venv>/bin/python tools/openclinxr/asset-pipeline/gnm-head/export_compact_16_glb.py --output apps/ui-xr/public/generated-humanoids/gnm_head_compact_16.glb
+/apps/ui-xr/public/generated-humanoids/gnm_head_compact_16.glb
+
 # >>> asset-store: generated from tools/openclinxr/asset-store/runtime-assets.json; edit with pnpm assets:ingest >>>
 /.openclinxr/evidence/trellis-sampler-sweep/bakes/control-a/lowpoly-shoe-escape.glb
 /apps/ui-xr/public/generated-humanoids/adult_male_street_casual.glb
