@@ -547,13 +547,17 @@ def _clamp_trajectory(flat: dict, bones) -> dict:
         ang = np.linalg.norm(arr, axis=1)
         scale = np.where(ang > 1e-12, np.sin(ang / 2) / np.maximum(ang, 1e-12), 0.0)
         quats = np.column_stack([arr * scale[:, None], np.cos(ang / 2)])
-        for _it in range(80):
-            # [1,2,1]/4 blur with sign-aligned neighbours; ends fixed.
+        # Binomial [1,4,6,4,1] blur (diffusion std ~1 frame/iteration):
+        # a width-3 kernel needed >80 iterations for the tail ramps the
+        # forward sequential clamp leaves behind (measured).
+        for _it in range(250):
             qa = quats.copy()
-            for f in range(1, len(quats) - 1):
-                acc = 2.0 * quats[f]
-                for nb in (quats[f - 1], quats[f + 1]):
-                    acc = acc + (nb if float(nb @ quats[f]) >= 0 else -nb)
+            n_q = len(quats)
+            for f in range(1, n_q - 1):
+                acc = 6.0 * quats[f]
+                for off, wgt in ((-2, 1.0), (-1, 4.0), (1, 4.0), (2, 1.0)):
+                    nb = quats[min(n_q - 1, max(0, f + off))]
+                    acc = acc + wgt * (nb if float(nb @ quats[f]) >= 0 else -nb)
                 nrm = float(np.linalg.norm(acc))
                 if nrm > 1e-12:
                     qa[f] = acc / nrm
@@ -1068,7 +1072,7 @@ def correct_tracks(
     # smoothed trajectory penetrates, walk forward blending
     # penetrating frames toward their (repaired) predecessor --
     # depth-safe and step-safe, at the cost of a few frames of lag.
-    for _attempt in range(3):
+    for _attempt in range(6):
         if _steps_ok(flat, bones):
             break
         flat = _clamp_trajectory(flat, bones)
