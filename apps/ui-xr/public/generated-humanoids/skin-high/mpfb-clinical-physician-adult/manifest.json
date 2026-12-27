@@ -1,0 +1,36 @@
+{
+  "materialTuning": {
+    "envMapIntensity": 0.82,
+    "normalScale": 1.0,
+    "roughness": 1.0
+  },
+  "provenance": {
+    "files": {
+      "albedo": {
+        "bytes": 930506,
+        "sha256": "b8c14b5b07a27b8acb67f695e06cd941b4e5d39091cdfa33912829a41827bc72"
+      },
+      "normal": {
+        "bytes": 14495567,
+        "sha256": "16f58631ded7532eda86abd293f38d772e8656f045556c3bdab605aa2a38c7ab"
+      },
+      "roughness": {
+        "bytes": 2903352,
+        "sha256": "c42adf5af8ddbb9a92d672259caee18614b83be057d0ae98e79490c7f2c51fa5"
+      }
+    },
+    "licence": "CC0-1.0",
+    "matte": 0.28,
+    "maxRoughness": 0.92,
+    "minRoughness": 0.54,
+    "sourceLabel": "m4-minimax-skin-station-resident-r5-4k-cc0-pore-relief-matte"
+  },
+  "resolution": 4096,
+  "schema": "openclinxr.skin-high.v1",
+  "stem": "mpfb-clinical-physician-adult",
+  "textures": {
+    "albedo": "albedo.webp",
+    "normal": "normal.png",
+    "roughness": "roughness.png"
+  }
+}
