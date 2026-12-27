@@ -761,6 +761,16 @@ export async function resolveBundleForScenario(args: {
  * unavailable reason) pass only through the grammars the builders emit:
  * a `<stem>.glb` basename, the room builder's mode enum
  * (room/build.mjs), profile-name tokens, and kebab-case reason tokens.
+ * One shipped-only addition passes through under the same rule:
+ * `questTiers`, the licences-gate record of the native-Quest
+ * `tiers/<tier>.quest.glb` siblings (tools/spine/checks/licences.ts).
+ * The loader ignores it and the runtime rewrites shipped tier URLs
+ * itself, so it is provenance only — but dropping it would make the
+ * projection differ from the shipped manifest it mirrors. When
+ * present it must be exactly the room and approach records, each
+ * `{url: tiers/<tier>.quest.glb, bytes > 0, sha256 hex64}` with no
+ * other keys; anything else is damaged. When absent it stays absent,
+ * so older and built-bundle manifests project exactly as before.
  */
 const LOD_REGION_ID = /^[a-z][a-z0-9-]{0,63}$/u;
 const LOD_SHA256 = /^[a-f0-9]{64}$/u;
@@ -768,6 +778,8 @@ const LOD_SOURCE_FILE = /^[a-z0-9][a-z0-9_.-]*\.glb$/u;
 const LOD_ANATOMY_PROFILE = /^[a-z][a-z0-9-]{0,63}(?:\.profile)?$/u;
 const LOD_REASON_TOKEN = /^[a-z][a-z0-9-]{0,63}$/u;
 const LOD_TIER_MODES = new Set(["geometry-and-textures", "geometry-only", "pruned", "source", "texture-only"]);
+const QUEST_LOD_TIERS = ["room", "approach"] as const;
+const QUEST_LOD_TIER_KEYS = new Set(["url", "bytes", "sha256"]);
 
 function lodDamaged(field: string): Error {
   return new Error(`damaged LOD catalog: invalid ${field}`);
@@ -863,6 +875,33 @@ export function projectLodManifestForLearner(manifest: Record<string, unknown>):
     unavailableRegions.push({ name, fallbackTier, reason });
   }
 
+  // questTiers: optional provenance record for the native-Quest siblings.
+  // Present means exactly room+approach, each rebuilt field by field from
+  // validated values only; unknown tier or entry keys refuse rather than
+  // ride along. Absent stays absent.
+  let questTiers: Record<string, unknown> | undefined;
+  const questTiersIn = manifest["questTiers"];
+  if (questTiersIn !== undefined) {
+    if (!isRecord(questTiersIn)) throw lodDamaged("questTiers");
+    for (const key of Object.keys(questTiersIn)) {
+      if (!(QUEST_LOD_TIERS as readonly string[]).includes(key)) throw lodDamaged("questTiers");
+    }
+    questTiers = {};
+    for (const tier of QUEST_LOD_TIERS) {
+      const record = questTiersIn[tier];
+      if (!isRecord(record)) throw lodDamaged(`questTiers.${tier}`);
+      for (const key of Object.keys(record)) {
+        if (!QUEST_LOD_TIER_KEYS.has(key)) throw lodDamaged(`questTiers.${tier}`);
+      }
+      if (record["url"] !== `tiers/${tier}.quest.glb`) throw lodDamaged(`questTiers.${tier}.url`);
+      questTiers[tier] = {
+        url: record["url"],
+        bytes: lodRequiredBytes(record["bytes"], `questTiers.${tier}.bytes`),
+        sha256: lodRequiredSha256(record["sha256"], `questTiers.${tier}.sha256`),
+      };
+    }
+  }
+
   return {
     schemaVersion: 1,
     source: { file: source["file"], bytes: sourceBytes, sha256: sourceSha256 },
@@ -873,5 +912,6 @@ export function projectLodManifestForLearner(manifest: Record<string, unknown>):
     roomSatisfiedRegions,
     initialTier: "room",
     inspectionFallbackTier: "full",
+    ...(questTiers !== undefined ? { questTiers } : {}),
   };
 }
