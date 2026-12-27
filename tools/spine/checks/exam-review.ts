@@ -2,7 +2,17 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { type Check, fail, REPO, tmpDir } from "../lib.js";
+import {
+  affectedContext,
+  type Check,
+  fail,
+  logMode,
+  relevanceForTargets,
+  REPO,
+  runTurboBuild,
+  tmpDir,
+  workspacePackagesOrEmpty,
+} from "../lib.js";
 
 const HELPER = join(REPO, "tests/openclinxr/helpers/assembled-exam-harness.ts");
 const FIXTURE = join(REPO, "tests/openclinxr/fixtures/assembled-exam-two-station.json");
@@ -135,6 +145,26 @@ export const examReviewCheck: Check = {
   name: "exam-review",
   risk: "A learner finishes an exam and faculty cannot open the review.",
   run: async () => {
+    const ctx = affectedContext();
+    if (ctx.base !== undefined && ctx.globalReason === undefined) {
+      const packages = workspacePackagesOrEmpty();
+      const rel =
+        packages.length === 0
+          ? { relevant: true, reason: "workspace graph unavailable; running" }
+          : relevanceForTargets(ctx.changed, packages, ["@openclinxr/api"], { extraPrefixes: ["tests/openclinxr/"] });
+      if (!rel.relevant) {
+        logMode("exam-review", "skipped", `base=${ctx.base} changed=${ctx.changed.length} ${rel.reason}`);
+        return;
+      }
+      logMode("exam-review", "affected", `base=${ctx.base} ${rel.reason}`);
+      // The harness imports apps/api from source; its workspace dependencies
+      // resolve to dist, so build exactly those (cached) before driving it.
+      await runTurboBuild(["@openclinxr/api^..."], "exam-review");
+    } else if (ctx.base !== undefined) {
+      logMode("exam-review", "full", `base=${ctx.base} global change ${ctx.globalReason}`);
+    } else {
+      logMode("exam-review", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
+    }
     assertReview(await driveFlow());
   },
   plant: async () => {

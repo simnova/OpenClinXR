@@ -2,12 +2,15 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { affectedBase, changedFilesSince, type Check, fail, runCmd, tailOf, tmpDir, touchesRootConfig } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, runCmd, tailOf, tmpDir } from "../lib.js";
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
 
 /** Self-contained tools tests admitted to unit: temp-dir git/store fixtures, offline, no local asset store. */
-const TOOLS_TESTS_IN_UNIT = new Set(["tools/openclinxr/asset-store/runtime-assets.test.ts"]);
+const TOOLS_TESTS_IN_UNIT = new Set([
+  "tools/openclinxr/asset-store/runtime-assets.test.ts",
+  "tools/spine/lib.test.ts",
+]);
 
 function includedTestFiles(): string[] {
   const out = execFileSync("git", ["ls-files"], { encoding: "utf8" });
@@ -40,6 +43,26 @@ function failingTestNames(output: string): string[] {
     .slice(0, 40);
 }
 
+const TS_FAMILY = /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
+
+/**
+ * vitest --changed traces the module graph, which covers TS/JS imports
+ * (including cross-package imports, resolved to source by the root config's
+ * openclinxr-source condition). It cannot trace a fixture a test reads by
+ * filesystem path, so a non-TS asset change under packages/ or apps/ runs
+ * the full unit suite instead of trusting the trace.
+ */
+function untraceableAssetChanges(changed: string[]): string[] {
+  return changed.filter(
+    (file) =>
+      (file.startsWith("packages/") || file.startsWith("apps/")) && !TS_FAMILY.test(file) && !file.endsWith(".md"),
+  );
+}
+
+function codeChanges(changed: string[]): string[] {
+  return changed.filter((file) => TS_FAMILY.test(file));
+}
+
 export const unitCheck: Check = {
   name: "unit",
   risk: "Exam, scoring, dialogue or rendering logic returns wrong results.",
@@ -47,25 +70,44 @@ export const unitCheck: Check = {
     const files = includedTestFiles();
     if (files.length < 100) fail(`suspiciously few test files listed: ${files.length}`);
     const workers = unitMaxWorkers();
-    const base = affectedBase();
+    const ctx = affectedContext();
     let changedArgs: string[] = [];
     let mode = "full";
-    if (base !== undefined) {
-      const changed = changedFilesSince(base);
-      if (touchesRootConfig(changed)) {
-        console.log(`unit: SPINE_AFFECTED_BASE=${base} touches a root config (${changed.filter((f) => touchesRootConfig([f])).join(", ")}); running the full ${files.length} files`);
+    if (ctx.base !== undefined && ctx.globalReason === undefined) {
+      const assets = untraceableAssetChanges(ctx.changed);
+      if (assets.length > 0) {
+        logMode("unit", "full", `base=${ctx.base} non-TS asset change (${assets.slice(0, 3).join(", ")}) cannot be traced by vitest --changed; running the full ${files.length} files`);
       } else {
-        changedArgs = ["--changed", base];
-        mode = `affected base=${base} changedFiles=${changed.length}`;
-        console.log(`unit: ${mode}; vitest --changed selects from the same ${files.length} included files`);
+        changedArgs = ["--changed", ctx.base];
+        mode = `affected base=${ctx.base} changedFiles=${ctx.changed.length}`;
+        logMode("unit", "affected", `base=${ctx.base} changed=${ctx.changed.length}; vitest --changed selects from the same ${files.length} included files`);
       }
+    } else if (ctx.base !== undefined) {
+      logMode("unit", "full", `base=${ctx.base} global change ${ctx.globalReason}; running the full ${files.length} files`);
+    } else {
+      logMode("unit", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
-    const result = await runCmd(
-      "pnpm",
-      ["exec", "vitest", "run", ...changedArgs, "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...files],
-      { timeoutMs: 900_000 },
-    );
-    const selected = /Affected\s+(\d+)\s+of\s+\d+/.exec(result.output)?.[1] ?? /Test Files\s+(?:\d+ failed \|\s*)?(\d+) passed/.exec(result.output)?.[1];
+    const runVitest = (args: string[]) =>
+      runCmd(
+        "pnpm",
+        ["exec", "vitest", "run", ...args, "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...files],
+        { timeoutMs: 900_000 },
+      );
+    let result = await runVitest(changedArgs);
+    let selected =
+      /Affected\s+(\d+)\s+of\s+\d+/.exec(result.output)?.[1] ?? /Test Files\s+(?:\d+ failed \|\s*)?(\d+) passed/.exec(result.output)?.[1];
+    // A code change that selects nothing is suspicious: the changed file may
+    // reach tests only through a dist build or a string path the trace
+    // misses. Re-running full costs once and can never skip a covering test.
+    if (changedArgs.length > 0 && result.code === 0 && selected === "0" && codeChanges(ctx.changed).length > 0) {
+      console.log(
+        `unit: --changed selected 0 test files despite ${codeChanges(ctx.changed).length} code change(s) (${codeChanges(ctx.changed).slice(0, 3).join(", ")}); re-running the full ${files.length} files`,
+      );
+      result = await runVitest([]);
+      mode = "full (zero-selection guard)";
+      selected =
+        /Test Files\s+(?:\d+ failed \|\s*)?(\d+) passed/.exec(result.output)?.[1] ?? selected;
+    }
     console.log(`unit: mode=${mode} includedFiles=${files.length} selectedTestFiles=${selected ?? "unknown"}`);
     if (result.code !== 0) {
       const names = failingTestNames(result.output);

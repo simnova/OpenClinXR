@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { type Check, fail, REPO } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, REPO } from "../lib.js";
 
 /**
  * Deleted helpers break callers the type checker cannot see: Python imports and
@@ -51,6 +51,8 @@ export const referencesCheck: Check = {
   name: "references",
   risk: "A script calls a file that was deleted; types do not show it.",
   run: async () => {
+    const ctx = affectedContext();
+    logMode("references", "full", `repository-wide check always runs full${ctx.base ? ` (affected base=${ctx.base} does not narrow it)` : ""}`);
     const tracked = new Set(git("ls-files"));
     const files = new Map<string, string>();
     for (const path of tracked) {

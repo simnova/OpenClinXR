@@ -1,4 +1,13 @@
-import { type Check, fail, tmpDir } from "../lib.js";
+import {
+  affectedContext,
+  type Check,
+  fail,
+  logMode,
+  relevanceForTargets,
+  runTurboBuild,
+  tmpDir,
+  workspacePackagesOrEmpty,
+} from "../lib.js";
 
 // Known case IDs, copied from the recorded rollup (not read from it: removing
 // the input file must fail this check, and reading the file for the expectation
@@ -20,6 +29,9 @@ const KNOWN_CASE_IDS = [
   "telehealth_diabetes_health_literacy_v1",
   "ward_delirium_med_rec_v1",
 ];
+
+/** The recorded rollup the route serves (packages/openclinxr/rest factory-run-table-routes). */
+const FACTORY_RUN_ROLLUP_PREFIX = ".openclinxr/evidence/factory-run/";
 
 type Table = { cases?: Array<{ caseId?: unknown }>; claimBoundary?: unknown; reason?: unknown };
 
@@ -44,6 +56,26 @@ export const factoryTableCheck: Check = {
   name: "factory-table",
   risk: "The faculty table hides or misreports factory runs.",
   run: async () => {
+    const ctx = affectedContext();
+    if (ctx.base !== undefined && ctx.globalReason === undefined) {
+      const packages = workspacePackagesOrEmpty();
+      const rel =
+        packages.length === 0
+          ? { relevant: true, reason: "workspace graph unavailable; running" }
+          : relevanceForTargets(ctx.changed, packages, ["@openclinxr/api", "@openclinxr/rest"], {
+              extraPrefixes: [FACTORY_RUN_ROLLUP_PREFIX],
+            });
+      if (!rel.relevant) {
+        logMode("factory-table", "skipped", `base=${ctx.base} changed=${ctx.changed.length} ${rel.reason}`);
+        return;
+      }
+      logMode("factory-table", "affected", `base=${ctx.base} ${rel.reason}`);
+      await runTurboBuild(["@openclinxr/api^..."], "factory-table");
+    } else if (ctx.base !== undefined) {
+      logMode("factory-table", "full", `base=${ctx.base} global change ${ctx.globalReason}`);
+    } else {
+      logMode("factory-table", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
+    }
     // Lazy: apps/api pulls workspace dist, which only exists after the build check.
     const { createApiApp } = await import("@openclinxr/api");
     assertTable(await fetchTable(createApiApp()));

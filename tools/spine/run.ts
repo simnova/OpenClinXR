@@ -11,7 +11,7 @@ import { replayCheck } from "./checks/replay.js";
 import { siteCheck } from "./checks/site.js";
 import { typecheckCheck } from "./checks/typecheck.js";
 import { unitCheck } from "./checks/unit.js";
-import type { Check } from "./lib.js";
+import { affectedContext, type Check } from "./lib.js";
 
 /** Loaded on demand: it imports built packages, which do not exist before the build check runs. */
 const macCheck: Check = {
@@ -78,6 +78,15 @@ async function main(): Promise<void> {
     }
   } else if (args.length > 0) {
     usage();
+  }
+  const ctx = affectedContext();
+  if (ctx.base !== undefined) {
+    console.log(
+      `spine: mode=affected base=${ctx.base} changedFiles=${ctx.changed.length}` +
+        (ctx.globalReason ? ` globalChange=${ctx.globalReason} (affected-capable checks fall back to full)` : ""),
+    );
+  } else {
+    console.log(`spine: mode=full${ctx.badBase ? ` unusableAffectedBase=${ctx.badBase}` : " (no SPINE_AFFECTED_BASE)"}`);
   }
   let failed = 0;
   for (const check of selected) {
