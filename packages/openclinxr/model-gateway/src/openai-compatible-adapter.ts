@@ -60,7 +60,12 @@ function buildActorPersonaSystemPrompt(input: ActorResponseRequest): string {
         ]
       : input.movementRequested === true
         ? [
-            `You are about to try to ${input.movementLabel ?? "do the movement the learner asked for"} while you answer. Answer in spoken words only, briefly, without refusing or describing a result, without saying you cannot do it or that you can only speak, and do not describe or claim an action.`,
+            // PHY14: measured replies on the old wording asked which one
+            // was meant ("Which one, the main screen?") or claimed the
+            // action instead of simply agreeing. Tightened: agree in one
+            // short spoken sentence and do it; no question, no refusal,
+            // no claim. The cannot-do safety branch above is unchanged.
+            `You are about to ${input.movementLabel ?? "do the movement the learner asked for"} while you answer. Reply with one short spoken sentence that simply agrees, then do it. Do not ask any question (including which one is meant), do not refuse, and do not describe or claim an action or a result.`,
           ]
         : []),
     "Respond briefly and naturally, in character.",

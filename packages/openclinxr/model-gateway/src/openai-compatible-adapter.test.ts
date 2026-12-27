@@ -92,23 +92,25 @@ describe("PHY12 fix 6: movement-request prompt instruction", () => {
     const a = new Ctor!({ providerId: "ox-alpha", baseUrl: "https://openrouter.ai/api/v1", model: "m-test", fetchImpl: fetchImpl as unknown as typeof fetch });
     await a.generateActorResponse({ ...TURN, movementRequested: true });
     const withMovement = String((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body);
-    expect(withMovement).toContain("spoken words only");
-    expect(withMovement).toContain("do not describe or claim an action");
+    expect(withMovement).toContain("simply agrees");
+    expect(withMovement).toContain("Do not ask any question");
+    expect(withMovement).toContain("do not describe or claim an action or a result");
     await a.generateActorResponse(TURN);
     const without = String((fetchImpl.mock.calls[1] as unknown as [string, RequestInit])[1].body);
     expect(without).not.toContain("do not describe or claim an action");
   });
 
-  it("PHY11b: names the movement about to be tried and forbids refusing or describing a result", async () => {
+  it("PHY11b/PHY14: names the movement about to be made and forbids questions, refusals and claims", async () => {
     const Ctor = adapterCtor();
     const fetchImpl = okFetch();
     const a = new Ctor!({ providerId: "ox-alpha", baseUrl: "https://openrouter.ai/api/v1", model: "m-test", fetchImpl: fetchImpl as unknown as typeof fetch });
     await a.generateActorResponse({ ...TURN, movementRequested: true, movementLabel: "point at the monitor" });
     const body = String((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body);
-    expect(body).toContain("about to try to point at the monitor");
-    expect(body).toContain("without refusing or describing a result");
-    expect(body).toContain("without saying you cannot do it or that you can only speak");
-    expect(body).toContain("spoken words only");
+    expect(body).toContain("about to point at the monitor while you answer");
+    expect(body).toContain("one short spoken sentence that simply agrees, then do it");
+    expect(body).toContain("Do not ask any question (including which one is meant)");
+    expect(body).toContain("do not refuse");
+    expect(body).toContain("do not describe or claim an action or a result");
   });
 
   it("PHY11b: a movement already known to be refused says plainly they cannot do it", async () => {

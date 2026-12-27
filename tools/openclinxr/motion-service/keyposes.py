@@ -177,9 +177,10 @@ def _lean_aims(ctx: PersonContext, seed_rng) -> dict:
     return aims
 
 
-def _point_dirs(ctx: PersonContext, target_dir: np.ndarray) -> dict:
-    out_r = -ctx.side
-    du = _unit(target_dir * 0.94 + out_r * 0.22 - ctx.up * 0.10)
+def _point_dirs(ctx: PersonContext, target_dir: np.ndarray, side: str = "R") -> dict:
+    # PHY14: outward for the pointing arm (right arm: -side, left: +side).
+    outward = ctx.side if side == "L" else -ctx.side
+    du = _unit(target_dir * 0.94 + outward * 0.22 - ctx.up * 0.10)
     return {"upper": du, "fore": _unit(target_dir), "hand": _unit(target_dir)}
 
 
@@ -257,11 +258,12 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int, target_point=Non
             specs.append({"fraction": frac, "aims": _arm_aims("R", dirs)})
         return specs
     if movement_id == "point-at-monitor":
-        shoulder = ctx.pos["upperarm01.R"]
+        shoulder_r = ctx.pos["upperarm01.R"]
+        shoulder_mid = (shoulder_r + ctx.pos.get("upperarm01.L", shoulder_r)) / 2.0
         if target_direction is not None:
             tdir = _unit(np.asarray(target_direction, float))
         elif target_point is not None:
-            tdir = _unit(np.asarray(target_point, float) - shoulder)
+            tdir = _unit(np.asarray(target_point, float) - shoulder_mid)
         else:
             # PHY8: no default target. Pointing without a caller target
             # is an error, never a silently invented monitor position.
@@ -269,7 +271,10 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int, target_point=Non
                 "point-at-monitor requires target_point (or target_direction) "
                 "from the caller; there is no default target"
             )
-        aims = _arm_aims("R", _point_dirs(ctx, tdir))
+        # PHY14: nearer arm by target side (the calculated path is the
+        # production one; this keeps the keyed specs consistent).
+        side = "L" if float(tdir @ ctx.side) > 0.0 else "R"
+        aims = _arm_aims(side, _point_dirs(ctx, tdir, side))
         return [{"fraction": f, "aims": aims} for f in (0.35, 0.45, 0.55, 0.65)]
     if movement_id == "lean-forward":
         aims = _lean_aims(ctx, rng)

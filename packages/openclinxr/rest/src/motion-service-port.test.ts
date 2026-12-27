@@ -152,6 +152,29 @@ describe("validateMotionClip", () => {
       validateMotionClip(liveClip({ source: "fallback", checks: { passed: false, failed: ["hand_depth"] } }), "raise-right-arm"),
     ).toMatchObject({ ok: false, reason: "checks_not_passed" });
   });
+  it("PHY14: a bounded translation track passes through; over-bound or malformed is refused", () => {
+    const flat = (v: number) => Array.from({ length: frames * 3 }, (_, i) => (i % 3 === 0 ? v : 0));
+    const ok = validateMotionClip(liveClip({ translations: { spine03: flat(0.03) } }), "raise-right-arm");
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.clip.translations?.["spine03"]).toHaveLength(frames * 3);
+    expect(validateMotionClip(liveClip(), "raise-right-arm")).toMatchObject({ ok: true });
+    if (validateMotionClip(liveClip(), "raise-right-arm").ok) {
+      const plain = validateMotionClip(liveClip(), "raise-right-arm");
+      if (plain.ok) expect(plain.clip.translations).toBeUndefined();
+    }
+    expect(validateMotionClip(liveClip({ translations: { spine03: flat(0.2) } }), "raise-right-arm")).toMatchObject({
+      ok: false,
+      reason: "translation_out_of_bounds",
+    });
+    expect(validateMotionClip(liveClip({ translations: { spine03: [0, 0, 0] } }), "raise-right-arm")).toMatchObject({
+      ok: false,
+      reason: "translation_length_mismatch",
+    });
+    expect(validateMotionClip(liveClip({ translations: { spine03: flat(Number.NaN) } }), "raise-right-arm")).toMatchObject({
+      ok: false,
+      reason: "track_value_non_finite",
+    });
+  });
   it("rejects a late/error service answer with its status", () => {
     expect(validateMotionClip({ ok: false, status: "late", reason: "deadline passed while waiting" }, "raise-right-arm")).toMatchObject({
       ok: false,

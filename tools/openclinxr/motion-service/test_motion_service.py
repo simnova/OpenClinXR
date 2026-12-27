@@ -430,15 +430,24 @@ class CalculatedTest(unittest.TestCase):
         self.assertGreaterEqual(min(rises.values()), 0.02, rises)
 
     def test_deep_breath_moves_chest_at_least_8mm(self):
+        # PHY14: the chest rise rides the bounded translation track (the
+        # rotation tracks alone are near-rest by design now).
         eng = self._engine()
         res = eng.generate(extended_request(movement="deep-breath"))
+        self.assertIn("translations", res)
         skel = Skeleton.from_dict({"nodes": _extended_nodes()})
         pose = RestingPose.load(extended_pose())
         world = fk_all(skel, pose)
-        pos, _rots = frame_positions(skel, pose, world, res["tracks"], res["frames"], {"spine03"})
+        pos, _rots = frame_positions(skel, pose, world, res["tracks"], res["frames"], {"spine03", "head"})
+        offsets = collision._translation_world_offsets(skel, world, res["translations"], res["frames"])
+        pos["spine03"] = pos["spine03"] + offsets["spine03"]
+        pos["head"] = pos["head"] + offsets["head"]
         rest = world[skel.name2idx["spine03"]][:3, 3]
         disp = float(np.max(np.linalg.norm(pos["spine03"] - rest, axis=1)))
         self.assertGreaterEqual(disp, 0.008)
+        head_rest = world[skel.name2idx["head"]][:3, 3]
+        head_disp = float(np.max(np.linalg.norm(pos["head"] - head_rest, axis=1)))
+        self.assertLessEqual(head_disp, 0.02, head_disp)
 
     def test_calculated_movement_never_asks_the_model(self):
         eng = self._engine()
@@ -853,7 +862,12 @@ class MovementGoalTest(unittest.TestCase):
         self.assertTrue(res["ok"], res.get("checks"))
         breath = res["checks"]["goal"]["deepBreath"]
         self.assertGreaterEqual(breath["chestExpansionM"], 0.020)
-        self.assertIn("spine extension", breath["drivenBy"])
+        # PHY14: chest rise is measured relative to head and pelvis, and
+        # the head itself must stay put.
+        self.assertGreaterEqual(breath["chestRelHeadM"], 0.018)
+        self.assertGreaterEqual(breath["chestRelPelvisM"], 0.018)
+        self.assertLessEqual(breath["headTravelM"], 0.020)
+        self.assertIn("translation track", breath["drivenBy"])
         skel = Skeleton.from_dict({"nodes": _extended_nodes()})
         pose = RestingPose.load(extended_pose())
         world = fk_all(skel, pose)
@@ -901,7 +915,9 @@ class MovementGoalTest(unittest.TestCase):
         skel = Skeleton.from_dict({"nodes": _extended_nodes()})
         pose = RestingPose.load(_supine_pose())
         world = fk_all(skel, pose)
-        tracks, frames = calculated_mod.build_tracks("raise-right-arm", skel, pose, world, "lying", 3.0, 42)
+        tracks, frames, _translations = calculated_mod.build_tracks(
+            "raise-right-arm", skel, pose, world, "lying", 3.0, 42
+        )
         surfaces = collision.build_surfaces(skel, pose, world, "lying", set(tracks))
         corrected, _report = collision.correct_tracks(skel, pose, world, tracks, set(tracks), surfaces)
         goal = collision.goal_checks(skel, pose, world, corrected, "raise-right-arm", "lying")
@@ -918,13 +934,15 @@ class PointFrameTest(unittest.TestCase):
         skel = Skeleton.from_dict({"nodes": _extended_nodes()})
         pose_obj = RestingPose.load(pose)
         world = fk_all(skel, pose_obj)
+        # PHY14: measure the arm the clip used (nearer arm by target side).
+        side = "L" if "wrist.L" in tracks else "R"
         # Hold frame: where the index tip is farthest from the shoulder.
         best_f, best_dir = 0, None
-        tracked = {"upperarm01.R", "finger2-3.R"}
+        tracked = {f"upperarm01.{side}", f"finger2-3.{side}"}
         for f in range(frames):
             d = {b: np.array(v[f * 3 : f * 3 + 3], float) for b, v in tracks.items()}
             got = fk_with_deltas(skel, pose_obj, world, d, tracked)
-            vec = got["finger2-3.R"][1] - got["upperarm01.R"][1]
+            vec = got[f"finger2-3.{side}"][1] - got[f"upperarm01.{side}"][1]
             if best_dir is None or np.linalg.norm(vec) > np.linalg.norm(best_dir):
                 best_f, best_dir = f, vec
         svc_dir = best_dir / max(np.linalg.norm(best_dir), 1e-12)

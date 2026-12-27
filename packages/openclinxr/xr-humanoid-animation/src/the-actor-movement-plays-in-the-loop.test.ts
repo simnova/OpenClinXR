@@ -491,6 +491,63 @@ describe("PHY11 actor movement in the real loop", () => {
       "unknown_bone:nosuchbone.R",
     ]);
   });
+
+  it("PHY14: a bounded translation track moves the bone and fades back to its base position", () => {
+    clearActorMovementPlayer();
+    const events: ActorMovementPlaybackEvent[] = [];
+    setActorMovementEvidenceListener((event) => events.push(event));
+    const built = buildSlot("seated");
+    built.scene.updateMatrixWorld(true);
+    drive(built, 3, 0);
+    const spine = built.bones["spine03"] as THREE.Bone;
+    const baseZ = spine.position.z;
+    const peak = 0.03;
+    const env = (i: number) => Math.sin((i / (FRAMES - 1)) * Math.PI);
+    const clip = {
+      frames: FRAMES,
+      fps: 30,
+      tracks: {
+        spine03: Array.from({ length: FRAMES }, (_, i) => [0, 0, 0.02 * env(i)]).flat(),
+      },
+      translations: {
+        spine03: Array.from({ length: FRAMES }, (_, i) => [0, 0, peak * env(i)]).flat(),
+      },
+    };
+    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "deep-breath", clip }).playback).toBe("playing");
+    let maxOffset = 0;
+    for (let f = 3; f < 400 && !events.some((e) => e.playback === "finished"); f += 1) {
+      updateGeneratedHumanoidAnimations(built.ctx, 1 / 60, f * (1000 / 60), camera, null);
+      maxOffset = Math.max(maxOffset, Math.abs(spine.position.z - baseZ));
+    }
+    expect(events.some((e) => e.playback === "finished")).toBe(true);
+    expect(maxOffset, "translation track never moved the bone").toBeGreaterThan(0.02);
+    expect(Math.abs(spine.position.z - baseZ), "bone did not return to its base position").toBeLessThan(1e-6);
+  });
+
+  it("PHY14: an over-bound translation track is refused and a rotation-only clip never writes positions", () => {
+    clearActorMovementPlayer();
+    setActorMovementEvidenceListener(() => undefined);
+    const built = buildSlot("seated");
+    built.scene.updateMatrixWorld(true);
+    drive(built, 3, 0);
+    const spine = built.bones["spine03"] as THREE.Bone;
+    const basePos = spine.position.clone();
+    const tooFar = {
+      frames: FRAMES,
+      fps: 30,
+      tracks: { spine03: Array.from({ length: FRAMES * 3 }, () => 0) },
+      translations: { spine03: Array.from({ length: FRAMES }, () => [0, 0, 0.2]).flat() },
+    };
+    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "deep-breath", clip: tooFar })).toEqual({
+      playback: "refused",
+      reason: "invalid_clip",
+    });
+    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) }).playback).toBe(
+      "playing",
+    );
+    drive(built, 60, 3);
+    expect(spine.position.distanceTo(basePos), "rotation-only clip wrote a bone position").toBeLessThan(1e-9);
+  });
 });
 
 function buildIdleHumanoid(): THREE.Object3D {

@@ -122,16 +122,16 @@
       "patterns": ["point.*(monitor|chart|screen)", "show me.*(monitor|chart|screen)"],
       "prompts": {
         "seated": [
-          "A seated person points with their right hand toward the bedside",
+          "A seated person points with one hand toward the bedside",
           "monitor beside them, then lowers their hand back to their lap."
         ],
         "lying": [
-          "A person lying on their back on a stretcher points with their",
-          "right hand toward the bedside monitor, then lowers their hand",
+          "A person lying on their back on a stretcher points with one",
+          "hand toward the bedside monitor, then lowers their hand",
           "back beside their body."
         ],
         "standing": [
-          "A standing person points with their right hand toward a monitor",
+          "A standing person points with one hand toward a monitor",
           "beside them and lowers their hand."
         ]
       },
@@ -142,9 +142,15 @@
         "finger3-1.R", "finger3-2.R", "finger3-3.R",
         "finger4-1.R", "finger4-2.R", "finger4-3.R",
         "finger5-1.R", "finger5-2.R", "finger5-3.R",
+        "shoulder01.L", "upperarm01.L", "lowerarm01.L", "lowerarm02.L", "wrist.L",
+        "finger1-1.L", "finger1-2.L", "finger1-3.L",
+        "finger2-1.L", "finger2-2.L", "finger2-3.L",
+        "finger3-1.L", "finger3-2.L", "finger3-3.L",
+        "finger4-1.L", "finger4-2.L", "finger4-3.L",
+        "finger5-1.L", "finger5-2.L", "finger5-3.L",
         "neck02", "neck03", "head"
       ],
-      "return_hands": ["wrist.R"]
+      "return_hands": ["wrist.R", "wrist.L"]
     },
     {
       "id": "lean-forward",

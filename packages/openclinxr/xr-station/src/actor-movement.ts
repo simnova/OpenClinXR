@@ -28,6 +28,8 @@ export type ValidatedActorMovementClip = {
   frames: number;
   fps: number;
   tracks: Record<string, number[]>;
+  /** PHY14 bounded translation track (deep-breath only); absent otherwise. */
+  translations?: Record<string, number[]>;
   checks: unknown;
 };
 
@@ -39,6 +41,8 @@ export type ValidatedActorMovement = {
 const MAX_BYTES = 1_000_000;
 const MAX_BONES = 64;
 const MAX_FRAMES = 240;
+/** PHY14: bounded translation track, per-frame vector norm cap (metres). */
+const MAX_TRANSLATION_M = 0.05;
 const BONE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,6 +107,28 @@ export function validateActorMovementResponse(raw: unknown): ValidatedActorMovem
     }
   }
 
+  // PHY14: optional bounded translation track, same shape discipline.
+  let translations: Record<string, number[]> | undefined;
+  const rawTranslations = clip["translations"];
+  if (rawTranslations !== undefined && rawTranslations !== null) {
+    if (!isRecord(rawTranslations)) return invalid(movementId, "translations_invalid");
+    const translationBones = Object.keys(rawTranslations);
+    if (translationBones.length > MAX_BONES) return invalid(movementId, "translations_out_of_limits");
+    for (const bone of translationBones) {
+      if (!BONE_NAME.test(bone)) return invalid(movementId, "bone_name_invalid");
+      const values = rawTranslations[bone];
+      if (!Array.isArray(values) || values.length !== frames * 3) return invalid(movementId, "translation_length_mismatch");
+      if (!values.every((value) => typeof value === "number" && Number.isFinite(value))) {
+        return invalid(movementId, "track_value_non_finite");
+      }
+      for (let f = 0; f < frames; f += 1) {
+        const norm = Math.hypot(values[f * 3] as number, values[f * 3 + 1] as number, values[f * 3 + 2] as number);
+        if (norm > MAX_TRANSLATION_M + 1e-9) return invalid(movementId, "translation_out_of_bounds");
+      }
+    }
+    translations = rawTranslations as Record<string, number[]>;
+  }
+
   return {
     summary: {
       movementId,
@@ -112,6 +138,12 @@ export function validateActorMovementResponse(raw: unknown): ValidatedActorMovem
       boneCount: boneNames.length,
       ...(checksPassed !== undefined ? { checksPassed } : {}),
     },
-    clip: { frames, fps, tracks: tracks as Record<string, number[]>, checks: checks ?? null },
+    clip: {
+      frames,
+      fps,
+      tracks: tracks as Record<string, number[]>,
+      ...(translations !== undefined ? { translations } : {}),
+      checks: checks ?? null,
+    },
   };
 }

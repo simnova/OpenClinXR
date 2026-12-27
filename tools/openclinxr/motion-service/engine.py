@@ -76,19 +76,30 @@ def _target_from_request(request: dict):
     return None, None
 
 
-def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0):
+def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0, side=None):
     """Index-finger aim at the peak frame of the FINAL tracks (PHY8):
     angle between the index chord (wrist -> finger2-3) and the target
     direction from the wrist at that frame. `remainingAngleDeg` is
     that angle: 0-ish when the aim was reached, the un-reached
-    remainder when the arm's direction limits fell short."""
+    remainder when the arm's direction limits fell short.
+
+    PHY14: measured on the arm the clip actually used (detected from
+    the tracks when `side` is not given); the result records it as
+    `arm` ("L"/"R")."""
     import numpy as np
 
-    tip = next((n for n in ("finger2-3.R", "finger2-2.R", "finger2-1.R", "finger3-3.R") if n in skel.name2idx), None)
-    if tip is None or "wrist.R" not in skel.name2idx or not frames:
+    if side not in ("L", "R"):
+        side = "L" if "wrist.L" in tracks else "R"
+    wrist_name = f"wrist.{side}"
+    shoulder_name = f"upperarm01.{side}"
+    tip = next(
+        (n for n in (f"finger2-3.{side}", f"finger2-2.{side}", f"finger2-1.{side}", f"finger3-3.{side}") if n in skel.name2idx),
+        None,
+    )
+    if tip is None or wrist_name not in skel.name2idx or not frames:
         return None
-    rest_wrist = rest_world[skel.name2idx["wrist.R"]][:3, 3]
-    rest_shoulder = rest_world[skel.name2idx["upperarm01.R"]][:3, 3] if "upperarm01.R" in skel.name2idx else rest_wrist
+    rest_wrist = rest_world[skel.name2idx[wrist_name]][:3, 3]
+    rest_shoulder = rest_world[skel.name2idx[shoulder_name]][:3, 3] if shoulder_name in skel.name2idx else rest_wrist
     if tkind == "direction":
         tdir = np.asarray(tval, float)
         tdir = tdir / max(float(np.linalg.norm(tdir)), 1e-12)
@@ -96,8 +107,8 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
         tv = np.asarray(tval, float)
         tdir = tv - rest_shoulder
         tdir = tdir / max(float(np.linalg.norm(tdir)), 1e-12)
-    shoulder_bone = "upperarm01.R" if "upperarm01.R" in skel.name2idx else "wrist.R"
-    tracked = {"wrist.R", tip, shoulder_bone}
+    shoulder_bone = shoulder_name if shoulder_name in skel.name2idx else wrist_name
+    tracked = {wrist_name, tip, shoulder_bone}
     # PHY11b: aim is judged at the best hold frame in the plateau window
     # (30%-75% of the clip), not one fixed frame -- the lying point now
     # staggers wrist rotation after the arm lift, so the full aim lands
@@ -108,7 +119,7 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
     for f in range(lo_f, hi_f + 1):
         d = {b: np.array(v[f * 3 : f * 3 + 3], float) for b, v in tracks.items()}
         got = fk_with_deltas(skel, pose, rest_world, d, tracked)
-        wr, tp = got["wrist.R"][1], got[tip][1]
+        wr, tp = got[wrist_name][1], got[tip][1]
         idx_dir = tp - wr
         idx_dir = idx_dir / max(float(np.linalg.norm(idx_dir)), 1e-12)
         if tkind == "direction":
@@ -132,6 +143,7 @@ def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0
         "remainingAngleDeg": round(ang, 2),
         "reachable": bool(ang <= 5.0),
         "targetKind": tkind,
+        "arm": side,
     }
 
 
@@ -243,11 +255,29 @@ class MotionEngine:
             if result.get("ok"):
                 return {**result, "attempts": attempts, "calculatedBackup": True}
             last_failure = result
+        # PHY14: pointing picks the nearer arm first; when that arm misses
+        # its goal, try the other arm once before giving up.
+        if movement_id == "point-at-monitor" and last_failure is not None:
+            aim = last_failure.get("pointAim") if isinstance(last_failure, dict) else None
+            failed = (last_failure.get("checks") or {}).get("failed") or []
+            if aim and "goal_point_aim" in failed:
+                other = "R" if aim.get("arm") == "L" else "L"
+                attempts += 1
+                try:
+                    result = self._generate_once(request, force_calculated=True, point_side=other)
+                except ValueError as exc:
+                    refused = _point_refusal(exc, movement_id)
+                    if refused is not None:
+                        return refused
+                    raise
+                if result.get("ok"):
+                    return {**result, "attempts": attempts, "pointArmRetry": True}
+                last_failure = result
         if last_failure is not None:
             return {**last_failure, "attempts": attempts}
         return {"ok": False, "status": "failed_checks", "reason": "no_attempt", "movement": movement_id}
 
-    def _generate_once(self, request: dict, force_calculated: bool = False) -> dict:
+    def _generate_once(self, request: dict, force_calculated: bool = False, point_side: str | None = None) -> dict:
         started = time.perf_counter()
         resolved = movements_mod.resolve(request, self.movements)
         duration = float(request.get("duration", 3.0))
@@ -281,6 +311,7 @@ class MotionEngine:
                 rest_fp,
                 bool(request.get("correct", True)),
                 bool(force_calculated),
+                point_side,
                 json.dumps(target_val, sort_keys=True, default=str) if target_val is not None else None,
             ],
             sort_keys=True,
@@ -310,9 +341,10 @@ class MotionEngine:
             pose, rest_world = cached_pose
         allowed = list(resolved["allowed_bones"])
         constraints_info = {}
+        translations = None
         t_gen0 = time.perf_counter()
         if kind == "calculated":
-            tracks, frames = calculated_mod.build_tracks(
+            tracks, frames, translations = calculated_mod.build_tracks(
                 resolved["movement_id"],
                 skel,
                 pose,
@@ -322,6 +354,7 @@ class MotionEngine:
                 seed,
                 target_point=target_val if _tkind == "point" else None,
                 target_direction=target_val if _tkind == "direction" else None,
+                point_side=point_side,
             )
             gen_ms = round((time.perf_counter() - t_gen0) * 1000.0, 1)
         elif kind == "keyed":
@@ -379,7 +412,11 @@ class MotionEngine:
             if collision_report.get("timed_out"):
                 failed = ["correction_timed_out", *failed]
             # PHY11b: the movement goal, measured on these finished tracks.
-            goal = collision_mod.goal_checks(skel, pose, rest_world, tracks, resolved["movement_id"], posture)
+            # PHY14: deep-breath's bounded translation track rides along
+            # untouched by rotation correction and is measured into the goal.
+            goal = collision_mod.goal_checks(
+                skel, pose, rest_world, tracks, resolved["movement_id"], posture, translations
+            )
             failed.extend(goal["failed"])
             point_failed = bool(
                 point_aim and max(point_aim["remainingAngleDeg"], point_aim["armAngleDeg"]) > POINT_GOAL_DEG
@@ -439,7 +476,7 @@ class MotionEngine:
             "cached": False,
             "maxStepDeg": retarget_mod.max_step_deg(tracks),
             "return_hands": resolved["return_hands"],
-            "allowed_bones": sorted(tracks.keys()),
+            "allowed_bones": sorted(set(tracks.keys()) | set(translations or {})),
             "tracks": tracks,
             "collision": collision_report,
             "checks": checks,
@@ -449,6 +486,8 @@ class MotionEngine:
         }
         if point_aim is not None:
             result["pointAim"] = point_aim
+        if translations:
+            result["translations"] = translations
         if constraints_info:
             result["keyposes"] = constraints_info
         pipe_last = getattr(self.generator, "last_pipeline", None)

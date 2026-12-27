@@ -13,6 +13,7 @@ import { createDefaultScenarioRuntime, ScenarioRuntime } from "@openclinxr/scena
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiApplication } from "./index.js";
 import { registerEncounterSessionRoutes } from "./routes/encounter-session-routes.js";
+import { registerReviewRoutes } from "./routes/review-routes.js";
 import { registerSessionRoutes } from "./routes/session-routes.js";
 
 const frames = 90;
@@ -49,6 +50,7 @@ function composeApp() {
     .withRoutes((app, ctx) => {
       registerSessionRoutes(app, ctx);
       registerEncounterSessionRoutes(app, ctx);
+      registerReviewRoutes(app, ctx);
     })
     .build().app;
 }
@@ -315,6 +317,39 @@ describe("PHY10 actor movement routes", () => {
     expect(ended.status).toBe(200);
     const gone = await app.request(`/sessions/${sessionStationRunId}/actor-movements/${first.movement.refId}`);
     expect(gone.status).toBe(404);
+  });
+
+  it("PHY14 item 4: a late clip failure after the reply is recorded in trace evidence only, never as learner text", async () => {
+    vi.stubEnv("OPENCLINXR_MOTION_SERVICE_URL", "http://127.0.0.1:18991");
+    // The clip fails its checks, so the movement settles to none -- after
+    // the spoken reply has already gone out saying yes.
+    stubMotionFetch((requestBody) => new Response(liveClipFor(String(requestBody["movement"]), false), { status: 200 }));
+    const response = await actorResponse("can you raise your right arm?");
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as ActorResponseBody;
+    expect(body.response.text.trim().length).toBeGreaterThan(0);
+    expect(body.movement).toMatchObject({ id: "raise-right-arm", state: "pending" });
+    const fetched = await app.request(`/sessions/${sessionStationRunId}/actor-movements/${body.movement.refId}`);
+    expect(fetched.status).toBe(200);
+    const fetchedBody = (await fetched.json()) as { state: string; reason?: string };
+    expect(fetchedBody.state).toBe("none");
+    // The failure is in the trace evidence...
+    await vi.waitFor(async () => {
+      const eventsResponse = await app.request(`/sessions/${sessionStationRunId}/trace-events`);
+      expect(eventsResponse.status).toBe(200);
+      const events = (await eventsResponse.json()) as Array<{
+        tag?: string;
+        actorId?: string;
+        payload?: Record<string, unknown>;
+      }>;
+      const failure = events.find((event) => event.tag === "actor_movement_failed");
+      expect(failure?.payload).toMatchObject({ movementId: "raise-right-arm" });
+      expect(typeof failure?.payload?.["reason"]).toBe("string");
+    });
+    // ...and never in learner-visible text: the reply that already went
+    // out carries no failure wording.
+    expect(body.response.text).not.toContain("checks_not_passed");
+    expect(body.response.text.toLowerCase()).not.toContain("failed");
   });
 
   it("unknown movement ref is 404", async () => {

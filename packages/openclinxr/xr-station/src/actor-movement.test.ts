@@ -66,6 +66,22 @@ describe("validateActorMovementResponse (PHY10 client receipt check)", () => {
     expect(validateActorMovementResponse("nope").summary.state).toBe("invalid");
     expect(validateActorMovementResponse({ movementId: "wave", state: "weird" }).summary.reason).toBe("state_unrecognized");
   });
+  it("PHY14: a bounded translation track passes through; over-bound is invalid", () => {
+    const flat = (v: number) => Array.from({ length: frames * 3 }, (_, i) => (i % 3 === 0 ? v : 0));
+    const withTranslations = clipResponse();
+    (withTranslations.clip as Record<string, unknown>)["translations"] = { spine03: flat(0.03) };
+    const ok = validateActorMovementResponse(withTranslations);
+    expect(ok.summary.state).toBe("live");
+    expect(ok.clip?.translations?.["spine03"]).toHaveLength(frames * 3);
+    expect(validateActorMovementResponse(clipResponse()).clip?.translations).toBeUndefined();
+
+    const overBound = clipResponse();
+    (overBound.clip as Record<string, unknown>)["translations"] = { spine03: flat(0.2) };
+    expect(validateActorMovementResponse(overBound).summary).toMatchObject({
+      state: "invalid",
+      reason: "translation_out_of_bounds",
+    });
+  });
   it("accepts a saved fallback clip without checks, rejects one with failing checks", () => {
     const saved = clipResponse({ state: "fallback" });
     delete (saved.clip as Record<string, unknown>)["checks"];

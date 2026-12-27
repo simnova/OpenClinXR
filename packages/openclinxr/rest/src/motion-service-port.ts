@@ -34,6 +34,9 @@ export type MotionPosture = ExamRequestPosture;
 export const MOTION_CLIP_MAX_BYTES = 1_000_000;
 export const MOTION_CLIP_MAX_BONES = 64;
 export const MOTION_CLIP_MAX_FRAMES = 240;
+/** PHY14: a clip may carry one bounded translation track (deep-breath):
+ * local bone offsets in metres, per-frame vector norm at most this. */
+export const MOTION_CLIP_MAX_TRANSLATION_M = 0.05;
 /** 8 passed the same checks as 15 on 40 arm movements (5 people and postures) and took a third less time. */
 const MOTION_STEPS = 8;
 export const MOTION_SERVICE_DEADLINE_MS = 2_000;
@@ -322,6 +325,8 @@ export interface ValidatedMotionClip {
   fps: number;
   duration?: number;
   tracks: Record<string, number[]>;
+  /** PHY14 bounded translation track (deep-breath only); absent otherwise. */
+  translations?: Record<string, number[]>;
   checks: unknown;
   elapsedMs?: number;
 }
@@ -386,6 +391,29 @@ export function validateMotionClip(raw: unknown, expectedMovementId: ExamMovemen
       return { ok: false, reason: "track_value_non_finite" };
     }
   }
+  // PHY14: optional bounded translation track, same shape discipline.
+  let translations: Record<string, number[]> | undefined;
+  const rawTranslations = raw["translations"];
+  if (rawTranslations !== undefined && rawTranslations !== null) {
+    if (!isRecord(rawTranslations)) return { ok: false, reason: "translations_invalid" };
+    const translationBones = Object.keys(rawTranslations);
+    if (translationBones.length > MOTION_CLIP_MAX_BONES) return { ok: false, reason: "translations_out_of_limits" };
+    for (const bone of translationBones) {
+      if (!BONE_NAME.test(bone)) return { ok: false, reason: "bone_name_invalid" };
+      const values = rawTranslations[bone];
+      if (!Array.isArray(values) || values.length !== frames * 3) {
+        return { ok: false, reason: "translation_length_mismatch" };
+      }
+      if (!values.every((value) => typeof value === "number" && Number.isFinite(value))) {
+        return { ok: false, reason: "track_value_non_finite" };
+      }
+      for (let f = 0; f < frames; f += 1) {
+        const norm = Math.hypot(values[f * 3] as number, values[f * 3 + 1] as number, values[f * 3 + 2] as number);
+        if (norm > MOTION_CLIP_MAX_TRANSLATION_M + 1e-9) return { ok: false, reason: "translation_out_of_bounds" };
+      }
+    }
+    translations = rawTranslations as Record<string, number[]>;
+  }
   return {
     ok: true,
     clip: {
@@ -395,6 +423,7 @@ export function validateMotionClip(raw: unknown, expectedMovementId: ExamMovemen
       fps,
       ...(typeof raw["duration"] === "number" ? { duration: raw["duration"] } : {}),
       tracks: tracks as Record<string, number[]>,
+      ...(translations !== undefined ? { translations } : {}),
       checks: checks ?? null,
       ...(typeof raw["elapsedMs"] === "number" ? { elapsedMs: raw["elapsedMs"] } : {}),
     },

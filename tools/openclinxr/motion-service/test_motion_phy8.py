@@ -227,6 +227,55 @@ class PointTest(unittest.TestCase):
         self.assertLessEqual(ms, 10.0, ms)
         self.assertLessEqual(mc, 3.0, mc)
 
+    def test_point_to_the_left_uses_the_left_arm(self):
+        # PHY14: a monitor 90 deg to the person's left is pointed at with
+        # the nearer (left) arm; the right arm alone missed this goal.
+        eng = MotionEngine(StubGenerator())
+        skel, pose, world = _extended()
+        fr = person_frame(skel, world)
+        target = fr["positions"]["upperarm01.L"] + fr["side"] * 0.8 + fr["facing"] * 0.05 + fr["world_up"] * 0.1
+        res = eng.generate(
+            base.extended_request(movement="point-at-monitor", duration=3.0, seed=7, target_point=target.tolist())
+        )
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["pointAim"]["arm"], "L")
+        self.assertIn("wrist.L", res["tracks"])
+        self.assertIn("finger2-1.L", res["tracks"])
+        self.assertNotIn("wrist.R", res["tracks"])
+        self.assertLessEqual(res["pointAim"]["indexAngleDeg"], 15.0)
+        self.assertLessEqual(res["pointAim"]["armAngleDeg"], 15.0)
+        self.assertIn("wrist.L", res["allowed_bones"])
+
+    def test_point_retries_the_other_arm_when_the_first_misses_its_goal(self):
+        # PHY14: when the nearer arm misses the aim goal, the engine
+        # retries once with the other arm instead of failing the point.
+        eng = MotionEngine(StubGenerator())
+        original = MotionEngine._generate_once
+        calls = []
+
+        def fake_first(self, request, force_calculated=False, point_side=None):
+            calls.append(point_side)
+            if point_side is None:
+                return {
+                    "ok": False,
+                    "status": "failed_checks",
+                    "reason": "target_not_reached",
+                    "movement": "point-at-monitor",
+                    "checks": {"passed": False, "failed": ["goal_point_aim"], "goalPassed": False},
+                    "pointAim": {"arm": "L", "indexAngleDeg": 40.0, "armAngleDeg": 42.0, "remainingAngleDeg": 40.0},
+                }
+            return original(self, request, force_calculated=force_calculated, point_side=point_side)
+
+        with mock.patch.object(MotionEngine, "_generate_once", fake_first):
+            target = self._target()  # right-side target: retry must use R
+            res = eng.generate(
+                base.extended_request(movement="point-at-monitor", duration=3.0, seed=7, target_point=target.tolist())
+            )
+        self.assertEqual(calls, [None, "R"])
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(res.get("pointArmRetry"))
+        self.assertEqual(res["pointAim"]["arm"], "R")
+
     def test_point_without_target_is_an_error(self):
         eng = MotionEngine(StubGenerator())
         with self.assertRaises(ValueError) as ctx:
@@ -234,12 +283,19 @@ class PointTest(unittest.TestCase):
         self.assertIn("target_point", str(ctx.exception))
 
     def test_missed_target_is_refused_with_the_remaining_angle(self):
+        # PHY14: either arm alone can miss a direction the other reaches
+        # (straight up: the right arm falls short, the retry with the left
+        # arm lands it -- see test_point_retries_the_other_arm...). A
+        # single forced arm that misses reports the remaining angle and
+        # serves no tracks.
         eng = MotionEngine(StubGenerator())
-        res = eng.generate(
-            base.extended_request(movement="point-at-monitor", duration=3.0, seed=7, target_direction=[0.0, 1.0, 0.0])
+        res = eng._generate_once(
+            base.extended_request(movement="point-at-monitor", duration=3.0, seed=7, target_direction=[0.0, 1.0, 0.0]),
+            point_side="R",
         )
         self.assertEqual((res["ok"], res["reason"]), (False, "target_not_reached"), res)
         self.assertGreater(res["pointAim"]["remainingAngleDeg"], 25.0)
+        self.assertEqual(res["pointAim"]["arm"], "R")
         self.assertNotIn("tracks", res)
 
 
@@ -339,27 +395,37 @@ class WristLimitTest(unittest.TestCase):
 
 
 class BreathTest(unittest.TestCase):
-    def test_lying_breath_targets_compensate_at_wrist(self):
-        import calculated
-        from keyposes import PersonContext
+    """PHY14: the breath lifts the chest relative to a still head/pelvis
+    (bounded translation track), instead of bending the whole spine so
+    the head travels ~10 cm."""
 
-        skel, pose, world = _extended()
-        ctx = PersonContext(skel, pose, world, "lying")
-        loc = calculated.movement_targets("deep-breath", ctx, 0.5, {"amp": 1.0, "phase": 0.0})
-        self.assertIn("wrist.R", loc)
-        self.assertIn("wrist.L", loc)
+    def test_deep_breath_translation_track_is_bounded(self):
+        eng = MotionEngine(StubGenerator())
+        res = eng.generate(base.extended_request(movement="deep-breath", duration=1.5, seed=7))
+        self.assertTrue(res["ok"], res)
+        translations = res.get("translations") or {}
+        self.assertIn("spine03", translations)
+        self.assertIn("head", translations)
+        for bone, vals in translations.items():
+            arr = np.asarray(vals, float).reshape(-1, 3)
+            self.assertEqual(len(arr), res["frames"], bone)
+            self.assertTrue(np.all(np.isfinite(arr)), bone)
+            self.assertLessEqual(float(np.max(np.linalg.norm(arr, axis=1))), 0.05, bone)
+        # Other movements carry no translation track.
+        other = eng.generate(base.extended_request(movement="shrug", duration=1.5, seed=7))
+        self.assertTrue(other["ok"], other)
+        self.assertNotIn("translations", other)
 
-    def test_seated_breath_needs_no_correction_and_moves_chest(self):
+    def test_deep_breath_chest_rises_relative_to_still_head_and_pelvis(self):
         eng = MotionEngine(StubGenerator())
         for seed in (7, 8, 9):
             res = eng.generate(base.extended_request(movement="deep-breath", duration=1.5, seed=seed))
             self.assertTrue(res["ok"], res)
-            self.assertEqual(res["collision"]["corrected_frames"], 0)
-            self.assertLessEqual(res["collision"]["worst_depth_before_mm"], 0.5, res["collision"])
-        skel, pose, world = _extended()
-        pos, _rots = base.frame_positions(skel, pose, world, res["tracks"], res["frames"], {"spine03"})
-        disp = float(np.max(np.linalg.norm(pos["spine03"] - pos["spine03"][0], axis=1)))
-        self.assertGreaterEqual(disp, 0.008, disp)
+            breath = res["checks"]["goal"]["deepBreath"]
+            self.assertGreaterEqual(breath["chestExpansionM"], 0.020, breath)
+            self.assertGreaterEqual(breath["chestRelHeadM"], 0.018, breath)
+            self.assertGreaterEqual(breath["chestRelPelvisM"], 0.018, breath)
+            self.assertLessEqual(breath["headTravelM"], 0.020, breath)
 
 
 class BatchedDepthsTest(unittest.TestCase):

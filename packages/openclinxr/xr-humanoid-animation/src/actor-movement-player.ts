@@ -51,7 +51,7 @@ import {
   releaseOwnedChains,
   sanitiseBoneName,
 } from "@openclinxr/xr-pose";
-import { Quaternion, type Object3D } from "three";
+import { Quaternion, Vector3, type Object3D } from "three";
 
 export type ActorMovementPlaybackState = "playing" | "finished" | "replaced" | "refused";
 
@@ -66,7 +66,18 @@ export type ActorMovementClipInput = {
   frames: number;
   fps: number;
   tracks: Readonly<Record<string, readonly number[]>>;
+  /**
+   * PHY14: optional bounded translation track (deep-breath only): local
+   * bone offsets in metres (parent space), flat xyz per frame. Per-frame
+   * vector norm at most MAX_TRANSLATION_M or the clip is refused. Bones
+   * without a translation entry never have their position written, so
+   * rotation-only clips play exactly as before.
+   */
+  translations?: Readonly<Record<string, readonly number[]>>;
 };
+
+/** PHY14 bound for one frame of translation offset (matches the service). */
+const MAX_TRANSLATION_M = 0.05;
 
 export type EnqueueActorMovementInput = {
   actorId: string;
@@ -96,7 +107,9 @@ const FADE_DEG_PER_SECOND = 180;
 const MAX_STEP_DEG_PER_SECOND = 300;
 
 type ResolvedBone = {
-  values: readonly number[];
+  /** Rotation track values, or null for a translation-only bone. */
+  values: readonly number[] | null;
+  translationValues: readonly number[] | null;
   objects: Object3D[];
   names: string[];
 };
@@ -104,6 +117,9 @@ type ResolvedBone = {
 type OrphanBones = {
   objects: Object3D[];
   start: Map<Object3D, Quaternion>;
+  startPos: Map<Object3D, Vector3>;
+  /** Objects the previous clip translated (their positions fade back). */
+  posObjects: Set<Object3D>;
   names: string[];
   done: boolean;
 };
@@ -122,11 +138,17 @@ type PlayerState = {
   fadeElapsedSeconds: number;
   fadeSeconds: number;
   startQuats: Map<Object3D, Quaternion>;
+  startPos: Map<Object3D, Vector3>;
   outQuats: Map<Object3D, Quaternion>;
+  outPos: Map<Object3D, Vector3>;
   outFadeSeconds: number;
   lastWritten: Map<Object3D, Quaternion>;
   /** The writer pose captured last step per bone (see frameBaseOf). */
   lastBase: Map<Object3D, Quaternion>;
+  lastWrittenPos: Map<Object3D, Vector3>;
+  lastBasePos: Map<Object3D, Vector3>;
+  /** Positions a replaced clip translated that this clip does not: fade back to base, never freeze. */
+  posFadeOut: Array<{ object: Object3D; startPos: Vector3 }>;
   appliedOnce: boolean;
 };
 
@@ -241,6 +263,42 @@ function snapshotOf(objects: readonly Object3D[]): Map<Object3D, Quaternion> {
   return snapshot;
 }
 
+function snapshotPosOf(objects: readonly Object3D[]): Map<Object3D, Vector3> {
+  const snapshot = new Map<Object3D, Vector3>();
+  for (const object of objects) snapshot.set(object, object.position.clone());
+  return snapshot;
+}
+
+/** Translation offset at `timeSeconds`, interpolated like deltaQuatAt. */
+function deltaPosAt(values: readonly number[], frames: number, fps: number, timeSeconds: number): Vector3 {
+  const clamped = Math.min(Math.max(timeSeconds, 0), (frames - 1) / fps);
+  const pos = clamped * fps;
+  const index = Math.floor(pos);
+  const frac = pos - index;
+  const a = index * 3;
+  const b = Math.min(index + 1, frames - 1) * 3;
+  return new Vector3(
+    (values[a] as number) + ((values[b] as number) - (values[a] as number)) * frac,
+    (values[a + 1] as number) + ((values[b + 1] as number) - (values[a + 1] as number)) * frac,
+    (values[a + 2] as number) + ((values[b + 2] as number) - (values[a + 2] as number)) * frac,
+  );
+}
+
+/** Position analogue of frameBaseOf: reuse last step's writer position when nothing but us touched the bone. */
+function frameBasePosOf(state: PlayerState, object: Object3D): Vector3 {
+  const written = state.lastWrittenPos.get(object);
+  if (written !== undefined && object.position.distanceToSquared(written) <= 1e-12) {
+    return (state.lastBasePos.get(object) ?? object.position).clone();
+  }
+  return object.position.clone();
+}
+
+function writePos(state: PlayerState, object: Object3D, desired: Vector3, base: Vector3): void {
+  object.position.copy(desired);
+  state.lastWrittenPos.set(object, object.position.clone());
+  state.lastBasePos.set(object, base.clone());
+}
+
 /**
  * The pose the other writers produced for this bone THIS frame. If no writer
  * touched the bone since our last write (its quaternion still equals what we
@@ -294,20 +352,31 @@ export function enqueueActorMovement(input: EnqueueActorMovementInput): EnqueueA
   if (root === undefined) return refuse(input, "wrong_actor");
   const { clip } = input;
   const trackBones = Object.keys(clip.tracks);
+  const translationBones = clip.translations !== undefined ? Object.keys(clip.translations) : [];
+  const flatOk = (values: readonly number[] | undefined): boolean =>
+    Array.isArray(values) && values.length === clip.frames * 3 &&
+    values.every((value) => typeof value === "number" && Number.isFinite(value));
+  const boundedOk = (values: readonly number[]): boolean => {
+    for (let f = 0; f < clip.frames; f += 1) {
+      const norm = Math.hypot(values[f * 3] as number, values[f * 3 + 1] as number, values[f * 3 + 2] as number);
+      if (norm > MAX_TRANSLATION_M + 1e-9) return false;
+    }
+    return true;
+  };
   const shapeOk =
     Number.isInteger(clip.frames) && clip.frames >= 2 &&
     typeof clip.fps === "number" && clip.fps > 0 &&
     trackBones.length > 0 &&
-    trackBones.every((bone) => {
-      const values = clip.tracks[bone] as readonly number[];
-      return Array.isArray(values) && values.length === clip.frames * 3 &&
-        values.every((value) => typeof value === "number" && Number.isFinite(value));
+    trackBones.every((bone) => flatOk(clip.tracks[bone] as readonly number[])) &&
+    translationBones.every((bone) => {
+      const values = (clip.translations as Readonly<Record<string, readonly number[]>>)[bone] as readonly number[];
+      return flatOk(values) && boundedOk(values);
     });
   if (!shapeOk) return refuse(input, "invalid_clip");
 
   const jointNames = collectJointNames(root);
   const bones: ResolvedBone[] = [];
-  for (const bone of trackBones) {
+  for (const bone of [...trackBones, ...translationBones.filter((name) => !trackBones.includes(name))]) {
     const sanitised = sanitiseBoneName(bone);
     const resolved = resolvePoseBone(sanitised, jointNames) ?? (jointNames.has(sanitised) ? sanitised : null);
     // One skeleton bone is presented once per skinned mesh by the rig index
@@ -315,7 +384,9 @@ export function enqueueActorMovement(input: EnqueueActorMovementInput): EnqueueA
     const objects = resolved === null ? [] : [...new Set(findBonesBySanitisedName(root, resolved))];
     if (objects.length === 0) return refuse(input, `unknown_bone:${bone}`);
     bones.push({
-      values: clip.tracks[bone] as readonly number[],
+      values: (clip.tracks[bone] as readonly number[] | undefined) ?? null,
+      translationValues:
+        clip.translations !== undefined ? ((clip.translations[bone] as readonly number[] | undefined) ?? null) : null,
       objects,
       names: objects.map((object) => object.name),
     });
@@ -332,21 +403,46 @@ export function enqueueActorMovement(input: EnqueueActorMovementInput): EnqueueA
     const orphanObjects = previous.bones
       .flatMap((bone) => bone.objects)
       .filter((object) => !newObjects.has(object));
+    const previousPosObjects = new Set(
+      previous.bones.filter((bone) => bone.translationValues !== null).flatMap((bone) => bone.objects),
+    );
     if (orphanObjects.length > 0) {
       orphans.push({
         objects: orphanObjects,
         start: snapshotOf(orphanObjects),
+        startPos: snapshotPosOf(orphanObjects),
+        posObjects: new Set(orphanObjects.filter((object) => previousPosObjects.has(object))),
         names: orphanObjects.map((object) => object.name),
         done: false,
       });
     }
   }
+  const translatedObjects = bones
+    .filter((bone) => bone.translationValues !== null)
+    .flatMap((bone) => bone.objects);
+  const posFadeOut: Array<{ object: Object3D; startPos: Vector3 }> = [];
+  if (previous !== undefined) {
+    const stillTranslated = new Set(translatedObjects);
+    for (const bone of previous.bones) {
+      if (bone.translationValues === null) continue;
+      for (const object of bone.objects) {
+        if (!stillTranslated.has(object) && !posFadeOut.some((entry) => entry.object === object)) {
+          posFadeOut.push({ object, startPos: object.position.clone() });
+        }
+      }
+    }
+  }
   const startQuats = snapshotOf(bones.flatMap((bone) => bone.objects));
+  const startPos = snapshotPosOf(translatedObjects);
   // Seed lastWritten with the displayed pose so the slew limiter and the
   // frame-base check both see "what is on screen now" from the first step.
   const seededWritten = new Map<Object3D, Quaternion>();
   for (const [object, quat] of startQuats) seededWritten.set(object, quat.clone());
   for (const orphan of orphans) for (const [object, quat] of orphan.start) seededWritten.set(object, quat.clone());
+  const seededWrittenPos = new Map<Object3D, Vector3>();
+  for (const [object, pos] of startPos) seededWrittenPos.set(object, pos.clone());
+  for (const orphan of orphans) for (const [object, pos] of orphan.startPos) seededWrittenPos.set(object, pos.clone());
+  for (const entry of posFadeOut) seededWrittenPos.set(entry.object, entry.startPos.clone());
   states.set(input.actorId, {
     actorId: input.actorId,
     movementId,
@@ -361,10 +457,15 @@ export function enqueueActorMovement(input: EnqueueActorMovementInput): EnqueueA
     fadeElapsedSeconds: 0,
     fadeSeconds: 0,
     startQuats,
+    startPos,
     outQuats: new Map(),
+    outPos: new Map(),
     outFadeSeconds: 0,
     lastWritten: seededWritten,
     lastBase: new Map(),
+    lastWrittenPos: seededWrittenPos,
+    lastBasePos: new Map(),
+    posFadeOut,
     appliedOnce: false,
   });
   emit({ actorId: input.actorId, movementId, playback: "playing" });
@@ -375,9 +476,13 @@ function beginFadeOut(state: PlayerState): void {
   state.phase = "out";
   state.fadeElapsedSeconds = 0;
   state.outQuats = new Map(state.lastWritten);
+  state.outPos = new Map(state.lastWrittenPos);
   for (const bone of state.bones) {
     for (const object of bone.objects) {
       if (!state.outQuats.has(object)) state.outQuats.set(object, object.quaternion.clone());
+      if (bone.translationValues !== null && !state.outPos.has(object)) {
+        state.outPos.set(object, object.position.clone());
+      }
     }
   }
   let maxAngle = 0;
@@ -404,6 +509,11 @@ function writeOrphans(state: PlayerState, u: number, deltaSeconds: number): void
       const base = frameBaseOf(state, object);
       writeLimited(state, object, start.clone().slerp(base, u), deltaSeconds);
       state.lastBase.set(object, base);
+      if (orphan.posObjects.has(object)) {
+        const startPos = orphan.startPos.get(object) as Vector3;
+        const basePos = frameBasePosOf(state, object);
+        writePos(state, object, u >= 1 ? basePos : startPos.clone().lerp(basePos, u), basePos);
+      }
     }
     if (u >= 1) orphan.done = true;
   }
@@ -439,12 +549,47 @@ export function stepActorMovementPlayer(
   }
 
   const clipTarget = (bone: ResolvedBone, base: Quaternion): Quaternion =>
-    base.clone().multiply(deltaQuatAt(bone.values, state.frames, state.fps, state.elapsedSeconds));
+    base.clone().multiply(deltaQuatAt(bone.values as readonly number[], state.frames, state.fps, state.elapsedSeconds));
+
+  // PHY14 translation writes: only bones carrying a translation track
+  // have their position touched; the offset rides the same fade as the
+  // rotations (in: from the enqueue snapshot, main: full offset,
+  // out: back to this frame's writer position).
+  const writeTranslationIn = (bone: ResolvedBone, obj: Object3D, fadeU: number): void => {
+    if (bone.translationValues === null) return;
+    const basePos = frameBasePosOf(state, obj);
+    const target = basePos.clone().add(deltaPosAt(bone.translationValues, state.frames, state.fps, state.elapsedSeconds));
+    const startPos = state.startPos.get(obj) as Vector3;
+    writePos(state, obj, startPos.clone().lerp(target, fadeU), basePos);
+  };
+  const writeTranslationMain = (bone: ResolvedBone, obj: Object3D): void => {
+    if (bone.translationValues === null) return;
+    const basePos = frameBasePosOf(state, obj);
+    writePos(
+      state,
+      obj,
+      basePos.clone().add(deltaPosAt(bone.translationValues, state.frames, state.fps, state.elapsedSeconds)),
+      basePos,
+    );
+  };
+  const writeTranslationOut = (bone: ResolvedBone, obj: Object3D, fadeU: number): void => {
+    if (bone.translationValues === null) return;
+    const basePos = frameBasePosOf(state, obj);
+    const from = (state.outPos.get(obj) ?? obj.position.clone()) as Vector3;
+    writePos(state, obj, fadeU >= 1 ? basePos : from.clone().lerp(basePos, fadeU), basePos);
+  };
+  const writePosFadeOut = (fadeU: number): void => {
+    for (const entry of state.posFadeOut) {
+      const basePos = frameBasePosOf(state, entry.object);
+      writePos(state, entry.object, fadeU >= 1 ? basePos : entry.startPos.clone().lerp(basePos, fadeU), basePos);
+    }
+  };
 
   if (state.phase === "in") {
     if (state.fadeSeconds === 0) {
       let maxAngle = 0;
       for (const bone of state.bones) {
+        if (bone.values === null) continue;
         for (const object of bone.objects) {
           const target0 = clipTarget(bone, frameBaseOf(state, object));
           const start = state.startQuats.get(object) as Quaternion;
@@ -458,13 +603,17 @@ export function stepActorMovementPlayer(
     const u = smoothstep01(state.fadeElapsedSeconds / state.fadeSeconds);
     for (const bone of state.bones) {
       for (const object of bone.objects) {
-        const base = frameBaseOf(state, object);
-        state.lastBase.set(object, base);
-        const target = clipTarget(bone, base);
-        const start = state.startQuats.get(object) as Quaternion;
-        writeLimited(state, object, start.clone().slerp(target, u), deltaSeconds);
+        if (bone.values !== null) {
+          const base = frameBaseOf(state, object);
+          state.lastBase.set(object, base);
+          const target = clipTarget(bone, base);
+          const start = state.startQuats.get(object) as Quaternion;
+          writeLimited(state, object, start.clone().slerp(target, u), deltaSeconds);
+        }
+        writeTranslationIn(bone, object, u);
       }
     }
+    writePosFadeOut(u);
     writeOrphans(state, u, deltaSeconds);
     state.appliedOnce = true;
     declareOwnedChains(root, OWNER_ID, claimNames(state), undefined, undefined, 1);
@@ -482,7 +631,13 @@ export function stepActorMovementPlayer(
       // Transition frame writes the snapshot itself (u = 0): no jump.
       for (const bone of state.bones) {
         for (const object of bone.objects) {
-          writeLimited(state, object, state.outQuats.get(object) as Quaternion, deltaSeconds);
+          if (bone.values !== null) {
+            writeLimited(state, object, state.outQuats.get(object) as Quaternion, deltaSeconds);
+          }
+          if (bone.translationValues !== null && state.outPos.has(object)) {
+            const pos = state.outPos.get(object) as Vector3;
+            writePos(state, object, pos, frameBasePosOf(state, object));
+          }
         }
       }
       state.appliedOnce = true;
@@ -491,11 +646,15 @@ export function stepActorMovementPlayer(
     }
     for (const bone of state.bones) {
       for (const object of bone.objects) {
-        const base = frameBaseOf(state, object);
-        state.lastBase.set(object, base);
-        writeLimited(state, object, clipTarget(bone, base), deltaSeconds);
+        if (bone.values !== null) {
+          const base = frameBaseOf(state, object);
+          state.lastBase.set(object, base);
+          writeLimited(state, object, clipTarget(bone, base), deltaSeconds);
+        }
+        writeTranslationMain(bone, object);
       }
     }
+    writePosFadeOut(1);
     writeOrphans(state, 1, deltaSeconds);
     state.appliedOnce = true;
     declareOwnedChains(root, OWNER_ID, claimNames(state), undefined, undefined, 1);
@@ -510,17 +669,21 @@ export function stepActorMovementPlayer(
   let reachedBase = true;
   for (const bone of state.bones) {
     for (const object of bone.objects) {
-      const base = frameBaseOf(state, object);
-      state.lastBase.set(object, base);
-      const from = state.outQuats.get(object) as Quaternion;
-      // At u = 1 write the base itself: slerp's near-parallel lerp path can
-      // leave ~1e-4 deg of float error, which a strict reach tolerance would
-      // never accept (measured stuck in "out" on head clips ending at rest).
-      const desired = u >= 1 ? base : from.clone().slerp(base, u);
-      writeLimited(state, object, desired, deltaSeconds);
-      if (angleDegBetween(object.quaternion, base) > 1e-3) reachedBase = false;
+      if (bone.values !== null) {
+        const base = frameBaseOf(state, object);
+        state.lastBase.set(object, base);
+        const from = state.outQuats.get(object) as Quaternion;
+        // At u = 1 write the base itself: slerp's near-parallel lerp path can
+        // leave ~1e-4 deg of float error, which a strict reach tolerance would
+        // never accept (measured stuck in "out" on head clips ending at rest).
+        const desired = u >= 1 ? base : from.clone().slerp(base, u);
+        writeLimited(state, object, desired, deltaSeconds);
+        if (angleDegBetween(object.quaternion, base) > 1e-3) reachedBase = false;
+      }
+      writeTranslationOut(bone, object, u);
     }
   }
+  writePosFadeOut(1);
   writeOrphans(state, 1, deltaSeconds);
   state.appliedOnce = true;
   if (u >= 1 && reachedBase) {

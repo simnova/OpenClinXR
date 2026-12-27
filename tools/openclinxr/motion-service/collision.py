@@ -855,12 +855,13 @@ def check_tracks(skel, pose, rest_world, tracks, surfaces) -> dict:
 #   are ~10-25 cm peak to peak).
 # - turn head: yaw of the head's facing direction about the torso (neck)
 #   axis, designed at 45 deg each way; bar 25 deg each way asked for.
-# - deep breath: there is no ribcage scaling in this rig -- the calculated
-#   breath rotates spine05..spine01 cumulatively 12 deg about the side axis
-#   (plus neck/head extension and a shoulder roll), which carries the
-#   chest joint (spine01) ~56 mm along the expansion direction. The goal
-#   measures that carried chest displacement (>=20 mm, about a third of
-#   designed), never head travel.
+# - deep breath (PHY14): the chest rises relative to a head and pelvis
+#   that stay put. The calculated breath carries a bounded translation
+#   wedge (chest bone spine03 +30 mm along the expansion direction,
+#   tapering to +2 mm at the head) plus a few degrees of spine rotation.
+#   The goal measures chest rise relative to head and pelvis (>=18 mm
+#   each; designed ~28-30 mm) and caps head travel (<=10 mm lying,
+#   <=20 mm seated; designed ~2 mm).
 # - lean forward: trunk chord (root->neck02) angle, designed 27-33 deg;
 #   bar 18 deg. Shrug: shoulder joints toward the head, designed >=2 cm;
 #   bar 12 mm. Point-at-monitor is judged in engine.py from its aim angle.
@@ -871,11 +872,44 @@ WAVE_SWING_MIN_M = 0.05
 WAVE_TRAVERSALS_MIN = 2
 HEAD_YAW_MIN_DEG = 25.0
 BREATH_CHEST_MIN_M = 0.020
+BREATH_CHEST_REL_MIN_M = 0.018
+BREATH_HEAD_MAX_LYING_M = 0.010
+BREATH_HEAD_MAX_SEATED_M = 0.020
 LEAN_CHORD_MIN_DEG = 18.0
 SHRUG_RISE_MIN_M = 0.012
 
 
-def _goal_series(skel, pose, rest_world, tracks, tracked):
+def _translation_world_offsets(skel, rest_world, translations, frames):
+    """World-space offset per bone per frame from a bounded local
+    translation track (PHY14): each bone's local offset is rotated by its
+    parent's rest world rotation and added to the parent's world offset,
+    so a descendant with no track of its own still inherits the carry.
+    Breath rotation deltas are a few degrees, so rest rotations suffice
+    (error well under a millimetre at these magnitudes)."""
+    if not translations:
+        return {}
+    flat = {b: np.asarray(v, float).reshape(-1, 3) for b, v in translations.items() if b in skel.name2idx}
+    order = sorted(skel.name2idx.values(), key=lambda i: skel.depth[i])
+    per_frame: dict[str, np.ndarray] = {}
+    acc_by_idx: dict[int, np.ndarray] = {}
+    for i in order:
+        name = skel.nodes[i]["name"]
+        parent = skel.nodes[i]["parent"]
+        inherited = acc_by_idx.get(parent, np.zeros((frames, 3))) if parent >= 0 else np.zeros((frames, 3))
+        local = flat[name] if name in flat else np.zeros((frames, 3))
+        if parent >= 0 and np.any(local):
+            local_world = local @ rest_world[parent][:3, :3].T
+        elif parent < 0:
+            local_world = local
+        else:
+            local_world = np.zeros((frames, 3))
+        acc = inherited + local_world
+        acc_by_idx[i] = acc
+        per_frame[name] = acc
+    return per_frame
+
+
+def _goal_series(skel, pose, rest_world, tracks, tracked, translations=None):
     bones = list(tracks)
     frames = len(np.asarray(tracks[bones[0]], float)) // 3 if bones else 0
     flat = {b: np.asarray(tracks[b], float).reshape(-1, 3) for b in bones}
@@ -888,7 +922,13 @@ def _goal_series(skel, pose, rest_world, tracks, tracked):
             if n in got:
                 rots[n].append(got[n][0])
                 pos[n].append(got[n][1])
-    return {n: np.array(v, float) for n, v in pos.items()}, rots, frames
+    pos = {n: np.array(v, float) for n, v in pos.items()}
+    if translations:
+        offsets = _translation_world_offsets(skel, rest_world, translations, frames)
+        for n in pos:
+            if n in offsets and len(pos[n]) == frames:
+                pos[n] = pos[n] + offsets[n]
+    return pos, rots, frames
 
 
 def _raise_metrics(pos, rest_pos, frame, away, side):
@@ -947,12 +987,14 @@ def _wave_swing_count(wrist, shoulder_rest, side_axis, away, rest_wrist) -> tupl
     return count, round(span, 3)
 
 
-def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str) -> dict:
+def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str, translations=None) -> dict:
     """Did the finished clip actually do the movement? (Beside check_tracks.)
 
     Returns {"passed", "failed", "metrics"}; movements without a goal here
     (free prompts, point-at-monitor -- judged by its aim angle in
-    engine.py) pass with applicable=False."""
+    engine.py) pass with applicable=False. `translations` is the clip's
+    bounded local translation track (deep-breath only, PHY14); measured
+    positions include its world carry."""
     frame = person_frame(skel, rest_world)
     rest_pos = frame["positions"]
     # person_frame falls back to a hip when neck02 is absent (small test
@@ -981,7 +1023,9 @@ def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str) 
     metrics: dict = {"movementId": movement_id, "posture": posture}
 
     def _series(names):
-        pos, rots, _frames = _goal_series(skel, pose, rest_world, tracks, {n for n in names if n in rest_pos})
+        pos, rots, _frames = _goal_series(
+            skel, pose, rest_world, tracks, {n for n in names if n in rest_pos}, translations
+        )
         return pos, rots
 
     if movement_id in ("raise-right-arm", "raise-left-arm", "raise-both-arms", "wave"):
@@ -1030,20 +1074,47 @@ def goal_checks(skel, pose, rest_world, tracks, movement_id: str, posture: str) 
         ):
             failed.append("goal_turn_head_yaw")
     elif movement_id == "deep-breath":
-        pos, _rots = _series({"spine01", "spine03", "upperarm01.L", "upperarm01.R", "head"})
+        pos, _rots = _series({"spine01", "spine03", "upperarm01.L", "upperarm01.R", "head", "root"})
         expansion = frame["facing"] if posture == "lying" else -frame["facing"]
-        chest_name = "spine01" if "spine01" in pos and len(pos["spine01"]) else "spine03"
-        chest_m = None
+        chest_name = "spine03" if "spine03" in pos and len(pos["spine03"]) else "spine01"
+        chest_m = head_along_m = pelvis_along_m = head_travel_m = None
         if chest_name in pos and len(pos[chest_name]):
             along = (pos[chest_name] - rest_pos[chest_name]) @ expansion
-            chest_m = round(float(np.max(along)), 4)
+            k = int(np.argmax(along))
+            chest_m = round(float(along[k]), 4)
+            if "head" in pos and len(pos["head"]):
+                head_along_m = round(float((pos["head"][k] - rest_pos["head"]) @ expansion), 4)
+                head_travel_m = round(float(np.max(np.linalg.norm(pos["head"] - rest_pos["head"], axis=1))), 4)
+            if "root" in pos and len(pos["root"]):
+                pelvis_along_m = round(float((pos["root"][k] - rest_pos["root"]) @ expansion), 4)
+        chest_rel_head = (
+            round(chest_m - head_along_m, 4) if chest_m is not None and head_along_m is not None else None
+        )
+        chest_rel_pelvis = (
+            round(chest_m - pelvis_along_m, 4) if chest_m is not None and pelvis_along_m is not None else None
+        )
         metrics["deepBreath"] = {
             "chestExpansionM": chest_m,
             "chestBone": chest_name,
-            "drivenBy": "spine extension rotation (spine05..spine01 cumulative) carrying chest and shoulders; no ribcage scaling",
+            "chestRelHeadM": chest_rel_head,
+            "chestRelPelvisM": chest_rel_pelvis,
+            "headAlongM": head_along_m,
+            "pelvisAlongM": pelvis_along_m,
+            "headTravelM": head_travel_m,
+            "drivenBy": "bounded translation track on spine/neck bones (chest +30 mm along expansion, neck/head stepped back against the spine rotations' carry) with near-rest spine rotations; no ribcage scaling",
         }
-        if chest_m is None or chest_m < BREATH_CHEST_MIN_M:
+        if (
+            chest_m is None
+            or chest_m < BREATH_CHEST_MIN_M
+            or chest_rel_head is None
+            or chest_rel_head < BREATH_CHEST_REL_MIN_M
+            or chest_rel_pelvis is None
+            or chest_rel_pelvis < BREATH_CHEST_REL_MIN_M
+        ):
             failed.append("goal_deep_breath_chest")
+        head_max = BREATH_HEAD_MAX_LYING_M if posture == "lying" else BREATH_HEAD_MAX_SEATED_M
+        if head_travel_m is None or head_travel_m > head_max:
+            failed.append("goal_deep_breath_head_travel")
     elif movement_id == "lean-forward":
         pos, _rots = _series({"neck02", "root"})
         chord_deg = 0.0

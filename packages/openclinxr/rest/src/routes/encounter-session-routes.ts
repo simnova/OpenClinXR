@@ -111,6 +111,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
     movementActorId: string,
     learnerUtterance: string,
     scenario: Scenario | undefined,
+    atSecond = 0,
   ): { requested: boolean; movement: ActorMovementReceipt } => {
     const addressedActor = scenario?.actors?.find((candidate) => candidate.actorId === movementActorId);
     const sideKey = `${stationRunId}:${movementActorId}`;
@@ -179,7 +180,28 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
               : {}),
         };
         pendingMovements.set(refId, entry);
-        void promise.then(() => markSettled(refId, entry));
+        void promise.then((settled) => {
+          markSettled(refId, entry);
+          // PHY14 item 4: the spoken reply may already have said yes when
+          // the clip's late failure lands. Record it in the trace evidence
+          // only -- no learner-visible text is ever generated for it.
+          if (settled.state === "none") {
+            try {
+              const runtime = resolveSessionRuntime(ctx, stationRunId);
+              runtime.appendLearnerEvent(stationRunId, {
+                eventType: "learner.utterance",
+                atSecond,
+                actorId: movementActorId,
+                tag: "actor_movement_failed",
+                payload: { movementId: detection.movementId, reason: settled.reason ?? "none" },
+              });
+              void persistTraceSnapshot(runtime, persistence, stationRunId).catch(() => undefined);
+            } catch {
+              // Session already gone: the failure still stands in the
+              // GET .../actor-movements/:ref evidence response.
+            }
+          }
+        });
         movement = { id: detection.movementId, refId, state: "pending" };
       }
     } else if (
@@ -342,7 +364,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
       // A named person's movement starts before the model writes the reply, so
       // both are made at the same time, and the prompt can carry the movement
       // instruction. A routed question only knows its person afterwards.
-      const early = actorId.length > 0 ? beginActorMovement(stationRunId, actorId, learnerUtterance, sessionRuntime.scenario) : undefined;
+      const early = actorId.length > 0 ? beginActorMovement(stationRunId, actorId, learnerUtterance, sessionRuntime.scenario, atSecond) : undefined;
       // PHY11b: the reply prompt names the movement about to be tried, or
       // says plainly that it cannot be done when that is already known
       // before the reply (posture gate, or the synchronous no-service /
@@ -369,7 +391,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
       const routedActorId: string | undefined = (result as { routedActorId?: string }).routedActorId;
       const { movement } = early
-        ?? beginActorMovement(stationRunId, routedActorId || result.actorTurnPlan.actorId, learnerUtterance, sessionRuntime.scenario);
+        ?? beginActorMovement(stationRunId, routedActorId || result.actorTurnPlan.actorId, learnerUtterance, sessionRuntime.scenario, atSecond);
       return context.json({ ...result, movement }, 201);
     } catch (error) {
       return sessionErrorResponse(context, error);
