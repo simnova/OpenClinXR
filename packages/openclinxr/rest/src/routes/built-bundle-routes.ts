@@ -86,6 +86,7 @@ export function registerBuiltBundleRoutes(
         a.lodManifest?.abs ?? null,
         a.hairGroom?.abs ?? null,
         a.hairIndex?.abs ?? null,
+        a.restingPose?.abs ?? null,
         ...Object.values(a.tiers).map((t) => t?.abs ?? null),
       ]),
       resolution.room.glb?.abs ?? null,
@@ -125,6 +126,7 @@ export function registerBuiltBundleRoutes(
       put(`a${i}glb`, actor.glb);
       put(`a${i}hair`, actor.hairGroom);
       put(`a${i}hairindex`, actor.hairIndex);
+      put(`a${i}pose`, actor.restingPose);
     });
     if (resolution.kind === "built") {
       put("roomglb", resolution.room.glb);
@@ -154,7 +156,8 @@ export function registerBuiltBundleRoutes(
           lodCatalog: `${base}/lod/a${i}/manifest.json${suffix}`,
           hairIndex: `${base}/files/a${i}hairindex${suffix}`,
           hairGroom: `${base}/files/a${i}hair${suffix}`,
-          sha256: { glb: actor.glb?.sha },
+          ...(actor.restingPose !== null ? { restingPose: `${base}/files/a${i}pose${suffix}` } : {}),
+          sha256: { glb: actor.glb?.sha, ...(actor.restingPose !== null ? { restingPose: actor.restingPose.sha } : {}) },
         })),
         room: resolution.room.glb !== null ? { glb: `${base}/files/roomglb${suffix}`, rig: `${base}/files/roomrig${suffix}` } : null,
         equipment: resolution.equipment.map((row, j) => ({ equipmentId: row.equipmentId, glb: `${base}/files/e${j}glb${suffix}` })),
@@ -180,6 +183,7 @@ export function registerBuiltBundleRoutes(
                 lodCatalog: `${base}/lod/a${i}/manifest.json${suffix}`,
                 hairIndex: `${base}/files/a${i}hairindex${suffix}`,
                 hairGroom: `${base}/files/a${i}hair${suffix}`,
+                ...(actor.restingPose !== null ? { restingPose: `${base}/files/a${i}pose${suffix}` } : {}),
               }
             : {}),
         })),

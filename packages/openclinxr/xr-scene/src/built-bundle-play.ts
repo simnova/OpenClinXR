@@ -39,7 +39,9 @@ export type BuiltBundleActorManifest = {
   lodCatalog?: string | undefined;
   hairIndex?: string | undefined;
   hairGroom?: string | undefined;
-  sha256?: { glb?: string | undefined } | undefined;
+  /** PHY9: settled resting-pose JSON slot (absent = typed pose rules). */
+  restingPose?: string | undefined;
+  sha256?: { glb?: string | undefined; restingPose?: string | undefined } | undefined;
 };
 
 /**
@@ -118,6 +120,7 @@ export type BuiltBundlePlay =
         lodCatalog?: string | undefined;
         hairIndex?: string | undefined;
         hairGroom?: string | undefined;
+        restingPose?: string | undefined;
         glbSha256?: string | undefined;
       }>;
       room: { glb: string; rig?: string | undefined };
@@ -290,6 +293,7 @@ export function resolveBuiltBundlePlay(
       ...(typeof a["lodCatalog"] === "string" ? { lodCatalog: absolutize(a["lodCatalog"], input.apiBaseUrl) } : {}),
       ...(typeof a["hairIndex"] === "string" ? { hairIndex: absolutize(a["hairIndex"], input.apiBaseUrl) } : {}),
       ...(typeof a["hairGroom"] === "string" ? { hairGroom: absolutize(a["hairGroom"], input.apiBaseUrl) } : {}),
+      ...(typeof a["restingPose"] === "string" ? { restingPose: absolutize(a["restingPose"], input.apiBaseUrl) } : {}),
       ...(isRecord(a["sha256"]) && typeof a["sha256"]["glb"] === "string" ? { glbSha256: a["sha256"]["glb"] } : {}),
     }));
   const room = isRecord(body["room"]) && typeof body["room"]["glb"] === "string" ? body["room"] : null;
@@ -502,6 +506,7 @@ export function synthesizeLearnerBundleFromBuiltBundle(
     if (actor.lodCatalog !== undefined) provenanceRefs.push(`built-bundle-lod:${actor.lodCatalog}`);
     if (actor.hairIndex !== undefined) provenanceRefs.push(`built-bundle-hair-index:${actor.hairIndex}`);
     if (actor.hairGroom !== undefined) provenanceRefs.push(`built-bundle-hair-groom:${actor.hairGroom}`);
+    if (actor.restingPose !== undefined) provenanceRefs.push(`built-bundle-resting-pose:${actor.restingPose}`);
     return {
       actorId: actor.actorId,
       embodiment: "humanoid",

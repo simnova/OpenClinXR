@@ -398,6 +398,10 @@
         "kind": "runtime"
       },
       {
+        "name": "applyRestingPoseFrame",
+        "kind": "runtime"
+      },
+      {
         "name": "applySupinePoseHoldingIncline",
         "kind": "runtime"
       },

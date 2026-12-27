@@ -53,12 +53,14 @@ function builtBundleOptionsForAsset(asset: EncounterRuntimeAsset) {
   const lodCatalogUrl = pick("built-bundle-lod:");
   const hairIndexUrl = pick("built-bundle-hair-index:");
   const hairGroomUrl = pick("built-bundle-hair-groom:");
-  return lodCatalogUrl === undefined && hairIndexUrl === undefined && hairGroomUrl === undefined
+  const restingPoseUrl = pick("built-bundle-resting-pose:");
+  return lodCatalogUrl === undefined && hairIndexUrl === undefined && hairGroomUrl === undefined && restingPoseUrl === undefined
     ? undefined
     : {
         ...(lodCatalogUrl !== undefined ? { lodCatalogUrl } : {}),
         ...(hairIndexUrl !== undefined ? { hairIndexUrl } : {}),
         ...(hairGroomUrl !== undefined ? { hairGroomUrl } : {}),
+        ...(restingPoseUrl !== undefined ? { restingPoseUrl } : {}),
       };
 }
 

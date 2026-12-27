@@ -50,6 +50,8 @@ export type LoadHumanoidOptions = {
     lodCatalogUrl?: string | undefined;
     hairIndexUrl?: string | undefined;
     hairGroomUrl?: string | undefined;
+    /** PHY9: settled resting-pose JSON slot for this actor (absent = typed pose rules). */
+    restingPoseUrl?: string | undefined;
   } | undefined;
 };
 
@@ -96,6 +98,14 @@ export function loadGeneratedHumanoidIntoActorSlot(
   actorSlot: Group,
   options: LoadHumanoidOptions,
 ): void {
+  // PHY9: fetch the settled resting pose alongside the GLB; the compose below
+  // awaits it so typed pose writers never run for an actor that carries one.
+  // A failed fetch is no pose (typed rules then behave exactly as before).
+  const restingPosePromise: Promise<unknown> | undefined = options.builtBundle?.restingPoseUrl !== undefined && typeof fetch === "function"
+    ? fetch(options.builtBundle.restingPoseUrl, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() as Promise<unknown> : undefined))
+      .catch(() => undefined)
+    : undefined;
   const primitiveFallbackChildren = [...actorSlot.children];
   for (const child of primitiveFallbackChildren) {
     child.visible = false;
@@ -125,7 +135,8 @@ export function loadGeneratedHumanoidIntoActorSlot(
   // Every compose step below runs unchanged on a tier root: the tier GLBs share mesh names,
   // armature layout, and clip names with the full asset, so rebind/upright/posture/morph/animation
   // binding sees the same contract. Identity (status/provenance/userData asset path) stays the full path.
-  const onHumanoidLoaded = (gltf: LoadedHumanoidGltf, tier: BodyLodTierIndex) => {
+  const onHumanoidLoaded = async (gltf: LoadedHumanoidGltf, tier: BodyLodTierIndex) => {
+      const restingPoseRaw = restingPosePromise !== undefined ? await restingPosePromise : undefined;
       const humanoid = gltf.scene;
       rebindHeadLockedTeeth(humanoid);
       try { assertHumanoidRootUpright(humanoid); } catch (guardError) {
@@ -156,6 +167,13 @@ export function loadGeneratedHumanoidIntoActorSlot(
       if (options.builtBundle?.lodCatalogUrl !== undefined) {
         (humanoid.userData as Record<string, unknown>)["openClinXrBodyLodCatalogUrl"] = options.builtBundle.lodCatalogUrl;
       }
+      // PHY9: the settled pose rides the humanoid root; xr-pose parses/validates
+      // it (a malformed stamp is no pose there) and the loop applies it as rest.
+      const hasRestingPose = restingPoseRaw !== null && typeof restingPoseRaw === "object";
+      if (hasRestingPose) {
+        (humanoid.userData as Record<string, unknown>)["openClinXrRestingPose"] = restingPoseRaw;
+        (humanoid.userData as Record<string, unknown>)["openClinXrRestingPoseUrl"] = options.builtBundle?.restingPoseUrl;
+      }
       (humanoid.userData as Record<string, unknown>)["openClinXrBodyLodInitialTier"] = tier;
       slotUserData["openClinXrActorPosture"] = posture;
       slotUserData["openClinXrActorId"] = options.actorId;
@@ -165,8 +183,8 @@ export function loadGeneratedHumanoidIntoActorSlot(
         (humanoid.userData as Record<string, unknown>)["openClinXrHumanoidRail"] = "library";
         slotUserData["openClinXrHumanoidRail"] = "library";
       }
-      if (posture === "supine") ctx.applySupine(humanoid);
-      else ctx.applyPosture(humanoid, posture);
+      if (!hasRestingPose && posture === "supine") ctx.applySupine(humanoid);
+      else if (!hasRestingPose) ctx.applyPosture(humanoid, posture);
       ctx.morphTargetsNeutralized(humanoid);
       const humanoidSourceComparator = ctx.selectedHumanoidSourceComparator();
       const isRealGarmentPrimaryActor =
@@ -247,9 +265,12 @@ export function loadGeneratedHumanoidIntoActorSlot(
       (humanoid.userData as Record<string, unknown>)["openClinXrClinicalIdlePoseClipPresent"] = ctx.clinicalIdleClipPresent(gltf.animations);
       // #153: skip standing clinical idle / role posture on supine — they overwrite the
       // recumbent limb map at load (frame loop already guards; load path did not).
-      if (!cleanSourceComparatorCapture && posture !== "supine") {
+      if (!cleanSourceComparatorCapture && posture !== "supine" && !hasRestingPose) {
         ctx.applyClinicalIdle(humanoid);
         applyGeneratedHumanoidRoleSpecificPosture(ctx.rolePostureContext(), humanoid, options.actorId);
+      } else if (!cleanSourceComparatorCapture && hasRestingPose) {
+        (humanoid.userData as Record<string, unknown>)["openClinXrRestingPoseLoadPosturePolicy"] =
+          "clinical_idle_and_role_posture_skipped_settled_pose_is_rest";
       } else if (cleanSourceComparatorCapture) {
         (humanoid.userData as Record<string, unknown>)["openClinXrSourceComparatorPosturePolicy"] =
           "source_pose_preserved_for_clean_comparator_capture_no_runtime_posture_override";

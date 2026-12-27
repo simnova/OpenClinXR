@@ -118,6 +118,8 @@ export type ResolvedActor = {
   hairGroom: BundleFileRef | null;
   hairIndex: BundleFileRef | null;
   hairManifest: BundleFileRef | null;
+  /** PHY9: settled resting-pose JSON, where the bundle declares one. */
+  restingPose: BundleFileRef | null;
   ok: boolean;
 };
 export type ResolvedEquipment = { equipmentId: string; glb: BundleFileRef };
@@ -147,6 +149,7 @@ export type BundleShape = {
     glb: string;
     lod?: string | null;
     hair?: { groom?: string; manifest?: string; index?: string };
+    restingPose?: string;
     hashes?: Record<string, string>;
   }>;
   room?: { glb?: string; rig?: string; report?: string; layoutPlan?: string; hashes?: Record<string, string> };
@@ -251,8 +254,13 @@ async function resolveActors(
     const hairGroom = entry.hair?.groom ? refFor(entry.hair.groom, caseDir, baseDir, hashes[entry.hair.groom]) : null;
     const hairIndex = entry.hair?.index ? refFor(entry.hair.index, caseDir, baseDir, hashes[entry.hair.index]) : null;
     const hairManifest = entry.hair?.manifest ? refFor(entry.hair.manifest, caseDir, baseDir, hashes[entry.hair.manifest]) : null;
+    const restingPose = entry.restingPose ? refFor(entry.restingPose, caseDir, baseDir, hashes[entry.restingPose]) : null;
     const tiers: Partial<Record<LodTier, BundleFileRef>> = {};
     let ok = scenarioActors.has(entry.actorId) && (await verifyRef(glb));
+    // PHY9: a declared resting pose counts where the bundle declares it.
+    if (entry.restingPose !== undefined) {
+      ok = ok && (await verifyRef(restingPose));
+    }
     // Hair counts where the bundle declares it: groom, index AND manifest.
     if (entry.hair !== undefined && entry.hair !== null) {
       ok = ok && (await verifyRef(hairGroom)) && (await verifyRef(hairIndex)) && (await verifyRef(hairManifest));
@@ -294,7 +302,7 @@ async function resolveActors(
         }
       }
     }
-    actors.push({ actorId: entry.actorId, role, glb, lodManifest, tiers, hairGroom, hairIndex, hairManifest, ok });
+    actors.push({ actorId: entry.actorId, role, glb, lodManifest, tiers, hairGroom, hairIndex, hairManifest, restingPose, ok });
   }
   tierShas.sort();
   return { actors, tierShas, lodManifestDamaged };
@@ -591,7 +599,7 @@ async function snapshotBundle(args: {
 
 function snapshotFilesOf(resolved: ResolvedParts): BundleFileRef[] {
   return [
-    ...resolved.actors.flatMap((a) => [a.glb, a.lodManifest, a.hairGroom, a.hairIndex, a.hairManifest, ...Object.values(a.tiers)]),
+    ...resolved.actors.flatMap((a) => [a.glb, a.lodManifest, a.hairGroom, a.hairIndex, a.hairManifest, a.restingPose, ...Object.values(a.tiers)]),
     resolved.room.glb,
     resolved.room.rig,
     resolved.room.report,

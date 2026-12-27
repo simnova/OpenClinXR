@@ -117,6 +117,9 @@ export function registerGeneratedHumanoidAnimation(ctx: AssetLoadingContext, inp
   const isSupine =
     humanoidData["openClinXrActorPosture"] === "supine"
     || slotData["openClinXrActorPosture"] === "supine";
+  // PHY9: a stamped settled pose replaces the typed plants below; the frame
+  // loop applies it every frame from the baked locals.
+  const hasRestingPose = humanoidData["openClinXrRestingPose"] !== undefined;
   // #574: the #574 carve-out — a NAMED seated-rig role clip may play on a seated actor.
   // The clip was retargeted from a seated source take, so performing it does not fight the
   // sit (translation channels are constant; legs re-folded per frame by applyPosturePose).
@@ -204,7 +207,7 @@ export function registerGeneratedHumanoidAnimation(ctx: AssetLoadingContext, inp
   }
   // Seated: procedural sit is authoritative; re-apply once after any fixed-pose sample so legs stay folded.
   // #87: plant pelvis onto the chair seat (height from descent, not from hip fold past 95°).
-  if (isSeated) {
+  if (isSeated && !hasRestingPose) {
     ctx.applyPosture(input.humanoid, "seated");
     // Aim flush with seat top; post-loop scale breathing opens gap slightly (still < 0.12).
     const plant = ctx.plantSeatedPelvis(input.humanoid, ctx.seatedChairHeight(), 0.0);
@@ -212,7 +215,7 @@ export function registerGeneratedHumanoidAnimation(ctx: AssetLoadingContext, inp
     humanoidData["openClinXrSeatedPlantPelvisBefore"] = plant.pelvisBefore;
     input.humanoid.updateMatrixWorld(true);
   }
-  if (isSupine) {
+  if (isSupine && !hasRestingPose) {
     const deckStretcher = ctx.findStretcherInScene(input.actorSlot);
     const requiredSupport = slotData["openClinXrRequiredSupportInstanceId"];
     const alignHeadToPillow = typeof requiredSupport !== "string" || !requiredSupport.endsWith(":exam_surface");
@@ -222,6 +225,9 @@ export function registerGeneratedHumanoidAnimation(ctx: AssetLoadingContext, inp
       ...(deckStretcher ? { stretcher: deckStretcher } : {}),
       alignHeadToPillow,
     });
+  }
+  if (hasRestingPose) {
+    humanoidData["openClinXrRestingPoseRegisterPolicy"] = "typed_seated_fold_and_supine_plant_skipped_settled_pose_is_rest";
   }
   const activeRoleAnimationClipName = selectedRoleClips[0]?.name;
   const activeGazeProbeAnimationClipName = selectedGazeProbeClips[0]?.name;

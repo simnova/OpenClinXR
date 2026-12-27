@@ -156,7 +156,7 @@ function layoutPlanFixture(extraItems: unknown[] = []): Record<string, unknown> 
   };
 }
 
-function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[] } = {}): Fixture {
+function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[]; restingPose?: boolean } = {}): Fixture {
   const runsDir = mkdtempSync(join(tmpdir(), "f4-runs-"));
   const caseDir = join(runsDir, CASE_ID);
   const stemDir = join(caseDir, `${CASE_ID}__v1__${ACTOR_ID}`);
@@ -180,6 +180,11 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
     mkdirSync(join(caseDir, "equipment"), { recursive: true });
     writeFileSync(equipmentPath, "ECGBYTES");
   }
+  const restingPosePath = join(stemDir, "resting_pose", "person.resting-pose.json");
+  if (opts.restingPose === true) {
+    mkdirSync(join(stemDir, "resting_pose"), { recursive: true });
+    writeFileSync(restingPosePath, JSON.stringify({ schema: "openclinxr.settled-pose.v1", posture: "supine" }));
+  }
   writeFileSync(join(roomDir, "room.glb"), opts.layout === true && opts.unmeasurableRoom !== true ? MEASURABLE_ROOM : "ROOMGLB");
   writeFileSync(join(roomDir, "room.rig.json"), JSON.stringify({ schemaVersion: "openclinxr.lighting-rig.v1" }));
   writeFileSync(join(roomDir, "room.report.json"), JSON.stringify({ ok: true, note: SENTINELS[2] }));
@@ -199,6 +204,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
     hashFile(join(hairDir, "hair.cxrhair"));
     hashFile(join(hairDir, "strand-hair.json"));
     hashFile(join(hairDir, "manifest.json"));
+    if (opts.restingPose === true) hashFile(restingPosePath);
     const roomHashes: Record<string, string> = {};
     for (const name of ["room.glb", "room.rig.json", "room.report.json"]) {
       const p = join(roomDir, name);
@@ -225,6 +231,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
             manifest: join(hairDir, "manifest.json"),
             index: join(hairDir, "strand-hair.json"),
           },
+          ...(opts.restingPose === true ? { restingPose: restingPosePath } : {}),
           hashes,
         },
       ],
@@ -268,6 +275,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
     roomReport: join(roomDir, "room.report.json"),
     layoutPlan: join(caseDir, "room-layout", "ob_triage_room_v1", "room-layout-plan.json"),
     equipment: equipmentPath,
+    restingPose: restingPosePath,
   };
   return { runsDir, caseDir, personPath, bundlePath: join(caseDir, "bundle-v1.json"), files, writeBundle };
 }
@@ -383,7 +391,7 @@ afterEach(() => {
   for (const dir of cleanups.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[]; scenario?: Scenario } = {}) {
+function setup(opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[]; restingPose?: boolean; scenario?: Scenario } = {}) {
   const scenario = opts.scenario ?? draftScenario();
   const fixture = makeFixture(scenario, opts);
   cleanups.push(fixture.runsDir);
@@ -1083,6 +1091,36 @@ describe("P1 built bundle play (server)", () => {
     const { app } = setup({ layout: true, unmeasurableRoom: true });
     await expect(approveFour(app)).rejects.toThrow("no complete build");
     expect((await learnerGet(app)).status).toBe(404);
+  });
+
+  it("PHY9: a declared resting pose is served as its own slot and hash-checked like the other files", async () => {
+    // Old bundle (no restingPose declared): manifest carries no pose slot.
+    {
+      const { app } = setup();
+      await approveFour(app);
+      const body = (await (await learnerGet(app)).json()) as { actors: Array<Record<string, unknown>> };
+      expect(body.actors[0]).not.toHaveProperty("restingPose");
+    }
+    const { fixture, sink, app } = setup({ restingPose: true });
+    await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    expect(existsSync(snapshotPath(fixture, pin, fixture.files["restingPose"]!))).toBe(true);
+    const body = (await (await learnerGet(app)).json()) as {
+      actors: Array<{ restingPose?: string; sha256?: { glb?: string; restingPose?: string } }>;
+    };
+    expect(body.actors[0]?.restingPose).toContain("/built-bundle/files/a0pose");
+    expect(body.actors[0]?.sha256?.restingPose).toBe(sha(readFileSync(snapshotPath(fixture, pin, fixture.files["restingPose"]!))));
+    const slot = await app.request(body.actors[0]!.restingPose as string);
+    expect(slot.status).toBe(200);
+    expect(await slot.text()).toBe(readFileSync(snapshotPath(fixture, pin, fixture.files["restingPose"]!), "utf8"));
+    // A damaged pose in the snapshot refuses learners, precisely for faculty.
+    writeFileSync(snapshotPath(fixture, pin, fixture.files["restingPose"]!), "CORRUPTED!");
+    const learner = await learnerGet(app);
+    expect(learner.status).toBe(409);
+    expect(await learner.json()).toEqual({ error: LEARNER_MESSAGE });
+    const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    const facultyBody = (await faculty.json()) as { reason: string };
+    expect(facultyBody.reason).toBe("damaged_bundle");
   });
 
   it("LAY2: a damaged plan file in the snapshot refuses learners (hash-checked like the other files)", async () => {

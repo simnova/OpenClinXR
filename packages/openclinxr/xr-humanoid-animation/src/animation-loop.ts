@@ -7,6 +7,7 @@ import {
 } from "@openclinxr/xr-dialogue/package-viseme";
 import {
   applyPosturePose,
+  applyRestingPoseFrame,
   applySupinePoseHoldingIncline,
   holdSupinePlantFrame,
   reapplySupineHeadToStoredPillow,
@@ -178,14 +179,21 @@ export function updateGeneratedHumanoidAnimations(
       // exactly those bones, so this call site is unchanged. The first draft added two ctx members
       // and the context-field budget refused them, correctly: the claim belongs on the actor being
       // driven, not on the runtime context.
-      if (!isSupineFrame && !seatedClipPerforming) {
+      // PHY9: a saved settled pose (openClinXrRestingPose stamp) IS the rest pose. It is
+      // re-applied from the baked locals every frame (never composed onto the previous
+      // frame), and the typed writers below — idle/role posture, seated fold, supine
+      // plant/hold, arm flex, head-pillow — do not run for that actor. Breathing (root
+      // branch below), gaze/viseme drive and the speech cue still run on top.
+      const restingPose = applyRestingPoseFrame(slot.root);
+      const restingPoseScaleY = restingPose !== undefined ? slot.root.scale.y : 0;
+      if (!isSupineFrame && !seatedClipPerforming && restingPose === undefined) {
         ctx.applyIdlePosture(slot.root);
         ctx.applyRolePosture(slot.root, slot.actorId);
       }
-      if (isSeatedFrame) {
+      if (isSeatedFrame && restingPose === undefined) {
         applyPosturePose(slot.root, "seated");
       }
-      if (isSupineFrame) {
+      if (isSupineFrame && restingPose === undefined) {
         applySupinePoseHoldingIncline(slot.root);
       }
       // A map resolves each slot's OWN drive by actorId, so more than one actor can be driven at
@@ -211,7 +219,8 @@ export function updateGeneratedHumanoidAnimations(
       const dialogueWeightShift = speaking * Math.sin(t * 3.1) * 0.008;
       const pediatricAsthmaOverlay = pediatricAsthmaActingOverlayForSlot(ctx, slot, t, isSpeaking);
       if (slotDrive && !isSupineFrame) {
-        const locomotion = locomotionAppliesToThisSlot ? generatedDriveScalar(slotDrive.locomotion) : null;
+        // PHY9: a resting-pose actor does not locomote; gaze/viseme below stay live.
+        const locomotion = restingPose === undefined && locomotionAppliesToThisSlot ? generatedDriveScalar(slotDrive.locomotion) : null;
         if (locomotion !== null) {
           driveSlotLocomotion(
             slot,
@@ -226,12 +235,21 @@ export function updateGeneratedHumanoidAnimations(
         const viseme = generatedDriveScalar(slotDrive.lipSyncViseme ?? slotDrive.lipSync);
         if (viseme !== null) applyGeneratedScalarVisemeToRoot(slot.root, viseme);
       }
-      if (isSupineFrame) {
+      if (isSupineFrame && restingPose !== undefined) {
+        // PHY9: the settled root (set above from the support) stays; breathing is the
+        // same mild supine term the plant hold uses, added on top, never accumulated.
+        slot.root.position.y += breathing * 0.006;
+        slot.root.scale.y = restingPoseScaleY + breathing * 0.006;
+      } else if (isSupineFrame) {
         holdSupinePlantFrame(slot.root, {
           x: slot.baseX, y: slot.baseY, z: slot.baseZ,
           scaleX: slot.baseScaleX, scaleY: slot.baseScaleY, scaleZ: slot.baseScaleZ,
         }, breathing);
         reapplySupineHeadToStoredPillow(slot.root);
+      } else if (restingPose !== undefined) {
+        // PHY9 seated on a saved pose: same mild breathing term as the supine branch.
+        slot.root.position.y += breathing * 0.006;
+        slot.root.scale.y = restingPoseScaleY + breathing * 0.006;
       } else {
         // BREATHING DOES NOT TRANSLATE A STANDING BODY'S FEET. This was
         // `slot.baseY + breathing * 0.018`, a rigid +/-18 mm translation of the whole actor written to
@@ -312,7 +330,8 @@ export function updateGeneratedHumanoidAnimations(
       const authoredGazeAversion = generatedDriveScalar(slotDrive?.gazeAversion) !== null;
       updateHumanoidSpeechCue(ctx, slot, nowMs, camera, eyeFrame.state, eyeFrame.elapsedMs, authoredGazeAversion);
       // The role posture resets the root yaw every frame, so the gaze turn never builds up: it is all there or gone.
-      if (!isSupineFrame && !seatedClipPerforming) {
+      // PHY9: a resting-pose root yaw is owned by the settled pose, never eased.
+      if (!isSupineFrame && !seatedClipPerforming && restingPose === undefined) {
         const yaw = slot.root.rotation.y;
         const from = posture.yaw ?? yaw;
         posture.yaw = from + normalizeHumanoidAnimationAngle(yaw - from) * (1 - Math.exp(-deltaSeconds / SPEECH_YAW_EASE_S));
@@ -350,7 +369,8 @@ export function updateHumanoidSpeechCue(
     // A silent humanoid still blinks. Applied AFTER the reset and the morph cue, both of which
     // zero the lid channel, so neither can undo it.
     applyHumanoidRestBlink(slot, nowMs, conversationEyeState, stateElapsedMs, suppressProceduralGaze);
-    if (!isSupineSupportedFrame(slot)) slot.root.rotation.y += normalizeHumanoidAnimationAngle(slot.baseRotationY - slot.root.rotation.y) * 0.08;
+    // PHY9: the resting-pose stamp (xr-pose/resting-pose.ts) owns the root yaw.
+    if (!isSupineSupportedFrame(slot) && slot.root.userData["openClinXrRestingPose"] === undefined) slot.root.rotation.y += normalizeHumanoidAnimationAngle(slot.baseRotationY - slot.root.rotation.y) * 0.08;
     return;
   }
   (slot as unknown as Record<string, unknown>)["_restBlinkOriginMs"] = undefined;
