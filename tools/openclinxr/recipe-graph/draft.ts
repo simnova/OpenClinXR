@@ -20,12 +20,12 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { isChildActor } from "@openclinxr/shared-schemas";
+import { actorAgeYears, isChildActor } from "@openclinxr/shared-schemas";
 
 import { licencePermissivenessRank, resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
 import { packSlugFromPath } from "../asset-pipeline/makeclothes/makehuman-catalogue.js";
 import { findFactoryPick, picksOf, targetIdForNode } from "./factory-recipe.js";
-import { garmentOfferable, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
+import { garmentChildOfferable, garmentOfferable, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
 import type { RecipeGraph } from "./types.js";
 
 export const RECIPE_DRAFT_TEMPLATE_VERSION = "recipe-draft-v1";
@@ -245,14 +245,14 @@ const STAFF_ROLES = new Set([
 /**
  * F2b clothes fitting: plain garment names the repo really has (a file in
  * the provider cache), passing the licence rule, fitting sex, age and role
- * — patient: everyday clothes or gown; staff: scrubs. No child garments
- * exist in the cache, so a child actor is offered no clothes (honest empty)
- * rather than an adult garment.
+ * — patient: everyday clothes or gown; staff: scrubs.
  *
- * CH1.R4: "child" here is the CH1 definition — any actor under 18 (the
+ * CH1.R4/CH2: "child" is the CH1 definition — any actor under 18 (the
  * shared `isChildActor` check, so a pediatric-profile actor with no stated
- * age is also refused adult garments), not the old under-13 cut that let
- * 13–17-year-olds be offered adult clothes scaled down.
+ * age counts too). A child is offered ONLY garments marked for children
+ * whose tested range covers the child's age (the one marked list in
+ * shared-schemas, read through garment-table.ts); a child with no stated
+ * age gets none rather than an unproved one. Adults see no change.
  */
 function filterGarmentChoices(
   tokens: string[],
@@ -262,7 +262,8 @@ function filterGarmentChoices(
   deps: GarmentDraftDeps,
 ): string[] {
   const phenotype = (actor?.["phenotype"] as Record<string, unknown> | undefined) ?? {};
-  if (actor !== undefined && isChildActor(actor, scenario)) return [];
+  const child = actor !== undefined && isChildActor(actor, scenario);
+  const childAge = child ? actorAgeYears(actor) : undefined;
   const role = typeof actor?.["role"] === "string" ? (actor["role"] as string).toLowerCase() : "";
   const sex = sexOf(phenotype);
   const isStaff = STAFF_ROLES.has(role);
@@ -275,6 +276,13 @@ function filterGarmentChoices(
     // J1-1: only "pass" rows of the garment table's fifth field are offered;
     // failed rows and lab coats (worn over a scrub top) never are.
     if (!offerable(token)) return false;
+    // CH2/CH2b: a child sees only child-marked garments covering this age
+    // and tested on this child's sex. The injected `offerable` in tests
+    // replaces the table's pass check only; the child mark + range + sex
+    // always read the real garment table.
+    const childSex = sex === "female" || sex === "male" ? sex : undefined;
+    const childMarked = child && garmentChildOfferable(token, childAge, childSex);
+    if (child && !childMarked) return false;
     // K4 gown pose gate: the AI draft can never pick the hospital gown
     // for a patient who does not lie on a bed/stretcher/exam table
     // (seated on a chair, or standing/walking), even when a compiled
@@ -286,8 +294,11 @@ function filterGarmentChoices(
     if (destKind === "upper" && kind !== "upper" && !(isPatient && kind === "dress")) return false;
     if (destKind === "lower" && kind !== "lower" && kind !== "dress") return false;
     if (destKind === "shoe" && kind !== "shoe") return false;
-    if (lower.includes("female") && sex !== "female") return false;
-    if (!lower.includes("female") && lower.includes("male") && sex !== "male") return false;
+    // Name-based sex words are the adult heuristic; for a child the
+    // mark's tested sexes (childMarked above) already decided — e.g. the
+    // classic jeans are now tested on girls too (CH2b), male name or not.
+    if (!childMarked && lower.includes("female") && sex !== "female") return false;
+    if (!childMarked && !lower.includes("female") && lower.includes("male") && sex !== "male") return false;
     if (isStaff) {
       if (destKind !== "shoe" && !lower.includes("scrub")) return false;
     } else {
@@ -378,7 +389,7 @@ export type DraftOpenItems = {
   open: DraftCandidate[];
   /** Allow-listed lines present but with no choices to offer (no param, no
    * graph choices, or every choice filtered out — e.g. a child actor's
-   * clothes, when no child garments exist in the store). */
+   * clothes, when no child-marked garment covers the child's age). */
   nothingToChoose: DraftNothingToChoose[];
 };
 
@@ -725,7 +736,7 @@ export const DRAFT_SYSTEM_PROMPT = [
   "Do not derive skin tone, build, or hair colour or style from the illness or the role; vary them by the seed (the facts given), not by the diagnosis or the job.",
   "Return only JSON of the form {\"picks\":[{\"targetId\":\"...\",\"stepId\":\"...\",\"param\":\"...\",\"value\":...}]} matching the schema. No other keys, no prose.",
   "Never choose age, sex, a name, anatomy, signs of illness, findings, spoken text, a file path or a command — those params are never listed.",
-  "CH1 child safety: for an actor under 18 (a pediatric profile counts), never choose adult makeup, an adult hair style, or an adult skin-photo look; clothes are never offered for a child, so choose nothing adult in their place.",
+  "CH1 child safety: for an actor under 18 (a pediatric profile counts), never choose adult makeup, an adult hair style, or an adult skin-photo look; clothes offered for a child are only garments marked for children, so choose nothing adult in their place.",
   "supportSuggestion, when listed, is where the patient rests; choose one of its choices as a suggestion for review.",
 ].join("\n");
 

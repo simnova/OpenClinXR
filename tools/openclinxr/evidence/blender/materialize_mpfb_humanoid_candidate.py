@@ -1084,7 +1084,7 @@ def phenotype_numeric_block(manifest_id):
     if _SUPPLIED_PHENOTYPE is not None:
         return {
             k: _SUPPLIED_PHENOTYPE[k]
-            for k in ("height_cm", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
+            for k in ("height_cm", "weight_kg", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
             if k in _SUPPLIED_PHENOTYPE
         }
     if not manifest_id:
@@ -1098,7 +1098,7 @@ def phenotype_numeric_block(manifest_id):
         block = input_params.get("phenotype", {})
         numeric = {
             k: block[k]
-            for k in ("height_cm", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
+            for k in ("height_cm", "weight_kg", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
             if k in block
         }
         # The manifest authors age at input_params.age (top level), OUTSIDE the
@@ -6194,6 +6194,7 @@ def derive_macro_dict(reference, reference_id=None):
 _LAST_RACE_SOURCE = "default"
 _LAST_AGE_SOURCE = "default"
 _HEIGHT_SOLVE_RECORD: dict = {}
+_WEIGHT_SOLVE_RECORD: dict = {}  # CH2b: supplied-child volume weight solve (empty = not run)
 
 
 def _reference_age_years(reference_id):
@@ -6268,12 +6269,123 @@ def measure_glb_body(path):
     }
 
 
-def _bake_and_export_probe(macro, out_path):
+def measure_glb_body_volume(path):
+    """CH2b: closed, helper-free body volume in litres from a probe GLB.
+
+    Signed tetrahedra sum over the body primitive(s) — every non-garment,
+    non-hidden primitive's faces (the probe export is helper-stripped, so
+    this is the whole closed body). Returns |volume| in litres (m³ × 1000).
+    Pure-python like measure_glb_body; node transforms are identity on the
+    probe export (the same assumption measure_glb_body already makes).
+    """
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != b"glTF":
+        raise RuntimeError(f"#328: not a GLB: {path}")
+    json_len = struct.unpack("<I", data[12:16])[0]
+    gltf = json.loads(data[20 : 20 + json_len])
+    bin_start = 20 + json_len + 8
+    bviews = gltf["bufferViews"]
+    accessors = gltf["accessors"]
+    exclude = re.compile(r"hidden|makeclothes|garment|toigo|boot|shoe|scalp|hair", re.I)
+    fmt_by_type = {5121: "B", 5123: "H", 5125: "I"}
+
+    def values(acc_idx):
+        acc = accessors[acc_idx]
+        bv = bviews[acc["bufferView"]]
+        off = bin_start + bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        if acc["componentType"] == 5126:
+            count = acc["count"]
+            stride = bv.get("byteStride", 12)
+            return count, [struct.unpack_from("<fff", data, off + i * stride) for i in range(count)]
+        fmt = fmt_by_type[acc["componentType"]]
+        size = struct.calcsize("<" + fmt)
+        stride = bv.get("byteStride", size)
+        return acc["count"], [struct.unpack_from("<" + fmt, data, off + i * stride)[0] for i in range(acc["count"])]
+
+    total = 0.0
+    found = False
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            mat_idx = prim.get("material")
+            mat_name = gltf.get("materials", [])[mat_idx].get("name", "") if mat_idx is not None else ""
+            if exclude.search(mat_name) or exclude.search(mesh.get("name", "")):
+                continue
+            if "indices" not in prim:
+                continue
+            _, pos = values(prim["attributes"]["POSITION"])
+            _, idx = values(prim["indices"])
+            for i in range(0, len(idx) - 2, 3):
+                ax, ay, az = pos[idx[i]]
+                bx, by, bz = pos[idx[i + 1]]
+                cx, cy, cz = pos[idx[i + 2]]
+                total += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6.0
+            found = True
+    if not found:
+        raise RuntimeError(f"CH2b: no body primitive found in probe GLB {path}")
+    return abs(total) * 1000.0
+
+
+def _apply_child_weight_extension(human, fat_scale=0.0, ext_e=0.0):
+    """CH2c heavy-child stages B/C on a freshly created human, before
+    bake_targets: the stock fat/measure targets at one uniform scale
+    (stage B), and linear extrapolation of the weight phenotype past
+    maxweight (stage C) by scaling each $wg group's max$wg state-key
+    coefficient by (1+2e) and setting its $av$wg coefficient to -2e*group
+    total (the av->max segment slope, the same stock shapes extended the
+    way pregnancy targets go above 1.0). No-ops at fat 0 / e 0, so every
+    other bake is unchanged. Returns the applied record."""
+    record = {"fatScale": float(fat_scale or 0.0), "extE": float(ext_e or 0.0)}
+    if ext_e:
+        blocks = human.data.shape_keys.key_blocks
+        groups = {}
+        for kb in blocks:
+            if "$wg" in kb.name:
+                key = tuple("*W*" if "$wg" in part else part for part in kb.name.split("-"))
+                groups.setdefault(key, []).append(kb)
+        touched = 0
+        for members in groups.values():
+            total = sum(float(kb.value) for kb in members)
+            if total <= 0:
+                continue
+            for kb in members:
+                if "max$wg" in kb.name:
+                    kb.slider_max = max(kb.slider_max, float(kb.value) * (1 + 2 * ext_e))
+                    kb.value = float(kb.value) * (1 + 2 * ext_e)
+                    touched += 1
+                elif "$av$wg" in kb.name:
+                    kb.slider_min = min(kb.slider_min, -2 * ext_e * total)
+                    kb.value = -2 * ext_e * total
+                    touched += 1
+        record["extKeysTouched"] = touched
+    if fat_scale:
+        from bl_ext.user_default.mpfb.services.targetservice import TargetService
+
+        for _label, relpath in _child_fat_target_paths():
+            stock = provider_cache_path(f"mpfb/extracted/data/targets/{relpath}")
+            if not stock.is_file():
+                raise RuntimeError(f"CH2c: stock fat target missing: {stock}")
+            TargetService.load_target(human, str(stock), weight=float(fat_scale))
+    if fat_scale or ext_e:
+        bpy.context.view_layer.update()
+    return record
+
+
+def _child_fat_target_paths():
+    """(label, provider-cache relpath) for the CH2c fat set — the single
+    list lives in phenotype_macros (shared with the Anny guide)."""
+    from phenotype_macros import CHILD_FAT_TARGETS
+
+    return CHILD_FAT_TARGETS
+
+
+def _bake_and_export_probe(macro, out_path, fat_scale=0.0, ext_e=0.0):
     """create_human + bake macros + strip helpers + export a probe GLB, and measure it.
 
     The probe deliberately skips rig/face/garment: the body's stature and band spans
     (what the contract reads) are unchanged by the post-strip additions, and the probe
-    must be fast enough to run several times in the solve.
+    must be fast enough to run several times in the solve. fat_scale/ext_e
+    (CH2c child stages) apply the identical extension the final bake carries.
     """
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
@@ -6283,6 +6395,7 @@ def _bake_and_export_probe(macro, out_path):
     from bl_ext.user_default.mpfb.services.targetservice import TargetService
 
     human = HumanService.create_human(feet_on_ground=True, macro_detail_dict=macro)
+    _apply_child_weight_extension(human, fat_scale, ext_e)
     TargetService.bake_targets(human)
     bpy.context.view_layer.update()
     ExportService.bake_modifiers_remove_helpers(
@@ -6293,7 +6406,7 @@ def _bake_and_export_probe(macro, out_path):
     return measure_glb_body(str(out_path))
 
 
-def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005, fallback_tol=None):
+def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005, fallback_tol=None, fat_scale=0.0, ext_e=0.0):
     """Solve the height macro so the baked+stripped EXPORTED body reaches the reference
     stature. Self-calibrating (probe -> measure -> interpolate); no fitted constants.
 
@@ -6317,7 +6430,7 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005, fallback_
         macro["height"] = round(float(height), 4)
         out = pathlib.Path(tmp_dir) / f"probe_h{macro['height']:.4f}.glb"
         try:
-            return _bake_and_export_probe(macro, out)["statureMeters"]
+            return _bake_and_export_probe(macro, out, fat_scale=fat_scale, ext_e=ext_e)["statureMeters"]
         finally:
             out.unlink(missing_ok=True)
 
@@ -7437,6 +7550,18 @@ def _eye_target_for_output_stem(stem, override_mm=None):
     for a stem the table does not know; it never overrides a table row.
     """
     target = EYE_DIAMETER_TARGET_MM.get(stem)
+    if target is None and _SUPPLIED_PHENOTYPE is not None:
+        # CH2: a supplied child person (any stem) takes its globe size from
+        # the case age through the same cited Rauscher 2021 table the shipped
+        # child stem uses — never the adult 24 mm constant, never a guess.
+        _supplied_age = _SUPPLIED_PHENOTYPE.get("age")
+        if (
+            isinstance(_supplied_age, (int, float))
+            and not isinstance(_supplied_age, bool)
+            and _supplied_age < 18
+        ):
+            pal = _pediatric_axial_length_module()
+            return {"stem": stem, "targetDiameterMm": pal.axial_length_mm_for_age(_supplied_age)}
     if target is None and override_mm is not None:
         if not (10.0 <= float(override_mm) <= 40.0):
             raise RuntimeError(
@@ -7483,6 +7608,14 @@ def main():
                 f"refusing: --phenotype-json {args.phenotype_json!r} carries no value for "
                 f"{_missing}; every required phenotype field must be supplied (no invented defaults)"
             )
+        # CH2: children under 6 are not built on the supplied route (ages
+        # 6-17 build through the same authored-phenotype macros; 18+ is the
+        # adult path, unchanged). One home: phenotype_macros.
+        from phenotype_macros import child_body_age_refusal  # noqa: E402
+
+        _age_refusal = child_body_age_refusal(_SUPPLIED_PHENOTYPE.get("age"))
+        if _age_refusal is not None:
+            raise RuntimeError(_age_refusal)
         print("SUPPLIED_PHENOTYPE " + json.dumps(
             {"path": str(_ph_path), "keys": sorted(_SUPPLIED_PHENOTYPE)}))
         # F3b-1: every other sourced value must come from this person/argv --
@@ -7705,9 +7838,27 @@ def main():
     if not args.reference:
         _numeric = phenotype_numeric_block(args.eye_colour_reference)
         if _numeric:
-            from phenotype_macros import derive_macro_dict_from_authored_phenotype  # noqa: E402
+            from phenotype_macros import (  # noqa: E402
+                CHILD_FAT_CAP_MPFB,
+                CHILD_WEIGHT_CAP_MPFB,
+                WeightSolveRefused,
+                authored_age_classification,
+                derive_macro_dict_from_authored_phenotype,
+                solve_child_weight_for_volume,
+                target_weight_kg,
+            )
 
             macro, _macro_derivation = derive_macro_dict_from_authored_phenotype(_numeric)
+            # CH2: a child body (authored age under 18) never carries the
+            # adult female default bust (cupsize/firmness 0.5). An authored
+            # float in the phenotype still wins through the derivation above;
+            # only the unauthored default is zeroed, and adults are untouched.
+            _age_classification = authored_age_classification(_numeric.get("age"))
+            if _age_classification == "child":
+                if "cupsize" not in _numeric:
+                    macro["cupsize"] = 0.0
+                if "firmness" not in _numeric:
+                    macro["firmness"] = 0.0
             macro["height"] = 0.5  # solved below against the DECLARED stature, #329 discipline
             print(f"MACRO_BASE {json.dumps(macro)}")
             print(f"MACRO_DERIVATION {json.dumps(_macro_derivation)}")
@@ -7724,6 +7875,119 @@ def main():
                 f"MACRO_SOLVED height={macro['height']} "
                 f"target_stature={float(_numeric['height_cm']) / 100.0:.4f}"
             )
+            # CH2b: a supplied child's case weight reaches the MPFB body by
+            # VOLUME at the case height (the adult BMI anchor left Leo 30%
+            # light). Bounded bisection over the probe GLBs; an explicitly
+            # authored weight macro wins (derivation above); adults and the
+            # reference route never enter, so their macros are unchanged.
+            _weight_target_kg = target_weight_kg(_numeric)
+            _authored_weight_macro = _numeric.get("weight")
+            if (
+                _age_classification == "child"
+                and _weight_target_kg is not None
+                and not (
+                    isinstance(_authored_weight_macro, (int, float))
+                    and not isinstance(_authored_weight_macro, bool)
+                )
+            ):
+                _wt_dir = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.weight-solve"
+                _wt_dir.mkdir(parents=True, exist_ok=True)
+
+                def _volume_probe(w, fat):
+                    # CH2c: weight>1 cannot go through the MPFB macro dict
+                    # (measured: volume collapses to a plateau), so the
+                    # macro stays <=1 and the excess rides on the phenotype
+                    # state keys, e = (w-1)/2 (av->max segment slope).
+                    _m = dict(macro)
+                    _m["weight"] = round(min(float(w), 1.0), 4)
+                    _ext_e = max(0.0, (float(w) - 1.0) / 2.0)
+                    _out = _wt_dir / f"probe_w{float(w):.4f}_f{float(fat):.4f}.glb"
+                    try:
+                        _bake_and_export_probe(_m, _out, fat_scale=float(fat), ext_e=_ext_e)
+                        return measure_glb_body_volume(str(_out))
+                    finally:
+                        _out.unlink(missing_ok=True)
+
+                # CH2c: iterate (weight solve -> height re-solve -> final
+                # measure) until the FINAL body at the case height is
+                # within 5%. One pass sufficed when the weight macro stayed
+                # in [0,1] (stature coupling weak, CH2b finals ~0%); the
+                # fat/ext stages move stature strongly (measured Leo:
+                # ext probes at the pre-solve height macro stand 1.50 m,
+                # volume 48 kg there but 42.4 kg at the re-solved 1.40 m),
+                # so the solve must re-run at the re-solved height. In-range
+                # children break after round 1 exactly as CH2b (byte-equal).
+                _final_kg = None
+                _final_error = None
+                _final_litres = None
+                _final_meas = None
+                for _round in range(6):
+                    _wt_dir.mkdir(parents=True, exist_ok=True)
+                    try:
+                        _w_solved, _fat_solved, _w_info = solve_child_weight_for_volume(
+                            _volume_probe, _weight_target_kg,
+                            fat_cap=CHILD_FAT_CAP_MPFB, weight_cap=CHILD_WEIGHT_CAP_MPFB,
+                        )
+                    except WeightSolveRefused as _refused:
+                        raise RuntimeError(str(_refused)) from None
+                    finally:
+                        import shutil
+
+                        shutil.rmtree(_wt_dir, ignore_errors=True)
+                    _ext_e_solved = max(0.0, (float(_w_solved) - 1.0) / 2.0)
+                    macro["weight"] = round(min(float(_w_solved), 1.0), 4)
+                    _w_info = {**_w_info, "extE": _ext_e_solved, "macroWeight": macro["weight"], "solveRound": _round}
+                    _tmp2 = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.height-resolve"
+                    _tmp2.mkdir(parents=True, exist_ok=True)
+                    try:
+                        h_solved = solve_height_macro(
+                            macro, float(_numeric["height_cm"]) / 100.0, _tmp2,
+                            fat_scale=float(_fat_solved), ext_e=_ext_e_solved,
+                        )
+                    finally:
+                        import shutil
+
+                        shutil.rmtree(_tmp2, ignore_errors=True)
+                    macro["height"] = round(h_solved, 4)
+                    _final_dir = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.weight-final"
+                    _final_dir.mkdir(parents=True, exist_ok=True)
+                    try:
+                        _final_out = _final_dir / "final.glb"
+                        _final_meas = _bake_and_export_probe(
+                            macro, _final_out, fat_scale=float(_fat_solved), ext_e=_ext_e_solved
+                        )
+                        _final_litres = measure_glb_body_volume(str(_final_out))
+                    finally:
+                        import shutil
+
+                        shutil.rmtree(_final_dir, ignore_errors=True)
+                    _final_kg = _final_litres * _w_info["densityKgPerLitre"]
+                    _final_error = abs(_final_kg - _weight_target_kg) / _weight_target_kg
+                    if _final_error <= 0.05:
+                        break
+                if _final_error > 0.15:
+                    raise RuntimeError(
+                        f"refusing: case weight {_weight_target_kg:g} kg cannot be reached; "
+                        f"the solved body measures {_final_kg:.1f} kg "
+                        f"({_final_error * 100.0:.1f}% away, beyond 15%); no body is built"
+                    )
+                _w_info = {
+                    **_w_info,
+                    "heightMacro": macro["height"],
+                    "finalVolumeLitres": _final_litres,
+                    "finalKg": _final_kg,
+                    "finalErrorPercent": _final_error * 100.0,
+                    "finalStatureMeters": round(float(_final_meas["statureMeters"]), 4),
+                }
+                _WEIGHT_SOLVE_RECORD.update(_w_info)
+                print(f"WEIGHT_SOLVE {json.dumps(_w_info)}")
+                if _w_info.get("warning"):
+                    print(_w_info["warning"])
+                elif _final_error > 0.05:
+                    print(
+                        f"WARNING: case weight {_weight_target_kg:g} kg; the solved body "
+                        f"measures {_final_kg:.1f} kg ({_final_error * 100.0:.1f}% away)"
+                    )
 
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
@@ -7757,6 +8021,13 @@ def main():
         if _numeric:
             from bl_ext.user_default.mpfb.services.targetservice import TargetService  # noqa: E402
 
+            # CH2c: carry the child weight solve's fat/extension stages into
+            # the real bake (record empty for adults/in-range children).
+            _apply_child_weight_extension(
+                human,
+                float(_WEIGHT_SOLVE_RECORD.get("fatScale", 0.0) or 0.0),
+                float(_WEIGHT_SOLVE_RECORD.get("extE", 0.0) or 0.0),
+            )
             TargetService.bake_targets(human)
             bpy.context.view_layer.update()
         # Default-macro path: mesh names key off the case actor id, not the
@@ -11748,6 +12019,8 @@ def main():
             )
         ),
         "heightSolve": _hs,
+        # CH2b: present only when the supplied-child volume weight solve ran.
+        **({"weightSolveMpfb": dict(_WEIGHT_SOLVE_RECORD)} if _WEIGHT_SOLVE_RECORD else {}),
         "statureMeters": round(final_measure["statureMeters"], 4),
         "chestSpanMeters": round(final_measure["chestSpanMeters"], 4),
         "waistSpanMeters": round(final_measure["waistSpanMeters"], 4),

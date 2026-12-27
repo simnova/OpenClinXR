@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  caseAgeClassification,
+  CHILD_GARMENT_MARKS,
+  childGarmentMarkForToken,
   childSafetyProblems,
   detectSensitiveExamRequest,
   isChildActor,
@@ -97,6 +100,19 @@ function patientPhenotype(scenario: FixtureScenario): Record<string, unknown> {
 function problemsFor(scenario: unknown, ruleId: string): string[] {
   return childSafetyProblems(scenario).filter((problem) => problem.startsWith(`[${ruleId}]`));
 }
+
+describe("CH2b caseAgeClassification (the one age decision)", () => {
+  it("5.99 refuses, 17.5 is a child, 18 is an adult, NaN/null/text never read as adults", () => {
+    expect(caseAgeClassification(5.99)).toBe("under_6");
+    expect(caseAgeClassification(6)).toBe("child");
+    expect(caseAgeClassification(17.5)).toBe("child");
+    expect(caseAgeClassification(18)).toBe("adult");
+    expect(caseAgeClassification(Number.NaN)).toBe("invalid");
+    expect(caseAgeClassification(null)).toBe("missing");
+    expect(caseAgeClassification(undefined)).toBe("missing");
+    expect(caseAgeClassification("8")).toBe("invalid");
+  });
+});
 
 describe("CH1 child safety problems", () => {
   it("a complete child case passes every rule", () => {
@@ -198,8 +214,9 @@ describe("CH1 child safety problems", () => {
   });
 
   it("R4: an adult garment breaks the rule; child-marked garments pass", () => {
+    // The adult-only counterweight is a passing adult row with no mark.
     const adultJeans = passingChildScenario();
-    patientPhenotype(adultJeans)["garmentLayers"] = ["punkduck_female_tight_jeans"];
+    patientPhenotype(adultJeans)["garmentLayers"] = ["mindfront_male_trousers_1"];
     const problems = problemsFor(adultJeans, "CH1.R4");
     expect(problems.length).toBeGreaterThan(0);
     expect(problems.join(" ")).toContain("not marked as a child's garment");
@@ -209,6 +226,132 @@ describe("CH1 child safety problems", () => {
     expect(problemsFor(gownAlone, "CH1.R4").join(" ")).toContain("over shorts and a top");
 
     expect(problemsFor(passingChildScenario(), "CH1.R4")).toEqual([]);
+  });
+
+  it("CH2 R3/R4: a child dressed in marked library garments (fit new to child bodies) passes R3 and R4", () => {
+    const scenario = passingChildScenario();
+    patientPhenotype(scenario)["garmentLayers"] = [
+      "toigo_basic_tucked_t-shirt",
+      "elvs_jeans_straight_leg",
+      "toigo_mj_cloth_shoes",
+    ];
+    expect(problemsFor(scenario, "CH1.R3")).toEqual([]);
+    expect(problemsFor(scenario, "CH1.R4")).toEqual([]);
+    expect(childSafetyProblems(scenario)).toEqual([]);
+  });
+
+  it("CH2 R4: an adult-only garment (passing adult row, never child-marked) on a child breaks R4", () => {
+    const scenario = passingChildScenario();
+    patientPhenotype(scenario)["garmentLayers"] = [
+      "toigo_basic_tucked_t-shirt",
+      "elvs_crude_t-shirt_male",
+      "toigo_mj_cloth_shoes",
+    ];
+    const problems = problemsFor(scenario, "CH1.R4");
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.join(" ")).toContain("elvs_crude_t-shirt_male");
+    expect(problems.join(" ")).toContain("not marked as a child's garment");
+  });
+
+  it("CH2 SSOT: the one marked list carries file, range, tested sexes and verdict for every library mark; no shorts row exists (none cached)", () => {
+    const libraryMarks = CHILD_GARMENT_MARKS.filter((mark) => mark.file.length > 0);
+    // CH2b: punkduck_female_tight_jeans removed by the owner (straight-leg
+    // jeans pass on every body); every mark records its tested sexes.
+    expect(libraryMarks.map((mark) => mark.file).sort()).toEqual([
+      "elvs_jeans_straight_leg.mhclo",
+      "punkduck_male_classic_jeans.mhclo",
+      "toigo_basic_tucked_t-shirt.mhclo",
+      "toigo_fisherman_sweater.mhclo",
+      "toigo_mj_cloth_shoes.mhclo",
+    ]);
+    expect(childGarmentMarkForToken("punkduck_female_tight_jeans")).toBeUndefined();
+    for (const mark of CHILD_GARMENT_MARKS) {
+      expect(mark.ageMin, mark.token).toBe(6);
+      expect(mark.ageMax, mark.token).toBe(18);
+      expect(mark.testedSexes.length, mark.token).toBeGreaterThan(0);
+      expect(mark.verdict.length, mark.token).toBeGreaterThan(10);
+      expect(childGarmentMarkForToken(mark.token), mark.token).toBe(mark);
+      expect(childGarmentMarkForToken(`some/path/${mark.token}.mhclo`), mark.token).toBe(mark);
+    }
+    // Classic jeans: CH2 tested boys; CH2b tested the three girls too.
+    expect(CHILD_GARMENT_MARKS.find((m) => m.token === "punkduck_male_classic_jeans")?.testedSexes).toEqual(["female", "male"]);
+    expect(CHILD_GARMENT_MARKS.find((m) => m.token === "elvs_jeans_straight_leg")?.testedSexes).toEqual(["female", "male"]);
+    // CH2b: the exam-top token is not its own pass; it reads the real
+    // tucked T-shirt's mark.
+    expect(CHILD_GARMENT_MARKS.some((m) => m.token === "short_sleeve_exam_tshirt")).toBe(false);
+    expect(childGarmentMarkForToken("short_sleeve_exam_tshirt")?.token).toBe("toigo_basic_tucked_t-shirt");
+    // No shorts garment is marked: no cached shorts exist to fit (CH2).
+    expect(CHILD_GARMENT_MARKS.some((mark) => mark.token.includes("shorts"))).toBe(false);
+    // Scrub pieces are not marked: the bake fit refuses them on child bodies.
+    expect(childGarmentMarkForToken("scrub_shirt")).toBeUndefined();
+    expect(childGarmentMarkForToken("scrub_pants")).toBeUndefined();
+    expect(childGarmentMarkForToken("crudegown")).toBeUndefined();
+  });
+
+  it("CH2 R4 age range: a marked garment worn outside its tested range breaks R4; inside at 17 and 17.5 passes", () => {
+    const five = passingChildScenario();
+    patientPhenotype(five)["age"] = 5;
+    patientPhenotype(five)["garmentLayers"] = ["toigo_basic_tucked_t-shirt", "elvs_jeans_straight_leg"];
+    expect(problemsFor(five, "CH1.R4").join(" ")).toContain("marked for children aged 6 to under 18");
+
+    const seventeen = passingChildScenario();
+    patientPhenotype(seventeen)["age"] = 17;
+    patientPhenotype(seventeen)["gender_presentation"] = "male_child";
+    patientPhenotype(seventeen)["garmentLayers"] = ["toigo_fisherman_sweater", "punkduck_male_classic_jeans"];
+    expect(problemsFor(seventeen, "CH1.R4")).toEqual([]);
+
+    const seventeenHalf = passingChildScenario();
+    patientPhenotype(seventeenHalf)["age"] = 17.5;
+    patientPhenotype(seventeenHalf)["garmentLayers"] = ["toigo_basic_tucked_t-shirt", "elvs_jeans_straight_leg"];
+    expect(problemsFor(seventeenHalf, "CH1.R4")).toEqual([]);
+
+    // CH2b sex rule: classic jeans are now tested on girl bodies too
+    // (CH2b rebuild), so a girl wearing them passes; tight jeans
+    // (removed from the list) still break R4 below.
+    const girlClassic = passingChildScenario();
+    patientPhenotype(girlClassic)["gender_presentation"] = "female_child";
+    patientPhenotype(girlClassic)["garmentLayers"] = ["toigo_basic_tucked_t-shirt", "punkduck_male_classic_jeans"];
+    expect(problemsFor(girlClassic, "CH1.R4")).toEqual([]);
+
+    const tightJeans = passingChildScenario();
+    patientPhenotype(tightJeans)["garmentLayers"] = ["toigo_basic_tucked_t-shirt", "punkduck_female_tight_jeans"];
+    expect(problemsFor(tightJeans, "CH1.R4").join(" ")).toContain("not marked as a child's garment");
+
+    // CH2b sex enforcement branch: a mark tested on one sex only refuses
+    // the other sex (synthetic mark pushed for this test, removed after).
+    const marks = CHILD_GARMENT_MARKS as unknown as Array<Record<string, unknown>>;
+    marks.push({
+      file: "synthetic_male_only_jeans.mhclo",
+      token: "synthetic_male_only_jeans",
+      slot: "lower",
+      covers: ["hips", "thighs"],
+      ageMin: 6,
+      ageMax: 18,
+      testedSexes: ["male"],
+      verdict: "synthetic test mark",
+    });
+    try {
+      const girlSynthetic = passingChildScenario();
+      patientPhenotype(girlSynthetic)["gender_presentation"] = "female_child";
+      patientPhenotype(girlSynthetic)["garmentLayers"] = ["toigo_basic_tucked_t-shirt", "synthetic_male_only_jeans"];
+      expect(problemsFor(girlSynthetic, "CH1.R4").join(" ")).toContain("tested only on male child bodies");
+      const boySynthetic = passingChildScenario();
+      patientPhenotype(boySynthetic)["gender_presentation"] = "male_child";
+      patientPhenotype(boySynthetic)["garmentLayers"] = ["toigo_basic_tucked_t-shirt", "synthetic_male_only_jeans"];
+      expect(problemsFor(boySynthetic, "CH1.R4")).toEqual([]);
+    } finally {
+      marks.pop();
+    }
+
+    const six = passingChildScenario();
+    patientPhenotype(six)["age"] = 6;
+    patientPhenotype(six)["garmentLayers"] = ["toigo_fisherman_sweater", "elvs_jeans_straight_leg"];
+    expect(problemsFor(six, "CH1.R4")).toEqual([]);
+    // Scrub pyjama wear is unproved on child bodies today, so it stays an
+    // R4 problem for a child (it remains fine for adults).
+    const scrubChild = passingChildScenario();
+    patientPhenotype(scrubChild)["garmentLayers"] = ["scrub_shirt", "scrub_pants"];
+    expect(problemsFor(scrubChild, "CH1.R4").join(" ")).toContain("not marked as a child's garment");
   });
 
   it("R5: adult skin/makeup markers break the rule; the child's own sources pass", () => {
