@@ -413,14 +413,19 @@ def correct_tracks(
     allowed: set[str],
     surfaces: list[dict],
 ) -> tuple[dict[str, list[float]], dict]:
-    """Per-frame correction by smoothed scale-to-rest, Jacobian as fallback.
+    """Per-frame correction: staged scale-to-rest + sequential repair.
 
-    For each penetrating frame/side we bisect the largest scale on that
-    side's adjustable bones that clears, then take a window minimum of the
-    scale sequence (+-2 frames) so the correction is temporally smooth
-    (per-frame Jacobian lifts jumped by >20 deg between frames). Frames
-    that still penetrate after scaling get the Jacobian lift, then a
-    whole-frame scale toward rest as the last resort (rest clears).
+    Stage 1 (per frame/side): a coarse ladder of scales toward rest on
+    staged bone sets -- distal (wrist/forearm) first, then the whole arm,
+    then arm+spine -- taking the first stage/rung that clears. The scale
+    sequence is slope-limited (<=0.06/frame) per bone so corrections ramp
+    instead of cliff-jumping at penetration-run edges.
+    Stage 2 (sequential repair): walk frames in order, step-clamping each
+    frame to <=9.5 deg from the previous final frame; frames that then
+    (or still) penetrate search staged trials that must clear depth after
+    clamping, then a Jacobian arm lift, then spine stages, with a
+    whole-frame scale toward rest as last resort (depth wins over step
+    at isolated frames; rest clears by construction).
     Returns (tracks, report) with depths in metres.
     """
     bones = list(tracks)
@@ -511,7 +516,7 @@ def correct_tracks(
                 scales[side][f] = 0.0
                 chosen_bones[side][f] = stages_by_side[side][-1]
     # Slope-limited envelope under the required scales: the largest
-    # sequence s[f] <= scales[f] with |s[f] - s[f-1]| <= 0.08 per frame
+    # sequence s[f] <= scales[f] with |s[f] - s[f-1]| <= 0.06 per frame
     # (forward then backward pass). Corrections therefore ramp in and out
     # over several frames instead of cliff-jumping at a penetration run's
     # edges (a window minimum still jumps from ~0.1 back to 1.0).

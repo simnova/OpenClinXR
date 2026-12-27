@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from rig import RestingPose, Skeleton, axis_angle_mat, mat_to_rotvec, person_frame, rotation_from_to
+from rig import RestingPose, Skeleton, axis_angle_mat, person_frame, rotation_from_to
 
 # SOMA joint indices (see retarget.SOMA_NAMES).
 SOMA = {"shoulder.L": 11, "arm.L": 12, "fore.L": 13, "hand.L": 14, "handend.L": 28,
@@ -241,7 +241,6 @@ def build_constraints(rest_clip, specs: list[dict], duration: float,
     rot_map = map_rotation(our_frame, j0)
     n_frames = max(2, int(round(duration * 30.0)))
     order = sorted(range(len(parents)), key=lambda i: _depths(parents)[i])
-    depth = _depths(parents)
 
     def peak_locals(aims_our: dict):
         aims = {j: (child, rot_map @ d) for j, (child, d) in aims_our.items()}
