@@ -33,13 +33,13 @@ import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
 import { findFactoryPick, overrideObject, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
-import { actorAgeYears, caseAgeClassification, isChildActor } from "@openclinxr/shared-schemas";
+import { actorAgeYears, caseAgeClassification, childSafetyProblems, isChildActor } from "@openclinxr/shared-schemas";
 
 import { garmentChildOfferable, garmentRowForToken, HOSPITAL_GOWN_TOKEN, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
 import type { FactoryRecipePick } from "@openclinxr/shared-schemas";
 import { annotateNodeStates, type Stamp } from "./node-state.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
-import { caseSkinStep } from "./steps/case-skin.js";
+import { caseSkinStep, childCaseSkinStep } from "./steps/case-skin.js";
 import { castBindCheckStep } from "./steps/cast-bind-check.js";
 import { equipmentGenerateStep } from "./steps/equipment-generate.js";
 import { eyeTextureStep } from "./steps/eye-texture.js";
@@ -133,11 +133,12 @@ function stepsForActor(
   asksGown: boolean,
   skinUnavailable = false,
 ): RecipeStepDef[] {
-  // CH2: for a child the case-skin step is not available yet (the under-18
-  // refusal in plan_from_case.py stays; skin is the next card). The node
-  // stays in the graph marked unavailable (see the supplied loop below),
-  // and garment_refit reads the bake (or gown fit) directly so body and
-  // clothes stay buildable without a skin. Adults keep the base chain.
+  // CH2/CH3: when skinUnavailable (a refused child -- see
+  // childSkinUnavailableReason), the node stays in the graph marked
+  // unavailable and garment_refit reads the bake (or gown fit) directly so
+  // body and clothes stay buildable without a skin. A child whose skin may
+  // run gets the child step swapped in by the loops below and refit reads
+  // case_skin.glb as usual. Adults keep the base chain.
   const refitSource = asksGown ? "gown_fit.glb" : "mpfb_bake.glb";
   const withSkinRule = (steps: RecipeStepDef[]): RecipeStepDef[] =>
     skinUnavailable
@@ -159,9 +160,38 @@ function stepsForActor(
   );
 }
 
-/** CH2 plain sentences for steps that cannot be built for this child. */
-export const CHILD_SKIN_UNAVAILABLE =
-  "Case skin is not available yet for this child. The child body and clothes can be built; skin arrives in a later step.";
+/** CH3 plain sentence for a child case_skin step that must not run. */
+export const CHILD_SKIN_REFUSED_PREFIX = "Case skin is refused for this child.";
+
+/**
+ * CH3: why this child's case_skin step must not run, or undefined when the
+ * computed child route may run. The child route runs only when the one age
+ * decision (shared-schemas caseAgeClassification) says child (6 to under
+ * 18) AND childSafetyProblems allows the whole case; missing/unusable ages
+ * and under-6 stay refused here, and any safety problem refuses skin (the
+ * body and clothes steps keep their own stamps). Adults never reach this:
+ * their case_skin step is unchanged.
+ */
+export function childSkinUnavailableReason(
+  scenario: Record<string, unknown>,
+  phenotype: Record<string, unknown>,
+): string | undefined {
+  const ageClass = caseAgeClassification(phenotype["age"]);
+  if (ageClass === "under_6") {
+    return `${CHILD_SKIN_REFUSED_PREFIX} This child is under 6, and child skin builds only ages 6 to 17.`;
+  }
+  if (ageClass === "invalid") {
+    return `${CHILD_SKIN_REFUSED_PREFIX} This child's age is not a usable number of years, so no skin is built. State the age in years.`;
+  }
+  if (ageClass === "missing") {
+    return `${CHILD_SKIN_REFUSED_PREFIX} The case does not state their age in years, so no skin is built.`;
+  }
+  const problems = childSafetyProblems(scenario);
+  if (problems.length > 0) {
+    return `${CHILD_SKIN_REFUSED_PREFIX} ${problems.join(" ")}`;
+  }
+  return undefined;
+}
 export const CHILD_UNDER_6_UNAVAILABLE =
   "This child is under 6, so no body is built. Children aged 6 to 17 can be built.";
 export const CHILD_AGE_INVALID_UNAVAILABLE =
@@ -1998,25 +2028,35 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
         )}\n`,
       );
       ctx.currentSupplied = { phenotypeFile, age: phenotype["age"] };
-      // CH2/CH2b: a child actor's skin is not available yet (next card); a
-      // child under 6 — or an age that is not a usable number (NaN, null,
-      // text) — gets no body at all, per the one age decision. Both are
-      // plain unavailable nodes in the recipe view, and no playable
-      // bundle is written for them. A child gown ask (stored pick or
-      // garmentLayers) never reaches stepsForActor: applyGarmentChoiceRules
-      // refuses it in compile when the bake node is built.
+      // CH3: a child actor's case_skin step runs the computed child route
+      // (child_skin.py) only when the one age decision says child (6 to
+      // under 18) AND childSafetyProblems allows the case; otherwise the
+      // node stays unavailable in plain words (childSkinUnavailableReason)
+      // and garment_refit reads the bake, so body and clothes still build.
+      // A child under 6 — or an age that is not a usable number (NaN, null,
+      // text) — gets no body at all, per the one age decision, and no
+      // playable bundle is written for an actor with an unavailable step.
+      // A child gown ask (stored pick or garmentLayers) never reaches
+      // stepsForActor: applyGarmentChoiceRules refuses it in compile when
+      // the bake node is built. Adults keep the adult case_skin step.
       const actorIsChild = isChildActor(actor);
       const ageClass = caseAgeClassification(phenotype["age"]);
       const under6 = ageClass === "under_6";
       const ageInvalid = ageClass === "invalid" || ageClass === "missing";
+      const skinRefusal = actorIsChild
+        ? childSkinUnavailableReason(scenario as Record<string, unknown>, phenotype)
+        : undefined;
       try {
         for (const step of stepsForActor(
           SUPPLIED_ACTOR_STEPS,
           !actorIsChild && actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype),
-          actorIsChild,
+          skinRefusal !== undefined,
         )) {
-          const node = buildRegistryNode(ctx, step, actor, phenotype, suppliedStem);
-          if (actorIsChild && step.stepId === "case_skin") node.unavailable = CHILD_SKIN_UNAVAILABLE;
+          const useStep = actorIsChild && skinRefusal === undefined && step.stepId === "case_skin"
+            ? childCaseSkinStep
+            : step;
+          const node = buildRegistryNode(ctx, useStep, actor, phenotype, suppliedStem);
+          if (skinRefusal !== undefined && step.stepId === "case_skin") node.unavailable = skinRefusal;
           if (under6 && step.stepId === "mpfb_bake") node.unavailable = CHILD_UNDER_6_UNAVAILABLE;
           if (ageInvalid && step.stepId === "mpfb_bake") node.unavailable = CHILD_AGE_INVALID_UNAVAILABLE;
         }
@@ -2048,19 +2088,51 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     // same age stamps as the supplied loop. A child at age 5, or an age
     // that is text/NaN, previously still produced a runnable bake and
     // skin here; now the one age decision stamps the bake unavailable
-    // (under-6, or present-but-unusable age) and the skin unavailable
-    // for a child, exactly as supplied actors. A MISSING age keeps the
-    // legacy stem behaviour (shipped cast actors may state no age).
+    // (under-6, or present-but-unusable age) exactly as supplied actors.
+    // A MISSING age keeps the legacy stem behaviour (shipped cast actors
+    // may state no age). CH3: a stem child whose case passes
+    // childSafetyProblems runs the computed child skin route; its case
+    // phenotype is written under the stem (the same file the still guard
+    // reads) and handed to that one node as its phenotypeFile. Every
+    // other child gets the plain refused skin node, exactly as supplied.
     const stemAgeClass = caseAgeClassification(phenotype["age"]);
     const stemActorIsChild = isChildActor(actor) || stemAgeClass === "child" || stemAgeClass === "under_6";
     const stemChildForGown = stemActorIsChild || stemAgeClass === "invalid";
+    const stemSkinRefusal = stemActorIsChild
+      ? childSkinUnavailableReason(scenario as Record<string, unknown>, phenotype)
+      : undefined;
+    const stemChildSkin = stemActorIsChild && stemSkinRefusal === undefined;
+    let stemPhenotypeFile: string | undefined;
+    if (stemChildSkin) {
+      stemPhenotypeFile = join(runDir, stem, "phenotype.json");
+      mkdirSync(dirname(stemPhenotypeFile), { recursive: true });
+      writeFileSync(
+        stemPhenotypeFile,
+        `${JSON.stringify(
+          { caseId: scenarioId, actorId: actor.actorId, phenotype },
+          null,
+          1,
+        )}\n`,
+      );
+    }
     for (const step of stepsForActor(
       ACTOR_STEPS,
       !stemChildForGown && actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype),
-      stemActorIsChild,
+      stemSkinRefusal !== undefined,
     )) {
-      const node = buildRegistryNode(ctx, step, actor, phenotype, stem);
-      if (stemActorIsChild && step.stepId === "case_skin") node.unavailable = CHILD_SKIN_UNAVAILABLE;
+      const useStep = stemChildSkin && step.stepId === "case_skin" ? childCaseSkinStep : step;
+      let node;
+      if (stemChildSkin && step.stepId === "case_skin" && stemPhenotypeFile !== undefined) {
+        ctx.currentSupplied = { phenotypeFile: stemPhenotypeFile, age: phenotype["age"] };
+        try {
+          node = buildRegistryNode(ctx, useStep, actor, phenotype, stem);
+        } finally {
+          ctx.currentSupplied = null;
+        }
+      } else {
+        node = buildRegistryNode(ctx, useStep, actor, phenotype, stem);
+      }
+      if (stemSkinRefusal !== undefined && step.stepId === "case_skin") node.unavailable = stemSkinRefusal;
       if (stemAgeClass === "under_6" && step.stepId === "mpfb_bake") node.unavailable = CHILD_UNDER_6_UNAVAILABLE;
       if (stemAgeClass === "invalid" && step.stepId === "mpfb_bake") node.unavailable = CHILD_AGE_INVALID_UNAVAILABLE;
     }

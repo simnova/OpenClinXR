@@ -24,6 +24,12 @@ import embed_skin_glb as EMBED  # noqa: E402
 
 SHIPPED = Path("apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.glb")
 SHIPPED_SIDECAR = Path("apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.provenance.json")
+# CH3: legacy Maya output pinned (computed with the pre-CH3 tool from the
+# shipped GLB). Legacy and Maya-phenotype runs must both reproduce it
+# byte-for-byte; any intended change must update this hash with numbers.
+MAYA_OUTPUT_SHA256 = "869d75b1a6d0fabd57004e3d20d38b5eb84d9bc369c53bf52920bb67367dd85b"
+MAYA_PHENOTYPE = {"age": 8, "skin_tone": "warm_light_child", "gender_presentation": "child",
+                  "hair_color": "light_brown", "flush": 0.05, "age_wrinkle": 0.04}
 
 
 def run_cli(argv: list[str]) -> None:
@@ -259,6 +265,176 @@ class ChildSkinTest(unittest.TestCase):
             out3 = Path(tmp) / "third.glb"
             run_cli(["--glb", str(named), "--out", str(out3)])
             self.assertEqual(out3.read_bytes(), out.read_bytes())
+
+    # --- CH3: the case drives age, sex, tone, flush and hair -------------
+
+    def ph(self, **kw):
+        base = {"age": 10, "skin_tone": "warm_light", "gender_presentation": "female_child"}
+        return {**base, **kw}
+
+    def test_age_limits_5_6_17_18_and_text_null(self):
+        for bad in (5, 5.99, 0, 18, 40, "8", "ten", None, True, float("nan"), float("inf")):
+            with self.assertRaises(SystemExit, msg=f"age {bad!r}"):
+                CS.params_from_phenotype(self.ph(age=bad))
+        with self.assertRaises(SystemExit, msg="age key missing"):
+            CS.params_from_phenotype({"skin_tone": "warm_light"})
+        for good in (6, 6.0, 10, 17, 17.5):
+            self.assertEqual(CS.params_from_phenotype(self.ph(age=good)).age, float(good))
+
+    def test_age_refusal_names_the_class(self):
+        with self.assertRaises(SystemExit) as cm:
+            CS.params_from_phenotype(self.ph(age=5))
+        self.assertIn("under_6", str(cm.exception))
+        with self.assertRaises(SystemExit) as cm:
+            CS.params_from_phenotype(self.ph(age=18))
+        self.assertIn("adult", str(cm.exception))
+        with self.assertRaises(SystemExit) as cm:
+            CS.params_from_phenotype(self.ph(age="8"))
+        self.assertIn("invalid", str(cm.exception))
+
+    def test_tone_anchors_from_the_adult_route(self):
+        self.assertEqual(CS.tone_lab_for("warm_light"), ("warm_light", (66.0, 14.6, 24.7)))
+        self.assertEqual(CS.tone_lab_for("warm_medium"), ("warm_medium", (49.26, 13.89, 19.44)))
+        self.assertEqual(CS.tone_lab_for("medium_warm"), ("warm_medium", (49.26, 13.89, 19.44)))
+        self.assertEqual(CS.tone_lab_for("deep_warm"), ("deep_warm", (20.22, 12.01, 12.66)))
+        # warm_light_child: no tone_anchors_Lab row exists; the chosen child
+        # value is the documented anchor and keeps Maya byte-identical.
+        self.assertEqual(CS.tone_lab_for("warm_light_child"), ("warm_light_child", (70.0, 12.5, 21.0)))
+
+    def test_unknown_or_missing_tone_refuses_plainly(self):
+        for bad in ("purple", "warm_light_child2", "", None, 42):
+            with self.assertRaises(SystemExit, msg=f"tone {bad!r}") as cm:
+                CS.tone_lab_for(bad)
+            self.assertIn("no tone anchor", str(cm.exception))
+
+    def test_sex_comes_from_the_case(self):
+        self.assertEqual(CS.params_from_phenotype(self.ph()).sex, "female")
+        self.assertEqual(CS.params_from_phenotype(
+            self.ph(gender_presentation="male_child")).sex, "male")
+        self.assertEqual(CS.params_from_phenotype(self.ph(sex="male")).sex, "male")
+        self.assertIsNone(CS.params_from_phenotype(
+            self.ph(gender_presentation="child")).sex)
+
+    def test_flush_is_honoured_like_the_adult_layers(self):
+        doc, bind = synth_doc()
+        lo = CS.compute_fields(doc, bind, CS.params_from_phenotype(self.ph(flush=0.05)))
+        hi = CS.compute_fields(doc, bind, CS.params_from_phenotype(self.ph(flush=0.6)))
+        at = int(np.argmax(hi["cheek_g"]))
+        self.assertGreater(float(hi["cheek_g"][at]), 0.0)
+        self.assertGreater(float(hi["lab"][at, 1]), float(lo["lab"][at, 1]))
+        # Absent flush defaults to 0.0, as in the adult layers weight rule.
+        self.assertEqual(CS.params_from_phenotype(self.ph()).flush, 0.0)
+        with self.assertRaises(SystemExit):
+            CS.params_from_phenotype(self.ph(flush="high"))
+
+    def test_age_wrinkle_is_ignored_no_wrinkles_at_any_age(self):
+        self.assertNotIn("wrinkle", CS.SkinParams._fields)
+        a = CS.params_from_phenotype(self.ph(age=15, age_wrinkle=0.0))
+        b = CS.params_from_phenotype(self.ph(age=15, age_wrinkle=0.9))
+        self.assertEqual(a, b)
+
+    def test_teen_terms_only_from_13_and_no_sex_term(self):
+        doc, bind = synth_doc()
+        eight = CS.compute_fields(doc, bind, CS.params_from_phenotype(self.ph(age=8)))
+        six = CS.compute_fields(doc, bind, CS.params_from_phenotype(self.ph(age=6)))
+        twelve = CS.compute_fields(doc, bind, CS.params_from_phenotype(self.ph(age=12)))
+        np.testing.assert_array_equal(six["lab"], eight["lab"])
+        np.testing.assert_array_equal(twelve["lab"], eight["lab"])
+        fifteen = CS.compute_fields(doc, bind, CS.params_from_phenotype(self.ph(age=15)))
+        self.assertGreater(float(np.abs(fifteen["lab"] - eight["lab"]).max()), 0.0)
+        self.assertEqual(fifteen["params"].teen, 0.6)
+        # No stubble (or any sex term): male and female 16s compute identical lab.
+        male = CS.compute_fields(doc, bind, CS.params_from_phenotype(
+            self.ph(age=16, gender_presentation="male_child")))
+        female = CS.compute_fields(doc, bind, CS.params_from_phenotype(
+            self.ph(age=16, gender_presentation="female_child")))
+        self.assertEqual((male["params"].sex, female["params"].sex), ("male", "female"))
+        np.testing.assert_array_equal(male["lab"], female["lab"])
+
+    def test_marked_garment_meshes_cover_but_tight_jeans_do_not(self):
+        for name in ("makeclothes_library_straight_leg_jeans_pants_mesh",
+                     "makeclothes_library_classic_jeans_pants_mesh",
+                     "makeclothes_library_fisherman_sweater_mesh"):
+            doc, bind = synth_doc()
+            doc["meshes"][1]["name"] = name
+            f = CS.compute_fields(doc, bind)  # must not refuse: garment found
+            self.assertTrue(bool(f["covered"].any()), name)
+        # Maya's own jeans mesh name matches no tag (pre-CH3 behaviour kept,
+        # so her output is unchanged); a GLB with only that garment refuses.
+        doc, bind = synth_doc()
+        doc["meshes"][1]["name"] = "makeclothes_library_female_tight_jeans_pants_mesh"
+        with self.assertRaises(SystemExit):
+            CS.compute_fields(doc, bind)
+
+    def test_hidden_material_is_never_painted(self):
+        with self.assertRaises(SystemExit) as cm:
+            CS.assert_paintable_material({"name": "openclinxr_hidden_upper_body_mesh"})
+        self.assertIn("_hidden_", str(cm.exception))
+        CS.assert_paintable_material({"name": "mpfb_skin_child"})  # no raise
+
+    def test_maya_output_pinned_byte_identical(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "maya.glb"
+            run_cli(["--glb", str(SHIPPED), "--out", str(out)])
+            self.assertEqual(hashlib.sha256(out.read_bytes()).hexdigest(), MAYA_OUTPUT_SHA256)
+            # Her case phenotype (incl. age_wrinkle 0.04) gives the same bytes.
+            ph_path = Path(tmp) / "maya.json"
+            ph_path.write_text(json.dumps(
+                {"caseId": "peds_asthma_parent_anxiety_v1",
+                 "actorId": "patient_maya_johnson_v1", "phenotype": MAYA_PHENOTYPE}))
+            out2 = Path(tmp) / "maya2.glb"
+            run_cli(["--glb", str(SHIPPED), "--out", str(out2), "--phenotype", str(ph_path)])
+            self.assertEqual(out2.read_bytes(), out.read_bytes())
+            # _hidden_ materials are kept exactly as they are.
+            before, _ = EMBED.read_glb(SHIPPED)
+            after, _ = EMBED.read_glb(out)
+            for i, m in enumerate(after["materials"]):
+                if "_hidden_" in (m.get("name") or ""):
+                    self.assertEqual(m, before["materials"][i], f"hidden material {i} changed")
+
+    def test_any_child_basename_with_phenotype_and_tone_applies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            glb = Path(tmp) / "ch2-girl6-mara-primary.glb"
+            glb.write_bytes(SHIPPED.read_bytes())
+            # Without a phenotype the legacy name rule still refuses it.
+            with self.assertRaises(SystemExit):
+                run_cli(["--glb", str(glb), "--out", str(Path(tmp) / "nope.glb")])
+            ph_path = Path(tmp) / "mara.json"
+            ph_path.write_text(json.dumps(
+                {"caseId": "ch2-proof", "actorId": "ch2-girl6-mara",
+                 "phenotype": {"age": 6, "skin_tone": "deep_warm",
+                               "gender_presentation": "female_child", "hair_color": "black"}}))
+            out = Path(tmp) / "out.glb"
+            run_cli(["--glb", str(glb), "--out", str(out), "--phenotype", str(ph_path)])
+            self.assertTrue(out.is_file())
+            doc, bind = EMBED.read_glb(out)
+            _, _, midx = CS.body_prim(doc)
+            tex = doc["materials"][midx]["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+            im = np.asarray(Image.open(io.BytesIO(
+                EMBED.view_bytes(doc, bind, doc["images"][doc["textures"][tex]["source"]]["bufferView"]))))
+            deep_rgb = np.array(CS.BASE_RGB_FOR((20.22, 12.01, 12.66)), np.uint8)
+            # Flat texels outside the exposed mask carry the case tone, not Maya's.
+            self.assertTrue(bool((im.reshape(-1, 3) == deep_rgb).all(axis=1).any()))
+            self.assertFalse(bool((im.reshape(-1, 3) == CS.BASE_U8).all(axis=1).all()))
+
+    def test_torso_and_hips_carry_plain_tone_only(self):
+        """Skin under clothes is judged from numbers: torso/hip texels are
+        the flat base tone (no anatomical detail), as on shipped Maya."""
+        doc, bind = EMBED.read_glb(SHIPPED)
+        f = CS.compute_fields(doc, bind)
+        u8, W, island, mask, ring = CS.build_albedo(f)
+        body = CS.merged_body(doc, bind)
+        names = [doc["nodes"][j].get("name", "") for j in doc["skins"][0]["joints"]]
+        torso = CS.group_sum(body["WEIGHTS_0"], body["JOINTS_0"].astype(np.int64), names,
+                             ("spine", "pelvis", "clavicle", "breast")) >= 0.5
+        self.assertGreater(int(torso.sum()), 1000)
+        uv = f["uv"]
+        xs = np.clip((uv[:, 0] * CS.SIZE).astype(int), 0, CS.SIZE - 1)
+        ys = np.clip((uv[:, 1] * CS.SIZE).astype(int), 0, CS.SIZE - 1)
+        cols = u8[ys, xs]
+        flat = (cols == CS.BASE_U8).all(axis=1)
+        self.assertGreaterEqual(float(flat[torso].mean()), 0.999)
+        self.assertEqual(float((f["w"][torso] > 0).mean()), 0.0)
 
 
 if __name__ == "__main__":

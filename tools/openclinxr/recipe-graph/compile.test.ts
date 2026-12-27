@@ -911,7 +911,7 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(mpfb.command[at + 1]).toBe("physician");
   });
 
-  it("CH2: a child sees only child-marked garments in range, skin is unavailable, refit reads the bake; adult choices unchanged", { timeout: 120000 }, async () => {
+  it("CH2/CH3: a child sees only child-marked garments in range, an unsafe case gets no skin (plain refusal), refit reads the bake; adult choices unchanged", { timeout: 120000 }, async () => {
     const childScenario = (age: number) => {
       const scenario = g1Scenario();
       const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0]!;
@@ -963,8 +963,11 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     // that were tested on girls; the gown and every adult-only pass row
     // are gone. CH2b: tight jeans removed from the children's list;
     // classic jeans tested on the girl bodies in the rebuild, so offered.
-    // Skin is unavailable in plain words, the bake is buildable, and
-    // refit reads the bake directly.
+    // CH3: this g1-based case breaks child-safety rules (no caregiver, no
+    // weight, no marked clothes on the case), so skin is refused in plain
+    // words naming the rules, the bake is buildable, and refit reads the
+    // bake directly. Without the safety gate this child would take the
+    // child skin route and this test would fail.
     const child = await compileRecipeGraph(G1_ID, {
       runDir: mkdtempSync(join(tmpdir(), "rg-ch2-child10-")),
       scenario: childScenario(10),
@@ -993,7 +996,9 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     ]);
     expect(childChoices.shoe).toEqual(["toigo_mj_cloth_shoes"]);
     const childSkin = child.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "case_skin")!;
-    expect(childSkin.unavailable).toContain("not available yet for this child");
+    expect(childSkin.unavailable).toContain("Case skin is refused for this child");
+    expect(childSkin.unavailable).toContain("[CH1.R1]");
+    expect(childSkin.unavailable).not.toContain("not available yet for this child");
     expect(childSkin.state.kind).toBe("unavailable");
     const childBake = child.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
     expect(childBake.unavailable).toBeUndefined();
@@ -1038,6 +1043,10 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     });
     const nanBake = nanGraph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
     expect(nanBake.unavailable).toContain("not a usable number");
+    // CH3: a text/NaN age gets no skin either, in plain words.
+    const nanSkin = nanGraph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "case_skin")!;
+    expect(nanSkin.unavailable).toContain("Case skin is refused for this child");
+    expect(nanSkin.unavailable).toContain("not a usable number");
     const five = await compileRecipeGraph(G1_ID, {
       runDir: mkdtempSync(join(tmpdir(), "rg-ch2-child5-")),
       scenario: childScenario(5),
@@ -1049,6 +1058,93 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     const fiveBake = five.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
     expect(fiveBake.unavailable).toContain("under 6");
     expect(fiveBake.state.kind).toBe("unavailable");
+    const fiveSkin = five.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "case_skin")!;
+    expect(fiveSkin.unavailable).toContain("Case skin is refused for this child");
+    expect(fiveSkin.unavailable).toContain("under 6");
+  });
+
+  it("CH3: a child case that passes childSafetyProblems takes the computed child skin route; adults keep build.py", { timeout: 120000 }, async () => {
+    const safeChildScenario = () => {
+      const scenario = g1Scenario();
+      scenario["clinicalObjectives"] = [
+        "Explain to the child what the exam involves and ask the child for their agreement before the exam steps",
+        "Assess breathing",
+      ];
+      scenario["clinical"] = {
+        historyGiver: "both",
+        examination: ["Listen to the child's chest"],
+        history: ["History from parent and child"],
+      };
+      const actors = scenario["actors"] as Array<Record<string, unknown>>;
+      const child = actors[0]!;
+      const phenotype = child["phenotype"] as Record<string, unknown>;
+      phenotype["age"] = 10;
+      phenotype["gender_presentation"] = "female_child";
+      phenotype["skin_tone"] = "warm_light_child";
+      phenotype["hair_color"] = "light_brown";
+      phenotype["height_cm"] = 138;
+      phenotype["weight_kg"] = 32;
+      phenotype["bmi"] = 16.8;
+      phenotype["build"] = "average";
+      phenotype["body_profile"] = "pediatric_school_age";
+      phenotype["garmentLayers"] = [
+        "short_sleeve_exam_tshirt",
+        "elvs_jeans_straight_leg",
+        "toigo_mj_cloth_shoes",
+      ];
+      child["communicationProfile"] = {
+        communicativeness: "Answers short concrete questions in age-appropriate plain words",
+        adverseResponse: "Gives shorter answers",
+        culturalLanguageNotes: ["child-centered language"],
+      };
+      actors.push({
+        actorId: "parent_g1_v1",
+        role: "family",
+        displayName: "G1 Parent",
+        phenotype: {
+          age: 36,
+          gender_presentation: "adult_female",
+          skin_tone: "warm_light",
+          hair_color: "black",
+          eye_color: "brown",
+          height_cm: 165,
+          bmi: 24,
+          build: "average_adult",
+          body_profile: "adult_standard",
+        },
+      });
+      (scenario["governance"] as Record<string, unknown>)["requiredReviewerRoles"] = ["pediatrician", "clinician"];
+      return scenario;
+    };
+
+    const graph = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch3-safechild-")),
+      scenario: safeChildScenario(),
+    });
+    const skin = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "case_skin")!;
+    expect(skin.unavailable).toBeUndefined();
+    expect(skin.state.kind).not.toBe("unavailable");
+    expect(skin.tool).toContain("child_skin.py");
+    const flagVal = (flag: string): string | undefined => {
+      const at = skin.command.indexOf(flag);
+      return at >= 0 ? skin.command[at + 1] : undefined;
+    };
+    expect(flagVal("--phenotype")).toContain("phenotype.json");
+    expect(flagVal("--glb")).toContain("mpfb_bake");
+    expect(flagVal("--out")).toContain("case_skin");
+    const bake = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+    expect(bake.unavailable).toBeUndefined();
+    // With skin running, refit reads case_skin.glb (not the bake directly).
+    const refit = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "garment_refit")!;
+    const refitGlb = refit.command[refit.command.indexOf("--glb") + 1];
+    expect(refitGlb).toContain("case_skin");
+    // Hair is a later card: the strand_hair node stays in the graph untouched.
+    expect(graph.nodes.some((n) => n.actorId === G1_ACTOR && n.stepId === "strand_hair")).toBe(true);
+
+    // The adult parent on the same case keeps the adult skin tool.
+    const parentSkin = graph.nodes.find((n) => n.actorId === "parent_g1_v1" && n.stepId === "case_skin")!;
+    expect(parentSkin.unavailable).toBeUndefined();
+    expect(parentSkin.tool).toContain("case-skin/build.py");
   });
 
   it("CH2c: an adult stem actor on the non-supplied loop keeps runnable skin and bake (stamps are child/invalid-only)", { timeout: 120000 }, async () => {
