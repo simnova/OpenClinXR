@@ -241,6 +241,10 @@ export async function writeBundle(graph: RecipeGraph, record: RunRecord): Promis
   const actors: Array<Record<string, unknown>> = [];
   for (const actorId of actorIds) {
     const nodes = graph.nodes.filter((n) => n.actorId === actorId);
+    // CH2: a person with a missing skin (or any unavailable step) is never
+    // written into a playable bundle. Body and clothes may build; the
+    // bundle waits for skin.
+    if (nodes.some((n) => n.unavailable !== undefined)) return undefined;
     const outOf = (stepId: string, name: string) =>
       nodes.find((n) => n.stepId === stepId)?.outputs.find((o) => o.name === name)?.resolvedPath;
     const glb = outOf("eye_texture", "glb") ?? nodes.find((n) => n.stepId === "humanoid_lod")?.outputs[0]?.resolvedPath;
@@ -531,6 +535,25 @@ export class RunManager {
         const node = graph.nodes.find((n) => n.nodeId === nr.nodeId);
         if (node === undefined) {
           throw new Error(`node "${nr.nodeId}" vanished from graph`);
+        }
+        // CH2: an unavailable step (child skin, under-6 body) is skipped
+        // with its plain reason, never spawned; steps downstream of it
+        // stop for the same reason instead of failing on a missing input.
+        const upstreamUnavailable = graph.edges
+          .filter((edge) => edge.to === node.nodeId)
+          .map((edge) => graph.nodes.find((n) => n.nodeId === edge.from))
+          .find((parent) => parent?.unavailable !== undefined);
+        if (node.unavailable !== undefined || upstreamUnavailable !== undefined) {
+          nr.status = "skipped";
+          nr.error =
+            node.unavailable ??
+            `Stopped: ${upstreamUnavailable?.title ?? "An earlier step"} is not available for this actor.`;
+          nr.endedAt = new Date().toISOString();
+          const skippedLog = runLogPath(record.runDir, record.runId, nr.nodeId);
+          await mkdir(dirname(skippedLog), { recursive: true });
+          await writeFile(skippedLog, `[recipe] skipped: ${nr.error}\n`);
+          await this.persist(record);
+          continue;
         }
         nr.status = "running";
         nr.startedAt = new Date().toISOString();

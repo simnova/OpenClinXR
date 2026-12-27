@@ -105,6 +105,25 @@ validation list, in plain words. No new page.
 - Making child bodies, clothes, skin, hair or furniture, and changing
   `plan_from_case.py`, stay out of this card.
 
+## CH2 update (2026-12-27, card CH2)
+
+Child bodies and clothes now build for ages 6-17 (under 6 refuses in the
+Anny guide, the materializer and the recipe bake node). The one marked
+list is `CHILD_GARMENT_MARKS` in `child-safety.ts`: each row was fitted
+new to child bodies (ages 6, 10 and 15, girl and boy each) through the
+MakeClothes fit and refit and passed the adult row's bind checks
+standing and in the refit check pose; no cached shorts exist, and scrub
+pieces are not marked (the materializer fit refuses them on child
+bodies). The recipe garment table reads its `childGarment` marking and
+range from that list, R3/R4 use it (including the age range), and the
+recipe offers a child only marked garments covering the child's age.
+Skin stays unavailable for children in the recipe view (body and clothes
+buildable, no playable bundle) until the skin card; the under-18 refusal
+in `plan_from_case.py` is unchanged. No undressed child is ever rendered:
+`child_render_guard.py` refuses any child render whose scene does not
+hold visible top, bottoms and shoes covering chest, belly, hips and
+thighs. Details and measurements: `results/CH2.md`.
+
 ## Limits known on 2026-12-27
 
 - The app records which review step was signed, not the reviewer's

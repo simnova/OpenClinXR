@@ -911,6 +911,101 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(mpfb.command[at + 1]).toBe("physician");
   });
 
+  it("CH2: a child sees only child-marked garments in range, skin is unavailable, refit reads the bake; adult choices unchanged", { timeout: 120000 }, async () => {
+    const childScenario = (age: number) => {
+      const scenario = g1Scenario();
+      const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0]!;
+      const phenotype = actor["phenotype"] as Record<string, unknown>;
+      phenotype["age"] = age;
+      phenotype["gender_presentation"] = "female_child";
+      phenotype["height_cm"] = 130;
+      phenotype["bmi"] = 16;
+      phenotype["build"] = "average";
+      phenotype["body_profile"] = "pediatric_school_age";
+      return scenario;
+    };
+    const garmentChoices = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) => {
+      const mpfb = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+      const choicesOf = (dest: string) => mpfb.params.find((p) => p.dest === dest)!.choices ?? [];
+      return {
+        upper: choicesOf("upper_mhclo"),
+        lower: choicesOf("lower_mhclo"),
+        shoe: choicesOf("shoe_mhclo"),
+      };
+    };
+
+    // Adult (age 41): the pinned pre-CH2 choice lists, byte-identical.
+    const adult = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch2-adult-")),
+      scenario: g1Scenario(),
+    });
+    const adultChoices = garmentChoices(adult);
+    expect(adultChoices.upper).toEqual([
+      "Scrub_Shirt",
+      "crudegown",
+      "elvs_crude_t-shirt_male",
+      "toigo_basic_tucked_t-shirt",
+      "toigo_fisherman_sweater",
+    ]);
+    expect(adultChoices.lower).toEqual([
+      "Scrub_Pants",
+      "crudegown",
+      "elvs_jeans_straight_leg",
+      "mindfront_male_trousers_1",
+      "punkduck_female_tight_jeans",
+      "punkduck_male_classic_jeans",
+    ]);
+    expect(adultChoices.shoe).toEqual(["toigo_mj_cloth_shoes"]);
+    const adultSkin = adult.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "case_skin")!;
+    expect(adultSkin.unavailable).toBeUndefined();
+
+    // Child (age 10): only marked garments whose range covers 10; the gown
+    // and every adult-only pass row are gone. Skin is unavailable in plain
+    // words, the bake is buildable, and refit reads the bake directly.
+    const child = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch2-child10-")),
+      scenario: childScenario(10),
+    });
+    const childChoices = garmentChoices(child);
+    expect(childChoices.upper).toEqual([
+      "toigo_basic_tucked_t-shirt",
+      "toigo_fisherman_sweater",
+    ]);
+    expect(childChoices.lower).toEqual([
+      "elvs_jeans_straight_leg",
+      "punkduck_female_tight_jeans",
+      "punkduck_male_classic_jeans",
+    ]);
+    expect(childChoices.shoe).toEqual(["toigo_mj_cloth_shoes"]);
+    const childSkin = child.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "case_skin")!;
+    expect(childSkin.unavailable).toContain("not available yet for this child");
+    expect(childSkin.state.kind).toBe("unavailable");
+    const childBake = child.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+    expect(childBake.unavailable).toBeUndefined();
+    const childRefit = child.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "garment_refit")!;
+    const refitGlb = childRefit.command[childRefit.command.indexOf("--glb") + 1];
+    expect(refitGlb).toContain("mpfb_bake");
+
+    // Age 17 is inside every marked range; age 5 is offered nothing and
+    // its bake node carries the under-6 refusal in plain words.
+    const seventeen = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch2-child17-")),
+      scenario: childScenario(17),
+    });
+    expect(garmentChoices(seventeen).upper).toEqual(childChoices.upper);
+    const five = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch2-child5-")),
+      scenario: childScenario(5),
+    });
+    const fiveChoices = garmentChoices(five);
+    expect(fiveChoices.upper).toEqual([]);
+    expect(fiveChoices.lower).toEqual([]);
+    expect(fiveChoices.shoe).toEqual([]);
+    const fiveBake = five.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+    expect(fiveBake.unavailable).toContain("under 6");
+    expect(fiveBake.state.kind).toBe("unavailable");
+  });
+
   it("K4 gown pose gate: lying offered, chair not offered, a gown ask for a seated/standing patient refused", { timeout: 120000 }, async () => {
     const withPlacement = (supportSurface: string, picks: Array<Record<string, unknown>> = []) => {
       const scenario = g1Scenario(picks);

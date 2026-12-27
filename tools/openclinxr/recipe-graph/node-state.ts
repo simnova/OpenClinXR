@@ -81,7 +81,11 @@ export function annotateNodeStates(graph: RecipeGraph, readStamp: (nodeId: strin
     };
     const upstream = (incoming.get(node.nodeId) ?? []).filter((edge) => edge.seed === undefined);
     const missing = node.outputs.find((output) => !output.exists && output.optional !== true);
-    if (stamp?.status === "failed" && stamp.commandHash === hash) {
+    if (node.unavailable !== undefined) {
+      // CH2: an unavailable step (e.g. child skin) is neither missing work
+      // nor a failure — it is not built, in plain words, whatever is on disk.
+      node.state = { kind: "unavailable", reason: node.unavailable, commandHash: hash, ...(lastRun ? { lastRun } : {}) };
+    } else if (stamp?.status === "failed" && stamp.commandHash === hash) {
       node.state = { kind: "failed", reason: failedReason(stamp), commandHash: hash, ...(lastRun ? { lastRun } : {}) };
     } else if (missing !== undefined) {
       node.state = { kind: "missing", reason: `output ${missing.name} is missing`, commandHash: hash, ...(lastRun ? { lastRun } : {}) };

@@ -1527,6 +1527,14 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
     phenotype = params.get("phenotype", {})
     role = str(params.get("actor_role") or params.get("actorRole") or "").lower()
     age_years = float(params.get("age", phenotype.get("age", 30)))
+    # CH2: children under 6 are not built on any route (ages 6-17 build;
+    # 18+ is the adult path). The age default above is 30, so only an
+    # authored under-6 age can fire this.
+    if age_years < 6:
+        raise SystemExit(
+            f"REFUSE (CH2): child body age {age_years:g} is below 6; "
+            "children under 6 are not built."
+        )
     height_cm = float(phenotype.get("height_cm", 170))
     height_cm_authored = "height_cm" in phenotype
     bmi = float(phenotype.get("bmi", 23.0))
@@ -1555,7 +1563,9 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
     # These labels are dropped by the 6-label height/BMI contract state, so
     # resolving them earlier is byte-identical for every actor.
     if "cupsize" in values:
-        values["cupsize"] = 0.08 if age_years < 13 else 0.35
+        # CH2: every child body (6-17) keeps the small cupsize the under-13
+        # child already had; adults keep 0.35 byte-identical.
+        values["cupsize"] = 0.08 if age_years < 18 else 0.35
     if "firmness" in values:
         values["firmness"] = 0.55
     if "african" in values:

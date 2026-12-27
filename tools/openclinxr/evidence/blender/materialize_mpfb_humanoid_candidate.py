@@ -7437,6 +7437,18 @@ def _eye_target_for_output_stem(stem, override_mm=None):
     for a stem the table does not know; it never overrides a table row.
     """
     target = EYE_DIAMETER_TARGET_MM.get(stem)
+    if target is None and _SUPPLIED_PHENOTYPE is not None:
+        # CH2: a supplied child person (any stem) takes its globe size from
+        # the case age through the same cited Rauscher 2021 table the shipped
+        # child stem uses — never the adult 24 mm constant, never a guess.
+        _supplied_age = _SUPPLIED_PHENOTYPE.get("age")
+        if (
+            isinstance(_supplied_age, (int, float))
+            and not isinstance(_supplied_age, bool)
+            and _supplied_age < 18
+        ):
+            pal = _pediatric_axial_length_module()
+            return {"stem": stem, "targetDiameterMm": pal.axial_length_mm_for_age(_supplied_age)}
     if target is None and override_mm is not None:
         if not (10.0 <= float(override_mm) <= 40.0):
             raise RuntimeError(
@@ -7483,6 +7495,14 @@ def main():
                 f"refusing: --phenotype-json {args.phenotype_json!r} carries no value for "
                 f"{_missing}; every required phenotype field must be supplied (no invented defaults)"
             )
+        # CH2: children under 6 are not built on the supplied route (ages
+        # 6-17 build through the same authored-phenotype macros; 18+ is the
+        # adult path, unchanged). One home: phenotype_macros.
+        from phenotype_macros import child_body_age_refusal  # noqa: E402
+
+        _age_refusal = child_body_age_refusal(_SUPPLIED_PHENOTYPE.get("age"))
+        if _age_refusal is not None:
+            raise RuntimeError(_age_refusal)
         print("SUPPLIED_PHENOTYPE " + json.dumps(
             {"path": str(_ph_path), "keys": sorted(_SUPPLIED_PHENOTYPE)}))
         # F3b-1: every other sourced value must come from this person/argv --
@@ -7708,6 +7728,20 @@ def main():
             from phenotype_macros import derive_macro_dict_from_authored_phenotype  # noqa: E402
 
             macro, _macro_derivation = derive_macro_dict_from_authored_phenotype(_numeric)
+            # CH2: a child body (authored age under 18) never carries the
+            # adult female default bust (cupsize/firmness 0.5). An authored
+            # float in the phenotype still wins through the derivation above;
+            # only the unauthored default is zeroed, and adults are untouched.
+            _authored_age = _numeric.get("age")
+            if (
+                isinstance(_authored_age, (int, float))
+                and not isinstance(_authored_age, bool)
+                and _authored_age < 18
+            ):
+                if "cupsize" not in _numeric:
+                    macro["cupsize"] = 0.0
+                if "firmness" not in _numeric:
+                    macro["firmness"] = 0.0
             macro["height"] = 0.5  # solved below against the DECLARED stature, #329 discipline
             print(f"MACRO_BASE {json.dumps(macro)}")
             print(f"MACRO_DERIVATION {json.dumps(_macro_derivation)}")

@@ -85,6 +85,7 @@ const NODE_STATE_PRESENTATION: Record<RecipeNode["state"]["kind"], { color: stri
   stale: { color: "#d48806", label: "stale" },
   missing: { color: "#8c8c8c", label: "not built yet" },
   failed: { color: "#cf1322", label: "failed" },
+  unavailable: { color: "#8c8c8c", label: "not available yet" },
 };
 
 function toolBasename(tool: string): string {

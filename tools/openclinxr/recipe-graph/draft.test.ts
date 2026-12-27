@@ -418,10 +418,27 @@ describe("F2c-1 open items: one server rule for draft, button and words", () => 
     garmentLicencePermitted: () => true,
   };
 
-  it("a child actor gets no garment candidates and every garment is nothing-to-choose", () => {
+  it("CH2: a child actor is offered only child-marked garments covering the child's age", () => {
     const s = scenario();
     const actors = s["actors"] as Array<Record<string, unknown>>;
     ((actors[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)["age"] = 9;
+    const result = buildOpenItems(s, graphFor(s), garmentDeps);
+    const openKeys = result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);
+    const upper = result.open.find((c) => c.targetId === PATIENT && c.param === "upper_mhclo");
+    const lower = result.open.find((c) => c.targetId === PATIENT && c.param === "lower_mhclo");
+    const shoe = result.open.find((c) => c.targetId === PATIENT && c.param === "shoe_mhclo");
+    // Marked + in range + fitting sex: tucked tee, tight jeans, cloth shoes.
+    expect(upper?.choices).toEqual(["toigo_basic_tucked_t-shirt"]);
+    expect(lower?.choices).toEqual(["punkduck_female_tight_jeans"]);
+    expect(shoe?.choices).toEqual(["toigo_mj_cloth_shoes"]);
+    // Non-garment looks for the same child are still open.
+    expect(openKeys).toContain(`${PATIENT}/eye_texture/colour`);
+  });
+
+  it("CH2: a child aged 5 (below every marked range) gets no garment candidates", () => {
+    const s = scenario();
+    const actors = s["actors"] as Array<Record<string, unknown>>;
+    ((actors[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)["age"] = 5;
     const result = buildOpenItems(s, graphFor(s), garmentDeps);
     const openKeys = result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);
     const nothingKeys = result.nothingToChoose.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);

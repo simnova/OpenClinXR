@@ -33,7 +33,9 @@ import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
 import { findFactoryPick, overrideObject, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
-import { garmentRowForToken, HOSPITAL_GOWN_TOKEN, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
+import { actorAgeYears, isChildActor } from "@openclinxr/shared-schemas";
+
+import { garmentChildOfferable, garmentRowForToken, HOSPITAL_GOWN_TOKEN, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
 import type { FactoryRecipePick } from "@openclinxr/shared-schemas";
 import { annotateNodeStates, type Stamp } from "./node-state.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
@@ -126,16 +128,42 @@ export function actorAsksHospitalGown(
  * Without a gown pick the base step list is returned unchanged, so the
  * compiled graph, commands and stamps stay byte-identical.
  */
-function stepsForActor(base: readonly RecipeStepDef[], asksGown: boolean): RecipeStepDef[] {
-  if (!asksGown) return [...base];
-  return base.flatMap((step): RecipeStepDef[] => {
-    if (step.stepId === "mpfb_bake") return [step, gownFitStep];
-    if (step.stepId === "case_skin") {
-      return [{ ...step, bind: { ...step.bind, glb: { from: "artifact", ref: "gown_fit.glb" } } }];
-    }
-    return [step];
-  });
+function stepsForActor(
+  base: readonly RecipeStepDef[],
+  asksGown: boolean,
+  skinUnavailable = false,
+): RecipeStepDef[] {
+  // CH2: for a child the case-skin step is not available yet (the under-18
+  // refusal in plan_from_case.py stays; skin is the next card). The node
+  // stays in the graph marked unavailable (see the supplied loop below),
+  // and garment_refit reads the bake (or gown fit) directly so body and
+  // clothes stay buildable without a skin. Adults keep the base chain.
+  const refitSource = asksGown ? "gown_fit.glb" : "mpfb_bake.glb";
+  const withSkinRule = (steps: RecipeStepDef[]): RecipeStepDef[] =>
+    skinUnavailable
+      ? steps.map((step) =>
+          step.stepId === "garment_refit"
+            ? { ...step, bind: { ...step.bind, glb: { from: "artifact", ref: refitSource } } }
+            : step,
+        )
+      : steps;
+  if (!asksGown) return withSkinRule([...base]);
+  return withSkinRule(
+    base.flatMap((step): RecipeStepDef[] => {
+      if (step.stepId === "mpfb_bake") return [step, gownFitStep];
+      if (step.stepId === "case_skin") {
+        return [{ ...step, bind: { ...step.bind, glb: { from: "artifact", ref: "gown_fit.glb" } } }];
+      }
+      return [step];
+    }),
+  );
 }
+
+/** CH2 plain sentences for steps that cannot be built for this child. */
+export const CHILD_SKIN_UNAVAILABLE =
+  "Case skin is not available yet for this child. The child body and clothes can be built; skin arrives in a later step.";
+export const CHILD_UNDER_6_UNAVAILABLE =
+  "This child is under 6, so no body is built. Children aged 6 to 17 can be built.";
 
 /** G1: own stem from case id, version and actor id (file-safe). */
 export function suppliedStemFor(scenarioId: string, version: unknown, actorId: string): string {
@@ -514,6 +542,14 @@ export function applyGarmentChoiceRules(
 ): void {
   if (step.stepId !== "mpfb_bake") return;
   const upper = params.find((candidate) => candidate.dest === "upper_mhclo");
+  // CH2: a child (under 18) is offered only garments marked for children
+  // whose tested range covers this child's age (garment-table.ts, the one
+  // marked list). Adults skip this entirely: their choices are unchanged.
+  // The age may live on the actor (saved case) or the entries phenotype
+  // (built-in path), so read both homes.
+  const phenotypeAge = typeof phenotype?.["age"] === "number" ? (phenotype["age"] as number) : undefined;
+  const childAge = actorAgeYears(actor) ?? phenotypeAge;
+  const child = childAge !== undefined ? childAge < 18 : actor !== undefined && isChildActor(actor);
   const gownRefusal = hospitalGownRefusal(actor);
   const asksGown =
     isHospitalGownToken(upper?.value) ||
@@ -529,6 +565,7 @@ export function applyGarmentChoiceRules(
         if (typeof choice !== "string") return false;
         const row = garmentRowForToken(choice);
         if (row === undefined || !row.offerable) return false;
+        if (child && !garmentChildOfferable(choice, childAge)) return false;
         if (dest === "upper_mhclo" && isHospitalGownToken(choice) && gownRefusal !== null) return false;
         labels[choice] = row.plain;
         return true;
@@ -541,8 +578,10 @@ export function applyGarmentChoiceRules(
   }
   // K4: offer the gown (no .mhclo on disk) only where it passes: patient
   // lying. The row is the one garment table's pass row, labelled there.
+  // CH2: never to a child — the gown is not child-marked, and a child gown
+  // would only ever be worn over a top and bottoms anyway.
   if (upper !== undefined && Array.isArray(upper.choices) && gownRefusal === null
-    && actor?.role === "patient") {
+    && actor?.role === "patient" && !child) {
     try {
       const row = garmentRowForToken(HOSPITAL_GOWN_TOKEN);
       if (row?.offerable === true && !upper.choices.includes(HOSPITAL_GOWN_TOKEN)) {
@@ -1938,12 +1977,21 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
         )}\n`,
       );
       ctx.currentSupplied = { phenotypeFile, age: phenotype["age"] };
+      // CH2: a child actor's skin is not available yet (next card); a child
+      // under 6 gets no body at all. Both are plain unavailable nodes in
+      // the recipe view, and no playable bundle is written for them.
+      const actorIsChild = isChildActor(actor);
+      const under6 =
+        typeof phenotype["age"] === "number" && phenotype["age"] < 6;
       try {
         for (const step of stepsForActor(
           SUPPLIED_ACTOR_STEPS,
           actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype),
+          actorIsChild,
         )) {
-          buildRegistryNode(ctx, step, actor, phenotype, suppliedStem);
+          const node = buildRegistryNode(ctx, step, actor, phenotype, suppliedStem);
+          if (actorIsChild && step.stepId === "case_skin") node.unavailable = CHILD_SKIN_UNAVAILABLE;
+          if (under6 && step.stepId === "mpfb_bake") node.unavailable = CHILD_UNDER_6_UNAVAILABLE;
         }
       } finally {
         ctx.currentSupplied = null;

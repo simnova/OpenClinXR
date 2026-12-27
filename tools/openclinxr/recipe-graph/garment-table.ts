@@ -12,6 +12,8 @@
  * Fifth-field status (J1-1): "pass..." / "fail: <reason>" / "worn over a
  * scrub top..." -- only "pass" rows are offerable as a garment choice.
  */
+import { childGarmentMarkForToken } from "@openclinxr/shared-schemas";
+
 import { describeTool } from "./describe.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 
@@ -33,32 +35,24 @@ export type GarmentRow = {
   /** True only for "pass" rows: the garment may be offered as a choice. */
   offerable: boolean;
   /**
-   * CH1.R4 marking: true only when this garment really is a child's
-   * garment. No GARMENTS_BY_FILE row is one today — every row is an adult
-   * library garment fitted to adult bodies — so this is false for every
-   * row until a real child garment passes this table and its file is
-   * added to CHILD_MARKED_GARMENT_FILES. Adult clothes scaled down are
-   * never marked.
+   * CH1.R4/CH2 marking, read from the ONE marked list in
+   * `@openclinxr/shared-schemas` (`CHILD_GARMENT_MARKS`): true only when
+   * this garment was fitted NEW to child bodies (ages 6-17) through the
+   * MakeClothes fit + refit and passed the same bind checks as its adult
+   * row. Adult clothes scaled down are never marked.
    */
   childGarment: boolean;
+  /** CH2: tested child age range for a marked garment (undefined unmarked). */
+  childAgeMin?: number;
+  childAgeMax?: number;
+  /** CH2: verdict next to the adult row (measured, with the bodies used). */
+  childVerdict?: string;
   /** Poses the row was tested in, parsed from the fifth field's
    * "Poses tested: ..." sentence (K4); undefined when the row states none. */
   posesTested?: string;
 };
 
 let cached: Map<string, GarmentRow> | undefined;
-
-/**
- * CH1.R4: garment files marked as children's garments in this table.
- * Empty today, deliberately: read from GARMENTS_BY_FILE + the provider
- * cache the way draft.ts reads them, no row is a child's garment (the
- * draft offers a child actor no clothes for exactly this reason). A
- * garment is added here only when it really is a child's garment and
- * passes this table; the one child-marked case layer
- * (`short_sleeve_exam_tshirt`) is a case token, not a library file, and
- * is marked in `@openclinxr/shared-schemas` CHILD_GARMENT_TOKENS.
- */
-export const CHILD_MARKED_GARMENT_FILES: ReadonlySet<string> = new Set<string>();
 
 export function garmentStatusOf(offer: string): GarmentStatus {
   if (offer.startsWith("worn over a scrub top")) return "worn over a scrub top";
@@ -77,6 +71,7 @@ export function garmentTable(): ReadonlyMap<string, GarmentRow> {
     const [library, slot, klass, plain, offer] = raw as [string, string, string, string, string];
     const status = garmentStatusOf(String(offer));
     const poses = /poses tested:\s*([^.]+)\./i.exec(String(offer))?.[1]?.trim();
+    const mark = childGarmentMarkForToken(file);
     const row: GarmentRow = {
       file,
       token: file.replace(/\.mhclo$/i, ""),
@@ -87,7 +82,10 @@ export function garmentTable(): ReadonlyMap<string, GarmentRow> {
       offer: String(offer),
       status,
       offerable: status === "pass",
-      childGarment: CHILD_MARKED_GARMENT_FILES.has(file.toLowerCase()),
+      childGarment: mark !== undefined,
+      ...(mark !== undefined
+        ? { childAgeMin: mark.ageMin, childAgeMax: mark.ageMax, childVerdict: mark.verdict }
+        : {}),
       ...(poses !== undefined && poses.length > 0 ? { posesTested: poses } : {}),
     };
     out.set(file.toLowerCase(), row);
@@ -106,6 +104,23 @@ export function garmentRowForToken(token: string): GarmentRow | undefined {
 /** True when the token's garment-table row is a "pass" (offerable) row. */
 export function garmentOfferable(token: string): boolean {
   return garmentRowForToken(token)?.offerable === true;
+}
+
+/**
+ * CH2 range filter: offerable to a child of `ageYears` exactly when the
+ * row passes, is child-marked, and the tested child range covers the age.
+ * Adults never consult this (their choices are byte-identical to before).
+ */
+export function garmentChildOfferable(token: string, ageYears: number | undefined): boolean {
+  const row = garmentRowForToken(token);
+  if (row === undefined || !row.offerable || !row.childGarment) return false;
+  if (ageYears === undefined) return false;
+  return (
+    row.childAgeMin !== undefined &&
+    row.childAgeMax !== undefined &&
+    ageYears >= row.childAgeMin &&
+    ageYears <= row.childAgeMax
+  );
 }
 
 /**

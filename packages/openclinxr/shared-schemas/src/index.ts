@@ -6,16 +6,21 @@
  * from what the tree actually consumes, then proved by `pnpm packages:typecheck:agent`.
  */
 
-// CH1: only the five names other packages consume are published; the rest
-// of child-safety.ts (rules-as-data, garment/movement tables, age reader)
-// stays package-internal for its own tests.
+// CH1/CH2: only the names other packages consume are published; the rest
+// of child-safety.ts (rules-as-data, movement tables) stays
+// package-internal for its own tests. CH2 adds the one marked-garment
+// list (the recipe garment table reads it) and the age reader.
 export {
+  actorAgeYears,
+  CHILD_GARMENT_MARKS,
   CHILD_SENSITIVE_EXAM_MESSAGE,
+  childGarmentMarkForToken,
   childMovementAllowed,
   childSafetyProblems,
   detectSensitiveExamRequest,
   isChildActor,
   sensitiveExamRequestAboutChild,
+  type ChildGarmentMark,
 } from "./child-safety.js";
 export {
   caseNeedsNewDraftVersion,

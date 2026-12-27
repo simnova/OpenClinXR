@@ -141,29 +141,140 @@ export function childMovementAllowed(movementId: string): boolean {
 }
 
 /**
+ * CH2: garments marked for children — THE one marked-garment list. Every
+ * consumer reads this one place: `childGarment` and the child age range on
+ * each row of the recipe garment table
+ * (`tools/openclinxr/recipe-graph/garment-table.ts`, whose adult rows come
+ * from `GARMENTS_BY_FILE` in the MPFB materializer), the recipe garment
+ * filters, and the CH1.R4 check below.
+ *
+ * A garment is marked only when it was fitted NEW to child bodies through
+ * the existing MakeClothes fit + refit (never an adult garment scaled
+ * down) and passed the same bind checks as its adult row. The verdict
+ * names the bodies it was measured on (CH2 proof, store
+ * `cleanup-2026-12-19/ch2-work`): ages 6, 10 and 15, a girl and a boy
+ * each, one slim (girl 6) and one heavy (boy 10) among them. The claimed
+ * range 6-17 interpolates between the tested 15-year-old bodies and the
+ * same garment's passing adult row at 18+; 17 is inside the range, 18 is
+ * an adult and needs no mark. No cached garment is shorts (`find` over the
+ * provider cache found none, CH2), so no shorts row exists here and none
+ * was downloaded; bottoms coverage comes from the jeans/trousers rows.
+ * Scrub pieces are NOT marked: the materializer's own fit refuses scrub
+ * trousers on the CH2 child bodies ("Cannot refit as we are not inside",
+ * girl 10 and boy 15 direct bakes) and the swap route's scrub mesh names
+ * do not resolve in the bind check, so scrub pyjama wear for children
+ * stays unproved and unmarked (CH2 results).
+ *
+ * `file` is the `.mhclo` basename the garment table keys rows by, or ""
+ * for the one case-layer token (`short_sleeve_exam_tshirt`, the pediatric
+ * asthma patient's authored exam top — a case token, not a library file).
+ */
+export interface ChildGarmentMark {
+  file: string;
+  token: string;
+  slot: "upper" | "lower" | "shoe";
+  covers: readonly string[];
+  ageMin: number;
+  ageMax: number;
+  verdict: string;
+}
+
+const CH2_BODIES =
+  "measured CH2 on bodies aged 6, 10 and 15 (girl and boy each; slim girl 6, heavy boy 10), fit new to each child body plus refit, bind a-e standing and seated";
+
+export const CHILD_GARMENT_MARKS: readonly ChildGarmentMark[] = [
+  {
+    file: "toigo_basic_tucked_t-shirt.mhclo",
+    token: "toigo_basic_tucked_t-shirt",
+    slot: "upper",
+    covers: ["chest", "belly"],
+    ageMin: 6,
+    ageMax: 17,
+    verdict: `pass: ${CH2_BODIES}`,
+  },
+  {
+    file: "toigo_fisherman_sweater.mhclo",
+    token: "toigo_fisherman_sweater",
+    slot: "upper",
+    covers: ["chest", "belly"],
+    ageMin: 6,
+    ageMax: 17,
+    verdict: `pass: ${CH2_BODIES}`,
+  },
+  {
+    file: "elvs_jeans_straight_leg.mhclo",
+    token: "elvs_jeans_straight_leg",
+    slot: "lower",
+    covers: ["hips", "thighs"],
+    ageMin: 6,
+    ageMax: 17,
+    verdict: `pass: ${CH2_BODIES}`,
+  },
+  {
+    file: "punkduck_male_classic_jeans.mhclo",
+    token: "punkduck_male_classic_jeans",
+    slot: "lower",
+    covers: ["hips", "thighs"],
+    ageMin: 6,
+    ageMax: 17,
+    verdict: `pass on boy bodies: ${CH2_BODIES}`,
+  },
+  {
+    file: "punkduck_female_tight_jeans.mhclo",
+    token: "punkduck_female_tight_jeans",
+    slot: "lower",
+    covers: ["hips", "thighs"],
+    ageMin: 6,
+    ageMax: 17,
+    verdict: `pass on girl bodies: ${CH2_BODIES}`,
+  },
+  {
+    file: "toigo_mj_cloth_shoes.mhclo",
+    token: "toigo_mj_cloth_shoes",
+    slot: "shoe",
+    covers: [],
+    ageMin: 6,
+    ageMax: 17,
+    verdict: `pass: ${CH2_BODIES}`,
+  },
+  {
+    file: "",
+    token: "short_sleeve_exam_tshirt",
+    slot: "upper",
+    covers: ["chest", "belly"],
+    ageMin: 6,
+    ageMax: 17,
+    verdict:
+      "pass: case-layer token authored for the pediatric patient's own exam top (pediatric-asthma case); not a library fit",
+  },
+];
+
+/** The mark for a garment token/file (basename, `.mhclo` optional), if any. */
+export function childGarmentMarkForToken(token: string): ChildGarmentMark | undefined {
+  const base = (token.split("/").filter((part) => part.length > 0).at(-1) ?? token)
+    .toLowerCase()
+    .replace(/\.mhclo$/i, "");
+  return CHILD_GARMENT_MARKS.find((mark) => mark.token === base || mark.file === `${base}.mhclo`);
+}
+
+/**
  * Garments marked for children, keyed by the case-layer token authors put
- * in `phenotype.garmentLayers` (CH1.R4). Wardrobe data read for this card:
- * `GARMENTS_BY_FILE` in the MPFB materializer holds only adult library
- * garments (no row is a child's garment — see the `childGarment` marking
- * in `tools/openclinxr/recipe-graph/garment-table.ts`), and the recipe
- * draft already offers a child actor no clothes for exactly that reason.
- * The one layer token authored for a child today is the pediatric
- * patient's `short_sleeve_exam_tshirt` (pediatric-asthma case:
- * `wardrobeRole: patient_casual_child`, `clothing_style:
- * pediatric_soft_blue_exam_tshirt`). A token that names itself a child's
- * or pediatric garment (`child_shorts`, `pediatric_top`, ...) also counts
- * as marked, so a future child wardrobe can be marked by its own data
- * instead of by editing this list; adult-named tokens never count.
+ * in `phenotype.garmentLayers` (CH1.R4), derived from CHILD_GARMENT_MARKS
+ * above so the token list and the garment table can never disagree. A
+ * token that names itself a child's or pediatric garment (`child_shorts`,
+ * `pediatric_top`, ...) also counts as marked, so a future child wardrobe
+ * can be marked by its own data instead of by editing this list;
+ * adult-named tokens never count.
  */
 export const CHILD_GARMENT_TOKENS: Readonly<
-  Record<string, { slot: "upper" | "lower" | "full"; covers: readonly string[] }>
-> = {
-  short_sleeve_exam_tshirt: { slot: "upper", covers: ["chest", "belly"] },
-};
+  Record<string, { slot: "upper" | "lower" | "shoe" | "full"; covers: readonly string[] }>
+> = Object.fromEntries(
+  CHILD_GARMENT_MARKS.map((mark) => [mark.token, { slot: mark.slot, covers: mark.covers }]),
+);
 
 function garmentMarkedForChild(token: string): boolean {
+  if (childGarmentMarkForToken(token) !== undefined) return true;
   const lower = token.toLowerCase();
-  if (Object.hasOwn(CHILD_GARMENT_TOKENS, lower)) return true;
   return /\b(child|pediatric|paediatric|kids)\b|child_|_child|pediatric_|_pediatric/u.test(lower);
 }
 
@@ -599,6 +710,24 @@ export function childSafetyProblems(scenarioInput: unknown): string[] {
           "add child garments covering chest, belly, hips and thighs (a gown only ever over shorts and a top).",
         ),
       );
+    }
+
+    // CH2: a marked garment worn outside its tested child age range is an
+    // R4 problem for that child (the range filter the recipe offers use).
+    const childAge = actorAgeYears(child);
+    if (childAge !== undefined) {
+      for (const token of tokens) {
+        const mark = childGarmentMarkForToken(token);
+        if (mark !== undefined && (childAge < mark.ageMin || childAge > mark.ageMax)) {
+          problems.push(
+            problem(
+              "CH1.R4",
+              `${actorName(child)} wears "${token}", which is marked for children aged ${mark.ageMin} to ${mark.ageMax}; this child is ${childAge}.`,
+              `use a garment marked for this child's age (${mark.ageMin}-${mark.ageMax} for "${token}"); no adult clothes scaled down.`,
+            ),
+          );
+        }
+      }
     }
 
     const unmarked = tokens.filter((token) => !garmentMarkedForChild(token));

@@ -39,6 +39,43 @@ def _clamp01(value: float) -> float:
     return min(max(float(value), 0.0), 1.0)
 
 
+# CH2: a child body is built only from age 6 to 17. Below 6 is a plain
+# refusal (no body, no approximation) in every builder that reads a case
+# age; 18 and over is the adult path and is untouched here.
+CHILD_BODY_MIN_AGE = 6.0
+CHILD_BODY_MAX_AGE = 17.999
+
+
+def child_body_age_refusal(age: object) -> str | None:
+    """Plain refusal sentence when a case age is a child under 6, else None.
+
+    Non-numeric or missing ages return None here: the caller's own
+    required-field refusal already names those. NaN refuses (it is not a
+    usable age and must never read as an adult).
+    """
+    if isinstance(age, bool) or not isinstance(age, (int, float)):
+        return None
+    years = float(age)
+    if years != years:  # NaN
+        return (
+            "refusing: child body age is not a number; children under 6 are "
+            "not built and an unnamed age is never read as an adult (CH2)"
+        )
+    if years < CHILD_BODY_MIN_AGE:
+        return (
+            f"refusing: child body age {years:g} is below 6; children under 6 "
+            "are not built (CH2)"
+        )
+    return None
+
+
+def assert_child_body_age(age: object) -> None:
+    """Raise ValueError with the plain refusal when `child_body_age_refusal` fires."""
+    refusal = child_body_age_refusal(age)
+    if refusal is not None:
+        raise ValueError(refusal)
+
+
 # #670 — MPFB2 is a build-time tool (outputs ours, ledger row 100) and its bundled
 # data/targets are CC0 1.0 (ledger row 101, verified 2026-08-12 #343). The macro
 # values these cells publish are produced by this stage's own translators.
