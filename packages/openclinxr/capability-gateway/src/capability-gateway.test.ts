@@ -1,24 +1,46 @@
 import type { ProviderHealth } from "@cellix/provider-contracts";
 import { describe, expect, it } from "vitest";
-import { buildOpenClinXrCapabilityRoutingMatrix, evaluateCapabilityRoutingMatrix, evaluateRuntimeProviderReadinessSurface } from "./index.js";
+import { buildOpenClinXrCapabilityRoutingMatrix, evaluateRuntimeProviderReadinessSurface } from "./index.js";
 import { RuntimeCapabilityFacade } from "./facade-and-readiness.js";
 import type { CapabilityProviderBinding, RuntimeCapabilityAdapter, RuntimeCapabilityRequest } from "./types.js";
 
 describe("OpenClinXR runtime capability gateway", () => {
   it("defines provider-swappable bindings for every required capability in every runtime profile", () => {
     const matrix = buildOpenClinXrCapabilityRoutingMatrix();
-    const readiness = evaluateCapabilityRoutingMatrix(matrix);
 
-    expect(readiness).toMatchObject({
-      designReady: true,
-      blockers: [],
-    });
     for (const profile of matrix.profiles) {
       for (const capabilityId of matrix.requiredCapabilities) {
         expect(matrix.bindings.some((binding) =>
           binding.profile === profile && binding.capabilityId === capabilityId
-        )).toBe(true);
+        ), `${profile}:${capabilityId}`).toBe(true);
       }
+    }
+    // No direct-public endpoint anywhere in the published table.
+    expect(matrix.bindings.filter((b) => b.networkExposure === "direct-public")).toEqual([]);
+    // Executable bindings stay on internal transports with their worker controls.
+    for (const binding of matrix.bindings.filter((b) => b.executableDependencies.length > 0)) {
+      expect(["main-api-tunnel", "internal-sidecar-http", "local-executable-worker"]).toContain(binding.transport);
+      expect(["direct-public", "outbound-provider-only"]).not.toContain(binding.networkExposure);
+      for (const control of ["async_job_queue", "sandboxed_workdir", "artifact_manifest", "license_provenance"]) {
+        expect(binding.requiredControls, `${binding.profile}:${binding.capabilityId}:${control}`).toContain(control);
+      }
+    }
+    // Every facade is an @openclinxr package and one facade serves each capability.
+    for (const binding of matrix.bindings) {
+      expect(binding.facadePackage.startsWith("@openclinxr/"), binding.facadePackage).toBe(true);
+    }
+    const facadesByCapability = new Map<string, Set<string>>();
+    for (const binding of matrix.bindings) {
+      const facades = facadesByCapability.get(binding.capabilityId) ?? new Set<string>();
+      facades.add(binding.facadePackage);
+      facadesByCapability.set(binding.capabilityId, facades);
+    }
+    for (const [capabilityId, facades] of facadesByCapability) {
+      expect(facades.size, capabilityId).toBe(1);
+    }
+    // Main-API-tunneled bindings name their internal endpoint.
+    for (const binding of matrix.bindings.filter((b) => b.networkExposure === "single-main-api-external")) {
+      expect(binding.endpointPath?.startsWith("/internal/capabilities/"), `${binding.profile}:${binding.capabilityId}`).toBe(true);
     }
   });
 
@@ -250,23 +272,16 @@ describe("OpenClinXR runtime capability gateway", () => {
     ]));
   });
 
-  it("reports direct public Python endpoints as architecture blockers", () => {
+  it("keeps the production character-generation Python binding off direct-public endpoints", () => {
     const matrix = buildOpenClinXrCapabilityRoutingMatrix();
-    const compromised = {
-      ...matrix,
-      bindings: matrix.bindings.map((binding) =>
-        binding.profile === "production" && binding.capabilityId === "character-generation"
-          ? { ...binding, networkExposure: "direct-public" as const }
-          : binding
-      ),
-    };
-
-    expect(evaluateCapabilityRoutingMatrix(compromised).blockers).toEqual(
-      expect.arrayContaining([
-        "direct_public_capability_endpoint_production_character-generation_python-character-worker",
-        "executable_binding_bad_network_exposure_production_character-generation",
-      ]),
+    const binding = matrix.bindings.find((b) =>
+      b.profile === "production" && b.capabilityId === "character-generation"
     );
+    expect(binding, "production character-generation binding exists").toBeDefined();
+    expect(binding!.executableDependencies.length).toBeGreaterThan(0);
+    expect(binding!.networkExposure).not.toBe("direct-public");
+    expect(binding!.networkExposure).not.toBe("outbound-provider-only");
+    expect(["main-api-tunnel", "internal-sidecar-http", "local-executable-worker"]).toContain(binding!.transport);
   });
 
   it("routes execution through the first ready provider for a profile and capability", async () => {

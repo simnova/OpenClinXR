@@ -26,7 +26,6 @@
       "createEncounterAssetGenerationQueueMessage",
       "decodeAzureStorageQueueMessage",
       "encodeAzureStorageQueueMessage",
-      "evaluateCapabilityRoutingMatrix",
       "evaluateRuntimeProviderReadinessSurface",
       "processEncounterAssetGenerationQueueMessage",
       "processNextEncounterAssetGenerationQueueMessage"

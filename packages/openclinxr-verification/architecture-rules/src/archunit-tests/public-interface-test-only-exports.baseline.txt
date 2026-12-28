@@ -9,7 +9,6 @@
 @openclinxr/asset-registry | recommendedAssetPipelineTools
 @openclinxr/asset-registry | selectAssetPipelineToolsForLane
 @openclinxr/asset-registry | verifyCommittedScenePlanAgainstDisk
-@openclinxr/capability-gateway | evaluateCapabilityRoutingMatrix
 @openclinxr/capability-gateway | processEncounterAssetGenerationQueueMessage
 @openclinxr/domain | findUnsafeClaimLanguage
 @openclinxr/rest-promotion-harness | CONTROL_SCENARIO_ID

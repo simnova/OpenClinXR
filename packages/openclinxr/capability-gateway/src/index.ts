@@ -48,7 +48,6 @@ export {
   createDeterministicDialogueAdapter,
 } from "./deterministic-dialogue-adapter.js";
 export {
-  evaluateCapabilityRoutingMatrix,
   evaluateRuntimeProviderReadinessSurface,
 } from "./facade-and-readiness.js";
 export {

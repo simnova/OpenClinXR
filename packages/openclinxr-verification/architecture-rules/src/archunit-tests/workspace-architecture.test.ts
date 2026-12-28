@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, matchesGlob, relative, sep } from "node:path";
-import { buildOpenClinXrCapabilityRoutingMatrix, evaluateCapabilityRoutingMatrix } from "@openclinxr/capability-gateway";
+import { buildOpenClinXrCapabilityRoutingMatrix } from "@openclinxr/capability-gateway";
 import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { projectFiles } from "archunit";
 import ts from "typescript";
@@ -308,7 +308,6 @@ describe("workspace architecture rules", () => {
 
   it("keeps Python and native executable capability workers behind the main API facade", () => {
     const matrix = buildOpenClinXrCapabilityRoutingMatrix();
-    const readiness = evaluateCapabilityRoutingMatrix(matrix);
     const executableBindings = matrix.bindings.filter((binding) => binding.executableDependencies.length > 0);
     const productionAssetPipelineBindings = matrix.bindings.filter((binding) =>
       binding.profile === "production" && binding.plane === "asset-pipeline"
@@ -320,7 +319,16 @@ describe("workspace architecture rules", () => {
       binding.profile === "production" && binding.plane === "interactive-runtime"
     );
 
-    expect(readiness.blockers).toEqual([]);
+    // The published table itself: every required capability bound in every
+    // profile, and no direct-public endpoint anywhere.
+    for (const profile of matrix.profiles) {
+      for (const capabilityId of matrix.requiredCapabilities) {
+        expect(matrix.bindings.some((binding) =>
+          binding.profile === profile && binding.capabilityId === capabilityId
+        ), `${profile}:${capabilityId}`).toBe(true);
+      }
+    }
+    expect(matrix.bindings.filter((binding) => binding.networkExposure === "direct-public")).toEqual([]);
     expect(executableBindings.length).toBeGreaterThan(0);
     expect(executableBindings.every((binding) => binding.networkExposure !== "direct-public")).toBe(true);
     expect(executableBindings.every((binding) =>

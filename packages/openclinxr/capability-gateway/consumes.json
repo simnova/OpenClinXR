@@ -88,11 +88,6 @@
         "via": "own-test"
       },
       {
-        "name": "evaluateCapabilityRoutingMatrix",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "evaluateRuntimeProviderReadinessSurface",
         "kind": "runtime",
         "via": "own-test"

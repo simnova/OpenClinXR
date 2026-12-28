@@ -11,7 +11,6 @@ import type {
   CapabilityPlane,
   CapabilityProviderBinding,
   CapabilityRoutingMatrix,
-  CapabilityRoutingReadiness,
   RuntimeProviderPlaneReadiness,
   RuntimeProviderReadinessSurface,
   ProviderGateDomain,

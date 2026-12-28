@@ -74,12 +74,6 @@ export type CapabilityRoutingMatrix = {
   bindings: CapabilityProviderBinding[];
 };
 
-export type CapabilityRoutingReadiness = {
-  designReady: boolean;
-  blockers: string[];
-  warnings: string[];
-};
-
 export type RuntimeProviderPlaneReadiness = {
   readyCapabilityIds: CapabilityId[];
   notConfiguredCapabilityIds: CapabilityId[];
