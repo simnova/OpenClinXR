@@ -508,34 +508,6 @@ describe("the observed scene gates entry and due-zero effects", () => {
     expect(applied).toEqual([]);
   });
 
-  it("REORDERING the assets does not move the monitor's consumer binding", async () => {
-    const { buildInitialSceneSpec } = await import("@openclinxr/scenario-runtime");
-    const assetNeeds = BASE_SCENARIO.assetNeeds ?? [];
-    const forward = buildInitialSceneSpec({
-      scenario: { scenarioId: SCENARIO_ID, assetNeeds: [...assetNeeds] },
-      presentAssetIds: ["vitals_monitor_equipment", "iv_pole_equipment"],
-    });
-    const reversed = buildInitialSceneSpec({
-      scenario: { scenarioId: SCENARIO_ID, assetNeeds: [...assetNeeds].reverse() },
-      presentAssetIds: ["vitals_monitor_equipment", "iv_pole_equipment"],
-    });
-    const consumerOf = (report: typeof forward, assetId: string): string =>
-      report.requiredAssets.find((asset) => asset.assetId === assetId)!.consumer;
-    // The two orders are genuinely different, or this clause proves nothing.
-    expect(forward.requiredAssets.map((asset) => asset.assetId))
-      .not.toEqual(reversed.requiredAssets.map((asset) => asset.assetId));
-    for (const assetId of ["vitals_monitor_equipment", "iv_pole_equipment"]) {
-      expect(consumerOf(reversed, assetId)).toBe(consumerOf(forward, assetId));
-    }
-    observed("reordered-monitor-retains-consumer", "monitor consumer binding in forward and reversed asset order", "identifier", {
-      forward: consumerOf(forward, "vitals_monitor_equipment"),
-      reversed: consumerOf(reversed, "vitals_monitor_equipment"),
-    });
-    // And the binding is a real consumer name, not an empty string that would pass trivially.
-    expect(["spatialState.objectTransforms", "StationRunOptions.doorway"])
-      .toContain(consumerOf(forward, "vitals_monitor_equipment"));
-  });
-
   it("the API refusal reaches the UI-XR transport as a rejected call, not a usable session", async () => {
     // The UI half of "prevent API bypass as well as UI entry bypass". `initializeRemoteTraceSession`
     // (apps/ui-xr/src/main.ts) starts a session and then calls startEncounter; before this card it

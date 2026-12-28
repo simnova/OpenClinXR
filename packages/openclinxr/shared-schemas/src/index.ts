@@ -35,9 +35,6 @@ export { effectiveBreakAfterStationOrders } from "./exam-break-orders.js";
 export type {
   ProductionStationId,
 } from "./factory-stations.js";
-export {
-  InitialSceneSpec,
-} from "./initial-scene-spec.js";
 export type {
   ActorCard,
   ActorPhenotype,

@@ -23,10 +23,6 @@ export {
   createScenarioRuntimeWithPersistenceHooks,
 } from "./default-runtime-factory.js";
 export {
-  buildInitialSceneSpec,
-  initialSceneSpecPermitsPromotion,
-} from "./initial-scene-spec.js";
-export {
   createDurableStoreFromPersistenceHooks,
 } from "./provider-support.js";
 export type {

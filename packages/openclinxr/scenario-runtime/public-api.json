@@ -14,11 +14,9 @@
       "ScenarioRuntime",
       "ScenarioRuntimeActorTurn",
       "ScenarioRuntimeDurableStore",
-      "buildInitialSceneSpec",
       "createDefaultScenarioRuntime",
       "createDurableStoreFromPersistenceHooks",
       "createScenarioRuntimeWithPersistenceHooks",
-      "initialSceneSpecPermitsPromotion",
       "resolveScenarioById",
       "resumeAssembledExam"
     ]

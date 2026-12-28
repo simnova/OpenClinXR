@@ -393,11 +393,6 @@
         "via": "own-test"
       },
       {
-        "name": "buildInitialSceneSpec",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "createDefaultScenarioRuntime",
         "kind": "runtime",
         "via": "own-test"
@@ -415,11 +410,6 @@
       {
         "name": "DurableStorePersistenceHooks",
         "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "initialSceneSpecPermitsPromotion",
-        "kind": "runtime",
         "via": "own-test"
       },
       {
@@ -510,10 +500,6 @@
       },
       {
         "name": "DialogueEmotion",
-        "kind": "type"
-      },
-      {
-        "name": "InitialSceneSpec",
         "kind": "type"
       },
       {
