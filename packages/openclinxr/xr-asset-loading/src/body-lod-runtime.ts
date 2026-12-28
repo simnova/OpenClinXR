@@ -58,7 +58,11 @@ export type BodyLodRuntimeDependencies = {
   userAgent?: string;
 };
 
-/** Stems with a shipped catalog. One fetch per page; an actor outside it never requests a catalog (no 404s). */
+/**
+ * Stems with a shipped catalog. One fetch per page. The default catalog loader starts the
+ * manifest fetch in parallel with this index (IS-80 R1), so a stem outside the index costs one
+ * wasted manifest request instead of the sequential hop.
+ */
 export const BODY_LOD_INDEX_URL = "/generated-humanoids/lod/index.json";
 let catalogIndex: Promise<ReadonlySet<string>> | null = null;
 
@@ -72,13 +76,33 @@ function catalogStems(): Promise<ReadonlySet<string>> {
   return catalogIndex;
 }
 
+/**
+ * Warm the shared shipped-stem index fetch (IS-80 R2). Starts no manifest or GLB request.
+ * Callers should invoke this only once a learner bundle has been accepted; the underlying
+ * fetch is cached for the page either way. Never rejects: index failure leaves actors on the
+ * full-GLB fallback exactly as the on-demand fetch would.
+ */
+export function prefetchBodyLodCatalogIndex(): Promise<void> {
+  return catalogStems().then(() => undefined, () => undefined);
+}
+
 async function defaultCatalogLoader(url: string): Promise<CatalogRecord | null> {
   // F4: a built bundle's catalog is served by URL from its own slot; the
   // shipped stem index never gates it.
   if (url.includes("/built-bundle/lod/")) return loadHumanoidLodCatalog(url);
   const stem = /\/lod\/([^/]+)\/manifest\.json$/u.exec(url)?.[1];
-  if (!stem || !(await catalogStems()).has(stem)) return null;
-  return loadHumanoidLodCatalog(url);
+  if (!stem) return null;
+  // Index and manifest start together; the membership decision still gates use of the manifest.
+  const indexPromise = catalogStems();
+  const manifestSettled = loadHumanoidLodCatalog(url).then(
+    (catalog) => ({ ok: true as const, catalog }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+  const stems = await indexPromise;
+  if (!stems.has(stem)) return null;
+  const manifest = await manifestSettled;
+  if (!manifest.ok) throw manifest.error;
+  return manifest.catalog;
 }
 
 async function defaultTierRootLoader(url: URL): Promise<Object3D> {
@@ -168,6 +192,25 @@ export function tryResolveBodyLodInitialLoadSync(input: BodyLodInitialLoadInput)
   return null;
 }
 
+/**
+ * Predicted shipped tier URL before the manifest arrives. Catalog validation pins every tier
+ * URL to exactly `tiers/<tier>.glb` relative to the manifest, so the prediction is exact
+ * unless the manifest response URL redirects elsewhere (handled by the caller).
+ */
+function predictedShippedTierUrl(manifestUrl: string, tier: HumanoidLodTier): URL | null {
+  try {
+    const href = typeof window !== "undefined" && window.location.href
+      ? window.location.href
+      : typeof document !== "undefined" && document.baseURI
+        ? document.baseURI
+        : undefined;
+    const absoluteManifest = new URL(manifestUrl, href ?? "http://localhost/");
+    return new URL(`tiers/${tier}.glb`, absoluteManifest);
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveBodyLodInitialLoad(
   input: BodyLodInitialLoadInput,
   dependencies: {
@@ -183,18 +226,40 @@ export async function resolveBodyLodInitialLoad(
   if (input.distanceM === null || !identity) return full;
   const picked = pickInitialTier(input, config.forceTier);
   if (picked === 0) return full;
+  const tier = TIER_BY_INDEX[picked];
+  // IS-80 R1, default fetch paths only: start the predicted Quest HEAD probe now, in parallel
+  // with the index+manifest fetches defaultCatalogLoader starts below. Injected seams keep the
+  // historical sequential calls exactly. The speculative result is used only when the catalog
+  // validates, the stem is in the index, and the actual quest URL matches the prediction.
+  let speculativeHead: Promise<boolean> | null = null;
+  let predictedQuestUrl: URL | null = null;
+  if (!dependencies.loadCatalog && !dependencies.tierExists) {
+    const predictedBaseUrl = predictedShippedTierUrl(identity.catalogUrl, tier);
+    const predictedQuest = predictedBaseUrl
+      ? bodyLodTierUrlForVariant(predictedBaseUrl, tier, config.assets)
+      : null;
+    if (predictedQuest && predictedBaseUrl && predictedQuest.href !== predictedBaseUrl.href) {
+      predictedQuestUrl = predictedQuest;
+      speculativeHead = defaultBodyLodTierExists(predictedQuest).catch((): boolean => false);
+    }
+  }
   const loadCatalog = dependencies.loadCatalog ?? defaultCatalogLoader;
   const catalog = await loadCatalog(identity.catalogUrl).catch((): null => null);
   if (!catalog) return full;
-  const tier = TIER_BY_INDEX[picked];
   const baseUrl = resolveHumanoidLodSelection(catalog.catalog, catalog.url, { tier }).asset.url;
   const questUrl = bodyLodTierUrlForVariant(baseUrl, tier, config.assets);
   let url = questUrl;
   if (questUrl.href !== baseUrl.href) {
     // A stem with no Quest sibling keeps the high-quality tier instead of failing on a 404.
-    const tierExists = dependencies.tierExists ?? defaultBodyLodTierExists;
-    const exists = await tierExists(questUrl).catch((): boolean => false);
-    if (!exists) url = baseUrl;
+    if (speculativeHead && predictedQuestUrl?.href === questUrl.href) {
+      if (!(await speculativeHead)) url = baseUrl;
+    } else {
+      // Redirected manifest (or prediction unavailable): discard any speculative probe of the
+      // predicted URL and probe the actual quest URL, as before.
+      const tierExists = dependencies.tierExists ?? defaultBodyLodTierExists;
+      const exists = await tierExists(questUrl).catch((): boolean => false);
+      if (!exists) url = baseUrl;
+    }
   }
   return { url: url.href, tier: picked };
 }

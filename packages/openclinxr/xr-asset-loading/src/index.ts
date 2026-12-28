@@ -14,6 +14,9 @@ export type {
   BodyLodReadback,
 } from "./body-lod-runtime.js";
 export {
+  prefetchBodyLodCatalogIndex,
+} from "./body-lod-runtime.js";
+export {
   clinicalTouchResponseClipNamesForActor,
   gazeProbeAnimationClipNamesFromGltf,
   hasAuthoredClinicalIdlePoseClip,
