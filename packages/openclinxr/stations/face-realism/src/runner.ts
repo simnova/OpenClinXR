@@ -11,5 +11,4 @@ export {
   runReplayChain,
 } from "./run.js";
 
-export { stage4OutputStem } from "./stages-b.js";
 

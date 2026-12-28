@@ -3,8 +3,7 @@
     ".": [],
     "./runner": [
       "faceRealismRunner",
-      "runReplayChain",
-      "stage4OutputStem"
+      "runReplayChain"
     ]
   }
 }

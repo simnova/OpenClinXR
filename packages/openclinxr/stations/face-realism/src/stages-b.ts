@@ -55,7 +55,7 @@ import {
  * the `<case>-eyeglobe-base` ring-source naming the pre-conform base bake
  * already uses (tsk_083b92e9c7ca5d7b).
  */
-export function stage4OutputStem(caseRec: Record<string, unknown>, caseId?: string): string {
+function stage4OutputStem(caseRec: Record<string, unknown>, caseId?: string): string {
   const argv = caseValue<string[]>(caseRec, "materializer_argv");
   const tokenAfter = (flag: string): string => {
     const i = argv.indexOf(flag);
