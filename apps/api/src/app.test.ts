@@ -24,6 +24,7 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import {
   createTelemetryRecorder,
   openClinXrSpanNames,
+  type TelemetrySpanRecord,
 } from "@openclinxr/telemetry";
 import { describe, expect, it } from "vitest";
 import { createApiApp } from "./index.js";
@@ -4626,7 +4627,11 @@ describe("OpenClinXR API shell", () => {
   });
 
   it("keeps injected in-memory recorder behavior for route spans without requiring counters", async () => {
-    const telemetry = createTelemetryRecorder();
+    const recorded: TelemetrySpanRecord[] = [];
+    const telemetry = {
+      recordSpan: (span: TelemetrySpanRecord) => { recorded.push(span); },
+      spans: () => [...recorded],
+    };
     const app = createApiApp(undefined, {}, { telemetry });
 
     const metrics = await app.request("/telemetry/metrics");

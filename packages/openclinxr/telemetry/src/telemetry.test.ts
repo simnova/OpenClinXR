@@ -59,22 +59,10 @@ describe("OpenClinXR telemetry contract", () => {
     } as Parameters<typeof telemetryRouteAttributes>[0])).toEqual({
       "openclinxr.scenario_id": "ed_chest_pain_priority_v1",
     });
-    // The full allowlist, read through the published mapper: every input key
-    // surfaces under its openclinxr.* attribute name and nothing else does.
-    expect(Object.keys(telemetryRouteAttributes({
-      scenarioId: "ed_chest_pain_priority_v1",
-      scenarioVersion: 1,
-      stationRunId: "run_001",
-      actorId: "patient_robert_hayes_v1",
-      providerId: "mock-model",
-      routeId: "actor-dialogue-offline-v1",
-      routeSurface: "xr-runtime",
-      stationRunScoped: true,
-      requestPolicyId: "actor-dialogue-offline-v1",
-      deviceProfile: "quest3",
-      guardrailStatus: "pass",
-      graphqlOperationName: "StationRunQueueSnapshots",
-    })).sort()).toEqual([
+    // An input that answers every property the mapper asks for, so a name added
+    // to the allowlist shows up here.
+    const answersEverything = new Proxy({}, { get: () => "x" }) as Parameters<typeof telemetryRouteAttributes>[0];
+    expect(Object.keys(telemetryRouteAttributes(answersEverything)).sort()).toEqual([
       "openclinxr.actor_id",
       "openclinxr.device_profile",
       "openclinxr.graphql.operation_name",

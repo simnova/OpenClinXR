@@ -161,9 +161,11 @@ describe("the scenario edit invalidates stale faculty approval", () => {
       />,
     );
 
+    // The raw labels already read "approved" while the history loads.
     await waitFor(() => {
-      expect(screen.getByText("Legal: approved")).toBeInTheDocument();
+      expect(screen.queryByText("Loading decision history…")).not.toBeInTheDocument();
     });
+    expect(screen.getByText("Legal: approved")).toBeInTheDocument();
     expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
       "Faculty review complete.",
     );
