@@ -41,6 +41,7 @@ import {
   type AssetLoadingContext as PackageAssetLoadingContext,
   type AssetLoadingScenarioTheme as PackageAssetLoadingScenarioTheme,
   pedsAsthmaPatientBundleVisemeUtterance as pedsPackageAsthmaPatientBundleVisemeUtterance,
+  prefetchBodyLodCatalogIndex,
   roleAnimationClipNamesForActor as rolePackageAnimationClipNamesForActor,
   selectedHumanoidSourceComparator as selectedPackageHumanoidSourceComparator,
   suppressRuntimeDiagnosticOverlaysForSourceComparator as suppressPackageRuntimeDiagnosticOverlaysForSourceComparator,
@@ -690,6 +691,10 @@ function useEncounterRuntimeAssetBundle(
     slots.additionalActorId || "additional_cast_actor",
   );
   publishPackageRuntimeActorSlotAssignmentEvidence(bundle, slots);
+  // IS-80 R2: every bundle acceptance (static, API, pinned, built-bundle) funnels through
+  // here after its learner-use/evidence gate, so warm the shared body-LOD stem index now.
+  // Index JSON only: no manifest or humanoid GLB request starts before that gate has passed.
+  void prefetchBodyLodCatalogIndex();
 }
 
 function runtimeBundleMatchesSelectedScenario(bundle: LearnerRuntimeAssetBundle): boolean {
