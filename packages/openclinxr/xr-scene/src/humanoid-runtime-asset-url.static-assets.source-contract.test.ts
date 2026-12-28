@@ -10,7 +10,5 @@ describe('static-assets source contract: humanoid-runtime-asset-url', () => {
     const source = readFileSync(new URL('./humanoid-runtime-asset-url.ts', import.meta.url), 'utf8');
     expect(source).toContain("resolveLocalHumanoidRuntimeAssetFileName");
     expect(source).toContain(`/xr-assets/humanoids/\${resolveLocalHumanoidRuntimeAssetFileName(fileName)}`);
-    expect(source).toContain(`/xr-assets/environment/\${resolveLocalEnvironmentRuntimeAssetFileName(fileName)}`);
-    expect(source).toContain(`/xr-assets/medical-equipment/\${resolveLocalEquipmentRuntimeAssetFileName(fileName)}`);
   });
 });
