@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { glbGeometryDigest } from "@openclinxr/factory-station-core/glb-geometry-digest";
 import { describe, expect, it } from "vitest";
 
@@ -41,6 +41,23 @@ const POST_MAPS_REF: Partial<Record<string, string>> = {
   [GLBS[1]]: "d78d602fb",
   [FAMILY_PARTNER]: "15045a543",
 };
+/** sha256 of each historical blob read below (IS-83). A pin authenticates the
+ * bytes however they are obtained - local asset store first, else
+ * `git show` - so a stripped-history earlier version can never pass silently.
+ * CI prefetches these exact blobs before tests run
+ * (`pnpm assets:prefetch-history`, tools/openclinxr/asset-store/
+ * test-history-blobs.json), so the git path is a local object read there. */
+const PRE_MAPS_SHA256: Partial<Record<string, string>> = {
+  [GLBS[0]]: "1e90c396b7eeba779fa33be9ebfffef3a76f4b15c28b1f63b7e85656be4f980b",
+  [GLBS[1]]: "4707db8662d8de790370efaf3356b41780f5ee0b880470ef496d70b82f79a27e",
+  [GLBS[2]]: "1fd58873ddba9519d442396635bd2d91a08c8b4b63606b186ecc56a9c0f5cb8b",
+};
+const POST_MAPS_SHA256: Partial<Record<string, string>> = {
+  [GLBS[0]]: "82bd15663737ea871e62df917db5c36e16ff447bd88ad3b973e0b15d548e12ce",
+  [GLBS[1]]: "d0c15d7166cda923d209f74bf2f488e6b5907ee6c6f70d3411f1742f30b8861b",
+  [FAMILY_PARTNER]: "9f7e3c13abe278e35f9b7f53a1dc9069a36db8a3cca1a5d34ad4048e3de52be0",
+};
+const BEFORE_CAST_AGE_FIX_SHA256 = "b8bf4466dabdbf85b53e2c2e1f73d4d02ad00068e5db468b1e276335a4746ca4";
 
 type TestAccessor = {
   bufferView?: number;
@@ -112,26 +129,67 @@ function requireGit(): void {
   }
 }
 
-function gitShow(rel: string, ref = PRE_MAPS_REF): Uint8Array {
+function expectedHistorySha256(ref: string, rel: string): string {
+  const sha =
+    ref === PRE_MAPS_REF
+      ? PRE_MAPS_SHA256[rel]
+      : ref === BEFORE_CAST_AGE_FIX_REF
+        ? rel === FAMILY_PARTNER
+          ? BEFORE_CAST_AGE_FIX_SHA256
+          : undefined
+        : POST_MAPS_REF[rel] === ref
+          ? POST_MAPS_SHA256[rel]
+          : undefined;
+  if (sha === undefined) throw new Error(`parity: no pinned sha256 for historical blob ${ref}:${rel}`);
+  return sha;
+}
+
+const historyCache = new Map<string, Uint8Array>();
+
+/** Historical GLB bytes, authenticated by their pinned sha256. The local
+ * asset store copy wins when present (the mouth-executor pattern); else
+ * `git show`, verified against the pin. In CI the blobs are prefetched into
+ * the object store before tests, so git show reads locally - no network
+ * inside a timed test (IS-83). Memoised: (b) and (cw3) read the same blob. */
+function historyBytes(rel: string, ref = PRE_MAPS_REF): Uint8Array {
+  const key = `${ref}:${rel}`;
+  const cached = historyCache.get(key);
+  if (cached !== undefined) return cached;
+  const expected = expectedHistorySha256(ref, rel);
+  const storeRoot = process.env.OPENCLINXR_ASSET_STORE?.trim() || "/Volumes/files/openclinxr-assets/store";
+  const stored = join(storeRoot, "sha256", expected, basename(rel));
+  if (existsSync(stored)) {
+    const bytes = toU8(readFileSync(stored));
+    if (sha256Hex(bytes) === expected) {
+      historyCache.set(key, bytes);
+      return bytes;
+    }
+  }
+  let bytes: Uint8Array;
   try {
-    return toU8(
+    bytes = toU8(
       execFileSync("git", ["show", `${ref}:${rel}`], {
         cwd: REPO,
         maxBuffer: 256 * 1024 * 1024,
       }),
     );
   } catch (error) {
-    throw new Error(`parity requires git blob ${PRE_MAPS_REF}:${rel}: ${(error as Error).message}`);
+    throw new Error(`parity requires git blob ${ref}:${rel}: ${(error as Error).message}`);
   }
+  if (sha256Hex(bytes) !== expected) {
+    throw new Error(`parity: historical blob ${ref}:${rel} sha256 ${sha256Hex(bytes)} does not match pinned ${expected}`);
+  }
+  historyCache.set(key, bytes);
+  return bytes;
 }
 
 describe("a material-only stage repins no geometry file", () => {
   it("(a) PARITY: pre-maps and post-maps digests agree for the three toigo GLBs", () => {
     requireGit();
     for (const rel of GLBS) {
-      const pre = gitShow(rel);
+      const pre = historyBytes(rel);
       const postRef = POST_MAPS_REF[rel];
-      const post = postRef ? gitShow(rel, postRef) : toU8(readFileSync(join(REPO, rel)));
+      const post = postRef ? historyBytes(rel, postRef) : toU8(readFileSync(join(REPO, rel)));
       expect(
         sha256Hex(pre),
         `${rel}: the parity pair must differ in whole-file sha or equality proves nothing`,
@@ -145,7 +203,7 @@ describe("a material-only stage repins no geometry file", () => {
 
   it("(b) COUNTERWEIGHT: a 1-ULP vertex edit moves the digest", () => {
     // This fixture derives from the partner as shipped before the cast-age-fix rebuild (e206a186b).
-    const orig = gitShow(FAMILY_PARTNER, BEFORE_CAST_AGE_FIX_REF);
+    const orig = historyBytes(FAMILY_PARTNER, BEFORE_CAST_AGE_FIX_REF);
     const { jsonLen, doc } = parseGlb(orig);
     const acc = doc.accessors?.[1178];
     if (acc === undefined) throw new Error("accessor 1178 missing");
@@ -247,7 +305,7 @@ describe("a material-only stage repins no geometry file", () => {
 
   it("(cw3) COUNTERWEIGHT: a sparse override on a dense POSITION moves the digest", () => {
     // This fixture derives from the partner as shipped before the cast-age-fix rebuild (e206a186b).
-    const orig = gitShow(FAMILY_PARTNER, BEFORE_CAST_AGE_FIX_REF);
+    const orig = historyBytes(FAMILY_PARTNER, BEFORE_CAST_AGE_FIX_REF);
     const { binLen, doc } = parseGlb(orig);
     const editedDoc = JSON.parse(JSON.stringify(doc)) as TestDoc;
     const acc = editedDoc.accessors?.[1178];
