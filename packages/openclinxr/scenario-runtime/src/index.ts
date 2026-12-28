@@ -16,7 +16,6 @@ export type {
   AssembledExamResumeDecision,
 } from "./assembled-exam-orchestrator.js";
 export {
-  assembledExamOrchestratorClaimBoundary,
   resumeAssembledExam,
 } from "./assembled-exam-orchestrator.js";
 export {

@@ -25,7 +25,7 @@ import {
   type RestoredActorTurn,
 } from "./actor-turn-resume/resume.js";
 
-export const assembledExamOrchestratorClaimBoundary =
+const assembledExamOrchestratorClaimBoundary =
   "assembled_exam_resume_not_exam_equivalence" as const;
 
 export const assembledExamOrchestratorNotEvidenceFor = [

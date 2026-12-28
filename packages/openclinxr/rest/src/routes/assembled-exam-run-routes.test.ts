@@ -1,7 +1,6 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { signAuthToken } from "../../test/test-auth-token.js";
 import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
-import { assembledExamOrchestratorClaimBoundary } from "@openclinxr/scenario-runtime";
 import { describe, expect, it } from "vitest";
 import type { ApiAppContext } from "../api-app-context.js";
 import { ApiApplication } from "../api-application.js";
@@ -166,7 +165,7 @@ describe("assembled-exam run API", () => {
     expect(body["stationRunId"]).toBe(`${EXAM_RUN_ID}:station:1`);
     expect(body["action"]).toBe("resume_station");
     expect(body["examEquivalenceGate"]).toBe(false);
-    expect(body["claimBoundary"]).toBe(assembledExamOrchestratorClaimBoundary);
+    expect(body["claimBoundary"]).toBe("assembled_exam_resume_not_exam_equivalence");
     expect(body["orderedStations"]).toEqual([
       {
         stationOrder: 1,

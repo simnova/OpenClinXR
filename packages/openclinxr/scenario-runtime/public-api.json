@@ -14,7 +14,6 @@
       "ScenarioRuntime",
       "ScenarioRuntimeActorTurn",
       "ScenarioRuntimeDurableStore",
-      "assembledExamOrchestratorClaimBoundary",
       "buildInitialSceneSpec",
       "createDefaultScenarioRuntime",
       "createDurableStoreFromPersistenceHooks",

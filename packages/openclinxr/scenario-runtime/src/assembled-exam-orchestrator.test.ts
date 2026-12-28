@@ -2,7 +2,6 @@ import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import { ASSEMBLED_EXAM_PHASE_BY_TYPE } from "@openclinxr/review-workflow";
 import { describe, expect, it } from "vitest";
 import {
-  assembledExamOrchestratorClaimBoundary,
   assembledExamOrchestratorNotEvidenceFor,
   resumeAssembledExam,
   type AssembledExamAdmittedPhaseEvent,
@@ -176,7 +175,7 @@ describe("assembled exam orchestrator", () => {
     expect(decision.action).toBe("resume_station");
     expect(decision.examRunId).toBe(examRunId);
     expect(decision.examEquivalenceGate).toBe(false);
-    expect(decision.claimBoundary).toBe(assembledExamOrchestratorClaimBoundary);
+    expect(decision.claimBoundary).toBe("assembled_exam_resume_not_exam_equivalence");
     expect(decision.notEvidenceFor).toEqual(assembledExamOrchestratorNotEvidenceFor);
     expect(decision.selectedStation?.stationOrder).toBe(1);
     expect(decision.selectedStation?.scenarioId).toBe(scenarioA);

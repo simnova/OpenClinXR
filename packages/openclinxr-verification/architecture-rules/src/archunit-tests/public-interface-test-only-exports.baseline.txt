@@ -43,7 +43,6 @@
 @openclinxr/review-workflow | ReviewedAlternative
 @openclinxr/review-workflow | buildCounterfactualCheckpoint
 @openclinxr/review-workflow | buildCounterfactualDebrief
-@openclinxr/scenario-runtime | assembledExamOrchestratorClaimBoundary
 @openclinxr/scenario-runtime | buildInitialSceneSpec
 @openclinxr/scenario-runtime | initialSceneSpecPermitsPromotion
 @openclinxr/shared-schemas | CHILD_GARMENT_MARKS

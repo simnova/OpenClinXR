@@ -672,10 +672,6 @@
         "kind": "type"
       },
       {
-        "name": "assembledExamOrchestratorClaimBoundary",
-        "kind": "runtime"
-      },
-      {
         "name": "AssembledExamResumeDecision",
         "kind": "type"
       },
