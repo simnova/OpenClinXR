@@ -615,11 +615,20 @@ export function RecipeGraphDetail({
     ]);
   }, [graph]);
 
+  const flashTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+  }, []);
+
   const navigateToNode = useCallback((nodeId: string): void => {
     if (flowInstance === null || graph === null) return;
     fitRecipeNode(flowInstance, nodeId, graph.edges);
     setFlashNodeId(nodeId);
-    window.setTimeout(() => setFlashNodeId((current) => current === nodeId ? null : current), 900);
+    if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => {
+      flashTimerRef.current = null;
+      setFlashNodeId((current) => current === nodeId ? null : current);
+    }, 900);
   }, [flowInstance, graph]);
 
   const zoomToNode = useCallback((optionValue: string): void => {
