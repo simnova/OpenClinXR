@@ -184,10 +184,11 @@ function envOutsideHook(): NodeJS.ProcessEnv {
   return rest;
 }
 
-function git(repo: string, args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string } = {}): Buffer {
+function git(repo: string, args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string; timeoutMs?: number } = {}): Buffer {
   return execFileSync("git", args, {
     cwd: repo,
     maxBuffer: 1 << 30,
+    ...(opts.timeoutMs === undefined ? {} : { timeout: opts.timeoutMs, killSignal: "SIGKILL" as const }),
     stdio: ["pipe", "pipe", "pipe"],
     ...(opts.input === undefined ? {} : { input: opts.input }),
     env: { ...envOutsideHook(), ...opts.env },
@@ -247,19 +248,36 @@ async function bytesFromStore(entry: AssetEntry, env: NodeJS.ProcessEnv): Promis
   }
 }
 
-/** A partial clone fetches a missing blob from origin on read; git 2.44 ignores GIT_NO_LAZY_FETCH. */
+/**
+ * A partial clone fetches a missing blob from origin on read; git 2.44 ignores GIT_NO_LAZY_FETCH.
+ * `git clone --filter` marks the remote as a promisor; older git set extensions.partialClone instead.
+ */
 function isPartialClone(repo: string): boolean {
   try {
-    return git(repo, ["config", "--get", "extensions.partialClone"]).toString("utf8").trim() !== "";
+    return git(repo, ["config", "--get-regexp", String.raw`^(extensions\.partialclone|remote\..*\.promisor)$`])
+      .toString("utf8")
+      .split("\n")
+      .some((line) => line !== "" && !line.endsWith(" false"));
   } catch {
     return false;
   }
 }
 
+const objectLists = new Map<string, Set<string>>();
+/** Objects this clone held when first asked; listing them never triggers a fetch. */
+function localObjects(repo: string): Set<string> {
+  let list = objectLists.get(repo);
+  if (!list) {
+    list = new Set(git(repo, ["cat-file", "--batch-check=%(objectname)", "--batch-all-objects"]).toString("utf8").split("\n"));
+    objectLists.set(repo, list);
+  }
+  return list;
+}
+
 function bytesFromGit(repo: string, entry: AssetEntry, offline: boolean): Buffer | string {
-  if (offline && isPartialClone(repo)) return `git blob ${entry.gitBlob} skipped: partial clone and --offline`;
+  if (offline && isPartialClone(repo) && !localObjects(repo).has(entry.gitBlob)) return `git blob ${entry.gitBlob} skipped: partial clone and --offline`;
   try {
-    return git(repo, ["cat-file", "blob", entry.gitBlob], { env: offline ? { GIT_NO_LAZY_FETCH: "1" } : {} });
+    return git(repo, [...STALL_LIMIT, "cat-file", "blob", entry.gitBlob], { env: offline ? { GIT_NO_LAZY_FETCH: "1" } : {} });
   } catch {
     return `git blob ${entry.gitBlob} is not ${offline ? "in the local object store" : "fetchable from origin"}`;
   }
@@ -301,24 +319,47 @@ export async function materializeEntry(repo: string, entry: AssetEntry, opts: Ma
   return { path: entry.path, status: "unavailable", detail: reasons.join("; ") };
 }
 
+/** git drops a transfer slower than 1 kB/s for 60 s instead of waiting on it for ever. */
+const STALL_LIMIT = ["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60"];
+const FETCH_ATTEMPTS = 3;
+/** Blobs per request: a retry repeats one batch, not the whole 2.8 GB set. */
+const FETCH_BATCH = 16;
+const FETCH_TIMEOUT_MS = 6 * 60_000;
+
+/** One request. A stall is stopped and tried again; true when it ended without a stall. */
+function fetchBatch(repo: string, oids: string[], timeoutMs: number): boolean {
+  for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt += 1) {
+    try {
+      git(
+        repo,
+        [...STALL_LIMIT, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "origin", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "--stdin"],
+        { input: `${oids.join("\n")}\n`, timeoutMs },
+      );
+      return true;
+    } catch (error) {
+      const failure = error as { code?: string; stderr?: Buffer };
+      const stalled = failure.code === "ETIMEDOUT" || /too slow|timed out/i.test(failure.stderr?.toString("utf8") ?? "");
+      process.stderr.write(`asset fetch attempt ${attempt} of ${FETCH_ATTEMPTS} ${stalled ? "stalled" : "failed"} (${oids.length} blobs)\n`);
+      if (!stalled) return true;
+    }
+  }
+  return false;
+}
+
 /**
- * One batched partial-clone fetch for the blobs not already local, the same request git's lazy
- * fetch sends one object at a time. Best effort: a failure leaves the per-object fetch to try.
+ * Batched partial-clone fetches for the blobs not already local, the same request git's lazy
+ * fetch sends one object at a time. Throws when a batch stalls on every attempt, because the
+ * per-object fetch would stall once per blob; after any other failure the per-object fetch in
+ * bytesFromGit is left to try.
  */
-function prefetchBlobs(repo: string, oids: string[]): void {
-  if (!isPartialClone(repo) || oids.length === 0) return;
-  const listed = git(repo, ["cat-file", "--batch-check=%(objectname)", "--batch-all-objects"]).toString("utf8");
-  const local = new Set(listed.split("\n"));
+export function prefetchBlobs(repo: string, oids: string[], opts: { timeoutMs?: number } = {}): void {
+  if (oids.length === 0 || !isPartialClone(repo)) return;
+  const local = localObjects(repo);
   const missing = oids.filter((oid) => !local.has(oid));
-  if (missing.length === 0) return;
-  try {
-    git(
-      repo,
-      ["-c", "fetch.negotiationAlgorithm=noop", "fetch", "origin", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "--stdin"],
-      { input: `${missing.join("\n")}\n` },
-    );
-  } catch {
-    // per-object lazy fetch in bytesFromGit is the fallback
+  for (let i = 0; i < missing.length; i += FETCH_BATCH) {
+    if (!fetchBatch(repo, missing.slice(i, i + FETCH_BATCH), opts.timeoutMs ?? FETCH_TIMEOUT_MS)) {
+      refuse(`asset fetch from origin stalled ${FETCH_ATTEMPTS} times`);
+    }
   }
 }
 
@@ -347,7 +388,7 @@ export function prefetchHistoryBlobs(repo: string, manifest: HistoryManifest, op
     if (resolved !== entry.gitBlob) refuse(`history manifest gitBlob for ${entry.ref}:${entry.path} is ${entry.gitBlob}, this clone resolves ${resolved}`);
     let bytes: Buffer;
     try {
-      bytes = git(repo, ["cat-file", "blob", entry.gitBlob], { env: opts.offline ? { GIT_NO_LAZY_FETCH: "1" } : {} });
+      bytes = git(repo, [...STALL_LIMIT, "cat-file", "blob", entry.gitBlob], { env: opts.offline ? { GIT_NO_LAZY_FETCH: "1" } : {} });
     } catch {
       return refuse(`history blob ${entry.gitBlob} (${entry.ref}:${entry.path}, consumer ${entry.consumer}) is not present and could not be fetched; run assets:prefetch-history on a clone with network and origin`);
     }
@@ -360,7 +401,9 @@ export function prefetchHistoryBlobs(repo: string, manifest: HistoryManifest, op
 
 export async function materialize(repo: string, manifest: AssetManifest, opts: MaterializeOptions): Promise<MaterializeResult[]> {
   if (opts.from !== "store" && !opts.offline) {
-    prefetchBlobs(repo, manifest.entries.filter((e) => !existsSync(path.join(repo, e.path))).map((e) => e.gitBlob));
+    const inStore = (e: AssetEntry): boolean =>
+      opts.from === "any" && existsSync(path.join(casRoot(opts.env ?? process.env), e.sha256, path.basename(e.path)));
+    prefetchBlobs(repo, manifest.entries.filter((e) => !existsSync(path.join(repo, e.path)) && !inStore(e)).map((e) => e.gitBlob));
   }
   const out: MaterializeResult[] = [];
   for (const entry of manifest.entries) out.push(await materializeEntry(repo, entry, opts));

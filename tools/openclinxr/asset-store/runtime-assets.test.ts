@@ -11,7 +11,9 @@ import {
   loadHistoryManifest,
   loadManifest,
   MANIFEST_REPO_PATH,
+  materialize,
   materializeEntry,
+  prefetchBlobs,
   prefetchHistoryBlobs,
   runCheck,
   sha256Of,
@@ -161,6 +163,66 @@ describe("runtime assets: bytes in the store, recipe and provenance in git", () 
     const manifest: AssetManifest = { schemaVersion: 1, entries: [] };
     const once = withGitignoreBlock("node_modules\n", manifest);
     expect(withGitignoreBlock(once, manifest)).toBe(once);
+  });
+});
+
+describe("asset fetch from origin", () => {
+  /** A partial clone missing one blob, whose origin hangs for its first `stalls` connections. */
+  function stallingClone(stalls: number): { clone: string; blob: string; connections: () => number } {
+    const { repo } = fixture();
+    const bytes = Buffer.alloc(4096, 5);
+    put(repo, "public/remote.dat", bytes);
+    git(repo, ["add", "-A"]);
+    git(repo, ["commit", "-q", "-m", "remote"]);
+    git(repo, ["config", "uploadpack.allowFilter", "true"]);
+    git(repo, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
+    const dir = mkdtempSync(join(tmpdir(), "runtime-assets-clone-"));
+    const clone = join(dir, "clone");
+    git(dir, ["clone", "-q", "--no-checkout", "--filter=blob:none", `file://${repo}`, clone]);
+    const log = join(dir, "connections");
+    const server = join(dir, "server.sh");
+    writeFileSync(server, `#!/bin/sh\necho x >> '${log}'\n[ "$(wc -l < '${log}')" -gt ${stalls} ] || exec sleep 20\nexec git-upload-pack "$@"\n`, { mode: 0o755 });
+    git(clone, ["config", "remote.origin.uploadpack", server]);
+    return { clone, blob: gitBlobOf(bytes), connections: () => readFileSync(log, "utf8").trim().split("\n").length };
+  }
+  const isLocal = (clone: string, blob: string): boolean =>
+    git(clone, ["cat-file", "--batch-check=%(objectname)", "--batch-all-objects"]).split("\n").includes(blob);
+
+  it("stops a stalled fetch and gets the blob on the next attempt", () => {
+    const { clone, blob, connections } = stallingClone(1);
+    expect(isLocal(clone, blob)).toBe(false);
+    prefetchBlobs(clone, [blob], { timeoutMs: 3000 });
+    expect(isLocal(clone, blob)).toBe(true);
+    expect(connections()).toBe(2);
+  });
+
+  it("gives up with a clear error when every attempt stalls", () => {
+    const { clone, blob, connections } = stallingClone(99);
+    expect(() => prefetchBlobs(clone, [blob], { timeoutMs: 1000 })).toThrow(/stalled 3 times/u);
+    expect(connections()).toBe(3);
+  });
+
+  it("offline restores a blob the partial clone already holds and skips one it does not", async () => {
+    const { clone, blob } = stallingClone(0);
+    const entry = { path: "public/remote.dat", sha256: sha256Of(Buffer.alloc(4096, 5)), bytes: 4096, gitBlob: blob, provenance: "p", recipe: [] };
+    const held = stallingClone(0);
+    prefetchBlobs(held.clone, [held.blob], { timeoutMs: 20_000 });
+    const noStore = { OPENCLINXR_ASSET_STORE: mkdtempSync(join(tmpdir(), "runtime-assets-store-")) };
+    expect((await materializeEntry(clone, entry, opts(noStore))).status).toBe("unavailable");
+    const copy = join(dirname(held.clone), "copy");
+    execFileSync("cp", ["-R", held.clone, copy]);
+    expect((await materializeEntry(copy, entry, opts(noStore))).status).toBe("from-git");
+  });
+
+  it("does not contact origin for bytes the store already has", async () => {
+    const { clone, blob, connections } = stallingClone(0);
+    const bytes = Buffer.alloc(4096, 5);
+    const entry = { path: "public/remote.dat", sha256: sha256Of(bytes), bytes: 4096, gitBlob: blob, provenance: "p", recipe: [] };
+    const store = mkdtempSync(join(tmpdir(), "runtime-assets-store-"));
+    put(store, `sha256/${entry.sha256}/remote.dat`, bytes);
+    const done = await materialize(clone, { schemaVersion: 1, entries: [entry] }, opts({ OPENCLINXR_ASSET_STORE: store }, { offline: false }));
+    expect(done.map((r) => r.status)).toEqual(["from-store"]);
+    expect(connections).toThrow(/ENOENT/u);
   });
 });
 
