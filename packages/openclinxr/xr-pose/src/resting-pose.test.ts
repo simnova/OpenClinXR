@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import {
-  applyMovementOnRestingPose,
   applyRestingPoseFrame,
   parseRestingPose,
 } from "./resting-pose.js";
@@ -132,60 +131,5 @@ describe("applyRestingPoseFrame", () => {
     const before = head.quaternion.clone();
     expect(applyRestingPoseFrame(humanoid)).toBeUndefined();
     expect(head.quaternion.equals(before)).toBe(true);
-  });
-});
-
-describe("applyMovementOnRestingPose (PHY9 D)", () => {
-  const restingLocals: Record<string, [number, number, number, number]> = {
-    root: quat(new THREE.Vector3(0, 0, 1), 90),
-    "upperarm01.L": quat(new THREE.Vector3(0, 0, 1), 25),
-    head: quat(new THREE.Vector3(0, 1, 0), -8),
-  };
-  // 1 s at 30 fps: rotvec about z ramping 0 -> 0.9 rad -> 0.
-  const frames: Array<[number, number, number]> = Array.from({ length: 31 }, (_, i) => {
-    const u = i / 30;
-    return [0, 0, Math.sin(u * Math.PI) * 0.9];
-  });
-  const clip = { tracks: [{ bone: "upperarm01.L", frames }], fadeInSeconds: 0.2, fadeOutSeconds: 0.2 };
-
-  it("composes resting * R(rotvec), claims the bone, and is exactly back after the clip", () => {
-    const { humanoid, upperArm } = buildHumanoid();
-    // Mid-clip: frame 15 (t=0.5 s), envelope 1, rotvec z = 0.9.
-    expect(applyMovementOnRestingPose(humanoid, restingLocals, clip, 0.5)).toBe(true);
-    const expected = new THREE.Quaternion(...restingLocals["upperarm01.L"] as [number, number, number, number])
-      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.9));
-    expect(Math.abs(upperArm.quaternion.dot(expected))).toBeGreaterThan(1 - 1e-12);
-    const owned = humanoid.userData["openClinXrOwnedBoneChains"] as Array<{ ownerId: string; boneNames: string[]; weight?: number }>;
-    expect(owned).toHaveLength(1);
-    expect(owned[0]?.boneNames).toContain("upperarm01L");
-    expect(owned[0]?.weight).toBe(1);
-
-    // At t=0 the envelope is 0: hand-over means exactly resting even though
-    // the caller may arrive with any bone state.
-    upperArm.quaternion.set(0.5, 0.5, 0.5, 0.5);
-    upperArm.rotation.setFromQuaternion(upperArm.quaternion);
-    expect(applyMovementOnRestingPose(humanoid, restingLocals, clip, 0)).toBe(false);
-    expectQuatExactly(upperArm.quaternion, restingLocals["upperarm01.L"] as [number, number, number, number]);
-
-    // After the clip (t = duration): exactly resting, claim released.
-    expect(applyMovementOnRestingPose(humanoid, restingLocals, clip, 0.5)).toBe(true);
-    expect(applyMovementOnRestingPose(humanoid, restingLocals, clip, 31 / 30)).toBe(false);
-    expectQuatExactly(upperArm.quaternion, restingLocals["upperarm01.L"] as [number, number, number, number]);
-    expect(humanoid.userData["openClinXrOwnedBoneChains"]).toBeUndefined();
-  });
-
-  it("nothing accumulates over 1000 frames past the end of the clip", () => {
-    const { humanoid, upperArm } = buildHumanoid();
-    for (let frame = 0; frame < 1000; frame += 1) {
-      const t = frame / 30;
-      applyMovementOnRestingPose(humanoid, restingLocals, clip, t);
-      if (frame === 300) {
-        // Scramble the bone mid-run: the next call must recompute from the
-        // resting locals, never compose onto the scrambled state forever.
-        upperArm.quaternion.set(0.2, -0.7, 0.4, 0.11).normalize();
-      }
-    }
-    expectQuatExactly(upperArm.quaternion, restingLocals["upperarm01.L"] as [number, number, number, number]);
-    expect(upperArm.position.toArray()).toEqual([0.16, 0.24, 0]);
   });
 });

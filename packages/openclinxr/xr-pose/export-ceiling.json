@@ -1,4 +1,4 @@
 {
-  "ceiling": 34,
+  "ceiling": 33,
   "notes": "30 -> 32 on 2026-12-26 (PHY9): applyRestingPoseFrame (used by xr-humanoid-animation's loop) + applyMovementOnRestingPose (the one resting-pose movement function the next card connects). 32 -> 34 on 2026-12-27 (PHY11): declareOwnedChains + releaseOwnedChains, the claim the loop's movement player sets at weight 1 while a clip plays."
 }

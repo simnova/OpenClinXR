@@ -36,5 +36,4 @@
 @openclinxr/xr-dialogue | buildPhonePlan
 @openclinxr/xr-humanoid-animation | playLocomotionClip
 @openclinxr/xr-humanoid-animation | sampleHumanoidBlinkSchedule
-@openclinxr/xr-pose | applyMovementOnRestingPose
 @openclinxr/xr-runtime-state | buildIwsdkStationMcpSmokePlan

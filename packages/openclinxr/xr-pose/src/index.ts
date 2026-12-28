@@ -40,7 +40,6 @@ export {
 } from "./rig-index.js";
 
 export {
-  applyMovementOnRestingPose,
   applyRestingPoseFrame,
 } from "./resting-pose.js";
 export {
