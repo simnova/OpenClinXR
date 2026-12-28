@@ -11,7 +11,7 @@ import {
   resolveRuntimeAssetStoreConfig,
 } from "@openclinxr/asset-registry/runtime-bundles";
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
-import { signAuthToken } from "../../test-auth-token.js";
+import { signAuthToken } from "../../../test/test-auth-token.js";
 import { describe, expect, it } from "vitest";
 import { ApiApplication } from "../../api-application.js";
 import {

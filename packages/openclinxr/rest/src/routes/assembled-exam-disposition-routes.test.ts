@@ -1,5 +1,5 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
-import { signAuthToken } from "../test-auth-token.js";
+import { signAuthToken } from "../../test/test-auth-token.js";
 import {
   type ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES,
   type AssembledExamReviewPacket,

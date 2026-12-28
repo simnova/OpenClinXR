@@ -1,5 +1,5 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
-import { signAuthToken } from "../test-auth-token.js";
+import { signAuthToken } from "../../test/test-auth-token.js";
 import {
   AUTHORED_LOCAL_FIXTURE_PROVIDER_ID,
   type AuthoredDialogueCatalog,

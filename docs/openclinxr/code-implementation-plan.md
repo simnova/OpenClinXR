@@ -89,7 +89,7 @@ Workspace naming should follow the development team's Turborepo convention:
 - Mongoose model layer: `packages/openclinxr/data-sources-mongoose-models`.
 - Local dependency simulators: `apps/mock-<<server-type>>-server`.
 - Architecture enforcement: `packages/openclinxr-verification/architecture-rules` with ArchUnitTS tests that turn naming and dependency-direction decisions into executable checks.
-- Multi-actor runtime state: `packages/openclinxr/session-state` owns the production-shaped actor/session state contract promoted from the server-side multi-actor spike. The historical `packages/openclinxr/arena/multi-actor-state-spike` remains evidence-only and superseded for production imports.
+- Multi-actor runtime state: `packages/openclinxr/session-state` owns the production-shaped actor/session state contract promoted from the server-side multi-actor spike.
 
 ## Dependency Posture
 
@@ -204,7 +204,6 @@ Acceptance:
 
 - `pnpm --filter @openclinxr/session-state test` passes.
 - `pnpm --filter @openclinxr/session-state typecheck` passes.
-- Production packages do not import `@openclinxr/multi-actor-state-spike`.
 - `@openclinxr/session-state` has no Redis, Redka, MongoDB, Colyseus, bitECS, or WebSocket runtime dependency.
 
 ### Phase 4: Trace Ledger

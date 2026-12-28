@@ -5,7 +5,7 @@
   "usageRule": "Agents must consult this registry before treating Markdown outside the canonical control surfaces as active instructions.",
   "counts": {
     "agent-methodology": 118,
-    "current-reference": 206,
+    "current-reference": 205,
     "archive-candidate": 161,
     "evidence": 229,
     "temporary": 54,
@@ -5436,13 +5436,6 @@
     },
     {
       "path": "packages/openclinxr/arena/model-vetting/README.md",
-      "authority": "current-reference",
-      "agentInstructionWeight": "low",
-      "action": "use-as-current",
-      "rationale": "Package/app-local README or provenance reference; local to its module."
-    },
-    {
-      "path": "packages/openclinxr/arena/multi-actor-state-spike/README.md",
       "authority": "current-reference",
       "agentInstructionWeight": "low",
       "action": "use-as-current",

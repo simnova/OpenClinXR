@@ -45,7 +45,7 @@ EOF
 SUPINE=packages/openclinxr/xr-pose/src/supine-support-contact.test.ts
 LIP_SYNC=packages/openclinxr/xr-dialogue/src/lip-sync-tier-select.test.ts
 PP_SEAL=packages/openclinxr/xr-dialogue/src/pp-seal.test.ts
-MULTI=SCENARIO=packages/openclinxr/scenario-runtime/src/scenario-runtime.test.ts
+SCENARIO=packages/openclinxr/scenario-runtime/src/scenario-runtime.test.ts
 SYNC_SERVER=packages/openclinxr/xr-sync-server/src/xr-sync-server.test.ts
 SESSION=packages/openclinxr/session-state/src/session-state.test.ts
 TELEMETRY=packages/openclinxr/telemetry/src/telemetry.test.ts

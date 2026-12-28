@@ -27,7 +27,7 @@
  */
 
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
-import { signAuthToken } from "../test-auth-token.js";
+import { signAuthToken } from "../../test/test-auth-token.js";
 import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import { describe, expect, it } from "vitest";
 import {

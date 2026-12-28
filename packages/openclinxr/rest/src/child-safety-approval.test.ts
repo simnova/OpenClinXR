@@ -5,7 +5,7 @@
  * which breaks CH1.R3/R7/R8 today and is not edited by this card.
  */
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
-import { signAuthToken } from "./test-auth-token.js";
+import { signAuthToken } from "../test/test-auth-token.js";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
