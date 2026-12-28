@@ -13,10 +13,8 @@
  * C7: Physics output is not scoring evidence
  */
 
-// Fixed step (C1)
-export {
-  currentTick,
-} from "./fixed-step.js";
+// Fixed step (C1): currentTick unpublished (ID3) — tick state is read from
+// the accumulator returned by createFixedStepAccumulator / advanced by consumeTick.
 // Input log (C2)
 
 // Replay (C6)

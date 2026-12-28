@@ -64,11 +64,6 @@
         "via": "own-test"
       },
       {
-        "name": "currentTick",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "defaultNotEvidenceFor",
         "kind": "runtime",
         "via": "own-test"

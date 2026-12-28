@@ -8,7 +8,6 @@ import {
   FIXED_DT,
 } from "./fixed-step.js";
 import {
-  currentTick,
   defaultNotEvidenceFor,
 } from "./index.js";
 import {
@@ -54,7 +53,7 @@ describe("fixed-step (C1)", () => {
     // Consume both ticks
     expect(consumeTick(acc)).toBe(0);
     expect(consumeTick(acc)).toBe(1);
-    expect(currentTick(acc)).toBe(2);
+    expect(acc.currentTick).toBe(2);
   });
 
   it("handles fractional accumulation", () => {
@@ -80,13 +79,13 @@ describe("fixed-step (C1)", () => {
     expect(acc.accumulator).toBeCloseTo(FIXED_DT * 0.5, 10);
 
     consumeTick(acc);
-    expect(currentTick(acc)).toBe(1);
+    expect(acc.currentTick).toBe(1);
   });
 
   it("creates accumulator starting at tick 0", () => {
     const acc = createFixedStepAccumulator();
     expect(acc.accumulator).toBe(0);
-    expect(currentTick(acc)).toBe(0);
+    expect(acc.currentTick).toBe(0);
   });
 });
 

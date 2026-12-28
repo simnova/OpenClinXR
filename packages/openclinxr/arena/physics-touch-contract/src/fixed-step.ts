@@ -52,9 +52,3 @@ export function consumeTick(acc: FixedStepAccumulator): number {
   return acc.currentTick++;
 }
 
-/**
- * Get the current tick without advancing.
- */
-export function currentTick(acc: FixedStepAccumulator): number {
-  return acc.currentTick;
-}

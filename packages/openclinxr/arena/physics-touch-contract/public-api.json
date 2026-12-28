@@ -1,7 +1,6 @@
 {
   "entrypoints": {
     ".": [
-      "currentTick",
       "defaultNotEvidenceFor",
       "runMeasuredMetrics"
     ]

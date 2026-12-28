@@ -30,7 +30,6 @@
 @openclinxr/factory-stations | CHILD_PONYTAIL_HIGH_REASON
 @openclinxr/factory-stations | HairStyleMenuEntry
 @openclinxr/factory-stations | chooseHair
-@openclinxr/physics-touch-contract | currentTick
 @openclinxr/rest-promotion-harness | CONTROL_SCENARIO_ID
 @openclinxr/rest-promotion-harness | PRE_FIX_ARTIFACT_RELATIVE_PATH
 @openclinxr/rest-promotion-harness | PROMOTED_SCENARIO_ID
