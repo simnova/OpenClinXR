@@ -25,7 +25,6 @@
       "updateManualEvidencePanel",
       "updateRuntimePosturePanel",
       "updateTraceActionHandoffEvidence",
-      "updateTraceInteractionEvidenceSummary",
       "updateTraceReadiness",
       "updateXrStatus"
     ]

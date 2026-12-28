@@ -25,7 +25,6 @@ export {
   updateManualEvidencePanel,
   updateRuntimePosturePanel,
   updateTraceActionHandoffEvidence,
-  updateTraceInteractionEvidenceSummary,
   updateTraceReadiness,
   updateXrStatus,
 } from "./trace-panels.js";

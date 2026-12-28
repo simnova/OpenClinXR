@@ -110,7 +110,7 @@ export function updateTraceActionHandoffEvidence(
   return evidence;
 }
 
-export function updateTraceInteractionEvidenceSummary(
+function updateTraceInteractionEvidenceSummary(
   ctx: TraceInteractionSummaryContext,
   handoff: XrTraceActionHandoffEvidence | null | undefined,
 ): XrTraceInteractionEvidenceSummary {

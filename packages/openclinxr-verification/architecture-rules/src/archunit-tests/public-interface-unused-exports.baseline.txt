@@ -3,4 +3,3 @@
 @openclinxr/factory-stations | HairChoice
 @openclinxr/factory-stations | HairColour
 @openclinxr/xr-scene | SelectLodTierOptions
-@openclinxr/xr-trace-readiness | updateTraceInteractionEvidenceSummary

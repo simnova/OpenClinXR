@@ -2282,10 +2282,6 @@
         "kind": "runtime"
       },
       {
-        "name": "updateTraceInteractionEvidenceSummary",
-        "kind": "runtime"
-      },
-      {
         "name": "updateTraceReadiness",
         "kind": "runtime"
       },
