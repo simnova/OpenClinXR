@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildPatientStretcher } from "@openclinxr/xr-station";
 import { AnimationClip, AnimationMixer, Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
+import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
 import { applyAndPlantSupineOnDeck, applySupinePoseHoldingIncline, holdSupinePlantFrame, reapplySupineHeadToStoredPillow } from "./index.js";
 import { makeSupineSupportPlanes, measureSupineSupportRegions, type SupineSupportPlane, settleSupineSupportRegions } from "./supine-support-contact.js";
 
@@ -121,20 +121,7 @@ function glbBytes(asset: string): Buffer {
 
 async function shippedBody(asset = "mpfb-gown-adult-patient.glb"): Promise<Group> {
   const bytes = glbBytes(asset);
-  const jsonLength = bytes.readUInt32LE(12);
-  const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
-  const binLength = bytes.readUInt32LE(20 + jsonLength);
-  json.buffers[0].uri = `data:application/octet-stream;base64,${bytes.subarray(28 + jsonLength, 28 + jsonLength + binLength).toString("base64")}`;
-  // Textures are irrelevant to skinning/contact; retain opacity and alpha masks exactly.
-  for (const material of json.materials) {
-    delete material.normalTexture; delete material.occlusionTexture; delete material.emissiveTexture;
-    delete material.pbrMetallicRoughness?.baseColorTexture;
-    delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
-  }
-  json.images = []; json.textures = [];
-  const platform = globalThis as unknown as { ProgressEvent?: typeof Event };
-  if (!platform.ProgressEvent) platform.ProgressEvent = class extends Event {};
-  return (await new GLTFLoader().parseAsync(JSON.stringify(json), "")).scene;
+  return loadGlbWithoutTextures(bytes);
 }
 
 function expectContact(root: Group, bed: Group): void {
