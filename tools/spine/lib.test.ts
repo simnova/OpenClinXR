@@ -18,6 +18,7 @@ import {
   renamedFilesSince,
   touchesRootConfig,
   unknownCodeFiles,
+  withTurboMutex,
   type WorkspacePackage,
 } from "./lib.js";
 
@@ -214,6 +215,44 @@ describe("rename-aware changed files", () => {
   it("fails closed on a bad ref", () => {
     expect(() => changedFilesSince("spine-no-such-ref-xyz")).toThrow(/not a usable git ref/);
     expect(() => renamedFilesSince("spine-no-such-ref-xyz")).toThrow(/not a usable git ref/);
+  });
+});
+
+describe("turbo mutex", () => {
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  it("serialises concurrent tasks in acquisition order", async () => {
+    let active = 0;
+    let max = 0;
+    const finished: string[] = [];
+    const task = (name: string, delayMs: number) =>
+      withTurboMutex(async () => {
+        active += 1;
+        max = Math.max(max, active);
+        await sleep(delayMs);
+        active -= 1;
+        finished.push(name);
+        return name;
+      });
+    const results = await Promise.all([task("a", 20), task("b", 1), task("c", 5)]);
+    expect(results).toEqual(["a", "b", "c"]);
+    expect(finished).toEqual(["a", "b", "c"]);
+    expect(max).toBe(1);
+  });
+
+  it("releases the lock after a failure so the next task still runs", async () => {
+    const order: string[] = [];
+    const failing = withTurboMutex(async () => {
+      order.push("first");
+      throw new Error("turbo boom");
+    });
+    const next = withTurboMutex(async () => {
+      order.push("second");
+      return 42;
+    });
+    await expect(failing).rejects.toThrow("turbo boom");
+    await expect(next).resolves.toBe(42);
+    expect(order).toEqual(["first", "second"]);
   });
 });
 

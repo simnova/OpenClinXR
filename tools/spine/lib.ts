@@ -423,16 +423,44 @@ export function pythonRelevantFile(file: string): boolean {
   return file.endsWith(".py") || file.startsWith("tools/") || file.startsWith("apps/ui-xr/public/");
 }
 
+/**
+ * Turbo mutex: no two turbo invocations may overlap, because they share
+ * `dist/**`, `*.tsbuildinfo`, the graphql generated sources and the single
+ * TURBO_CACHE_DIR. Held only around the turbo subprocess itself, never
+ * across a check body, and never nested (no check calls a turbo helper from
+ * inside another) — so the promise chain cannot deadlock and a failed turbo
+ * run always releases the next waiter.
+ */
+let turboTail: Promise<void> = Promise.resolve();
+
+export async function withTurboMutex<T>(task: () => Promise<T>): Promise<T> {
+  let release: () => void = () => undefined;
+  const acquired = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const previous = turboTail;
+  turboTail = previous.then(() => acquired);
+  await previous;
+  try {
+    return await task();
+  } finally {
+    release();
+  }
+}
+
+/** Run the root `packages:build` turbo build under the turbo mutex. */
+export async function runPackagesBuild(timeoutMs = 1_200_000): Promise<RunResult> {
+  return withTurboMutex(() => runCmd("pnpm", ["packages:build"], { timeoutMs }));
+}
+
 /** Run a turbo build for explicit package filters (includes `^build` dependencies). Cache hits make this cheap when the builds already ran. */
 export async function runTurboBuild(filters: string[], label: string): Promise<void> {
   const turboCacheDir = process.env["TURBO_CACHE_DIR"] || `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`;
-  const result = await runCmd(
-    "pnpm",
-    ["exec", "turbo", "run", "build", ...filters.map((filter) => `--filter=${filter}`)],
-    {
+  const result = await withTurboMutex(() =>
+    runCmd("pnpm", ["exec", "turbo", "run", "build", ...filters.map((filter) => `--filter=${filter}`)], {
       timeoutMs: 1_200_000,
       env: { TURBO_TELEMETRY_DISABLED: "1", DO_NOT_TRACK: "1", TURBO_CACHE_DIR: turboCacheDir },
-    },
+    }),
   );
   if (result.code !== 0) fail(`${label}: turbo build (${filters.join(",")}) exited ${result.code}\n${tailOf(result.output, 30)}`);
 }

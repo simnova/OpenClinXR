@@ -12,6 +12,13 @@ import { siteCheck } from "./checks/site.js";
 import { typecheckCheck } from "./checks/typecheck.js";
 import { unitCheck } from "./checks/unit.js";
 import { affectedContext, type Check } from "./lib.js";
+import {
+  exitCodeForResults,
+  formatSummary,
+  parseSpineConcurrency,
+  runScheduledChecks,
+  useParallelScheduler,
+} from "./scheduler.js";
 
 /** Loaded on demand: it imports built packages, which do not exist before the build check runs. */
 const macCheck: Check = {
@@ -87,6 +94,22 @@ async function main(): Promise<void> {
     );
   } else {
     console.log(`spine: mode=full${ctx.badBase ? ` unusableAffectedBase=${ctx.badBase}` : " (no SPINE_AFFECTED_BASE)"}`);
+  }
+  const parsedConcurrency = parseSpineConcurrency(process.env["SPINE_CONCURRENCY"]);
+  if (parsedConcurrency.warning !== undefined) console.log(parsedConcurrency.warning);
+  if (useParallelScheduler(selected.length, parsedConcurrency.concurrency)) {
+    console.log(
+      `spine: concurrency=${parsedConcurrency.concurrency} (independent checks overlap inside this job; SPINE_CONCURRENCY=1 restores the sequential loop)`,
+    );
+    const spineStart = Date.now();
+    const results = await runScheduledChecks(selected, { concurrency: parsedConcurrency.concurrency });
+    console.log(formatSummary(results, Date.now() - spineStart));
+    // Fall through to a natural exit 0 on success (process.exit can truncate
+    // piped stdout); exit 1 only when a check failed. Either way the
+    // scheduled run is complete: return instead of falling into the
+    // sequential loop below.
+    if (exitCodeForResults(results) !== 0) process.exit(1);
+    return;
   }
   let failed = 0;
   for (const check of selected) {
