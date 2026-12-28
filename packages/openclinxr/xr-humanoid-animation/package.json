@@ -50,6 +50,7 @@
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/xr-dialogue": "workspace:*",
+    "@openclinxr/xr-humanoid-eye-schedule": "workspace:*",
     "@openclinxr/xr-pose": "workspace:*",
     "@openclinxr/xr-runtime-state": "workspace:*",
     "three": "catalog:"

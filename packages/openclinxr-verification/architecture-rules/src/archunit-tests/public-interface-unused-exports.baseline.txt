@@ -1,0 +1,10 @@
+# Clause A unused published symbols: no consumer at all (separate shrink-only
+# exact baseline from test-only exports; same stale/new rules). 2026-12-27.
+@openclinxr/factory-stations | HairChoice
+@openclinxr/factory-stations | HairColour
+@openclinxr/factory-stations | ResolvedHairColour
+@openclinxr/physics-touch-artifacts | BoneDelta
+@openclinxr/station-face-realism | stage4OutputStem
+@openclinxr/station-mouth-registry | RunResult
+@openclinxr/xr-scene | SelectLodTierOptions
+@openclinxr/xr-trace-readiness | updateTraceInteractionEvidenceSummary

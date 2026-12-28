@@ -1,0 +1,10 @@
+{
+  "entrypoints": {
+    ".": [
+      "HumanoidConversationEyeState",
+      "humanoidEyeSchedulePhaseMs",
+      "sampleHumanoidBlinkSchedule",
+      "sampleHumanoidGazeBout"
+    ]
+  }
+}
