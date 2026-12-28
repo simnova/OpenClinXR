@@ -15,7 +15,7 @@ parseable_sections: 4
 
 ## Current State Snapshot
 
-**Stable product north star**: Blueprint-driven encounter factory for Step 2 CS-inspired XR clinical-skills exam platform. Case definitions drive generated runtime (actors, dialogue, emotion, locomotion, assets), review/persistence/replay.
+**Stable product north star**: Blueprint-driven encounter factory for repeatable, formative practice in Step 2 CS-inspired timed, multi-station XR clinical encounters, with an eye on graduating to a proper high-stakes exam once validated and approved. Case definitions drive generated runtime (actors, dialogue, emotion, locomotion, assets), review/persistence/replay.
 
 **Functional areas** (sizable collaborative vertical slices): WebXR asset & scene factory, exam running (UI-XR + evidence), Model Vetting tester app, encounter authoring/admin/review.
 
