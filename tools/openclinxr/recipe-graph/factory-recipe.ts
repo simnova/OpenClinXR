@@ -12,7 +12,7 @@
  * a pick with source "person".
  */
 import { authoredScenarioContentIdentity } from "@openclinxr/rest";
-import { caseFieldForFactoryRecipePick } from "@openclinxr/shared-schemas";
+import { caseFieldForFactoryRecipePick, caseValueHoldsFactoryRecipePick } from "@openclinxr/shared-schemas";
 import type { FactoryRecipePick, Scenario } from "@openclinxr/shared-schemas";
 import { WriteBackError } from "./write-back.js";
 
@@ -337,11 +337,18 @@ export function removePicksForCaseFields(
   if (recipe === undefined || !Array.isArray(recipe.picks) || recipe.picks.length === 0) return scenario;
   const wanted = new Set(fields);
   if (wanted.size === 0) return scenario;
+  const actor = ((scenario["actors"] as Array<Record<string, unknown>> | undefined) ?? []).find(
+    (candidate) => candidate["actorId"] === targetId,
+  );
+  const layers = (actor?.["phenotype"] as Record<string, unknown> | undefined)?.["garmentLayers"];
   const edited = cloneScenario(scenario);
   const editedRecipe = edited["factoryRecipe"] as { picks: FactoryRecipePick[] };
   editedRecipe.picks = editedRecipe.picks.filter((pick) => {
     if (pick.targetId !== targetId) return true;
-    return !wanted.has(caseFieldForFactoryRecipePick(pick.stepId, pick.param));
+    const field = caseFieldForFactoryRecipePick(pick.stepId, pick.param);
+    if (!wanted.has(field)) return true;
+    // CH6: clothing words the recipe cannot use leave the clothes picks alone.
+    return field === "garmentLayers" && !caseValueHoldsFactoryRecipePick(field, pick.param, layers);
   });
   return edited;
 }

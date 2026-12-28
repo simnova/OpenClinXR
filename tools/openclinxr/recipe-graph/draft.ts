@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { actorAgeYears, isChildActor } from "@openclinxr/shared-schemas";
+import { actorAgeYears, caseValueHoldsFactoryRecipePick, isChildActor } from "@openclinxr/shared-schemas";
 
 import { licencePermissivenessRank, resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
 import { packSlugFromPath } from "../asset-pipeline/makeclothes/makehuman-catalogue.js";
@@ -424,8 +424,7 @@ export function buildOpenItems(
         continue;
       }
       const held = caseHeldValue(scenario, targetId, entry.caseField);
-      const heldByCase =
-        held !== undefined && held !== null && held !== "" && !(Array.isArray(held) && held.length === 0);
+      const heldByCase = caseValueHoldsFactoryRecipePick(entry.caseField, entry.param, held);
       const existing = findFactoryPick(picks, [targetId], [node.stepId], entry.param);
       const param = node.params.find((candidate) => candidate.dest === entry.param);
       if (param === undefined) {

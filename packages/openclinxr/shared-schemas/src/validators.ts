@@ -266,6 +266,26 @@ export function caseFieldForFactoryRecipePick(stepId: string, param: string): st
   return param;
 }
 
+/**
+ * CH6: does the case's value for `field` really hold this pick's thing?
+ * The recipe reads garmentLayers for one word only, the hospital gown
+ * (recipe-graph compile): it is the upper garment and is worn without
+ * trousers, so it holds both; shoes stay open. Any other clothing word names no
+ * garment the recipe can build, so it must not block, or remove, a clothes
+ * pick: a person copied from a shipped case would be left with no way to be
+ * dressed. The gown word is the recipe tools' `isHospitalGownToken`; their
+ * garment-table test pins the two together.
+ */
+export function caseValueHoldsFactoryRecipePick(field: string, param: string, held: unknown): boolean {
+  if (held === undefined || held === null || held === "") return false;
+  if (!Array.isArray(held)) return true;
+  if (field !== "garmentLayers") return held.length > 0;
+  return (
+    (param === "upper_mhclo" || param === "lower_mhclo") &&
+    held.some((word) => typeof word === "string" && /(?:^|\/)hospital_gown(?:\.mhclo)?\/*$/iu.test(word))
+  );
+}
+
 function factoryRecipeSemanticErrors(value: unknown): string[] {
   const scenario = value as {
     actors?: Array<Record<string, unknown>>;
@@ -298,8 +318,6 @@ function factoryRecipeSemanticErrors(value: unknown): string[] {
     if (actor !== undefined) {
       const phenotype = actor["phenotype"] as Record<string, unknown> | undefined;
       held = field === "role" ? actor["role"] : phenotype?.[field];
-      // An empty list (garmentLayers: []) holds nothing yet.
-      if (Array.isArray(held) && held.length === 0) held = undefined;
     } else if (isRoom) {
       held = scenario.environment?.[field];
     } else if (pick.param === "subjectId") {
@@ -307,7 +325,7 @@ function factoryRecipeSemanticErrors(value: unknown): string[] {
     }
     // F2b-2: one home is about the field, not the value — any pick for a
     // field the case already holds (even a different value) is refused.
-    if (held !== undefined && held !== null && held !== "") {
+    if (caseValueHoldsFactoryRecipePick(field, pick.param, held)) {
       errors.push(
         `factoryRecipe pick ${key} is for a value the case already holds (${field}: ${JSON.stringify(held)}); change the case field instead`,
       );

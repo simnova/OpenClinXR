@@ -141,11 +141,11 @@ describe("factoryRecipe on a case (F1)", () => {
     if (!result.ok) expect(result.errors.join(" ")).toContain("skin_tone");
   });
 
-  it("F2b-2: refuses a garment pick when the case already holds garment layers", () => {
+  it("F2b-2: refuses an upper pick when the case already asks for the hospital gown", () => {
     const withLayers = scenarioWith({});
     (((withLayers.actors as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)[
       "garmentLayers"
-    ] = ["scrub_top"];
+    ] = ["hospital_gown"];
     const result = validateScenario({
       ...withLayers,
       factoryRecipe: {
@@ -224,11 +224,11 @@ describe("F2c-4: the one pick-to-case-field table validateScenario refuses by", 
     expect(caseFieldForFactoryRecipePick("room_chain", "lightingMood")).toBe("lightingMood");
   });
 
-  it("refuses a garment pick on any step when the case holds garmentLayers", () => {
+  it("refuses an upper pick on any step when the case holds the hospital gown word", () => {
     const withLayers = scenarioWith({});
     (((withLayers.actors as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)[
       "garmentLayers"
-    ] = ["scrub_top"];
+    ] = ["hospital_gown"];
     const result = validateScenario({
       ...withLayers,
       factoryRecipe: {
@@ -238,6 +238,25 @@ describe("F2c-4: the one pick-to-case-field table validateScenario refuses by", 
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
+  });
+
+  it("CH6: clothing words the recipe cannot use do not block the clothes picks", () => {
+    const save = (layers: string[], params: string[]) => {
+      const scenario = scenarioWith({});
+      (scenario.actors[0] as { phenotype: Record<string, unknown> }).phenotype["garmentLayers"] = layers;
+      return validateScenario({
+        ...scenario,
+        factoryRecipe: {
+          version: 1,
+          picks: params.map((param) => pick({ stepId: "mpfb_bake", param, value: "some_garment" })),
+        },
+      });
+    };
+    expect(save(["casual_top", "open_cardigan"], ["upper_mhclo", "lower_mhclo", "shoe_mhclo"])).toEqual({ ok: true });
+    // A gown is worn without trousers; shoes may still be chosen beside it.
+    expect(save(["hospital_gown"], ["lower_mhclo"]).ok).toBe(false);
+    expect(save(["hospital_gown"], ["shoe_mhclo"])).toEqual({ ok: true });
+    expect(save(["casual_top", "hospital_gown"], ["upper_mhclo"]).ok).toBe(false);
   });
 
   it("refuses a skin pick on any step when the case holds skin_tone", () => {

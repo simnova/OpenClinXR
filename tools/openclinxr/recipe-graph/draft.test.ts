@@ -304,6 +304,23 @@ describe("draft candidates and answer contract (F2-2, F2-3)", () => {
     expect(lyingUpper.choices).toContain("hospital_gown");
   });
 
+  it("CH6: the draft chooses clothes when the case holds only words the recipe cannot use, and none under a gown", () => {
+    const garmentsOffered = (garmentLayers: string[]) => {
+      const s = scenario();
+      ((s["actors"] as Array<{ phenotype: Record<string, unknown> }>)[0]!).phenotype["garmentLayers"] = garmentLayers;
+      return buildDraftCandidates(s, graphFor(s), {
+        garmentPathForToken: (token: string) => `/cache/garments/${token}.mhclo`,
+        garmentLicencePermitted: () => true,
+      })
+        .filter((c) => c.targetId === PATIENT && c.param.endsWith("_mhclo"))
+        .map((c) => c.param)
+        .sort();
+    };
+    // What the new-case form writes for "casual".
+    expect(garmentsOffered(["casual_top", "open_cardigan"])).toEqual(["lower_mhclo", "shoe_mhclo", "upper_mhclo"]);
+    expect(garmentsOffered(["hospital_gown"])).toEqual(["shoe_mhclo"]);
+  });
+
   it("F2b: the model instruction forbids deriving skin tone, build or hair from illness or role", () => {
     expect(DRAFT_SYSTEM_PROMPT).toMatch(/do not derive skin tone, build/i);
     expect(DRAFT_SYSTEM_PROMPT).toMatch(/from the illness/i);

@@ -674,7 +674,7 @@ describe("recipe server saved-case writes (F1)", () => {
     expect(picks).toEqual([]);
   });
 
-  it("F2c-4: setting garmentLayers removes garment picks on every step, keeping unrelated picks", async () => {
+  it("F2c-4: asking for the hospital gown removes the upper and lower picks on every step, keeping unrelated picks", async () => {
     const initial = savedScenario({
       factoryRecipe: {
         version: 1,
@@ -689,7 +689,7 @@ describe("recipe server saved-case writes (F1)", () => {
     const res = await putParam({
       nodeId: "n-eye",
       dest: "params",
-      value: JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "warm_light", hair_color: "black", garmentLayers: ["scrub_top"] } }),
+      value: JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "warm_light", hair_color: "black", garmentLayers: ["hospital_gown"] } }),
       baseIdentity: scenarioIdentityOf(initial),
     });
     expect(res.status).toBe(200);
@@ -698,7 +698,7 @@ describe("recipe server saved-case writes (F1)", () => {
     expect(picks).toEqual([{ targetId: PATIENT, stepId: "eye_texture", param: "colour", value: "green", source: "ai", kept: false }]);
   });
 
-  it("F2c-4: an empty garmentLayers list is no case value and keeps the garment picks", async () => {
+  it.each([[[]], [["casual_top", "open_cardigan"]]])("F2c-4/CH6: garmentLayers %j names no garment the recipe can build and keeps the garment picks", async (garmentLayers) => {
     const initial = savedScenario({
       factoryRecipe: {
         version: 1,
@@ -713,7 +713,7 @@ describe("recipe server saved-case writes (F1)", () => {
     const res = await putParam({
       nodeId: "n-eye",
       dest: "params",
-      value: JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "warm_light", hair_color: "black", garmentLayers: [] } }),
+      value: JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "warm_light", hair_color: "black", garmentLayers } }),
       baseIdentity: scenarioIdentityOf(initial),
     });
     expect(res.status).toBe(200);

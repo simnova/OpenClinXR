@@ -76,6 +76,7 @@ export type {
 } from "./validators.js";
 export {
   caseFieldForFactoryRecipePick,
+  caseValueHoldsFactoryRecipePick,
   validateAssetManifest,
   validateCaseEmotionPolicy,
   validateCommunicationProfile,

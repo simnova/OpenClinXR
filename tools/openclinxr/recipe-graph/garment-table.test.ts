@@ -1,7 +1,8 @@
+import { caseValueHoldsFactoryRecipePick } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { postureForSupportSurface } from "../../../packages/openclinxr/asset-registry/src/case-actor-placements-mod.js";
 import { describeTool } from "./describe.js";
-import { garmentOfferable, garmentOfferableForActor, garmentRowForToken, garmentTable, hospitalGownRefusal } from "./garment-table.js";
+import { garmentOfferable, garmentOfferableForActor, garmentRowForToken, garmentTable, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 
 /**
@@ -148,6 +149,18 @@ describe("garment table (J1-1)", () => {
       const expected = postureForSupportSurface(surface) === "supine";
       const gateAllows = hospitalGownRefusal({ role: "patient", placement: { supportSurface: surface } }) === null;
       expect(gateAllows, `supportSurface=${String(surface)}`).toBe(expected);
+    }
+  });
+});
+
+describe("the gown word (CH6)", () => {
+  it("means the same thing to the save rule and to the recipe", () => {
+    const words = [
+      "hospital_gown", "Hospital_Gown", "hospital_gown.mhclo", "a/b/hospital_gown.mhclo", "hospital_gown/",
+      "blue_hospital_gown", "hospital_gown_blue", "scrub_top", "casual_top", "",
+    ];
+    for (const word of words) {
+      expect(caseValueHoldsFactoryRecipePick("garmentLayers", "upper_mhclo", [word]), word).toBe(isHospitalGownToken(word));
     }
   });
 });
