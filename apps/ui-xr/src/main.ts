@@ -336,7 +336,7 @@ import {
   formatEnvironmentRoomSummary as formatPackageTraceEnvironmentRoomSummary,
   formatLearnerRuntimeUseGate as formatPackageTraceLearnerRuntimeUseGate,
   formatMaterializationAttachmentSummary as formatPackageTraceMaterializationAttachmentSummary,
-  formatRemainingRuntimeBlockerReasons as formatPackageTraceRemainingRuntimeBlockerReasons,
+  formatRemainingRuntimeBlockerReasons,
   formatRuntimePostureLane as formatPackageTraceRuntimePostureLane,
   formatRuntimeReadinessDecision as formatPackageTraceRuntimeReadinessDecision,
   formatTechnicalGapStatus as formatPackageTraceTechnicalGapStatus,
@@ -2452,14 +2452,9 @@ function formatLearnerRuntimeUseGate(evidence: LearnerRuntimeUseGateEvidence | n
   return formatPackageTraceLearnerRuntimeUseGate(
     evidence,
     (summary) => formatMaterializationAttachmentSummary(summary),
-    (reasons) => formatRemainingRuntimeBlockerReasons(reasons),
+    (reasons: RuntimeRemainingRuntimeBlockerReasons | null | undefined) =>
+      formatRemainingRuntimeBlockerReasons(reasons),
   );
-}
-
-function formatRemainingRuntimeBlockerReasons(
-  reasons: RuntimeRemainingRuntimeBlockerReasons | null | undefined,
-): string {
-  return formatPackageTraceRemainingRuntimeBlockerReasons(reasons);
 }
 
 function formatMaterializationAttachmentSummary(
