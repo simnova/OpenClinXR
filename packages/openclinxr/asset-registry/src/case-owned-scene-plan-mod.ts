@@ -62,7 +62,7 @@ export const CASE_SCENE_PLAN_SOLVER_VERSION = "openclinxr.bedside-layout-solver.
  * window stops being one-sided. It is not the smallest set that happens to flip — that would be
  * five, and picking five because five works is fitting the constant to the result.
  */
-export const CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 export type CaseScenePlanConflict = {
   /** Which hard constraint defeated this candidate. */

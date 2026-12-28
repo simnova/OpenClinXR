@@ -23,13 +23,11 @@ import {
 import type { ObservedApproachGeometry } from "@openclinxr/asset-registry/case-approach-intent";
 import { CASE_FROZEN_SCENE_PLANS } from "@openclinxr/asset-registry/case-frozen-scene-plans";
 import {
-  CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES,
   CASE_SCENE_PLAN_SOLVER_VERSION,
 } from "@openclinxr/asset-registry/case-owned-scene-plan";
 import {
   admitFrozenScenePlan,
   admitFrozenScenePlanForObservedScene,
-  carriedAcceptedScenePlan,
   stationIdForSceneClosureScenario,
 } from "@openclinxr/asset-registry/encounter-bundle-admission";
 import { verifyCommittedScenePlanAgainstDisk } from "@openclinxr/asset-registry/scene-plan-disk-verification";
@@ -403,7 +401,7 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
     // authored intent no candidate can satisfy, so "a refusal names what defeated it" stays covered.
     const seeds = new Set<string>();
     const resolvedIndices: number[] = [];
-    for (const variationIndex of CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES) {
+    for (const variationIndex of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const) {
       const attempt = freezeAcceptedScenePlan(
         freezeInput(ward, { variation: { variationIndex, assetRevision: "2026-09-09" } }),
       );
@@ -436,7 +434,7 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
     }
     // The whole authorized set now resolves in this ward — see the comment above for why that is
     // a fix, not a weakened claim.
-    expect(resolvedIndices.length).toBe(CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES.length);
+    expect(resolvedIndices.length).toBe(10);
     // Every resolving index has its own seed, so no index is a duplicate of another.
     expect(seeds.size).toBe(resolvedIndices.length);
 
@@ -873,9 +871,7 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
     });
 
     // (i) The case's frozen plan is FOUND. The build-time freeze committed it; the lookup reaches it.
-    const carried = carriedAcceptedScenePlan(shippedBundle);
-    expect(carried, "the case lookup returned nothing, so no bundle can carry a plan").toBeTruthy();
-    expect((carried as { planId?: string }).planId).toBe("scene_closure_supine_bedside_plan_v1");
+    // (ID3: read through the published admission below — its admitted record is the carried plan.)
     expect(CASE_FROZEN_SCENE_PLANS[SCENE_CLOSURE_CASE_ID]?.variation.seed).toMatch(/^[0-9a-f]{64}$/u);
 
     // (ii) THE ORDINARY PATH REACHES admitted. The runtime builds its bundle through the
@@ -890,6 +886,7 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
       shippedAdmission.status === "refused" ? shippedAdmission.detail : "",
     ).toBe("admitted");
     if (shippedAdmission.status !== "admitted") return;
+    expect((shippedAdmission.record as { planId?: string }).planId).toBe("scene_closure_supine_bedside_plan_v1");
     expect(shippedAdmission.reproduced).toBeNull();
 
     // (ii-b) A bundle carrying the WRONG station is still refused, so the check above is not

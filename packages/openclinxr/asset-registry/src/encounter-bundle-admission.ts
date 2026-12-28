@@ -3,7 +3,6 @@
 export {
   admitFrozenScenePlan,
   admitFrozenScenePlanForObservedScene,
-  carriedAcceptedScenePlan,
   inspectBundleEligibility,
   inspectPinnedBundleIdentity,
   type ScenePlanAdmission,

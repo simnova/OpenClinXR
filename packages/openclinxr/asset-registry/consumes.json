@@ -34,11 +34,6 @@
         "via": "own-test"
       },
       {
-        "name": "buildEnvironmentGenerationPacket",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "buildEnvironmentGenerationQueue",
         "kind": "runtime",
         "via": "own-test"
@@ -50,11 +45,6 @@
       },
       {
         "name": "buildEnvironmentGenerationWorkOrderQueue",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "buildScenarioSceneGenerationPipelineWorkOrder",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -109,11 +99,6 @@
         "via": "own-test"
       },
       {
-        "name": "evaluateAssetProductionReadinessLadder",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "evaluateScenarioGenerationEvidence",
         "kind": "runtime",
         "via": "own-test"
@@ -126,11 +111,6 @@
       {
         "name": "headingRadiansToward",
         "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "HumanoidRealismMetadata",
-        "kind": "type",
         "via": "own-test"
       },
       {
@@ -165,11 +145,6 @@
       },
       {
         "name": "unstagedCastActors",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "validateAssetManifestStructure",
         "kind": "runtime",
         "via": "own-test"
       }

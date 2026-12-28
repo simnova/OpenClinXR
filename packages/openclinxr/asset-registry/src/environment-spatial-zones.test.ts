@@ -1,6 +1,6 @@
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";
-import { buildEnvironmentGenerationPacket, createScenarioPlaceholderManifests } from "./index.js";
+import { buildEnvironmentGenerationQueue, createScenarioPlaceholderManifests } from "./index.js";
 
 /**
  * PLANTED CONTRACT (#44) — the factory plans an ED bay for every encounter, whatever it is.
@@ -66,7 +66,7 @@ const ED_FURNITURE = ["left_bed_rail", "ecg_cart_parking_spot", "iv_stand_side_p
 function packetFor(scenarioId: string) {
   const scenario = (scenarioBank as ReadonlyArray<{ scenarioId: string }>).find((s) => s.scenarioId === scenarioId);
   if (!scenario) throw new Error(`fixture missing: ${scenarioId}`);
-  return buildEnvironmentGenerationPacket(scenario as never, createScenarioPlaceholderManifests(scenario as never));
+  return buildEnvironmentGenerationQueue([scenario as never], createScenarioPlaceholderManifests(scenario as never)).packets[0]!;
 }
 
 describe("the environment plan describes the encounter's own setting (#44)", () => {

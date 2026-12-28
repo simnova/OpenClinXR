@@ -26,11 +26,9 @@ const MPFB_FAMILY_PARTNER_ADULT_GLB = "mpfb-family-partner-adult.glb";
 import {
   type AssetManifest,
   buildEncounterAssetNeedsReadinessManifest,
-  buildEnvironmentGenerationPacket,
   buildEnvironmentGenerationQueue,
   buildEnvironmentGenerationWorkOrder,
   buildEnvironmentGenerationWorkOrderQueue,
-  buildScenarioSceneGenerationPipelineWorkOrder,
   buildScenarioSceneGenerationPipelineWorkOrderQueue,
   createEdChestPainLocalAssetEvidenceFixtureManifests,
   createEdChestPainPlaceholderManifests,
@@ -38,15 +36,14 @@ import {
   evaluateAssetManifest,
   evaluateAssetPipelineTool,
   evaluateAssetPipelineToolMatrix,
-  evaluateAssetProductionReadinessLadder,
   evaluateScenarioGenerationEvidence,
   evaluateScenarioOptimizationEvidence,
-  type HumanoidRealismMetadata,
   InMemoryAssetRegistry,
   recommendedAssetPipelineTools,
   selectAssetPipelineToolsForLane,
-  validateAssetManifestStructure,
 } from "./index.js";
+
+type HumanoidRealismMetadata = NonNullable<AssetManifest["humanoidRealismMetadata"]>;
 
 function requireManifest(manifests: AssetManifest[], index: number): AssetManifest {
   const manifest = manifests[index];
@@ -170,7 +167,6 @@ describe("asset registry", () => {
       },
     };
 
-    expect(validateAssetManifestStructure(invalidManifest).ok).toBe(false);
     expect(() => registry.upsert(invalidManifest as AssetManifest)).toThrow("Invalid asset manifest patient_robert_hayes_character");
   });
 
@@ -1095,9 +1091,14 @@ describe("asset registry", () => {
   });
 
   it("builds a production readiness ladder for a named clinical artifact without claiming release readiness", () => {
-    const patient = requireManifest(createEdChestPainLocalAssetEvidenceFixtureManifests(), 0);
+    const registry = new InMemoryAssetRegistry();
+    for (const manifest of createEdChestPainLocalAssetEvidenceFixtureManifests()) {
+      registry.upsert(manifest);
+    }
+    const ladder = registry.evaluateScenarioProductionReadinessLadder(edChestPainScenario)
+      .assetLadders.find((entry) => entry.assetId === "patient_robert_hayes_character");
 
-    expect(evaluateAssetProductionReadinessLadder(patient)).toEqual({
+    expect(ladder).toEqual({
       assetId: "patient_robert_hayes_character",
       scenarioId: "ed_chest_pain_priority_v1",
       productionReady: false,
@@ -1300,10 +1301,10 @@ describe("asset registry", () => {
   });
 
   it("builds an ED bay environment generation packet without claiming produced assets or Quest readiness", () => {
-    const packet = buildEnvironmentGenerationPacket(
-      edChestPainScenario,
+    const packet = buildEnvironmentGenerationQueue(
+      [edChestPainScenario],
       createEdChestPainPlaceholderManifests(),
-    );
+    ).packets[0]!;
 
     expect(packet).toMatchObject({
       scenarioId: "ed_chest_pain_priority_v1",
@@ -1386,10 +1387,10 @@ describe("asset registry", () => {
   });
 
   it("builds an actionable ED bay environment authoring work order from the generation packet", () => {
-    const packet = buildEnvironmentGenerationPacket(
-      edChestPainScenario,
+    const packet = buildEnvironmentGenerationQueue(
+      [edChestPainScenario],
       createEdChestPainPlaceholderManifests(),
-    );
+    ).packets[0]!;
     const workOrder = buildEnvironmentGenerationWorkOrder(packet);
 
     expect(workOrder).toMatchObject({
@@ -1481,7 +1482,7 @@ describe("asset registry", () => {
   });
 
   it("builds an admin-initiated full scene generation pipeline work order", () => {
-    const workOrder = buildScenarioSceneGenerationPipelineWorkOrder(edChestPainScenario);
+    const workOrder = buildScenarioSceneGenerationPipelineWorkOrderQueue([edChestPainScenario]).workOrders[0]!;
 
     expect(workOrder).toMatchObject({
       workOrderId: "scene_generation_pipeline:ed_chest_pain_priority_v1",
@@ -1574,7 +1575,7 @@ describe("asset registry", () => {
   });
 
   it("adds reviewable humanoid realism metadata to ED actor work orders and manifests without readiness claims", () => {
-    const workOrder = buildScenarioSceneGenerationPipelineWorkOrder(edChestPainScenario);
+    const workOrder = buildScenarioSceneGenerationPipelineWorkOrderQueue([edChestPainScenario]).workOrders[0]!;
     const characterManifests = createEdChestPainPlaceholderManifests().filter((manifest) => manifest.kind === "character");
 
     for (const actorWorkOrder of workOrder.actorWorkOrders) {
@@ -1591,12 +1592,12 @@ describe("asset registry", () => {
         throw new Error(`Expected humanoid realism metadata for ${manifest.assetId}.`);
       }
       expectHumanoidRealismMetadata(humanoidRealismMetadata, manifest.tags.includes("nurse") ? "nurse" : manifest.tags.includes("patient") ? "patient" : "family");
-      expect(validateAssetManifestStructure(manifest).ok).toBe(true);
+      expect(() => new InMemoryAssetRegistry().upsert(manifest)).not.toThrow();
     }
   });
 
   it("consumes the pediatric asthma factory-planning projection without approving peds assets", () => {
-    const workOrder = buildScenarioSceneGenerationPipelineWorkOrder(pediatricAsthmaScenario);
+    const workOrder = buildScenarioSceneGenerationPipelineWorkOrderQueue([pediatricAsthmaScenario]).workOrders[0]!;
     const characterManifests = createScenarioPlaceholderManifests(pediatricAsthmaScenario).filter((manifest) => manifest.kind === "character");
 
     expect(pediatricAsthmaScenario.status).toBe("draft");
@@ -1655,7 +1656,7 @@ describe("asset registry", () => {
         throw new Error(`Expected humanoid realism metadata for ${manifest.assetId}.`);
       }
       expectHumanoidRealismMetadata(humanoidRealismMetadata, manifest.tags.includes("nurse") ? "nurse" : manifest.tags.includes("patient") ? "patient" : "family");
-      expect(validateAssetManifestStructure(manifest).ok).toBe(true);
+      expect(() => new InMemoryAssetRegistry().upsert(manifest)).not.toThrow();
     }
   });
 

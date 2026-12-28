@@ -2,21 +2,14 @@
 # Shrink-only exact baseline (2026-12-27 IS85 landing): a row here that stops
 # violating fails as stale; a violating row absent here fails as new. Keyed by
 # package + symbol (never subpath). Remove a row in the same change that fixes it.
-@openclinxr/asset-registry | CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES
-@openclinxr/asset-registry | HumanoidRealismMetadata
 @openclinxr/asset-registry | bindInitialSceneContents
-@openclinxr/asset-registry | buildEnvironmentGenerationPacket
-@openclinxr/asset-registry | buildScenarioSceneGenerationPipelineWorkOrder
-@openclinxr/asset-registry | carriedAcceptedScenePlan
 @openclinxr/asset-registry | evaluateAssetManifest
 @openclinxr/asset-registry | evaluateAssetPipelineTool
 @openclinxr/asset-registry | evaluateAssetPipelineToolMatrix
-@openclinxr/asset-registry | evaluateAssetProductionReadinessLadder
 @openclinxr/asset-registry | observeScenePlanEvidence
 @openclinxr/asset-registry | recommendedAssetPipelineTools
 @openclinxr/asset-registry | revalidateAcceptedScenePlan
 @openclinxr/asset-registry | selectAssetPipelineToolsForLane
-@openclinxr/asset-registry | validateAssetManifestStructure
 @openclinxr/asset-registry | verifyCommittedScenePlanAgainstDisk
 @openclinxr/capability-gateway | evaluateCapabilityRoutingMatrix
 @openclinxr/capability-gateway | processEncounterAssetGenerationQueueMessage

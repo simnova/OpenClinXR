@@ -7,7 +7,6 @@
       "EnvironmentGenerationPacket",
       "EnvironmentGenerationQueue",
       "EnvironmentGenerationWorkOrderQueue",
-      "HumanoidRealismMetadata",
       "InMemoryAssetRegistry",
       "MEASURED_STATION_GEOMETRY",
       "ROOM_PROP_ACCENT_COLOR_FALLBACK",
@@ -20,11 +19,9 @@
       "bedsideClearanceViolations",
       "bedsideTargetForClinician",
       "buildEncounterAssetNeedsReadinessManifest",
-      "buildEnvironmentGenerationPacket",
       "buildEnvironmentGenerationQueue",
       "buildEnvironmentGenerationWorkOrder",
       "buildEnvironmentGenerationWorkOrderQueue",
-      "buildScenarioSceneGenerationPipelineWorkOrder",
       "buildScenarioSceneGenerationPipelineWorkOrderQueue",
       "createEdChestPainLocalAssetEvidenceFixtureManifests",
       "createEdChestPainPlaceholderManifests",
@@ -32,7 +29,6 @@
       "evaluateAssetManifest",
       "evaluateAssetPipelineTool",
       "evaluateAssetPipelineToolMatrix",
-      "evaluateAssetProductionReadinessLadder",
       "evaluateScenarioAssetBudget",
       "evaluateScenarioGenerationEvidence",
       "evaluateScenarioOptimizationEvidence",
@@ -44,8 +40,7 @@
       "resolveEnvironmentShellDescriptor",
       "resolveMorphTarget",
       "resolvePoseBone",
-      "selectAssetPipelineToolsForLane",
-      "validateAssetManifestStructure"
+      "selectAssetPipelineToolsForLane"
     ],
     "./accepted-scene-plan-evidence": [
       "revalidateAcceptedScenePlan"
@@ -89,7 +84,6 @@
       "CASE_FROZEN_SCENE_PLANS"
     ],
     "./case-owned-scene-plan": [
-      "CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES",
       "CASE_SCENE_PLAN_SOLVER_VERSION"
     ],
     "./case-runtime-equipment": [
@@ -102,7 +96,6 @@
       "ScenePlanAdmission",
       "admitFrozenScenePlan",
       "admitFrozenScenePlanForObservedScene",
-      "carriedAcceptedScenePlan",
       "inspectBundleEligibility",
       "inspectPinnedBundleIdentity",
       "stationIdForSceneClosureScenario"

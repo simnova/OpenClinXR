@@ -96,7 +96,7 @@ export type ScenePlanAdmission =
  * A case with no frozen plan returns undefined and the caller answers `no_plan_carried`. That is the
  * honest answer for most encounters, which have never been frozen.
  */
-export function carriedAcceptedScenePlan(bundle: BundleCarryingAcceptedScenePlan): unknown {
+function carriedAcceptedScenePlan(bundle: BundleCarryingAcceptedScenePlan): unknown {
   if (bundle.acceptedScenePlan !== undefined && bundle.acceptedScenePlan !== null) {
     return bundle.acceptedScenePlan;
   }

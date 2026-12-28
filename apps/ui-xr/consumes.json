@@ -140,10 +140,6 @@
     "entrypoint": "./case-owned-scene-plan",
     "names": [
       {
-        "name": "CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES",
-        "kind": "runtime"
-      },
-      {
         "name": "CASE_SCENE_PLAN_SOLVER_VERSION",
         "kind": "runtime"
       }
@@ -159,10 +155,6 @@
       },
       {
         "name": "admitFrozenScenePlanForObservedScene",
-        "kind": "runtime"
-      },
-      {
-        "name": "carriedAcceptedScenePlan",
         "kind": "runtime"
       },
       {

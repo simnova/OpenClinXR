@@ -141,7 +141,7 @@ type AssetGenerationEvidence = {
   animationRetargetingReportId?: string;
 };
 
-export type HumanoidRealismMetadata = {
+type HumanoidRealismMetadata = {
   schemaVersion: "openclinxr.humanoid-realism-metadata.v1";
   actorRole: string;
   metadataScope: "review_contract_only";
@@ -1082,7 +1082,7 @@ export function evaluateAssetManifest(manifest: AssetManifest): AssetReadiness {
   };
 }
 
-export function evaluateAssetProductionReadinessLadder(manifest: AssetManifest): AssetProductionReadinessLadder {
+function evaluateAssetProductionReadinessLadder(manifest: AssetManifest): AssetProductionReadinessLadder {
   const readiness = evaluateAssetManifest(manifest);
   const generationEvidenceRefs = assetGenerationEvidenceRefs(manifest);
   const generationEvidenceBlockers = assetGenerationEvidenceBlockers(manifest);
@@ -1116,7 +1116,7 @@ export function evaluateAssetProductionReadinessLadder(manifest: AssetManifest):
   };
 }
 
-export function buildEnvironmentGenerationPacket(
+function buildEnvironmentGenerationPacket(
   scenario: Scenario,
   manifests: readonly AssetManifest[],
 ): EnvironmentGenerationPacket {
@@ -1269,7 +1269,7 @@ export function buildEnvironmentGenerationWorkOrderQueue(generationQueue: Enviro
   };
 }
 
-export function buildScenarioSceneGenerationPipelineWorkOrder(
+function buildScenarioSceneGenerationPipelineWorkOrder(
   scenario: Scenario,
   options: {
     storeKind?: "azurite_blob" | "azure_blob";
@@ -2266,7 +2266,7 @@ function cloneAssetManifest(manifest: AssetManifest): AssetManifest {
   return JSON.parse(JSON.stringify(manifest)) as AssetManifest;
 }
 
-export function validateAssetManifestStructure(manifest: unknown): ValidationResult {
+function validateAssetManifestStructure(manifest: unknown): ValidationResult {
   return validateSharedAssetManifest(manifest);
 }
 
