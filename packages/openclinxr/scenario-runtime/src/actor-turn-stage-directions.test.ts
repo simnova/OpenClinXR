@@ -46,6 +46,13 @@ describe("stripStageDirections (PHY12 fix 6)", () => {
 
   it("keeps what the person says in brackets or with emphasis", () => {
     expect(stripStageDirections("My blue inhaler (I take it daily).")).toBe("My blue inhaler (I take it daily).");
+    for (const [text, spoken] of [
+      ["I can't *breathe*.", "I can't breathe."],
+      ["I wet my *pants*.", "I wet my pants."],
+      ["They heard a *murmur* last year.", "They heard a murmur last year."],
+      ["I get (short of breath) on stairs.", "I get (short of breath) on stairs."],
+    ] as const) expect(stripStageDirections(text)).toBe(spoken);
+    expect(stripStageDirections("Yes *coughs* I'm fine.")).toBe("Yes I'm fine.");
     expect(stripStageDirections("I lost my *voice* yesterday.")).toBe("I lost my voice yesterday.");
     expect(stripStageDirections("My *small* inhaler ran out.")).toBe("My small inhaler ran out.");
     expect(stripStageDirections("I live with my sister (Ann).")).toBe("I live with my sister (Ann).");

@@ -34,8 +34,18 @@ function isStageNote(text: string): boolean {
   return STAGE_ACTION.test(note) || VOICE_NOTE.test(note);
 }
 
-function withoutStageAction(whole: string, inner: string): string {
-  return isStageNote(inner) ? "" : whole;
+/**
+ * "I can't *breathe*." and "I get (short of breath) on stairs" are speech: one
+ * marked word, or a note on breath or voice, in the middle of a sentence. A
+ * direction stands apart, after a stop or before a new sentence.
+ */
+function isMarkedSpeech(note: string, whole: string, offset: number, text: string): boolean {
+  if (/\s/u.test(note.trim()) && !VOICE_NOTE.test(note.trim())) return false;
+  return /[\p{L}\p{N}]\s*$/u.test(text.slice(0, offset)) && /^\s*(?:[.,!?;:]|\p{Ll})/u.test(text.slice(offset + whole.length));
+}
+
+function withoutStageAction(whole: string, inner: string, offset: number, text: string): string {
+  return isStageNote(inner) && !isMarkedSpeech(inner, whole, offset, text) ? "" : whole;
 }
 
 /**
@@ -48,9 +58,11 @@ function withoutStageAction(whole: string, inner: string): string {
  */
 export function stripStageDirections(text: string): string {
   const spoken = text
-    .replace(/\*{1,2}([A-Za-z][^*\n]{0,80}?)\*{1,2}/gu, (_whole, inner: string) =>
+    .replace(/\*{1,2}([A-Za-z][^*\n]{0,80}?)\*{1,2}/gu, (whole: string, inner: string, offset: number, all: string) => {
       // Between asterisks "I nod, breathing fast" is an action too; in brackets "(I take it daily)" is speech.
-      isStageNote(inner.replace(/^(?:I|he|she)\s+/iu, "")) ? "" : inner)
+      const note = inner.replace(/^(?:I|he|she)\s+/iu, "");
+      return isStageNote(note) && !isMarkedSpeech(note, whole, offset, all) ? "" : inner;
+    })
     .replace(/\(([^()\n]{1,80})\)/gu, withoutStageAction)
     .replace(/\[([^[\]\n]{1,80})\]/gu, withoutStageAction)
     .replace(/\s+/gu, " ")

@@ -94,6 +94,8 @@ export type RoomLayoutPlacedItem = {
   equipmentId?: string;
   centre: { x: number; z: number };
   rotationDeg: number;
+  /** CH5: the patient's own seat, or a seat paired with it, where there is no bed: staff work in front of it. */
+  workedFromFront?: true;
   /** CH5: when this chair is paired beside another seated actor's chair, that actor's id. */
   besideActorId?: string;
   /** Footprint extents AFTER rotation (what the plan draws). */
@@ -293,15 +295,18 @@ function wallWord(strip: RoomLayoutRect, widthM: number, depthM: number): string
 
 /**
  * The strips beside a bed are where clinicians and the learner work, so standing there is not a clash.
- * CH5: the clear floor in front of a chair is the same working position for a
- * seated patient — the learner and a standing clinician work there, facing
- * the seated person — so it is staff standing space too. The chair's side
- * strips stay protected (except between paired chairs, handled separately).
+ * CH5: so is the floor in front of a patient who sits on a chair (and of the
+ * relative beside them). Any other chair keeps its front clear, and all chairs
+ * keep their sides clear, except between paired chairs, handled separately.
  */
-function isStaffStandingSpace(standing: RoomLayoutItemKind, owner: RoomLayoutItemKind, strip: RoomLayoutStrip): boolean {
+function isStaffStandingSpace(
+  standing: RoomLayoutItemKind,
+  owner: { kind: RoomLayoutItemKind; workedFromFront?: true },
+  strip: RoomLayoutStrip,
+): boolean {
   if (standing !== "person" && standing !== "learner") return false;
-  if (owner === "support" && strip.role === "side") return true;
-  return owner === "chair" && strip.role === "front";
+  if (owner.kind === "support" && strip.role === "side") return true;
+  return owner.workedFromFront === true && strip.role === "front";
 }
 
 /** CH5: two chairs paired by a case-stated besideActorId (either direction). */
@@ -416,7 +421,7 @@ export function checkRoomLayoutPlan(plan: RoomLayoutPlan): string[] {
         ((item.besideActorId !== undefined && item.besideActorId === other.actorId) ||
           (other.besideActorId !== undefined && other.besideActorId === item.actorId));
       for (const strip of other.workingSpaces) {
-        if (isStaffStandingSpace(item.kind, other.kind, strip)) continue;
+        if (isStaffStandingSpace(item.kind, other, strip)) continue;
         // CH5: paired chairs sit side by side on purpose, so each chair's
         // side-clear strip may reach the other's footprint.
         if (pairedChairs && strip.role === "side-clear") continue;
@@ -440,6 +445,7 @@ type WantedItem = {
   supportKind?: string;
   actorId?: string;
   equipmentId?: string;
+  workedFromFront?: true;
   /** CH5: chair pairing stated on the case (this actor sits beside that actor). */
   besideActorId?: string;
   localW: number;
@@ -554,9 +560,7 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
           localW: size.widthM,
           localD: size.depthM,
           sizeSource: size.source,
-          // CH5: the patient's own chair faces the learner (front = plan south,
-          // rotation 0); a chair beside a bed/support keeps facing it (180).
-          rotationDeg: actor.role === "patient" ? 0 : 180,
+          rotationDeg: 180,
           anchor: { x: 1.2, z: 1.2 },
           priority: 2,
         });
@@ -691,11 +695,31 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
   const supportCentre = placedSupport !== undefined ? placedSupport.anchor : undefined;
   const supportExt = placedSupport !== undefined ? footprintExtents(placedSupport.localW, placedSupport.localD, placedSupport.rotationDeg) : undefined;
   const patientChair = wanted.find((w) => w.kind === "chair" && w.actorId !== undefined && input.actors.find((a) => a.actorId === w.actorId)?.role === "patient");
-  for (const w of wanted) {
-    const besideTarget =
-      w.kind === "chair" && w.besideActorId !== undefined
-        ? wanted.find((candidate) => candidate.kind === "chair" && candidate.actorId === w.besideActorId)
-        : undefined;
+  // CH5: with no bed the patient's own chair faces the learner (front = plan
+  // south, rotation 0); a chair in a room with a bed keeps facing the bed (180).
+  if (patientChair !== undefined && placedSupport === undefined) {
+    patientChair.rotationDeg = 0;
+    patientChair.workedFromFront = true;
+  }
+  const besideTargetOf = (w: WantedItem): WantedItem | undefined =>
+    w.kind === "chair" && w.besideActorId !== undefined && w.besideActorId !== w.actorId
+      ? wanted.find((candidate) => candidate.kind === "chair" && candidate.actorId === w.besideActorId)
+      : undefined;
+  // A chair is set beside another only once that one has its own place. Two
+  // people each named beside the other: the patient's chair (else the first) stands.
+  const anchorOrder = wanted.filter((w) => besideTargetOf(w) === undefined);
+  const followers = wanted.filter((w) => besideTargetOf(w) !== undefined);
+  const standsAlone = new Set<WantedItem>();
+  while (followers.length > 0) {
+    let next = followers.findIndex((w) => anchorOrder.includes(besideTargetOf(w) as WantedItem));
+    if (next < 0) {
+      next = Math.max(0, followers.findIndex((w) => w === patientChair));
+      standsAlone.add(followers[next] as WantedItem);
+    }
+    anchorOrder.push(...followers.splice(next, 1));
+  }
+  for (const w of anchorOrder) {
+    const besideTarget = standsAlone.has(w) ? undefined : besideTargetOf(w);
     if (w.kind === "chair" && besideTarget !== undefined) {
       // CH5: sit beside the named actor's chair — same row and facing, centres
       // half-width + half-width + a small gap apart (CHOICE: 0.05 m between
@@ -703,6 +727,7 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
       const targetExt = footprintExtents(besideTarget.localW, besideTarget.localD, besideTarget.rotationDeg);
       const ext = footprintExtents(w.localW, w.localD, besideTarget.rotationDeg);
       w.rotationDeg = besideTarget.rotationDeg;
+      if (besideTarget.workedFromFront === true) w.workedFromFront = true;
       w.anchor = { x: besideTarget.anchor.x + targetExt.w / 2 + 0.05 + ext.w / 2, z: besideTarget.anchor.z };
     } else if (w.kind === "chair" && supportCentre !== undefined && supportExt !== undefined) {
       const ext = footprintExtents(w.localW, w.localD, w.rotationDeg);
@@ -816,8 +841,8 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
           const paired = chairsArePaired(w, p, besideOf);
           return (
             rectsOverlap(rect, pr) ||
-            p.workingSpaces.some((s) => !isStaffStandingSpace(w.kind, p.kind, s) && !(paired && s.role === "side-clear") && rectsOverlap(rect, s.rect)) ||
-            strips.some((s) => !isStaffStandingSpace(p.kind, w.kind, s) && !(paired && s.role === "side-clear") && rectsOverlap(pr, s.rect))
+            p.workingSpaces.some((s) => !isStaffStandingSpace(w.kind, p, s) && !(paired && s.role === "side-clear") && rectsOverlap(rect, s.rect)) ||
+            strips.some((s) => !isStaffStandingSpace(p.kind, w, s) && !(paired && s.role === "side-clear") && rectsOverlap(pr, s.rect))
           );
         });
         if (clash) continue;
@@ -842,6 +867,7 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
       kind: w.kind,
       ...(w.supportKind !== undefined ? { supportKind: w.supportKind } : {}),
       ...(w.actorId !== undefined ? { actorId: w.actorId } : {}),
+      ...(w.workedFromFront === true ? { workedFromFront: true as const } : {}),
       ...(w.kind === "chair" &&
       w.besideActorId !== undefined &&
       wanted.some((candidate) => candidate.kind === "chair" && candidate.actorId === w.besideActorId)

@@ -143,6 +143,49 @@ describe("planRoomLayout", () => {
     expect(plan.problems).toEqual([]);
   });
 
+  it("CH5: named beside each other, or named before the bed is known, the pair still sits together", () => {
+    const seat = (actorId: string, role: string, besideActorId?: string) => ({
+      actorId, role, displayName: actorId, placement: { supportSurface: "chair", ...(besideActorId ? { besideActorId } : {}) },
+    });
+    const pairOf = (actors: RoomLayoutCaseInput["actors"]) => {
+      const plan = planRoomLayout(baseInput({ actors, equipment: [] }));
+      const at = (id: string) => plan.items.find((i) => i.actorId === id)!;
+      return { plan, child: at("child_a"), mother: at("mother_a") };
+    };
+    // The mother comes first, and another patient lies on a bed: both chairs face the bed.
+    const withBed = pairOf([
+      seat("mother_a", "family", "child_a"),
+      seat("child_a", "patient"),
+      { actorId: "sibling_a", role: "patient", displayName: "sibling_a", placement: { supportSurface: "bed" } },
+    ]);
+    const mutual = pairOf([seat("mother_a", "family", "child_a"), seat("child_a", "patient", "mother_a")]);
+    for (const { child, mother } of [withBed, mutual]) {
+      expect(mother.rotationDeg).toBe(child.rotationDeg);
+      expect(mother.centre.z).toBeCloseTo(child.centre.z, 3);
+      expect(Math.abs(mother.centre.x - child.centre.x)).toBeCloseTo(0.6, 2);
+    }
+    expect(withBed.child.rotationDeg).toBe(180);
+    expect(mutual.child.rotationDeg).toBe(0);
+  });
+
+  it("CH5: nobody stands in the clear floor in front of a relative's chair at a bedside", () => {
+    const plan = planRoomLayout(
+      baseInput({
+        actors: [
+          { actorId: "patient_a", role: "patient", displayName: "Patient", placement: { supportSurface: "bed" } },
+          { actorId: "relative_a", role: "family", displayName: "Relative", placement: { supportSurface: "chair" } },
+        ],
+      }),
+    );
+    const front = plan.items.find((i) => i.actorId === "relative_a")!.workingSpaces.find((s) => s.role === "front")!.rect;
+    for (const other of plan.items.filter((i) => i.kind === "learner" || i.kind === "person")) {
+      const apart =
+        other.centre.x + other.footprint.w / 2 <= front.x + 0.001 || other.centre.x - other.footprint.w / 2 >= front.x + front.w - 0.001 ||
+        other.centre.z + other.footprint.d / 2 <= front.z + 0.001 || other.centre.z - other.footprint.d / 2 >= front.z + front.d - 0.001;
+      expect(apart, `${other.name} stands in front of the relative`).toBe(true);
+    }
+  });
+
   it("CH5: without besideActorId two chairs keep their side clear space apart", () => {
     const plan = planRoomLayout(
       baseInput({
