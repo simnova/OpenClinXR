@@ -23,7 +23,7 @@ import {
   updateHistoryTakingCoverage,
 } from "@openclinxr/conversation-policy";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
-import { responseClipForBodyRegion, scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   createActorDialogueStore,
   type ActorDialoguePlaybackEvidence as PedsActorPlayerRuntimePlaybackEvidenceFromStore,
@@ -127,8 +127,6 @@ import {
   type MouthGazePoseComparatorEvidenceRecord as PackageMouthGazePoseComparatorEvidenceRecord,
   type RuntimeHumanoidActingCueEvidenceRecord as PackageRuntimeHumanoidActingCueEvidenceRecord,
 } from "@openclinxr/xr-humanoid-animation-evidence";
-import { playManifestMotionClip } from "./motion-manifest-motion-address.js";
-
 const { caseAudio, initPreparedActorAudioBridge, startPreparedActorTurnAudio, syncPreparedActorAudio, preparedActorTurnAudioAvailable, startActorTurnSpeech } = createActorAudioRuntime({ developmentFixture: import.meta.env.DEV === true });
 
 import { observeMountedApproachGeometry } from "@openclinxr/xr-humanoid-animation/mounted-approach-geometry";
@@ -146,7 +144,6 @@ import {
   formatPortalTransitionEvidence as formatPackagePortalTransitionEvidence,
   maybeCompleteTraceActionFromHandSelect as maybePackageCompleteTraceActionFromHandSelect,
   type PortalTransitionEvidence as PackagePortalTransitionEvidence,
-  type XrHandGroup as PackageXrHandGroup,
   type XrInputSourceWithGamepad as PackageXrInputSourceWithGamepad,
   PORTAL_THRESHOLD_Z,
   type PortalTransitionContext,
@@ -355,8 +352,6 @@ import {
 } from "@openclinxr/xr-trace-readiness";
 import {
   type AnimationClip,
-  type AnimationMixer,
-  BoxGeometry,
   BufferGeometry,
   Color,
   CylinderGeometry,
@@ -364,15 +359,11 @@ import {
   Line,
   LineBasicMaterial,
   LoadingManager,
-  LoopOnce,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
   PerspectiveCamera,
-  Raycaster,
   Scene,
-  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -396,6 +387,7 @@ import {
   resolvePedsAdaptiveDialogueBranch,
 } from "./peds-adaptive-dialogue-policy.js";
 import { isPedsAsthmaScenario, learnerVisiblePedsDialogueForTraceTag } from "./peds-authored-turn-surface.js";
+import { createClinicalTouchRuntime, type ClinicalTouchResponseConfig } from "./clinical-touch-runtime.js";
 import "./styles.css";
 
 import { applyPhysicsBoneTransforms as applyPhysicsBoneTransformsImpl } from "./physics-touch/apply-physics-bone-transforms.js";
@@ -3873,233 +3865,21 @@ function createHumanoidInteractionCollisionCues(assetId: string): Group {
   return createPackageHumanoidInteractionCollisionCues(sceneCueHumanoidCues(), assetId);
 }
 
-// ---------------------------------------------------------------------------
-// Animation-driven clinical-touch interaction (examinee examines the patient).
-// Case-def bodyMechanics.touchResponses -> invisible per-region hit boxes ->
-// raycast (pointer + XR ray) -> handleClinicalTouch fires a one-shot response
-// clip + emotion transition + reflexive dialogue + durable trace/actor-turn.
-// respondToTouch() is the seam where live physics later swaps in behind the
-// identical trigger. notEvidenceFor clinical validity / scoring.
-// ---------------------------------------------------------------------------
-type ClinicalTouchResponseConfig = {
-  region: string;
-  responseKind: string;
-  forceThreshold: number;
-  emotionEventId: string;
-  emotion: HumanoidExpressionEmotion;
-  responseClip: string;
-  dialogueLine: string;
-  traceTag: string;
-};
-
-const clinicalTouchRegionTargets: Mesh[] = [];
-const clinicalTouchConfigByActorRegion = new Map<string, { actorId: string; config: ClinicalTouchResponseConfig }>();
-const clinicalTouchRaycaster = new Raycaster();
-
-// Local-to-humanoid placement for each anatomical region hit box (front = -Z).
-const CLINICAL_TOUCH_REGION_LAYOUT: Record<string, { x: number; y: number; z: number; w: number; h: number; d: number }> = {
-  chest_R: { x: -0.12, y: 1.28, z: -0.14, w: 0.22, h: 0.24, d: 0.22 },
-  chest_L: { x: 0.12, y: 1.28, z: -0.14, w: 0.22, h: 0.24, d: 0.22 },
-  abdomen_ruq: { x: -0.11, y: 1.06, z: -0.12, w: 0.2, h: 0.2, d: 0.2 },
-  abdomen_rlq: { x: -0.1, y: 0.92, z: -0.12, w: 0.2, h: 0.2, d: 0.2 },
-  abdomen_luq: { x: 0.11, y: 1.06, z: -0.12, w: 0.2, h: 0.2, d: 0.2 },
-  abdomen_llq: { x: 0.1, y: 0.92, z: -0.12, w: 0.2, h: 0.2, d: 0.2 },
-  abdomen_epigastric: { x: 0, y: 1.14, z: -0.12, w: 0.22, h: 0.18, d: 0.2 },
-  abdomen_suprapubic: { x: 0, y: 0.86, z: -0.12, w: 0.22, h: 0.18, d: 0.2 },
-  neck_anterior: { x: 0, y: 1.5, z: -0.1, w: 0.16, h: 0.14, d: 0.16 },
-  neck_posterior: { x: 0, y: 1.5, z: 0.1, w: 0.16, h: 0.14, d: 0.16 },
-};
-const CLINICAL_TOUCH_REGION_FALLBACK = { x: 0, y: 1.1, z: -0.12, w: 0.24, h: 0.24, d: 0.22 };
-
-function registerClinicalTouchRegions(actorId: string, humanoid: Group, responses: ClinicalTouchResponseConfig[]): void {
-  if (responses.length === 0) return;
-  const group = new Group();
-  group.name = `${runtimeSceneObjectPrefix()}.clinical-touch-regions.${actorId}`;
-  group.userData["openClinXrClinicalTouchRegionHost"] = "examinee_touch_hit_targets_invisible_raycastable";
-  for (const cfg of responses) {
-    // Touch-response routing: a guarding touch resolves its clip FROM THE REGION, so six distinct
-    // regions cannot collapse onto one produced RLQ clip the way shipped rows once did. The row's
-    // authored clip is kept for every other response kind.
-    const config = cfg.responseKind === "guarding" && cfg.responseClip !== responseClipForBodyRegion(cfg.region)
-      ? { ...cfg, responseClip: responseClipForBodyRegion(cfg.region) }
-      : cfg;
-    const layout = CLINICAL_TOUCH_REGION_LAYOUT[cfg.region] ?? CLINICAL_TOUCH_REGION_FALLBACK;
-    const box = new Mesh(
-      new BoxGeometry(layout.w, layout.h, layout.d),
-      new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
-    );
-    box.name = `${runtimeSceneObjectPrefix()}.clinical-touch-region.${actorId}.${cfg.region}`;
-    box.position.set(layout.x, layout.y, layout.z);
-    box.visible = true; // must stay visible to be raycastable; invisible via opacity 0
-    box.frustumCulled = false;
-    box.userData["openClinXrTouchRegionId"] = cfg.region;
-    box.userData["openClinXrTouchRegionActorId"] = actorId;
-    box.userData["openClinXrTouchRegionResponseKind"] = cfg.responseKind;
-    group.add(box);
-    clinicalTouchRegionTargets.push(box);
-    clinicalTouchConfigByActorRegion.set(`${actorId}:${cfg.region}`, { actorId, config });
-  }
-  humanoid.add(group);
-  (window as unknown as { __openClinXrClinicalTouchRegionsReady?: unknown }).__openClinXrClinicalTouchRegionsReady = {
-    actorId,
-    regions: responses.map((response) => response.region),
-    count: clinicalTouchRegionTargets.length,
-  };
-}
-
-function resolveClinicalTouchTarget(): { actorId: string; regionId: string } | null {
-  if (clinicalTouchRegionTargets.length === 0) return null;
-  const hit = clinicalTouchRaycaster.intersectObjects(clinicalTouchRegionTargets, false)[0];
-  if (!hit) return null;
-  const regionId = hit.object.userData["openClinXrTouchRegionId"] as string | undefined;
-  const actorId = hit.object.userData["openClinXrTouchRegionActorId"] as string | undefined;
-  if (!regionId || !actorId) return null;
-  return { actorId, regionId };
-}
-
-function tryClinicalTouchFromNdc(
-  camera: PerspectiveCamera,
-  ndcX: number,
-  ndcY: number,
-  source: OpenClinXrTraceLatencyEvidence["source"],
-): boolean {
-  clinicalTouchRaycaster.setFromCamera(new Vector2(ndcX, ndcY), camera);
-  const target = resolveClinicalTouchTarget();
-  return target ? handleClinicalTouch(target.actorId, target.regionId, source) : false;
-}
-
-function tryClinicalTouchFromWorldRay(
-  origin: Vector3,
-  direction: Vector3,
-  source: OpenClinXrTraceLatencyEvidence["source"],
-): boolean {
-  clinicalTouchRaycaster.set(origin, direction.clone().normalize());
-  const target = resolveClinicalTouchTarget();
-  return target ? handleClinicalTouch(target.actorId, target.regionId, source) : false;
-}
-
-function tryClinicalTouchFromControllerEvent(
-  event: XrSelectControllerEvent,
-  source: OpenClinXrTraceLatencyEvidence["source"],
-): boolean {
-  const controller = (event as unknown as { target?: Group }).target;
-  if (!controller) return false;
-  controller.updateMatrixWorld(true);
-  const origin = new Vector3().setFromMatrixPosition(controller.matrixWorld);
-  const direction = new Vector3(0, 0, -1).transformDirection(controller.matrixWorld);
-  return tryClinicalTouchFromWorldRay(origin, direction, source);
-}
-
-/** XR hand pose ray: origin at wrist, direction through index-finger tip. */
-function tryClinicalTouchFromHandPose(
-  renderer: WebGLRenderer,
-  source: OpenClinXrTraceLatencyEvidence["source"],
-): boolean {
-  const hand = renderer.xr.getHand(1) as PackageXrHandGroup;
-  const wrist = hand?.joints?.["wrist"];
-  const indexTip = hand?.joints?.["index-finger-tip"];
-  if (!wrist?.visible || !indexTip?.visible) return false;
-  wrist.updateWorldMatrix(true, false);
-  indexTip.updateWorldMatrix(true, false);
-  const origin = new Vector3().setFromMatrixPosition(wrist.matrixWorld);
-  const tip = new Vector3().setFromMatrixPosition(indexTip.matrixWorld);
-  const direction = tip.sub(origin);
-  if (direction.lengthSq() < 1e-8) return false;
-  return tryClinicalTouchFromWorldRay(origin, direction.normalize(), source);
-}
-
-function playOneShotResponseClip(actorId: string, clipName: string): boolean {
-  const slot = generatedHumanoidAnimationSlotsByActorId.get(actorId);
-  if (!slot?.mixer || !slot.responseClips) return false;
-  const clip = slot.responseClips.find((candidate) => candidate.name === clipName);
-  if (!clip) return false;
-  const mixer = slot.mixer;
-  playManifestMotionClip({ mixer, manifestAddress: { clipId: clipName }, clips: slot.responseClips, overlayRoot: slot.root });
-  const action = mixer.existingAction(clip);
-  if (!action) return false;
-  action.setLoop(LoopOnce, 1);
-  action.clampWhenFinished = true;
-  action.enabled = true;
-  action.setEffectiveWeight(1);
-
-  // Pause looping role/idle actions while the one-shot response plays.
-  const responseClipNames = new Set(clinicalPackageTouchResponseClipNamesForActor(clipNameContext(), actorId));
-  const idleActions: ReturnType<AnimationMixer["clipAction"]>[] = [];
-  for (const other of slot.responseClips) {
-    if (other.name === clipName || responseClipNames.has(other.name)) continue;
-    const otherAction = mixer.existingAction(other);
-    if (otherAction?.isRunning()) {
-      otherAction.fadeOut(0.1);
-      idleActions.push(otherAction);
-    }
-  }
-
-  const onFinished = (event: { action?: ReturnType<AnimationMixer["clipAction"]> }) => {
-    if (event.action !== action) return;
-    mixer.removeEventListener("finished", onFinished as (e: unknown) => void);
-    action.fadeOut(0.12);
-    for (const idle of idleActions) {
-      if (!idle) continue;
-      idle.reset().fadeIn(0.18).play();
-    }
-  };
-  mixer.addEventListener("finished", onFinished as (e: unknown) => void);
-  action.play();
-  return true;
-}
-
-// Slice F seam: animation-driven today; a "physics" mode later gates the baked
-// replay (applyPhysicsBoneTransforms) on this hit without changing the caller.
-function respondToTouch(actorId: string, config: ClinicalTouchResponseConfig, mode: "animation" | "physics"): boolean {
-  if (mode === "physics") return false;
-  return playOneShotResponseClip(actorId, config.responseClip);
-}
-
-function handleClinicalTouch(
-  actorId: string,
-  regionId: string,
-  source: OpenClinXrTraceLatencyEvidence["source"],
-): boolean {
-  const entry = clinicalTouchConfigByActorRegion.get(`${actorId}:${regionId}`);
-  if (!entry) return false;
-  const cfg = entry.config;
-  const slot = generatedHumanoidAnimationSlotsByActorId.get(actorId);
-  const now = performance.now();
-
-  const clipPlayed = respondToTouch(actorId, cfg, "animation");
-  // Durable multi-region trace + remote actor-turn first (Q4), then the reflexive line wins activeSpeech.
-  completeTraceActionFromInput(cfg.traceTag, source, {
-    clinicalTouch: true,
-    actorId,
-    region: regionId,
-    responseKind: cfg.responseKind,
-    dialogueLine: cfg.dialogueLine,
-    emotion: cfg.emotion,
-    responseClip: cfg.responseClip,
-    notEvidenceFor: ["clinical_validity", "exam_equivalence", "scoring", "learner_readiness"],
-  });
-  if (slot) startHumanoidEmotionTransition(slot, cfg.emotion, now);
-  triggerHumanoidDialogue(actorId, cfg.dialogueLine, { kind: "learner_camera", actorId: null }, cfg.emotion);
-
-  (window as unknown as { __openClinXrClinicalTouchEvidence?: unknown }).__openClinXrClinicalTouchEvidence = {
-    schemaVersion: "openclinxr.clinical-touch.v1",
-    actorId,
-    region: regionId,
-    responseKind: cfg.responseKind,
-    responseClip: cfg.responseClip,
-    clipPlayed,
-    emotion: cfg.emotion,
-    emotionTransitioned: Boolean(slot),
-    dialogueFired: true,
-    dialogueLine: cfg.dialogueLine,
-    traceTag: cfg.traceTag,
-    traceEventType: `clinical.touch.${cfg.responseKind}`,
-    source,
-    atMs: Number(now.toFixed(1)),
-    notEvidenceFor: ["clinical_validity", "exam_equivalence", "scoring", "learner_readiness"],
-  };
-  return true;
-}
+// Animation-driven clinical-touch runtime (#800): the hit-box/raycast/response
+// cluster lives in clinical-touch-runtime.ts; this root owns the instance and
+// passes its live slot/trace/dialogue/emotion wiring in as deps.
+const clinicalTouch = createClinicalTouchRuntime({
+  sceneObjectPrefix: () => runtimeSceneObjectPrefix(),
+  animationSlotForActor: (actorId) => generatedHumanoidAnimationSlotsByActorId.get(actorId),
+  touchResponseClipNamesForActor: (actorId) => clinicalTouchResponseClipNamesForActor(actorId),
+  completeTraceAction: (tag, source, payload) => completeTraceActionFromInput(tag, source, payload),
+  startEmotionTransition: (slot, emotion, now) => startHumanoidEmotionTransition(slot as GeneratedHumanoidAnimationSlot, emotion, now),
+  triggerDialogue: (actorId, text, gazeTarget, emotion) => triggerHumanoidDialogue(actorId, text, gazeTarget, emotion),
+  publishRegionsReady: (evidence) => { (window as unknown as { __openClinXrClinicalTouchRegionsReady?: unknown }).__openClinXrClinicalTouchRegionsReady = evidence; },
+  publishTouchEvidence: (evidence) => { (window as unknown as { __openClinXrClinicalTouchEvidence?: unknown }).__openClinXrClinicalTouchEvidence = evidence; },
+});
+const { registerClinicalTouchRegions, tryClinicalTouchFromNdc, tryClinicalTouchFromControllerEvent, tryClinicalTouchFromHandPose, playOneShotResponseClip } = clinicalTouch;
+const clinicalTouchRegionTargets = clinicalTouch.regionTargets();
 
 function shouldUseCleanHumanoidSourceComparatorCapture(): boolean {
   const captureMode = selectedCaptureMode();
