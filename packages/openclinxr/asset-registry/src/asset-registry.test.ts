@@ -25,7 +25,6 @@ const MPFB_FAMILY_PARTNER_ADULT_GLB = "mpfb-family-partner-adult.glb";
 
 import {
   type AssetManifest,
-  buildAssetProductionReviewPacket,
   buildEncounterAssetNeedsReadinessManifest,
   buildEnvironmentGenerationPacket,
   buildEnvironmentGenerationQueue,
@@ -1155,57 +1154,6 @@ describe("asset registry", () => {
             "quest_qa_production_limitations_present",
             "visual_clinical_critique_missing",
           ],
-        },
-      ],
-    });
-  });
-
-  it("builds a named artifact production review packet with next evidence actions", () => {
-    const patient = requireManifest(createEdChestPainLocalAssetEvidenceFixtureManifests(), 0);
-
-    expect(buildAssetProductionReviewPacket(patient)).toMatchObject({
-      assetId: "patient_robert_hayes_character",
-      scenarioId: "ed_chest_pain_priority_v1",
-      displayName: "Robert Hayes patient character",
-      kind: "character",
-      targetRuntime: "quest3_webxr",
-      productionReady: false,
-      claimBoundary: "review_packet_not_release_approval",
-      nextReviewStep: "quest_qa",
-      blockerCount: 2,
-      evidenceChecklist: [
-        {
-          step: "provenance_license",
-          status: "complete",
-          recommendedAction: "Keep evidence attached for release review.",
-        },
-        {
-          step: "generation_evidence",
-          status: "complete",
-          recommendedAction: "Keep evidence attached for release review.",
-        },
-        {
-          step: "optimization_evidence",
-          status: "complete",
-          recommendedAction: "Keep evidence attached for release review.",
-        },
-        {
-          step: "quest_qa",
-          status: "blocked",
-          blockers: ["quest_qa_production_limitations_present"],
-          recommendedAction: "Run or attach Quest QA evidence and resolve any production-limiting limitations before release review.",
-        },
-        {
-          step: "visual_clinical_critique",
-          status: "blocked",
-          blockers: ["visual_clinical_critique_missing"],
-          recommendedAction: "Complete visual clinical realism critique with simulation/clinical reviewers before release review.",
-        },
-        {
-          step: "production_release",
-          status: "blocked",
-          blockers: ["quest_qa_production_limitations_present", "visual_clinical_critique_missing"],
-          recommendedAction: "Do not release until every prior evidence step is complete and no production blockers remain.",
         },
       ],
     });

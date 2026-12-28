@@ -19,7 +19,6 @@
       "ScenarioSceneGenerationPipelineWorkOrderQueue",
       "bedsideClearanceViolations",
       "bedsideTargetForClinician",
-      "buildAssetProductionReviewPacket",
       "buildEncounterAssetNeedsReadinessManifest",
       "buildEnvironmentGenerationPacket",
       "buildEnvironmentGenerationQueue",
@@ -37,7 +36,6 @@
       "evaluateScenarioAssetBudget",
       "evaluateScenarioGenerationEvidence",
       "evaluateScenarioOptimizationEvidence",
-      "forwardVectorForHeading",
       "headingRadiansToward",
       "listShippedCastScenarioIds",
       "monitorVisibilityFrom",
@@ -98,9 +96,7 @@
       "unrealizableEquipmentDecisions"
     ],
     "./cast-asset-constants": [
-      "MPFB_GOWN_ADULT_PATIENT_GLB",
-      "PEDS_CHILD_GLB",
-      "PEDS_PARENT_GLB"
+      "MPFB_GOWN_ADULT_PATIENT_GLB"
     ],
     "./encounter-bundle-admission": [
       "ScenePlanAdmission",

@@ -38,11 +38,6 @@ export function headingRadiansToward(from: Vector3, toward: Vector3): number {
   return Math.atan2(dx, dz);
 }
 
-/** The unit forward vector an actor with this yaw points along, in world XZ. */
-export function forwardVectorForHeading(headingRadians: number): { x: number; z: number } {
-  return { x: Math.sin(headingRadians), z: Math.cos(headingRadians) };
-}
-
 export type BedsideTarget = {
   position: Vector3;
   headingRadians: number;

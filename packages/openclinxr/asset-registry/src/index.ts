@@ -256,21 +256,6 @@ type AssetProductionReadinessLadder = {
   steps: AssetProductionReadinessStep[];
 };
 
-type AssetProductionReviewPacket = {
-  assetId: string;
-  scenarioId: string;
-  displayName: string;
-  kind: AssetKind;
-  targetRuntime: AssetTargetRuntime;
-  productionReady: boolean;
-  claimBoundary: "review_packet_not_release_approval";
-  nextReviewStep: AssetProductionReadinessStepName | null;
-  blockerCount: number;
-  evidenceChecklist: Array<AssetProductionReadinessStep & {
-    recommendedAction: string;
-  }>;
-};
-
 type EnvironmentGenerationReviewGateName =
   | "provenance_license"
   | "attach_environment_generation_evidence"
@@ -1128,29 +1113,6 @@ export function evaluateAssetProductionReadinessLadder(manifest: AssetManifest):
       readinessStep("visual_clinical_critique", [], visualClinicalCritiqueBlockers),
       readinessStep("production_release", [], productionReleaseBlockers),
     ],
-  };
-}
-
-export function buildAssetProductionReviewPacket(manifest: AssetManifest): AssetProductionReviewPacket {
-  const ladder = evaluateAssetProductionReadinessLadder(manifest);
-  const nextReviewStep = ladder.steps.find((step) => step.status === "blocked")?.step ?? null;
-
-  return {
-    assetId: manifest.assetId,
-    scenarioId: manifest.scenarioId,
-    displayName: manifest.displayName,
-    kind: manifest.kind,
-    targetRuntime: manifest.targetRuntime,
-    productionReady: ladder.productionReady,
-    claimBoundary: "review_packet_not_release_approval",
-    nextReviewStep,
-    blockerCount: ladder.blockers.length,
-    evidenceChecklist: ladder.steps.map((step) => ({
-      ...step,
-      evidenceRefs: [...step.evidenceRefs],
-      blockers: [...step.blockers],
-      recommendedAction: recommendedAssetReviewAction(step),
-    })),
   };
 }
 
@@ -2132,22 +2094,6 @@ function readinessStep(
   };
 }
 
-function recommendedAssetReviewAction(step: AssetProductionReadinessStep): string {
-  if (step.status === "complete") {
-    return "Keep evidence attached for release review.";
-  }
-
-  const actions: Record<AssetProductionReadinessStepName, string> = {
-    provenance_license: "Attach approved source, provenance, and license records before any downstream release review.",
-    generation_evidence: "Attach generated-human, skin/clothing, equipment, rigging, or animation evidence required for this asset type.",
-    optimization_evidence: "Attach LOD, texture-budget, and collider-simplification evidence for the Quest/WebXR target.",
-    quest_qa: "Run or attach Quest QA evidence and resolve any production-limiting limitations before release review.",
-    visual_clinical_critique: "Complete visual clinical realism critique with simulation/clinical reviewers before release review.",
-    production_release: "Do not release until every prior evidence step is complete and no production blockers remain.",
-  };
-  return actions[step.step];
-}
-
 function buildEnvironmentGenerationReviewGates(environmentManifest: AssetManifest): EnvironmentGenerationReviewGate[] {
   const provenanceRefs = environmentManifest.provenance.sourceRefs.filter((sourceRef) => sourceRef.trim().length > 0);
   const generationEvidenceRefs = assetGenerationEvidenceRefs(environmentManifest);
@@ -2771,7 +2717,6 @@ export {
 export {
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,
-  forwardVectorForHeading,
   headingRadiansToward,
 } from "./bedside-target.js";
 // Published because the architecture gate requires package tests to route through the

@@ -318,7 +318,7 @@ function castFromScenarioBank(scenarioId: string, injected?: CaseScenarioSource 
     let glbFile: string;
     if (band === "child") {
       // #479: the peds child patient casts on the MPFB child body (137 joints,
-      // jaw + FACS mouth/eye targets, eye mesh). The Anny PEDS_CHILD_GLB has no
+      // jaw + FACS mouth/eye targets, eye mesh). The Anny peds_patient_child.glb has no
       // eye mesh and cannot articulate a face. Known-good: peds_asthma already
       // casts this body via the explicit table in resolveScenarioActorCast.
       glbFile = MPFB_PEDS_PATIENT_CHILD_GLB;

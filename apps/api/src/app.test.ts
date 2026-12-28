@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { PEDS_CHILD_GLB, PEDS_PARENT_GLB } from "@openclinxr/asset-registry/cast-asset-constants";
 import {
   buildEncounterFactorySummaryContracts,
   createEdChestPainLocalLearnerRuntimeAssetBundle,
@@ -2143,7 +2142,7 @@ describe("OpenClinXR API shell", () => {
       assets: expect.arrayContaining([
         expect.objectContaining({
           actorRole: "patient",
-          runtimeAssetPath: `/generated-humanoids/${PEDS_CHILD_GLB}`,
+          runtimeAssetPath: `/generated-humanoids/peds_patient_child.glb`,
           realAnnyWeightsUsed: false,
           realismGrade: "B",
           promotionStatus: "runtime_candidate_not_realism_gate_pass",
@@ -2158,7 +2157,7 @@ describe("OpenClinXR API shell", () => {
         }),
         expect.objectContaining({
           actorRole: "anxious_parent",
-          runtimeAssetPath: `/generated-humanoids/${PEDS_PARENT_GLB}`,
+          runtimeAssetPath: `/generated-humanoids/peds_anxious_parent.glb`,
           realAnnyWeightsUsed: false,
           realismGrade: "B",
           promotionStatus: "runtime_candidate_not_realism_gate_pass",

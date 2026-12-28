@@ -37,14 +37,6 @@
       {
         "name": "MPFB_GOWN_ADULT_PATIENT_GLB",
         "kind": "runtime"
-      },
-      {
-        "name": "PEDS_CHILD_GLB",
-        "kind": "runtime"
-      },
-      {
-        "name": "PEDS_PARENT_GLB",
-        "kind": "runtime"
       }
     ]
   },

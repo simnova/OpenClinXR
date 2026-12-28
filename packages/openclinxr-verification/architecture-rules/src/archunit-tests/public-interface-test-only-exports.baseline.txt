@@ -5,10 +5,7 @@
 @cellix/server-mongodb-memory-mock | MongoMemoryTestContext
 @openclinxr/asset-registry | CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES
 @openclinxr/asset-registry | HumanoidRealismMetadata
-@openclinxr/asset-registry | PEDS_CHILD_GLB
-@openclinxr/asset-registry | PEDS_PARENT_GLB
 @openclinxr/asset-registry | bindInitialSceneContents
-@openclinxr/asset-registry | buildAssetProductionReviewPacket
 @openclinxr/asset-registry | buildEnvironmentGenerationPacket
 @openclinxr/asset-registry | buildScenarioSceneGenerationPipelineWorkOrder
 @openclinxr/asset-registry | carriedAcceptedScenePlan
@@ -16,7 +13,6 @@
 @openclinxr/asset-registry | evaluateAssetPipelineTool
 @openclinxr/asset-registry | evaluateAssetPipelineToolMatrix
 @openclinxr/asset-registry | evaluateAssetProductionReadinessLadder
-@openclinxr/asset-registry | forwardVectorForHeading
 @openclinxr/asset-registry | observeScenePlanEvidence
 @openclinxr/asset-registry | recommendedAssetPipelineTools
 @openclinxr/asset-registry | revalidateAcceptedScenePlan

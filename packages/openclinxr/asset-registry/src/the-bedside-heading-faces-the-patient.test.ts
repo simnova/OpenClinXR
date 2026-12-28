@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,
-  forwardVectorForHeading,
   headingRadiansToward,
 } from "./index.js";
 
@@ -14,6 +13,10 @@ import {
  * computed the same way passes whatever the convention is, including a convention that faces the
  * clinician at the wall.
  */
+function forwardVectorForHeading(headingRadians: number): { x: number; z: number } {
+  return { x: Math.sin(headingRadians), z: Math.cos(headingRadians) };
+}
+
 function dot2(a: { x: number; z: number }, b: { x: number; z: number }): number {
   return a.x * b.x + a.z * b.z;
 }

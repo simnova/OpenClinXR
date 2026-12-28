@@ -29,11 +29,6 @@
         "via": "own-test"
       },
       {
-        "name": "buildAssetProductionReviewPacket",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "buildEncounterAssetNeedsReadinessManifest",
         "kind": "runtime",
         "via": "own-test"
@@ -125,11 +120,6 @@
       },
       {
         "name": "evaluateScenarioOptimizationEvidence",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "forwardVectorForHeading",
         "kind": "runtime",
         "via": "own-test"
       },
