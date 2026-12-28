@@ -22,7 +22,8 @@
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/xr-runtime-state": "workspace:*",
     "@openclinxr/xr-station": "workspace:*",
-    "three": "catalog:"
+    "three": "catalog:",
+    "@openclinxr/xr-scene": "workspace:*"
   },
   "devDependencies": {
     "@types/three": "catalog:",

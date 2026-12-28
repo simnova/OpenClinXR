@@ -25,6 +25,9 @@
       "path": "../asset-registry"
     },
     {
+      "path": "../domain"
+    },
+    {
       "path": "../exam-assembly"
     },
     {
@@ -32,6 +35,9 @@
     },
     {
       "path": "../review-workflow"
+    },
+    {
+      "path": "../scenario-fixtures"
     },
     {
       "path": "../session-state"

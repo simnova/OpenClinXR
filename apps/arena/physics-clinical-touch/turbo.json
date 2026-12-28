@@ -1,4 +1,18 @@
 {
-  "extends": ["//"],
-  "tags": ["arena"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "tsconfig.json",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/physics-touch-capture-output*"
+      ]
+    }
+  },
+  "tags": [
+    "arena"
+  ]
 }

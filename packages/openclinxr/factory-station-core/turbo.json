@@ -3,6 +3,10 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "cache": false,
+      "description": "cache:false (fail-closed): uses git show fixed-sha reads (git history object dependency); fail-closed"
+    },
     "test:unit": {
       "cache": false,
       "description": "cache:false (fail-closed): uses git show fixed-sha reads (git history object dependency); fail-closed"

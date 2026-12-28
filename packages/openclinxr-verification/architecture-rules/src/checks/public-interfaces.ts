@@ -1459,6 +1459,8 @@ export type PublicInterfaceScan = {
   testOnly: TestOnlyExport[];
   unused: { packageName: string; symbol: string }[];
   bareViolations: BareViolation[];
+  /** `package -> imported package (file)` for imports the package's own package.json does not list. */
+  undeclaredDependencies: string[];
   packageImportCycles: string[][];
   packageJsonCycles: string[][];
   fileCycles: string[][];
@@ -1478,6 +1480,16 @@ export type PublicInterfaceScan = {
   /** Clause D: cross-package filesystem source reads in tests. Zero tolerance: no baseline. */
   crossPackageFsReadViolations: CrossPackageFsReadViolation[];
 };
+
+function declaredDependencies(packageDir: string): Set<string> {
+  const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as Record<
+    "dependencies" | "devDependencies" | "peerDependencies",
+    Record<string, string> | undefined
+  >;
+  return new Set(
+    Object.keys({ ...manifest.dependencies, ...manifest.devDependencies, ...manifest.peerDependencies }),
+  );
+}
 
 export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterfaceScan {
   const packages = workspacePackages(repoRoot);
@@ -1645,6 +1657,8 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     originPackage !== null && (ctx.entryPackagesByFile.get(file)?.has(originPackage) ?? false);
 
   const bareViolations: BareViolation[] = [];
+  const undeclaredDependencies = new Set<string>();
+  const declaredByPackage = new Map(packages.map((pkg) => [pkg.name, declaredDependencies(pkg.dir)]));
   const productionGraph = new Map<string, Set<string>>();
   // Extracted-package tracking: non-test importer packages per extracted package
   // (declaration honesty, clause c) and test internal-import violations (clause a).
@@ -1663,6 +1677,11 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     for (const statement of record.statements) {
       const { file: target, bare } = resolveSpecifier(ctx, statement.specifier, file);
 
+      if (bare !== null && importerPackage !== null && importerPackage !== bare.packageName) {
+        if (declaredByPackage.get(importerPackage)?.has(bare.packageName) !== true) {
+          undeclaredDependencies.add(`${importerPackage} -> ${bare.packageName} (${importerRel})`);
+        }
+      }
       if (bare !== null && importerPackage !== bare.packageName) {
         if (bare.deep) {
           bareViolations.push({ file: importerRel, specifier: statement.specifier, targetPackage: bare.packageName, reason: "deep-src-or-dist" });
@@ -1902,6 +1921,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     scannedFiles: files.length,
     testOnly,
     unused,
+    undeclaredDependencies: [...undeclaredDependencies].sort(),
     bareViolations,
     packageImportCycles,
     packageJsonCycles,

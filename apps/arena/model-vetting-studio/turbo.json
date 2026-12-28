@@ -3,6 +3,10 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads docs/ and has /Users/patrick/.openclinxr-cache dependent paths; fail-closed"
+    },
     "test:unit": {
       "cache": false,
       "description": "cache:false (fail-closed): reads docs/ and has /Users/patrick/.openclinxr-cache dependent paths; fail-closed"

@@ -3,6 +3,10 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads generated-humanoids and uses env-driven external paths (CAST_DIR/S0_EVIDENCE_DIR); fail-closed"
+    },
     "test:unit": {
       "cache": false,
       "description": "cache:false (fail-closed): reads generated-humanoids and uses env-driven external paths (CAST_DIR/S0_EVIDENCE_DIR); fail-closed"

@@ -34,10 +34,10 @@
       "path": "../xr-runtime-state"
     },
     {
-      "path": "../xr-station"
+      "path": "../xr-scene"
     },
     {
-      "path": "../xr-scene"
+      "path": "../xr-station"
     }
   ]
 }

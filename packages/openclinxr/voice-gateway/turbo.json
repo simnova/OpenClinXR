@@ -3,6 +3,10 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads /Users/patrick/.openclinxr-cache (grok-voice); unresolved external inputs"
+    },
     "test:unit": {
       "cache": false,
       "description": "cache:false (fail-closed): reads /Users/patrick/.openclinxr-cache (grok-voice); unresolved external inputs"

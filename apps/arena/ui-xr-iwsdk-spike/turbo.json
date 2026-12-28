@@ -3,6 +3,10 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads cross-package apps/ui-xr dist/public assets (cross-package reads)"
+    },
     "test:unit": {
       "cache": false,
       "description": "cache:false (fail-closed): reads cross-package apps/ui-xr dist/public assets (cross-package reads)"

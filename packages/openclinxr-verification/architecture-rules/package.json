@@ -19,6 +19,7 @@
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",
     "@cellix/config-typescript": "workspace:*",
-    "typescript-api": "npm:typescript@7.1.2"
+    "typescript-api": "npm:typescript@7.1.2",
+    "@openclinxr/factory-station-core": "workspace:*"
   }
 }

@@ -296,6 +296,12 @@ describe("public interfaces (clauses A / B-bare / C2 / E-strict-new-packages)", 
     ).toEqual([]);
   });
 
+  it("clause B (declared): a package lists every workspace package it imports, in code and in tests", () => {
+    // The root package.json links every package, so an undeclared import still resolves. Turborepo
+    // cannot see it, though: it may build in the wrong order or reuse a stale pass.
+    expect(scan.undeclaredDependencies, "add the package to dependencies or devDependencies").toEqual([]);
+  });
+
   it("clause B (relative half, reused): production code imports no other package's files by relative path", () => {
     const rows = packageInternalsImports(REPO_ROOT);
     const production = rows.filter((r) => !r.file.startsWith("tools/") && !isTestFilePath(r.file));

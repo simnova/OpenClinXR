@@ -748,6 +748,35 @@ describe("workspace architecture rules", () => {
     }
   });
 
+  it("gives each package's test task the same cache settings as its test:unit task", () => {
+    const differing = packageManifestFiles()
+      .map((manifestPath) => manifestPath.replace(/package\.json$/u, "turbo.json"))
+      .filter((turboPath) => turboPath !== "turbo.json" && existsSync(join(workspaceRoot, turboPath)))
+      .filter((turboPath) => {
+        const { tasks } = JSON.parse(readFileSync(join(workspaceRoot, turboPath), "utf8")) as {
+          tasks?: Record<string, { cache?: boolean; inputs?: string[] }>;
+        };
+        const settings = (task: string) => JSON.stringify([tasks?.[task]?.cache, tasks?.[task]?.inputs]);
+        return settings("test") !== settings("test:unit");
+      });
+    expect(differing).toEqual([]);
+  });
+
+  it("links code packages at the root, so an edit re-runs only the tasks it affects", () => {
+    // Turborepo makes every `workspace:` dependency of the root package.json an input of every
+    // task in the repo. A `link:` dependency resolves the same way without that.
+    const root = JSON.parse(readFileSync(join(workspaceRoot, "package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const workspaceEntries = Object.entries({ ...root.dependencies, ...root.devDependencies })
+      .filter(([, version]) => version.startsWith("workspace:"))
+      .map(([name]) => name)
+      .sort();
+    // Shared configuration really is an input of every package.
+    expect(workspaceEntries).toEqual(["@cellix/config-typescript", "@cellix/config-vitest"]);
+  });
+
   it("keeps capability arena packages under the arena package directory", () => {
     const arenaPackageManifestPaths = capabilityArenaPackageRoots
       .filter((root) => existsSync(join(workspaceRoot, `${root}package.json`)))

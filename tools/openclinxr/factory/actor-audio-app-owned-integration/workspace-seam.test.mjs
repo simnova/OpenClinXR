@@ -27,7 +27,7 @@ test('the app-installed package resolves the admitted public subpath without a n
   assert.match(appRequire.resolve('@openclinxr/xr-dialogue/actor-audio-runtime'), /xr-dialogue\/dist\/actor-audio-runtime\.js$/);
   const p = JSON.parse(text('package.json'));
   assert.equal(p.dependencies?.['@openclinxr/xr-dialogue'], undefined);
-  assert.equal(p.devDependencies?.['@openclinxr/xr-dialogue'], 'workspace:*');
+  assert.equal(p.devDependencies?.['@openclinxr/xr-dialogue'], 'link:packages/openclinxr/xr-dialogue');
   const xp = JSON.parse(text('packages/openclinxr/xr-dialogue/package.json'));
   const admitted = Object.keys(xp.exports || {}).map(k => k === '.' ? '@openclinxr/xr-dialogue' : '@openclinxr/xr-dialogue/' + k.replace(/^\.\//,''));
     // Bounded deterministic walk of actual root tool sources only, parsed with the

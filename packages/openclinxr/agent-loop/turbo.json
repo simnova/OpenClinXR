@@ -3,6 +3,10 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads tools/ scripts and cross-package source paths; unresolved external inputs"
+    },
     "test:unit": {
       "cache": false,
       "description": "cache:false (fail-closed): reads tools/ scripts and cross-package source paths; unresolved external inputs"

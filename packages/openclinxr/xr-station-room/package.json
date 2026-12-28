@@ -30,7 +30,8 @@
     "@openclinxr/xr-runtime-state": "workspace:*",
     "@openclinxr/xr-scene": "workspace:*",
     "@openclinxr/xr-scene-cues": "workspace:*",
-    "three": "catalog:"
+    "three": "catalog:",
+    "@openclinxr/xr-station": "workspace:*"
   },
   "devDependencies": {
     "@cellix/config-typescript": "workspace:*",

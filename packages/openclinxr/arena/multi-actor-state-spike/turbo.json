@@ -3,6 +3,16 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/docs/openclinxr/**"
+      ]
+    },
     "test:unit": {
       "inputs": [
         "$TURBO_DEFAULT$",

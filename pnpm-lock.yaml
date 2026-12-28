@@ -173,109 +173,109 @@ importers:
         specifier: 3.0.5
         version: 3.0.5
       '@openclinxr/agent-loop':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/agent-loop
         version: link:packages/openclinxr/agent-loop
       '@openclinxr/api':
-        specifier: workspace:*
+        specifier: link:apps/api
         version: link:apps/api
       '@openclinxr/asset-registry':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/asset-registry
         version: link:packages/openclinxr/asset-registry
       '@openclinxr/capability-gateway':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/capability-gateway
         version: link:packages/openclinxr/capability-gateway
       '@openclinxr/compute-slots':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/compute-slots
         version: link:packages/openclinxr/compute-slots
       '@openclinxr/data-mongodb':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/data-mongodb
         version: link:packages/openclinxr/data-mongodb
       '@openclinxr/data-sources-mongoose-models':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/data-sources-mongoose-models
         version: link:packages/openclinxr/data-sources-mongoose-models
       '@openclinxr/factory-station-core':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/factory-station-core
         version: link:packages/openclinxr/factory-station-core
       '@openclinxr/factory-stations':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/factory-stations
         version: link:packages/openclinxr/factory-stations
       '@openclinxr/iwsdk-spike':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/arena/iwsdk-spike
         version: link:packages/openclinxr/arena/iwsdk-spike
       '@openclinxr/model-gateway':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/model-gateway
         version: link:packages/openclinxr/model-gateway
       '@openclinxr/model-vetting':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/arena/model-vetting
         version: link:packages/openclinxr/arena/model-vetting
       '@openclinxr/physics-touch-contract':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/arena/physics-touch-contract
         version: link:packages/openclinxr/arena/physics-touch-contract
       '@openclinxr/png-measure':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/png-measure
         version: link:packages/openclinxr/png-measure
       '@openclinxr/rest':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/rest
         version: link:packages/openclinxr/rest
       '@openclinxr/scenario-fixtures':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/scenario-fixtures
         version: link:packages/openclinxr/scenario-fixtures
       '@openclinxr/scenario-runtime':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/scenario-runtime
         version: link:packages/openclinxr/scenario-runtime
       '@openclinxr/service-local-compute':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/service-local-compute
         version: link:packages/openclinxr/service-local-compute
       '@openclinxr/session-state':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/session-state
         version: link:packages/openclinxr/session-state
       '@openclinxr/shared-schemas':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/shared-schemas
         version: link:packages/openclinxr/shared-schemas
       '@openclinxr/station-mouth-registry':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/stations/mouth-registry
         version: link:packages/openclinxr/stations/mouth-registry
       '@openclinxr/station-mouth-verifier':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/stations/mouth-verifier
         version: link:packages/openclinxr/stations/mouth-verifier
       '@openclinxr/xr-asset-loading':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-asset-loading
         version: link:packages/openclinxr/xr-asset-loading
       '@openclinxr/xr-capacity':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-capacity
         version: link:packages/openclinxr/xr-capacity
       '@openclinxr/xr-capture-evidence':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-capture-evidence
         version: link:packages/openclinxr/xr-capture-evidence
       '@openclinxr/xr-dialogue':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-dialogue
         version: link:packages/openclinxr/xr-dialogue
       '@openclinxr/xr-humanoid-animation':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-humanoid-animation
         version: link:packages/openclinxr/xr-humanoid-animation
       '@openclinxr/xr-pose':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-pose
         version: link:packages/openclinxr/xr-pose
       '@openclinxr/xr-runtime-state':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-runtime-state
         version: link:packages/openclinxr/xr-runtime-state
       '@openclinxr/xr-scene':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-scene
         version: link:packages/openclinxr/xr-scene
       '@openclinxr/xr-scene-cues':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-scene-cues
         version: link:packages/openclinxr/xr-scene-cues
       '@openclinxr/xr-station':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-station
         version: link:packages/openclinxr/xr-station
       '@openclinxr/xr-station-room':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-station-room
         version: link:packages/openclinxr/xr-station-room
       '@openclinxr/xr-sync-client':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-sync-client
         version: link:packages/openclinxr/xr-sync-client
       '@openclinxr/xr-sync-server':
-        specifier: workspace:*
+        specifier: link:packages/openclinxr/xr-sync-server
         version: link:packages/openclinxr/xr-sync-server
       '@playwright/test':
         specifier: 'catalog:'
@@ -816,6 +816,9 @@ importers:
       '@cellix/config-typescript':
         specifier: workspace:*
         version: link:../config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -882,6 +885,9 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../../openclinxr/factory-station-core
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1162,6 +1168,9 @@ importers:
       '@openclinxr/graphql':
         specifier: workspace:*
         version: link:../graphql
+      '@openclinxr/scenario-fixtures':
+        specifier: workspace:*
+        version: link:../scenario-fixtures
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1392,6 +1401,9 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:../shared-schemas
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2604,6 +2616,9 @@ importers:
       '@openclinxr/xr-runtime-state':
         specifier: workspace:*
         version: link:../xr-runtime-state
+      '@openclinxr/xr-scene':
+        specifier: workspace:*
+        version: link:../xr-scene
       '@openclinxr/xr-station':
         specifier: workspace:*
         version: link:../xr-station
@@ -2678,6 +2693,9 @@ importers:
       '@openclinxr/xr-scene-cues':
         specifier: workspace:*
         version: link:../xr-scene-cues
+      '@openclinxr/xr-station':
+        specifier: workspace:*
+        version: link:../xr-station
       three:
         specifier: 0.184.0
         version: 0.184.0

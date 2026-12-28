@@ -3,6 +3,10 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "cache": false,
+      "description": "cache:false (fail-closed): uses homedir()/OPENCLINXR_LOCK_ROOT machine-local paths; unresolved external inputs"
+    },
     "test:unit": {
       "cache": false,
       "description": "cache:false (fail-closed): uses homedir()/OPENCLINXR_LOCK_ROOT machine-local paths; unresolved external inputs"

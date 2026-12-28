@@ -35,7 +35,8 @@
     "@openclinxr/domain": "workspace:*",
     "@openclinxr/graphql": "workspace:*",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@openclinxr/scenario-fixtures": "workspace:*"
   },
   "config": {
     "mongodbMemoryServer": {

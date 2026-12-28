@@ -20,6 +20,9 @@
     },
     {
       "path": "../../openclinxr/domain"
+    },
+    {
+      "path": "../../openclinxr/factory-station-core"
     }
   ]
 }
