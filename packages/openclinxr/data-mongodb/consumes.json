@@ -37,10 +37,6 @@
       {
         "name": "createMongoMemoryTestContext",
         "kind": "runtime"
-      },
-      {
-        "name": "MongoMemoryTestContext",
-        "kind": "type"
       }
     ]
   },

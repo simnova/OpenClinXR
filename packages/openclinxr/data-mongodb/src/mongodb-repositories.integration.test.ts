@@ -1,4 +1,6 @@
-import { createMongoMemoryTestContext, type MongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+
+type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestContext>>;
 import { createEdChestPainLocalEncounterRuntimeAssetBundle, createEdChestPainLocalLearnerRuntimeAssetBundle, type EncounterRuntimeAsset, type EncounterRuntimeAssetBundle, toLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import {
   assembleExamForm,

@@ -2,7 +2,6 @@
 # Shrink-only exact baseline (2026-12-27 IS85 landing): a row here that stops
 # violating fails as stale; a violating row absent here fails as new. Keyed by
 # package + symbol (never subpath). Remove a row in the same change that fixes it.
-@cellix/server-mongodb-memory-mock | MongoMemoryTestContext
 @openclinxr/asset-registry | CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES
 @openclinxr/asset-registry | HumanoidRealismMetadata
 @openclinxr/asset-registry | bindInitialSceneContents

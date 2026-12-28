@@ -1,4 +1,6 @@
-import { createMongoMemoryTestContext, type MongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+
+type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestContext>>;
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMongoApiPersistenceSink } from "./persistence-sink.js";
 

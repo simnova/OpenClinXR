@@ -11,7 +11,7 @@ export const mongoMemoryServerTestOptions = {
   },
 };
 
-export type MongoMemoryTestContext = {
+type MongoMemoryTestContext = {
   server: MongoMemoryServer;
   client: MongoClient;
   db: Db;

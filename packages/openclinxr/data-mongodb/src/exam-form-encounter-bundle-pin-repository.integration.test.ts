@@ -1,7 +1,9 @@
 import { assembleExamFormWithPinnedEncounterBundles, type ExamBlueprint } from "@openclinxr/exam-assembly";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createMongoMemoryTestContext, type MongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+
+type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestContext>>;
 import { MongoExamFormEncounterBundlePinRepository } from "./exam-form-encounter-bundle-pin-repository.js";
 
 const ED_SCENARIO = "ed_chest_pain_priority_v1";
