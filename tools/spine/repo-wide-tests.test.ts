@@ -75,6 +75,102 @@ describe("repo-wide derivation: disk reads of source and invariant files", () =>
   });
 });
 
+describe("repo-wide derivation: helpers, loop variables and own-dir walks", () => {
+  it("includes tests reading through a one-level local helper called with a source path", () => {
+    const sources = [
+      // URL const handed to a `read(file)` helper (scheduler shape)
+      [
+        'const RUNTIME_TYPES = new URL("../runtime-types.ts", import.meta.url);',
+        'function read(file: URL): string { return readFileSync(file, "utf8"); }',
+        "const types = read(RUNTIME_TYPES);",
+      ].join("\n"),
+      // snippet helper whose file parameter is the second argument (lip-sync shape)
+      [
+        "function expectSnippetInFile(label: string, file: string, snippet: string): void {",
+        '  expect(readFileSync(file, "utf8")).toContain(snippet);',
+        "}",
+        'const measure = path.join(ARENA, "measure.ts");',
+        'expectSnippetInFile("x", measure, "y");',
+      ].join("\n"),
+      // helper param fed by a `.ts` const built with join (motion-compiler shape)
+      [
+        "function declaredUnionMembers(sourcePath: string, bindingName: string): string[] {",
+        '  return readFileSync(sourcePath, "utf8").split(bindingName);',
+        "}",
+        'const schemas = join(REPO_ROOT, "packages/openclinxr/shared-schemas/src/schemas.ts");',
+        'declaredUnionMembers(schemas, "ComplianceRegionSchema");',
+      ].join("\n"),
+      // arrow helper defined inside the test, called with a `.test.ts` path const (agent-loop shape)
+      [
+        'const count = (p: string) => readFileSync(join(ROOT, p), "utf8").length;',
+        'const UNFLIPPED = "packages/openclinxr/stations/cast-fleet-evidence/src/x.test.ts";',
+        "expect(count(UNFLIPPED)).toBeGreaterThan(0);",
+      ].join("\n"),
+      // path threaded through a local const inside the helper before the read
+      [
+        "function readJoined(dir: string, name: string): string {",
+        "  const full = join(dir, name);",
+        '  return readFileSync(full, "utf8");',
+        "}",
+        'readJoined(HERE, "main.ts");',
+      ].join("\n"),
+    ];
+    for (const src of sources) {
+      expect(isRepoWideTest(SOMEWHERE, src), src).toBe(true);
+    }
+  });
+
+  it("includes own-directory and `.test.ts` walkers, and loop variables over `.ts` collections", () => {
+    const sources = [
+      // no apps/packages literal: walk of the test's own dir, read back via loop variable
+      [
+        "for (const entry of await readdir(HERE, { withFileTypes: true })) {",
+        '  if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) files.push(join(HERE, entry.name));',
+        "}",
+        "for (const file of files) await readFile(file, \"utf8\");",
+      ].join("\n"),
+      // filter on `.test.ts` sources read in the same chain
+      'readdirSync(API_SRC).filter((name) => name.endsWith(".test.ts")).map((name) => readFileSync(join(API_SRC, name), "utf8"));',
+      // loop variable over a const collection of `.ts` paths
+      [
+        'const SOURCES = ["src/a.ts", "src/b.ts"];',
+        'for (const f of SOURCES) readFileSync(f, "utf8");',
+      ].join("\n"),
+    ];
+    for (const src of sources) {
+      expect(isRepoWideTest(SOMEWHERE, src), src).toBe(true);
+    }
+  });
+
+  it("excludes helpers and walkers that only touch fixtures, temp files and generic JSON", () => {
+    const sources = [
+      // helper read, but only ever called with fixture paths
+      [
+        "function read(p: string): string { return readFileSync(p, \"utf8\"); }",
+        'const GLB_PATH = join(HERE, "rig.glb");',
+        'read(join(tmp, "pose.json")); read(GLB_PATH);',
+      ].join("\n"),
+      // `.ts` name appears only in a temp-tree write; the read is of the write's result
+      [
+        'writeFileSync(path.join(tree, "tracked.ts"), "x\\n");',
+        'const written = readFileSync(result.path, "utf8");',
+      ].join("\n"),
+      // generic generated-JSON export read through a const (data, not source/config)
+      [
+        'const EXPORT_PATH = "packages/openclinxr/scenario-fixtures/generated/actor-phenotype.v1.json";',
+        'readFileSync(join(REPO_ROOT, EXPORT_PATH), "utf8");',
+      ].join("\n"),
+      // directory walk filtering JSON only
+      'for (const f of readdirSync(dir)) { if (!f.endsWith(".json")) continue; readFileSync(join(dir, f), "utf8"); }',
+      // a `readFileSync(...)` spelling inside a string payload is not a read
+      "const payload = 'import fs from \"node:fs\"; fs.readFileSync(\"/etc/passwd\")';",
+    ];
+    for (const src of sources) {
+      expect(isRepoWideTest(SOMEWHERE, src), src).toBe(false);
+    }
+  });
+});
+
 describe("repo-wide derivation: not repository-wide", () => {
   it("excludes fixture, temp-dir and binary-asset reads", () => {
     const sources = [
@@ -135,6 +231,50 @@ describe("repoWideTestFiles", () => {
     for (const file of caught) {
       const source = readFileSync(join(process.cwd(), file), "utf8");
       expect(isRepoWideTest(file, source), file).toBe(true);
+    }
+  });
+
+  it("selects the genuine source-text readers found in review, from their real sources on disk", () => {
+    const genuine = [
+      "apps/api/src/the-azure-bundle-must-not-pull-tinyglobby.test.ts",
+      "apps/api/src/the-world-compile-route-is-hit-in-a-test.test.ts",
+      "packages/openclinxr/agent-loop/src/a-live-rule-refuses-an-unflipped-plant.test.ts",
+      "packages/openclinxr/motion-compiler/src/the-planner-emits-a-validated-motion-program.test.ts",
+      "packages/openclinxr/scenario-runtime/src/branch-scheduler/the-scheduler-is-reachable-from-the-composition-root.test.ts",
+      "packages/openclinxr/stations/render-parity/src/capture-subject.test.ts",
+      "packages/openclinxr/stations/render-parity/src/deps-boundary.test.ts",
+      "packages/openclinxr/xr-dialogue/src/lip-sync-tier-select.test.ts",
+    ];
+    for (const file of genuine) {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      expect(isRepoWideTest(file, source), file).toBe(true);
+    }
+  });
+
+  it("leaves the reviewer's remaining missed files out: fixtures, temp reads, generic JSON, asset hashes and string payloads", () => {
+    const excluded = [
+      // reads one pre-fix artifact JSON via an imported path const; heavy integration test
+      "apps/api/src/scenario-promotion-path.test.ts",
+      // `.graphql` reads only: a non-TS change under packages/ already forces a full run
+      "packages/openclinxr/graphql/src/admin-graphql.test.ts",
+      // hashes shipped GLB bytes against provenance sidecars (heavy asset reader)
+      "apps/ui-xr/src/the-shipped-humanoids-hash-to-their-provenance.test.ts",
+      // reads back a temp-tree baseline it wrote itself
+      "packages/openclinxr/agent-loop/src/done-when-rules.test.ts",
+      // reads committed source-record JSON files (generic data, not source/config)
+      "packages/openclinxr/arena/iwsdk-spike/src/iwsdk-spike-plan.test.ts",
+      // readFileSync calls are over its own mkdtemp store; the `.ts` const is a tsx subprocess arg
+      "packages/openclinxr/factory-station-core/src/post-export-stage-mint.test.ts",
+      // generated phenotype JSON export read via a const
+      "packages/openclinxr/stations/cast-fleet-evidence/src/cast-fleet/every-cast-actor-has-a-phenotype.test.ts",
+      // the only `readFileSync(` is a string payload fed to the code under test
+      "packages/openclinxr/motion-compiler/src/the-planner-schema-admits-no-unknown-payload.test.ts",
+      // motion contact-phases JSON read via a local path const
+      "packages/openclinxr/xr-humanoid-animation/src/foot-base-stride-retarget-mod.test.ts",
+    ];
+    for (const file of excluded) {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      expect(isRepoWideTest(file, source), file).toBe(false);
     }
   });
 });
