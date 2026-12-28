@@ -44,6 +44,8 @@ export type StationContextView = {
   subtitle: string;
   /** Set only when `bundleMismatch` is true: the room/bodies are another case's placeholders. */
   bundlePlaceholderNote?: string | undefined;
+  /** Shown to the learner when this case is played without a required review. */
+  caseReviewNote?: string | undefined;
   chiefConcern: string;
   chiefConcernAuthorship: ChartFieldAuthorshipStatus;
   chiefConcernEhrRowLabel: string;

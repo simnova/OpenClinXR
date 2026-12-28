@@ -78,6 +78,30 @@ function contextFor(input: {
   });
 }
 
+describe("a child case without a pediatrician's sign-off says so", () => {
+  const PEDS_ID = "peds_asthma_parent_anxiety_v1";
+  const note = "This child case has not yet been reviewed by a pediatrician.";
+
+  it("labels the built-in child case and stays playable, with or without the server", async () => {
+    for (const explicitId of [PEDS_ID, null]) {
+      const ctx = contextFor({ requestedId: PEDS_ID, explicitId });
+      expect(ctx.stationContext().caseReviewNote).toBe(note);
+      await ctx.resolve("http://localhost:8787", fetchReturning(() => ({ ok: false, status: 404, body: { error: "not_found" } })));
+      expect(ctx.stationContext().caseReviewNote).toBe(note);
+      expect(ctx.message()).toBe("");
+    }
+  });
+
+  it("drops the label once the server serves the approved case, and never labels an adult case", async () => {
+    const approved = contextFor({ requestedId: PEDS_ID, explicitId: PEDS_ID });
+    await approved.resolve("http://localhost:8787", fetchReturning(() => ({ body: { scenario: { ...authoredLearnerView, scenarioId: PEDS_ID } } })));
+    expect(approved.resolution()?.kind).toBe("resolved");
+    expect(approved.stationContext().caseReviewNote).toBeUndefined();
+    const adult = contextFor({ requestedId: "ed_chest_pain_priority_v1", explicitId: null });
+    expect(adult.stationContext().caseReviewNote).toBeUndefined();
+  });
+});
+
 describe("explicit learner case resolution (U7)", () => {
   it("resolves an approved authored case absent from the bank through the learner address", async () => {
     const requests: string[] = [];

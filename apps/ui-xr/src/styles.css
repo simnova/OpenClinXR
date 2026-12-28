@@ -182,6 +182,18 @@ h2 {
   line-height: 1.45;
 }
 
+#case-review-note {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 4px solid #b45309;
+  background: #fef3c7;
+  color: #451a03;
+}
+
+#case-review-note:empty {
+  display: none;
+}
+
 .timer-row {
   display: flex;
   align-items: center;

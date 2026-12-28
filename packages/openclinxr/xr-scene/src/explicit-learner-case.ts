@@ -17,6 +17,7 @@
  * shows a plain refusal and never the chest pain case.
  */
 import type { ApprovedClinicalCaseInput } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { caseNeedsPediatricianClinicalSignoff } from "@openclinxr/shared-schemas";
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   type StationContextView,
@@ -31,6 +32,9 @@ import {
 
 export const EXPLICIT_CASE_NOT_APPROVED_MESSAGE = "This case is not approved yet";
 export const EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE = "This case could not be loaded";
+
+/** Shown when a built-in case with a child is played: only a server-approved case carries a pediatrician's sign-off. */
+export const CHILD_CASE_NOT_REVIEWED_NOTE = "This child case has not yet been reviewed by a pediatrician.";
 
 /** U7b: shown while an explicit authored case is still arriving — no speech, no chart values from any other case. */
 const EXPLICIT_CASE_LOADING_MESSAGE = "Loading this case...";
@@ -114,6 +118,8 @@ export function applyStationContextToDocument(input: {
   if (message) message.textContent = input.message;
   const placeholder = input.document.querySelector<HTMLElement>("#room-placeholder-note");
   if (placeholder) placeholder.textContent = stationContext.bundlePlaceholderNote ?? "";
+  const reviewNote = input.document.querySelector<HTMLElement>("#case-review-note");
+  if (reviewNote) reviewNote.textContent = stationContext.caseReviewNote ?? "";
 }
 
 /** The app's existing selection rule, moved here: query, then stored, then default. */
@@ -377,13 +383,24 @@ export function createExplicitLearnerCaseContext(deps: {
   const loadingMessage = (): string =>
     current === null && authoredMode() ? EXPLICIT_CASE_LOADING_MESSAGE : "";
 
-  const stationContext = (): StationContextView =>
-    stationContextForScenario({
+  // The server hands out a child case only after a pediatrician signed its clinical step, so a
+  // case from the server needs no note. Until the server answers, a built-in child case shows it.
+  const caseReviewNote = (): string | undefined => {
+    if (scenarioForContext()) return undefined;
+    const bank = lookupBankScenario(deps.requestedScenarioId());
+    return bank && caseNeedsPediatricianClinicalSignoff(bank) ? CHILD_CASE_NOT_REVIEWED_NOTE : undefined;
+  };
+
+  const stationContext = (): StationContextView => {
+    const reviewNote = caseReviewNote();
+    const view = stationContextForScenario({
       scenarioId: deps.requestedScenarioId(),
       runtimeContext: deps.runtimeContext(),
       bundleMismatch: bundleMismatch(),
       scenario: scenarioForContext() as ApprovedClinicalCaseInput | undefined,
     });
+    return reviewNote ? { ...view, caseReviewNote: reviewNote } : view;
+  };
 
   const authoredTraceTags = (): string[] | undefined => {
     if (!authoredMode()) {
