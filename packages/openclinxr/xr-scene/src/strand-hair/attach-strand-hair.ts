@@ -11,11 +11,11 @@ import {
 import { createStrandHair, type AdvancedEnvData, type StrandHair, type StrandHairShading } from "./strand-hair.js";
 import {
   createStrandHairCapsuleProvider,
+  createStrandHairSkinBinding,
   fitStrandHairBodyCapsules,
+  parseStrandHair,
   type StrandHairCapsuleProvider,
-} from "./strand-hair-colliders.js";
-import { parseStrandHair } from "./strand-hair-file.js";
-import { createStrandHairSkinBinding } from "./strand-hair-skin-binding.js";
+} from "@openclinxr/xr-strand-hair";
 
 /** One actor's entry in `generated-humanoids/strand-hair.json`, keyed by GLB file name. */
 export type StrandHairAttachment = {

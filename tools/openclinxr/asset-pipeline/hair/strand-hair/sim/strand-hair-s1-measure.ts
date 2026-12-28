@@ -7,13 +7,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { Matrix4 } from "three";
-import { parseStrandHair, type StrandHairData } from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-file.js";
-import { StrandHairSim, type StrandHairSimOptions } from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim.js";
 import {
+  parseStrandHair,
   STRAND_HAIR_SIM_TOPOLOGY,
+  StrandHairSim,
   strandHairSimLod,
   strandHairSimTopology,
-} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim-lod.js";
+  type StrandHairData,
+  type StrandHairSimOptions,
+} from "@openclinxr/xr-strand-hair";
 
 type Vec3 = [number, number, number];
 type PreloadVariant = "none" | "straightened" | "calibrated" | "root-preserving";

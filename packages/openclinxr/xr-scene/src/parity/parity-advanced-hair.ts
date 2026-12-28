@@ -95,19 +95,17 @@ import {
 } from "../strand-hair/hair-multiple-scattering.js";
 import {
   buildConservativeDensity,
+  identityTransportFrame,
   integrateOpticalDepth,
   SHARED_OD_GLSL,
   SHARED_OD_STEP_FRACTION,
-  type DensityGridSpec,
-} from "../strand-hair/hair-optical-depth.js";
-import {
-  identityTransportFrame,
   transformWorldDirToFrame,
   transformWorldPointToFrame,
   transposeMat3RowMajor,
   transportFrameFromMatrix4,
+  type DensityGridSpec,
   type TransportFrame,
-} from "../strand-hair/hair-transport-frame.js";
+} from "@openclinxr/xr-strand-hair";
 import { Data3DTexture, DataUtils, HalfFloatType } from "three";
 
 export type AdvancedHairSpec = {

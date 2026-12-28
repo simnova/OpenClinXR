@@ -39,8 +39,7 @@ import {
   SCALP_BOUND_MAX_GUIDE_ARC_M,
 } from "./strand-hair.js";
 import { resolveFibreMaterialFromPigment } from "./fibre-material.js";
-import { parseStrandHair } from "./strand-hair-file.js";
-import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
+import { deriveStrandHairLodProjection, parseStrandHair } from "@openclinxr/xr-strand-hair";
 
 function tinyFile(skull = true, midPhysics = false, childWidthPad?: number[]): ArrayBuffer {
   const G = 4;

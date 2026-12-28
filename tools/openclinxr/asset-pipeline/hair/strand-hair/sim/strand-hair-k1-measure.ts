@@ -8,17 +8,13 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
   createStrandHairCapsuleProvider,
   fitStrandHairBodyCapsules,
-} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-colliders.js";
-import {
   parseStrandHair,
-  type StrandHairData,
-} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-file.js";
-import { StrandHairSim } from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim.js";
-import {
   STRAND_HAIR_SIM_TOPOLOGY,
+  StrandHairSim,
   strandHairSimLod,
   strandHairSimTopology,
-} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim-lod.js";
+  type StrandHairData,
+} from "@openclinxr/xr-strand-hair";
 
 type AttachmentIndex = Record<string, { headBone: string; headLocalToBone: number[] }>;
 type Fixture = { head: Matrix4; capsules: Float32Array };

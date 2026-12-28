@@ -1,0 +1,40 @@
+{
+  "entrypoints": {
+    ".": [
+      "DEFAULT_OPTICAL_DEPTH",
+      "DensityGridSpec",
+      "HAIR_BODY_PROJECTION_FREE_WIDTH",
+      "OpticalDepthSettings",
+      "PointOpticalDepthResult",
+      "SHARED_OD_GLSL",
+      "SHARED_OD_STEP_FRACTION",
+      "STRAND_HAIR_CAPSULE_STRIDE",
+      "STRAND_HAIR_SIM_TOPOLOGY",
+      "StrandHairCapsuleProvider",
+      "StrandHairData",
+      "StrandHairSim",
+      "StrandHairSimOptions",
+      "StrandHairSkinBinding",
+      "StrandHairSkull",
+      "TransportFrame",
+      "bakeHairOcclusion",
+      "buildConservativeDensity",
+      "computePointOpticalDepth",
+      "createStrandHairCapsuleProvider",
+      "createStrandHairMotion",
+      "createStrandHairSkinBinding",
+      "deriveStrandHairLodProjection",
+      "fitStrandHairBodyCapsules",
+      "hasTiedFlatSection",
+      "identityTransportFrame",
+      "integrateOpticalDepth",
+      "parseStrandHair",
+      "strandHairSimLod",
+      "strandHairSimTopology",
+      "transformWorldDirToFrame",
+      "transformWorldPointToFrame",
+      "transposeMat3RowMajor",
+      "transportFrameFromMatrix4"
+    ]
+  }
+}

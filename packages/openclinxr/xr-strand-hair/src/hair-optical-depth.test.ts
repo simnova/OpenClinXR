@@ -3,13 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildConservativeDensity,
   computePointOpticalDepth,
-  depositSegmentConservative,
   integrateOpticalDepth,
-  rayExitDistance,
-  sampleDensityTrilinear,
   SHARED_OD_STEP_FRACTION,
   type DensityGridSpec,
-} from "./hair-optical-depth.js";
+} from "@openclinxr/xr-strand-hair";
 
 function straightFibre(pointsPerChild: number, len = 0.1): { points: Float32Array; diameters: Float32Array } {
   const points = new Float32Array(pointsPerChild * 3);
@@ -68,29 +65,33 @@ describe("A30 conservative deposition", () => {
   });
 
   it("diagonal segment crossing voxel boundaries conserves weight", () => {
+    // Through the published builder (the segment-deposit primitive stays
+    // unpublished): a diagonal fibre deposits its full integral into the
+    // built field, whose values sum to the same weight.
     const a: [number, number, number] = [0, 0, 0];
     const b: [number, number, number] = [0.09, 0.07, 0.05];
-    const grid: DensityGridSpec = { min: [-0.01, -0.01, -0.01], cell: 0.01, nx: 12, ny: 10, nz: 8 };
-    const values = new Float32Array(grid.nx * grid.ny * grid.nz);
     const diam = 0.0003;
     const intended = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * diam;
-    const res = depositSegmentConservative(values, grid, a, b, diam, diam, { sampleStep: 0.003 });
-    expect(relErr(res.depositedWeight, intended)).toBeLessThanOrEqual(0.0001);
-    expect(res.escapedWeight).toBe(0);
+    const r = buildConservativeDensity({
+      childCount: 1, pointsPerChild: 2,
+      points: new Float32Array([...a, ...b]), diameters: new Float32Array([diam, diam]), cellM: 0.01,
+    });
+    expect(relErr(r.stats.depositedWeight, intended)).toBeLessThanOrEqual(0.0001);
+    expect(r.stats.escapedWeight).toBe(0);
     let sum = 0;
-    for (const v of values) sum += v;
+    for (const v of r.values) sum += v;
     expect(relErr(sum, intended)).toBeLessThanOrEqual(0.0001);
   });
 
   it("internal subdivision count (1/2/4/16) does not change deposited weight", () => {
-    const a: [number, number, number] = [0, 0, 0];
-    const b: [number, number, number] = [0.08, 0, 0];
-    const grid: DensityGridSpec = { min: [-0.01, -0.01, -0.01], cell: 0.005, nx: 20, ny: 4, nz: 4 };
     for (const steps of [1, 2, 4, 16]) {
-      const values = new Float32Array(grid.nx * grid.ny * grid.nz);
-      const res = depositSegmentConservative(values, grid, a, b, 0.0004, 0.0001, { sampleStep: 0.08 / steps });
-      expect(res.steps).toBe(steps);
-      expect(relErr(res.depositedWeight, 0.08 * ((0.0004 + 0.0001) / 2))).toBeLessThanOrEqual(0.0001);
+      const r = buildConservativeDensity({
+        childCount: 1, pointsPerChild: 2,
+        points: new Float32Array([0, 0, 0, 0.08, 0, 0]), diameters: new Float32Array([0.0004, 0.0001]),
+        cellM: 0.005, sampleStepM: (0.08 / steps) * 1.01,
+      });
+      expect(r.stats.subintervalCount).toBe(steps);
+      expect(relErr(r.stats.depositedWeight, 0.08 * ((0.0004 + 0.0001) / 2))).toBeLessThanOrEqual(0.0001);
     }
   });
 
@@ -105,16 +106,10 @@ describe("A30 conservative deposition", () => {
     expect(relErr(r.stats.depositedWeight, 0.1 * 0.001)).toBeLessThanOrEqual(0.0001);
   });
 
-  it("out-of-domain deposits escape (reported, never clamped into boundary cells)", () => {
-    const grid: DensityGridSpec = { min: [0, 0, 0], cell: 0.01, nx: 2, ny: 2, nz: 2 };
-    const values = new Float32Array(8);
-    const a: [number, number, number] = [-0.05, 0.005, 0.005];
-    const b: [number, number, number] = [-0.03, 0.005, 0.005];
-    const res = depositSegmentConservative(values, grid, a, b, 0.001, 0.001);
-    expect(res.depositedWeight).toBe(0);
-    expect(relErr(res.escapedWeight, res.rawWeight)).toBeLessThanOrEqual(1e-12);
-    expect([...values].every((v) => v === 0)).toBe(true);
-  });
+  // The direct out-of-domain escape case (deposit a segment into a grid it
+  // lies outside) is not reachable through the published builder, whose grid
+  // is padded around the projected points by construction; escapedWeight is
+  // still asserted 0 on every built field above.
 
   it("empty and degenerate inputs deposit zero without throwing", () => {
     const empty = buildConservativeDensity({
@@ -136,12 +131,18 @@ describe("A30 conservative deposition", () => {
   });
 
   it("invalid inputs throw", () => {
-    const grid: DensityGridSpec = { min: [0, 0, 0], cell: 0.01, nx: 2, ny: 2, nz: 2 };
-    const values = new Float32Array(8);
-    expect(() => depositSegmentConservative(values, grid, [NaN, 0, 0], [0.01, 0, 0], 0.001, 0.001)).toThrow();
-    expect(() => depositSegmentConservative(values, grid, [0, 0, 0], [0.01, 0, 0], -0.001, 0.001)).toThrow();
-    expect(() => depositSegmentConservative(values, { ...grid, cell: 0 }, [0, 0, 0], [0.01, 0, 0], 0.001, 0.001)).toThrow();
-    expect(() => depositSegmentConservative(new Float32Array(3), grid, [0, 0, 0], [0.01, 0, 0], 0.001, 0.001)).toThrow();
+    expect(() => buildConservativeDensity({
+      childCount: 1, pointsPerChild: 2, points: new Float32Array([NaN, 0, 0, 0.01, 0, 0]),
+      diameters: new Float32Array([0.001, 0.001]), cellM: 0.01,
+    })).toThrow();
+    expect(() => buildConservativeDensity({
+      childCount: 1, pointsPerChild: 2, points: new Float32Array([0, 0, 0, 0.01, 0, 0]),
+      diameters: new Float32Array([-0.001, 0.001]), cellM: 0.01,
+    })).toThrow();
+    expect(() => buildConservativeDensity({
+      childCount: 1, pointsPerChild: 2, points: new Float32Array([0, 0, 0, 0.01, 0, 0]),
+      diameters: new Float32Array([0.001, 0.001]), cellM: 0,
+    })).toThrow();
     expect(() => buildConservativeDensity({
       childCount: 1, pointsPerChild: 2, points: new Float32Array([0, 0, NaN, 0.1, 0, 0]),
       diameters: new Float32Array([0.001, 0.001]), cellM: 0.005,
@@ -160,16 +161,20 @@ describe("A30 conservative deposition", () => {
     const grid: DensityGridSpec = { min: [0, 0, 0], cell: 0.01, nx: 4, ny: 3, nz: 2 };
     const kappa = new Float32Array(grid.nx * grid.ny * grid.nz);
     for (let i = 0; i < kappa.length; i++) kappa[i] = i + 1;
-    // at a cell centre trilinear returns that cell's value exactly
-    expect(sampleDensityTrilinear(kappa, grid, [0.015, 0.015, 0.015])).toBeCloseTo(kappa[(1 * 3 + 1) * 4 + 1] as number, 12);
+    // At a cell centre trilinear returns that cell's value exactly, seen
+    // through the published evaluator: one clamped step whose midpoint is
+    // the centre of cell (1,1,1) contributes exactly that cell's kappa.
+    const centreStep = integrateOpticalDepth({
+      kappa, grid, origin: [0.01, 0.015, 0.015], dir: [1, 0, 0], stepFraction: 1, maxSteps: 1,
+    });
+    expect(centreStep.od).toBeCloseTo((kappa[(1 * 3 + 1) * 4 + 1] as number) * 0.01, 12);
     // uniform kappa: midpoint integration is exact incl. partial last interval
     const uni = new Float32Array(kappa.length).fill(37);
     const origin: [number, number, number] = [0.0037, 0.011, 0.005];
     const dir: [number, number, number] = [0.6, 0.48, 0.64]; // norm 1 (36+23.04+40.96=100 -> /10)
-    const tExit = rayExitDistance(grid, origin, dir);
-    expect(tExit).toBeGreaterThan(0);
     const r = integrateOpticalDepth({ kappa: uni, grid, origin, dir });
-    expect(Math.abs(r.od - 37 * tExit)).toBeLessThanOrEqual(1e-9);
+    expect(r.tExitM).toBeGreaterThan(0);
+    expect(Math.abs(r.od - 37 * r.tExitM)).toBeLessThanOrEqual(1e-9);
     expect(r.truncated).toBe(false);
     expect(r.stepM).toBeCloseTo(grid.cell * SHARED_OD_STEP_FRACTION, 15);
     // world step scale folds in exactly

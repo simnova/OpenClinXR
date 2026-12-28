@@ -10,9 +10,9 @@
  * tools/openclinxr/asset-pipeline/hair/render-parity/build_canonical.py.
  * A26 S1: canonical-file parsing and capture layout stay parity-only here;
  * the deep-opacity raymarch itself is the shared runtime-owned
- * strand-hair/hair-optical-depth.ts (computeOpticalDepth below delegates).
+ * @openclinxr/xr-strand-hair (computeOpticalDepth below delegates).
  */
-import { computePointOpticalDepth, DEFAULT_OPTICAL_DEPTH, type OpticalDepthSettings } from "../strand-hair/hair-optical-depth.js";
+import { computePointOpticalDepth, DEFAULT_OPTICAL_DEPTH, type OpticalDepthSettings } from "@openclinxr/xr-strand-hair";
 
 export type CanonicalHair = {
   childCount: number;
@@ -79,12 +79,12 @@ export function threeToBlenderPoint(p: readonly [number, number, number]): [numb
   return [p[0] as number, -(p[2] as number), p[1] as number];
 }
 
-export type { OpticalDepthSettings, PointOpticalDepthResult as OpticalDepthResult } from "../strand-hair/hair-optical-depth.js";
-export { DEFAULT_OPTICAL_DEPTH } from "../strand-hair/hair-optical-depth.js";
+export type { OpticalDepthSettings, PointOpticalDepthResult as OpticalDepthResult } from "@openclinxr/xr-strand-hair";
+export { DEFAULT_OPTICAL_DEPTH } from "@openclinxr/xr-strand-hair";
 
 /**
  * Directional deep opacity over the frozen canonical points. Delegates to
- * the shared runtime-owned raymarch (strand-hair/hair-optical-depth.ts);
+ * the shared runtime-owned raymarch (@openclinxr/xr-strand-hair);
  * the stride-5 canonical records are unpacked to points + diameters here.
  * Transmittance = exp(-OD).
  */

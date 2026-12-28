@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { StrandHairData } from "./strand-hair-file.js";
-import {
-  deriveStrandHairLodProjection,
-  MEASURED_EQUIVALENT_DIAMETER_PX,
-} from "./strand-hair-lod.js";
+import { deriveStrandHairLodProjection, type StrandHairData } from "@openclinxr/xr-strand-hair";
 
 function groom(): StrandHairData {
   return {
@@ -42,9 +38,32 @@ describe("strand-hair projected thresholds", () => {
       expect(threshold).toBeLessThanOrEqual(constraints?.segmentDiameterPx as number);
       expect(threshold).toBeLessThanOrEqual(constraints?.widthDiameterPx as number);
       expect(threshold).toBeLessThanOrEqual(constraints?.densityDiameterPx as number);
-      expect(threshold).toBeLessThanOrEqual(MEASURED_EQUIVALENT_DIAMETER_PX[index] as number);
     });
     expect(projection.switchDiameterPx[1] as number).toBeLessThan(projection.switchDiameterPx[0] as number);
+  });
+
+  it("caps switches at the measured equivalent diameters when groom constraints are looser", () => {
+    // The measured caps stay unpublished (no outside production consumer);
+    // through the public projection they are the binding constraint when the
+    // segment, width and density limits all sit above them.
+    const loose: StrandHairData = {
+      ...groom(),
+      baseWidth: 0.0002,
+      boundsMin: [-1, -1, -1],
+      boundsMax: [1, 1, 1],
+      lods: [
+        { source: 0, strands: 10000, segments: 10, widthScale: 1, maxDistance: 1, physics: true, gravity: true },
+        { source: 0, strands: 9000, segments: 5, widthScale: 1, maxDistance: 2, physics: true, gravity: false },
+        { source: 0, strands: 6, segments: 2, widthScale: 16, maxDistance: Infinity, physics: false, gravity: false },
+      ],
+    };
+    const projection = deriveStrandHairLodProjection(loose);
+    for (const constraints of projection.constraints) {
+      expect(constraints.segmentDiameterPx).toBeGreaterThan(20);
+      expect(constraints.widthDiameterPx).toBeGreaterThan(20);
+      expect(constraints.densityDiameterPx).toBeGreaterThan(20);
+    }
+    expect(projection.switchDiameterPx).toEqual([20, 18]);
   });
 });
 

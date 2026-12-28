@@ -129,6 +129,9 @@
     },
     {
       "path": "./packages/openclinxr/voice-gateway"
+    },
+    {
+      "path": "./packages/openclinxr/xr-strand-hair"
     }
   ]
 }

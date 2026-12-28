@@ -9,7 +9,7 @@ import {
   transportFieldCacheKey,
   type TransportField,
 } from "./hair-multiple-scattering.js";
-import type { DensityGridSpec } from "./hair-optical-depth.js";
+import type { DensityGridSpec } from "@openclinxr/xr-strand-hair";
 
 const WHITE: [number, number, number][] = [
   [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1],

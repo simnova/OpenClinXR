@@ -356,5 +356,131 @@
         "kind": "runtime"
       }
     ]
+  },
+  {
+    "provider": "@openclinxr/xr-strand-hair",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "bakeHairOcclusion",
+        "kind": "runtime"
+      },
+      {
+        "name": "buildConservativeDensity",
+        "kind": "runtime"
+      },
+      {
+        "name": "computePointOpticalDepth",
+        "kind": "runtime"
+      },
+      {
+        "name": "createStrandHairCapsuleProvider",
+        "kind": "runtime"
+      },
+      {
+        "name": "createStrandHairMotion",
+        "kind": "runtime"
+      },
+      {
+        "name": "createStrandHairSkinBinding",
+        "kind": "runtime"
+      },
+      {
+        "name": "DEFAULT_OPTICAL_DEPTH",
+        "kind": "runtime"
+      },
+      {
+        "name": "DensityGridSpec",
+        "kind": "type"
+      },
+      {
+        "name": "deriveStrandHairLodProjection",
+        "kind": "runtime"
+      },
+      {
+        "name": "fitStrandHairBodyCapsules",
+        "kind": "runtime"
+      },
+      {
+        "name": "HAIR_BODY_PROJECTION_FREE_WIDTH",
+        "kind": "runtime"
+      },
+      {
+        "name": "hasTiedFlatSection",
+        "kind": "runtime"
+      },
+      {
+        "name": "identityTransportFrame",
+        "kind": "runtime"
+      },
+      {
+        "name": "integrateOpticalDepth",
+        "kind": "runtime"
+      },
+      {
+        "name": "OpticalDepthSettings",
+        "kind": "type"
+      },
+      {
+        "name": "parseStrandHair",
+        "kind": "runtime"
+      },
+      {
+        "name": "PointOpticalDepthResult",
+        "kind": "type"
+      },
+      {
+        "name": "SHARED_OD_GLSL",
+        "kind": "runtime"
+      },
+      {
+        "name": "SHARED_OD_STEP_FRACTION",
+        "kind": "runtime"
+      },
+      {
+        "name": "StrandHairCapsuleProvider",
+        "kind": "type"
+      },
+      {
+        "name": "StrandHairData",
+        "kind": "type"
+      },
+      {
+        "name": "StrandHairSim",
+        "kind": "runtime"
+      },
+      {
+        "name": "strandHairSimLod",
+        "kind": "runtime"
+      },
+      {
+        "name": "strandHairSimTopology",
+        "kind": "runtime"
+      },
+      {
+        "name": "StrandHairSkinBinding",
+        "kind": "type"
+      },
+      {
+        "name": "transformWorldDirToFrame",
+        "kind": "runtime"
+      },
+      {
+        "name": "transformWorldPointToFrame",
+        "kind": "runtime"
+      },
+      {
+        "name": "TransportFrame",
+        "kind": "type"
+      },
+      {
+        "name": "transportFrameFromMatrix4",
+        "kind": "runtime"
+      },
+      {
+        "name": "transposeMat3RowMajor",
+        "kind": "runtime"
+      }
+    ]
   }
 ]

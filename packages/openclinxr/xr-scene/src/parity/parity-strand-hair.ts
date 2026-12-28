@@ -48,7 +48,7 @@ export type ParityStrandAttachOptions = {
   transportMode?: import("../strand-hair/hair-multiple-scattering.js").TransportMode | undefined;
   transportOrders?: number | undefined;
   /** A28: explicit body-capsule provider (clinic replay). */
-  bodyCapsulesOverride?: import("../strand-hair/strand-hair-colliders.js").StrandHairCapsuleProvider | undefined;
+  bodyCapsulesOverride?: import("@openclinxr/xr-strand-hair").StrandHairCapsuleProvider | undefined;
 };
 
 /** Attach strands by the shipped loader's index resolution, returning the live handle. Throws on any miss. */

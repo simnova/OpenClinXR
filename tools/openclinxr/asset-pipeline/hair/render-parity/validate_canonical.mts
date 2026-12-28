@@ -1,6 +1,6 @@
 // A23 S1 validator: compare the rebuilt canonical CXRC binary against the
-// PRODUCTION TS reader (parseStrandHair + hairlineDensity, strand-hair.ts /
-// strand-hair-file.ts) and an independent TS port of the shipped vertex
+// PRODUCTION TS reader (parseStrandHair from @openclinxr/xr-strand-hair +
+// hairlineDensity, strand-hair.ts in xr-scene) and an independent TS port of the shipped vertex
 // shader's hairStrandPoint (guide sampling incl. the s=1 endpoint clamp,
 // clump, PCG frizz, capsule body projection), transformed by the browser
 // strand matrixWorld exported by the parity capture.
@@ -14,8 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../../../../..");
-const { parseStrandHair } = await import(
-  path.join(repo, "packages/openclinxr/xr-scene/src/strand-hair/strand-hair-file.ts"));
+const { parseStrandHair } = await import("@openclinxr/xr-strand-hair");
 const { hairlineDensity } = await import(
   path.join(repo, "packages/openclinxr/xr-scene/src/strand-hair/strand-hair.ts"));
 

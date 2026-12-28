@@ -5,9 +5,7 @@ import { basename, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { Matrix4 } from "three";
 import { distanceForProjectedPx } from "../../../../../packages/openclinxr/xr-scene/src/lod/select-lod-tier.ts";
-import { parseStrandHair } from "../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-file.ts";
-import { deriveStrandHairLodProjection } from "../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-lod.ts";
-import { StrandHairSim } from "../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim.ts";
+import { deriveStrandHairLodProjection, parseStrandHair, StrandHairSim } from "@openclinxr/xr-strand-hair";
 
 const FOV_RADIANS = 50 * Math.PI / 180;
 const FRAMES = 120;

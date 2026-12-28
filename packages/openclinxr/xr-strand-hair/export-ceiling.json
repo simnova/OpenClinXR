@@ -1,0 +1,4 @@
+{
+  "ceiling": 34,
+  "notes": "Created 2026-12-28 (SP2): extracted from @openclinxr/xr-scene with exactly the 34 names non-test code outside this package consumes — in xr-scene's staying strand-hair drawing/parity code (strand-hair.ts, attach-strand-hair.ts, hair-multiple-scattering.ts, parity-advanced-hair.ts, parity-canonical.ts, parity-strand-hair.ts) and in tools/openclinxr/asset-pipeline/hair measurement scripts. Child-point reconstruction, capsule projection, raw mat3 derivations, segment-deposit/sampling primitives and skin-binding thresholds stay unpublished in their implementation modules; tests go through this entry. Shrink only; this package is automatically strict (absent from the existing-packages manifest), so no published name may be test-only or self-only."
+}

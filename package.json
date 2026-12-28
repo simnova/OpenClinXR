@@ -189,6 +189,7 @@
     "@openclinxr/xr-runtime-state": "link:packages/openclinxr/xr-runtime-state",
     "@openclinxr/xr-scene": "link:packages/openclinxr/xr-scene",
     "@openclinxr/xr-scene-cues": "link:packages/openclinxr/xr-scene-cues",
+    "@openclinxr/xr-strand-hair": "link:packages/openclinxr/xr-strand-hair",
     "@openclinxr/xr-station": "link:packages/openclinxr/xr-station",
     "@openclinxr/xr-station-room": "link:packages/openclinxr/xr-station-room",
     "@openclinxr/xr-sync-client": "link:packages/openclinxr/xr-sync-client",

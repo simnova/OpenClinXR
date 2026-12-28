@@ -12,12 +12,8 @@ import {
   Vector3,
 } from "three";
 import { describe, expect, it } from "vitest";
-import type { StrandHairData } from "./strand-hair-file.js";
-import {
-  createStrandHairSkinBinding,
-  SKIN_BIND_MAX_ANCHOR_DISTANCE_M,
-  SKIN_BIND_RIGID_HEAD_WEIGHT,
-} from "./strand-hair-skin-binding.js";
+import type { StrandHairData } from "@openclinxr/xr-strand-hair";
+import { createStrandHairSkinBinding } from "@openclinxr/xr-strand-hair";
 
 // Bind layout (world = geometry positions, mesh at identity):
 //   spine (0,0,0) -> neck (0,0.10,0) -> head (0,0.15,0); head world (0,0.25,0).
@@ -144,8 +140,11 @@ describe("createStrandHairSkinBinding association", () => {
   it("binds only non-rigid, near-surface guide roots and reports exact counts", () => {
     const actor = buildActor();
     const binding = makeBinding(actor);
-    expect(SKIN_BIND_RIGID_HEAD_WEIGHT).toBe(0.99);
-    expect(SKIN_BIND_MAX_ANCHOR_DISTANCE_M).toBeGreaterThan(0);
+    // The rigid-head weight threshold and the max anchor distance stay
+    // unpublished (no outside production consumer); their behaviour is the
+    // bound set asserted here — guide 2 sits on the all-head-weight rigid
+    // triangle and guide 3 is distant from every surface triangle, so both
+    // stay unbound while the mixed/neck guides 0 and 1 bind.
     expect(binding.stats.boundGuides).toEqual([0, 1]);
     expect(binding.stats.boundGuideCount).toBe(2);
     expect(binding.stats.surfaceTriangleCount).toBe(3);

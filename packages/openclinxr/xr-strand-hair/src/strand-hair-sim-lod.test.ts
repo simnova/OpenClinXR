@@ -3,7 +3,7 @@ import {
   STRAND_HAIR_SIM_TOPOLOGY,
   strandHairSimLod,
   strandHairSimTopology,
-} from "./strand-hair-sim-lod.js";
+} from "@openclinxr/xr-strand-hair";
 
 describe("strand hair simulation LOD", () => {
   it("keeps L0 and L1 simulated but freezes room tiers", () => {

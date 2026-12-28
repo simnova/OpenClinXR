@@ -1,0 +1,138 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-strand-hair",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "DensityGridSpec",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "HAIR_BODY_PROJECTION_FREE_WIDTH",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "SHARED_OD_STEP_FRACTION",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "STRAND_HAIR_CAPSULE_STRIDE",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "STRAND_HAIR_SIM_TOPOLOGY",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "StrandHairData",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "StrandHairSim",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "TransportFrame",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "bakeHairOcclusion",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "buildConservativeDensity",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "computePointOpticalDepth",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createStrandHairCapsuleProvider",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createStrandHairMotion",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createStrandHairSkinBinding",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "deriveStrandHairLodProjection",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "fitStrandHairBodyCapsules",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "hasTiedFlatSection",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "integrateOpticalDepth",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "parseStrandHair",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "strandHairSimLod",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "strandHairSimTopology",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "transformWorldPointToFrame",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "transposeMat3RowMajor",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "transportFrameFromMatrix4",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

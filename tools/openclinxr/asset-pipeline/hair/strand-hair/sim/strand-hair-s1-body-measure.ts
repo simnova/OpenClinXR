@@ -22,19 +22,15 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
   createStrandHairCapsuleProvider,
   fitStrandHairBodyCapsules,
-  STRAND_HAIR_CAPSULE_STRIDE,
-} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-colliders.js";
-import {
   parseStrandHair,
-  type StrandHairData,
-  type StrandHairSkull,
-} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-file.js";
-import { StrandHairSim } from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim.js";
-import {
+  STRAND_HAIR_CAPSULE_STRIDE,
   STRAND_HAIR_SIM_TOPOLOGY,
+  StrandHairSim,
   strandHairSimLod,
   strandHairSimTopology,
-} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim-lod.js";
+  type StrandHairData,
+  type StrandHairSkull,
+} from "@openclinxr/xr-strand-hair";
 import { runtimeChildPoint, sampledChildren2Percent } from "./strand-hair-s1-measure.js";
 
 type Vec3 = [number, number, number];

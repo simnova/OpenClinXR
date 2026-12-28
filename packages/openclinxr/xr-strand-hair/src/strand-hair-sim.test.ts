@@ -2,8 +2,8 @@
 
 import { Matrix4 } from "three";
 import { describe, expect, it } from "vitest";
-import type { StrandHairData } from "./strand-hair-file.js";
-import { StrandHairSim } from "./strand-hair-sim.js";
+import type { StrandHairData } from "@openclinxr/xr-strand-hair";
+import { StrandHairSim } from "@openclinxr/xr-strand-hair";
 
 const G = 6;
 const P = 8;

@@ -13,10 +13,12 @@ import { describe, expect, it } from "vitest";
 import {
   createStrandHairCapsuleProvider,
   fitStrandHairBodyCapsules,
-  resolveStrandHairCapsuleSegments,
   STRAND_HAIR_CAPSULE_STRIDE,
-  type StrandHairCapsuleBinding,
-} from "./strand-hair-colliders.js";
+} from "@openclinxr/xr-strand-hair";
+
+/** Binding shape derived from the published fit (the binding type itself
+ * stays unpublished: no outside production consumer names it). */
+type StrandHairCapsuleBinding = ReturnType<typeof fitStrandHairBodyCapsules>[number];
 
 function riggedTube(radius: number): { mesh: SkinnedMesh; root: Object3D; bones: Bone[] } {
   const names = [
@@ -47,6 +49,17 @@ function riggedTube(radius: number): { mesh: SkinnedMesh; root: Object3D; bones:
       const az = i / 16 * Math.PI * 2;
       vertices.push(Math.cos(az) * radius, ring * 0.1, Math.sin(az) * radius);
       skinIndex.push(spine03Index, 0, 0, 0);
+      skinWeight.push(1, 0, 0, 0);
+    }
+  }
+  // Skin-weighted vertices on the neck/clavicle/arm bones so the published
+  // fit emits those segments (segment resolution is internal; the fit's
+  // binding names are its public trace).
+  for (const boneName of ["neck01", "clavicle.L", "upperarm01.L", "lowerarm01.L", "clavicle.R", "upperarm01.R", "lowerarm01.R"]) {
+    const boneIndex = names.indexOf(boneName);
+    for (let k = 0; k < 6; k++) {
+      vertices.push(0.04 + 0.01 * k, 0.03 * k, 0.02 * k);
+      skinIndex.push(boneIndex, 0, 0, 0);
       skinWeight.push(1, 0, 0, 0);
     }
   }
@@ -156,8 +169,8 @@ const transverseOf = (bindings: StrandHairCapsuleBinding[]): StrandHairCapsuleBi
 
 describe("strand hair body capsule fitting", () => {
   it("recognizes MPFB neck, shoulder and arm aliases without a spine-numbered chest segment", () => {
-    const { bones } = riggedTube(0.1);
-    const names = resolveStrandHairCapsuleSegments(bones).map((segment) => `${segment.start}->${segment.end}`);
+    const { mesh } = riggedTube(0.1);
+    const names = fitStrandHairBodyCapsules([mesh]).map((binding) => `${binding.names[0]}->${binding.names[1]}`);
     expect(names).not.toContain("spine03->spine05");
     expect(names).toContain("neck01->head");
     expect(names).toContain("clavicle.L->upperarm01.L");
@@ -238,10 +251,10 @@ describe("strand hair body capsule fitting", () => {
   });
 
   it("gracefully omits the transverse fit when no upper-torso skin is weighted to the anchor", () => {
-    const { mesh, bones } = riggedTube(0.1);
+    const { mesh } = riggedTube(0.1);
     const bindings = fitStrandHairBodyCapsules([mesh]);
     expect(bindings.some((b) => b.anchor !== undefined)).toBe(false);
-    expect(resolveStrandHairCapsuleSegments(bones).some((s) => s.start === "spine03")).toBe(false);
+    expect(bindings.some((b) => b.names[0] === "spine03")).toBe(false);
   });
 
   it("fits capsule radii in hair-local units independent of actor scale at fit time (H9)", () => {

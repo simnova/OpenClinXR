@@ -46,7 +46,7 @@
  */
 import type { FibreMaterialRecord } from "./fibre-material.js";
 import { fibreKernel } from "./fibre-scattering.js";
-import type { DensityGridSpec } from "./hair-optical-depth.js";
+import type { DensityGridSpec } from "@openclinxr/xr-strand-hair";
 
 export type TransportMode = "forward" | "geometric" | "secondary-only" | "combined";
 

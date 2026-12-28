@@ -271,6 +271,9 @@ importers:
       '@openclinxr/xr-station-room':
         specifier: link:packages/openclinxr/xr-station-room
         version: link:packages/openclinxr/xr-station-room
+      '@openclinxr/xr-strand-hair':
+        specifier: link:packages/openclinxr/xr-strand-hair
+        version: link:packages/openclinxr/xr-strand-hair
       '@openclinxr/xr-sync-client':
         specifier: link:packages/openclinxr/xr-sync-client
         version: link:packages/openclinxr/xr-sync-client
@@ -2578,6 +2581,9 @@ importers:
       '@openclinxr/xr-station':
         specifier: workspace:*
         version: link:../xr-station
+      '@openclinxr/xr-strand-hair':
+        specifier: workspace:*
+        version: link:../xr-strand-hair
       three:
         specifier: 0.184.0
         version: 0.184.0
@@ -2686,6 +2692,28 @@ importers:
       '@openclinxr/xr-station':
         specifier: workspace:*
         version: link:../xr-station
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-strand-hair:
+    dependencies:
       three:
         specifier: 0.184.0
         version: 0.184.0

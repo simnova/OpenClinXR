@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseStrandHair, type StrandHairData } from "../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-file.ts";
+import { parseStrandHair, type StrandHairData } from "@openclinxr/xr-strand-hair";
 
 const WIDTH = 1280;
 const HEIGHT = 1000;

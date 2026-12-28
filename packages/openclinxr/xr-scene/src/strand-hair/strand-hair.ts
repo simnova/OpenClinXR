@@ -66,26 +66,32 @@ import {
   type TransportEnergy,
   type TransportMode,
 } from "./hair-multiple-scattering.js";
-import { SHARED_OD_GLSL, SHARED_OD_STEP_FRACTION } from "./hair-optical-depth.js";
 import {
+  bakeHairOcclusion,
+  createStrandHairMotion,
+  deriveStrandHairLodProjection,
+  HAIR_BODY_PROJECTION_FREE_WIDTH,
+  hasTiedFlatSection,
+  SHARED_OD_GLSL,
+  SHARED_OD_STEP_FRACTION,
+  StrandHairSim,
+  strandHairSimLod,
+  strandHairSimTopology,
   transposeMat3RowMajor,
   transportFrameFromMatrix4,
-  type TransportFrame,
-} from "./hair-transport-frame.js";
-import type { StrandHairCapsuleProvider } from "./strand-hair-colliders.js";
-import type { StrandHairData } from "./strand-hair-file.js";
-import { bakeHairOcclusion, HAIR_BODY_PROJECTION_FREE_WIDTH, hasTiedFlatSection } from "./strand-hair-file.js";
-import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
-import { createStrandHairMotion } from "./strand-hair-motion.js";
+} from "@openclinxr/xr-strand-hair";
+import type {
+  StrandHairCapsuleProvider,
+  StrandHairData,
+  StrandHairSkinBinding,
+  TransportFrame,
+} from "@openclinxr/xr-strand-hair";
 import {
   acquireResolvedHairPass,
   releaseResolvedHairPass,
   resolvedHairPassInfo,
   type ResolvedHairFrameInfo,
 } from "./resolved-hair-pass.js";
-import { StrandHairSim } from "./strand-hair-sim.js";
-import type { StrandHairSkinBinding } from "./strand-hair-skin-binding.js";
-import { strandHairSimLod, strandHairSimTopology } from "./strand-hair-sim-lod.js";
 
 export type StrandHairShading = "legacy" | "advanced";
 

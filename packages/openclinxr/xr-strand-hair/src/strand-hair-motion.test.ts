@@ -1,7 +1,12 @@
 import { Matrix4 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { StrandHairData } from "./strand-hair-file.js";
-import { createStrandHairMotion, type StrandHairStep } from "./strand-hair-motion.js";
+import type { StrandHairData } from "@openclinxr/xr-strand-hair";
+import { createStrandHairMotion } from "@openclinxr/xr-strand-hair";
+
+/** The fields of a posted step this fake worker observes; `StrandHairStep` is
+ * internal to the motion module (no outside production consumer), so the test
+ * shapes its fake structurally instead of importing the type. */
+type FakeStep = { dt: number; reset: boolean; out: Float32Array };
 
 const data = {
   guideCount: 1, pointsPerGuide: 2, frizz: 0, skull: null,
@@ -10,12 +15,12 @@ const data = {
 
 class SlowWorker {
   static last: SlowWorker;
-  steps: StrandHairStep[] = [];
+  steps: FakeStep[] = [];
   onmessage: ((event: { data: Float32Array }) => void) | null = null;
   terminate = vi.fn();
   constructor() { SlowWorker.last = this; }
-  postMessage(message: { step?: StrandHairStep }): void { if (message.step) this.steps.push(message.step); }
-  reply(): void { this.onmessage?.({ data: (this.steps.at(-1) as StrandHairStep).out }); }
+  postMessage(message: { step?: FakeStep }): void { if (message.step) this.steps.push(message.step); }
+  reply(): void { this.onmessage?.({ data: (this.steps.at(-1) as FakeStep).out }); }
 }
 
 describe("createStrandHairMotion", () => {
