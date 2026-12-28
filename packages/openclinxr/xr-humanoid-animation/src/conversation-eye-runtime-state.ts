@@ -1,4 +1,4 @@
-import type { HumanoidConversationEyeState } from "./conversational-eye-schedule.js";
+import type { HumanoidConversationEyeState } from "@openclinxr/xr-humanoid-eye-schedule";
 import type { GeneratedHumanoidAnimationSlot } from "./types.js";
 
 export type ConversationEyeRuntimeSlot = Pick<GeneratedHumanoidAnimationSlot, "activeSpeech">;

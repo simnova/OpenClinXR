@@ -14,7 +14,6 @@
       "STOP_CROSSFADE_SECONDS",
       "applyHumanoidMorphTargetCue",
       "createHumanoidEmotionExpressionState",
-      "humanoidBlinkIntervalMs",
       "humanoidDialogueDurationMs",
       "isGeneratedRuntimeDrive",
       "orientHumanoidEyeFocusCue",

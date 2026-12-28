@@ -1,4 +1,4 @@
 {
-  "ceiling": 11,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 10,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 2026-12-27 IS85 pilot: 11 -> 10 — validateProviderAuditRecord is no longer published from \".\"; it moved to ./provider-audit-validation.js (package-internal) and the package's own test imports it there."
 }

@@ -1,19 +1,59 @@
 import {
-  humanoidBlinkIntervalMs,
   sampleHumanoidBlinkSchedule,
-} from "@openclinxr/xr-humanoid-animation";
-import { describe, expect, it } from "vitest";import {
-  humanoidGazeBoutDurationMs,
   sampleHumanoidGazeBout,
-} from "./conversational-eye-schedule.js";
-
-type HumanoidConversationEyeState = "talking" | "listening" | "rest";
-type HumanoidGazeBoutKind = "mutual" | "away";
+  type HumanoidConversationEyeState,
+} from "@openclinxr/xr-humanoid-eye-schedule";
+import { describe, expect, it } from "vitest";
 
 function sampleStats(values: readonly number[]): { mean: number; sd: number } {
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1));
   return { mean, sd };
+}
+
+/**
+ * Bout durations for one parity (0 = mutual, 1 = away), derived only from the public
+ * schedule sample: walk the alternating bouts from t=0 and collect each bout's public
+ * `durationMs`. The raw per-index duration derivation stays internal to the package —
+ * it is not part of the public interface and no production consumer uses it directly.
+ */
+function gazeBoutDurations(state: HumanoidConversationEyeState, parity: number, count: number): number[] {
+  const values: number[] = [];
+  let elapsedMs = 0;
+  for (let boutIndex = 0; values.length < count; boutIndex += 1) {
+    const sample = sampleHumanoidGazeBout(elapsedMs, state);
+    // At a bout start (plus the same epsilon the sequence test uses) the public
+    // sample must report the bout being walked; a mismatch fails here, not in stats.
+    expect(sample.boutIndex).toBe(boutIndex);
+    expect(sample.kind).toBe(boutIndex % 2 === 0 ? "mutual" : "away");
+    if (boutIndex % 2 === parity) values.push(sample.durationMs);
+    elapsedMs += sample.durationMs + 0.001;
+  }
+  return values;
+}
+
+/**
+ * End (cumulative start-to-start) time of blink `blinkIndex`, derived only from the public
+ * schedule sample: bracket the sampled `blinkIndex` transition past this blink and
+ * binary-search it. `cursorMs` is the previous blink's derived end (0 for the first blink).
+ * The raw blink-interval derivation stays internal to the package — it is not part of the
+ * public interface and no production consumer uses it directly.
+ */
+function blinkEndMs(state: HumanoidConversationEyeState, blinkIndex: number, cursorMs: number): number {
+  let loMs = cursorMs;
+  let stepMs = 1;
+  let hiMs = cursorMs + stepMs;
+  while (sampleHumanoidBlinkSchedule(hiMs, state).blinkIndex <= blinkIndex) {
+    stepMs *= 2;
+    hiMs = cursorMs + stepMs;
+  }
+  for (let iteration = 0; iteration < 200; iteration += 1) {
+    const midMs = loMs + (hiMs - loMs) / 2;
+    if (midMs === loMs || midMs === hiMs) break;
+    if (sampleHumanoidBlinkSchedule(midMs, state).blinkIndex <= blinkIndex) loMs = midMs;
+    else hiMs = midMs;
+  }
+  return loMs;
 }
 
 describe("literature-derived conversational eye schedules", () => {
@@ -26,8 +66,7 @@ describe("literature-derived conversational eye schedules", () => {
 
   it.each(gazeRows)("G1: $state $kind duration matches Lee/Badler mean and spread", (row) => {
     const n = 1024;
-    const values = Array.from({ length: n }, (_, index) =>
-      humanoidGazeBoutDurationMs(row.state, row.kind, index * 2 + row.parity));
+    const values = gazeBoutDurations(row.state, row.parity, n);
     const { mean, sd } = sampleStats(values);
     const twoStandardErrors = 2 * row.sdMs / Math.sqrt(n);
     expect(Math.abs(mean - row.meanMs)).toBeLessThanOrEqual(twoStandardErrors);
@@ -37,9 +76,9 @@ describe("literature-derived conversational eye schedules", () => {
 
   it("G1: listening mutual bouts exceed talking mutual bouts", () => {
     const n = 1024;
-    const mean = (state: HumanoidConversationEyeState, kind: HumanoidGazeBoutKind) =>
-      sampleStats(Array.from({ length: n }, (_, index) => humanoidGazeBoutDurationMs(state, kind, index * 2))).mean;
-    expect(mean("listening", "mutual")).toBeGreaterThan(mean("talking", "mutual"));
+    const mean = (state: HumanoidConversationEyeState) =>
+      sampleStats(gazeBoutDurations(state, 0, n)).mean;
+    expect(mean("listening")).toBeGreaterThan(mean("talking"));
   });
 
   it("G1: the gaze sequence alternates mutual and away deterministically", () => {
@@ -64,8 +103,9 @@ describe("literature-derived conversational eye schedules", () => {
     let cursorMs = 0;
     let count = 0;
     while (true) {
-      cursorMs += humanoidBlinkIntervalMs(state, count);
-      if (cursorMs > durationMs) break;
+      const endMs = blinkEndMs(state, count, cursorMs);
+      if (endMs > durationMs) break;
+      cursorMs = endMs;
       count += 1;
     }
     const measuredPerMinute = count / (durationMs / 60_000);
@@ -78,7 +118,7 @@ describe("literature-derived conversational eye schedules", () => {
     for (const state of ["talking", "listening", "rest"] as const) {
       let cursorMs = 0;
       for (let index = 0; index < 64; index += 1) {
-        const intervalMs = humanoidBlinkIntervalMs(state, index);
+        const intervalMs = blinkEndMs(state, index, cursorMs) - cursorMs;
         const timing = sampleHumanoidBlinkSchedule(cursorMs + intervalMs - 300, state);
         expect(timing.closeDurationMs).toBeLessThan(timing.openDurationMs);
         expect(timing.closeDurationMs + timing.openDurationMs).toBe(300);

@@ -92,14 +92,11 @@ export const VoiceProviderAuditSchema = ProviderAuditRecordSchema;
 export type TraceEvent = Static<typeof TraceEventSchema>;
 export type ProviderHealth = Static<typeof ProviderHealthSchema>;
 export type ProviderAuditRecord = Static<typeof ProviderAuditRecordSchema>;
-type ModelProviderAudit = Static<typeof ModelProviderAuditSchema>;
-type VoiceProviderAudit = Static<typeof VoiceProviderAuditSchema>;
 
 // ── Validators ───────────────────────────────────────────────────────────────
 
 const traceEventValidator = ajv.compile(TraceEventSchema);
 const providerHealthValidator = ajv.compile(ProviderHealthSchema);
-const providerAuditRecordValidator = ajv.compile(ProviderAuditRecordSchema);
 
 function validateWith(
   validator: (value: unknown) => boolean,
@@ -165,35 +162,7 @@ export function validateProviderHealth(value: unknown): ValidationResult {
   return { ok: true };
 }
 
-/** Structural + semantic: identity/policy fields must be nonblank. */
-export function validateProviderAuditRecord(value: unknown): ValidationResult {
-  const structural = validateWith(providerAuditRecordValidator, () => providerAuditRecordValidator.errors, value);
-  if (!structural.ok) {
-    return structural;
-  }
-
-  const audit = value as Record<string, unknown>;
-  const blankFields = [
-    "requestId",
-    "providerId",
-    "modelId",
-    "modelVersion",
-    "modelRuntimeName",
-    "requestPolicyId",
-    "safetyPolicyVersion",
-  ].filter((field) => typeof audit[field] === "string" && (audit[field] as string).trim().length === 0);
-
-  if (blankFields.length > 0) {
-    return { ok: false, errors: [`provider audit fields must be nonblank: ${blankFields.join(", ")}`] };
-  }
-
-  return { ok: true };
-}
-
-function validateModelProviderAudit(value: unknown): ValidationResult {
-  return validateProviderAuditRecord(value);
-}
-
-function validateVoiceProviderAudit(value: unknown): ValidationResult {
-  return validateProviderAuditRecord(value);
-}
+// `validateProviderAuditRecord` is internal now (IS85 pilot, 2026-12-27): its only
+// consumer was this package's own test, so it lives in `./provider-audit-validation.js`
+// and is no longer published from this entrypoint. The two unexported, uncalled audit
+// wrappers and their unused type aliases that used to sit here were deleted with it.

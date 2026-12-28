@@ -1,6 +1,7 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { buildActorModelContext, createMultiActorClinicalSession, createPersistenceSpikeStores, type DurableClinicalEventRecord, evaluateMultiActorPersistencePhase2Strategy, persistLatestInteractionTurn, projectDurableClinicalEventForReview, recordClinicalAction, rehydrateRealtimeCacheFromDurableState, routeActorInteraction, updateActorSpatialState, writeRealtimeCacheSnapshot } from "./index.js";
+import { buildActorModelContext, createMultiActorClinicalSession, type DurableClinicalEventRecord, projectDurableClinicalEventForReview, recordClinicalAction, routeActorInteraction } from "./index.js";
+import { createPersistenceSpikeStores, evaluateMultiActorPersistencePhase2Strategy, persistLatestInteractionTurn, rehydrateRealtimeCacheFromDurableState, updateActorSpatialState, writeRealtimeCacheSnapshot } from "./session-core.js";
 import { createActorInteractionRoutedMessage, createActorInteractionRouteMessage, createSessionStateClinicalEventMessage, createSessionStateSnapshotMessage, createSpatialActorTransformMessage, evaluateSessionStateWebSocketMessageDesign } from "./session-messaging.js";
 import type { DurableClinicalEventKind } from "./types.js";
 

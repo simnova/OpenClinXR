@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  validateProviderAuditRecord,
   validateProviderHealth,
   validateTraceEvent,
 } from "./index.js";
+import { validateProviderAuditRecord } from "./provider-audit-validation.js";
 
 /**
  * These validators are structural (ajv) PLUS semantic. The semantic rules are the ones worth

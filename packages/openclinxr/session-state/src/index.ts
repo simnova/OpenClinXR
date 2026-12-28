@@ -26,14 +26,8 @@ export {
 export {
   buildActorModelContext,
   createMultiActorClinicalSession,
-  createPersistenceSpikeStores,
-  evaluateMultiActorPersistencePhase2Strategy,
-  persistLatestInteractionTurn,
   recordClinicalAction,
-  rehydrateRealtimeCacheFromDurableState,
   routeActorInteraction,
-  updateActorSpatialState,
-  writeRealtimeCacheSnapshot,
 } from "./session-core.js";
 export type {
   ActorModelContext,
