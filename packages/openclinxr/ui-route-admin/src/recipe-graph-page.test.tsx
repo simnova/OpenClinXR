@@ -198,6 +198,12 @@ describe("RecipeGraphDetail", () => {
   let runFails: boolean;
 
   beforeEach(() => {
+    // antd's static message holder lives on document.body, outside the tree
+    // cleanup() unmounts, and its leave motion never finishes in jsdom, so a
+    // real notice's 3 s auto-close timer can outlive the test file and fire
+    // after vitest tears down jsdom ("window is not defined"). Keep notices
+    // from being created; the tests that assert on messages spy it themselves.
+    vi.spyOn(message, "success").mockReturnValue(undefined as never);
     navigationMocks.fitRecipeNode.mockClear();
     graph = buildGraph();
     pollCount = 0;
