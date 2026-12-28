@@ -1,8 +1,4 @@
-import {
-  validateCommunicationProfile,
-  validateEnvironmentManifest,
-  validateScenario,
-} from "@openclinxr/shared-schemas";
+import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { buildDynamicEncounterFactoryPlanningProjection, buildScenarioBankExamSequenceProjection, createLearnerScenarioView, evaluateScenarioBankMaturity } from "./index.js";
 import { edChestPainScenario, edChestPainScenarioV2 } from "./ed-chest-pain.js";
@@ -40,15 +36,6 @@ describe("scenario bank maturity", () => {
       "clinic_knee_pain_return_to_play_v1",
     ]);
     expect(scenarioBank.every((scenario) => validateScenario(scenario).ok)).toBe(true);
-    expect(
-      scenarioBank.every((scenario) =>
-        validateEnvironmentManifest({
-          environment: scenario.environment,
-          equipment: scenario.equipment,
-          assetNeeds: scenario.assetNeeds,
-        }).ok
-      ),
-    ).toBe(true);
     expect(scenarioBank.filter((scenario) => scenario.status === "draft")).toHaveLength(14);
   });
 
@@ -437,7 +424,7 @@ describe("scenario bank maturity", () => {
       "angry_family_member",
       "rationalizer",
     ]);
-    expect(pediatricAsthmaScenario.actors.every((actor) => validateCommunicationProfile(actor.communicationProfile).ok)).toBe(true);
+    expect(validateScenario(pediatricAsthmaScenario).ok).toBe(true);
     expect(pediatricAsthmaDialogueSeeds.map((seed) => seed.seedId)).toEqual([
       "peds_patient_work_of_breathing",
       "peds_parent_trigger_history",
@@ -467,7 +454,7 @@ describe("scenario bank maturity", () => {
       "rationalizer",
       "rationalizer",
     ]);
-    expect(wardDeliriumScenario.actors.every((actor) => validateCommunicationProfile(actor.communicationProfile).ok)).toBe(true);
+    expect(validateScenario(wardDeliriumScenario).ok).toBe(true);
   });
 
   it("adds deterministic telehealth diabetes communication profiles for patient, family, and platform actors", () => {
@@ -476,9 +463,7 @@ describe("scenario bank maturity", () => {
       "rationalizer",
       "rationalizer",
     ]);
-    expect(telehealthDiabetesScenario.actors.every((actor) => validateCommunicationProfile(actor.communicationProfile).ok)).toBe(
-      true,
-    );
+    expect(validateScenario(telehealthDiabetesScenario).ok).toBe(true);
   });
 
   it("adds deterministic OB triage communication profiles for patient, partner, and nurse actors", () => {
@@ -487,9 +472,7 @@ describe("scenario bank maturity", () => {
       "angry_family_member",
       "rationalizer",
     ]);
-    expect(obPreeclampsiaScenario.actors.every((actor) => validateCommunicationProfile(actor.communicationProfile).ok)).toBe(
-      true,
-    );
+    expect(validateScenario(obPreeclampsiaScenario).ok).toBe(true);
   });
 
   it("adds deterministic communication profiles through the abdominal pain interpreter station", () => {
@@ -499,14 +482,14 @@ describe("scenario bank maturity", () => {
         strokeAlertScenario,
         stepdownSepsisScenario,
         abdominalPainInterpreterScenario,
-      ].every((scenario) => scenario.actors.every((actor) => validateCommunicationProfile(actor.communicationProfile).ok)),
+      ].every((scenario) => validateScenario(scenario).ok),
     ).toBe(true);
   });
 
   it("adds deterministic communication profiles for oncology, postop, and primary-care stations", () => {
     expect(
       [oncologyBadNewsScenario, postopFeverScenario, primaryCareDyslipidemiaScenario].every((scenario) =>
-        scenario.actors.every((actor) => validateCommunicationProfile(actor.communicationProfile).ok),
+        validateScenario(scenario).ok,
       ),
     ).toBe(true);
   });

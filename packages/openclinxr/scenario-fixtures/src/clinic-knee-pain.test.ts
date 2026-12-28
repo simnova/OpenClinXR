@@ -1,4 +1,4 @@
-import { type Scenario, validateEnvironmentManifest, validateScenario } from "@openclinxr/shared-schemas";
+import { type Scenario, validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import {
   clinicKneePainDialogueSeeds,
@@ -23,13 +23,6 @@ describe("clinic knee pain review-gated factory path", () => {
     });
     expect(clinicKneePainScenario.governance.validationStage).toBe("stage_0_synthetic_draft");
     expect(validateScenario(clinicKneePainScenario).ok).toBe(true);
-    expect(
-      validateEnvironmentManifest({
-        environment: clinicKneePainScenario.environment,
-        equipment: clinicKneePainScenario.equipment,
-        assetNeeds: clinicKneePainScenario.assetNeeds,
-      }).ok,
-    ).toBe(true);
     expect(clinicKneePainScenario.actors.map((actor) => actor.role)).toEqual([
       "patient",
       "family",

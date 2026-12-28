@@ -19,7 +19,7 @@
  * that is the package both consumers already import — the API (`@openclinxr/rest`)
  * and the recipe tool (`tools/openclinxr/recipe-graph`) — the same way
  * `validateScenario` in validators.ts and the equipment binding in
- * equipment-binding.ts are shared. No new package.
+ * schemas.ts are shared. No new package.
  *
  * `childSafetyProblems` reads a scenario-shaped record defensively: the
  * fields the rules need live today in the case phenotype/demeanor/

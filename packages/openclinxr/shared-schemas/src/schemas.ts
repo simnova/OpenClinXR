@@ -1,7 +1,5 @@
 import { Type } from "@sinclair/typebox";
-// Lives in equipment-binding.ts, which exists because this file is at its 500-line zone budget.
 import { ClinicalBlockSchema } from "./clinical-block.js";
-import { SceneEquipmentDecisionsSchema } from "./equipment-binding.js";
 import { SceneStartingRequirementSchema } from "./scene-starting-requirement.js";
 
 export const ReviewGateStateSchema = Type.Union([
@@ -385,11 +383,6 @@ export const AssetNeedSchema = Type.Object({
   licenseStatus: Type.String({ minLength: 1 }),
 });
 
-export const EnvironmentManifestSchema = Type.Object({
-  environment: EnvironmentSchema,
-  equipment: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
-  assetNeeds: Type.Array(AssetNeedSchema, { minItems: 1 }),
-});
 
 export const AssetManifestSchema = Type.Object({
   assetId: Type.String({ minLength: 1 }),
@@ -502,6 +495,13 @@ export const FactoryRecipeSchema = Type.Object({
   version: Type.Integer({ minimum: 1 }),
   picks: Type.Array(FactoryRecipePickSchema),
   drafts: Type.Optional(Type.Array(FactoryRecipeDraftSchema)),
+});
+
+export const SceneEquipmentDecisionsSchema = Type.Object({
+  /** Catalogue equipment ids this case has decided against. Empty is legal and means "no refusals". */
+  intentionallyAbsentEquipmentIds: Type.Array(Type.String({ minLength: 1 })),
+  /** Realized copy count per catalogue equipment id. Absent means one copy. */
+  copies: Type.Optional(Type.Record(Type.String(), Type.Integer({ minimum: 1 }))),
 });
 
 export const ScenarioSchema = Type.Object({

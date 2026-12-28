@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateAssetManifest, validateCaseEmotionPolicy, validateCommunicationProfile, validateDynamicEncounterFactoryProjectionArtifact, validateEnvironmentManifest, validateModelProviderAudit, validatePatientNote, validateProviderAuditRecord, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent, validateVoiceProviderAudit } from "./index.js";
+import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validateModelProviderAudit, validatePatientNote, validateProviderAuditRecord, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent, validateVoiceProviderAudit } from "./index.js";
 import { validateActorCard, validateDynamicEncounterFactoryPlanningProjection, validateExamBlueprint, validateSharedAssetLibraryReuse, validateStationRun } from "./validators.js";
 
 describe("OpenClinXR shared schemas", () => {
@@ -93,58 +93,6 @@ describe("OpenClinXR shared schemas", () => {
         },
         requiredTraceTags: ["ecg_request"],
         requiredSafetyCriticalTraceTags: ["ecg_request"],
-      }).ok,
-    ).toBe(false);
-  });
-
-  it("validates environment manifests from scenario environment, equipment, and asset needs", () => {
-    expect(
-      validateEnvironmentManifest({
-        environment: {
-          environmentId: "ed_exam_bay_v1",
-          name: "ED exam bay",
-          description: "Emergency department exam bay with stretcher, monitor, ECG cart, and IV stand.",
-        },
-        equipment: ["stretcher", "bedside monitor", "ECG cart", "IV stand"],
-        assetNeeds: [
-          {
-            assetId: "ed_exam_bay_environment",
-            assetType: "environment",
-            description: "Quest-budgeted ED bay placeholder.",
-            licenseStatus: "approved",
-          },
-        ],
-      }).ok,
-    ).toBe(true);
-
-    expect(
-      validateEnvironmentManifest({
-        environment: {
-          environmentId: "ed_exam_bay_v1",
-          name: "ED exam bay",
-          description: "Emergency department exam bay.",
-        },
-        equipment: [],
-        assetNeeds: [],
-      }).ok,
-    ).toBe(false);
-
-    expect(
-      validateEnvironmentManifest({
-        environment: {
-          environmentId: "ed_exam_bay_v1",
-          name: "ED exam bay",
-          description: "Emergency department exam bay.",
-        },
-        equipment: ["stretcher"],
-        assetNeeds: [
-          {
-            assetId: "unbounded_asset_need",
-            assetType: "spreadsheet",
-            description: "Invalid asset kind.",
-            licenseStatus: "approved",
-          },
-        ],
       }).ok,
     ).toBe(false);
   });
@@ -496,8 +444,12 @@ describe("OpenClinXR shared schemas", () => {
       culturalLanguageNotes: ["plain English", "avoid caricature"],
     };
 
-    expect(validateCommunicationProfile(communicationProfile).ok).toBe(true);
-    expect(validateCommunicationProfile({ ...communicationProfile, intensity: 1.5 }).ok).toBe(false);
+    expect(validateActorCard({
+      actorId: "nurse_maria_alvarez_v1",
+      role: "nurse",
+      displayName: "Maria Alvarez",
+      communicationProfile: { ...communicationProfile, intensity: 1.5 },
+    }).ok).toBe(false);
     expect(validateActorCard({
       actorId: "nurse_maria_alvarez_v1",
       role: "nurse",

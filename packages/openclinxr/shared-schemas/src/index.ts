@@ -32,10 +32,6 @@ export {
   caseNeedsNewDraftVersion,
   forkScenarioAsNextDraft,
 } from "./draft-fork.js";
-export {
-  classifyScenarioEquipmentBinding,
-  EQUIPMENT_BINDING_PRECEDENCE,
-} from "./equipment-binding.js";
 export { effectiveBreakAfterStationOrders } from "./exam-break-orders.js";
 export type {
   ProductionStationId,
@@ -49,14 +45,12 @@ export type {
   ActorTurnExecution,
   ActorTurnPlan,
   BodyMechanics,
-  CaseEmotionPolicy,
   ComplianceRegion,
   DialogueEmotion,
   DynamicEncounterFactoryProjectionArtifact,
   ExamBlueprint,
   ExamBlueprintTiming,
   ExamStationSlot,
-  FactoryRecipe,
   FactoryRecipePick,
   InteractionEmotion,
   PatientNote,
@@ -79,9 +73,7 @@ export {
   caseValueHoldsFactoryRecipePick,
   validateAssetManifest,
   validateCaseEmotionPolicy,
-  validateCommunicationProfile,
   validateDynamicEncounterFactoryProjectionArtifact,
-  validateEnvironmentManifest,
   validateModelProviderAudit,
   validatePatientNote,
   validateProviderAuditRecord,

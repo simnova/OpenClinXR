@@ -19,8 +19,6 @@ import {
   ActorCardSchema,
   AssetManifestSchema,
   CaseEmotionPolicySchema,
-  CommunicationProfileSchema,
-  EnvironmentManifestSchema,
   ExamBlueprintSchema,
   ScenarioSchema,
 } from "./schemas.js";
@@ -35,8 +33,6 @@ addFormats(ajv);
 
 const actorCardValidator = ajv.compile(ActorCardSchema);
 const assetManifestValidator = ajv.compile(AssetManifestSchema);
-const communicationProfileValidator = ajv.compile(CommunicationProfileSchema);
-const environmentManifestValidator = ajv.compile(EnvironmentManifestSchema);
 const examBlueprintValidator = ajv.compile(ExamBlueprintSchema);
 const scenarioValidator = ajv.compile(ScenarioSchema);
 const traceEventValidator = ajv.compile(TraceEventSchema);
@@ -116,14 +112,6 @@ export function validateAssetManifest(value: unknown): ValidationResult {
   ];
 
   return errors.length > 0 ? { ok: false, errors } : { ok: true };
-}
-
-export function validateCommunicationProfile(value: unknown): ValidationResult {
-  return validateWith(communicationProfileValidator, value);
-}
-
-export function validateEnvironmentManifest(value: unknown): ValidationResult {
-  return validateWith(environmentManifestValidator, value);
 }
 
 export function validateExamBlueprint(value: unknown): ValidationResult {

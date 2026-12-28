@@ -146,15 +146,7 @@
         "kind": "type"
       },
       {
-        "name": "validateCommunicationProfile",
-        "kind": "runtime"
-      },
-      {
         "name": "validateDynamicEncounterFactoryProjectionArtifact",
-        "kind": "runtime"
-      },
-      {
-        "name": "validateEnvironmentManifest",
         "kind": "runtime"
       },
       {

@@ -1,6 +1,6 @@
 import { InMemoryTraceLedger } from "@cellix/trace-ledger";
 import { createEdChestPainPlaceholderManifests, InMemoryAssetRegistry } from "@openclinxr/asset-registry";
-import type { EmotionEventKind, CaseEmotionPolicy as EngineCaseEmotionPolicy } from "@openclinxr/conversation-policy";
+import type { EmotionEventKind } from "@openclinxr/conversation-policy";
 import {
   type ActorResponseRequest,
   type ActorResponseResult,
@@ -12,7 +12,7 @@ import {
 } from "@openclinxr/model-gateway";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
-import type { CaseEmotionPolicy, ReviewPacket, Scenario } from "@openclinxr/shared-schemas";
+import type { ReviewPacket, Scenario } from "@openclinxr/shared-schemas";
 import {
   createDefaultVoiceGateway,
   LocalVoiceProviderAdapter,
@@ -1174,7 +1174,7 @@ describe("scenario runtime", () => {
   it("authored scenario.emotionPolicy drives baseline + transitions (not the default)", async () => {
     // Authored policy is DISTINCT from DEFAULT_EMOTION_POLICY (baseline "anxious"):
     // this case starts NEUTRAL and escalates on dismissiveness via an authored rule.
-    const authoredPolicy: CaseEmotionPolicy = {
+    const authoredPolicy: NonNullable<Scenario["emotionPolicy"]> = {
       baseline: "neutral",
       upperBound: "anxious",
       lowerBound: "reassured",
@@ -1204,23 +1204,6 @@ describe("scenario runtime", () => {
       source: "emotion-engine",
       payload: { from: "neutral", to: "concerned", trigger: "learner_dismissive", turnIndex: 1 },
     });
-  });
-
-  it("authored (shared-schemas) CaseEmotionPolicy stays assignable to the engine type (no drift)", () => {
-    // Compile-time contract guarding the exact assignment the resolver depends on:
-    // resolveCaseEmotionPolicy returns `scenario.emotionPolicy` (shared-schemas type) as the
-    // engine's CaseEmotionPolicy (conversation-policy type). If a field is renamed or an
-    // emotion/event enum drifts between the two packages, this stops COMPILING. (Only this
-    // direction matters — the engine type's `transitions` is readonly, a benign variance.)
-    const authored: CaseEmotionPolicy = {
-      baseline: "neutral",
-      upperBound: "anxious",
-      lowerBound: "reassured",
-      transitions: [{ from: "neutral", triggeredBy: "learner_dismissive", to: "concerned" }],
-    };
-    const asEngine: EngineCaseEmotionPolicy = authored; // shared → engine (the resolver's path)
-    expect(asEngine.baseline).toBe("neutral");
-    expect(asEngine.transitions).toHaveLength(1);
   });
 
   it("an INVALID authored emotionPolicy is rejected by the ajv gate and falls back to the default", async () => {

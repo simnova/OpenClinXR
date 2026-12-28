@@ -12,7 +12,6 @@ import {
   type ActorTurnExecutionSchema,
   type EmotionEventKindSchema,
   type EmotionTransitionRuleSchema,
-  type CaseEmotionPolicySchema,
   type TouchResponseSchema,
   type BodyMechanicsSchema,
   type ActorCardSchema,
@@ -29,10 +28,8 @@ import {
   EnvironmentSchema,
   type AssetKindSchema,
   AssetNeedSchema,
-  type EnvironmentManifestSchema,
   type AssetManifestSchema,
   type ScenarioSchema,
-  type FactoryRecipeSchema,
   type FactoryRecipePickSchema,
   type FactoryRecipeDraftSchema,
   type FactoryRecipeDraftPickSchema,
@@ -69,7 +66,6 @@ export type ActorTurnPlan = Static<typeof ActorTurnPlanSchema>;
 export type ActorTurnExecution = Static<typeof ActorTurnExecutionSchema>;
 export type EmotionEventKind = Static<typeof EmotionEventKindSchema>;
 export type EmotionTransitionRule = Static<typeof EmotionTransitionRuleSchema>;
-export type CaseEmotionPolicy = Static<typeof CaseEmotionPolicySchema>;
 export type TouchResponse = Static<typeof TouchResponseSchema>;
 export type BodyMechanics = Static<typeof BodyMechanicsSchema>;
 export type ExamBlueprintTiming = Static<typeof ExamBlueprintTimingSchema>;
@@ -77,10 +73,8 @@ export type ExamStationSlot = Static<typeof ExamStationSlotSchema>;
 export type ExamBlueprint = Static<typeof ExamBlueprintSchema>;
 export type ScenarioGovernance = Static<typeof ScenarioGovernanceSchema>;
 export type AssetKind = Static<typeof AssetKindSchema>;
-export type EnvironmentManifest = Static<typeof EnvironmentManifestSchema>;
 export type AssetManifest = Static<typeof AssetManifestSchema>;
 export type Scenario = Static<typeof ScenarioSchema>;
-export type FactoryRecipe = Static<typeof FactoryRecipeSchema>;
 export type FactoryRecipePick = Static<typeof FactoryRecipePickSchema>;
 export type FactoryRecipeDraft = Static<typeof FactoryRecipeDraftSchema>;
 export type FactoryRecipeDraftPick = Static<typeof FactoryRecipeDraftPickSchema>;

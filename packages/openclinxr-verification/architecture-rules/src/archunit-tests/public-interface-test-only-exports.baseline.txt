@@ -53,13 +53,7 @@
 @openclinxr/scenario-runtime | buildInitialSceneSpec
 @openclinxr/scenario-runtime | initialSceneSpecPermitsPromotion
 @openclinxr/shared-schemas | CHILD_GARMENT_MARKS
-@openclinxr/shared-schemas | CaseEmotionPolicy
 @openclinxr/shared-schemas | ChildGarmentMark
-@openclinxr/shared-schemas | EQUIPMENT_BINDING_PRECEDENCE
-@openclinxr/shared-schemas | FactoryRecipe
-@openclinxr/shared-schemas | classifyScenarioEquipmentBinding
-@openclinxr/shared-schemas | validateCommunicationProfile
-@openclinxr/shared-schemas | validateEnvironmentManifest
 @openclinxr/shared-schemas | validateModelProviderAudit
 @openclinxr/shared-schemas | validateProviderAuditRecord
 @openclinxr/shared-schemas | validateVoiceProviderAudit

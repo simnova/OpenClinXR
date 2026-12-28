@@ -517,10 +517,6 @@
         "kind": "type"
       },
       {
-        "name": "CaseEmotionPolicy",
-        "kind": "type"
-      },
-      {
         "name": "DialogueEmotion",
         "kind": "type"
       },

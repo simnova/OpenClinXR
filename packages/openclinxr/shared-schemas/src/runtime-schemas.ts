@@ -30,7 +30,6 @@ import {
   ComplianceRegionSchema,
   EmotionEventKindSchema,
   EmotionTransitionRuleSchema,
-  EnvironmentManifestSchema,
   EnvironmentSchema,
   EventScheduleEntrySchema,
   ExamBlueprintSchema,

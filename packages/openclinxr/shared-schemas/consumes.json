@@ -98,17 +98,7 @@
         "via": "own-test"
       },
       {
-        "name": "validateCommunicationProfile",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "validateDynamicEncounterFactoryProjectionArtifact",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "validateEnvironmentManifest",
         "kind": "runtime",
         "via": "own-test"
       },
