@@ -21,9 +21,17 @@ absences), child processes and network hosts that the file actually used.
 Vitest's `recordDependencies` supplies the loaded module graph. Environment
 inputs are declared statically: every environment variable named in the test
 file or its loaded modules, plus keys the test stubs with `vi.stubEnv`.
-(Runtime env tracing via a `process.env` Proxy was dropped because it breaks
-`vi.stubEnv`.) Dynamic `process.env` access (computed keys, spreads,
-enumeration) declares the whole environment except known per-run CI variables.
+Const-string keys (`const STORE_ENV_VAR = "OPENCLINXR_ASSET_STORE"`) and
+const-array loop keys (save/restore over a fixed key list) resolve to their
+literal names. (Runtime env tracing via a `process.env` Proxy was dropped
+because it breaks `vi.stubEnv`.) Spreads and enumerations that only build a
+child-process env (`env: { ...process.env }`, env-named variables passed on
+as spawn envs, `*Env*` helper results used as spawn envs) are not whole-env
+reads by the test itself: uncacheable children rerun anyway, traced
+children declare their own env reads, and probed git reads additionally
+declare `GIT_*`/`PATH`/`HOME`. Genuinely dynamic access (unresolved computed
+keys, in-process enumeration) still declares the whole environment except
+known per-run CI variables.
 
 A passing file's record stores the state of each declared input. On the next
 run the runner probes those inputs: file content hashes, absence, directory
@@ -35,9 +43,17 @@ reason is printed (`fs-input-changed:...`, `env-changed:...`,
 `module-changed:...`).
 
 Only passes are stored. A failed, errored or missing file is reported, makes
-the runner exit non-zero, and is rerun every time. Files that do something the
-tracer cannot probe later (non-git child processes such as `tsc`, `pnpm` or
-`mongod`, git writes, external network) are marked uncacheable and always run.
+the runner exit non-zero, and is rerun every time. Some child processes are
+probeable or declarable: git reads (including `check-ignore` with captured
+stdin replayed), pure `node -e` literals, batch `tsc -p` runs (compiler
+version probed, workspace source trees declared), file ops whose every path
+argument is under a test-created root, and synchronous Node-based children
+(`node`, `tsx`, `pnpm exec tsx/node`) into which the tracer propagates
+itself — their file reads merge into the parent test's inputs, and their
+script import graphs are declared statically (module loading bypasses the
+fs patches). Everything else (native servers such as `mongod`, the
+`tsc --api` protocol, nested vitest runs, python/mise children, git writes,
+external network) is marked uncacheable and always runs.
 
 ## Known limitations
 
@@ -47,8 +63,11 @@ tracer cannot probe later (non-git child processes such as `tsc`, `pnpm` or
 - Wall-clock time, randomness and machine load are not traced. A timing
   assertion that passes once can be reused later.
 - Loopback network calls are treated as in-process.
-- The dynamic-environment hash includes variables that launchers add
-  (`heavy-slot` sets `CELLIX_VITEST_MAX_WORKERS`, `TURBO_CONCURRENCY`, npm
-  variables), so switching how the runner is invoked reruns about 60 files once.
-- `config-rolldown` records the shared temp directory listing, which changes
-  often, so that file usually reruns.
+- Variables that launchers add (`heavy-slot` sets
+  `CELLIX_VITEST_MAX_WORKERS`, `TURBO_CONCURRENCY`, npm variables) no longer
+  invalidate files through a whole-environment hash; they only invalidate
+  files that declare those names by reading them literally (for example the
+  cellix config tests that read `CELLIX_VITEST_MAX_WORKERS`).
+- Listing the shared tmpdir root is not a declared input (tests list it to
+  clean up their own prefixed entries); a test that asserted exact tmpdir
+  contents would be flaky under parallel runs by construction.

@@ -16,6 +16,7 @@ import http from "node:http";
 import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const OUT = process.env.IS89_TRACE_DIR;
 
@@ -46,6 +47,11 @@ if (OUT) {
   const created = new Set();
   const children = []; // serializable entries (+ _chunks for async capture)
   const net = [];
+  // Child-trace propagation: when this process is itself a traced child
+  // (IS89_TRACE_PARENT set by its parent's spawn), dumps are attributed to
+  // the parent test file and signal handlers stay out of the way (see dump).
+  const TRACE_PARENT = process.env.IS89_TRACE_PARENT || null;
+  const TRACER_ABS = fileURLToPath(import.meta.url);
   let dumping = false;
 
   const absOf = (p) => {
@@ -107,6 +113,59 @@ if (OUT) {
     delete entry._overflow;
     children.push(entry);
     return entry;
+  };
+
+  // ---- tracer propagation into synchronous Node-based children ----
+  // A sync child that is a Node program (node/tsx/pnpm exec of one)
+  // would otherwise read files invisibly. Inject NODE_OPTIONS so it loads
+  // this tracer too, plus IS89_TRACE_PARENT so its dump is attributed to
+  // this test file. Async spawns are deliberately not injected: detached
+  // servers and fork pools keep today's handling (and classification).
+  // Deliberately NOT "vitest": injecting into a nested vitest run makes its
+  // pool forks traced children without the pool-worker SIGTERM handling
+  // they need, and the nested run exits non-zero (measured on a-live).
+  // Nested vitest children stay untraced and uncacheable.
+  const NODEISH_BASES = new Set(["node", "nodejs", "tsx"]);
+  const isNodeishCmd = (cmd, args) => {
+    if (typeof cmd !== "string") return false;
+    const base = cmd.split(/[\\/]/).pop().replace(/\.exe$/i, "").toLowerCase();
+    if (NODEISH_BASES.has(base)) return true;
+    if (cmd.includes(`${path.sep}.bin${path.sep}tsx`)) return true;
+    if (base === "pnpm" || base === "pnpx") {
+      const target = (x) => NODEISH_BASES.has(String(x ?? "").split(/[\\/]/).pop().replace(/\.exe$/i, "").toLowerCase());
+      const argv = Array.isArray(args) ? args : [];
+      return (argv[0] === "exec" && target(argv[1])) || target(argv[0]);
+    }
+    return false;
+  };
+  const withTraceEnv = (options) => {
+    const parent = TRACE_PARENT ?? globalThis.__vitest_worker__?.filepath ?? null;
+    if (!parent) return options;
+    const env = options && options.env ? { ...options.env } : { ...process.env };
+    if (!env.IS89_TRACE_DIR) env.IS89_TRACE_DIR = OUT;
+    const existing = String(env.NODE_OPTIONS ?? "");
+    if (!existing.includes(TRACER_ABS)) env.NODE_OPTIONS = existing ? `${existing} --import=${TRACER_ABS}` : `--import=${TRACER_ABS}`;
+    env.IS89_TRACE_PARENT = parent;
+    return { ...(options ?? {}), env };
+  };
+  // Returns a copy of the call args with trace env injected into the options
+  // slot, or the original args when the child is not a traced candidate.
+  const injectSyncOptions = (args, cmd, childArgs, optsIndex) => {
+    if (!isNodeishCmd(cmd, childArgs)) return args;
+    const out = [...args];
+    const current = out[optsIndex] && typeof out[optsIndex] === "object" ? out[optsIndex] : undefined;
+    const replaced = withTraceEnv(current);
+    if (replaced === current) return args;
+    if (current === undefined) out.splice(optsIndex, 0, replaced);
+    else out[optsIndex] = replaced;
+    return out;
+  };
+  const stdinFieldsOf = (options) => {
+    const input = options && typeof options === "object" ? options.input : undefined;
+    if (input === undefined || input === null) return {};
+    if (Buffer.isBuffer(input)) return input.length > 65536 ? { stdinOverflow: true } : { stdinB64: input.toString("base64") };
+    const s = String(input);
+    return s.length > 65536 ? { stdinOverflow: true } : { stdin: s };
   };
 
   // ---- sync fs ----
@@ -197,7 +256,9 @@ if (OUT) {
 
   // ---- child_process sync ----
   cp.execFileSync = function (...a) {
-    const entry = { api: "execFileSync", cmd: trunc(a[0]), args: (Array.isArray(a[1]) ? a[1] : []).map(trunc), cwdAbs: cwdOf(a[2] ?? a[1]), status: null, errorCode: null };
+    const optsIndex = Array.isArray(a[1]) ? 2 : 1;
+    const entry = { api: "execFileSync", cmd: trunc(a[0]), args: (Array.isArray(a[1]) ? a[1] : []).map(trunc), cwdAbs: cwdOf(a[2] ?? a[1]), status: null, errorCode: null, ...stdinFieldsOf(a[optsIndex]) };
+    a = injectSyncOptions(a, a[0], Array.isArray(a[1]) ? a[1] : [], optsIndex);
     try {
       const r = oExecFileSync.apply(this, a);
       entry.status = 0;
@@ -211,7 +272,7 @@ if (OUT) {
     }
   };
   cp.execSync = function (...a) {
-    const entry = { api: "execSync", shell: true, cmd: trunc(a[0]), args: [], cwdAbs: cwdOf(a[1]), status: null, errorCode: null };
+    const entry = { api: "execSync", shell: true, cmd: trunc(a[0]), args: [], cwdAbs: cwdOf(a[1]), status: null, errorCode: null, ...stdinFieldsOf(a[1]) };
     try {
       const r = oExecSync.apply(this, a);
       entry.status = 0;
@@ -225,8 +286,11 @@ if (OUT) {
     }
   };
   cp.spawnSync = function (...a) {
-    const entry = { api: "spawnSync", cmd: trunc(a[0]), args: (Array.isArray(a[1]) ? a[1] : []).map(trunc), cwdAbs: cwdOf(a[2] ?? a[1]), status: null, errorCode: null };
+    const optsIndex = Array.isArray(a[1]) ? 2 : 1;
+    const entry = { api: "spawnSync", cmd: trunc(a[0]), args: (Array.isArray(a[1]) ? a[1] : []).map(trunc), cwdAbs: cwdOf(a[2] ?? a[1]), status: null, errorCode: null, ...stdinFieldsOf(a[optsIndex]) };
+    a = injectSyncOptions(a, a[0], Array.isArray(a[1]) ? a[1] : [], optsIndex);
     const r = oSpawnSync.apply(this, a);
+    entry.childPid = r?.pid ?? null;
     entry.status = r?.status ?? null;
     entry.errorCode = r?.error?.code ?? null;
     pushChild(entry, r?.stdout);
@@ -236,6 +300,7 @@ if (OUT) {
   // ---- child_process async ----
   const watchAsync = (child, entry) => {
     if (!child || typeof child.on !== "function") return child;
+    entry.childPid = child.pid ?? null;
     entry._chunks = [];
     entry._bytes = 0;
     try {
@@ -333,6 +398,7 @@ if (OUT) {
     try {
       const payload = {
         pid: process.pid,
+        traceParent: TRACE_PARENT,
         workerFilepath: globalThis.__vitest_worker__?.filepath ?? null,
         reads: [...reads.values()].map((e) => ({
           path: e.path,
@@ -362,10 +428,17 @@ if (OUT) {
   globalThis.__is89Tracer = { dump };
   setInterval(dump, 500).unref();
   process.on("exit", dump);
-  for (const sig of ["SIGTERM", "SIGINT"]) {
-    process.on(sig, () => {
-      dump();
-      process.exit(0);
-    });
+  // In child-trace mode the process is a real child program (tsx script,
+  // nested vitest): keep default signal semantics so timeouts/kills behave
+  // exactly as untraced. Periodic + exit dumps still capture its reads for
+  // programs that exit normally; a signal-killed child may lose its trace,
+  // which the runner treats as "not traced" (safe fallback).
+  if (!TRACE_PARENT) {
+    for (const sig of ["SIGTERM", "SIGINT"]) {
+      process.on(sig, () => {
+        dump();
+        process.exit(0);
+      });
+    }
   }
 }

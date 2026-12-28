@@ -49,10 +49,39 @@ function lockRoot(): string {
   return path.resolve(process.env["OPENCLINXR_LOCK_ROOT"] ?? path.join(homedir(), ".openclinxr", "locks"));
 }
 
+/**
+ * Pool-size env overrides, read by literal name so the override for each
+ * pool is an explicit, statically enumerable input (the IS-89 test-result
+ * cache declares env inputs by name). Pools are the fixed DEFAULT_SIZES set;
+ * an unknown pool has no env override and always uses the fallback size.
+ */
 function poolSize(pool: string): number {
-  const envName = `OPENCLINXR_SLOTS_${pool.replaceAll("-", "_").toUpperCase()}`;
-  const raw = process.env[envName];
   const fallback = DEFAULT_SIZES[pool as keyof typeof DEFAULT_SIZES] ?? 1;
+  let envName: string;
+  let raw: string | undefined;
+  switch (pool) {
+    case "blender":
+      envName = "OPENCLINXR_SLOTS_BLENDER";
+      raw = process.env["OPENCLINXR_SLOTS_BLENDER"];
+      break;
+    case "browser-capture":
+      envName = "OPENCLINXR_SLOTS_BROWSER_CAPTURE";
+      raw = process.env["OPENCLINXR_SLOTS_BROWSER_CAPTURE"];
+      break;
+    case "gpu":
+      envName = "OPENCLINXR_SLOTS_GPU";
+      raw = process.env["OPENCLINXR_SLOTS_GPU"];
+      break;
+    case "heavy":
+      envName = "OPENCLINXR_SLOTS_HEAVY";
+      raw = process.env["OPENCLINXR_SLOTS_HEAVY"];
+      break;
+    default:
+      // Pools outside the fixed set keep the original computed-name override.
+      envName = `OPENCLINXR_SLOTS_${pool.replaceAll("-", "_").toUpperCase()}`;
+      raw = process.env[envName];
+      break;
+  }
   if (raw === undefined) return fallback;
   const parsed = Number(raw);
   if (!Number.isSafeInteger(parsed) || parsed < 1) {

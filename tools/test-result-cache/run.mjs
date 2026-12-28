@@ -20,6 +20,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  GIT_ENV_NAMES,
   RECORD_VERSION,
   childKey,
   classifyChild,
@@ -31,17 +32,22 @@ import {
   envKeySetHash,
   declaredEnvForModules,
   dynamicEnvHash,
+  envPrefixHash,
   envValueHash,
   includedTestFiles,
+  isChildTraceClean,
   isIgnoredEnvKey,
   isLoopbackHost,
+  isNodeishCommand,
   normalizePath,
   probeChild,
   probeRecord,
   resolveNormalized,
+  scriptImportGraph,
   sha256,
   stableStringify,
   stateOfPath,
+  treeInputFiles,
 } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -105,6 +111,11 @@ function readRecordsDir(depsRoot) {
 }
 
 function loadTraces(traceDir, root) {
+  // Primary worker traces carry workerFilepath and no traceParent. Traced
+  // child traces (sync Node children the tracer propagated into) carry
+  // traceParent = the parent test file; their reads merge into the parent
+  // file's inputs as childReads, and their own children lists are kept per
+  // pid for the clean-trace check in lib.isChildTraceClean.
   const byFile = new Map();
   if (!traceDir || !existsSync(traceDir)) return byFile;
   for (const name of readdirSync(traceDir)) {
@@ -115,12 +126,24 @@ function loadTraces(traceDir, root) {
     } catch {
       continue;
     }
-    if (!data.workerFilepath) continue;
-    const rel = toRepoRel(data.workerFilepath, root);
-    const acc = byFile.get(rel) ?? { reads: [], created: [], children: [], net: [] };
-    acc.reads.push(...(data.reads ?? []));
+    const attributed = data.traceParent ?? data.workerFilepath;
+    if (!attributed) continue;
+    const rel = toRepoRel(attributed, root);
+    const acc =
+      byFile.get(rel) ??
+      { reads: [], childReads: [], created: [], children: [], net: [], childTracePids: new Set(), tracesByPid: new Map(), primaryPids: new Set() };
+    if (data.traceParent) {
+      acc.childReads.push(...(data.reads ?? []));
+      if (data.pid) {
+        acc.childTracePids.add(data.pid);
+        acc.tracesByPid.set(data.pid, data.children ?? []);
+      }
+    } else {
+      acc.reads.push(...(data.reads ?? []));
+      acc.children.push(...(data.children ?? []));
+      if (data.pid) acc.primaryPids.add(data.pid);
+    }
     acc.created.push(...(data.created ?? []));
-    acc.children.push(...(data.children ?? []));
     acc.net.push(...(data.net ?? []));
     byFile.set(rel, acc);
   }
@@ -145,6 +168,37 @@ function loadEnvTraces(traceDir, root) {
     byFile.set(rel, acc);
   }
   return byFile;
+}
+
+function tracedScriptArg(cmd, args) {
+  const base = path.basename(String(cmd ?? "")).replace(/\.exe$/i, "").toLowerCase();
+  const bare = (x) => path.basename(String(x ?? "")).replace(/\.exe$/i, "").toLowerCase();
+  if (base === "node" || base === "nodejs" || base === "tsx" || String(cmd ?? "").includes(`${path.sep}.bin${path.sep}tsx`)) {
+    if (["-e", "--eval", "-p", "--print"].includes(args[0])) return null;
+    return args.find((a) => !String(a).startsWith("-")) ?? null;
+  }
+  if (base === "pnpm" || base === "pnpx") {
+    if (args[0] === "exec" && bare(args[1]) === "tsx") return args[2] ?? null;
+    if (bare(args[0]) === "tsx") return args[1] ?? null;
+    return null;
+  }
+  return null;
+}
+
+// Args can embed per-run tmp paths (mint fixtures, tsc fixture configs);
+// normalize test-created roots so records do not accumulate one child entry
+// per run. The probe states do not depend on those path bytes.
+function normalizeChildArgs(args, createdRoots) {
+  const roots = [...createdRoots].sort((a, b) => String(b).length - String(a).length);
+  return (args ?? []).map((arg) => {
+    let s = String(arg);
+    for (const r of roots) {
+      const root = path.resolve(r);
+      const variants = [root, root.startsWith("/private/") ? root.slice("/private".length) : `/private${root}`];
+      for (const v of variants) if (s.includes(v)) s = s.split(v).join("<created>");
+    }
+    return s;
+  });
 }
 
 function atomicWriteJson(file, value) {
@@ -273,19 +327,27 @@ async function main() {
       const testAbs = path.join(repoRoot, file);
       const testState = stateOfPath(testAbs);
       const testHash = testState.startsWith("file:") ? testState.slice(5) : testState;
-      const trace = traces.get(file) ?? { reads: [], created: [], children: [], net: [] };
+      const trace =
+        traces.get(file) ?? { reads: [], childReads: [], created: [], children: [], net: [], childTracePids: new Set(), tracesByPid: new Map(), primaryPids: new Set() };
       const envTrace = envTraces.get(file) ?? null;
+      // Union with the previous record's uncacheable reasons: a reason seen
+      // on an earlier run (for example a branch that spawned an untracked
+      // child) stays, so a later run that did not take that branch cannot
+      // turn the file cacheable. Improved classification reaches old records
+      // through a RECORD_VERSION bump, which discards them.
       const uncacheable = new Set(oldRecords.get(file)?.uncacheable ?? []);
       if (!traces.has(file)) uncacheable.add("no-trace");
       
-      // fs inputs (fresh)
+      // fs inputs (fresh): primary reads plus traced-child reads (the
+      // child's own file reads are this test's inputs when it is cacheable).
       const fsFresh = new Map();
-      for (const read of trace.reads) {
+      for (const read of [...trace.reads, ...(trace.childReads ?? [])]) {
         const cls = classifyFsPath(read.path, ctx, {
           createdRoots: trace.created,
           traceDir,
           cacheDir,
           testAbs,
+          ops: read.ops ?? [],
         });
         if (cls.uncacheable) uncacheable.add(cls.uncacheable);
         if (!cls.keep) continue;
@@ -315,30 +377,112 @@ async function main() {
       for (const key of envTrace?.stubbed ?? []) {
         if (!isIgnoredEnvKey(key)) envFresh[key] = envValueHash(key, ctx.env);
       }
-      const enumerated = Boolean(decl.dynamic || oldRecords.get(file)?.envDynamic);
+      // Whole-environment hash only for genuinely dynamic reads in the
+      // test's own loaded modules. A previous record's envDynamic is NOT
+      // inherited: it was computed by the older scanner (records are
+      // v3 now, so stale records do not reach here in practice).
+      let enumerated = Boolean(decl.dynamic);
+      const envPrefixes = {};
+      for (const prefix of decl.prefixes ?? []) envPrefixes[prefix] = envPrefixHash(ctx.env, prefix);
 
       // children (fresh classification)
       const childFresh = new Map();
+      const tracedScriptFiles = new Set();
+      const cleanMemo = new Map();
+      const tracedTracesClean =
+        trace.childTracePids &&
+        trace.childTracePids.size > 0 &&
+        [...trace.childTracePids].every((pid) =>
+          isChildTraceClean(pid, trace.tracesByPid, ctx, { createdRoots: trace.created, memo: cleanMemo }),
+        );
       for (const raw of trace.children) {
-        const cls = classifyChild(raw, ctx, { createdRoots: trace.created });
+        const syncNodeish =
+          !raw.shell &&
+          (raw.api === "execFileSync" || raw.api === "spawnSync") &&
+          isNodeishCommand(raw.cmd, raw.args ?? []);
+        const cls = classifyChild(raw, ctx, {
+          createdRoots: trace.created,
+          tracedChild: Boolean(syncNodeish && tracedTracesClean),
+        });
         if (cls.kind === "test-local") continue;
         if (cls.kind === "uncacheable") {
           uncacheable.add(cls.reason);
           continue;
         }
+        if (cls.kind === "traced-child") {
+          // Module loads bypass the fs patches, so declare the script's
+          // static import graph explicitly. No script (node -e) needs none.
+          const script = tracedScriptArg(cls.cmd, cls.args);
+          if (script) {
+            const cwdAbs = raw.cwdAbs ? path.resolve(raw.cwdAbs) : repoRoot;
+            const graph = scriptImportGraph(path.resolve(cwdAbs, script), ctx);
+            if (!graph) {
+              uncacheable.add(`traced-child-untracked-imports:${path.basename(script)}`);
+              continue;
+            }
+            for (const p of graph) {
+              tracedScriptFiles.add(p);
+              if (!fsFresh.has(p)) fsFresh.set(p, { path: p, state: stateOfPath(resolveNormalized(p, ctx)), ops: ["traced-child-import"] });
+            }
+          }
+        }
+        if (cls.kind === "tsc-project") {
+          // Declare every file a batch tsc program could read (workspace
+          // source trees + the child cwd tree) as fs inputs.
+          const cwdAbs = raw.cwdAbs ? path.resolve(raw.cwdAbs) : repoRoot;
+          const tree = treeInputFiles(
+            [cwdAbs, path.join(repoRoot, "packages"), path.join(repoRoot, "apps"), path.join(repoRoot, "tools")],
+            ctx,
+          );
+          if (!tree) {
+            uncacheable.add("tsc-tree-too-large");
+            continue;
+          }
+          for (const p of tree) {
+            if (!fsFresh.has(p)) fsFresh.set(p, { path: p, state: stateOfPath(resolveNormalized(p, ctx)), ops: ["tsc"] });
+          }
+        }
         const entry = {
           kind: cls.kind,
           cmd: cls.cmd,
-          args: cls.args,
+          args: cls.kind === "traced-child" || cls.kind === "tsc-project" ? normalizeChildArgs(cls.args, trace.created) : cls.args,
           cwd: normalizePath(raw.cwdAbs ?? repoRoot, ctx),
+          ...(cls.stdin !== undefined ? { stdin: cls.stdin } : {}),
+          ...(cls.stdinB64 !== undefined ? { stdinB64: cls.stdinB64 } : {}),
         };
         entry.state = probeChild(entry, ctx);
         childFresh.set(childKey(entry), entry);
       }
+      // Child-env spreads paired with a probed git read: the git child's
+      // behaviour depends on GIT_*/PATH/HOME, so declare those names
+      // explicitly instead of hashing the whole environment.
+      const hasGitRead =
+        [...childFresh.values()].some((e) => e.kind === "git-read") ||
+        (oldRecords.get(file)?.child ?? []).some((e) => e.kind === "git-read");
+      if (decl.childEnv && hasGitRead) {
+        const gitNames = new Set([...GIT_ENV_NAMES, ...Object.keys(ctx.env).filter((k) => k.startsWith("GIT_"))]);
+        for (const key of gitNames) {
+          if (!isIgnoredEnvKey(key)) envFresh[key] = envValueHash(key, ctx.env);
+        }
+      }
+      // Traced children declare the env inputs of the modules they read.
+      const hasTracedChild =
+        [...childFresh.values()].some((e) => e.kind === "traced-child") ||
+        (oldRecords.get(file)?.child ?? []).some((e) => e.kind === "traced-child");
+      if (hasTracedChild && (trace.childReads?.length || tracedScriptFiles.size > 0)) {
+        const childMods = [...tracedScriptFiles];
+        for (const read of trace.childReads) {
+          const cls = classifyFsPath(read.path, ctx, { createdRoots: trace.created, traceDir, cacheDir, testAbs });
+          if (!cls.keep) continue;
+          childMods.push(normalizePath(read.path, ctx));
+        }
+        const childDecl = declaredEnvForModules(childMods, ctx);
+        for (const key of childDecl.names) envFresh[key] = envValueHash(key, ctx.env);
+        if (childDecl.dynamic) enumerated = true;
+      }
       for (const n of trace.net ?? []) {
-        const host = String(n.host).split(":")[0];
         const relative = String(n.host).startsWith("/") || String(n.host).startsWith(".");
-        if (!relative && !isLoopbackHost(host)) uncacheable.add(`network:${n.kind}:${n.host}`);
+        if (!relative && !isLoopbackHost(String(n.host))) uncacheable.add(`network:${n.kind}:${n.host}`);
       }
 
       // union with the previous record: previously observed inputs stay
@@ -351,6 +495,17 @@ async function main() {
       const fsByPath = new Map();
       for (const inp of old?.fsInputs ?? []) {
         const norm = inp.path;
+        // Do not resurrect inputs the current classification drops (e.g. the
+        // shared tmpdir listing): the union widens, it must not undo a
+        // classification fix.
+        const cls = classifyFsPath(resolveNormalized(norm, ctx), ctx, {
+          createdRoots: trace.created,
+          traceDir,
+          cacheDir,
+          testAbs,
+          ops: inp.ops ?? [],
+        });
+        if (!cls.keep) continue;
         fsByPath.set(norm, { path: norm, state: stateOfPath(resolveNormalized(norm, ctx)), ops: inp.ops ?? [] });
       }
       for (const [norm, inp] of fsFresh) {
@@ -379,6 +534,7 @@ async function main() {
         fsInputs,
         env: envUnion,
         ...(enumerated ? { envDynamic: dynamicEnvHash(ctx.env) } : {}),
+        ...(Object.keys(envPrefixes).length > 0 ? { envPrefixes } : {}),
         child,
         global: globalNow,
         uncacheable: [...uncacheable].sort(),
@@ -388,6 +544,7 @@ async function main() {
           fsInputs: fsInputs.map((i) => [i.path, i.state]),
           env: envUnion,
           envDynamic: enumerated ? dynamicEnvHash(ctx.env) : null,
+          envPrefixes: Object.keys(envPrefixes).length > 0 ? envPrefixes : null,
           child: child.map((c) => [childKey(c), c.state]),
           global: globalNow,
         }),
