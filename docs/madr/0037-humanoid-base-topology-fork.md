@@ -5,6 +5,15 @@ Date: 2026-08-07
 Issue: #90  
 Evidence: `.openclinxr/evidence/makehuman-base/probe-report.json`
 
+> **Clarifying note (added 2026-12-28; the 2026-08-07 decision below is preserved as written).**
+> For the learner rail, the later direction replaces "Anny stays shipped". Patrick's direction of
+> 2026-08-14, recorded in `PROJECT_STATUS.md` ("MPFB TRANSITION SCOREBOARD"): "MPFB2 IS THE
+> LEARNER RAIL THROUGHOUT. Anny stays as reference + comparator only." The later accepted
+> [MADR 0051](0051-anny-reference-mpfb-match-protocol.md) (Anny-reference to MPFB body match
+> protocol) and [MADR 0052](0052-mpfb-graduation-plan.md) (MPFB graduation plan) describe that
+> split. Read this record as the historical 2026-08-07 garment-factory decision, not as current
+> direction for which humanoid ships to learners.
+
 ## Context
 
 #78 closed cleanly: no local AI path produces fitted garment geometry on **Anny** topology.
