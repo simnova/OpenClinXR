@@ -1036,12 +1036,6 @@ importers:
       '@openclinxr/asset-registry':
         specifier: workspace:*
         version: link:../asset-registry
-      '@openclinxr/domain':
-        specifier: workspace:*
-        version: link:../domain
-      '@openclinxr/scenario-fixtures':
-        specifier: workspace:*
-        version: link:../scenario-fixtures
       '@openclinxr/shared-schemas':
         specifier: workspace:*
         version: link:../shared-schemas
@@ -1052,6 +1046,12 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      '@openclinxr/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@openclinxr/scenario-fixtures':
+        specifier: workspace:*
+        version: link:../scenario-fixtures
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

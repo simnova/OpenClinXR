@@ -16,19 +16,19 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/case-authoring-model.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/case-authoring-model.test.ts src/the-worldview-authors-governance-and-review-rubric.test.ts src/the-worldview-round-trips-actor-placement.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
-    "@openclinxr/domain": "workspace:*",
-    "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",
-    "@cellix/config-typescript": "workspace:*"
+    "@cellix/config-typescript": "workspace:*",
+    "@openclinxr/domain": "workspace:*",
+    "@openclinxr/scenario-fixtures": "workspace:*"
   },
   "files": [
     "dist"
