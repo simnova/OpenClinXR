@@ -52,6 +52,24 @@ export function failingTestNames(output: string): string[] {
     .slice(0, 40);
 }
 
+/**
+ * What each failed Turbo task printed: its `::group::` block on GitHub, its
+ * prefixed lines elsewhere. A suite that dies outside a test prints no FAIL line.
+ */
+export function failedTaskOutput(output: string, maxLines = 60): string {
+  const lines = output.split("\n");
+  const failed = lines.find((line) => /^\s*Failed:\s/.test(line))?.replace(/^\s*Failed:\s+/, "").split(/,\s*/) ?? [];
+  return failed
+    .map((task) => {
+      const label = task.trim().replace("#", ":");
+      const start = lines.findIndex((line) => line.trim() === `::group::${label}`);
+      const end = lines.findIndex((line, i) => i > start && line.startsWith("::endgroup::"));
+      const own = start >= 0 ? lines.slice(start + 1, end < 0 ? undefined : end) : lines.filter((line) => line.startsWith(`${label}: `));
+      return `${label}:\n${own.slice(-maxLines).join("\n")}`;
+    })
+    .join("\n");
+}
+
 /** Lane B: always-run uncached (architecture-rules included tests + root tools tests). */
 export function laneBTestFiles(expected: readonly string[]): string[] {
   return expected.filter((file) => TOOLS_TESTS_IN_UNIT.has(file) || file.startsWith(ARCH_RULES_PREFIX));
@@ -205,7 +223,7 @@ export const unitCheck: Check = {
       failures.push(
         `unit turbo test:unit failed (mode=${mode}, exit=${turboResult.code})\n` +
           `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
-          `last 60 lines:\n${tailOf(turboResult.output, 60)}`,
+          `failed packages' output:\n${failedTaskOutput(turboResult.output) || tailOf(turboResult.output, 60)}`,
       );
     }
     if (alwaysResult !== undefined && alwaysResult.code !== 0) {

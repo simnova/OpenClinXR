@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { failingTestNames } from "./unit.js";
+import { failedTaskOutput, failingTestNames } from "./unit.js";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -17,6 +17,21 @@ describe("failingTestNames", () => {
     ];
     expect(failingTestNames([...failed, ...passing].join("\n"))).toEqual(failed);
     expect(failingTestNames(passing.join("\n"))).toEqual([]);
+  });
+});
+
+describe("failedTaskOutput", () => {
+  const summary = [" Tasks:    1 successful, 2 total", "Failed:    @openclinxr/db#test:unit"];
+
+  it("prints the failed package's block from a GitHub log, not its neighbours", () => {
+    const log = ["::group::@openclinxr/db:test:unit", "could not start the database", "::endgroup::", "::group::@openclinxr/ui:test:unit", "all good", "::endgroup::", ...summary];
+    expect(failedTaskOutput(log.join("\n"))).toBe("@openclinxr/db:test:unit:\ncould not start the database");
+  });
+
+  it("prints the failed package's prefixed lines from a local log", () => {
+    const log = ["@openclinxr/db:test:unit: could not start the database", "@openclinxr/ui:test:unit: all good", ...summary];
+    expect(failedTaskOutput(log.join("\n"))).toBe("@openclinxr/db:test:unit:\n@openclinxr/db:test:unit: could not start the database");
+    expect(failedTaskOutput("all good")).toBe("");
   });
 });
 
