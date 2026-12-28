@@ -597,7 +597,7 @@ function wildcardEntryFile(ctx: WorkspaceContext, pkgName: string, wildcardKey: 
   }
   const target = entryTarget(manifest.exports?.[wildcardKey]);
   if (target === null) return null;
-  const mapped = target.replace("*", mid).replace(/^\.\/dist\//u, "./src/").replace(/\.d\.ts$/u, ".ts");
+  const mapped = target.replaceAll("*", mid).replace(/^\.\/dist\//u, "./src/").replace(/\.d\.ts$/u, ".ts");
   const stripped = stripSourceExt(join(pkg.dir, mapped));
   return probeFile(stripped, ctx.fileSet) ?? probeFile(join(pkg.dir, mapped), ctx.fileSet);
 }
