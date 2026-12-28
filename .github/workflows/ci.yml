@@ -18,6 +18,9 @@ on:
   push:
     branches:
       - main
+  # IS-83 experiment only: lets this branch run CI twice to measure a cold and a warm
+  # Vitest fs module cache. Remove before merge.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
@@ -87,6 +90,18 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Restore Vitest fs module cache
+        # Transform cache only: Vitest keys each entry by module content, config
+        # and lockfile, and every test still executes. Restored after install so
+        # pnpm install cannot prune it.
+        id: vitest-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/node_modules/.vitest-cache
+          key: vitest-fs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            vitest-fs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Materialize store-held assets
         # Files over 5 MiB live in the local asset store, not the tree
@@ -169,6 +184,18 @@ jobs:
           fi
           echo "pnpm audit exit $AUDIT_STATUS (non-zero when findings exist); policy script decides blocking high/critical findings"
           pnpm security:audit-policy -- --audit-json "$AUDIT_JSON"
+
+      - name: Save Vitest fs module cache
+        # Push to main only, like the Turbo cache, so pull requests never write an
+        # entry a later run restores. The workflow_dispatch clause exists only for
+        # the IS-83 cold/warm experiment on this branch; remove before merge.
+        # Entries are per-module transforms, valid whether the gate passed or failed.
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ci/is83-test-result-cache')) }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/node_modules/.vitest-cache
+          key: vitest-fs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
       - name: Save Turbo cache
         # Push to main only: pull requests (including untrusted fork PRs)
