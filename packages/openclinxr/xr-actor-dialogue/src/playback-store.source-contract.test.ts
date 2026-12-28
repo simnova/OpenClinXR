@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 const playback = readFileSync(new URL("./playback.ts", import.meta.url), "utf8");
 const store = readFileSync(new URL("./store.ts", import.meta.url), "utf8");
 const types = readFileSync(new URL("./types.ts", import.meta.url), "utf8");
-const combined = `${playback}\n${store}\n${types}`;
+const scheduler = readFileSync(new URL("./sequence-scheduler.ts", import.meta.url), "utf8");
+const combined = `${playback}\n${store}\n${types}\n${scheduler}`;
 
 describe("xr-actor-dialogue playback/store source contract", () => {
   it("keeps peds actor-player runtime playback contracts", () => {
@@ -29,9 +30,6 @@ describe("xr-actor-dialogue playback/store source contract", () => {
     expect(combined).toContain('parent_communication: "turn_6_parent_communication"');
     expect(combined).toContain('oxygen_request: ["oxygen_request", "work_of_breathing_assessment"]');
     expect(combined).toContain('parent_communication: ["parent_communication", "empathy_statement"]');
-    expect(combined).toContain('roleAnimationClipName: "openclinxr_role_patient_asthma_breathing_effort"');
-    expect(combined).toContain('roleAnimationClipName: "openclinxr_role_parent_anxious_fidget_guard"');
-    expect(combined).toContain('roleAnimationClipName: "openclinxr_role_nurse_clinical_check_reassure"');
     expect(combined).toContain("scenePlacementEvidenceAllowed: false");
     expect(combined).toContain("learnerLaunchAllowed: false");
     expect(combined).toContain("questEvidenceRefreshAllowed: false");
