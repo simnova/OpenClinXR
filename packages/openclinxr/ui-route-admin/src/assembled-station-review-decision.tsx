@@ -1,9 +1,8 @@
-import type { FacultyReviewPath } from "@openclinxr/review-workflow";
+import type { AssembledExamReviewPacket, FacultyReviewPath } from "@openclinxr/review-workflow";
 import { Tag, Typography } from "antd";
 import type { ReactElement } from "react";
-import type { AdminAssembledExamReviewPacket } from "./faculty-adjudication-workspace.js";
 
-type AssembledStation = AdminAssembledExamReviewPacket["stations"][number];
+type AssembledStation = AssembledExamReviewPacket["stations"][number];
 
 export const ASSEMBLED_DURABLE_SUMMARY_STATUS_UNKNOWN =
   "durable_summary_not_in_assembled_packet" as const;
