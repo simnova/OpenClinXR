@@ -14,14 +14,6 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "approveScenarioBankVersion",
-        "kind": "runtime"
-      },
-      {
-        "name": "assemblyVisibleRevisions",
-        "kind": "runtime"
-      },
-      {
         "name": "authoredContentIdentityEvidenceRef",
         "kind": "runtime"
       },
@@ -34,23 +26,11 @@
         "kind": "type"
       },
       {
-        "name": "createScenarioBankDraft",
-        "kind": "runtime"
-      },
-      {
         "name": "evaluateRequiredTraceTags",
         "kind": "runtime"
       },
       {
-        "name": "forkDraftFromImmutableVersion",
-        "kind": "runtime"
-      },
-      {
         "name": "markScenarioBankReviewReady",
-        "kind": "runtime"
-      },
-      {
-        "name": "SCENARIO_BANK_AUTONOMOUS_APPROVAL_ERROR",
         "kind": "runtime"
       },
       {
@@ -64,10 +44,6 @@
       {
         "name": "ScenarioBankRevision",
         "kind": "type"
-      },
-      {
-        "name": "updateScenarioBankDraft",
-        "kind": "runtime"
       }
     ]
   },

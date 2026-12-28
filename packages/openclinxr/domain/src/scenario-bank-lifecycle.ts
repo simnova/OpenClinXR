@@ -71,11 +71,7 @@ export const SCENARIO_BANK_PARTIAL_APPROVAL_ERROR =
   "Scenario bank approval requires completed human review for every required gate role.";
 export const SCENARIO_BANK_AUTONOMOUS_APPROVAL_ERROR =
   "Scenario bank approval refuses autonomous clinical approval or scoring.";
-export const SCENARIO_BANK_MUST_FORK_ERROR =
-  "Approved and retired scenario-bank versions are immutable; edits must fork a new draft.";
 export const SCENARIO_BANK_INVALID_TRANSITION_ERROR = "Invalid scenario-bank lifecycle transition.";
-export const SCENARIO_BANK_CONTENT_INTEGRITY_ERROR =
-  "Scenario bank assembly refuses a revision whose authored content no longer matches its canonical identity.";
 
 function isSealedLifecycle(lifecycle: ScenarioBankLifecycleState): boolean {
   return lifecycle === "approved_version" || lifecycle === "retired_version";
@@ -138,99 +134,6 @@ export function scenarioStatusForLifecycle(lifecycle: ScenarioBankLifecycleState
   if (lifecycle === "approved_version") return "approved";
   if (lifecycle === "retired_version") return "retired";
   return "draft";
-}
-
-export function authoredContentMatchesIdentity(revision: ScenarioBankRevision): boolean {
-  return authoredContentIdentity(revision.authoredContent) === revision.authoredContentIdentity;
-}
-
-export function assertAuthoredContentIntegrity(revision: ScenarioBankRevision): void {
-  if (!authoredContentMatchesIdentity(revision)) {
-    throw new Error(SCENARIO_BANK_CONTENT_INTEGRITY_ERROR);
-  }
-}
-
-export function isAssemblyEligibleRevision(revision: ScenarioBankRevision): boolean {
-  if (revision.lifecycle !== "approved_version") {
-    return false;
-  }
-  assertAuthoredContentIntegrity(revision);
-  return true;
-}
-
-/** Only approved versions whose content still matches canonical identity are visible to exam assembly. */
-export function assemblyVisibleRevisions<TAuthored>(
-  revisions: readonly ScenarioBankRevision<TAuthored>[],
-): readonly ScenarioBankRevision<TAuthored>[] {
-  return revisions.filter((revision) => isAssemblyEligibleRevision(revision));
-}
-
-export function createScenarioBankDraft<TAuthored>(input: {
-  scenarioId: string;
-  authoredContent: TAuthored;
-  actorId: string;
-  now?: string;
-  version?: number;
-}): ScenarioBankRevision<TAuthored> {
-  const scenarioId = requireNonEmpty(input.scenarioId, "scenarioId");
-  const actorId = requireNonEmpty(input.actorId, "actorId");
-  const version = input.version ?? 1;
-  if (!Number.isInteger(version) || version < 1) {
-    throw new Error("version must be a positive integer");
-  }
-  const identity = authoredContentIdentity(input.authoredContent);
-  const at = atIso(input.now);
-  const lifecycle = "draft" as const;
-  return freezeRevision({
-    scenarioId,
-    revisionId: revisionIdFor(scenarioId, version, identity),
-    version,
-    lifecycle,
-    authoredContentIdentity: identity,
-    authoredContent: input.authoredContent,
-    provenance: appendProvenance([], {
-      at,
-      from: null,
-      to: lifecycle,
-      kind: "create_draft",
-      authoredContentIdentity: identity,
-      actorId,
-    }),
-  });
-}
-
-export function updateScenarioBankDraft<TAuthored>(
-  revision: ScenarioBankRevision<TAuthored>,
-  authoredContent: TAuthored,
-  input: ActorClock,
-): ScenarioBankRevision<TAuthored> {
-  if (isSealedLifecycle(revision.lifecycle)) {
-    throw new Error(SCENARIO_BANK_MUST_FORK_ERROR);
-  }
-  const actorId = requireNonEmpty(input.actorId, "actorId");
-  const identity = authoredContentIdentity(authoredContent);
-  const at = atIso(input.now);
-  const nextLifecycle = "draft" as const;
-  const next: ScenarioBankRevision<TAuthored> = {
-    scenarioId: revision.scenarioId,
-    revisionId: revisionIdFor(revision.scenarioId, revision.version, identity),
-    version: revision.version,
-    lifecycle: nextLifecycle,
-    authoredContentIdentity: identity,
-    authoredContent,
-    provenance: appendProvenance(revision.provenance, {
-      at,
-      from: revision.lifecycle,
-      to: nextLifecycle,
-      kind: "edit_draft",
-      authoredContentIdentity: identity,
-      actorId,
-    }),
-  };
-  if (revision.parentRevisionId !== undefined) {
-    next.parentRevisionId = revision.parentRevisionId;
-  }
-  return freezeRevision(next);
 }
 
 export function markScenarioBankReviewReady<TAuthored>(

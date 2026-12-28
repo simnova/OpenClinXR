@@ -1,13 +1,11 @@
 import {
-  assemblyVisibleRevisions,
+  authoredContentIdentity,
   authoredContentIdentityEvidenceRef,
-  createScenarioBankDraft,
-  updateScenarioBankDraft,
+  type ScenarioBankRevision,
 } from "@openclinxr/domain";
 import { describe, expect, it } from "vitest";
 import {
-  approveScenarioBankRevisionFromHumanReview,
-  forkScenarioBankDraftFromApproved,
+  bindCompletedHumanReview,
   submitScenarioBankForReview,
   SCENARIO_BANK_PARTIAL_APPROVAL_ERROR,
   SCENARIO_BANK_STALE_APPROVAL_ERROR,
@@ -40,32 +38,47 @@ function reviewer(role: string, identity: string): ReviewerEvidence {
   };
 }
 
-function reviewReadyRevision() {
-  const draft = createScenarioBankDraft({
+/** Builds the draft revision the approval path starts from. */
+function makeDraft(): ScenarioBankRevision<typeof CONTENT> {
+  const identity = authoredContentIdentity(CONTENT);
+  return {
     scenarioId: CONTENT.scenarioId,
+    revisionId: `rev:${CONTENT.scenarioId}:v1:${identity}`,
+    version: 1,
+    lifecycle: "draft",
+    authoredContentIdentity: identity,
     authoredContent: CONTENT,
-    actorId: "author_001",
-    now: NOW,
-  });
-  return submitScenarioBankForReview(draft, { actorId: "author_001", now: NOW });
+    provenance: [
+      {
+        at: NOW,
+        from: null,
+        to: "draft",
+        kind: "create_draft",
+        authoredContentIdentity: identity,
+        actorId: "author_001",
+      },
+    ],
+  };
+}
+
+function reviewReadyRevision(): ScenarioBankRevision<typeof CONTENT> {
+  return submitScenarioBankForReview(makeDraft(), { actorId: "author_001", now: NOW });
 }
 
 describe("scenario-bank human review approval", () => {
-  it("promotes a completed identity-bound human review to an assembly-eligible approved version", () => {
+  it("binds a completed identity-bound human review with every required gate role", () => {
     const reviewReady = reviewReadyRevision();
-    const approved = approveScenarioBankRevisionFromHumanReview({
+    const review = bindCompletedHumanReview({
       revision: reviewReady,
       reviewerEvidence: REQUIRED.map((role) => reviewer(role, reviewReady.authoredContentIdentity)),
       requiredGateRoles: REQUIRED,
       attestationVerifier: trustAssertedRole,
-      actorId: "faculty_001",
-      now: NOW,
     });
 
-    expect(approved.lifecycle).toBe("approved_version");
-    expect(assemblyVisibleRevisions([reviewReady, approved])).toEqual([approved]);
-    expect(approved.notEvidenceFor).toContain("scoring");
-    expect(approved.notEvidenceFor).toContain("autonomous_clinical_approval");
+    expect(review.authoredContentIdentity).toBe(reviewReady.authoredContentIdentity);
+    expect([...review.approvedGateRoles].sort()).toEqual([...REQUIRED].sort());
+    expect(review.autonomousApproval).toBe(false);
+    expect(review.scoringClaimed).toBe(false);
   });
 
   it("refuses stale identity, partial gates, missing verifier, and self-declared roles", () => {
@@ -73,68 +86,46 @@ describe("scenario-bank human review approval", () => {
     const identity = reviewReady.authoredContentIdentity;
 
     expect(() =>
-      approveScenarioBankRevisionFromHumanReview({
+      bindCompletedHumanReview({
         revision: reviewReady,
         reviewerEvidence: REQUIRED.map((role) => reviewer(role, "deadbeef")),
         requiredGateRoles: REQUIRED,
         attestationVerifier: trustAssertedRole,
-        actorId: "faculty_001",
-        now: NOW,
       }),
     ).toThrow(SCENARIO_BANK_STALE_APPROVAL_ERROR);
 
     expect(() =>
-      approveScenarioBankRevisionFromHumanReview({
+      bindCompletedHumanReview({
         revision: reviewReady,
         reviewerEvidence: [reviewer("clinician", identity)],
         requiredGateRoles: REQUIRED,
         attestationVerifier: trustAssertedRole,
-        actorId: "faculty_001",
-        now: NOW,
       }),
     ).toThrow(SCENARIO_BANK_PARTIAL_APPROVAL_ERROR);
 
     expect(() =>
-      approveScenarioBankRevisionFromHumanReview({
+      bindCompletedHumanReview({
         revision: reviewReady,
         reviewerEvidence: REQUIRED.map((role) => reviewer(role, identity)),
         requiredGateRoles: REQUIRED,
-        actorId: "faculty_001",
-        now: NOW,
       }),
     ).toThrow(SCENARIO_BANK_PARTIAL_APPROVAL_ERROR);
 
     expect(() =>
-      approveScenarioBankRevisionFromHumanReview({
+      bindCompletedHumanReview({
         revision: reviewReady,
         reviewerEvidence: REQUIRED.map((role) => reviewer(role, identity)),
         requiredGateRoles: REQUIRED,
         attestationVerifier: rejectAll,
-        actorId: "faculty_001",
-        now: NOW,
       }),
     ).toThrow(SCENARIO_BANK_PARTIAL_APPROVAL_ERROR);
   });
 
-  it("forks a new draft instead of mutating an approved version, and keeps the approved copy assembly-visible", () => {
-    const reviewReady = reviewReadyRevision();
-    const approved = approveScenarioBankRevisionFromHumanReview({
-      revision: reviewReady,
-      reviewerEvidence: REQUIRED.map((role) => reviewer(role, reviewReady.authoredContentIdentity)),
-      requiredGateRoles: REQUIRED,
-      attestationVerifier: trustAssertedRole,
-      actorId: "faculty_001",
-      now: NOW,
-    });
-
-    const nextContent = { ...CONTENT, title: "Chest pain — revised history", version: 2 };
-    const forked = forkScenarioBankDraftFromApproved(approved, nextContent, { actorId: "author_001", now: NOW });
-    expect(forked.lifecycle).toBe("draft");
-    expect(forked.parentRevisionId).toBe(approved.revisionId);
-    expect(approved.authoredContent).toEqual(CONTENT);
-    expect(assemblyVisibleRevisions([approved, forked])).toEqual([approved]);
-    expect(() => updateScenarioBankDraft(approved, nextContent, { actorId: "author_001", now: NOW })).toThrow(
-      /immutable|fork/,
-    );
+  it("submits a draft for review without changing its authored content", () => {
+    const draft = makeDraft();
+    const reviewReady = submitScenarioBankForReview(draft, { actorId: "author_001", now: NOW });
+    expect(reviewReady.lifecycle).toBe("review_ready");
+    expect(reviewReady.authoredContentIdentity).toBe(draft.authoredContentIdentity);
+    expect(reviewReady.authoredContent).toEqual(CONTENT);
   });
 });

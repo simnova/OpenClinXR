@@ -11,11 +11,8 @@
 @openclinxr/asset-registry | verifyCommittedScenePlanAgainstDisk
 @openclinxr/capability-gateway | evaluateCapabilityRoutingMatrix
 @openclinxr/capability-gateway | processEncounterAssetGenerationQueueMessage
-@openclinxr/domain | assemblyVisibleRevisions
 @openclinxr/domain | authoredContentIdentityEvidenceRef
-@openclinxr/domain | createScenarioBankDraft
 @openclinxr/domain | findUnsafeClaimLanguage
-@openclinxr/domain | updateScenarioBankDraft
 @openclinxr/factory-stations | chooseHair
 @openclinxr/rest-promotion-harness | CONTROL_SCENARIO_ID
 @openclinxr/rest-promotion-harness | PRE_FIX_ARTIFACT_RELATIVE_PATH

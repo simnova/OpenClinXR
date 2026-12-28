@@ -16,15 +16,9 @@ export type {
   ScenarioBankRevision,
 } from "./scenario-bank-lifecycle.js";
 export {
-  approveScenarioBankVersion,
-  assemblyVisibleRevisions,
-  createScenarioBankDraft,
-  forkDraftFromImmutableVersion,
   markScenarioBankReviewReady,
-  SCENARIO_BANK_AUTONOMOUS_APPROVAL_ERROR,
   SCENARIO_BANK_PARTIAL_APPROVAL_ERROR,
   SCENARIO_BANK_STALE_APPROVAL_ERROR,
-  updateScenarioBankDraft,
 } from "./scenario-bank-lifecycle.js";
 export type {
   ScheduledEvent,

@@ -2,25 +2,19 @@
   "entrypoints": {
     ".": [
       "CompletedHumanReview",
-      "SCENARIO_BANK_AUTONOMOUS_APPROVAL_ERROR",
       "SCENARIO_BANK_PARTIAL_APPROVAL_ERROR",
       "SCENARIO_BANK_STALE_APPROVAL_ERROR",
       "ScenarioBankRevision",
       "ScheduledEvent",
       "StationRun",
-      "approveScenarioBankVersion",
-      "assemblyVisibleRevisions",
       "authoredContentIdentity",
       "authoredContentIdentityEvidenceRef",
       "authoredContentIdentityFromEvidenceRefs",
-      "createScenarioBankDraft",
       "createStationRun",
       "evaluateRequiredTraceTags",
-      "forkDraftFromImmutableVersion",
       "getScheduledEventsDue",
       "markScenarioBankReviewReady",
-      "transitionStation",
-      "updateScenarioBankDraft"
+      "transitionStation"
     ],
     "./claim-language": [
       "buildScenarioGovernanceCopy",

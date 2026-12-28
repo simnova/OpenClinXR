@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { authoredContentIdentity } from "./authored-content-identity.js";
+import { authoredContentIdentity, snapshotAuthoredContent } from "./authored-content-identity.js";
 import {
   approveScenarioBankVersion,
-  assemblyVisibleRevisions,
-  createScenarioBankDraft,
   forkDraftFromImmutableVersion,
   markScenarioBankReviewReady,
   retireScenarioBankVersion,
   SCENARIO_BANK_AUTONOMOUS_APPROVAL_ERROR,
-  SCENARIO_BANK_CONTENT_INTEGRITY_ERROR,
   SCENARIO_BANK_INVALID_TRANSITION_ERROR,
-  SCENARIO_BANK_MUST_FORK_ERROR,
   SCENARIO_BANK_PARTIAL_APPROVAL_ERROR,
   SCENARIO_BANK_STALE_APPROVAL_ERROR,
   scenarioStatusForLifecycle,
-  updateScenarioBankDraft,
   type CompletedHumanReview,
   type ScenarioBankRevision,
 } from "./scenario-bank-lifecycle.js";
@@ -34,14 +29,32 @@ function completeReview(identity: string, roles: readonly string[] = ["clinical"
   };
 }
 
+/** Builds the draft revision the lifecycle transitions start from. */
+function makeDraft<TAuthored>(authoredContent: TAuthored, scenarioId = CONTENT.scenarioId): ScenarioBankRevision<TAuthored> {
+  const identity = authoredContentIdentity(authoredContent);
+  return {
+    scenarioId,
+    revisionId: `rev:${scenarioId}:v1:${identity}`,
+    version: 1,
+    lifecycle: "draft",
+    authoredContentIdentity: identity,
+    authoredContent: snapshotAuthoredContent(authoredContent),
+    provenance: [
+      {
+        at: NOW,
+        from: null,
+        to: "draft",
+        kind: "create_draft",
+        authoredContentIdentity: identity,
+        actorId: "author_001",
+      },
+    ],
+  };
+}
+
 describe("scenario-bank lifecycle", () => {
   it("walks draft → review-ready → approved-version → retired-version with append-only provenance", () => {
-    const draft = createScenarioBankDraft({
-      scenarioId: "ed_chest_pain_priority_v1",
-      authoredContent: CONTENT,
-      actorId: "author_001",
-      now: NOW,
-    });
+    const draft = makeDraft(CONTENT);
     expect(draft.lifecycle).toBe("draft");
     expect(scenarioStatusForLifecycle(draft.lifecycle)).toBe("draft");
 
@@ -86,12 +99,7 @@ describe("scenario-bank lifecycle", () => {
   });
 
   it("refuses skipped review-ready, stale identity, partial gates, and autonomous approval", () => {
-    const draft = createScenarioBankDraft({
-      scenarioId: "ed_chest_pain_priority_v1",
-      authoredContent: CONTENT,
-      actorId: "author_001",
-      now: NOW,
-    });
+    const draft = makeDraft(CONTENT);
     expect(() =>
       approveScenarioBankVersion(draft, completeReview(draft.authoredContentIdentity), { actorId: "faculty_001", now: NOW }),
     ).toThrow(SCENARIO_BANK_INVALID_TRANSITION_ERROR);
@@ -122,22 +130,13 @@ describe("scenario-bank lifecycle", () => {
     );
   });
 
-  it("keeps approved versions immutable, forks edits into new drafts, and hides non-approved from assembly", () => {
-    const draft = createScenarioBankDraft({
-      scenarioId: "ed_chest_pain_priority_v1",
-      authoredContent: CONTENT,
-      actorId: "author_001",
-      now: NOW,
-    });
+  it("keeps approved versions immutable and forks edits into new drafts", () => {
+    const draft = makeDraft(CONTENT);
     const reviewReady = markScenarioBankReviewReady(draft, { actorId: "author_001", now: NOW });
     const approved = approveScenarioBankVersion(reviewReady, completeReview(reviewReady.authoredContentIdentity), {
       actorId: "faculty_001",
       now: NOW,
     });
-
-    expect(() =>
-      updateScenarioBankDraft(approved, { ...CONTENT, title: "Edited after approval" }, { actorId: "author_001", now: NOW }),
-    ).toThrow(SCENARIO_BANK_MUST_FORK_ERROR);
 
     const forked = forkDraftFromImmutableVersion(
       approved,
@@ -150,27 +149,7 @@ describe("scenario-bank lifecycle", () => {
     expect(forked.authoredContentIdentity).not.toBe(approved.authoredContentIdentity);
     expect(approved.lifecycle).toBe("approved_version");
     expect(approved.authoredContent).toEqual(CONTENT);
-
-    const retired = retireScenarioBankVersion(approved, { actorId: "faculty_001", now: NOW });
-    expect(assemblyVisibleRevisions([draft, reviewReady, approved, forked, retired])).toEqual([approved]);
-  });
-
-  it("returns a review-ready revision to draft when authored content is edited", () => {
-    const draft = createScenarioBankDraft({
-      scenarioId: "ed_chest_pain_priority_v1",
-      authoredContent: CONTENT,
-      actorId: "author_001",
-      now: NOW,
-    });
-    const reviewReady = markScenarioBankReviewReady(draft, { actorId: "author_001", now: NOW });
-    const edited = updateScenarioBankDraft(
-      reviewReady,
-      { ...CONTENT, title: "Updated chief complaint" },
-      { actorId: "author_001", now: NOW },
-    );
-    expect(edited.lifecycle).toBe("draft");
-    expect(edited.authoredContentIdentity).not.toBe(reviewReady.authoredContentIdentity);
-    expect(edited.provenance.map((event) => event.kind)).toEqual(["create_draft", "mark_review_ready", "edit_draft"]);
+    expect(Object.isFrozen(approved.authoredContent)).toBe(true);
   });
 
   it("keeps approved authored content as a canonical snapshot isolated from original and nested mutation", () => {
@@ -182,12 +161,7 @@ describe("scenario-bank lifecycle", () => {
       status: "draft",
       review: { clinical: "draft" },
     };
-    const draft = createScenarioBankDraft({
-      scenarioId: original.scenarioId,
-      authoredContent: original,
-      actorId: "author_001",
-      now: NOW,
-    });
+    const draft = makeDraft(original);
     const identityAtCreate = draft.authoredContentIdentity;
     original.actor.name = "Hacked input";
     original.actor.notes.push("after create");
@@ -223,27 +197,6 @@ describe("scenario-bank lifecycle", () => {
     expect(nested.actor.name).toBe("Maya");
     expect(nested.actor.notes).toEqual(["baseline"]);
     expect(authoredContentIdentity(approved.authoredContent)).toBe(approved.authoredContentIdentity);
-    expect(assemblyVisibleRevisions([approved])).toEqual([approved]);
-  });
-
-  it("fail-closes assembly visibility when an approved version's identity is stale or tampered", () => {
-    const draft = createScenarioBankDraft({
-      scenarioId: "ed_chest_pain_priority_v1",
-      authoredContent: CONTENT,
-      actorId: "author_001",
-      now: NOW,
-    });
-    const reviewReady = markScenarioBankReviewReady(draft, { actorId: "author_001", now: NOW });
-    const approved = approveScenarioBankVersion(reviewReady, completeReview(reviewReady.authoredContentIdentity), {
-      actorId: "faculty_001",
-      now: NOW,
-    });
-    const tampered: ScenarioBankRevision<typeof CONTENT> = {
-      ...approved,
-      authoredContent: { ...CONTENT, title: "Tampered after approval" },
-    };
-    expect(authoredContentIdentity(tampered.authoredContent)).not.toBe(tampered.authoredContentIdentity);
-    expect(() => assemblyVisibleRevisions([draft, tampered])).toThrow(SCENARIO_BANK_CONTENT_INTEGRITY_ERROR);
   });
 });
 
