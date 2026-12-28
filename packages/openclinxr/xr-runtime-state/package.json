@@ -18,6 +18,11 @@
       "openclinxr-source": "./src/composed-body-direction.ts",
       "types": "./dist/composed-body-direction.d.ts",
       "default": "./dist/composed-body-direction.js"
+    },
+    "./session-recovery-diagnostics": {
+      "openclinxr-source": "./src/session-recovery-diagnostics.ts",
+      "types": "./dist/session-recovery-diagnostics.d.ts",
+      "default": "./dist/session-recovery-diagnostics.js"
     }
   },
   "scripts": {
