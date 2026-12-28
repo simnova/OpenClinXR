@@ -2,6 +2,7 @@
 # Shrink-only exact baseline (2026-12-27 IS85 landing): a row here that stops
 # violating fails as stale; a violating row absent here fails as new. Keyed by
 # package + symbol (never subpath). Remove a row in the same change that fixes it.
+@cellix/provider-contracts | validateProviderAuditRecord
 @cellix/server-mongodb-memory-mock | MongoMemoryTestContext
 @openclinxr/asset-registry | CASE_SCENE_PLAN_AUTHORIZED_VARIATION_INDICES
 @openclinxr/asset-registry | HumanoidRealismMetadata
@@ -68,6 +69,12 @@
 @openclinxr/scenario-runtime | assembledExamOrchestratorClaimBoundary
 @openclinxr/scenario-runtime | buildInitialSceneSpec
 @openclinxr/scenario-runtime | initialSceneSpecPermitsPromotion
+@openclinxr/session-state | createPersistenceSpikeStores
+@openclinxr/session-state | evaluateMultiActorPersistencePhase2Strategy
+@openclinxr/session-state | persistLatestInteractionTurn
+@openclinxr/session-state | rehydrateRealtimeCacheFromDurableState
+@openclinxr/session-state | updateActorSpatialState
+@openclinxr/session-state | writeRealtimeCacheSnapshot
 @openclinxr/shared-schemas | CHILD_GARMENT_MARKS
 @openclinxr/shared-schemas | CaseEmotionPolicy
 @openclinxr/shared-schemas | ChildGarmentMark

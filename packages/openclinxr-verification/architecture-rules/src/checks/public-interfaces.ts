@@ -53,13 +53,16 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * its existing archunit test, which already enforces production = 0 and a shrink-only
  * total ceiling.
  *
- * CLAUSE C1 — ADAPTED, NOT BANNED (documented in the archunit test header). Colocated
- * own-package tests importing their own package's internals (`foo.test.ts` -> `./foo.js`;
- * measured 1,290 sites / 757 files) are the repo convention and are allowed. Banning
+ * CLAUSE C1 — ADAPTED, NOT BANNED, FOR PRE-EXISTING PACKAGES ONLY (documented in the
+ * archunit test header). Colocated own-package tests importing their own package's
+ * internals (`foo.test.ts` -> `./foo.js`; measured 1,290 sites / 757 files) are the repo
+ * convention for packages that existed at the baseline and are allowed there. Banning
  * them would force every unit test through the public entry, which is exactly what
  * creates clause-A test-only exports. The IntentMeans intent ("tests must not depend on
- * internals that exist only for testing") is enforced through clause A instead: a symbol
- * exercised only by tests must not be published, however the test reaches it.
+ * internals that exist only for testing") is enforced through clause A instead for
+ * those packages: a symbol exercised only by tests must not be published, however the
+ * test reaches it. NEW packages (see STRICT below) get no such adaptation: their tests
+ * may import them only through the public interface.
  *
  * CLAUSE C2 (cycles). Package-level cycles must be zero in both the workspace import
  * graph (derived from the production file graph) and the `package.json` dependency
@@ -69,24 +72,45 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * each identified by its sorted set of repo-relative files: a new SCC, or one that
  * grows, fails as unbaselined; one that disappears or shrinks fails as stale.
  *
- * EXTRACTED (SECONDARY) PACKAGES — RECURSIVE (Patrick 2026-12-27 functional
- * decomposition). The preferred remediation for a functional test-only export is to
- * extract the functionality into a separate package with its own public interface,
- * consumed in production by the original package — not to add a secondary subpath
- * entry point to the existing package (which exempts nothing). A package listed in
- * `public-interface-extracted-packages.json` (beside the archunit baselines) is held
- * to the same rules with NO exception and NO baseline: (a) its own tests and every
- * other package's tests may import it only through its public interface (package
- * name or a published `exports` subpath), never its internal files by relative path
- * — the colocated own-package-test adaptation above does not apply to it; (b) every
+ * STRICT PACKAGES — AUTOMATIC FOR NEW PACKAGES, PLUS DECLARED EXTRACTED (Patrick
+ * 2026-12-27 functional decomposition; automatic rule 2026-12-27 correction). The
+ * preferred remediation for a functional test-only export is to extract the
+ * functionality into a separate package with its own public interface, consumed in
+ * production by the original package — not to add a secondary subpath entry point to
+ * the existing package (which exempts nothing), and not to point tests at internal
+ * files. Every NEW package is held to the strict recursive rules with NO exception
+ * and NO baseline, automatically, with no declaration needed: "new" means a workspace
+ * package under `packages/` whose name is absent from
+ * `public-interface-existing-packages.json` (the shrink-only manifest of workspace
+ * packages generated from 4ea1071b5, origin/main before PR #815). Apps (`apps/`,
+ * `apps/arena/`) are listed in that manifest for completeness but are composition
+ * roots, not auto-strict library packages. Packages listed in
+ * `public-interface-extracted-packages.json` are strict too (the manual declaration
+ * is kept, but it is no longer required — e.g. `@openclinxr/xr-humanoid-eye-schedule`
+ * is strict both ways). Strict means: (a) its own tests and every other package's
+ * tests may import it only through its public interface (package name or a published
+ * `exports` subpath), never its internal files by relative path and never through a
+ * deep/unpublished bare specifier — the colocated own-package-test adaptation above
+ * does not apply, so relative-path test imports cannot dodge the rule; (b) every
  * symbol it publishes must be consumed by non-test code of another package, app or
- * `tools/` file — a symbol consumed only by tests, only inside the extracted package
- * itself, or not at all fails, and it cannot be grandfathered into the clause-A
- * shrink-only baselines (the archunit test also asserts no baseline row names an
- * extracted package); (c) the declaration must be honest: the declared package must
- * exist and must be imported by non-test code of at least one other workspace
- * package or app, otherwise it is a decomposition nobody consumes. Splitting must
- * not become a way to expose test-only internals under a new package name.
+ * `tools/` file — a symbol consumed only by tests, only inside the package itself,
+ * or not at all fails, and it cannot be grandfathered into the clause-A shrink-only
+ * baselines (the archunit test also asserts no baseline row names a strict package);
+ * (c) honesty: a declared package must exist, and every strict package must be
+ * imported by non-test code of at least one other workspace package or app,
+ * otherwise it is a decomposition (or a new package) nobody consumes in production.
+ * Splitting must not become a way to expose test-only internals under a new name.
+ *
+ * The existing-packages manifest is SHRINK-ONLY: it carries `packageCountCeiling`
+ * pinned to the baseline count (78 at 4ea1071b5; the archunit test also pins that
+ * ceiling value), so a list longer than the ceiling fails
+ * (`existing-packages-manifest-grew`) — adding a name to grandfather a new package
+ * is exactly that failure. Removing a name is allowed only when its package is
+ * deleted; removing a still-existing package's name makes that package new/strict
+ * and it will fail (a)/(b)/(c) unless it genuinely complies. An absent manifest
+ * makes only declared packages strict (temp fixtures), and the archunit test asserts
+ * the manifest exists and matches this scan, so deleting it cannot silently disable
+ * the rule in the real tree.
  *
  * NOT TESTED: symbols reached only through inference (a consumer of an exported function
  * whose return type is an exported type — un-exporting that type does not break
@@ -348,6 +372,10 @@ export function formatBaselineRow(packageName: string, symbol: string): string {
 export const EXTRACTED_PACKAGES_REL_PATH =
   "packages/openclinxr-verification/architecture-rules/src/archunit-tests/public-interface-extracted-packages.json";
 
+/** Repo-relative path of the shrink-only existing-packages manifest the scan reads, when present. */
+export const EXISTING_PACKAGES_REL_PATH =
+  "packages/openclinxr-verification/architecture-rules/src/archunit-tests/public-interface-existing-packages.json";
+
 /**
  * Parse the extracted-packages declaration: `{ "extractedPackages": ["@scope/pkg", ...] }`
  * (a bare JSON array of names is also accepted). Sorted and deduped. Throws on malformed
@@ -369,12 +397,65 @@ export function parseExtractedPackages(text: string): string[] {
   return [...new Set(list as string[])].sort();
 }
 
+export type ExistingPackagesManifest = {
+  /** Workspace package names that existed at the baseline commit, sorted and deduped. */
+  existingPackages: string[];
+  /** Shrink-only ceiling on `existingPackages.length`, pinned to the baseline count. */
+  packageCountCeiling: number;
+};
+
+/**
+ * Parse the existing-packages manifest:
+ * `{ "existingPackages": ["@scope/pkg", ...], "packageCountCeiling": <non-negative int>, ... }`.
+ * Extra fields (`baselineCommit`, `notes`) are ignored. Sorted and deduped. Throws on
+ * malformed input so the scan can report it instead of silently treating every
+ * package as new (or none).
+ */
+export function parseExistingPackages(text: string): ExistingPackagesManifest {
+  const parsed = JSON.parse(text) as unknown;
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(
+      'existing-packages manifest must be { "existingPackages": ["<package-name>", ...], "packageCountCeiling": <count> }',
+    );
+  }
+  const record = parsed as { existingPackages?: unknown; packageCountCeiling?: unknown };
+  const list = record.existingPackages;
+  if (!Array.isArray(list) || list.some((value) => typeof value !== "string" || value === "")) {
+    throw new Error(
+      'existing-packages manifest must be { "existingPackages": ["<package-name>", ...], "packageCountCeiling": <count> }',
+    );
+  }
+  const ceiling = record.packageCountCeiling;
+  if (typeof ceiling !== "number" || !Number.isInteger(ceiling) || ceiling < 0) {
+    throw new Error(
+      `existing-packages manifest "packageCountCeiling" must be a non-negative integer — got ${JSON.stringify(ceiling)}`,
+    );
+  }
+  return { existingPackages: [...new Set(list as string[])].sort(), packageCountCeiling: ceiling };
+}
+
+/**
+ * Shrink-only growth check for the existing-packages manifest: a name count above the
+ * pinned ceiling means a name was added to grandfather a new package. Returns the
+ * violation detail, or `null` when the manifest has not grown. Pure, fixture-tested.
+ */
+export function existingPackagesGrowth(nameCount: number, ceiling: number): string | null {
+  if (nameCount <= ceiling) return null;
+  return (
+    `existing-packages manifest lists ${nameCount} package(s), above its shrink-only ceiling of ${ceiling} ` +
+    `(baseline 4ea1071b5 count); adding a name grandfathers a new package — remove the added name. ` +
+    `New packages are strict automatically and need no manifest entry.`
+  );
+}
+
 export type ExtractedViolationReason =
   | "declared-package-missing"
   | "declared-package-not-consumed-by-production"
   | "test-imports-internal-file"
   | "no-external-production-consumer"
-  | "declaration-malformed";
+  | "declaration-malformed"
+  | "existing-packages-manifest-malformed"
+  | "existing-packages-manifest-grew";
 
 export type ExtractedViolation = {
   packageName: string;
@@ -728,7 +809,16 @@ export type PublicInterfaceScan = {
   fileCycles: string[][];
   /** Declared extracted (secondary) packages from the declaration file, sorted. */
   extractedPackages: string[];
-  /** Recursive-rule violations for declared extracted packages. Zero tolerance: no baseline. */
+  /** Workspace packages from the existing-packages manifest (baseline 4ea1071b5), sorted. */
+  existingPackages: string[];
+  /** The manifest's shrink-only count ceiling, or `null` when no usable manifest was read. */
+  existingPackageCountCeiling: number | null;
+  /**
+   * Every package held to the strict recursive rules: declared extracted packages
+   * union auto-new packages (under `packages/`, absent from the existing manifest).
+   */
+  strictPackages: string[];
+  /** Recursive-rule violations for strict packages. Zero tolerance: no baseline. */
   extractedViolations: ExtractedViolation[];
 };
 
@@ -791,7 +881,54 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
       extractedPackages = [];
     }
   }
-  const extractedSet = new Set(extractedPackages);
+  // Existing-packages manifest (shrink-only): workspace packages under `packages/`
+  // absent from it are NEW and strict automatically, no declaration needed. Absent
+  // or malformed manifest = no auto-strict packages (temp fixtures may omit it; the
+  // archunit test asserts the real manifest exists, matches this scan, and is
+  // within its ceiling, so deleting it cannot silently disable the rule there).
+  let existingPackages: string[] = [];
+  let existingPackageCountCeiling: number | null = null;
+  let existingManifestUsable = false;
+  const existingAbs = join(repoRoot, EXISTING_PACKAGES_REL_PATH);
+  if (existsSync(existingAbs)) {
+    try {
+      const parsed = parseExistingPackages(readFileSync(existingAbs, "utf8"));
+      existingPackages = parsed.existingPackages;
+      existingPackageCountCeiling = parsed.packageCountCeiling;
+      existingManifestUsable = true;
+      const grew = existingPackagesGrowth(existingPackages.length, parsed.packageCountCeiling);
+      if (grew !== null) {
+        extractedViolations.push({
+          packageName: "(existing-packages-manifest)",
+          symbol: null,
+          file: EXISTING_PACKAGES_REL_PATH,
+          specifier: null,
+          reason: "existing-packages-manifest-grew",
+          detail: grew,
+        });
+      }
+    } catch (error) {
+      extractedViolations.push({
+        packageName: "(existing-packages-manifest)",
+        symbol: null,
+        file: EXISTING_PACKAGES_REL_PATH,
+        specifier: null,
+        reason: "existing-packages-manifest-malformed",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  const existingSet = new Set(existingPackages);
+  const autoStrictPackages = existingManifestUsable
+    ? packages
+        .filter((pkg) => {
+          const rel = toPosix(repoRoot, pkg.dir);
+          return rel.startsWith("packages/") && !existingSet.has(pkg.name);
+        })
+        .map((pkg) => pkg.name)
+    : [];
+  const strictPackages = [...new Set([...autoStrictPackages, ...extractedPackages])].sort();
+  const strictSet = new Set(strictPackages);
 
   const records = new Map<string, ModuleRecord>();
   for (const file of files) {
@@ -877,7 +1014,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
         }
       }
 
-      // Extracted (recursive) clauses (a) and (c): resolve the target package for
+      // Strict (recursive) clauses (a) and (c): resolve the target package for
       // bare specifiers by name, for relative specifiers by candidate path (so an
       // unresolved relative internal import still counts as an internal attempt).
       const extractedTargetPackage =
@@ -886,7 +1023,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
           : statement.specifier.startsWith(".")
             ? ownerPackageOf(ctx, resolve(dirname(file), statement.specifier))
             : null;
-      if (extractedTargetPackage !== null && extractedSet.has(extractedTargetPackage)) {
+      if (extractedTargetPackage !== null && strictSet.has(extractedTargetPackage)) {
         if (!importerIsTest && importerPackage !== null && importerPackage !== extractedTargetPackage) {
           const consumers = extractedProdConsumers.get(extractedTargetPackage) ?? new Set<string>();
           consumers.add(importerPackage);
@@ -910,8 +1047,8 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
                 reason: "test-imports-internal-file",
                 detail:
                   kind === "relative"
-                    ? "test imports an extracted package by relative path; use the package name or a published exports subpath"
-                    : "test imports an extracted package through a deep or unpublished bare specifier; use the package name or a published exports subpath",
+                    ? "test imports a strict (new or declared extracted) package by relative path; test through the package name or a published exports subpath"
+                    : "test imports a strict (new or declared extracted) package through a deep or unpublished bare specifier; test through the package name or a published exports subpath",
               });
             }
           }
@@ -998,9 +1135,9 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     }
   }
 
-  // Extracted clause (b): every published symbol of a declared extracted package must
-  // have a non-test consumer outside that package (`tools/` files have no owner
-  // package and count as external). Zero tolerance — no baseline is consulted here.
+  // Strict clause (b): every published symbol of a strict package must have a
+  // non-test consumer outside that package (`tools/` files have no owner package
+  // and count as external). Zero tolerance — no baseline is consulted here.
   const pkgDirsRel = packages
     .map((p) => ({ dirRel: toPosix(repoRoot, p.dir), name: p.name }))
     .sort((a, b) => b.dirRel.length - a.dirRel.length);
@@ -1009,7 +1146,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
   for (const row of [...publishedRows.values()].sort(
     (a, b) => a.packageName.localeCompare(b.packageName) || a.symbol.localeCompare(b.symbol),
   )) {
-    if (!extractedSet.has(row.packageName)) continue;
+    if (!strictSet.has(row.packageName)) continue;
     const consumers = new Map<string, { file: string; kind: "test" | "non-test" }>();
     for (const originKey of row.origins) {
       for (const [consumerKey, consumer] of consumersByOrigin.get(originKey) ?? []) consumers.set(consumerKey, consumer);
@@ -1034,8 +1171,10 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     });
   }
 
-  // Extracted clause (c): the declaration must be honest.
-  for (const name of extractedPackages) {
+  // Strict clause (c): the package must be consumed in production by another
+  // package/app. Auto-new packages exist by construction; only a declared package
+  // can be missing.
+  for (const name of strictPackages) {
     if (!packagesByName.has(name)) {
       extractedViolations.push({
         packageName: name,
@@ -1049,10 +1188,11 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
       extractedViolations.push({
         packageName: name,
         symbol: null,
-        file: EXTRACTED_PACKAGES_REL_PATH,
+        file: extractedPackages.includes(name) ? EXTRACTED_PACKAGES_REL_PATH : EXISTING_PACKAGES_REL_PATH,
         specifier: null,
         reason: "declared-package-not-consumed-by-production",
-        detail: "no non-test file of another workspace package or app imports this declared extracted package",
+        detail:
+          "no non-test file of another workspace package or app imports this strict (new or declared extracted) package; a new package with no production consumer fails",
       });
     }
   }
@@ -1104,6 +1244,9 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     packageJsonCycles,
     fileCycles,
     extractedPackages,
+    existingPackages,
+    existingPackageCountCeiling,
+    strictPackages,
     extractedViolations,
   };
 }

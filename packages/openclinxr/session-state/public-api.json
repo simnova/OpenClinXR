@@ -20,12 +20,18 @@
       "buildActorModelContext",
       "createDurableExamFormEncounterBundlePins",
       "createMultiActorClinicalSession",
+      "createPersistenceSpikeStores",
       "durableExamStationEncounterBundlePinClaimScope",
       "durableExamStationEncounterBundlePinNotEvidenceFor",
+      "evaluateMultiActorPersistencePhase2Strategy",
       "launchPinnedStationAssetsFromPort",
+      "persistLatestInteractionTurn",
       "projectDurableClinicalEventForReview",
       "recordClinicalAction",
-      "routeActorInteraction"
+      "rehydrateRealtimeCacheFromDurableState",
+      "routeActorInteraction",
+      "updateActorSpatialState",
+      "writeRealtimeCacheSnapshot"
     ],
     "./accepted-scene-plan": [
       "DurableAcceptedScenePlanRecord",

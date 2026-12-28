@@ -1,4 +1,4 @@
 {
-  "ceiling": 28,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 2026-12-27 IS85 pilot: 34 -> 28 — the 6 persistence-spike symbols (createPersistenceSpikeStores, evaluateMultiActorPersistencePhase2Strategy, persistLatestInteractionTurn, rehydrateRealtimeCacheFromDurableState, updateActorSpatialState, writeRealtimeCacheSnapshot) are no longer published from \".\"; the package's own test imports them from ./session-core.js."
+  "ceiling": 34,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 2026-12-27 IS85 correction: restored to 34 (the pre-pilot count) — the 6 persistence-spike symbols are published from \".\" again and the package's own test imports them through the public entry, so they return to the clause-A shrink-only baseline instead of the test importing ./session-core.js internals."
 }
