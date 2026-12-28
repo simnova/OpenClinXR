@@ -156,7 +156,7 @@ function historyBytes(rel: string, ref = PRE_MAPS_REF): Uint8Array {
   const cached = historyCache.get(key);
   if (cached !== undefined) return cached;
   const expected = expectedHistorySha256(ref, rel);
-  const storeRoot = process.env.OPENCLINXR_ASSET_STORE?.trim() || "/Volumes/files/openclinxr-assets/store";
+  const storeRoot = process.env["OPENCLINXR_ASSET_STORE"]?.trim() || "/Volumes/files/openclinxr-assets/store";
   const stored = join(storeRoot, "sha256", expected, basename(rel));
   if (existsSync(stored)) {
     const bytes = toU8(readFileSync(stored));
