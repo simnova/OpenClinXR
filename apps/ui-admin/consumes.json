@@ -174,15 +174,7 @@
     "entrypoint": "./scenario-review-gate-panel",
     "names": [
       {
-        "name": "AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX",
-        "kind": "runtime"
-      },
-      {
         "name": "authoredScenarioContentIdentity",
-        "kind": "runtime"
-      },
-      {
-        "name": "resolveScenarioReviewGateDisplay",
         "kind": "runtime"
       },
       {
@@ -190,15 +182,7 @@
         "kind": "runtime"
       },
       {
-        "name": "SCENARIO_REVIEW_STALE_DECISION_DISPLAY",
-        "kind": "runtime"
-      },
-      {
         "name": "ScenarioReviewGatePanel",
-        "kind": "runtime"
-      },
-      {
-        "name": "scenarioReviewGatesAllowLearnerUse",
         "kind": "runtime"
       }
     ]

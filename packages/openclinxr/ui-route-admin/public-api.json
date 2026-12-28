@@ -43,13 +43,9 @@
       "ReviewReplayReadinessSummaryPanel"
     ],
     "./scenario-review-gate-panel": [
-      "AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX",
       "SCENARIO_REVIEW_RECORDABLE_DIMENSIONS",
-      "SCENARIO_REVIEW_STALE_DECISION_DISPLAY",
       "ScenarioReviewGatePanel",
-      "authoredScenarioContentIdentity",
-      "resolveScenarioReviewGateDisplay",
-      "scenarioReviewGatesAllowLearnerUse"
+      "authoredScenarioContentIdentity"
     ],
     "./seed-worldview-queue": [
       "SeedWorldviewQueue"

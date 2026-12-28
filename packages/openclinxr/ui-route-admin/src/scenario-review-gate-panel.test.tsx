@@ -5,7 +5,6 @@ import {
   SCENARIO_REVIEW_RATIONALE_IS_CALLER_SUPPLIED,
   SCENARIO_REVIEW_RECORDABLE_DIMENSIONS,
   ScenarioReviewGatePanel,
-  scenarioReviewGatesAllowLearnerUse,
 } from "./scenario-review-gate-panel.js";
 import type { AdminScenario } from "./admin-review-types.js";
 
@@ -179,15 +178,6 @@ describe("ScenarioReviewGatePanel", () => {
   });
 
   it("says faculty review is complete, and assets still have to be prepared, when all four decisions are current and assets are not ready", async () => {
-    expect(
-      scenarioReviewGatesAllowLearnerUse({
-        clinical: "approved",
-        psychometric: "approved",
-        legal: "approved",
-        simulationQa: "approved",
-      }),
-    ).toBe(true);
-
     const complete = {
       ...baseScenario,
       review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },

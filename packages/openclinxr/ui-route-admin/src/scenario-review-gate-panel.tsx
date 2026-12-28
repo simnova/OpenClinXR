@@ -112,8 +112,8 @@ function gateDisplayState(stateName: string): string {
   return SCENARIO_REVIEW_UNMADE_DECISION_DISPLAY;
 }
 
-export const SCENARIO_REVIEW_STALE_DECISION_DISPLAY = "stale" as const;
-export const AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX = "authoredContentIdentity:";
+const SCENARIO_REVIEW_STALE_DECISION_DISPLAY = "stale" as const;
+const AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX = "authoredContentIdentity:";
 
 /**
  * Root keys omitted from authored content identity (documented non-authored/transient):
@@ -138,7 +138,7 @@ export function authoredContentIdentityFromEvidenceRefs(evidenceRefs: readonly s
   return domainAuthoredContentIdentityFromEvidenceRefs(evidenceRefs);
 }
 
-export function resolveScenarioReviewGateDisplay(input: {
+function resolveScenarioReviewGateDisplay(input: {
   dimension: ScenarioReviewDimension;
   reviewLabel: string;
   scenarioId: string;
@@ -185,7 +185,7 @@ export function resolveScenarioReviewGateDisplay(input: {
   return rawDisplay;
 }
 
-export function scenarioReviewGatesAllowLearnerUse(
+function scenarioReviewGatesAllowLearnerUse(
   displays: Record<ScenarioReviewDimension, string>,
 ): boolean {
   return SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.every((dimension) => displays[dimension] === "approved");

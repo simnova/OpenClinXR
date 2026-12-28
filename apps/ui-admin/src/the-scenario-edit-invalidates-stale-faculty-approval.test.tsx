@@ -9,13 +9,9 @@ import {
   type FacultyCompileLockRow,
 } from "@openclinxr/ui-route-admin/faculty-compile-lock";
 import {
-  AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
   authoredScenarioContentIdentity,
-  resolveScenarioReviewGateDisplay,
   SCENARIO_REVIEW_RECORDABLE_DIMENSIONS,
-  SCENARIO_REVIEW_STALE_DECISION_DISPLAY,
   ScenarioReviewGatePanel,
-  scenarioReviewGatesAllowLearnerUse,
 } from "@openclinxr/ui-route-admin/scenario-review-gate-panel";
 
 beforeAll(() => {
@@ -84,7 +80,7 @@ function approvedHistory(scenario: AdminScenario, identity?: string): AdminScena
     comments: `${dimension} rationale`,
     evidenceRefs: [
       `evidence:local-admin:${scenario.scenarioId}:${dimension}`,
-      ...(identity === undefined ? [] : [`${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${identity}`]),
+      ...(identity === undefined ? [] : [`${"authoredContentIdentity:"}${identity}`]),
     ],
     reviewedAt: "2026-05-04T09:00:00.000Z",
   }));
@@ -95,89 +91,82 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     cleanup();
   });
 
-  it("does not treat unchanged review labels as a current approval without a matching-version decision", () => {
+  it("does not treat unchanged review labels as a current approval without a matching-version decision", async () => {
     const scenario = makeScenario();
-    const displays = Object.fromEntries(
-      SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.map((dimension) => [
-        dimension,
-        resolveScenarioReviewGateDisplay({
-          dimension,
-          reviewLabel: "approved",
-          scenarioId: scenario.scenarioId,
-          version: scenario.version,
-          currentAuthoredContentIdentity: authoredScenarioContentIdentity(scenario),
-          history: [],
-        }),
-      ]),
-    ) as Record<(typeof SCENARIO_REVIEW_RECORDABLE_DIMENSIONS)[number], string>;
+    render(
+      <ScenarioReviewGatePanel
+        scenario={scenario}
+        submitScenarioReview={vi.fn()}
+        listScenarioReviewDecisions={vi.fn(async () => [])}
+      />,
+    );
 
-    expect(displays.clinical).toBe(SCENARIO_REVIEW_STALE_DECISION_DISPLAY);
-    expect(scenarioReviewGatesAllowLearnerUse(displays)).toBe(false);
+    await waitFor(() => {
+      expect(screen.getByText("Clinical: stale")).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
+      "Faculty review not complete: Clinical, Psychometric, Legal, Simulation QA.",
+    );
   });
 
-  it("marks each dimension stale when version advances even if labels stay approved", () => {
+  it("marks each dimension stale when version advances even if labels stay approved", async () => {
     const v1 = makeScenario({ version: 1 });
     const identity = authoredScenarioContentIdentity(v1);
     const v2 = makeScenario({ version: 2, review: { ...approvedReview } });
 
-    for (const dimension of SCENARIO_REVIEW_RECORDABLE_DIMENSIONS) {
-      expect(
-        resolveScenarioReviewGateDisplay({
-          dimension,
-          reviewLabel: "approved",
-          scenarioId: v2.scenarioId,
-          version: v2.version,
-          currentAuthoredContentIdentity: authoredScenarioContentIdentity(v2),
-          history: approvedHistory(v1, identity),
-        }),
-      ).toBe(SCENARIO_REVIEW_STALE_DECISION_DISPLAY);
-    }
+    render(
+      <ScenarioReviewGatePanel
+        scenario={v2}
+        submitScenarioReview={vi.fn()}
+        listScenarioReviewDecisions={vi.fn(async () => approvedHistory(v1, identity))}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Clinical: stale")).toBeInTheDocument();
+      expect(screen.getByText("Psychometric: stale")).toBeInTheDocument();
+      expect(screen.getByText("Legal: stale")).toBeInTheDocument();
+      expect(screen.getByText("Simulation QA: stale")).toBeInTheDocument();
+    });
   });
 
-  it("marks gates stale when authored content identity moves at the same version", () => {
+  it("marks gates stale when authored content identity moves at the same version", async () => {
     const original = makeScenario();
     const edited = makeScenario({ title: "Pediatric Asthma With Parent Anxiety (edited stem)" });
     const originalIdentity = authoredScenarioContentIdentity(original);
     expect(originalIdentity).not.toBe(authoredScenarioContentIdentity(edited));
 
-    expect(
-      resolveScenarioReviewGateDisplay({
-        dimension: "clinical",
-        reviewLabel: "approved",
-        scenarioId: edited.scenarioId,
-        version: edited.version,
-        currentAuthoredContentIdentity: authoredScenarioContentIdentity(edited),
-        history: approvedHistory(original, originalIdentity),
-        boundAuthoredContentIdentity: originalIdentity,
-      }),
-    ).toBe(SCENARIO_REVIEW_STALE_DECISION_DISPLAY);
-    expect(
-      resolveScenarioReviewGateDisplay({
-        dimension: "psychometric",
-        reviewLabel: "approved",
-        scenarioId: edited.scenarioId,
-        version: edited.version,
-        currentAuthoredContentIdentity: authoredScenarioContentIdentity(edited),
-        history: approvedHistory(original, originalIdentity),
-        boundAuthoredContentIdentity: originalIdentity,
-      }),
-    ).toBe(SCENARIO_REVIEW_STALE_DECISION_DISPLAY);
+    render(
+      <ScenarioReviewGatePanel
+        scenario={edited}
+        submitScenarioReview={vi.fn()}
+        listScenarioReviewDecisions={vi.fn(async () => approvedHistory(original, originalIdentity))}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Clinical: stale")).toBeInTheDocument();
+      expect(screen.getByText("Psychometric: stale")).toBeInTheDocument();
+    });
   });
 
-  it("keeps a matching-version identity-bound approval current", () => {
+  it("keeps a matching-version identity-bound approval current", async () => {
     const scenario = makeScenario();
     const identity = authoredScenarioContentIdentity(scenario);
-    expect(
-      resolveScenarioReviewGateDisplay({
-        dimension: "legal",
-        reviewLabel: "approved",
-        scenarioId: scenario.scenarioId,
-        version: scenario.version,
-        currentAuthoredContentIdentity: identity,
-        history: approvedHistory(scenario, identity),
-        boundAuthoredContentIdentity: identity,
-      }),
-    ).toBe("approved");
+    render(
+      <ScenarioReviewGatePanel
+        scenario={scenario}
+        submitScenarioReview={vi.fn()}
+        listScenarioReviewDecisions={vi.fn(async () => approvedHistory(scenario, identity))}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Legal: approved")).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
+      "Faculty review complete.",
+    );
   });
 
   it("changes identity when environment is edited", () => {
@@ -347,7 +336,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
           reviewerSpecialty: "pediatrician",
           comments: "Re-reviewed edited stem for local formative only.",
           evidenceRefs: expect.arrayContaining([
-            `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${authoredScenarioContentIdentity(edited)}`,
+            `${"authoredContentIdentity:"}${authoredScenarioContentIdentity(edited)}`,
           ]),
         }),
       );
