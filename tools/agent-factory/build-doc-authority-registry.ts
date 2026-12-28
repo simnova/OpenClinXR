@@ -185,8 +185,6 @@ const retainedEvidence = new Set([
   "docs/openclinxr/local-realtime-voice-model-download-plan-2026-05-06.md",
   "docs/openclinxr/realtime-voice-transport-spike-2026-05-04.md",
   "docs/openclinxr/realtime-voice-transport-spike-2026-05-05.md",
-  "docs/openclinxr/server-side-multi-actor-state-persistence-phase2-2026-05-05.md",
-  "docs/openclinxr/server-side-multi-actor-state-spike-2026-05-05.md",
   "docs/openclinxr/spikes/vibevoice-local-voice-spike.md",
   "docs/openclinxr/uikitml-spatial-text-sidecar-2026-05-05.md",
 ]);

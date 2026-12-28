@@ -234,7 +234,7 @@ const FILE_CYCLES_BASELINE = join(ARCH_TESTS_DIR, "public-interface-file-cycles.
 const EXTRACTED_PACKAGES_DECLARATION = join(ARCH_TESTS_DIR, "public-interface-extracted-packages.json");
 const EXISTING_PACKAGES_MANIFEST = join(ARCH_TESTS_DIR, "public-interface-existing-packages.json");
 /** Baseline count pinned in `public-interface-existing-packages.json` (4ea1071b5). */
-const EXISTING_PACKAGES_COUNT_CEILING = 78;
+const EXISTING_PACKAGES_COUNT_CEILING = 77;
 
 function baselineText(path: string): string {
   return readFileSync(path, "utf8");

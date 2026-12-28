@@ -62,13 +62,11 @@ const packageBackedCapabilityArenaAppRoots = [
 const capabilityArenaPackageRoots = [
   "packages/openclinxr/arena/iwsdk-spike/",
   "packages/openclinxr/arena/model-vetting/",
-  "packages/openclinxr/arena/multi-actor-state-spike/",
   "packages/openclinxr/arena/physics-touch-contract/",
 ] as const;
 const capabilityArenaPackages = [
   "@openclinxr/iwsdk-spike",
   "@openclinxr/model-vetting",
-  "@openclinxr/multi-actor-state-spike",
   "@openclinxr/physics-touch-contract",
 ] as const;
 const nonProductionSupportPackages = [
@@ -837,7 +835,6 @@ describe("workspace architecture rules", () => {
     expect(arenaPackageManifestPaths.sort()).toEqual([
       "packages/openclinxr/arena/iwsdk-spike/package.json",
       "packages/openclinxr/arena/model-vetting/package.json",
-      "packages/openclinxr/arena/multi-actor-state-spike/package.json",
       "packages/openclinxr/arena/physics-touch-contract/package.json",
     ]);
     expect(misplacedSpikeManifestPaths).toEqual([]);
@@ -903,8 +900,6 @@ describe("workspace architecture rules", () => {
       {
         readmePath: "packages/openclinxr/arena/README.md",
         decisions: [
-          "0014-cellixjs-inspired-domain-contexts.md",
-          "0018-first-class-communication-style-layer.md",
           "0027-quest3-usb-webxr-smoke-gate.md",
           "0028-iwsdk-sidecar-spike.md",
         ],
@@ -922,13 +917,6 @@ describe("workspace architecture rules", () => {
           "0021-local-first-no-cloud-implementation-spikes.md",
           "0027-quest3-usb-webxr-smoke-gate.md",
           "0028-iwsdk-sidecar-spike.md",
-        ],
-      },
-      {
-        readmePath: "packages/openclinxr/arena/multi-actor-state-spike/README.md",
-        decisions: [
-          "0014-cellixjs-inspired-domain-contexts.md",
-          "0018-first-class-communication-style-layer.md",
         ],
       },
       {
@@ -1332,18 +1320,6 @@ describe("workspace architecture rules", () => {
     expect(recordsSource).toContain("databaseOnly: true");
     expect(conversationSource).toContain("durable_clinical_events");
     expect(conversationSource).not.toMatch(/clinicalEvent[\s\S]{0,120}(?:redis|redka|colyseus|bitecs|websocket|webtransport|quic|web3)/i);
-  });
-
-  it("prevents production code from importing the superseded multi-actor state spike", () => {
-    const spikePackage = "@openclinxr/multi-actor-state-spike";
-    const allowedSpikeRoots = ["packages/openclinxr/arena/multi-actor-state-spike/"];
-    const manifestViolations = workspacePackageDependencyFindings([spikePackage])
-      .filter((finding) => !finding.startsWith("packages/openclinxr/arena/multi-actor-state-spike/package.json:"));
-    const sourceViolations = sourceImportReferences(spikePackage)
-      .filter(({ filePath }) => !allowedSpikeRoots.some((root) => filePath.startsWith(root)))
-      .map(({ filePath, specifier }) => `source:${filePath}:${specifier}`);
-
-    expect([...manifestViolations, ...sourceViolations].sort()).toEqual([]);
   });
 
   it("keeps promoted session-state free of realtime framework and persistence dependencies", () => {

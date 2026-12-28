@@ -38,16 +38,6 @@
 @openclinxr/factory-stations | chooseHair
 @openclinxr/mock-realtime-voice-server | StoppableServer
 @openclinxr/mock-realtime-voice-server | runRealtimeVoiceProxyHarness
-@openclinxr/multi-actor-state-spike | buildActorModelContext
-@openclinxr/multi-actor-state-spike | createMultiActorClinicalSession
-@openclinxr/multi-actor-state-spike | createPersistenceSpikeStores
-@openclinxr/multi-actor-state-spike | evaluateMultiActorPersistencePhase2Strategy
-@openclinxr/multi-actor-state-spike | persistLatestInteractionTurn
-@openclinxr/multi-actor-state-spike | recordClinicalAction
-@openclinxr/multi-actor-state-spike | rehydrateRealtimeCacheFromDurableState
-@openclinxr/multi-actor-state-spike | routeActorInteraction
-@openclinxr/multi-actor-state-spike | updateActorSpatialState
-@openclinxr/multi-actor-state-spike | writeRealtimeCacheSnapshot
 @openclinxr/physics-touch-contract | currentTick
 @openclinxr/physics-touch-contract | runThreeWayCagematch
 @openclinxr/rest-promotion-harness | CONTROL_SCENARIO_ID

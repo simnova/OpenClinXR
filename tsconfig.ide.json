@@ -47,9 +47,6 @@
       "path": "./packages/openclinxr/arena/model-vetting"
     },
     {
-      "path": "./packages/openclinxr/arena/multi-actor-state-spike"
-    },
-    {
       "path": "./packages/openclinxr/arena/physics-touch-contract"
     },
     {

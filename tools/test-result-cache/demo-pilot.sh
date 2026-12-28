@@ -33,7 +33,6 @@ cat > "$LIST" <<'EOF'
 packages/openclinxr/xr-pose/src/supine-support-contact.test.ts
 packages/openclinxr/xr-dialogue/src/lip-sync-tier-select.test.ts
 packages/openclinxr/xr-dialogue/src/pp-seal.test.ts
-packages/openclinxr/arena/multi-actor-state-spike/src/multi-actor-state-spike.test.ts
 packages/openclinxr/scenario-runtime/src/scenario-runtime.test.ts
 packages/openclinxr/xr-sync-server/src/xr-sync-server.test.ts
 packages/openclinxr/session-state/src/session-state.test.ts
@@ -46,8 +45,7 @@ EOF
 SUPINE=packages/openclinxr/xr-pose/src/supine-support-contact.test.ts
 LIP_SYNC=packages/openclinxr/xr-dialogue/src/lip-sync-tier-select.test.ts
 PP_SEAL=packages/openclinxr/xr-dialogue/src/pp-seal.test.ts
-MULTI=packages/openclinxr/arena/multi-actor-state-spike/src/multi-actor-state-spike.test.ts
-SCENARIO=packages/openclinxr/scenario-runtime/src/scenario-runtime.test.ts
+MULTI=SCENARIO=packages/openclinxr/scenario-runtime/src/scenario-runtime.test.ts
 SYNC_SERVER=packages/openclinxr/xr-sync-server/src/xr-sync-server.test.ts
 SESSION=packages/openclinxr/session-state/src/session-state.test.ts
 TELEMETRY=packages/openclinxr/telemetry/src/telemetry.test.ts
@@ -129,7 +127,6 @@ printf '\000' >> "$GLB"
 run_cache c-glb
 check has "$SUPINE" "$DEMO_TMP/c-glb.json"
 check not "$PP_SEAL" "$DEMO_TMP/c-glb.json"
-check not "$MULTI" "$DEMO_TMP/c-glb.json"
 check not "$SESSION" "$DEMO_TMP/c-glb.json"
 cp "$DEMO_TMP/glb.bak" "$GLB"
 
@@ -139,17 +136,15 @@ cp "$METRICS" "$DEMO_TMP/metrics.bak"
 printf '\n' >> "$METRICS"
 run_cache d-docs-read
 check has "$PP_SEAL" "$DEMO_TMP/d-docs-read.json"
-check not "$MULTI" "$DEMO_TMP/d-docs-read.json"
 check not "$TELEMETRY" "$DEMO_TMP/d-docs-read.json"
 cp "$DEMO_TMP/metrics.bak" "$METRICS"
 
-# (e) the docs path multi-actor-state-spike only mentions in provenance data
-# is created. That run also re-misses pp-seal (metrics restore flip).
+# (e) a docs path only mentioned as data (never read) is created.
+# That run also re-misses pp-seal (metrics restore flip).
 if [ -e "$MENTIONED_DOCS" ]; then cp "$MENTIONED_DOCS" "$DEMO_TMP/mentioned.bak";
 else MENTIONED_CREATED=1; fi
 printf '{"is89":"demo-probe"}\n' > "$MENTIONED_DOCS"
 run_cache e-docs-mention
-check not "$MULTI" "$DEMO_TMP/e-docs-mention.json"
 check not "$SESSION" "$DEMO_TMP/e-docs-mention.json"
 restore_all
 # restore_all already put metrics/glb/source back (idempotent copies) and
@@ -161,7 +156,6 @@ restore_all
 run_cache f-env OPENROUTER_API_KEY=is89-demo-value
 check has "$SCENARIO" "$DEMO_TMP/f-env.json"
 check not "$SUPINE" "$DEMO_TMP/f-env.json"
-check not "$MULTI" "$DEMO_TMP/f-env.json"
 check not "$LIP_SYNC" "$DEMO_TMP/f-env.json"
 
 # (g) create then remove ~/.openclinxr-cache/grok-voice under the temp HOME.
@@ -170,12 +164,10 @@ mkdir -p "$FAKE_HOME/.openclinxr-cache/grok-voice"
 run_cache g-home-create
 check has "$LIP_SYNC" "$DEMO_TMP/g-home-create.json"
 check not "$SUPINE" "$DEMO_TMP/g-home-create.json"
-check not "$MULTI" "$DEMO_TMP/g-home-create.json"
 rm -rf "$FAKE_HOME/.openclinxr-cache/grok-voice"
 run_cache g-home-remove
 check has "$LIP_SYNC" "$DEMO_TMP/g-home-remove.json"
 check not "$SUPINE" "$DEMO_TMP/g-home-remove.json"
-check not "$MULTI" "$DEMO_TMP/g-home-remove.json"
 
 # (h) append a comment to a source module pp-seal loads; dependents rerun
 # (generated-drive-scalar reads every source file as text, so it reruns too).
@@ -183,7 +175,6 @@ cp "$SOURCE_MOD" "$DEMO_TMP/source.bak"
 printf '\n// is89 demo probe comment\n' >> "$SOURCE_MOD"
 run_cache h-source
 check has "$PP_SEAL" "$DEMO_TMP/h-source.json"
-check not "$MULTI" "$DEMO_TMP/h-source.json"
 check not "$SESSION" "$DEMO_TMP/h-source.json"
 check not "$SCENARIO" "$DEMO_TMP/h-source.json"
 cp "$DEMO_TMP/source.bak" "$SOURCE_MOD"
@@ -194,7 +185,6 @@ cp "$DEMO_TMP/source.bak" "$SOURCE_MOD"
 printf 'export {};\n' > "$DIST_PROBE"
 run_cache i-dist
 check has "$SYNC_SERVER" "$DEMO_TMP/i-dist.json"
-check not "$MULTI" "$DEMO_TMP/i-dist.json"
 check not "$LIP_SYNC" "$DEMO_TMP/i-dist.json"
 check not "$SESSION" "$DEMO_TMP/i-dist.json"
 rm -f "$DIST_PROBE"

@@ -29,7 +29,6 @@
     "@openclinxr/model-vetting",
     "@openclinxr/model-vetting-studio",
     "@openclinxr/motion-compiler",
-    "@openclinxr/multi-actor-state-spike",
     "@openclinxr/physics-touch-artifacts",
     "@openclinxr/physics-touch-contract",
     "@openclinxr/png-measure",
@@ -79,7 +78,7 @@
     "@openclinxr/xr-trace-readiness",
     "physics-clinical-touch"
   ],
-  "packageCountCeiling": 78,
+  "packageCountCeiling": 77,
   "baselineCommit": "4ea1071b5 (origin/main before PR #815 / IS-85)",
   "notes": "Workspace packages that existed at the baseline commit, generated from 4ea1071b5. SHRINK-ONLY: packageCountCeiling is pinned to the baseline count; adding a name (list length above the ceiling, or raising the ceiling) grandfathers a new package and fails the public-interface check. Removing a name is allowed only when its package is deleted (a removed name for a still-existing package makes that package strict/new). Any packages/ workspace package not listed here is NEW and automatically held to the strict recursive rules (clauses E(a)-(c)) with no declaration needed. Apps (apps/, apps/arena/) are listed for completeness but are composition roots, not auto-strict library packages."
 }
