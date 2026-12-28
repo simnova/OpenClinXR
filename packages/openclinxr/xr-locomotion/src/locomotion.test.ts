@@ -1,6 +1,6 @@
 import { Group, Object3D } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyDeterministicPortalPreviewStart, applyGeneratedHumanoidRoleSpecificPosture, applyLocomotion, buildExamineeLocomotionEvidence, createExamineeLocomotionTrail, createKeyboardLocomotion, createXrHandGestureLocomotionState, createXrHandSelectState, formatHandSelectStatus, formatPortalTransitionEvidence, isLocomotionVectorActive, isXrHandPinching, maybeCompleteTraceActionFromHandSelect, type PortalTransitionContext, parsePortalPreviewStart, type RolePostureContext, recordHandSelectTraceLatency, sampleRoomScalePose, updateExamineeLocomotionTrail, updatePortalTransitionEvidence } from "./index.js";
+import { applyDeterministicPortalPreviewStart, applyGeneratedHumanoidRoleSpecificPosture, applyLocomotion, buildExamineeLocomotionEvidence, createExamineeLocomotionTrail, createKeyboardLocomotion, createXrHandGestureLocomotionState, createXrHandSelectState, formatHandSelectStatus, formatPortalTransitionEvidence, maybeCompleteTraceActionFromHandSelect, type PortalTransitionContext, parsePortalPreviewStart, type RolePostureContext, recordHandSelectTraceLatency, sampleRoomScalePose, updateExamineeLocomotionTrail, updatePortalTransitionEvidence } from "./index.js";
 import { clampLocomotionUnit, createXrHandGestureHandState, handednessForHand, handSelectEvidence, isTrackedHandVisible, locomotionDeadzone, resetHandGestureHandState, resetHandSelectState } from "./locomotion.js";import { updateReusableExteriorAnteroomVisibility } from "./portal-trail.js";
 import { applyScenarioDerivedFamilyPosture } from "./role-posture.js";
 
@@ -42,8 +42,27 @@ describe("locomotion maths", () => {
     expect(clampLocomotionUnit(-2)).toBe(-1);
     expect(locomotionDeadzone(0.05)).toBe(0);
     expect(locomotionDeadzone(0.5)).toBe(0.5);
-    expect(isLocomotionVectorActive({ forward: 0, strafe: 0, turn: 0 })).toBe(false);
-    expect(isLocomotionVectorActive({ forward: 0, strafe: 0, turn: 0.5 })).toBe(true);
+    // Vector-active behaviour through the published applyLocomotion drive:
+    // a zero keyboard vector activates no locomotion source; a turn-only
+    // vector activates the keyboard source.
+    const drive = (keyboardLocomotion: { forward: number; strafe: number; turn: number }) =>
+      applyLocomotion({
+        deltaSeconds: 1,
+        keyboardLocomotion,
+        locomotionRig: new Group(),
+        now: 1000,
+        renderer: { xr: { getHand: () => new Group() } },
+        session: undefined,
+        lastInputObservedAtMs: null,
+        lastLocomotionAtMs: null,
+        handModelCount: 0,
+        handModelStatus: "pending_immersive_session",
+        handGestureLocomotionState: createXrHandGestureLocomotionState(),
+        previousRoomScalePose: null,
+        roomScalePose: null,
+      });
+    expect(drive({ forward: 0, strafe: 0, turn: 0 }).activeLocomotionSource).toBe("none");
+    expect(drive({ forward: 0, strafe: 0, turn: 0.5 }).activeLocomotionSource).toBe("keyboard");
   });
 
   it("creates independent gesture and select state", () => {
@@ -83,7 +102,17 @@ describe("locomotion maths", () => {
     hand.userData["openClinXrHandedness"] = "right";
     expect(handednessForHand(hand as never, 0)).toBe("right");
     expect(isTrackedHandVisible(hand as never)).toBe(false);
-    expect(isXrHandPinching(hand as never)).toBe(false);
+    // Pinch read through the published hand-select completion: an invisible
+    // hand with no finger joints reports rightPinch false.
+    const pinchEvidence = maybeCompleteTraceActionFromHandSelect({
+      renderer: { xr: { getHand: () => hand } },
+      handSelectState: createXrHandSelectState(),
+      now: 100,
+      controllerInputActive: false,
+      isFullVrPresenting: () => true,
+      onSelect: () => true,
+    });
+    expect(pinchEvidence.rightPinch).toBe(false);
   });
 });
 

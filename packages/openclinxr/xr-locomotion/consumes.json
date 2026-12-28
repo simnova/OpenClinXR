@@ -64,16 +64,6 @@
         "via": "own-test"
       },
       {
-        "name": "isLocomotionVectorActive",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "isXrHandPinching",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "maybeCompleteTraceActionFromHandSelect",
         "kind": "runtime",
         "via": "own-test"

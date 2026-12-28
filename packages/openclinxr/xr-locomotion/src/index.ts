@@ -11,8 +11,6 @@ export {
   createXrHandGestureLocomotionState,
   createXrHandSelectState,
   formatHandSelectStatus,
-  isLocomotionVectorActive,
-  isXrHandPinching,
   maybeCompleteTraceActionFromHandSelect,
   recordHandSelectTraceLatency,
   sampleRoomScalePose,

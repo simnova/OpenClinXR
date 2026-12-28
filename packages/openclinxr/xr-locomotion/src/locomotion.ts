@@ -44,7 +44,7 @@ export function locomotionDeadzone(value: number): number {
   return Math.abs(value) < XR_LOCOMOTION_GAMEPAD_DEADZONE ? 0 : clampLocomotionUnit(value);
 }
 
-export function isLocomotionVectorActive(vector: LocomotionVectorEvidence): boolean {
+function isLocomotionVectorActive(vector: LocomotionVectorEvidence): boolean {
   return Math.abs(vector.forward) > 0 || Math.abs(vector.strafe) > 0 || Math.abs(vector.turn) > 0;
 }
 
@@ -125,7 +125,7 @@ export function isTrackedHandVisible(hand: XrHandGroup): boolean {
   return Boolean(hand.visible || hand.joints?.["wrist"]?.visible || hand.joints?.["index-finger-tip"]?.visible);
 }
 
-export function isXrHandPinching(hand: XrHandGroup): boolean {
+function isXrHandPinching(hand: XrHandGroup): boolean {
   const indexTip = hand.joints?.["index-finger-tip"];
   const thumbTip = hand.joints?.["thumb-tip"];
   if (!indexTip?.visible || !thumbTip?.visible) {
