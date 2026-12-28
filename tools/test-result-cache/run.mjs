@@ -3,6 +3,7 @@
 //
 //   node tools/test-result-cache/run.mjs [--cache-dir DIR]
 //       [--files-from LIST | <explicit test files...>] [--json OUT]
+//       [--shadow] [--no-store]
 //
 // Candidate files default to the exact spine unit list (lib.includedTestFiles
 // reproduces tools/spine/checks/unit.ts:15-31). A file with a stored PASS
@@ -14,6 +15,13 @@
 // config (env setup), and default+json reporters. Records are stored only
 // for files that passed, unioning newly observed inputs with previously
 // recorded ones. Failures are never stored.
+//
+// Shadow mode (--shadow, or IS89_SHADOW=1): probe exactly as normal, but
+// execute every candidate (would-be hits included) and compare each
+// would-be hit against its actual result. A would-be hit that does not pass
+// is a soundness violation and makes the runner exit non-zero. Nothing is
+// skipped in shadow mode. --no-store probes and compares without writing
+// any PASS record (passes are still stored by default in shadow mode).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -26,6 +34,7 @@ import {
   classifyChild,
   classifyFsPath,
   classifyStackOrigin,
+  compareShadow,
   computeGlobal,
   computeKey,
   defaultCtx,
@@ -55,8 +64,12 @@ const repoRoot = path.resolve(HERE, "..", "..");
 const tracerAbs = path.join(HERE, "tracer.mjs");
 const wrapperAbs = path.join(HERE, "vitest.is89.config.ts");
 
+function parseBoolFlag(value) {
+  return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
+}
+
 function parseArgs(argv) {
-  const out = { cacheDir: null, filesFrom: null, json: null, files: [] };
+  const out = { cacheDir: null, filesFrom: null, json: null, files: [], shadow: null, noStore: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--cache-dir") out.cacheDir = argv[++i];
@@ -65,6 +78,10 @@ function parseArgs(argv) {
     else if (a.startsWith("--files-from=")) out.filesFrom = a.slice("--files-from=".length);
     else if (a === "--json") out.json = argv[++i];
     else if (a.startsWith("--json=")) out.json = a.slice("--json=".length);
+    else if (a === "--shadow") out.shadow = true;
+    else if (a.startsWith("--shadow=")) out.shadow = parseBoolFlag(a.slice("--shadow=".length));
+    else if (a === "--no-store") out.noStore = true;
+    else if (a.startsWith("--no-store=")) out.noStore = parseBoolFlag(a.slice("--no-store=".length));
     else if (a === "--") continue;
     else if (a === "--help" || a === "-h") out.help = true;
     else out.files.push(a);
@@ -213,10 +230,12 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     console.log(
-      "usage: node tools/test-result-cache/run.mjs [--cache-dir DIR] [--files-from LIST | files...] [--json OUT]",
+      "usage: node tools/test-result-cache/run.mjs [--cache-dir DIR] [--files-from LIST | files...] [--json OUT] [--shadow] [--no-store]",
     );
     return 0;
   }
+  // --shadow on the CLI wins over the environment; IS89_SHADOW=1 also enables it.
+  const shadow = args.shadow ?? parseBoolFlag(process.env.IS89_SHADOW ?? "");
   const ctx = defaultCtx(repoRoot);
   const cacheDir = path.resolve(
     args.cacheDir ?? process.env.IS89_CACHE_DIR ?? path.join(homedir(), ".cache", "openclinxr-test-result-cache"),
@@ -264,11 +283,17 @@ async function main() {
     else misses.push({ file, reasons: mismatches });
   }
 
-  // ---- execute misses exactly like spine, plus instrumentation ----
+  // ---- execute exactly like spine, plus instrumentation ----
+  // Normal mode executes misses only. Shadow mode executes every candidate
+  // (would-be hits included) with the same invocation, then compares.
+  const toExecute = shadow ? [...candidates] : misses.map((m) => m.file);
   const failed = [];
+  const soundnessViolations = []; // [{file, status}] (shadow mode only)
+  let executed = 0;
   let vitestExitCode = null;
   let traceDir = null;
-  if (misses.length > 0) {
+  if (toExecute.length > 0) {
+    executed = toExecute.length;
     traceDir = mkdtempSync(path.join(tmpdir(), "is89-trace-"));
     const jsonOut = path.join(traceDir, "vitest.json");
     const vitestArgs = [
@@ -289,10 +314,10 @@ async function main() {
       "--reporter=default",
       "--reporter=json",
       `--outputFile.json=${jsonOut}`,
-      ...misses.map((m) => m.file),
+      ...toExecute,
     ];
     console.log(
-      `is89-cache: ${candidates.length} files, ${hits.length} hits, ${misses.length} misses; running vitest (maxWorkers=${ctx.maxWorkers})`,
+      `is89-cache: ${candidates.length} files, ${hits.length} hits, ${misses.length} misses; running vitest (maxWorkers=${ctx.maxWorkers})${shadow ? " [shadow: executing all candidates]" : ""}`,
     );
     const res = spawnSync("pnpm", vitestArgs, {
       cwd: repoRoot,
@@ -312,9 +337,17 @@ async function main() {
       } catch {}
     }
     const passedFiles = [];
-    for (const m of misses) {
-      if (statusByFile.get(m.file) === "passed") passedFiles.push(m.file);
-      else failed.push(m.file); // failed, errored, or absent from report: never stored
+    for (const file of toExecute) {
+      if (statusByFile.get(file) === "passed") passedFiles.push(file);
+      else failed.push(file); // failed, errored, or absent from report: never stored
+    }
+    if (shadow) {
+      soundnessViolations.push(...compareShadow(hits, statusByFile).violations);
+      // A would-be hit that did not pass matched the current inputs, so its
+      // stored pass is unsound. Drop it so no later run can reuse it.
+      if (!args.noStore) {
+        for (const v of soundnessViolations) rmSync(recordPathFor(v.file), { force: true });
+      }
     }
 
     // ---- harvest traces + module graph, store PASS records (unioned) ----
@@ -550,7 +583,7 @@ async function main() {
         }),
         storedAt: new Date().toISOString(),
       };
-      atomicWriteJson(recordPathFor(file), record);
+      if (!args.noStore) atomicWriteJson(recordPathFor(file), record);
     }
   }
 
@@ -565,6 +598,38 @@ async function main() {
   for (const f of failed) console.log(`  FAILED ${f}`);
   if (failed.length > 0) console.log("is89-cache: failed files are never cached; they will rerun next time");
 
+  const missReasonHistogram = {};
+  for (const m of misses) {
+    for (const r of m.reasons) {
+      const key = r.split(":")[0];
+      missReasonHistogram[key] = (missReasonHistogram[key] ?? 0) + 1;
+    }
+  }
+  const shadowInfo = shadow
+    ? {
+        total: candidates.length,
+        wouldReuse: hits.length,
+        wouldRerun: misses.length,
+        executed,
+        failed: failed.length,
+        soundnessViolations: soundnessViolations.length,
+        soundnessViolationFiles: soundnessViolations,
+        missReasonHistogram,
+        noStore: args.noStore,
+      }
+    : null;
+  if (shadowInfo) {
+    console.log(
+      `is89-cache: shadow total=${shadowInfo.total} wouldReuse=${shadowInfo.wouldReuse} wouldRerun=${shadowInfo.wouldRerun} executed=${shadowInfo.executed} failed=${shadowInfo.failed} soundnessViolations=${shadowInfo.soundnessViolations}`,
+    );
+    for (const v of soundnessViolations) {
+      console.log(`  SOUNDNESS VIOLATION ${v.file}: would-be hit but actual status is ${v.status}`);
+    }
+    if (soundnessViolations.length > 0) {
+      console.log("is89-cache: shadow mode found unsound would-be reuse(s); see SOUNDNESS VIOLATION lines above");
+    }
+  }
+
   if (args.json) {
     atomicWriteJson(path.resolve(args.json), {
       total: candidates.length,
@@ -574,6 +639,7 @@ async function main() {
       uncacheable: uncacheableFiles,
       vitestExitCode,
       elapsedMs,
+      ...(shadowInfo ? { shadow: shadowInfo } : {}),
     });
   }
   if (traceDir && process.env.IS89_KEEP_TRACE !== "1") {
@@ -583,7 +649,7 @@ async function main() {
   } else if (traceDir) {
     console.log(`is89-cache: trace dir kept at ${traceDir}`);
   }
-  return failed.length > 0 || (vitestExitCode !== null && vitestExitCode !== 0) ? 1 : 0;
+  return failed.length > 0 || soundnessViolations.length > 0 || (vitestExitCode !== null && vitestExitCode !== 0) ? 1 : 0;
 }
 
 main().then(

@@ -955,3 +955,34 @@ export function dynamicEnvHash(env) {
   const keys = Object.keys(env).filter((k) => !isIgnoredEnvKey(k) && !isVolatileEnvKey(k)).sort();
   return sha256(keys.map((k) => `${k}=${env[k]}`).join("\n"));
 }
+
+/**
+ * Shadow-mode soundness comparison (pure). `predictedHits` are the files the
+ * probe phase classified as cache hits; `statusByFile` maps a file to its
+ * actual vitest status ("passed", "failed", ...) as a Map or plain object.
+ * A predicted hit whose actual status is not "passed" (failed, errored, or
+ * missing from the report) is a soundness violation: reusing the stored
+ * pass for it would have been unsound. Predicted misses are never
+ * violations, whatever their actual status.
+ */
+export function compareShadow(predictedHits, statusByFile) {
+  const hits = predictedHits ?? [];
+  const statusOf = (file) => {
+    if (!statusByFile) return undefined;
+    if (typeof statusByFile.get === "function") return statusByFile.get(file);
+    return statusByFile[file];
+  };
+  const violations = [];
+  for (const file of hits) {
+    const status = statusOf(file);
+    if (status !== "passed") violations.push({ file, status: status ?? "missing" });
+  }
+  return {
+    violations,
+    soundnessViolations: violations,
+    violationFiles: violations.map((v) => v.file),
+    checked: hits.length,
+    passed: hits.length - violations.length,
+    soundnessViolationCount: violations.length,
+  };
+}

@@ -11,6 +11,7 @@ import {
   classifyChild,
   classifyFsPath,
   classifyStackOrigin,
+  compareShadow,
   computeGlobal,
   defaultCtx,
   envValueHash,
@@ -399,4 +400,52 @@ test("tree input files walk source trees and skip node_modules/dist", (t) => {
   assert.ok(files.includes("src/mod.ts"), files.join(","));
   assert.ok(files.includes("src/extra.json"), files.join(","));
   assert.ok(!files.some((p) => p.includes("node_modules") || p.startsWith("dist/")), files.join(","));
+});
+
+test("shadow comparison: predicted hits that passed are in agreement (no violations)", () => {
+  const statusByFile = new Map([
+    ["src/a.test.ts", "passed"],
+    ["src/b.test.ts", "passed"],
+  ]);
+  const r = compareShadow(["src/a.test.ts", "src/b.test.ts"], statusByFile);
+  assert.deepEqual(r.violations, []);
+  assert.deepEqual(r.soundnessViolations, []);
+  assert.deepEqual(r.violationFiles, []);
+  assert.equal(r.soundnessViolationCount, 0);
+  assert.equal(r.checked, 2);
+  assert.equal(r.passed, 2);
+});
+
+test("shadow comparison: a predicted hit that failed is a soundness violation", () => {
+  const statusByFile = new Map([
+    ["src/a.test.ts", "passed"],
+    ["src/b.test.ts", "failed"],
+  ]);
+  const r = compareShadow(["src/a.test.ts", "src/b.test.ts"], statusByFile);
+  assert.deepEqual(r.violations, [{ file: "src/b.test.ts", status: "failed" }]);
+  assert.deepEqual(r.violationFiles, ["src/b.test.ts"]);
+  assert.equal(r.soundnessViolationCount, 1);
+  assert.equal(r.passed, 1);
+});
+
+test("shadow comparison: a predicted miss that failed is not a violation", () => {
+  // src/b.test.ts was predicted as a miss (not in predictedHits); its actual
+  // failure is an ordinary failure, never a soundness violation.
+  const statusByFile = new Map([
+    ["src/a.test.ts", "passed"],
+    ["src/b.test.ts", "failed"],
+  ]);
+  const r = compareShadow(["src/a.test.ts"], statusByFile);
+  assert.deepEqual(r.violations, []);
+  assert.equal(r.soundnessViolationCount, 0);
+});
+
+test("shadow comparison: errored and missing predicted hits are violations; plain-object status works", () => {
+  const errored = compareShadow(["src/a.test.ts"], { "src/a.test.ts": "errored" });
+  assert.deepEqual(errored.violations, [{ file: "src/a.test.ts", status: "errored" }]);
+  const missing = compareShadow(["src/a.test.ts"], new Map());
+  assert.deepEqual(missing.violations, [{ file: "src/a.test.ts", status: "missing" }]);
+  const noHits = compareShadow([], new Map([["src/a.test.ts", "failed"]]));
+  assert.deepEqual(noHits.violations, []);
+  assert.equal(noHits.checked, 0);
 });

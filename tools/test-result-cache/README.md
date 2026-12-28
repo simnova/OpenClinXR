@@ -6,6 +6,7 @@ it automatically; run it explicitly:
 
 ```bash
 node tools/test-result-cache/run.mjs [--cache-dir DIR] [--json OUT] [test files...]
+node tools/test-result-cache/run.mjs --shadow [--no-store] [--cache-dir DIR] [--json OUT] [test files...]
 node --test tools/test-result-cache/runner.node-test.mjs
 ```
 
@@ -54,6 +55,27 @@ script import graphs are declared statically (module loading bypasses the
 fs patches). Everything else (native servers such as `mongod`, the
 `tsc --api` protocol, nested vitest runs, python/mise children, git writes,
 external network) is marked uncacheable and always runs.
+
+## Shadow mode
+
+`--shadow` (or `IS89_SHADOW=1`) connects the cache to a normal run without
+skipping anything, so reuse soundness can be measured. The runner probes
+and classifies every candidate exactly as in normal mode (would-be hits vs
+misses), then executes every candidate — would-be hits included — with the
+same Vitest invocation normal mode uses for misses. A would-be hit whose
+actual result is not `passed` (failed, errored, or missing from the report)
+is a **soundness violation**: it is printed as `SOUNDNESS VIOLATION ...`,
+listed in the JSON output, and makes the runner exit non-zero (any executed
+failure or non-zero Vitest exit also exits non-zero, as in normal mode).
+
+Shadow mode prints and, with `--json`, reports a `shadow` object:
+`total`, `wouldReuse` (would-be hits), `wouldRerun` (misses), `executed`,
+`failed`, `soundnessViolations` (count), `soundnessViolationFiles`
+(`[{file, status}]`), and a `missReasonHistogram` keyed by miss-reason
+prefix. Without `--shadow` the JSON and console output are unchanged.
+Shadow mode still stores PASS records for passed files by default, exactly
+like normal mode; `--no-store` probes, executes and compares without
+writing any record.
 
 ## Known limitations
 
