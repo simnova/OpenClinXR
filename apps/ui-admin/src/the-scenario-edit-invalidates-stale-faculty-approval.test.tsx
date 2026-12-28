@@ -14,7 +14,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 /** Stands in for the version id the server issues; what counts as a change is tested in domain and the API. */
 function serverIssuedIdentity(scenario: AdminScenario): string {
-  return `id-of-${JSON.stringify(scenario)}`;
+  return `id-of-${JSON.stringify({ ...scenario, authoredContentIdentity: undefined })}`;
 }
 
 beforeAll(() => {
