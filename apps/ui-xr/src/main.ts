@@ -3361,10 +3361,8 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       captureSummary,
       humanoidSpeechEvidence: window.__openClinXrHumanoidSpeechEvidence ?? null,
     });
-    // Standing-idle sway, composed onto each actor's persistent heading. The supine exclusion (a
-    // recumbent root's orientation is owned by the plant hold) and the compose-not-assign rule moved
-    // with it to @openclinxr/xr-runtime-state, unchanged.
-    if (!previewLatchHold) applyStationIdleSway({ patient, nurse, nowMs: frameNowMs });
+    // Both staged people keep their placed heading; idle movement is in their joints.
+    if (!previewLatchHold) applyStationIdleSway({ patient, nurse });
     renderer.render(scene, window.__openClinXrDebugHoldCamera ?? camera);
   }
 

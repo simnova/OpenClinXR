@@ -22,9 +22,8 @@ const PIN_OFFSET_MS = 480;
 const NOW_MS = 2000;
 const DT = 1 / 60;
 
-function legacyRotationZ(nowMs: number, phaseOffsetMs: number): number {
-  const t = (nowMs + phaseOffsetMs) / 1000;
-  return Math.sin(t * 0.72) * 0.012 + Math.sin(t * 0.43) * 0.012;
+function legacyIdleSeconds(nowMs: number, phaseOffsetMs: number): number {
+  return (nowMs + phaseOffsetMs) / 1000;
 }
 
 function setPin(name: string, value: number): void {
@@ -125,27 +124,32 @@ function makeSlot(mixer?: { update: ReturnType<typeof vi.fn>; setTime: ReturnTyp
 
 const CAMERA = { position: { x: 0, y: 1.6, z: 3 } } as unknown as THREE.PerspectiveCamera;
 
+/** The clock the actor's idle movement ran on this frame. */
+function idleSeconds(slot: GeneratedHumanoidAnimationSlot): number {
+  return (slot.root.userData["openClinXrBodyMotionCue"] as { idleSeconds: number }).idleSeconds;
+}
+
 describe("deterministic capture phase pin (resolveIdleLifePhaseSeconds via the frame loop)", () => {
   it("ignores the phase pin without the deterministic clock", () => {
     setPin("__openClinXrPinPhaseOffsetMs", PIN_OFFSET_MS);
     const slot = makeSlot();
     updateGeneratedHumanoidAnimations(makeCtx([slot], false), DT, NOW_MS, CAMERA, null);
-    expect(slot.root.rotation.z).toBeCloseTo(legacyRotationZ(NOW_MS, PHASE_OFFSET_MS), 10);
+    expect(idleSeconds(slot)).toBeCloseTo(legacyIdleSeconds(NOW_MS, PHASE_OFFSET_MS), 10);
   });
 
   it("replaces phaseOffsetMs with the pin under the deterministic clock", () => {
     // Sanity: the pin value really would move the pose, so equality below is the pin at work.
-    expect(legacyRotationZ(NOW_MS, PIN_OFFSET_MS)).not.toBeCloseTo(legacyRotationZ(NOW_MS, PHASE_OFFSET_MS), 6);
+    expect(legacyIdleSeconds(NOW_MS, PIN_OFFSET_MS)).not.toBeCloseTo(legacyIdleSeconds(NOW_MS, PHASE_OFFSET_MS), 6);
     setPin("__openClinXrPinPhaseOffsetMs", PIN_OFFSET_MS);
     const slot = makeSlot();
     updateGeneratedHumanoidAnimations(makeCtx([slot], true), DT, NOW_MS, CAMERA, null);
-    expect(slot.root.rotation.z).toBeCloseTo(legacyRotationZ(NOW_MS, PIN_OFFSET_MS), 10);
+    expect(idleSeconds(slot)).toBeCloseTo(legacyIdleSeconds(NOW_MS, PIN_OFFSET_MS), 10);
   });
 
   it("keeps the stock phaseOffsetMs path under the deterministic clock with no pin", () => {
     const slot = makeSlot();
     updateGeneratedHumanoidAnimations(makeCtx([slot], true), DT, NOW_MS, CAMERA, null);
-    expect(slot.root.rotation.z).toBeCloseTo(legacyRotationZ(NOW_MS, PHASE_OFFSET_MS), 10);
+    expect(idleSeconds(slot)).toBeCloseTo(legacyIdleSeconds(NOW_MS, PHASE_OFFSET_MS), 10);
   });
 });
 

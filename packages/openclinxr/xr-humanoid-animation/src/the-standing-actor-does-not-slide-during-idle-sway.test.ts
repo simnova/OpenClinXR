@@ -37,8 +37,7 @@ import {
  * supine postures, or any browser-observed capture.
  *
  * ## FIXED
- * The sway now composes into `rotation.z` (a lean about the root's own near-floor origin) instead of
- * `position.x` (a rigid translation). Diagnosis header kept; do not rewrite the numbers above.
+ * The root carries no sway at all: idle movement is in the joints (idle-life-mod.ts). Diagnosis header kept; do not rewrite the numbers above.
  */
 
 const PERCEPTUAL_FLOOR_METERS = 0.005; // measurement-rubric.ts:65, duplicated across the tools/packages boundary.
@@ -171,15 +170,13 @@ describe("a standing actor does not slide during idle sway", () => {
     expect(worstDisplacementMeters, "worst XZ displacement from rest").toBeLessThanOrEqual(PERCEPTUAL_FLOOR_METERS);
   });
 
-  it("(2) COUNTERWEIGHT: the root itself still visibly sways (the idle-life cue is not simply deleted)", () => {
+  it("(2) the person as a whole is never tilted or stretched; joints carry the idle movement", () => {
+    // a-person-at-rest-moves-joints-not-the-whole-body.test.ts checks that the joints do move.
     const { ctx, slot } = buildStandingSlotContext();
     const camera = { position: { x: 0, y: 1.6, z: 3 } } as unknown as THREE.PerspectiveCamera;
-    const rotations: number[] = [];
-    for (let frame = 0; frame < 900; frame += 1) {
+    for (let frame = 0; frame < 300; frame += 1) {
       updateGeneratedHumanoidAnimations(ctx, 1 / 30, frame * (1000 / 30), camera);
-      rotations.push(slot.root.rotation.z);
+      expect([slot.root.rotation.x, slot.root.rotation.z, ...slot.root.scale.toArray()]).toEqual([0, 0, 1, 1, 1]);
     }
-    const spread = Math.max(...rotations) - Math.min(...rotations);
-    expect(spread, "rotation.z spread over 30 s").toBeGreaterThan(0.005);
   });
 });

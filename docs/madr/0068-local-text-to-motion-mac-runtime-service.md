@@ -55,6 +55,8 @@ exception is bounded:
 - Motion port tests (loopback refusal, deadline/abort limits, clip
   validation, live→fallback→none order) in
   `packages/openclinxr/rest/src/motion-service-port.test.ts`.
+- Idle movement is made ahead of time, never by the running service:
+  `make_idles.py` writes `xr-humanoid-animation/src/idle-life-clips.json`, which the app plays.
 - Route tests (spoken reply returns pending before the motion job
   settles; normal question never calls the service; off/non-loopback
   recorded) in `packages/openclinxr/rest/src/actor-movement-routes.test.ts`.

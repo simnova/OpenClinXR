@@ -21,21 +21,15 @@ import {
  * wall/sim `nowMs` (whose anchor is load timing) and never on creation-order
  * `phaseOffsetMs` (whose order is GLB-completion timing). Undriven slots and
  * the deterministic capture clock keep the legacy `nowMs` path exactly. The
- * phase `t` is observed through the frame loop's own composition for a
- * standing, non-speaking, non-peds actor:
- *   rotation.z = sin(t*0.72)*0.012 + sin(t*0.43)*0.012
- *   scale.y    = baseScaleY + sin(t*1.15)*0.012
- * (animation-loop.ts, non-supine branch; dialogueWeightShift is 0 while
- * silent and the peds overlay is 0 outside a peds scenario.)
+ * phase `t` is read from the frame loop's own record (`openClinXrBodyMotionCue.idleSeconds`).
  */
 
 const ACTOR = "senior_resident_ward_v1";
 const PHASE_OFFSET_MS = 960;
 const DRIVE = { locomotion: 1 };
 
-function legacyRotationZ(nowMs: number, phaseOffsetMs: number): number {
-  const t = (nowMs + phaseOffsetMs) / 1000;
-  return Math.sin(t * 0.72) * 0.012 + Math.sin(t * 0.43) * 0.012;
+function legacyIdleSeconds(nowMs: number, phaseOffsetMs: number): number {
+  return (nowMs + phaseOffsetMs) / 1000;
 }
 
 function makeCtx(slots: GeneratedHumanoidAnimationSlot[], deterministic: boolean): HumanoidAnimationRuntimeContext {
@@ -126,6 +120,11 @@ function makeSlot(actorId: string, phaseOffsetMs: number): GeneratedHumanoidAnim
 
 const CAMERA = { position: { x: 0, y: 1.6, z: 3 } } as unknown as THREE.PerspectiveCamera;
 
+/** The clock the actor's idle movement ran on this frame. */
+function idleSeconds(slot: GeneratedHumanoidAnimationSlot): number {
+  return (slot.root.userData["openClinXrBodyMotionCue"] as { idleSeconds: number }).idleSeconds;
+}
+
 describe("locomotion drive clock (updateGeneratedHumanoidAnimations)", () => {
   it("phases a driven slot on drive age, never on wall nowMs", () => {
     // Two independent first-driven frames for the same actor: the wall anchor
@@ -138,12 +137,11 @@ describe("locomotion drive clock (updateGeneratedHumanoidAnimations)", () => {
     const slotB = makeSlot(ACTOR, PHASE_OFFSET_MS);
     const ctxB = makeCtx([slotB], false);
     updateGeneratedHumanoidAnimations(ctxB, 1 / 60, 2000, CAMERA, DRIVE);
-    expect(slotB.root.rotation.z).toBeCloseTo(slotA.root.rotation.z, 12);
-    expect(slotB.root.scale.y).toBeCloseTo(slotA.root.scale.y, 12);
+    expect(idleSeconds(slotB)).toBeCloseTo(idleSeconds(slotA), 12);
     // Sanity: the legacy wall path WOULD have differed here, so the equality
     // above is the drive-age clock doing work, not a constant pose.
-    expect(legacyRotationZ(1_700_000_000_000, PHASE_OFFSET_MS)).not.toBeCloseTo(
-      legacyRotationZ(2000, PHASE_OFFSET_MS),
+    expect(legacyIdleSeconds(1_700_000_000_000, PHASE_OFFSET_MS)).not.toBeCloseTo(
+      legacyIdleSeconds(2000, PHASE_OFFSET_MS),
       3,
     );
   });
@@ -152,39 +150,39 @@ describe("locomotion drive clock (updateGeneratedHumanoidAnimations)", () => {
     const slot = makeSlot(ACTOR, PHASE_OFFSET_MS);
     const ctx = makeCtx([slot], false);
     updateGeneratedHumanoidAnimations(ctx, 1 / 60, 1_700_000_000_000, CAMERA, DRIVE);
-    const first = slot.root.rotation.z;
+    const first = idleSeconds(slot);
     updateGeneratedHumanoidAnimations(ctx, 1 / 60, 1_700_000_000_000, CAMERA, DRIVE);
-    const second = slot.root.rotation.z;
+    const second = idleSeconds(slot);
     // One driven 1/60 s substep of age: the pose must move (the clock runs).
     expect(Math.abs(second - first)).toBeGreaterThan(1e-6);
     // Lapse: undriven falls back to the legacy nowMs path exactly.
     updateGeneratedHumanoidAnimations(ctx, 1 / 60, 5000, CAMERA, null);
-    expect(slot.root.rotation.z).toBeCloseTo(legacyRotationZ(5000, PHASE_OFFSET_MS), 10);
+    expect(idleSeconds(slot)).toBeCloseTo(legacyIdleSeconds(5000, PHASE_OFFSET_MS), 10);
     // Restart: the age restarts from the first driven frame, matching a fresh
     // slot's first driven pose exactly (no leaked age across the lapse).
     updateGeneratedHumanoidAnimations(ctx, 1 / 60, 5000, CAMERA, DRIVE);
-    const restarted = slot.root.rotation.z;
+    const restarted = idleSeconds(slot);
     const fresh = makeSlot(ACTOR, PHASE_OFFSET_MS);
     updateGeneratedHumanoidAnimations(makeCtx([fresh], false), 1 / 60, 9000, CAMERA, DRIVE);
-    expect(restarted).toBeCloseTo(fresh.root.rotation.z, 12);
-    expect(restarted).not.toBeCloseTo(legacyRotationZ(5000, PHASE_OFFSET_MS), 3);
+    expect(restarted).toBeCloseTo(idleSeconds(fresh), 12);
+    expect(restarted).not.toBeCloseTo(legacyIdleSeconds(5000, PHASE_OFFSET_MS), 3);
   });
 
   it("keeps the legacy nowMs path under the deterministic capture clock even when driven", () => {
     const slot = makeSlot(ACTOR, PHASE_OFFSET_MS);
     const ctx = makeCtx([slot], true);
     updateGeneratedHumanoidAnimations(ctx, 1 / 60, 2000, CAMERA, DRIVE);
-    expect(slot.root.rotation.z).toBeCloseTo(legacyRotationZ(2000, PHASE_OFFSET_MS), 10);
+    expect(idleSeconds(slot)).toBeCloseTo(legacyIdleSeconds(2000, PHASE_OFFSET_MS), 10);
     // A second driven frame at the same wall instant does not advance: the
     // deterministic clock holds the legacy path, so the pose is at rest.
     updateGeneratedHumanoidAnimations(ctx, 1 / 60, 2000, CAMERA, DRIVE);
-    expect(slot.root.rotation.z).toBeCloseTo(legacyRotationZ(2000, PHASE_OFFSET_MS), 10);
+    expect(idleSeconds(slot)).toBeCloseTo(legacyIdleSeconds(2000, PHASE_OFFSET_MS), 10);
   });
 
   it("ignores a drive addressed to another actor", () => {
     const slot = makeSlot(ACTOR, PHASE_OFFSET_MS);
     const ctx = makeCtx([slot], false);
     updateGeneratedHumanoidAnimations(ctx, 1 / 60, 2000, CAMERA, { actorId: "someone_else", locomotion: 1 });
-    expect(slot.root.rotation.z).toBeCloseTo(legacyRotationZ(2000, PHASE_OFFSET_MS), 10);
+    expect(idleSeconds(slot)).toBeCloseTo(legacyIdleSeconds(2000, PHASE_OFFSET_MS), 10);
   });
 });
