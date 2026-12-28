@@ -302,5 +302,31 @@ class SocketMaskTest(unittest.TestCase):
         self.assertFalse(mask[int((1 - 0.65) * 4096), int(0.65 * 4096)])
 
 
+class BodyToneTest(unittest.TestCase):
+    def test_body_lighter_than_the_face_comes_down_to_it(self) -> None:
+        from lib import skinlib as L
+        from ops.body_tone import lighter_than_face
+
+        # Four separate UV squares at 1.0 (face), 0.7 (arm), 0.4 (leg) and 0.6 (hand) of the body height.
+        heights, size = (1.0, 0.7, 0.4, 0.6), L.ATLAS
+        square = np.array([(0, 0), (0.2, 0), (0.2, 0.2), (0, 0.2)])
+        mesh = {
+            "vertices": np.array([(0, 0, h) for h in heights for _ in range(4)] + [(0, 0, 0)], float),
+            "poly_start": np.arange(0, 16, 4), "poly_count": np.full(4, 4), "loop_vert": np.arange(16),
+            "loop_uv": np.concatenate([square + 0.02 + 0.25 * i for i in range(4)]),
+        }
+        polys = L.face_uv_polys(mesh)
+        lightness, used = np.zeros((size, size)), np.zeros((size, size), bool)
+        for i, value in enumerate((62.0, 59.0, 52.0, 58.0)):
+            mask = L.raster_faces(polys, [i]) > 0
+            lightness[mask], used[mask] = value, True
+        reg = {"hand": np.arange(17) // 4 == 3}
+        off = lighter_than_face(lightness, 50.0, mesh, reg, {"hand": 60.0}, used, polys)
+        self.assertTrue(np.allclose(off[:4], 0))             # the face and scalp never move
+        self.assertTrue(np.allclose(off[4:8], 6, atol=0.3))  # 59 comes down to 53
+        self.assertTrue(np.allclose(off[8:12], 0, atol=0.01))  # 52 is close enough
+        self.assertTrue(np.allclose(off[12:16], 7))          # the hand moves by its median
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

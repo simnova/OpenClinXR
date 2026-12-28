@@ -1195,7 +1195,7 @@ def _run_gathered_blender(recipe, avatar_path, workdir, head=None):
     # (strand counts varied run to run); single-threaded evaluation is.
     cmd = [blender, "--threads", "1", "--background", "--factory-startup", "--python", script, "--",
            "--body", os.path.abspath(avatar_path), "--out-dir", workdir,
-           "--style", recipe["style"], "--tie-u", tie_u,
+           "--style", recipe["style"], f"--tie-u={tie_u}",
            "--tie-height", recipe["tie_height"] or "mid",
            "--length", recipe["length"], "--seed", str(int(recipe["seed"])),
            "--views", "", "--export", export_path]
@@ -1203,7 +1203,8 @@ def _run_gathered_blender(recipe, avatar_path, workdir, head=None):
         tu = np.asarray(recipe["tie_u"], float)
         tu = tu / np.linalg.norm(tu)
         tie_gltf = head.to_glb(tu * np.asarray(head.radii, float))
-        cmd += ["--tie-point-gltf", ",".join(repr(float(v)) for v in tie_gltf)]
+        # "=": a tie point may start with a minus sign, which argparse reads as another option
+        cmd += ["--tie-point-gltf=" + ",".join(repr(float(v)) for v in tie_gltf)]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
     lines = [ln for ln in (proc.stdout + proc.stderr).splitlines()
              if any(k in ln for k in ("WAVY_HAIRLINE", "STRAND_FILTER", "MEASURE", "EXPORT_META",

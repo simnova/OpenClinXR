@@ -820,9 +820,10 @@ describe("new case model", () => {
   it("reconciles every appearance field across the age border, both ways and from empty (U9b)", () => {
     const toChild = reconcileAppearanceForAgeChange(62, 8, { ...adultAppearance });
     expect(toChild.bandChanged).toBe(true);
-    expect(toChild.clearedFields).toEqual(["skinTone", "hairStyle", "heightCm", "clothes"]);
+    expect(toChild.clearedFields).toEqual(["hairStyle", "heightCm", "clothes"]);
     expect(toChild.appearance).toEqual({
       sex: "female",
+      skinTone: "warm_medium",
       build: "average",
       hairColor: "dark_brown",
     });
@@ -839,7 +840,7 @@ describe("new case model", () => {
 
     const fromEmpty = reconcileAppearanceForAgeChange(undefined, 8, { ...adultAppearance });
     expect(fromEmpty.bandChanged).toBe(true);
-    expect(fromEmpty.clearedFields).toEqual(["skinTone", "hairStyle", "heightCm", "clothes"]);
+    expect(fromEmpty.clearedFields).toEqual(["hairStyle", "heightCm", "clothes"]);
     expect(fromEmpty.appearance).toEqual(toChild.appearance);
 
     const sameBand = reconcileAppearanceForAgeChange(62, 70, { ...adultAppearance });
@@ -860,7 +861,7 @@ describe("new case model", () => {
     expect(phenotype["clothing_style"]).toBeUndefined();
     expect(phenotype["garmentLayers"]).toBeUndefined();
     expect(phenotype["height_cm"]).toBeUndefined();
-    expect(phenotype["skin_tone"]).toBeUndefined();
+    expect(phenotype["skin_tone"]).toBe("warm_medium");
     expect(phenotype["hair_style"]).toBeUndefined();
     expect(phenotype["hair_color"]).toBe("dark_brown");
     expect(validateScenario(scenario)).toEqual({ ok: true });
@@ -900,7 +901,7 @@ describe("new case model", () => {
     expect(phenotype["height_cm"]).toBeUndefined();
     expect(phenotype["clothing_style"]).toBeUndefined();
     expect(phenotype["garmentLayers"]).toBeUndefined();
-    expect(phenotype["skin_tone"]).toBeUndefined();
+    expect(phenotype["skin_tone"]).toBe("warm_medium");
   });
 
   it("editing a loaded case with no age to age 8 fits every field to a child (U9b)", () => {
@@ -930,7 +931,7 @@ describe("new case model", () => {
     expect(phenotype["body_profile"]).toBe("pediatric_school_age");
     expect(phenotype["height_cm"]).toBeUndefined();
     expect(phenotype["clothing_style"]).toBeUndefined();
-    expect(phenotype["skin_tone"]).toBeUndefined();
+    expect(phenotype["skin_tone"]).toBe("warm_medium");
   });
 
   it("editing a loaded child case up to 62 re-derives tokens and clears child-only answers (U9b)", () => {
@@ -1096,7 +1097,7 @@ describe("new case model", () => {
     for (const build of ["slim", "average", "athletic", "heavy"]) {
       expect(countsOf(child.map((a) => a.build)).get(build)).toBeGreaterThan(0);
     }
-    for (const tone of ["warm_light_child", "warm_light"]) {
+    for (const tone of ["warm_light_child", "warm_light", "warm_medium", "medium_warm", "deep_warm"]) {
       expect(countsOf(child.map((a) => a.skinTone)).get(tone)).toBeGreaterThan(0);
     }
     for (const color of ["black", "dark_brown", "brown", "light_brown"]) {

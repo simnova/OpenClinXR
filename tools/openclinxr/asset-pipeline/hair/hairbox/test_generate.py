@@ -1165,6 +1165,34 @@ def _small_gathered_build(description):
         return recipe, hrr.load_cxrhair(path), hashlib.sha256(data_bytes).hexdigest()
 
 
+def test_gathered_command_keeps_a_negative_tie_point():
+    """A tie point that starts with a minus sign must not read as another option."""
+    seen = []
+
+    def stop(cmd, **_kwargs):
+        seen.append(cmd)
+        raise RuntimeError("stop before Blender")
+
+    class Head:
+        radii = (0.08, 0.1, 0.12)
+
+        def to_glb(self, point):
+            return point
+
+    recipe = dict(tie_u=[-0.1, 0.2, -0.9], style="bun", tie_height="low", length="long", seed=1)
+    run, find = gen.subprocess.run, gen.resolve_blender
+    gen.subprocess.run, gen.resolve_blender = stop, lambda: "blender"
+    try:
+        gen._run_gathered_blender(recipe, "avatar.glb", "work", head=Head())
+    except RuntimeError:
+        pass
+    finally:
+        gen.subprocess.run, gen.resolve_blender = run, find
+    for name in ("--tie-u", "--tie-point-gltf"):
+        check(name not in seen[0], f"gathered: {name} and its value are one argument")
+        check(any(a.startswith(f"{name}=") for a in seen[0]), f"gathered: {name} is passed")
+
+
 def test_gathered_family():
     """generate-9/10 gathered styles: ponytail/bun request acceptance, tie
     heights, deterministic small builds, scalp-region root coverage, tie
@@ -1413,6 +1441,7 @@ def main():
     test_long_back_envelope()
     test_a1_ss_params_and_crop_preserved()
     test_short_family()
+    test_gathered_command_keeps_a_negative_tie_point()
     test_gathered_family()
     test_gathered_style_names()
     test_coherent_curl_helper()

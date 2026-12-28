@@ -87,10 +87,13 @@ def hand_thigh_cross_mm(person, bv, cv, hl, lat):
     return float(max(0.0, pen.max() * 1000)) if len(pen) else 0.0
 
 
-def solve_seated(person, support, P, hl, lat, root_lat):
+def solve_seated(person, support, P, hl, lat, root_lat, press_m=0.0, toes_down_deg=None):
     """Direct geometry solve (no gravity): buttocks on seat, minimal forward slide,
     thigh from seat height, shin vertical, sole flat, trunk <=8deg back clear of
-    backrest, head level, hands on thighs."""
+    backrest, head level, hands on thighs.
+
+    press_m lets a person with hanging feet sink that far into the seat (flesh gives);
+    toes_down_deg replaces their default 45 deg toe angle."""
     g = person.glb
     root_node = g.name2node["root"]
     seatbox, seat_y, front, face = support.seat_box(hl, lat)
@@ -123,6 +126,8 @@ def solve_seated(person, support, P, hl, lat, root_lat):
     # Leo 0.399 m on the same seat).
     hanging = bool(lower_leg_len_m < seat_height_m - 0.02)
     hanging_toe_dir = unit(np.array([0.0, -0.70, 0.71]))  # chosen: toes ~45 deg below horizontal (relaxed dangle; the 70 deg try put Sofia's ball below the floor)
+    if toes_down_deg is not None:
+        hanging_toe_dir = np.array([0.0, -np.sin(np.radians(toes_down_deg)), np.cos(np.radians(toes_down_deg))])
     pelv = person.pos_rest[person.seg_id == 0]
     root_y = float(seat_y + (Rpos("root")[1] - pelv[:, 1].min()) + 0.001) if len(pelv) else seat_y + 0.1
     back_off = -0.05
@@ -193,6 +198,7 @@ def solve_seated(person, support, P, hl, lat, root_lat):
                 dy = max(dy, float(seat_y + 0.001 - _tb0[:, 1].min()))
             if cv is not None and np.isin(person.cloth_seg, thi).any():
                 dy = max(dy, float(seat_y - 0.004 - cv[np.isin(person.cloth_seg, thi)][:, 1].min()))
+            dy -= press_m
         dy = float(np.clip(dy, -0.06, 0.06))
         root_y += dy
         hip_y = float(pos.get("pelvis.L", np.array([0.0, root_y, 0]))[1] + dy)
@@ -304,7 +310,7 @@ def solve_seated(person, support, P, hl, lat, root_lat):
     )
 
 
-def build_plan(person, support, kind, posture, free_hands=False):
+def build_plan(person, support, kind, posture, free_hands=False, press_m=0.0, toes_down_deg=None):
     g = person.glb
     spec_sup = SUPPORTS[kind]
     if posture == "supine":
@@ -396,7 +402,7 @@ def build_plan(person, support, kind, posture, free_hands=False):
             arm["upper_dir"] = _ud
             arm["fore_dir"] = _fd
     else:
-        _sol = solve_seated(person, support, P, hl, lat, (w0p + w1p) / 2)
+        _sol = solve_seated(person, support, P, hl, lat, (w0p + w1p) / 2, press_m, toes_down_deg)
         seat_reachable = _sol["reachable"]
         seated_root_len = _sol["root_len"]
         seated_root_y = _sol["root_y"]

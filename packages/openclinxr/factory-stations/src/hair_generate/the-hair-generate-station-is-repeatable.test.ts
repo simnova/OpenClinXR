@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { factoryStationSchemas, productionStationIds } from "../catalog.js";
 import { stationRunners } from "../station-runners.js";
-import { browHexFor } from "./brow-colour.js";
+import { browHexFor, hairMaterialHexFor } from "./hair-colours-drawn.js";
 import {
   CHILD_PONYTAIL_HIGH_REASON,
   HAIR_COLOURS,
@@ -358,6 +358,17 @@ describe("hair_generate station (S1)", () => {
     expect(light(brow("blonde"))).toBeGreaterThan(light(brow("brown")));
     expect(light(brow("brown"))).toBeGreaterThan(light(brow("black")));
     expect(brow("#9d8572")).toMatch(/^#[0-9a-f]{6}$/);
+    // Short hair is drawn darker, never paler; long hair and a custom hex keep their material.
+    for (const c of HAIR_COLOURS) {
+      const colour = resolveHairColour(c.name) as NonNullable<ReturnType<typeof resolveHairColour>>;
+      expect(light(hairMaterialHexFor(colour, "short")), c.name).toBeLessThanOrEqual(light(c.materialHex));
+      expect(hairMaterialHexFor(colour, "long"), c.name).toBe(c.materialHex);
+    }
+    const custom = resolveHairColour("#9d8572") as NonNullable<ReturnType<typeof resolveHairColour>>;
+    expect(hairMaterialHexFor(custom, "short")).toBe("#9d8572");
+    const crop = (colour: string) => hairMaterialHexFor(resolveHairColour(colour) as NonNullable<ReturnType<typeof resolveHairColour>>, "short");
+    expect(light(crop("black"))).toBeLessThan(light("#404040"));
+    expect(light(crop("dark brown"))).toBeGreaterThan(light(crop("black")));
     expect(resolveHairColour("#fff")).toBeNull();
     // every playbook natural colour is offered
     for (const name of ["jet black", "black", "dark brown", "chestnut", "light brown", "brown", "auburn", "ginger", "red", "strawberry blonde", "platinum", "blonde", "silver", "grey", "gray", "white", "copper"]) {

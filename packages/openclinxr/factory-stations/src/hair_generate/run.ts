@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import type { StationPlanResult, StationRunner } from "@openclinxr/factory-station-core/runner";
-import { browHexFor } from "./brow-colour.js";
+import { browHexFor, hairMaterialHexFor } from "./hair-colours-drawn.js";
 import { HAIR_COLOURS, hairAudienceGroupFor, hairStyleById, resolveHairColour, type HairAudienceGroup } from "./menu.js";
 
 const execFileAsync = promisify(execFile);
@@ -158,6 +158,7 @@ export function planHairGenerate(input: unknown): StationPlanResult {
 
   if (issues.length > 0) return { issues: issues.map((message) => ({ message })) };
   const entry = style as NonNullable<ReturnType<typeof hairStyleById>>;
+  const materialHex = resolvedColour ? hairMaterialHexFor(resolvedColour, entry.lengthClass) : undefined;
   return {
     value: checked.value,
     plan: {
@@ -175,8 +176,8 @@ export function planHairGenerate(input: unknown): StationPlanResult {
       // named colour, colourNameHex is the name colour a person should see;
       // for a custom #rrggbb input it is null (custom hex stays a material
       // colour exactly as given — see resolveHairColour in menu.ts).
-      colourHex: resolvedColour?.materialHex,
-      colourMaterialHex: resolvedColour?.materialHex,
+      colourHex: materialHex,
+      colourMaterialHex: materialHex,
       colourNameHex: resolvedColour?.nameHex ?? null,
       browHex: resolvedColour ? browHexFor(resolvedColour) : null,
       colourName: resolvedColour?.name ?? null,

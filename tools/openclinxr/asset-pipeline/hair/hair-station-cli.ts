@@ -13,7 +13,8 @@
  * --colour accepts a colour name (or case word like dark_brown) from
  * HAIR_COLOURS in hair_generate/menu.ts, resolved to its measured material
  * colour, or a custom #rrggbb hex, which stays a material colour exactly as
- * given (not name-calibrated).
+ * given (not name-calibrated). Short styles are drawn darker than long ones,
+ * because short hair barely shades itself.
  *
  * strand-hair.json also carries `browColor`, the eyebrow colour that goes with
  * the hair (a shade darker); the app tints the person's fitted eyebrows with

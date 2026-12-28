@@ -466,7 +466,7 @@ export const APPEARANCE_CLOTHES_OPTIONS: ReadonlyArray<{ value: AppearanceClothe
 export const CHILD_HEIGHT_RANGE_CM: readonly [number, number] = [85, 160];
 export const ADULT_HEIGHT_RANGE_CM: readonly [number, number] = [140, 210];
 
-const CHILD_SKIN_TONES: readonly string[] = ["warm_light_child", "warm_light"];
+const CHILD_SKIN_TONES: readonly string[] = ["warm_light_child", "warm_light", "warm_medium", "medium_warm", "deep_warm"];
 const ADULT_SKIN_TONES: readonly string[] = ["warm_light", "warm_medium", "medium_warm", "deep_warm"];
 
 /**
@@ -984,9 +984,9 @@ export function fillAppearanceAnswersFromSeed(
   const child = band === "child";
   const skinOptions =
     band === "child"
-      ? ["warm_light_child", "warm_light"]
+      ? CHILD_SKIN_TONES
       : band === "adult"
-        ? ["warm_light", "warm_medium", "medium_warm", "deep_warm"]
+        ? ADULT_SKIN_TONES
         : PATIENT_SKIN_TONE_OPTIONS.map((option) => option.value);
   // G1: the seeded style comes from the station menu for this person.
   const hairStyles = hairStyleOptionsFor(current.age, sex).map((option) => option.value);

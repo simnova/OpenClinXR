@@ -40,9 +40,9 @@ def write_obj(dirpath, person, world_mats):
                 f.write(f"f {t[0] + 1} {t[1] + 1} {t[2] + 1}\n")
 
 
-def plan_with_frames(person, support, kind, posture, free_hands=False):
+def plan_with_frames(person, support, kind, posture, **options):
     g = person.glb
-    plan = build_plan(person, support, kind, posture, free_hands=free_hands)
+    plan = build_plan(person, support, kind, posture, **options)
     _, infosup = g.fk_quats_pos(plan["qsup"], {plan["root_node"]: plan["root_prov"]})
     for seg in plan["segs"]:
         bn = g.name2node[seg["prox"]]
@@ -88,6 +88,38 @@ def settle_lying(person, support, kind, posture, plan):
         return plan, sim  # the first pose rests; its raised hips are reported by the checks
 
 
+def pose_seated(person, support, plan):
+    """The solved seated pose with the hands put on the thighs, and its measurements."""
+    root = plan["root_pos"]
+    model, _ = build_model(plan, support)
+    data = mujoco.MjData(model)
+    data.qpos[:3] = MMAP @ root
+    mujoco.mj_forward(model, data)
+    segs, frames = extract(model, data, plan)
+    bw = bone_worlds_from_frames(person, plan, frames)
+    locals_q, W, _ = posed_from_bone_worlds(person, plan, bw, root)
+    locals_q, W, fix = apply_hand_contact_fix(person, plan, locals_q, W, root)
+    meas, _ = measure(person, support, plan, W, bw)
+    meas["contact_fix"] = fix
+    return locals_q, W, segs, meas
+
+
+def seat_adjustment(meas):
+    """Options for a second solve when a person with hanging feet sits too high, else None.
+
+    Their thighs meet the seat first and hold the buttocks up, as if flesh did not give. The
+    body may sink up to 5 mm (the seat crossing limit) to bring the buttocks to 6 mm. Toes that
+    would then come within 10 mm of the floor point 20 deg down, not 45.
+    """
+    gap = (meas.get("buttocks") or {}).get("gap_mm")
+    if meas.get("feet_mode") != "hanging" or gap is None or gap <= 6.0:
+        return None
+    press_mm = min(gap - 6.0, 5.0)
+    feet = [meas.get(f"foot_{part}_mm") for part in ("heel", "ball")]
+    near_floor = min((f for f in feet if f is not None), default=100.0) - press_mm < 10.0
+    return dict(press_m=press_mm / 1000.0, toes_down_deg=20.0 if near_floor else None)
+
+
 def run_case(person_path, support_path, kind, posture, out, baseline_out=None, obj_dir=None, baseline_only=False):
     support_glb = GLB(support_path)
     tris = support_glb.static_tris()
@@ -100,17 +132,13 @@ def run_case(person_path, support_path, kind, posture, out, baseline_out=None, o
     results = {}
     if not baseline_only:
         if posture == "seated":
+            locals_q, W, segs_s, meas = pose_seated(person, support, plan)
+            adjust = seat_adjustment(meas)
+            if adjust is not None:
+                plan = plan_with_frames(person, support, kind, posture, **adjust)
+                locals_q, W, segs_s, meas = pose_seated(person, support, plan)
+                meas["seat_press_mm"] = adjust["press_m"] * 1000.0
             root_sup = plan["root_pos"]
-            model_s, _ = build_model(plan, support)
-            ds = mujoco.MjData(model_s)
-            ds.qpos[:3] = MMAP @ root_sup
-            mujoco.mj_forward(model_s, ds)
-            segs_s, frames_s = extract(model_s, ds, plan)
-            bw = bone_worlds_from_frames(person, plan, frames_s)
-            locals_q, W, _ = posed_from_bone_worlds(person, plan, bw, root_sup)
-            locals_q, W, _cf = apply_hand_contact_fix(person, plan, locals_q, W, root_sup)
-            meas, _ = measure(person, support, plan, W, bw)
-            meas["contact_fix"] = _cf
             meas.update(
                 dict(
                     joint_limit_margin_deg=None,

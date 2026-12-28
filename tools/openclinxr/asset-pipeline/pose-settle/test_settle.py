@@ -13,6 +13,7 @@ from supports import Support
 from plan import build_plan
 from measure import measure, pose_checks
 from simulate import simulate
+from settle import seat_adjustment
 
 
 CHECK = unittest.TestCase()
@@ -562,6 +563,22 @@ def test_seated_solver_hanging_feet_on_high_chair():
     # The same fake person on the standard 0.345 m chair keeps the floor rule.
     plan_floor = build_plan(person, Support(fake_chair(), "chair"), "chair", "seated")
     assert plan_floor.get("feet_mode") == "floor"
+
+
+def test_hanging_person_held_up_by_the_thighs_sinks_into_the_seat():
+    high = dict(feet_mode="hanging", buttocks=dict(gap_mm=10.1), foot_heel_mm=42.0, foot_ball_mm=7.7)
+    adjust = seat_adjustment(high)
+    assert abs(adjust["press_m"] - 0.0041) < 1e-9 and adjust["toes_down_deg"] == 20.0
+    far = seat_adjustment(dict(high, buttocks=dict(gap_mm=14.0), foot_ball_mm=110.0))
+    assert far == dict(press_m=0.005, toes_down_deg=None)  # never more than 5 mm
+    assert seat_adjustment(dict(high, buttocks=dict(gap_mm=5.5))) is None
+    assert seat_adjustment(dict(high, feet_mode="floor")) is None
+
+    person = fake_person()
+    sup = Support(fake_high_chair(), "chair")
+    plan = build_plan(person, sup, "chair", "seated")
+    pressed = build_plan(person, sup, "chair", "seated", press_m=0.004, toes_down_deg=20.0)
+    assert abs((plan["root_pos"][1] - pressed["root_pos"][1]) - 0.004) < 0.001
 
 
 def test_pose_checks_hanging_feet_only_for_short_leg():

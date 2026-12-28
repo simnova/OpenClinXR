@@ -1245,12 +1245,8 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
                       disabled={saving}
                       style={{ width: "100%" }}
                       value={answers.skinTone}
-                      options={PATIENT_SKIN_TONE_OPTIONS.filter((option) =>
-                        appearanceAgeBand(answers.age) === "adult"
-                          ? option.value !== "warm_light_child"
-                          : appearanceAgeBand(answers.age) === "child"
-                            ? option.value === "warm_light_child" || option.value === "warm_light"
-                            : true,
+                      options={PATIENT_SKIN_TONE_OPTIONS.filter(
+                        (option) => appearanceAgeBand(answers.age) !== "adult" || option.value !== "warm_light_child",
                       ).map((option) => ({ value: option.value, label: option.label }))}
                       optionRender={(option) => {
                         const swatch = PATIENT_SKIN_TONE_OPTIONS.find((tone) => tone.value === option.value)?.swatch;

@@ -7,7 +7,10 @@ Robert's body albedo sat at a* 5-10 (trunk 5.1, foot 5.7) against his plan tone 
 skin read grey (item 18z7). Regions are pore_map.body_regions, the trunk split at 0.82 H into a head region. Each
 region's shift is target minus its median a*/b* over body texels, times --gain (the head times --head, so the
 face keeps its own tone unless asked). Per-vertex shifts are smoothed --iters neighbour steps over the mesh and
-blurred 10 texels in UV, so region borders and UV seams carry no step. L*, normal and roughness are kept.
+blurred 10 texels in UV, so region borders and UV seams carry no step. Normal and roughness are kept.
+L* moves only where the body is more than LIGHTER_THAN_FACE lighter than the face: plan_from_case shifts a whole
+base atlas by what its face needs, and the CC0 dark-skinned atlases paint arms and shoulders 8 to 12 L* lighter than
+the face, which left a brown face on pale arms. See lighter_than_face().
 The head median includes scalp, which left dark and medium faces 3 to 6 over the target chroma (orange in the app);
 when the face is still over the target, the whole head moves by the face's remainder, so face and neck stay matched.
 --a/--b default to the run's plan.json toneLab. Writes body-tone.json (per-region medians and shifts).
@@ -34,6 +37,27 @@ def regions(mesh: dict) -> dict[str, np.ndarray]:
     return reg
 
 
+LIGHTER_THAN_FACE = 3.0   # L*; the CC0 atlases whose face and body match sit within 3
+
+
+def lighter_than_face(lightness: np.ndarray, face_l: float, mesh: dict, reg: dict[str, np.ndarray], medians: dict[str, float],
+                      used: np.ndarray, polys: list[np.ndarray]) -> np.ndarray:
+    """Per-vertex L* to take off so the low-frequency body tone ends at most LIGHTER_THAN_FACE above the face.
+
+    Hands and feet move as a whole by their median, so palms and soles stay lighter than the backs. Above the neck
+    (0.87 H) nothing moves: that is the face, and the scalp under the hair.
+    """
+    soft = L.gauss(lightness * used, 24.0) / np.maximum(L.gauss(used.astype(np.float32), 24.0), 1e-3)
+    xy = np.clip(np.rint(np.vstack(polys)).astype(int), 0, np.array(lightness.shape)[::-1] - 1)
+    lv, n = mesh["loop_vert"], len(mesh["vertices"])
+    local = np.bincount(lv, soft[xy[:, 1], xy[:, 0]], n) / np.maximum(np.bincount(lv, minlength=n), 1)
+    for k in ("finger", "hand", "foot"):
+        if k in medians:
+            local[reg[k]] = medians[k]
+    z = mesh["vertices"][:, 2] - mesh["vertices"][:, 2].min()
+    return np.where(z < 0.87 * z.max(), np.maximum(local - face_l - LIGHTER_THAN_FACE, 0.0), 0.0)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
@@ -56,13 +80,14 @@ def main() -> None:
     lab = L.to_lab(L.read_rgb(src / "albedo.png"))
     face = L.read_gray(run / "regions" / "face-mask.png") > 0.5
     da, db = np.zeros(len(bw)), np.zeros(len(bw))
-    rec = {}
+    rec, medians = {}, {}
     for k, r in reg.items():
         faces = [f for f, (s, c) in enumerate(zip(ps.tolist(), pc.tolist(), strict=True)) if (r[lv[s:s + c]] & bw[lv[s:s + c]]).all()]
         if not faces:
             continue
         mk = L.raster_faces(polys, faces) > 0
-        ma, mb = float(np.median(lab[mk][:, 1])), float(np.median(lab[mk][:, 2]))
+        ml, ma, mb = (float(x) for x in np.median(lab[mk], 0))
+        medians[k] = ml
         g = a.gain * (a.head if k == "head" else 1.0)
         da[r], db[r] = g * (ta - ma), g * (tb - mb)
         if k == "head" and g:
@@ -70,9 +95,14 @@ def main() -> None:
             if np.hypot(fa, fb) > np.hypot(ta, tb):   # only desaturate: raising a* reddens the nose
                 da[r] += g * (ta - fa)
                 db[r] += g * (tb - fb)
-        rec[k] = {"a": round(ma, 2), "b": round(mb, 2), "da": round(float(da[r][0]), 2), "db": round(float(db[r][0]), 2)}
+        rec[k] = {"L": round(ml, 2), "a": round(ma, 2), "b": round(mb, 2), "da": round(float(da[r][0]), 2), "db": round(float(db[r][0]), 2)}
     used = vertex_field(mesh, np.ones(len(bw)), iters=0) > 0.5
     smooth = lambda f: np.where(used, L.gauss(f * used, 10.0) / np.maximum(L.gauss(used.astype(np.float32), 10.0), 1e-3), 0)
+    off = lighter_than_face(lab[..., 0], float(np.median(lab[face][:, 0])), mesh, reg, medians, used, polys)
+    for k in rec:
+        rec[k]["dL"] = round(0.0 - float(np.median(off[reg[k] & bw])), 2)
+    if off[bw].any():
+        lab[..., 0] -= smooth(vertex_field(mesh, off * bw, iters=a.iters))
     lab[..., 1] += smooth(vertex_field(mesh, da * bw, iters=a.iters))
     lab[..., 2] += smooth(vertex_field(mesh, db * bw, iters=a.iters))
     if src.resolve() != dst.resolve():
