@@ -106,6 +106,16 @@ jobs:
         # it against the manifest sha256. Fails if any is unavailable.
         run: pnpm assets:materialize --from git --strict
 
+      - name: Prefetch historical test blobs
+        # IS-83: tests read historical GLBs via `git show <ref>:<path>`. In this
+        # blob:none checkout those blobs are absent (materialize above fetches
+        # only current manifest blobs, by different blob ids), so each git show
+        # lazily fetched 11-40 MB over the network inside the timed test and
+        # intermittently blew the 30 s testTimeout. One batched fetch here
+        # (tools/openclinxr/asset-store/test-history-blobs.json) makes every
+        # later git show a local object read; each blob is sha256-verified.
+        run: pnpm assets:prefetch-history
+
       # No zsh or Playwright in this job: build, typecheck and unit need
       # neither. Python setup IS needed though: unit tests spawn python3
       # and require the pip requirements (e.g. numpy in the hair-generate

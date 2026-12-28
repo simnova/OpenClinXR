@@ -328,6 +328,7 @@
     "packages/openclinxr/motion-compiler/src/derive-skeleton-profile.ts",
     "packages/openclinxr/motion-compiler/src/regions/region-anchors.ts",
     "packages/openclinxr/review-workflow/src/planted.ts",
+    "packages/cellix/provider-contracts/src/provider-audit-validation.ts",
     ".openclinxr/slices/**/evidence/**/files/**"
   ],
   "ignoreDependencies": [

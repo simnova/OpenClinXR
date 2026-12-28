@@ -19,7 +19,7 @@ const TOOLS_TESTS_IN_UNIT = new Set([
 
 const PLANTED_FILE = "planted-failure.test.ts";
 
-function includedTestFiles(): string[] {
+export function includedTestFiles(): string[] {
   const out = execFileSync("git", ["ls-files"], { encoding: "utf8" });
   const excluded = new Map<string, string>();
   for (const line of readFileSync(EXCLUDES_FILE, "utf8").split("\n")) {
