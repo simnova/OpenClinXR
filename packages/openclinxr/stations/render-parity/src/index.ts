@@ -1,11 +1,6 @@
 /**
- * Render-parity station entrypoint: the Blender/three.js parity capture
- * harness (moved from the evidence parity tooling, P2e).
- *
- * The reviewed surface is the thin-CLI contract (parse/run) plus preset
- * resolution through the built dist (the T4 dist gate binds resolveLevers).
+ * Render-parity station: the Python capture/comparison drivers and presets
+ * ship from this package; the TypeScript capture-spec helpers stay internal
+ * to the package (tested in-package). No name is published from the root.
  */
-
-export { parseCaptureArgs } from "./capture-args.js";
-export { runRuntimeCapture } from "./runtime-capture.js";
-
+export {};

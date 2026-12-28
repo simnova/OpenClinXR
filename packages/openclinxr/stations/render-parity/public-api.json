@@ -1,8 +1,5 @@
 {
   "entrypoints": {
-    ".": [
-      "parseCaptureArgs",
-      "runRuntimeCapture"
-    ]
+    ".": []
   }
 }

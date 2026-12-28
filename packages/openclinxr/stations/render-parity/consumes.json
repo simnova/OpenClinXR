@@ -30,16 +30,6 @@
     ]
   },
   {
-    "provider": "@openclinxr/service-local-compute",
-    "entrypoint": "./local",
-    "names": [
-      {
-        "name": "createLocalComputeServices",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/station-render-parity",
     "entrypoint": ".",
     "names": [
@@ -49,17 +39,7 @@
         "via": "own-test"
       },
       {
-        "name": "parseCaptureArgs",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "resolveLevers",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "runRuntimeCapture",
         "kind": "runtime",
         "via": "own-test"
       }

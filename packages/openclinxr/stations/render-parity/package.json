@@ -16,11 +16,9 @@
     "test": "vitest run --root . --passWithNoTests",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/capture-args.test.ts src/capture-subject.test.ts src/deps-boundary.test.ts src/parity-dispatch-contract.test.ts src/runtime-capture.test.ts src/server-lifecycle.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/capture-subject.test.ts src/deps-boundary.test.ts src/parity-dispatch-contract.test.ts src/server-lifecycle.test.ts"
   },
-  "dependencies": {
-    "@openclinxr/service-local-compute": "workspace:*"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@cellix/config-typescript": "workspace:*",
     "@cellix/config-vitest": "workspace:*",
