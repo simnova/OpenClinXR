@@ -1,4 +1,21 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-store/runtime-assets.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/**"
+      ]
+    }
+  },
+  "tags": [
+    "internal"
+  ]
 }

@@ -1,4 +1,14 @@
 {
-  "extends": ["//"],
-  "tags": ["production"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads docs/, tools/, and cross-package source paths; unresolved external inputs"
+    }
+  },
+  "tags": [
+    "production"
+  ]
 }

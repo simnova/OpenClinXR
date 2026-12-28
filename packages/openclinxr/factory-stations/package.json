@@ -36,7 +36,8 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "emit:walk-contact-phases": "tsx src/motion_retarget/emit-walk-contact-phases.ts",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/clothing_consume/the-clothing-consume-station-stamps-garment-provenance.test.ts src/equipment_generate/the-equipment-generate-r5-best-treatment.test.ts src/hair_generate/the-hair-generate-station-is-repeatable.test.ts src/lip_sync/station.test.ts src/lip_sync/the-lip-sync-wav-input-blank-and-speech-fallback.test.ts src/motion_retarget/root-location-frame.test.ts src/motion_retarget/walk-symmetry-gate.test.ts src/room_chain/the-room-chain-planned-shell.test.ts src/room_chain/the-room-chain-resolves-outdir-against-repo-root.test.ts src/room_generate/the-room-floors-pin-bumpy-rubber.test.ts src/room_generate/the-room-generate-abort-chain.test.ts src/room_generate/the-room-generate-accepts-footprint-and-door.test.ts src/room_generate/the-room-generate-door-generalizes.test.ts src/room_generate/the-room-generate-door-style-and-hinge.test.ts src/room_generate/the-room-generate-produces-the-footprint.test.ts src/room_generate/the-room-generate-reports-a-timeout-as-a-timeout.test.ts src/room_generate/the-room-occlusion-bake-excludes-finish-removed-shell.test.ts src/room_generate/the-room-simplify-after-the-bake-keeps-trim.test.ts src/room_layout/the-room-layout-coordinates.test.ts src/room_layout/the-room-layout-planner.test.ts src/staging/run-staging.golden.test.ts src/the-staging-station-takes-a-signed-plant-vector.test.ts src/the-station-runners-are-reachable-by-station-id.test.ts"
   },
   "dependencies": {
     "@openclinxr/compute-services-spec": "workspace:*",

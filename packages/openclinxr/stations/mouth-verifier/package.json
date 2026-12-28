@@ -15,7 +15,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/lip-rounding-b1.test.ts src/lip-rounding-b2.test.ts src/lip-rounding-extent.test.ts src/ob-aisha-fitted-teeth-carry-the-lip-visemes.test.ts src/the-tongue-channel-names-why-the-tongue-leads-the-crown-at-open-visemes.test.ts src/the-tongue-channel-reads-rest-tongue-tip-against-the-incisors.test.ts src/upper-incisors-show-below-the-lip-at-aa.test.ts src/upper-incisors-show-below-the-lip-at-spread-visemes.test.ts src/verifier.test.ts"
   },
   "dependencies": {
     "@gltf-transform/core": "catalog:",

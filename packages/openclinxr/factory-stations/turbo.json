@@ -1,4 +1,14 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): git rev-parse HEAD probe and machine/tool dependent inputs; fail-closed"
+    }
+  },
+  "tags": [
+    "internal"
+  ]
 }

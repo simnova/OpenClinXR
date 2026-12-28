@@ -35,7 +35,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-material-only-stage-repins-no-geometry-file.test.ts src/post-export-stage-mint.test.ts src/the-station-schemas-conform-to-standard-schema.test.ts"
   },
   "dependencies": {
     "@openclinxr/compute-services-spec": "workspace:*",

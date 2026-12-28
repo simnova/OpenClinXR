@@ -15,7 +15,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/branch-decision/branch-decision.test.ts src/learner-events/learner-events.test.ts src/telemetry.test.ts src/the-clinical-block-stays-out-of-telemetry.test.ts"
   },
   "devDependencies": {
     "typescript": "catalog:",

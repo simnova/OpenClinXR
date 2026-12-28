@@ -24,7 +24,8 @@
   "scripts": {
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --root ."
+    "test": "vitest run --root .",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/configs/arch.config.test.ts src/configs/base.config.test.ts src/configs/node.config.test.ts src/utils/dirname.test.ts"
   },
   "dependencies": {
     "@cellix/config-typescript": "workspace:*"

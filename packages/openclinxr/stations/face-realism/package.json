@@ -20,7 +20,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root . --passWithNoTests",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/face-realism-shape-clauses-store-inputs.test.ts src/face-realism-store-inputs.test.ts src/stages-b.test.ts src/stages-e.test.ts"
   },
   "dependencies": {
     "@openclinxr/factory-station-core": "workspace:*"

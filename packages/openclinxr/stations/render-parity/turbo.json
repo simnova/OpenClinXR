@@ -1,4 +1,14 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads cross-package xr-scene source files; unresolved external inputs"
+    }
+  },
+  "tags": [
+    "internal"
+  ]
 }

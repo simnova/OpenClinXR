@@ -15,7 +15,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/attempt-manifest/exam-completion-seals-a-replayable-manifest.test.ts src/encounter-bundle-selection/pin-station-bundles.test.ts src/exam-assembly.test.ts src/exam-form-breaks.test.ts src/sampling-plan/blueprint-coverage-blocks-activation-until-constraints-are-met.test.ts src/the-break-duration-defaults-to-the-blueprint.test.ts src/the-plan-has-no-break-after-the-last-station.test.ts"
   },
   "dependencies": {
     "@openclinxr/scenario-fixtures": "workspace:*",

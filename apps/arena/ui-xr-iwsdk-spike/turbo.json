@@ -1,4 +1,14 @@
 {
-  "extends": ["//"],
-  "tags": ["arena"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads cross-package apps/ui-xr dist/public assets (cross-package reads)"
+    }
+  },
+  "tags": [
+    "arena"
+  ]
 }

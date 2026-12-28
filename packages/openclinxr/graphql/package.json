@@ -29,7 +29,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "pnpm run generate:check && vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/admin-graphql.test.ts src/the-faculty-disposition-contract-is-append-only.test.ts src/the-review-packet-replay-includes-actor-turn-layers.test.ts"
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "3.2.0",

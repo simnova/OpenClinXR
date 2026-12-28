@@ -1,4 +1,14 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads /Users/patrick/.openclinxr-cache (grok-voice) and has external cache dependency; fail-closed"
+    }
+  },
+  "tags": [
+    "internal"
+  ]
 }

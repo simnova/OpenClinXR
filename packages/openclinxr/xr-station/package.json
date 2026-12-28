@@ -15,7 +15,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-movement.test.ts src/api-client.test.ts src/capture-shadow-map.test.ts src/direct-actor-turn.test.ts src/direct-utterance-wiring.test.ts src/fixture-role-ownership.test.ts src/station-api-client.test.ts src/station-environment.test.ts src/station-equipment.test.ts src/station-interior-lighting.test.ts src/station-vitals-clinical.test.ts src/the-resolved-case-reaches-the-chart.test.ts src/two-copies-of-one-asset-mount-separately.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",

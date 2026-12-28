@@ -45,7 +45,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-live-rule-refuses-an-unflipped-plant.test.ts src/agent-loop.test.ts src/done-when-rules-directory-target.test.ts src/done-when-rules.test.ts src/grok-repo-agent-spawn.test.ts src/grok-tier-routing.test.ts src/measured-before-rule.test.ts src/role-harness-policy.test.ts src/spawn-isolation.test.ts src/the-spawn-prompt-states-the-planted-contract-convention.test.ts"
   },
   "devDependencies": {
     "typescript": "catalog:",

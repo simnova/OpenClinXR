@@ -10,7 +10,8 @@
     "probe:iwsdk": "node scripts/probe-iwsdk.mjs",
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.json && cellix-tsc --noEmit -p tsconfig.test.json",
-    "test": "vitest run --root ."
+    "test": "vitest run --root .",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/mixed-reality-state.test.ts src/radial-pulse-state.test.ts src/sidecar-state.test.ts src/sync-probe/a-test-type-error-fails-the-test-typecheck.test.ts src/sync-probe/probe-c23-carried.test.ts src/sync-probe/probe-queue.test.ts src/sync-probe/probe-state.test.ts src/sync-probe/rr1-faculty-signoff-element.test.ts src/uikitml-spatial-text.test.ts vite.config.test.ts"
   },
   "dependencies": {
     "@iwsdk/core": "1.2.0",

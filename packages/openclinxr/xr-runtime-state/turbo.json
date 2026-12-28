@@ -1,4 +1,14 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads apps/ui-xr source files (cross-package read); fail-closed"
+    }
+  },
+  "tags": [
+    "internal"
+  ]
 }
