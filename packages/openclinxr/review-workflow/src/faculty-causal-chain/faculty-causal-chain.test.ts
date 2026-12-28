@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReviewPacket } from "../index.js";
+import { buildReviewPacket } from "@openclinxr/review-workflow";
 
 const NOT_EVIDENCE_FOR = [
   "exam_equivalence",

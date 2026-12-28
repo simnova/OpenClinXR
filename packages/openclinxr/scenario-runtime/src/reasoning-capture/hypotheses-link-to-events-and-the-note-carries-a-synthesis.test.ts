@@ -12,7 +12,7 @@
  * Drive through `createDefaultScenarioRuntime` (public entrypoint). No new exports.
  */
 import { describe, expect, it } from "vitest";
-import { createDefaultScenarioRuntime } from "../index.js";
+import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
 import type { ReviewPacket, TraceEvent } from "@openclinxr/shared-schemas";
 
 type CausalLink = {

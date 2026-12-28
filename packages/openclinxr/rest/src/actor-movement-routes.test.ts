@@ -11,10 +11,10 @@ import { join } from "node:path";
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { createDefaultScenarioRuntime, ScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiApplication } from "./index.js";
-import { registerEncounterSessionRoutes } from "./routes/encounter-session-routes.js";
-import { registerReviewRoutes } from "./routes/review-routes.js";
-import { registerSessionRoutes } from "./routes/session-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import { registerEncounterSessionRoutes } from "@openclinxr/rest";
+import { registerReviewRoutes } from "@openclinxr/rest";
+import { registerSessionRoutes } from "@openclinxr/rest";
 
 const frames = 90;
 function liveClipJson(): string {

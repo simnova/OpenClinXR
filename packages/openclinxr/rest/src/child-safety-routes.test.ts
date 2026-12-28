@@ -11,9 +11,9 @@
 import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { CHILD_SENSITIVE_EXAM_MESSAGE } from "@openclinxr/shared-schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiApplication } from "./index.js";
-import { registerEncounterSessionRoutes } from "./routes/encounter-session-routes.js";
-import { registerSessionRoutes } from "./routes/session-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import { registerEncounterSessionRoutes } from "@openclinxr/rest";
+import { registerSessionRoutes } from "@openclinxr/rest";
 
 function composeApp() {
   return ApiApplication.create()

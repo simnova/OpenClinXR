@@ -1,9 +1,9 @@
 import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "../api-application.js";
-import type { ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "../api-types.js";
-import { registerReviewRoutes } from "./review-routes.js";
-import { registerSessionRoutes } from "./session-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import type { ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "@openclinxr/rest";
+import { registerReviewRoutes } from "@openclinxr/rest";
+import { registerSessionRoutes } from "@openclinxr/rest";
 
 function compose(persistence: ApiPersistenceSink = {}) {
   return ApiApplication.create()

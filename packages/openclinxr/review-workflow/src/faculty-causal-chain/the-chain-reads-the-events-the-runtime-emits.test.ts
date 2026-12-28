@@ -12,7 +12,7 @@
  * scenario-runtime. Does not publish projectFacultyCausalChain.
  */
 import { describe, expect, it } from "vitest";
-import { buildReviewPacket } from "../index.js";
+import { buildReviewPacket } from "@openclinxr/review-workflow";
 
 const RUNTIME_CLAIM_SCOPE = "learner_reasoning_capture_not_score_use";
 const RUNTIME_NOT_EVIDENCE_FOR = [

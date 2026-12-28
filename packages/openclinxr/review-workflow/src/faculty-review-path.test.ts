@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFacultyReviewPath, buildReviewPacket } from "./index.js";
+import { buildFacultyReviewPath, buildReviewPacket } from "@openclinxr/review-workflow";
 
 describe("faculty review path", () => {
   it("surfaces completed-station note evidence, late behavior, and reviewer posture from the replay packet", () => {

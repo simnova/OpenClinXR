@@ -4,9 +4,9 @@ import path from "node:path";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { ApiApplication } from "../api-application.js";
-import { registerFacultyCompileLockRoutes } from "./faculty-compile-lock-routes.js";
-import { registerWorldCompileRoutes } from "./world-compile-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import { registerFacultyCompileLockRoutes } from "@openclinxr/rest";
+import { registerWorldCompileRoutes } from "@openclinxr/rest";
 
 const EVIDENCE = "encounter-materialization-evidence-peds-asthma-parent-anxiety-2026-05-28.json";
 const scenarioId = pediatricAsthmaScenario.scenarioId;

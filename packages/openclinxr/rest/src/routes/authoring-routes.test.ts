@@ -2,10 +2,10 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "../api-application.js";
-import type { ApiPersistenceSink } from "../api-types.js";
-import { routeById } from "../route-catalog.js";
-import { registerAuthoringRoutes } from "./authoring-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import type { ApiPersistenceSink } from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
+import { registerAuthoringRoutes } from "@openclinxr/rest";
 
 function memoryAuthored(): ApiPersistenceSink & { stored: Map<string, Scenario> } {
   const stored = new Map<string, Scenario>();

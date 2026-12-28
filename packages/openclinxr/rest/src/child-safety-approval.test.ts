@@ -9,12 +9,12 @@ import { signAuthToken } from "../test/test-auth-token.js";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "./api-application.js";
-import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "./api-types.js";
-import { routeById } from "./route-catalog.js";
-import { registerAdminGraphqlRoutes } from "./routes/admin-graphql-routes.js";
-import { registerAuthoringRoutes } from "./routes/authoring-routes.js";
-import { authoredScenarioContentIdentity } from "./scenario-review-promotion.js";
+import { ApiApplication } from "@openclinxr/rest";
+import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
+import { registerAdminGraphqlRoutes } from "@openclinxr/rest";
+import { registerAuthoringRoutes } from "@openclinxr/rest";
+import { authoredScenarioContentIdentity } from "@openclinxr/rest";
 
 const PROPOSALS_PATH = "/internal/scenario-proposals";
 const NOW = "2026-12-27T12:00:00.000Z";

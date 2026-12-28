@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createOpenClinXrApiProtocolPosture } from "./protocol-support.js";
+import { createOpenClinXrApiProtocolPosture } from "@openclinxr/rest";
 
 describe("OpenClinXR API protocol posture", () => {
   it("does not mark direct QUIC ready until operator design review is recorded", () => {

@@ -1,6 +1,6 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { createDefaultClinicalSkillsBlueprint, createExamTimingPlan } from "./index.js";
+import { createDefaultClinicalSkillsBlueprint, createExamTimingPlan } from "@openclinxr/exam-assembly";
 
 const STATION_SECONDS = 60 + 900 + 600;
 

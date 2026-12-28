@@ -3,7 +3,7 @@
  */
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDefaultScenarioRuntime } from "../index.js";
+import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
 
 const HIDDEN_FACT = "Father died of myocardial infarction at 54";
 

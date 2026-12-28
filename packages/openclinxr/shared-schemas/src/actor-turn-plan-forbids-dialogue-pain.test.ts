@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateCaseEmotionPolicy } from "./index.js";
+import { validateCaseEmotionPolicy } from "@openclinxr/shared-schemas";
 
 /**
  * OBSERVABLE: CaseEmotionPolicy.transitions[].to still accepts InteractionEmotion

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "./api-application.js";
-import { registerAuthoringRoutes } from "./routes/authoring-routes.js";
-import { registerCapabilityJobRoutes } from "./routes/capability-job-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import { registerAuthoringRoutes } from "@openclinxr/rest";
+import { registerCapabilityJobRoutes } from "@openclinxr/rest";
 
 function createRepresentativeRoutes() {
   return ApiApplication.create()

@@ -36,7 +36,7 @@ import {
   type ApiAssembledExamRunRecord,
   type ApiPersistenceSink,
   registerAssembledExamRunRoutes,
-} from "../index.js";
+} from "@openclinxr/rest";
 
 const EXAM_RUN_ID = "exam_run_learner_phase_final_001";
 const LEARNER_ID = "learner_phase_final_001";

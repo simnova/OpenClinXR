@@ -46,8 +46,8 @@ import {
   registerAdminGraphqlRoutes,
   registerAuthoringRoutes,
   registerExamRoutes,
-} from "../index.js";
-import { routeById } from "../route-catalog-entry.js";
+} from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
 
 // The four reviewer roles this test submits. The canonical harness copy lives in
 // `@openclinxr/rest-promotion-harness` (surface S4); rest must not depend on its

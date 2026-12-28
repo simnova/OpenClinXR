@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createBunServerConfig } from "./index.js";
+import { createBunServerConfig } from "@openclinxr/rest";
 
 /**
  * Live tier server voice (MADR 0017 WebSocket-first, MADR 0019 provider

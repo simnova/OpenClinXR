@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolveApiStartupFromEnvironment } from "./api-startup-resolution.js";
+import { resolveApiStartupFromEnvironment } from "@openclinxr/rest";
 
 describe("API startup resolution", () => {
   it("uses the in-memory composition without loading MongoDB by default", async () => {

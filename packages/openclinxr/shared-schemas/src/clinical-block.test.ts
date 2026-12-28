@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateScenario } from "./index.js";
+import { validateScenario } from "@openclinxr/shared-schemas";
 
 function scenarioWith(extra: Record<string, unknown>) {
   return {

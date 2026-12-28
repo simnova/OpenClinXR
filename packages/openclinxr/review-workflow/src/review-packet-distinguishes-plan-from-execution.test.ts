@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
-import { buildReviewPacket } from "./index.js";
+import { buildReviewPacket } from "@openclinxr/review-workflow";
 
 /**
  * OBSERVABLE: faculty replay flattened actor turns into one timeline summary.

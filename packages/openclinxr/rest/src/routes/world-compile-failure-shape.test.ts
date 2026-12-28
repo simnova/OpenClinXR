@@ -2,8 +2,8 @@ import { cpSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "../api-application.js";
-import { registerWorldCompileRoutes } from "./world-compile-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import { registerWorldCompileRoutes } from "@openclinxr/rest";
 
 const SCENARIO_ID = "peds_asthma_parent_anxiety_v1";
 

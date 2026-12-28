@@ -5,7 +5,7 @@
  */
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDefaultScenarioRuntime } from "../index.js";
+import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
 
 const STATION = edChestPainScenario.scenarioId;
 const BUNDLE = "bdl_ed_chest_pain_opaque_v1";

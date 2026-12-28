@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caseFieldForFactoryRecipePick, caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "./index.js";
+import { caseFieldForFactoryRecipePick, caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
 
 function scenarioWith(extra: Record<string, unknown> = {}) {
   return {

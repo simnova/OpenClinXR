@@ -7,7 +7,7 @@ import {
 } from "@openclinxr/model-gateway";
 import { createDefaultVoiceGateway, LocalVoiceProviderAdapter, MockVoiceProviderAdapter } from "@openclinxr/voice-gateway";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ScenarioRuntime } from "./index.js";
+import { ScenarioRuntime } from "@openclinxr/scenario-runtime";
 // ScheduledEvent and Scenario are NOT re-exported from this package's entrypoint; they are
 // declared upstream. Importing them from their real homes keeps the entrypoint assertion for
 // ScenarioRuntime honest without inventing exports this card did not contract.
@@ -118,7 +118,7 @@ describe("An authored scheduled event reaches a runtime dispatcher", () => {
     runtime.startEncounter(session.stationRunId, { atSecond: 0 });
 
     // Call the method at second 29 - the event at 30 should NOT be emitted
-    const mod = await import("./scenario-runtime.js");
+    const mod = await import("@openclinxr/scenario-runtime");
     const runtimeClass = (mod as Record<string, unknown>)["ScenarioRuntime"] as
       undefined | { prototype?: Record<string, unknown> };
     const fn = runtimeClass?.prototype?.["advanceScheduledEvents"];
@@ -133,7 +133,7 @@ describe("An authored scheduled event reaches a runtime dispatcher", () => {
     const session = await runtime.startSession({ learnerId: "learner_001", consentAccepted: true });
     runtime.startEncounter(session.stationRunId, { atSecond: 0 });
 
-    const mod = await import("./scenario-runtime.js");
+    const mod = await import("@openclinxr/scenario-runtime");
     const runtimeClass = (mod as Record<string, unknown>)["ScenarioRuntime"] as
       undefined | { prototype?: Record<string, unknown> };
     const fn = runtimeClass?.prototype?.["advanceScheduledEvents"];
@@ -150,7 +150,7 @@ describe("An authored scheduled event reaches a runtime dispatcher", () => {
     const session = await runtime.startSession({ learnerId: "learner_001", consentAccepted: true });
     runtime.startEncounter(session.stationRunId, { atSecond: 0 });
 
-    const mod = await import("./scenario-runtime.js");
+    const mod = await import("@openclinxr/scenario-runtime");
     const runtimeClass = (mod as Record<string, unknown>)["ScenarioRuntime"] as
       undefined | { prototype?: Record<string, unknown> };
     const fn = runtimeClass?.prototype?.["advanceScheduledEvents"];
@@ -170,7 +170,7 @@ describe("An authored scheduled event reaches a runtime dispatcher", () => {
     const session = await runtime.startSession({ learnerId: "learner_001", consentAccepted: true });
     runtime.startEncounter(session.stationRunId, { atSecond: 0 });
 
-    const mod = await import("./scenario-runtime.js");
+    const mod = await import("@openclinxr/scenario-runtime");
     const runtimeClass = (mod as Record<string, unknown>)["ScenarioRuntime"] as
       undefined | { prototype?: Record<string, unknown> };
     const fn = runtimeClass?.prototype?.["advanceScheduledEvents"];

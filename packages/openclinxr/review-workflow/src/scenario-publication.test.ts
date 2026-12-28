@@ -1,7 +1,7 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { describe, expect, it } from "vitest";
-import { evaluateScenarioPublicationReadiness, type ReviewerAttestationVerifier, type ReviewerEvidence } from "./index.js";
+import { evaluateScenarioPublicationReadiness, type ReviewerAttestationVerifier, type ReviewerEvidence } from "@openclinxr/review-workflow";
 
 const completeReviewerEvidence: ReviewerEvidence[] = [
   reviewer("clinician", "clinical-cmo-001"),

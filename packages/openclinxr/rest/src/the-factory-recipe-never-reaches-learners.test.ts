@@ -11,13 +11,13 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { ApiApplication, type ApiPersistenceSink } from "./index.js";
-import { registerAuthoringRoutes } from "./routes/authoring-routes.js";
-import { registerExamRoutes } from "./routes/exam-routes.js";
-import { registerAdminGraphqlRoutes } from "./routes/admin-graphql-routes.js";
-import { registerScenarioSceneGenerationRoutes } from "./routes/scenario-scene-generation-routes.js";
-import { registerSessionRoutes } from "./routes/session-routes.js";
-import { routeById } from "./route-catalog-entry.js";
+import { ApiApplication, type ApiPersistenceSink } from "@openclinxr/rest";
+import { registerAuthoringRoutes } from "@openclinxr/rest";
+import { registerExamRoutes } from "@openclinxr/rest";
+import { registerAdminGraphqlRoutes } from "@openclinxr/rest";
+import { registerScenarioSceneGenerationRoutes } from "@openclinxr/rest";
+import { registerSessionRoutes } from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
 
 const SENTINEL = "F1-SENTINEL-PICK-VALUE-7Q";
 const CASE_ID = "f1_sentinel_case_v1";

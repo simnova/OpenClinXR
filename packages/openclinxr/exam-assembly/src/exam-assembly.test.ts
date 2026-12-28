@@ -1,7 +1,7 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";
-import { advanceExamFormRunStation, assembleExamForm, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamStationRunQueue, createExamStationRunQueueSnapshot, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, evaluateBlueprintScenarioReadiness, evaluateScenarioVersionDrift, nextExamFormRunStation, persistExamStationRunQueueSnapshot, startExamFormRun, tickExamFormRunClock, type ExamAssemblyPersistenceSink, type ExamStationRunQueueSnapshot } from "./index.js";
+import { advanceExamFormRunStation, assembleExamForm, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamStationRunQueue, createExamStationRunQueueSnapshot, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, evaluateBlueprintScenarioReadiness, evaluateScenarioVersionDrift, nextExamFormRunStation, persistExamStationRunQueueSnapshot, startExamFormRun, tickExamFormRunClock, type ExamAssemblyPersistenceSink, type ExamStationRunQueueSnapshot } from "@openclinxr/exam-assembly";
 
 describe("exam assembly", () => {
   // Single-station pilot: pass a one-scenario list so selection yields exactly one slot.
@@ -441,7 +441,7 @@ describe("exam assembly", () => {
  */
 describe("the station queue parser is bound to the producer (#53)", () => {
   it("parses createExamStationRunQueue output back to the scenario ids it was built from", async () => {
-    const mod = await import("./index.js") as Record<string, unknown>;
+    const mod = await import("@openclinxr/exam-assembly") as Record<string, unknown>;
     const parse = mod["parseExamStationRunQueueScenarioIds"] as undefined | ((body: unknown) => string[]);
     expect(parse).toBeTypeOf("function");
 

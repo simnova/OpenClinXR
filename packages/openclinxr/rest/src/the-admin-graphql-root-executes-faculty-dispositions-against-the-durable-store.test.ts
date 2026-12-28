@@ -35,8 +35,8 @@ import {
   registerAdminGraphqlRoutes,
   registerAssembledExamDispositionRoutes,
   registerAssembledExamReviewRoutes,
-} from "./index.js";
-import { routeById } from "./route-catalog-entry.js";
+} from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
 
 const EXAM_RUN_ID = "exam_run_learner_phase_001_ed_chest_pain_priority_v1__peds_asthma_parent_anxiety_v1";
 const ED_STATION_RUN_ID = "run_ed_001";

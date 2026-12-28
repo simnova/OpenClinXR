@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   resumeAssembledExam,
   type AssembledExamLedgerResumeProjection,
-} from "../index.js";
+} from "@openclinxr/scenario-runtime";
 
 const examRunId = "exam_run_reconnect_001";
 const examFormId = "form_reconnect_001";

@@ -33,7 +33,7 @@ import {
   type ApiPersistenceSink,
   registerAssembledExamDispositionRoutes,
   registerAssembledExamReviewRoutes,
-} from "../index.js";
+} from "@openclinxr/rest";
 
 function packetDigest(packet: AssembledExamReviewPacket): string {
   return createHash("sha256").update(JSON.stringify(packet)).digest("hex");

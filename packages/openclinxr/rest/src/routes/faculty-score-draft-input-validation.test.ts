@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "../api-application.js";
-import { registerReviewRoutes } from "./review-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import { registerReviewRoutes } from "@openclinxr/rest";
 
 function compose() {
   return ApiApplication.create()

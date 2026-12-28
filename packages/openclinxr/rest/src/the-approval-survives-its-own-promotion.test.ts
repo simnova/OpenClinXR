@@ -28,8 +28,8 @@ import {
   type ApiScenarioReviewDecisionRecord,
   registerAdminGraphqlRoutes,
   registerAuthoringRoutes,
-} from "./index.js";
-import { routeById } from "./route-catalog-entry.js";
+} from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
 
 const GRAPHQL_PATH = routeById("admin-graphql-execute").path;
 const CASE_ID = "approval_survives_promotion_v1";

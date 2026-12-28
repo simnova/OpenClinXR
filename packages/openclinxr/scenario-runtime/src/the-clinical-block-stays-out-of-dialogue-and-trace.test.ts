@@ -9,7 +9,7 @@ import {
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { createDefaultVoiceGateway, MockVoiceProviderAdapter } from "@openclinxr/voice-gateway";
 import { describe, expect, it } from "vitest";
-import { ScenarioRuntime } from "./index.js";
+import { ScenarioRuntime } from "@openclinxr/scenario-runtime";
 
 const MARKERS = [
   "CANARY-U6-HISTORY-11",
