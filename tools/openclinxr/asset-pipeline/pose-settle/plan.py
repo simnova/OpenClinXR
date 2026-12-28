@@ -304,7 +304,7 @@ def solve_seated(person, support, P, hl, lat, root_lat):
     )
 
 
-def build_plan(person, support, kind, posture):
+def build_plan(person, support, kind, posture, free_hands=False):
     g = person.glb
     spec_sup = SUPPORTS[kind]
     if posture == "supine":
@@ -356,7 +356,9 @@ def build_plan(person, support, kind, posture):
             arm = {"out": 0.10, "belly": True}
             hands_belly = True
         else:
-            arm = {"out": float(np.clip((allow - sh_lat + fo_len * 0.03) / up_len, 0.02, 0.20))}
+            arm = {"out": float(np.clip((allow - sh_lat + fo_len * 0.03) / up_len, 0.02, 0.50 if free_hands else 0.20))}
+            if free_hands:
+                arm["fore_in"] = -0.10  # forearms point slightly outward, clear of the hips
         if hands_belly:
             sh_y = float(Rpos("shoulder01.L")[1])
             if getattr(person, "cloth_pos", None) is not None:
@@ -782,6 +784,7 @@ def build_plan(person, support, kind, posture):
         support=support,
         person=person,
         hands_belly=hands_belly,
+        free_hands=bool(free_hands and not hands_belly),
         seat_reachable=seat_reachable,
         feet_mode=feet_mode,
         seat_height_m=seat_height_m,

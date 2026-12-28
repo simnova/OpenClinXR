@@ -8,7 +8,7 @@ import hands as H
 from hands import apply_hand_contact_fix
 from glb import GLB
 from body import Person, seg_defs
-from geometry import Refusal, check_width, clean, cloth_crossing_mm, fitted_pen_mm, tri_pen_mm, unit
+from geometry import NotAtRest, Refusal, check_width, clean, cloth_crossing_mm, fitted_pen_mm, tri_pen_mm, unit
 from supports import Support
 from plan import build_plan
 from measure import measure, pose_checks
@@ -866,6 +866,40 @@ def test_only_a_patient_longer_than_the_exam_table_hangs_toes_past_its_end():
 
     assert toe_past_end(2.4, "exam_table") <= 0.0
     assert 0.02 < toe_past_end(1.7, "exam_table") <= 0.101
+
+
+def test_trapped_hands_settle_again_with_hands_freed():
+    import settle as st
+    from simulate import build_model
+
+    person = fake_person()
+    sup = Support(box_tris(h=(1.2, 0.05, 0.45)), "exam_table")
+    normal = st.plan_with_frames(person, sup, "exam_table", "supine")
+    freed = st.plan_with_frames(person, sup, "exam_table", "supine", free_hands=True)
+
+    def hand_meets_thigh(plan):
+        m = build_model(plan, sup)[0]
+        a, b = m.geom("g_handL_0").id, m.geom("g_thighL_0").id
+        return bool((m.geom_contype[a] & m.geom_conaffinity[b]) or (m.geom_contype[b] & m.geom_conaffinity[a]))
+
+    assert hand_meets_thigh(normal) and not hand_meets_thigh(freed)
+
+    saved = st.simulate, st.hips_held_up
+    try:
+        for held, rests, want in ((False, True, False), (True, True, True), (False, False, True)):
+
+            def fake_sim(plan, _sup, rests=rests):
+                if not plan["free_hands"] and not rests:
+                    raise NotAtRest("still moving")
+                return {"freed": plan["free_hands"]}
+
+            st.simulate = fake_sim
+            st.hips_held_up = lambda *_a, held=held: held
+            plan, sim = st.settle_lying(person, sup, "exam_table", "supine", normal)
+            assert plan["free_hands"] is want and sim["freed"] is want
+            assert (plan is normal) is (not want)
+    finally:
+        st.simulate, st.hips_held_up = saved
 
 
 def test_rest_limit_message_states_real_limit():

@@ -3,7 +3,7 @@
 import mujoco
 import numpy as np
 from glb import mat_to_q
-from geometry import MMAP, Refusal, SOLIMP, qw
+from geometry import MMAP, NotAtRest, Refusal, SOLIMP, qw
 from supports import SUPPORTS
 
 
@@ -157,14 +157,16 @@ def build_model(plan, support):
                 )
         for gi, gg in enumerate(seg["geoms"]):
             ctype = 7 if nm.startswith("hand") else (3 if nm.startswith("forearm") else 1)
-            caff = 2 if nm.startswith("thigh") else 0
+            # A freed-hands plan (settle.py) lets hands and forearms pass the thighs.
+            thigh_arm_bit = 0 if plan.get("free_hands") else 2
+            caff = thigh_arm_bit if nm.startswith("thigh") else 0
             if nm.startswith(("thigh", "shin", "foot")):
                 # Left leg collides with right leg (and vice versa), never with itself:
                 # each leg's contype carries the other leg's bit, its affinity its own bit.
                 own_bit = 8 if nm.endswith("L") else 16
                 other_bit = 16 if nm.endswith("L") else 8
                 ctype = 1 | other_bit
-                caff = own_bit | (2 if nm.startswith("thigh") else 0)
+                caff = own_bit | (thigh_arm_bit if nm.startswith("thigh") else 0)
             _solref = (
                 [0.03, 1] if nm.startswith(("thigh", "shin", "foot")) else [0.006, 1]
             )  # softer leg-leg contact (support contacts keep the support's priority solref)
@@ -328,7 +330,7 @@ def simulate(plan, support, max_seconds=75.0):
                     steps += 1
                 break
     else:
-        raise Refusal(
+        raise NotAtRest(
             f"The body does not come to rest within {max_seconds:g} seconds of simulated time, so no pose was written."
         )
     segs_out, frames = extract(model, data, plan)

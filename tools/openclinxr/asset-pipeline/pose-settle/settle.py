@@ -16,7 +16,7 @@ import mujoco
 import numpy as np
 from glb import GLB, q_to_mat
 from body import Person
-from geometry import MMAP, Refusal, UP, dump, sha
+from geometry import MMAP, NotAtRest, Refusal, UP, dump, sha
 from hands import apply_hand_contact_fix, bone_worlds_from_frames, posed_from_bone_worlds
 from measure import measure, pose_checks
 from plan import build_plan
@@ -40,6 +40,49 @@ def write_obj(dirpath, person, world_mats):
                 f.write(f"f {t[0] + 1} {t[1] + 1} {t[2] + 1}\n")
 
 
+def plan_with_frames(person, support, kind, posture, free_hands=False):
+    g = person.glb
+    plan = build_plan(person, support, kind, posture, free_hands=free_hands)
+    _, infosup = g.fk_quats_pos(plan["qsup"], {plan["root_node"]: plan["root_prov"]})
+    for seg in plan["segs"]:
+        bn = g.name2node[seg["prox"]]
+        seg["Cmat"] = q_to_mat(infosup[bn][0]).T @ seg["frame"]
+    return plan
+
+
+def hips_held_up(person, support, plan, sim):
+    """Whether the settled hips still hang more than 10 mm above the support."""
+    root_sup = MMAP @ sim["data"].qpos[:3]
+    bw = bone_worlds_from_frames(person, plan, sim["frames"])
+    _, W, _ = posed_from_bone_worlds(person, plan, bw, root_sup)
+    gap = (measure(person, support, plan, W, bw)[0].get("buttocks") or {}).get("gap_mm")
+    return gap is not None and gap > 10.0
+
+
+def settle_lying(person, support, kind, posture, plan):
+    """Settle a lying body; settle again with the hands freed when they got trapped.
+
+    On small or narrow bodies the thighs can land on the hands beside them. The hands then
+    prop the hips up, or the body rocks on them and never rests. The second settle starts
+    the arms a little wider and lets the hands pass the thighs; the hand contact fix places
+    them beside the body afterwards. A body that lies down properly the first time keeps
+    that result unchanged.
+    """
+    refusal = None
+    try:
+        sim = simulate(plan, support)
+        if not hips_held_up(person, support, plan, sim):
+            return plan, sim
+    except NotAtRest as exc:
+        refusal = exc
+    freed = plan_with_frames(person, support, kind, posture, free_hands=True)
+    if not freed["free_hands"]:
+        if refusal is not None:
+            raise refusal
+        return plan, sim
+    return freed, simulate(freed, support)
+
+
 def run_case(person_path, support_path, kind, posture, out, baseline_out=None, obj_dir=None, baseline_only=False):
     support_glb = GLB(support_path)
     tris = support_glb.static_tris()
@@ -47,12 +90,8 @@ def run_case(person_path, support_path, kind, posture, out, baseline_out=None, o
         raise Refusal("The support has no triangles to settle onto.")
     support = Support(tris, kind)
     person = Person(person_path)
-    plan = build_plan(person, support, kind, posture)
+    plan = plan_with_frames(person, support, kind, posture)
     g = person.glb
-    _, infosup = g.fk_quats_pos(plan["qsup"], {plan["root_node"]: plan["root_prov"]})
-    for seg in plan["segs"]:
-        bn = g.name2node[seg["prox"]]
-        seg["Cmat"] = q_to_mat(infosup[bn][0]).T @ seg["frame"]
     results = {}
     if not baseline_only:
         if posture == "seated":
@@ -95,7 +134,7 @@ def run_case(person_path, support_path, kind, posture, out, baseline_out=None, o
                 engine=dict(name="direct geometry solver", version="seated-1", timestep=0.002, integrator="none"),
             )
         else:
-            sim = simulate(plan, support)
+            plan, sim = settle_lying(person, support, kind, posture, plan)
             root_sup = MMAP @ sim["data"].qpos[:3]
             bw = bone_worlds_from_frames(person, plan, sim["frames"])
             locals_q, W, _ = posed_from_bone_worlds(person, plan, bw, root_sup)
