@@ -37,7 +37,7 @@ export type LipPurseRow = {
 export type LipPurseTable = readonly LipPurseRow[];
 
 /** Picked by cap55 (b1-pick-ruling.md 2026-11-22): pursing 0.5, protusion 0 (protusion drops the lower lip and never reaches G1 on all 4 alone). */
-export const LIP_PURSE_TABLE: LipPurseTable = [
+const LIP_PURSE_TABLE: LipPurseTable = [
   { viseme: "O", key: "mouth-pursing", weight: 0.5, source: "cap55 b1-pick-ruling.md 2026-11-22; b1/sweep-split.json arm P w=0.5" },
   { viseme: "O", key: "mouth-protusion", weight: 0, source: "cap55 b1-pick-ruling.md 2026-11-22; b1/sweep-split.json arm P w=0.5" },
   { viseme: "U", key: "mouth-pursing", weight: 0.5, source: "cap55 b1-pick-ruling.md 2026-11-22; b1/sweep-split.json arm P w=0.5" },
@@ -53,7 +53,7 @@ export const LIP_PURSE_TABLE: LipPurseTable = [
  * the shared pick; headless gain sweep 1.0..1.5 gives 26.046 at 1.5 (pursing 0.75), lowerDrop
  * 0.781 mm (bar 2.31), upperRise 0.426 mm (bar 1.835). O passes unscaled.
  */
-export const LIP_PURSE_ACTOR_GAINS: Readonly<Record<string, Readonly<Partial<Record<LipPurseViseme, number>>>>> = {
+const LIP_PURSE_ACTOR_GAINS: Readonly<Record<string, Readonly<Partial<Record<LipPurseViseme, number>>>>> = {
   patient_aisha_khan_v1: { U: 1.4 },
   nurse_kevin_lee_v1: { U: 1.5 },
 };

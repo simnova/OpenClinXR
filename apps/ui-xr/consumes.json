@@ -666,14 +666,6 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "ACTOR_TURN_PLAYBACK_SEAM",
-        "kind": "runtime"
-      },
-      {
-        "name": "ACTOR_TURN_PLAYER_SEAM",
-        "kind": "runtime"
-      },
-      {
         "name": "ActorTurnExecutionArtifacts",
         "kind": "type"
       },
@@ -683,14 +675,6 @@
       },
       {
         "name": "ActorTurnPlaybackAdapters",
-        "kind": "type"
-      },
-      {
-        "name": "ActorTurnPlayerAdapter",
-        "kind": "type"
-      },
-      {
-        "name": "ActorTurnPlayerAdapterContext",
         "kind": "type"
       },
       {
@@ -714,19 +698,11 @@
         "kind": "runtime"
       },
       {
-        "name": "IdentityBoundRef",
-        "kind": "type"
-      },
-      {
         "name": "initSpeakFixtureBridge",
         "kind": "runtime"
       },
       {
         "name": "isPedsAsthmaScenario",
-        "kind": "runtime"
-      },
-      {
-        "name": "LIVE_ACTOR_TURN_CONSUMPTION_SEAM",
         "kind": "runtime"
       },
       {
@@ -774,27 +750,11 @@
     "entrypoint": "./package-actor-turn",
     "names": [
       {
-        "name": "LiveVoiceAudioContext",
-        "kind": "type"
-      },
-      {
-        "name": "LiveVoiceSocket",
-        "kind": "type"
-      },
-      {
-        "name": "LiveVoiceTurnRequest",
-        "kind": "type"
-      },
-      {
         "name": "requestUnscriptedLiveTurn",
         "kind": "runtime"
       },
       {
         "name": "ActorTurnPlayback",
-        "kind": "type"
-      },
-      {
-        "name": "ActorTurnPlaybackStartContext",
         "kind": "type"
       },
       {

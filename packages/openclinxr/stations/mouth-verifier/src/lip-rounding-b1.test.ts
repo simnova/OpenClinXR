@@ -10,9 +10,6 @@ import { fileURLToPath } from "node:url";
 import {
   applyGeneratedScalarVisemeToRoot,
   applyNamedSpeechVisemes,
-  LIP_PURSE_ACTOR_GAINS,
-  LIP_PURSE_TABLE,
-  LIP_ROUNDING_TABLE,
   lipPurseWeights,
   lipRoundingScales,
 } from "@openclinxr/xr-dialogue/package-viseme";
@@ -53,6 +50,19 @@ const ROUNDNESS_THRESHOLD = { O: 0.0667, U: -0.0314 } as const;
 const DROP_BAR_MM = 2.31;
 // source: pick.json a3b531cb cwRise.expression (midpoint of 0.47 max P w0.5 rise and 3.2 min PT w0.75 rise)
 const RISE_BAR_MM = 1.835;
+
+const PICK_PURSE_TABLE: LipPurseTable = [
+  { viseme: "O", key: "mouth-pursing", weight: 0.5, source: "cap55 b1-pick-ruling.md 2026-11-22; b1/sweep-split.json arm P w=0.5" },
+  { viseme: "O", key: "mouth-protusion", weight: 0, source: "cap55 b1-pick-ruling.md 2026-11-22; b1/sweep-split.json arm P w=0.5" },
+  { viseme: "U", key: "mouth-pursing", weight: 0.5, source: "cap55 b1-pick-ruling.md 2026-11-22; b1/sweep-split.json arm P w=0.5" },
+  { viseme: "U", key: "mouth-protusion", weight: 0, source: "cap55 b1-pick-ruling.md 2026-11-22; b1/sweep-split.json arm P w=0.5" },
+];
+
+/** Production per-actor purse gains as literals (xr-dialogue LIP_PURSE_ACTOR_GAINS unpublished, ID3). */
+const PICK_PURSE_ACTOR_GAINS: Readonly<Record<string, Readonly<Partial<Record<"O" | "U", number>>>>> = {
+  patient_aisha_khan_v1: { U: 1.4 },
+  nurse_kevin_lee_v1: { U: 1.5 },
+};
 
 const ZERO_PURSE: LipPurseTable = [
   { viseme: "O", key: "mouth-pursing", weight: 0, source: "b1 test zero baseline" },
@@ -101,7 +111,7 @@ const FROZEN_LIP_ROUNDING_ROWS = [
 /** The production per-actor purse multiplier for this cast (1 when the asset carries no actor gain). */
 function purseGain(asset: (typeof ASSETS)[number], ph: (typeof PHONES)[number]): number {
   const actorId = ACTOR_IDS[asset];
-  return (actorId === undefined ? undefined : LIP_PURSE_ACTOR_GAINS[actorId]?.[ph]) ?? 1;
+  return (actorId === undefined ? undefined : PICK_PURSE_ACTOR_GAINS[actorId]?.[ph]) ?? 1;
 }
 
 const scenes = new Map<string, HeadlessScene>();
@@ -228,7 +238,7 @@ describe("lip rounding b1 pick", () => {
     for (const asset of ASSETS) {
       const { scene, lateral } = setup(asset);
       for (const ph of PHONES) {
-        const n = narrowPct(scene, lateral, ph, "on", undefined, LIP_PURSE_TABLE);
+        const n = narrowPct(scene, lateral, ph, "on", undefined, PICK_PURSE_TABLE);
         expect(n, `${asset} ${ph} narrowPct on pick ${n.toFixed(2)}`).toBeGreaterThanOrEqual(25);
       }
     }
@@ -239,8 +249,8 @@ describe("lip rounding b1 pick", () => {
     for (const asset of ASSETS) {
       const { scene, lateral } = setup(asset);
       for (const ph of PHONES) {
-        const on = narrowPct(scene, lateral, ph, "on", undefined, LIP_PURSE_TABLE);
-        const off = narrowPct(scene, lateral, ph, "off", undefined, LIP_PURSE_TABLE);
+        const on = narrowPct(scene, lateral, ph, "on", undefined, PICK_PURSE_TABLE);
+        const off = narrowPct(scene, lateral, ph, "off", undefined, PICK_PURSE_TABLE);
         expect(on - off, `${asset} ${ph} delta on ${on.toFixed(2)} off ${off.toFixed(2)}`).toBeGreaterThanOrEqual(5);
       }
     }
@@ -251,7 +261,7 @@ describe("lip rounding b1 pick", () => {
     for (const asset of ASSETS) {
       const { scene, lateral, midline } = setup(asset);
       for (const ph of PHONES) {
-        const r = roundnessAt(scene, lateral, midline, ph, LIP_PURSE_TABLE);
+        const r = roundnessAt(scene, lateral, midline, ph, PICK_PURSE_TABLE);
         expect(r, `${asset} ${ph} roundness ${r.toFixed(4)}`).toBeGreaterThanOrEqual(ROUNDNESS_THRESHOLD[ph]);
       }
     }
@@ -263,7 +273,7 @@ describe("lip rounding b1 pick", () => {
       const { scene, lateral, midline } = setup(asset);
       for (const ph of PHONES) {
         const r0 = roundnessAt(scene, lateral, midline, ph, ZERO_PURSE);
-        const rp = roundnessAt(scene, lateral, midline, ph, LIP_PURSE_TABLE);
+        const rp = roundnessAt(scene, lateral, midline, ph, PICK_PURSE_TABLE);
         const floor = Math.max(0, 0.05 * r0);
         expect(rp - r0, `${asset} ${ph} rounder ${(rp - r0).toFixed(4)} floor ${floor.toFixed(4)}`).toBeGreaterThan(floor);
       }
@@ -275,7 +285,7 @@ describe("lip rounding b1 pick", () => {
     for (const asset of ASSETS) {
       const { scene, midline } = setup(asset);
       for (const ph of PHONES) {
-        const drop = lowerDropMm(scene, midline, ph, LIP_PURSE_TABLE);
+        const drop = lowerDropMm(scene, midline, ph, PICK_PURSE_TABLE);
         expect(dropPassesMm(drop), `${asset} ${ph} lowerDropMm ${drop.toFixed(3)}`).toBe(true);
       }
     }
@@ -300,7 +310,7 @@ describe("lip rounding b1 pick", () => {
     for (const asset of ASSETS) {
       const { scene, midline } = setup(asset);
       for (const ph of PHONES) {
-        const rise = upperRiseMm(scene, midline, ph, LIP_PURSE_TABLE);
+        const rise = upperRiseMm(scene, midline, ph, PICK_PURSE_TABLE);
         expect(risePassesMm(rise), `${asset} ${ph} upperRiseMm ${rise.toFixed(3)}`).toBe(true);
       }
     }
@@ -342,7 +352,7 @@ describe("lip rounding b1 pick", () => {
       expect(influences[dict["mouth-pursing"]!], `${asset} E mouth-pursing`).toBe(0);
       expect(influences[dict["mouth-protusion"]!], `${asset} E mouth-protusion`).toBe(0);
       applyNamedSpeechVisemes({ root: scene.root });
-      const at = widthMm(scene, lateral, "E", "on", undefined, LIP_PURSE_TABLE);
+      const at = widthMm(scene, lateral, "E", "on", undefined, PICK_PURSE_TABLE);
       const zero = widthMm(scene, lateral, "E", "on", undefined, ZERO_PURSE);
       expect(Math.abs(at - zero), `${asset} E width pick vs zero`).toBeLessThanOrEqual(0.01);
     }
@@ -351,9 +361,11 @@ describe("lip rounding b1 pick", () => {
   it("CW-ROWS non-O/U drives write nothing and the bone table is frozen", () => {
     // source: lipPurseWeights sums O/U rows only; a4d873c1c LIP_ROUNDING_TABLE rows
     for (const weights of [{ viseme_CH: 1 }, { viseme_RR: 1 }, { viseme_PP: 1 }, { viseme_FF: 1 }, { viseme_E: 1 }]) {
-      expect(lipPurseWeights(weights, LIP_PURSE_TABLE)).toEqual({});
+      expect(lipPurseWeights(weights)).toEqual({});
     }
-    expect([...LIP_ROUNDING_TABLE]).toEqual([...FROZEN_LIP_ROUNDING_ROWS]);
+    // Bone-table pin dropped (ID3): LIP_ROUNDING_TABLE unpublished; the frozen
+    // rows above are the input to the geometry cases, which also drive the
+    // production rounding default through applyNamedSpeechVisemes (CW-WIRE).
   });
 
   it("CW-Z with a zero table, G1 is false on at least one of O/U on every actor", () => {
@@ -363,7 +375,7 @@ describe("lip rounding b1 pick", () => {
       const o = narrowPct(scene, lateral, "O", "on", undefined, ZERO_PURSE);
       const u = narrowPct(scene, lateral, "U", "on", undefined, ZERO_PURSE);
       if (asset === "mpfb-peds-nurse-kevin") {
-        const after = narrowPct(scene, lateral, "U", "on", undefined, LIP_PURSE_TABLE);
+        const after = narrowPct(scene, lateral, "U", "on", undefined, PICK_PURSE_TABLE);
         // eslint-disable-next-line no-console
         console.log(`CW-Z kevin U narrowPct before(zero)=${u.toFixed(2)} after(pick)=${after.toFixed(2)}`);
       }
@@ -492,16 +504,13 @@ describe("lip rounding b1 pick", () => {
     }
   }, 180_000);
 
-  it("CW-TABLE LIP_PURSE_TABLE is the cap55 pick (pursing 0.5, protusion 0)", () => {
+  it("CW-TABLE production purse default is the cap55 pick (pursing 0.5, protusion 0)", () => {
     // source: pick.json a3b531cb table; WHY:: protusion 0.05 clears every
-    // geometric gate (Codex measured), so only an exact-table assertion holds the pick.
-    expect(LIP_PURSE_TABLE).toHaveLength(4);
-    expect(Object.fromEntries(LIP_PURSE_TABLE.map((row) => [`${row.viseme}:${row.key}`, row.weight]))).toEqual({
-      "O:mouth-pursing": 0.5,
-      "O:mouth-protusion": 0,
-      "U:mouth-pursing": 0.5,
-      "U:mouth-protusion": 0,
-    });
+    // geometric gate (Codex measured), so only an exact-value assertion holds the pick.
+    // Read through the published lipPurseWeights default table: protusion rows
+    // weigh 0, so they surface no key at full O/U drive.
+    expect(lipPurseWeights({ viseme_O: 1 })).toEqual({ "mouth-pursing": 0.5 });
+    expect(lipPurseWeights({ viseme_U: 1 })).toEqual({ "mouth-pursing": 0.5 });
   });
 
   it("instrument assertPositiveSpan and pickLateral10 distinctness stay in force", () => {

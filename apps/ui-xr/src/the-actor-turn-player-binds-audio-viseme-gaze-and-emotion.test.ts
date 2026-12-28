@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorTurnPlan } from "@openclinxr/shared-schemas";
 import {
-  ACTOR_TURN_PLAYER_SEAM,
   digestActorTurnPlan,
   playIdentityBoundActorTurn,
   type ActorTurnExecutionArtifacts,
-  type ActorTurnPlayerAdapter,
-  type ActorTurnPlayerAdapterContext,
   type ActorTurnPlayerAdapters,
-  type IdentityBoundRef,
 } from "@openclinxr/xr-dialogue";
+
+type IdentityBoundRef = { actorId: string; turnId: string; planDigest: string };
+type ActorTurnPlayerAdapter = NonNullable<ActorTurnPlayerAdapters["startAudio"]>;
+type ActorTurnPlayerAdapterContext = Parameters<ActorTurnPlayerAdapter>[0];
 import { mouthCuesToPhonemeCues } from "@openclinxr/xr-dialogue";
 
 /**
@@ -146,7 +146,7 @@ describe("the actor turn player binds audio viseme gaze and emotion", () => {
     if (playback.status !== "playing") {
       return;
     }
-    expect(playback.seam).toBe(ACTOR_TURN_PLAYER_SEAM);
+    expect(playback.seam).toBe("playIdentityBoundActorTurn");
     expect(playback.actorId).toBe(ACTOR_ID);
     expect(playback.turnId).toBe(TURN_ID);
     expect(playback.planDigest).toBe(digestActorTurnPlan(plan));

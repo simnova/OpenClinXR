@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ActorTurnPlan } from "@openclinxr/shared-schemas";
-import {
-  requestUnscriptedLiveTurn,
-  type LiveVoiceAudioContext,
-  type LiveVoiceSocket,
-  type LiveVoiceTurnRequest,
-} from "@openclinxr/xr-dialogue/package-actor-turn";
+import { requestUnscriptedLiveTurn } from "@openclinxr/xr-dialogue/package-actor-turn";
+
+type LiveVoiceTurnRequest = Parameters<typeof requestUnscriptedLiveTurn>[0]["request"];
+type LiveVoiceSocket = ReturnType<Parameters<typeof requestUnscriptedLiveTurn>[0]["openSocket"]>;
+type LiveVoiceAudioContext = Parameters<typeof requestUnscriptedLiveTurn>[0]["audioContext"];
 
 /**
  * Live voice turn client through the package entrypoint only: an unscripted

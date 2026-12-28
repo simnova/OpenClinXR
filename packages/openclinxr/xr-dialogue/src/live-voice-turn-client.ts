@@ -27,7 +27,7 @@ import type { ActorTurnPlan } from "@openclinxr/shared-schemas";
 
 export type LiveVoiceSttWord = { word: string; start: number; end: number };
 
-export type LiveVoiceTurnRequest = {
+type LiveVoiceTurnRequest = {
   text: string;
   stationRunId: string;
   actorId: string;
@@ -35,14 +35,14 @@ export type LiveVoiceTurnRequest = {
   requestId?: string;
 };
 
-export type LiveVoiceSocket = {
+type LiveVoiceSocket = {
   send(data: string | ArrayBuffer | Uint8Array): void;
   close(): void;
   onmessage: ((event: { data: string | ArrayBuffer }) => void) | null;
   onerror: ((event: unknown) => void) | null;
 };
 
-export type LiveVoiceAudioContext = {
+type LiveVoiceAudioContext = {
   decodeAudioData(data: ArrayBuffer): Promise<{ sampleRate: number; getChannelData(channel: number): Float32Array }>;
 };
 

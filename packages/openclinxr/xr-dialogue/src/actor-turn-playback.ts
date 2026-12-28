@@ -17,7 +17,7 @@ import {
 } from "./actor-turn-plan-consumption.js";
 import { phonemesForText, visemesForText } from "./dialogue-visemes.js";
 
-export const ACTOR_TURN_PLAYBACK_SEAM = "playFrozenActorTurn";
+const ACTOR_TURN_PLAYBACK_SEAM = "playFrozenActorTurn";
 
 /** Synthetic audio clock — headset audio latency is unmeasured (not-tested). */
 export const ACTOR_TURN_PLAYBACK_CLOCK_KIND = "synthetic_audio_time" as const;
@@ -43,7 +43,7 @@ export type ActorTurnPlaybackLane = {
   identity: string;
 };
 
-export type ActorTurnPlaybackStartContext = {
+type ActorTurnPlaybackStartContext = {
   planId: string;
   turnId: string;
   actorId: string;

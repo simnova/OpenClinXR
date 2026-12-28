@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
 import {
-  ACTOR_TURN_PLAYBACK_SEAM,
   playFrozenActorTurn,
   type ActorTurnLiveSlot,
   type ActorTurnPlaybackAdapters,
 } from "@openclinxr/xr-dialogue";
-import {
-  playFrozenActorTurnOnSlot,
-  type ActorTurnPlaybackStartContext,
-} from "@openclinxr/xr-dialogue/package-actor-turn";
+
+type ActorTurnPlaybackStartContext = Parameters<
+  NonNullable<ActorTurnPlaybackAdapters["startVoice"]>
+>[0];
+import { playFrozenActorTurnOnSlot } from "@openclinxr/xr-dialogue/package-actor-turn";
 import { expressionWeightsForEmotion } from "@openclinxr/xr-dialogue/package-viseme";
 
 /**
@@ -117,7 +117,7 @@ describe("the frozen actor turn drives multimodal playback", () => {
       approvedMotionClipIds: [PLAN_CLIP, OTHER_CLIP],
     });
 
-    expect(playback.seam).toBe(ACTOR_TURN_PLAYBACK_SEAM);
+    expect(playback.seam).toBe("playFrozenActorTurn");
     expect(adapters.startVoice).toHaveBeenCalledTimes(1);
     expect(adapters.startViseme).toHaveBeenCalledTimes(1);
     expect(adapters.startFacialAffect).toHaveBeenCalledTimes(1);

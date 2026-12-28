@@ -90,11 +90,6 @@
         "via": "own-test"
       },
       {
-        "name": "IdentityBoundRef",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
         "name": "mouthCuesToPhonemeCues",
         "kind": "runtime",
         "via": "own-test"

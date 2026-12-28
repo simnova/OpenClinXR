@@ -4,7 +4,6 @@ import { resolveMorphTarget } from "@openclinxr/asset-registry";
 import { describe, expect, it } from "vitest";
 import {
   applyLipPurseToRoot,
-  LIP_PURSE_TABLE,
   type LipPurseTable,
   lipPurseActorIdOf,
   lipPurseWeights,
@@ -107,14 +106,14 @@ describe("lip purse rounding (b1)", () => {
   it("per-actor gain: rebuilt Aisha and Kevin scale U only; other actors remain unchanged", () => {
     const u = { viseme_U: 1 };
     const o = { viseme_O: 1 };
-    const shared = lipPurseWeights(u, LIP_PURSE_TABLE)["mouth-pursing"]!;
+    const shared = lipPurseWeights(u)["mouth-pursing"]!;
     expect(shared).toBeGreaterThan(0);
-    expect(lipPurseWeights(u, LIP_PURSE_TABLE, "patient_aisha_khan_v1")["mouth-pursing"]).toBeCloseTo(shared * 1.4, 12);
-    expect(lipPurseWeights(o, LIP_PURSE_TABLE, "patient_aisha_khan_v1")).toEqual(lipPurseWeights(o, LIP_PURSE_TABLE));
-    expect(lipPurseWeights(u, LIP_PURSE_TABLE, "nurse_kevin_lee_v1")["mouth-pursing"]).toBeCloseTo(shared * 1.5, 12);
-    expect(lipPurseWeights(o, LIP_PURSE_TABLE, "nurse_kevin_lee_v1")).toEqual(lipPurseWeights(o, LIP_PURSE_TABLE));
+    expect(lipPurseWeights(u, undefined, "patient_aisha_khan_v1")["mouth-pursing"]).toBeCloseTo(shared * 1.4, 12);
+    expect(lipPurseWeights(o, undefined, "patient_aisha_khan_v1")).toEqual(lipPurseWeights(o));
+    expect(lipPurseWeights(u, undefined, "nurse_kevin_lee_v1")["mouth-pursing"]).toBeCloseTo(shared * 1.5, 12);
+    expect(lipPurseWeights(o, undefined, "nurse_kevin_lee_v1")).toEqual(lipPurseWeights(o));
     for (const actorId of [undefined, "ob_nurse_williams_v1", "parent_tara_johnson_v1"]) {
-      expect(lipPurseWeights(u, LIP_PURSE_TABLE, actorId)).toEqual(lipPurseWeights(u, LIP_PURSE_TABLE));
+      expect(lipPurseWeights(u, undefined, actorId)).toEqual(lipPurseWeights(u));
     }
   });
 

@@ -13,7 +13,6 @@
 
 export {
   consumeLiveActorTurn,
-  LIVE_ACTOR_TURN_CONSUMPTION_SEAM,
   liveActorTurnFromPayload,
   registerLiveActorTurn,
 } from "./actor-turn-plan-consumption.js";
@@ -22,18 +21,13 @@ export type {
   ActorTurnPlaybackAdapters,
 } from "./actor-turn-playback.js";
 export {
-  ACTOR_TURN_PLAYBACK_SEAM,
   playFrozenActorTurn,
 } from "./actor-turn-playback.js";
 export type {
   ActorTurnExecutionArtifacts,
-  ActorTurnPlayerAdapter,
-  ActorTurnPlayerAdapterContext,
   ActorTurnPlayerAdapters,
-  IdentityBoundRef,
 } from "./actor-turn-player.js";
 export {
-  ACTOR_TURN_PLAYER_SEAM,
   digestActorTurnPlan,
   playIdentityBoundActorTurn,
 } from "./actor-turn-player.js";

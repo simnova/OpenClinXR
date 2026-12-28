@@ -15,7 +15,7 @@
 
 import type { ActorTurnExecution, ActorTurnPlan, DialogueEmotion } from "@openclinxr/shared-schemas";
 
-export const LIVE_ACTOR_TURN_CONSUMPTION_SEAM = "consumeLiveActorTurn";
+const LIVE_ACTOR_TURN_CONSUMPTION_SEAM = "consumeLiveActorTurn";
 
 export type UiXrExpressionEmotion = "neutral" | "anxious" | "concerned" | "reassured" | "pain";
 export type UiXrExpressionWeights = {

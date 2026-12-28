@@ -22,8 +22,9 @@ import {
   digestActorTurnPlan,
   playIdentityBoundActorTurn,
   type ActorTurnExecutionArtifacts,
-  type IdentityBoundRef,
 } from "./index.js";
+
+type IdentityBoundRef = { actorId: string; turnId: string; planDigest: string };
 import { expressionWeightsForEmotion } from "./package-viseme.js";
 type GazeTargetKind = "learner_camera" | "actor" | "environment";
 

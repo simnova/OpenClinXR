@@ -14,7 +14,7 @@ import { mouthCuesToPhonemeCues, type MouthCuesDocument } from "./viseme-baked-c
 import type { PhonemeCue } from "./viseme-timeline-drive.js";
 import { sha1Hex } from "./viseme-utterance-hash.js";
 
-export const ACTOR_TURN_PLAYER_SEAM = "playIdentityBoundActorTurn";
+const ACTOR_TURN_PLAYER_SEAM = "playIdentityBoundActorTurn";
 
 export type ActorTurnPlanIdentity = Pick<
   ActorTurnPlan,
@@ -27,7 +27,7 @@ export type ActorTurnPlanIdentity = Pick<
   | "dialogueEmotionTo"
 >;
 
-export type IdentityBoundRef = {
+type IdentityBoundRef = {
   actorId: string;
   turnId: string;
   planDigest: string;
@@ -120,7 +120,7 @@ export type ActorTurnPlayerBlockReason =
   | "adapter_failed"
   | "adapter_threw";
 
-export type ActorTurnPlayerAdapterContext = IdentityBoundRef & {
+type ActorTurnPlayerAdapterContext = IdentityBoundRef & {
   timelineOriginMs: number;
   audio: SynthesizedAudioArtifact;
   visemeCues: RhubarbVisemeCueArtifact;
@@ -129,7 +129,7 @@ export type ActorTurnPlayerAdapterContext = IdentityBoundRef & {
   emotion: EmotionTransitionArtifact;
 };
 
-export type ActorTurnPlayerAdapter = (ctx: ActorTurnPlayerAdapterContext) => boolean;
+type ActorTurnPlayerAdapter = (ctx: ActorTurnPlayerAdapterContext) => boolean;
 
 export type ActorTurnPlayerAdapters = {
   startAudio?: ActorTurnPlayerAdapter;

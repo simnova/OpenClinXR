@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
 import {
-  LIVE_ACTOR_TURN_CONSUMPTION_SEAM,
   consumeLiveActorTurn,
   liveActorTurnFromPayload,
   registerLiveActorTurn,
@@ -103,7 +102,7 @@ describe("expression weights follow actor turn plan", () => {
     expect(empathetic.faceEmotion).toBe("reassured");
     expect(dismissive.faceWeights.browConcern).toBeGreaterThan(empathetic.faceWeights.browConcern);
     expect(dismissive.faceSource).toBe("plan.dialogueEmotionTo");
-    expect(dismissive.seam).toBe(LIVE_ACTOR_TURN_CONSUMPTION_SEAM);
+    expect(dismissive.seam).toBe("consumeLiveActorTurn");
   });
 
   it("(2) spokenText keywords cannot override plan.dialogueEmotionTo", () => {

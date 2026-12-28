@@ -13,10 +13,8 @@ export type {
 export { expressionWeightsForEmotion } from "./actor-turn-plan-consumption.js";
 export { applyBlinkClosureToRoot } from "./blink-runtime-wire.js";
 export { applyGazeToHumanoid } from "./gaze-drives-eyes.js";
-export { applyLipBoneRoundingToRoot, LIP_ROUNDING_TABLE, lipRoundingScales } from "./lip-bone-rounding.js";
+export { applyLipBoneRoundingToRoot, lipRoundingScales } from "./lip-bone-rounding.js";
 export {
-  LIP_PURSE_ACTOR_GAINS,
-  LIP_PURSE_TABLE,
   lipPurseActorIdOf,
   lipPurseWeights,
 } from "./lip-purse-rounding.js";

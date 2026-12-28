@@ -46,7 +46,7 @@ export type LipRoundingRow = {
  * where the coordinator graded the opening the same width). Corner sign is
  * bone-local (+X on .L, -X on .R); midline is +Z forward.
  */
-export const LIP_ROUNDING_TABLE: readonly LipRoundingRow[] = [
+const LIP_ROUNDING_TABLE: readonly LipRoundingRow[] = [
   // O: T1 (lb-probe philtrum round) -> pixel outer -31.1% vs E, hw 0.175,
   // fwd -1 vs E, bulge -3.1 (morph floor: corners-in flattens the T9 lump,
   // oris05 2.5 -> 1 keeps slight upper-mid fullness without moving the

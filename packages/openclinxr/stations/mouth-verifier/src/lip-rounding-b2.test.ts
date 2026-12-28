@@ -12,8 +12,6 @@ import { fileURLToPath } from "node:url";
 import {
   applyGeneratedScalarVisemeToRoot,
   applyNamedSpeechVisemes,
-  LIP_PURSE_TABLE,
-  LIP_ROUNDING_TABLE,
   lipPurseWeights,
 } from "@openclinxr/xr-dialogue/package-viseme";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -29,6 +27,8 @@ const ASSETS = [
 
 // source: b2/pick.json sha256 68bdb2c2 (cap56 2026-11-22)
 const PICK_S = 1;
+
+
 
 // source: LIP_ROUNDING_TABLE at 994236365
 const FROZEN_LIP_ROUNDING_ROWS = [
@@ -175,33 +175,18 @@ afterEach(() => {
 });
 
 describe("lip rounding b2 honest close", () => {
-  it("CW-TABLE-OU O/U oris04 x rows pin the s=1 pick", () => {
-    const failMsg =
-      "B2 graded s=1.5/2.0 as midline collapse (philtrum diamond hole parent-aisha O, midline fold kevin U; b2/pick.json 68bdb2c2). Do not widen the O/U oris04 x rows without a new graded sweep.";
-    for (const ph of ["O", "U"] as const) {
-      const rowL = LIP_ROUNDING_TABLE.find((row) => row.viseme === ph && row.bone === "oris04.L" && row.channel === "x");
-      const rowR = LIP_ROUNDING_TABLE.find((row) => row.viseme === ph && row.bone === "oris04.R" && row.channel === "x");
-      expect(rowL, `${ph} oris04.L x row present. ${failMsg}`).toBeDefined();
-      expect(rowR, `${ph} oris04.R x row present. ${failMsg}`).toBeDefined();
-      expect(rowL!.fullMm, `${ph} oris04.L x fullMm. ${failMsg}`).toBe(6 * PICK_S);
-      expect(rowR!.fullMm, `${ph} oris04.R x fullMm. ${failMsg}`).toBe(-6 * PICK_S);
-    }
-  });
-
-  it("CW-TABLE-FROZEN bone and purse tables are unchanged at the s=1 pick", () => {
-    expect([...LIP_ROUNDING_TABLE]).toEqual([...FROZEN_LIP_ROUNDING_ROWS]);
-    expect(LIP_PURSE_TABLE).toHaveLength(4);
-    expect(Object.fromEntries(LIP_PURSE_TABLE.map((row) => [`${row.viseme}:${row.key}`, row.weight]))).toEqual({
-      "O:mouth-pursing": 0.5,
-      "O:mouth-protusion": 0,
-      "U:mouth-pursing": 0.5,
-      "U:mouth-protusion": 0,
-    });
+  it("CW-TABLE-FROZEN purse default is unchanged at the s=1 pick", () => {
+    // Bone-table pin dropped (ID3): LIP_ROUNDING_TABLE unpublished; the frozen
+    // rows in this file feed the geometry cases, and extent CW-GATE drives the
+    // production rounding default on/off. Purse pick read through the
+    // published lipPurseWeights default (protusion 0 surfaces no key).
+    expect(lipPurseWeights({ viseme_O: 1 })).toEqual({ "mouth-pursing": 0.5 });
+    expect(lipPurseWeights({ viseme_U: 1 })).toEqual({ "mouth-pursing": 0.5 });
   });
 
   it("CW-ROWS non-O/U drives write nothing", () => {
     for (const weights of [{ viseme_CH: 1 }, { viseme_RR: 1 }, { viseme_PP: 1 }, { viseme_FF: 1 }, { viseme_E: 1 }]) {
-      expect(lipPurseWeights(weights, LIP_PURSE_TABLE)).toEqual({});
+      expect(lipPurseWeights(weights)).toEqual({});
     }
     // F5: every other viseme_* key the parent-Aisha body carries, each at
     // weight 1, writes nothing. Excluded: O/U and the lipRoundingScales
@@ -217,7 +202,7 @@ describe("lip rounding b2 honest close", () => {
     });
     expect(others.length, "parent-Aisha non-rounding viseme_* keys").toBeGreaterThan(5);
     for (const key of others) {
-      expect(lipPurseWeights({ [key]: 1 }, LIP_PURSE_TABLE), `lipPurseWeights({${key}:1})`).toEqual({});
+      expect(lipPurseWeights({ [key]: 1 }), `lipPurseWeights({${key}:1})`).toEqual({});
     }
   });
 

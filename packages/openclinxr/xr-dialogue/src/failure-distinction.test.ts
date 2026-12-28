@@ -7,7 +7,9 @@ import {
   type ActorTurnExecutionArtifacts,
 } from "./actor-turn-player.js";
 import { playFrozenActorTurn } from "./actor-turn-playback.js";
-import { requestUnscriptedLiveTurn, type LiveVoiceSocket } from "./live-voice-turn-client.js";
+import { requestUnscriptedLiveTurn } from "./live-voice-turn-client.js";
+
+type LiveVoiceSocket = ReturnType<Parameters<typeof requestUnscriptedLiveTurn>[0]["openSocket"]>;
 import { attachBakedCuesToSpeech, type BakedSpeechSlotLike } from "./viseme-baked-cues.js";
 
 let planCounter = 0;
