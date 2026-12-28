@@ -6,6 +6,13 @@ Issue: #131
 Evidence: `.openclinxr/evidence/makeclothes-anny-reference/latest/probe-report.json`  
 Related: MADR 0037 (MH basemesh is the viable garment-fit topology; Anny stays shipped until a migration epic)
 
+> **Clarifying note (added 2026-12-28; the 2026-08-07 decision and the Related line above are preserved as written).**
+> The Related line quotes the original [MADR 0037](0037-humanoid-base-topology-fork.md) title, "Anny stays shipped
+> until a migration epic". That phrase is historical. MADR 0037 now carries a 2026-12-28 clarifying note: for the
+> learner rail, Patrick's direction of 2026-08-14 is "MPFB2 IS THE LEARNER RAIL THROUGHOUT. Anny stays as reference +
+> comparator only." Read the Related line as a pointer to the historical 2026-08-07 garment-factory decision, not as
+> current direction for which humanoid ships to learners.
+
 ## Context
 
 Operator direction (2026-08-07): *create a humanoid with anny then use that as a reference for creating a humanoid with MPFB or other alternative, so that anny becomes the reference but you can leverage the clothing options from makeclothes.*

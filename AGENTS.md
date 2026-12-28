@@ -16,7 +16,7 @@ Build and improve an expert agent-driven design-and-build system: coordinated re
 
 ## Product Goal
 
-OpenClinXR is a Step 2 CS-inspired XR clinical skills exam platform (not exam-equivalence or clinical-validity claims).
+OpenClinXR gives medical students repeatable, formative practice in timed, multi-station XR clinical encounters inspired by Step 2 CS, and gives faculty the trace and replay evidence to review and score them, with an explicit eye on graduating this to a proper high-stakes exam. Until that graduation is validated and approved, it is not an exam-equivalence product and makes no clinical-validity, licensure-readiness, or production Quest certification claims.
 
 Target: sequenced timed scenarios; realistic XR actors; scenario authoring/review; LLM-assisted dialogue behind review gates; speech/emotion/multimodal interaction; MongoDB persistence (scenarios, traces, review packets, actor turns, emotional timelines); learner WebXR runtime rendered on a server GPU and streamed to Quest 3 through open-cloudxr (operator order 2026-12-16: do not optimize for on-headset performance) + admin UX; production asset pipeline (characters, environments, rigging, animation, provenance, QA).
 
