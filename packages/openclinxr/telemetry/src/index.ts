@@ -7,7 +7,7 @@ export const openClinXrSpanNames = {
   xrInteraction: "openclinxr.xr.interaction",
 } as const;
 
-export const telemetryAttributeNames = {
+const telemetryAttributeNames = {
   scenarioId: "openclinxr.scenario_id",
   scenarioVersion: "openclinxr.scenario_version",
   stationRunId: "openclinxr.station_run_id",
@@ -214,7 +214,7 @@ function roundMetric(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-export function createInMemoryTelemetryRecorder(): InMemoryTelemetryRecorder {
+function createInMemoryTelemetryRecorder(): InMemoryTelemetryRecorder {
   const records: TelemetrySpanRecord[] = [];
 
   return {

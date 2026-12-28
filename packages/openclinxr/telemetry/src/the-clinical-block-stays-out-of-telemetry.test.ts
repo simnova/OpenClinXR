@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createInMemoryTelemetryRecorder, telemetryRouteAttributes } from "./index.js";
+import { createTelemetryRecorder, telemetryRouteAttributes } from "./index.js";
 
 describe("the clinical block stays out of telemetry (U6 secrecy)", () => {
   it("route attributes carry only the allowlisted ids, never clinical content", async () => {
@@ -23,7 +23,7 @@ describe("the clinical block stays out of telemetry (U6 secrecy)", () => {
     expect(serialized).not.toContain("247");
     expect(serialized).not.toContain("clinical");
 
-    const recorder = createInMemoryTelemetryRecorder();
+    const recorder = createTelemetryRecorder();
     await recorder.recordSpan({
       name: "openclinxr.api.route",
       attributes,

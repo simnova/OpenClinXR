@@ -22,10 +22,8 @@ import {
 } from "@openclinxr/scenario-runtime";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import {
-  createInMemoryTelemetryRecorder,
   createTelemetryRecorder,
   openClinXrSpanNames,
-  telemetryAttributeNames,
 } from "@openclinxr/telemetry";
 import { describe, expect, it } from "vitest";
 import { createApiApp } from "./index.js";
@@ -3360,7 +3358,7 @@ describe("OpenClinXR API shell", () => {
   });
 
   it("records sanitized admin GraphQL telemetry for malformed requests", async () => {
-    const telemetry = createInMemoryTelemetryRecorder();
+    const telemetry = createTelemetryRecorder();
     const app = createApiApp(undefined, {}, { telemetry });
     const response = await app.request("/admin/graphql", {
       method: "POST",
@@ -3382,14 +3380,14 @@ describe("OpenClinXR API shell", () => {
         expect.objectContaining({
           name: openClinXrSpanNames.apiRoute,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.routeId]: "admin-graphql-execute",
+            ["openclinxr.route_id"]: "admin-graphql-execute",
           }),
           statusCode: 400,
         }),
         expect.objectContaining({
           name: openClinXrSpanNames.graphqlOperation,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.graphqlOperationName]: "CreateStationRunQueueSnapshot",
+            ["openclinxr.graphql.operation_name"]: "CreateStationRunQueueSnapshot",
           }),
           statusCode: 400,
           errorType: "graphql_errors",
@@ -3400,7 +3398,7 @@ describe("OpenClinXR API shell", () => {
   });
 
   it("executes admin GraphQL station run queue snapshot operations", async () => {
-    const telemetry = createInMemoryTelemetryRecorder();
+    const telemetry = createTelemetryRecorder();
     const savedQueueSnapshots: ApiStationRunQueueSnapshot[] = [];
     const app = createApiApp(undefined, {
       saveStationRunQueueSnapshot: async (snapshot) => {
@@ -3635,21 +3633,21 @@ describe("OpenClinXR API shell", () => {
         expect.objectContaining({
           name: openClinXrSpanNames.apiRoute,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.routeId]: "admin-graphql-execute",
+            ["openclinxr.route_id"]: "admin-graphql-execute",
           }),
           statusCode: 200,
         }),
         expect.objectContaining({
           name: openClinXrSpanNames.graphqlOperation,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.graphqlOperationName]: "CreateStationRunQueueSnapshot",
+            ["openclinxr.graphql.operation_name"]: "CreateStationRunQueueSnapshot",
           }),
           statusCode: 200,
         }),
         expect.objectContaining({
           name: openClinXrSpanNames.graphqlOperation,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.graphqlOperationName]: "StationRunQueueSnapshots",
+            ["openclinxr.graphql.operation_name"]: "StationRunQueueSnapshots",
           }),
           statusCode: 200,
         }),
@@ -4487,7 +4485,7 @@ describe("OpenClinXR API shell", () => {
   });
 
   it("records low-cardinality route telemetry without request body contents", async () => {
-    const telemetry = createInMemoryTelemetryRecorder();
+    const telemetry = createTelemetryRecorder();
     const app = createApiApp(undefined, {}, { telemetry });
 
     const start = await app.request("/sessions", {
@@ -4513,18 +4511,18 @@ describe("OpenClinXR API shell", () => {
         expect.objectContaining({
           name: openClinXrSpanNames.apiRoute,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.routeId]: "start-session",
-            [telemetryAttributeNames.routeSurface]: "xr-runtime",
-            [telemetryAttributeNames.stationRunScoped]: false,
+            ["openclinxr.route_id"]: "start-session",
+            ["openclinxr.route_surface"]: "xr-runtime",
+            ["openclinxr.station_run_scoped"]: false,
           }),
           statusCode: 201,
         }),
         expect.objectContaining({
           name: openClinXrSpanNames.apiRoute,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.routeId]: "actor-response",
-            [telemetryAttributeNames.routeSurface]: "xr-runtime",
-            [telemetryAttributeNames.stationRunScoped]: true,
+            ["openclinxr.route_id"]: "actor-response",
+            ["openclinxr.route_surface"]: "xr-runtime",
+            ["openclinxr.station_run_scoped"]: true,
           }),
           statusCode: 201,
         }),
@@ -4602,20 +4600,20 @@ describe("OpenClinXR API shell", () => {
         expect.objectContaining({
           name: openClinXrSpanNames.apiRoute,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.routeId]: "start-session",
+            ["openclinxr.route_id"]: "start-session",
           }),
           statusCode: 201,
         }),
         expect.objectContaining({
           name: openClinXrSpanNames.apiRoute,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.routeId]: "start-encounter",
+            ["openclinxr.route_id"]: "start-encounter",
           }),
         }),
         expect.objectContaining({
           name: openClinXrSpanNames.apiRoute,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.routeId]: "telemetry-metrics",
+            ["openclinxr.route_id"]: "telemetry-metrics",
           }),
           statusCode: 200,
         }),
@@ -4628,7 +4626,7 @@ describe("OpenClinXR API shell", () => {
   });
 
   it("keeps injected in-memory recorder behavior for route spans without requiring counters", async () => {
-    const telemetry = createInMemoryTelemetryRecorder();
+    const telemetry = createTelemetryRecorder();
     const app = createApiApp(undefined, {}, { telemetry });
 
     const metrics = await app.request("/telemetry/metrics");
@@ -4643,7 +4641,7 @@ describe("OpenClinXR API shell", () => {
         expect.objectContaining({
           name: openClinXrSpanNames.apiRoute,
           attributes: expect.objectContaining({
-            [telemetryAttributeNames.routeId]: "health",
+            ["openclinxr.route_id"]: "health",
           }),
           statusCode: 200,
         }),

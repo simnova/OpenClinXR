@@ -52,8 +52,6 @@
 @openclinxr/shared-schemas | validateVoiceProviderAudit
 @openclinxr/station-render-parity | parseCaptureArgs
 @openclinxr/station-render-parity | runRuntimeCapture
-@openclinxr/telemetry | createInMemoryTelemetryRecorder
-@openclinxr/telemetry | telemetryAttributeNames
 @openclinxr/ui-route-admin | AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX
 @openclinxr/ui-route-admin | SCENARIO_REVIEW_STALE_DECISION_DISPLAY
 @openclinxr/ui-route-admin | authoredScenarioContentIdentity

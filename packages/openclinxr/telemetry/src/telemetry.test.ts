@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFile, rm } from "node:fs/promises";
 import {
-  createInMemoryTelemetryRecorder,
   createTelemetryRecorder,
   openClinXrSpanNames,
   summarizeTelemetrySpans,
   type TelemetrySpanRecord,
-  telemetryAttributeNames,
   telemetryRouteAttributes,
 } from "./index.js";
 
@@ -61,24 +59,39 @@ describe("OpenClinXR telemetry contract", () => {
     } as Parameters<typeof telemetryRouteAttributes>[0])).toEqual({
       "openclinxr.scenario_id": "ed_chest_pain_priority_v1",
     });
-    expect(Object.keys(telemetryAttributeNames).sort()).toEqual([
-      "actorId",
-      "deviceProfile",
-      "graphqlOperationName",
-      "guardrailStatus",
-      "providerId",
-      "requestPolicyId",
-      "routeId",
-      "routeSurface",
-      "scenarioId",
-      "scenarioVersion",
-      "stationRunId",
-      "stationRunScoped",
+    // The full allowlist, read through the published mapper: every input key
+    // surfaces under its openclinxr.* attribute name and nothing else does.
+    expect(Object.keys(telemetryRouteAttributes({
+      scenarioId: "ed_chest_pain_priority_v1",
+      scenarioVersion: 1,
+      stationRunId: "run_001",
+      actorId: "patient_robert_hayes_v1",
+      providerId: "mock-model",
+      routeId: "actor-dialogue-offline-v1",
+      routeSurface: "xr-runtime",
+      stationRunScoped: true,
+      requestPolicyId: "actor-dialogue-offline-v1",
+      deviceProfile: "quest3",
+      guardrailStatus: "pass",
+      graphqlOperationName: "StationRunQueueSnapshots",
+    })).sort()).toEqual([
+      "openclinxr.actor_id",
+      "openclinxr.device_profile",
+      "openclinxr.graphql.operation_name",
+      "openclinxr.guardrail_status",
+      "openclinxr.provider_id",
+      "openclinxr.request_policy_id",
+      "openclinxr.route_id",
+      "openclinxr.route_surface",
+      "openclinxr.scenario_id",
+      "openclinxr.scenario_version",
+      "openclinxr.station_run_id",
+      "openclinxr.station_run_scoped",
     ]);
   });
 
-  it("offers an in-memory recorder for local verification before exporters exist", async () => {
-    const recorder = createInMemoryTelemetryRecorder();
+  it("offers a local recorder for verification before exporters exist", async () => {
+    const recorder = createTelemetryRecorder();
     recorder.recordSpan({
       name: openClinXrSpanNames.apiRoute,
       attributes: telemetryRouteAttributes({ routeId: "actor-response", stationRunId: "run_001" }),

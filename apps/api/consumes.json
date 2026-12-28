@@ -535,19 +535,11 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "createInMemoryTelemetryRecorder",
-        "kind": "runtime"
-      },
-      {
         "name": "createTelemetryRecorder",
         "kind": "runtime"
       },
       {
         "name": "openClinXrSpanNames",
-        "kind": "runtime"
-      },
-      {
-        "name": "telemetryAttributeNames",
         "kind": "runtime"
       },
       {
