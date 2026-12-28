@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { worktreeExcludePatterns } from "../worktree-excludes.js";
-import { archConfig } from "./arch.config.js";
+import { worktreeExcludePatterns } from "@cellix/config-vitest/worktree-excludes";
+import { archConfig } from "@cellix/config-vitest/arch";
 
 describe("arch Vitest config", () => {
   it("runs architecture suites in node with a 30s timeout", () => {

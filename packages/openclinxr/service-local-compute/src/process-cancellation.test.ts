@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createLocalComputeServices } from "./local.js";
+import { createLocalComputeServices } from "@openclinxr/service-local-compute/local";
 import { readComputeSlotsStatus } from "@openclinxr/compute-slots/slots";
 
 let temp: string | null = null;

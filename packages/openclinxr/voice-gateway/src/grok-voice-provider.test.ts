@@ -3,7 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { collectVoiceStream, createDefaultVoiceGateway } from "./index.js";
+import { collectVoiceStream, createDefaultVoiceGateway } from "@openclinxr/voice-gateway";
 
 const MACHINE_CACHE = path.join(homedir(), ".openclinxr-cache", "grok-voice");
 const machineCachePresent = existsSync(MACHINE_CACHE);

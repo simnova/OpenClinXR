@@ -8,7 +8,7 @@ import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documen
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { AsyncDurableMultiActorSessionStore } from "@openclinxr/session-state";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createMongoApiPersistenceSink } from "./index.js";
+import { createMongoApiPersistenceSink } from "@openclinxr/data-mongodb";
 
 /** An adult draft case: a child case is refused approval until it passes the child-safety rules. */
 const ADULT_DRAFT_ID = "telehealth_diabetes_health_literacy_v1";

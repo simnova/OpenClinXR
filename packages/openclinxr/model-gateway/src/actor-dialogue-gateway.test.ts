@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createActorDialogueModelGateway, type ModelGateway } from "./index.js";
+import { createActorDialogueModelGateway, type ModelGateway } from "@openclinxr/model-gateway";
 
 const ENV_KEYS = ["OPENROUTER_API_KEY", "OPENCLINXR_LOCAL_LLAMA_BASE_URL", "DEEPSEEK_API_KEY"] as const;
 

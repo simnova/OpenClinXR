@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { AssetGenerationCapabilityFacade } from "./index.js";
+import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 
 /**
  * PLANTED RED — BothyBoard card tsk_c0d67f74a7891719 (instrument stage). IMMUTABLE HEADER.

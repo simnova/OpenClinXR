@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { AuthIdentity } from "../src/index.js";
+import type { AuthIdentity } from "@openclinxr/auth";
 
 // Test-only HS256 signer (node:crypto). Production code verifies tokens via
 // verifyAuthToken; tests mint tokens here instead of a published signer.

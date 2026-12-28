@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { AssetGenerationCapabilityFacade } from "./index.js";
+import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 
 /**
  * PLANTED RED — BothyBoard tsk_8d3e55209b513362 (MSC-C1). IMMUTABLE HEADER.

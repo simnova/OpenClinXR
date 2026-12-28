@@ -1,6 +1,6 @@
 import { Mongoose } from "mongoose";
 import { describe, expect, it } from "vitest";
-import { createEncounterAssetGenerationJobModel } from "./encounter-asset-generation-job-model.js";
+import { createEncounterAssetGenerationJobModel } from "@openclinxr/data-sources-mongoose-models";
 
 describe("Encounter asset generation job Mongoose model", () => {
   it("defines durable indexes for Azure Queue backed long-running generation", () => {

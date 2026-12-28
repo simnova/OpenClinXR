@@ -7,7 +7,7 @@ import {
   parseBearerAuthorization,
   resolveSessionLearnerId,
   verifyAuthToken,
-} from "./index.js";
+} from "@openclinxr/auth";
 import { signAuthToken } from "../test/test-auth-token.js";
 
 describe("@openclinxr/auth HMAC-JWT", () => {

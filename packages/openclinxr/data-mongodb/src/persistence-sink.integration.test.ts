@@ -2,7 +2,7 @@ import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock
 
 type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestContext>>;
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createMongoApiPersistenceSink } from "./persistence-sink.js";
+import { createMongoApiPersistenceSink } from "@openclinxr/data-mongodb";
 
 describe("MongoApiPersistenceSink.saveActorTurn emotionalState", () => {
   let context: MongoMemoryTestContext;

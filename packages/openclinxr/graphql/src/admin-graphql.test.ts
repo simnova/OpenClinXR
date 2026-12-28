@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { GraphQLObjectType, parse, validate } from "graphql";
 import { describe, expect, it } from "vitest";
-import { adminGraphqlDocumentByOperationName, adminGraphqlDocuments } from "./documents.js";
-import { buildAdminGraphqlSchema, createGraphqlCodegenPlan, openClinXrAdminSchemaSdl } from "./index.js";
+import { adminGraphqlDocumentByOperationName, adminGraphqlDocuments } from "@openclinxr/graphql/documents";
+import { buildAdminGraphqlSchema, createGraphqlCodegenPlan, openClinXrAdminSchemaSdl } from "@openclinxr/graphql";
 
 describe("OpenClinXR admin GraphQL contract", () => {
   it("builds a schema with admin workbench query and mutation roots", () => {

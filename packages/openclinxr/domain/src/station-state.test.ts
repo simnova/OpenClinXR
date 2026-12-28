@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createStationRun, evaluateRequiredTraceTags, transitionStation } from "./index.js";
-import { getScheduledEventsDue } from "./station-state.js";
+import { createStationRun, evaluateRequiredTraceTags, transitionStation } from "@openclinxr/domain";
+import { getScheduledEventsDue } from "@openclinxr/domain";
 
 describe("station state domain", () => {
   it("moves from doorway to encounter to note to review", () => {

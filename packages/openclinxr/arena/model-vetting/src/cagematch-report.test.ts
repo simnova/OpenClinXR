@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateCagematchReportPage, validateCagematchReportRegistry, type CagematchReportPage } from "./cagematch-report.js";
+import { validateCagematchReportPage, validateCagematchReportRegistry, type CagematchReportPage } from "@openclinxr/model-vetting";
 
 const sampleReport: CagematchReportPage = {
   schemaVersion: "openclinxr.cagematch-report-page.v1",

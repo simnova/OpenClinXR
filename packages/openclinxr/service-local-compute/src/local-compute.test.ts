@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createLocalComputeServices } from "./local.js";
+import { createLocalComputeServices } from "@openclinxr/service-local-compute/local";
 
 let temp: string | null = null;
 const priorLockRoot = process.env["OPENCLINXR_LOCK_ROOT"];

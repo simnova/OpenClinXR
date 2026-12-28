@@ -6,7 +6,7 @@ import {
   buildOpenClinXrCapabilityRoutingMatrix,
   evaluateRuntimeProviderReadinessSurface,
 } from "@openclinxr/capability-gateway";
-import { createRealtimeVoiceGatewayPosture } from "./index.js";
+import { createRealtimeVoiceGatewayPosture } from "@openclinxr/voice-gateway";
 
 /**
  * OBSERVABLE: capability-gateway emotional-prosody blockers are still

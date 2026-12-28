@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectVoiceStream, createDefaultVoiceGateway, createRealtimeVoiceGatewayPosture, LocalVoiceProviderAdapter, MockVoiceProviderAdapter, realtimeVoiceProtocol, selectRealtimeVoiceProtocol, VoiceGateway, type VoiceProviderAdapter } from "./index.js";
+import { collectVoiceStream, createDefaultVoiceGateway, createRealtimeVoiceGatewayPosture, LocalVoiceProviderAdapter, MockVoiceProviderAdapter, realtimeVoiceProtocol, selectRealtimeVoiceProtocol, VoiceGateway, type VoiceProviderAdapter } from "@openclinxr/voice-gateway";
 
 describe("voice gateway", () => {
   it("exports a canonical realtime voice frame taxonomy for gateway, Python, and Godot clients", () => {

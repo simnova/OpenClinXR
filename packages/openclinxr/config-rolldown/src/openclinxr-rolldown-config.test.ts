@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createOpenClinXrAzureFunctionsRolldownConfig,
   prepareOpenClinXrAzureFunctionsDeploy,
-} from "./index.js";
+} from "@openclinxr/config-rolldown";
 
 const tempRootPrefix = path.join(os.tmpdir(), "openclinxr-config-rolldown-");
 
