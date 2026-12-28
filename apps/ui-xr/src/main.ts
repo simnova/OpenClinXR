@@ -1556,7 +1556,7 @@ app.innerHTML = `
         <p class="label" id="doorway-station"></p>
         <h1>${selectedStationContext.title}</h1>
         <p class="subtle">${selectedStationContext.subtitle}</p>
-        <p id="explicit-case-message" role="status"></p><p id="room-placeholder-note" class="subtle">${selectedStationContext.bundlePlaceholderNote ?? ""}</p>
+        <p id="explicit-case-message" role="status"></p><p id="case-review-note" role="note">${selectedStationContext.caseReviewNote ?? ""}</p><p id="room-placeholder-note" class="subtle">${selectedStationContext.bundlePlaceholderNote ?? ""}</p>
       </header>
       <div class="timer-row">
         <span id="station-clock-label">${isEncounterSyncSearch(window.location.search) ? "Doorway" : "Encounter"}</span>
@@ -3673,7 +3673,7 @@ function addScenarioExpectationPanel(scene: Scene, stationContext: ReturnType<ty
     name: `${runtimeSceneObjectPrefix()}.scenario-expectation-visual-review-panel`,
     title: stationContext.title,
     lines: [
-      ...(stationContext.bundlePlaceholderNote ? [stationContext.bundlePlaceholderNote] : []),
+      ...[selectedStationContext.caseReviewNote, stationContext.bundlePlaceholderNote].filter((note): note is string => Boolean(note)),
       stationContext.chiefConcern,
       stationContext.initialVitals,
       stationContext.interruption,

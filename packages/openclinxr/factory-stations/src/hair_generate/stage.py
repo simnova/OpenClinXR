@@ -211,11 +211,21 @@ def scale_cxrhair_bytes(data, factor):
     return bytes(arr)
 
 
-def prepare(glb, work, groom_only=False):
+def prepare(glb, work, groom_only=False, style_id=None):
     head = av_mod.intake(glb)
     radii = [float(v) for v in head.radii]
     mean_r = float(np.mean(radii))
     scale_up = CANONICAL_ADULT_MEAN_RADIUS_M / mean_r if mean_r > 0 else 1.0
+    # CH4: the high ponytail stays withheld from children. When no age was
+    # given at plan time, the measured head size decides here at run: a
+    # child-sized head (scale_up over the threshold) refuses the style in
+    # plain words instead of generating the fanned tail S1b measured.
+    if style_id == "ponytail-high" and scale_up > CHILD_SCALE_THRESHOLD:
+        raise SystemExit(
+            "stage.py: the high ponytail is not offered to a child-sized head "
+            f"(measured head scale-up {scale_up:.3f} > {CHILD_SCALE_THRESHOLD}); "
+            "choose a mid or low ponytail, a bun, or a loose style instead"
+        )
     # measuredScaleUp is the child/adult size ratio; generateScaleUp is the
     # scale of the space the generator builds in. They differ for gathered
     # child builds, which generate on the original GLB (below): finish must
@@ -342,6 +352,7 @@ def main():
     p.add_argument("--glb", required=True)
     p.add_argument("--work", required=True)
     p.add_argument("--groom-only", action="store_true")
+    p.add_argument("--style-id", default=None)
     f = sub.add_parser("finish")
     f.add_argument("--glb", required=True)
     f.add_argument("--out", required=True)
@@ -354,7 +365,7 @@ def main():
     f.add_argument("--style-id", required=True)
     args = ap.parse_args()
     if args.cmd == "prepare":
-        print(json.dumps(prepare(args.glb, args.work, groom_only=args.groom_only)))
+        print(json.dumps(prepare(args.glb, args.work, groom_only=args.groom_only, style_id=args.style_id)))
     else:
         print(json.dumps(finish(args)))
 

@@ -1,7 +1,4 @@
-import {
-  humanoidBlinkIntervalMs,
-  sampleHumanoidBlinkSchedule,
-} from "@openclinxr/xr-humanoid-animation";
+import { sampleHumanoidBlinkSchedule } from "@openclinxr/xr-humanoid-animation";
 import { Bone, BoxGeometry, Group, Mesh, MeshBasicMaterial } from "three";
 import { describe, expect, it } from "vitest";
 
@@ -44,12 +41,35 @@ function fixtureRoot(): { root: Group; face: Mesh } {
   return { root, face };
 }
 
+/**
+ * End (cumulative start-to-start) time of blink `blinkIndex` in the listening schedule,
+ * derived only from the public sampler output: bracket the sampled `blinkIndex` transition
+ * past this blink and binary-search it. `cursorMs` is the previous blink's derived end
+ * (0 for the first blink).
+ */
+function blinkEndMs(blinkIndex: number, cursorMs: number): number {
+  let loMs = cursorMs;
+  let stepMs = 1;
+  let hiMs = cursorMs + stepMs;
+  while (sampleHumanoidBlinkSchedule(hiMs, "listening").blinkIndex <= blinkIndex) {
+    stepMs *= 2;
+    hiMs = cursorMs + stepMs;
+  }
+  for (let iteration = 0; iteration < 200; iteration += 1) {
+    const midMs = loMs + (hiMs - loMs) / 2;
+    if (midMs === loMs || midMs === hiMs) break;
+    if (sampleHumanoidBlinkSchedule(midMs, "listening").blinkIndex <= blinkIndex) loMs = midMs;
+    else hiMs = midMs;
+  }
+  return loMs;
+}
+
 function listeningTimeline(durationMs: number): number[] {
   const samples = new Set<number>();
   for (let tMs = 0; tMs <= durationMs; tMs += 1000 / 60) samples.add(tMs);
   let cursorMs = 0;
   for (let blinkIndex = 0; blinkIndex < 100; blinkIndex += 1) {
-    const intervalMs = humanoidBlinkIntervalMs("listening", blinkIndex);
+    const intervalMs = blinkEndMs(blinkIndex, cursorMs) - cursorMs;
     const peakMs = cursorMs + intervalMs - 210;
     if (peakMs > durationMs) break;
     samples.add(peakMs);
@@ -79,7 +99,7 @@ describe("the isolated lab uses the product conversational-eye path", () => {
     })).toBe(true);
 
     const frames = listeningTimeline(10_000).map((nowMs) => surface.__openClinXrIsolatedEyeMotionFrame!(nowMs));
-    const firstPeakMs = humanoidBlinkIntervalMs("listening", 0) - 210;
+    const firstPeakMs = blinkEndMs(0, 0) - 210;
     const peak = frames.find((frame) => frame.tMs === Number(firstPeakMs.toFixed(3)));
     expect(sampleHumanoidBlinkSchedule(firstPeakMs, "listening").intensity).toBe(1);
     expect(peak?.blinkClosureInfluence).toBe(1);
@@ -105,13 +125,13 @@ describe("the isolated lab uses the product conversational-eye path", () => {
       startedAtMs: 0,
     });
 
-    const blinkEndMs = humanoidBlinkIntervalMs("listening", 0);
+    const firstBlinkEndMs = blinkEndMs(0, 0);
     surface.__openClinXrIsolatedEyeMotionFrame!(0);
-    surface.__openClinXrIsolatedEyeMotionFrame!(blinkEndMs - 210);
+    surface.__openClinXrIsolatedEyeMotionFrame!(firstBlinkEndMs - 210);
     expect(face.morphTargetInfluences?.[2]).toBe(1);
     expect(face.morphTargetInfluences?.[3]).toBe(1);
 
-    const after = surface.__openClinXrIsolatedEyeMotionFrame!(blinkEndMs + 1);
+    const after = surface.__openClinXrIsolatedEyeMotionFrame!(firstBlinkEndMs + 1);
     expect(after.blinkClosureInfluence).toBe(0);
     expect(face.morphTargetInfluences?.[2]).toBe(0);
     expect(face.morphTargetInfluences?.[3]).toBe(0);

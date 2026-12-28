@@ -28,7 +28,7 @@ import { applyLocomotionOrderStanceLocks, createLocomotionOrderRegistry, stepLoc
 import { isSupineSupportedFrame, resolveHumanoidGazeTargetWorld, updateHumanoidGazeCue, updateVirtualDeviceActorSpeechPulses } from "./speech-gaze-drive.js";
 import { stampHumanoidSpeechEpoch, syncHumanoidSpeechEpochClock } from "./speech-epoch-clock.js";
 import { resolveConversationEyeFrame } from "./conversation-eye-runtime-state.js";
-import type { HumanoidConversationEyeState } from "./conversational-eye-schedule.js";
+import type { HumanoidConversationEyeState } from "@openclinxr/xr-humanoid-eye-schedule";
 import type {
   GeneratedHumanoidAnimationSlot,
   HumanoidActingCueRecord,

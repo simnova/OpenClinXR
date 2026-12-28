@@ -15,6 +15,10 @@ class Refusal(Exception):
     pass
 
 
+class NotAtRest(Refusal):
+    """The body kept moving for the whole simulated time."""
+
+
 SOLIMP = [0.9, 0.95, 0.005, 0.5, 2.0]
 FOAM_PAD_SINK_MM = 15.0  # stretcher, exam table and chair tops are foam: a body presses in, the mesh does not dent
 FOREARM_TWIST_LIMIT_DEG = 95.0  # adult pronation/supination is about 90 either way from thumb-up

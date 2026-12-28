@@ -8,7 +8,7 @@ import hands as H
 from hands import apply_hand_contact_fix
 from glb import GLB
 from body import Person, seg_defs
-from geometry import Refusal, check_width, clean, cloth_crossing_mm, fitted_pen_mm, tri_pen_mm, unit
+from geometry import NotAtRest, Refusal, check_width, clean, cloth_crossing_mm, fitted_pen_mm, tri_pen_mm, unit
 from supports import Support
 from plan import build_plan
 from measure import measure, pose_checks
@@ -259,7 +259,7 @@ def fake_faces(verts):
     return np.array(tris, int)
 
 
-def fake_person():
+def fake_person(split_forearm=False):
     nodes = []
 
     def N(nm, par, pos):
@@ -279,7 +279,9 @@ def fake_person():
         N(f"shoulder01.{s}", "neck01", (sgn * 0.10, 1.32, 0))
         N(f"upperarm01.{s}", f"shoulder01.{s}", (sgn * 0.16, 1.30, 0))
         N(f"lowerarm01.{s}", f"upperarm01.{s}", (sgn * 0.17, 1.02, 0.01))
-        N(f"wrist.{s}", f"lowerarm01.{s}", (sgn * 0.17, 0.80, 0.02))
+        if split_forearm:  # a second forearm bone a little off the elbow-to-wrist line
+            N(f"lowerarm02.{s}", f"lowerarm01.{s}", (sgn * 0.176, 0.91, 0.02))
+        N(f"wrist.{s}", f"lowerarm02.{s}" if split_forearm else f"lowerarm01.{s}", (sgn * 0.17, 0.80, 0.02))
         N(f"finger3-1.{s}", f"wrist.{s}", (sgn * 0.17, 0.70, 0.03))
         for fi in range(1, 6):
             prev = f"wrist.{s}"
@@ -512,6 +514,106 @@ def test_seated_solver_on_generated_body_and_chair():
     )  # body sole is above the floor: contact measured is the shoe sole
 
 
+def fake_high_chair():
+    # Seat top at 0.50 m (0.485 + 0.015): above the fake person's effective
+    # lower leg (shin 0.36 + ankle-to-sole 0.09 = 0.45 m) by more than the
+    # chosen 20 mm hanging margin.
+    tris = [box_tris((0, 0.485, 0), (0.28, 0.015, 0.26))]
+    for sx in (-0.24, 0.24):
+        tris.append(box_tris((sx, 0.705, -0.24), (0.03, 0.22, 0.02)))
+        tris.append(box_tris((sx, 0.2425, 0.22), (0.025, 0.2425, 0.025)))
+        tris.append(box_tris((sx, 0.2425, -0.22), (0.025, 0.2425, 0.025)))
+    tris.append(box_tris((0, 0.895, -0.24), (0.27, 0.04, 0.02)))
+    tris.append(box_tris((0, 0.735, -0.24), (0.27, 0.025, 0.018)))
+    return np.vstack(tris)
+
+
+def test_seated_solver_hanging_feet_on_high_chair():
+    person = fake_person()
+    sup = Support(fake_high_chair(), "chair")
+    plan = build_plan(person, sup, "chair", "seated")
+    assert plan.get("feet_mode") == "hanging", plan.get("feet_mode")
+    assert plan["lower_leg_len_m"] < plan["seat_height_m"] - 0.02
+    g = person.glb
+    W = g.fk_mats(plan["qsup"], {plan["root_node"]: plan["root_pos"]})
+    _, W, fix = apply_hand_contact_fix(person, plan, None, [W[i] for i in range(len(g.nodes))], plan["root_pos"])
+    meas, _ = measure(person, sup, plan, W, W)
+    meas["contact_fix"] = fix
+    assert fix["L"]["applied"] and fix["R"]["applied"], fix
+    for s in "LR":
+        assert 80.0 <= meas[f"knee_bend_deg_{s}"] <= 100.0, (s, meas[f"knee_bend_deg_{s}"])
+        assert meas[f"foot_ball_mm_{s}"] >= 5.0 and meas[f"foot_heel_mm_{s}"] >= 5.0, (
+            s,
+            meas[f"foot_heel_mm_{s}"],
+            meas[f"foot_ball_mm_{s}"],
+        )  # soles clear of the floor
+        assert -15.0 <= meas[f"thigh_seat_gap_mm_{s}"] <= 10.0, (s, meas[f"thigh_seat_gap_mm_{s}"])
+    acc, fail = pose_checks(meas, "chair", "seated", plan)
+    for nm in (
+        "footL_hanging_clear_ge_5mm",
+        "footR_hanging_clear_ge_5mm",
+        "kneeL_bend_80_100deg",
+        "kneeR_bend_80_100deg",
+        "thighL_seat_gap_-15_10mm",
+        "thighR_seat_gap_-15_10mm",
+    ):
+        assert nm in acc, (nm, fail)
+    assert not any(nm.startswith(("heel", "ball")) for nm in fail), fail
+    # The same fake person on the standard 0.345 m chair keeps the floor rule.
+    plan_floor = build_plan(person, Support(fake_chair(), "chair"), "chair", "seated")
+    assert plan_floor.get("feet_mode") == "floor"
+
+
+def test_pose_checks_hanging_feet_only_for_short_leg():
+    def seated_meas(**over):
+        meas = dict(
+            buttocks=_reg(5),
+            foot_heel_mm_L=120.0,
+            foot_heel_mm_R=118.0,
+            foot_ball_mm_L=60.0,
+            foot_ball_mm_R=58.0,
+            handL_to_thigh_mm=3.0,
+            handR_to_thigh_mm=3.0,
+            handL_thigh_crossing_mm=0.0,
+            handR_thigh_crossing_mm=0.0,
+            handL_palm_angle_deg=10.0,
+            handR_palm_angle_deg=10.0,
+            head_pitch_deg=0.0,
+            trunk_pitch_deg=3.0,
+            backrest_gap_mm=20.0,
+            seat_body_crossing_mm=0.0,
+            feet_mode="hanging",
+            seat_height_m=0.45,
+            lower_leg_len_m=0.32,
+            knee_bend_deg_L=90.0,
+            knee_bend_deg_R=85.0,
+            thigh_seat_gap_mm_L=2.0,
+            thigh_seat_gap_mm_R=3.0,
+            joint_limit_margin_deg=None,
+        )
+        meas.update(over)
+        return meas
+
+    acc, fail = pose_checks(seated_meas(), "chair", "seated", None)
+    assert "footL_hanging_clear_ge_5mm" in acc and "kneeR_bend_80_100deg" in acc
+    assert "heelL_floor_-5_10mm" not in fail and "ballR_floor_-5_10mm" not in fail
+    # A taller person with feet in the air still fails the floor gaps: the
+    # hanging acceptance must not fire when the leg is not too short.
+    acc, fail = pose_checks(seated_meas(lower_leg_len_m=0.50), "chair", "seated", None)
+    assert "heelL_floor_-5_10mm" in fail and "ballL_floor_-5_10mm" in fail
+    assert "footL_hanging_clear_ge_5mm" not in acc
+    # Borderline within the chosen 20 mm margin: still the floor rule.
+    acc, fail = pose_checks(seated_meas(lower_leg_len_m=0.446), "chair", "seated", None)
+    assert "heelL_floor_-5_10mm" in fail
+    # Knee too straight / sole not clear / thigh off the seat each fail.
+    acc, fail = pose_checks(seated_meas(knee_bend_deg_L=40.0), "chair", "seated", None)
+    assert "kneeL_bend_80_100deg" in fail and "kneeR_bend_80_100deg" in acc
+    acc, fail = pose_checks(seated_meas(foot_ball_mm_R=-2.0), "chair", "seated", None)
+    assert "footR_hanging_clear_ge_5mm" in fail and "footL_hanging_clear_ge_5mm" in acc
+    acc, fail = pose_checks(seated_meas(thigh_seat_gap_mm_L=25.0), "chair", "seated", None)
+    assert "thighL_seat_gap_-15_10mm" in fail and "thighR_seat_gap_-15_10mm" in acc
+
+
 def test_contact_fix_reports_failure_and_leaves_the_arm():
     person = fake_person()
     sup = Support(fake_chair(), "chair")
@@ -527,6 +629,20 @@ def test_contact_fix_reports_failure_and_leaves_the_arm():
     meas["contact_fix"] = fix
     _, fail = pose_checks(meas, "bed", "supine", None)
     assert "handL_contact_fix_failed" in fail
+
+
+def test_forearm_twist_leaves_the_palm_facing_down():
+    sup = Support(fake_chair(), "chair")
+    palms = []
+    for split in (False, True):
+        person = fake_person(split_forearm=split)
+        g = person.glb
+        plan = build_plan(person, sup, "chair", "seated")
+        W0 = g.fk_mats(plan["qsup"], {plan["root_node"]: plan["root_pos"]})
+        _, W, fix = apply_hand_contact_fix(person, plan, None, [W0[i] for i in range(len(g.nodes))], plan["root_pos"])
+        assert fix["L"]["applied"] and abs(fix["L"]["forearm_twist_deg"]) > 20, fix["L"]
+        palms.append(W[g.name2node["wrist.L"]][:3, :3] @ person.palm_local["L"])
+    assert np.degrees(np.arccos(np.clip(palms[0] @ palms[1], -1, 1))) < 5
 
 
 def test_unmeasured_hand_or_heel_fails():
@@ -766,6 +882,50 @@ def test_only_a_patient_longer_than_the_exam_table_hangs_toes_past_its_end():
 
     assert toe_past_end(2.4, "exam_table") <= 0.0
     assert 0.02 < toe_past_end(1.7, "exam_table") <= 0.101
+
+
+def test_trapped_hands_settle_again_with_hands_freed():
+    import settle as st
+    from simulate import build_model
+
+    person = fake_person()
+    sup = Support(box_tris(h=(1.2, 0.05, 0.45)), "exam_table")
+    normal = st.plan_with_frames(person, sup, "exam_table", "supine")
+    freed = st.plan_with_frames(person, sup, "exam_table", "supine", free_hands=True)
+
+    def hand_meets_thigh(plan):
+        m = build_model(plan, sup)[0]
+        a, b = m.geom("g_handL_0").id, m.geom("g_thighL_0").id
+        return bool((m.geom_contype[a] & m.geom_conaffinity[b]) or (m.geom_contype[b] & m.geom_conaffinity[a]))
+
+    assert hand_meets_thigh(normal) and not hand_meets_thigh(freed)
+
+    saved = st.simulate, st.hips_held_up
+    try:
+        for held, rests, want in ((False, True, False), (True, True, True), (False, False, True)):
+
+            def fake_sim(plan, _sup, rests=rests):
+                if not plan["free_hands"] and not rests:
+                    raise NotAtRest("still moving")
+                return {"freed": plan["free_hands"]}
+
+            st.simulate = fake_sim
+            st.hips_held_up = lambda *_a, held=held: held
+            plan, sim = st.settle_lying(person, sup, "exam_table", "supine", normal)
+            assert plan["free_hands"] is want and sim["freed"] is want
+            assert (plan is normal) is (not want)
+
+        def only_first_rests(plan, _sup):
+            if plan["free_hands"]:
+                raise NotAtRest("still moving")
+            return {"freed": False}
+
+        st.simulate = only_first_rests
+        st.hips_held_up = lambda *_a: True
+        plan, sim = st.settle_lying(person, sup, "exam_table", "supine", normal)
+        assert plan is normal and sim == {"freed": False}
+    finally:
+        st.simulate, st.hips_held_up = saved
 
 
 def test_rest_limit_message_states_real_limit():

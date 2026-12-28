@@ -14,7 +14,7 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "validateProviderAuditRecord",
+        "name": "ProviderAuditRecordSchema",
         "kind": "runtime",
         "via": "own-test"
       },

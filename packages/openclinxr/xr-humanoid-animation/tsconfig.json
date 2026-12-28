@@ -30,6 +30,9 @@
       "path": "../xr-dialogue"
     },
     {
+      "path": "../xr-humanoid-eye-schedule"
+    },
+    {
       "path": "../xr-pose"
     },
     {

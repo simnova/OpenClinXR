@@ -287,7 +287,14 @@ def apply_hand_contact_fix(person, plan, locals_q, W, root_pos):
             twist = float((np.degrees(2 * np.arctan2(dq[:3] @ line, dq[3])) + 180) % 360 - 180)
             if mid_n is not None:
                 mid_rest = g.world_rest[el_n][:3, :3].T @ g.world_rest[mid_n][:3, :3]
-                worlds[mid_n][:3, :3] = worlds[el_n][:3, :3] @ _rodrigues(line, np.radians(twist / 2)) @ mid_rest
+                mid_M, wrist_at = worlds[mid_n], worlds[wr_n][:3, 3].copy()
+                new_R = worlds[el_n][:3, :3] @ _rodrigues(line, np.radians(twist / 2)) @ mid_rest
+                # The hand keeps the direction the palm solve gave it, but its wrist hangs
+                # from this bone, so the turn carries the wrist and fingers along with it.
+                moved = mid_M[:3, 3] + new_R @ mid_M[:3, :3].T @ (wrist_at - mid_M[:3, 3]) - wrist_at
+                mid_M[:3, :3] = new_R
+                for nd in subtree(wr_n):
+                    worlds[nd][:3, 3] += moved
             return twist
 
         ok = False
