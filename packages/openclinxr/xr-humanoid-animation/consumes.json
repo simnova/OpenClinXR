@@ -216,32 +216,12 @@
         "via": "own-test"
       },
       {
-        "name": "humanoidBlinkIntervalMs",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "humanoidGazeBoutDurationMs",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "isGeneratedRuntimeDrive",
         "kind": "runtime",
         "via": "own-test"
       },
       {
         "name": "startHumanoidEmotionTransition",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "sampleHumanoidBlinkSchedule",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "sampleHumanoidGazeBout",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -293,6 +273,28 @@
         "name": "orientHumanoidTowardGazeTarget",
         "kind": "runtime",
         "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-humanoid-eye-schedule",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "HumanoidConversationEyeState",
+        "kind": "type"
+      },
+      {
+        "name": "humanoidEyeSchedulePhaseMs",
+        "kind": "runtime"
+      },
+      {
+        "name": "sampleHumanoidBlinkSchedule",
+        "kind": "runtime"
+      },
+      {
+        "name": "sampleHumanoidGazeBout",
+        "kind": "runtime"
       }
     ]
   },

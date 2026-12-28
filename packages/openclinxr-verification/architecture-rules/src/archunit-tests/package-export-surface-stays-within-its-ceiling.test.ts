@@ -99,8 +99,10 @@ describe("package export surface stays within its ceiling", () => {
     expect(
       violations,
       `A package published more exported names than its ceiling, or is missing its ceiling.\n` +
-        `Remove the unused export (switch own-package tests to the origin module), or raise the\n` +
-        `ceiling deliberately in that package's export-ceiling.json with a consumer outside the package.\n  ${violations.join("\n  ")}`,
+        `Remove the unused export (tests must go through a public interface, never an internal\n` +
+        `file), extract genuinely consumed functionality into a strict new package with its own\n` +
+        `public interface consumed in production, or raise the ceiling deliberately in that\n` +
+        `package's export-ceiling.json with a consumer outside the package.\n  ${violations.join("\n  ")}`,
     ).toEqual([]);
   });
 

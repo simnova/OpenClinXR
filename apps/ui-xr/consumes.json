@@ -1012,10 +1012,6 @@
         "kind": "type"
       },
       {
-        "name": "humanoidBlinkIntervalMs",
-        "kind": "runtime"
-      },
-      {
         "name": "HumanoidDialogueEmotionContext",
         "kind": "type"
       },

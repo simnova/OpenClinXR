@@ -1,6 +1,6 @@
 import type { Group } from "three";
 import { resolveConversationEyeFrame, type ConversationEyeRuntimeSlot } from "./conversation-eye-runtime-state.js";
-import type { HumanoidConversationEyeState } from "./conversational-eye-schedule.js";
+import type { HumanoidConversationEyeState } from "@openclinxr/xr-humanoid-eye-schedule";
 import {
   applyHumanoidMorphTargetCue,
   applyHumanoidRestBlink,

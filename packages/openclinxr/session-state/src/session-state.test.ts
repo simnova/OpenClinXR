@@ -1,6 +1,6 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { buildActorModelContext, createMultiActorClinicalSession, createPersistenceSpikeStores, type DurableClinicalEventRecord, evaluateMultiActorPersistencePhase2Strategy, persistLatestInteractionTurn, projectDurableClinicalEventForReview, recordClinicalAction, rehydrateRealtimeCacheFromDurableState, routeActorInteraction, updateActorSpatialState, writeRealtimeCacheSnapshot } from "./index.js";
+import { buildActorModelContext, createMultiActorClinicalSession, type DurableClinicalEventRecord, projectDurableClinicalEventForReview, recordClinicalAction, routeActorInteraction } from "./index.js";
 import { createActorInteractionRoutedMessage, createActorInteractionRouteMessage, createSessionStateClinicalEventMessage, createSessionStateSnapshotMessage, createSpatialActorTransformMessage, evaluateSessionStateWebSocketMessageDesign } from "./session-messaging.js";
 import type { DurableClinicalEventKind } from "./types.js";
 
@@ -94,7 +94,10 @@ describe("session state", () => {
     });
   });
 
-  it("tracks clinical actions and spatial transforms as session state only", () => {
+  // Spatial-transform updates via the unpublished spatial updater (IS85) are no longer
+  // exercised here: no production code calls it. Clinical actions stay covered through
+  // the public `recordClinicalAction`.
+  it("tracks clinical actions as session state only", () => {
     let session = createMultiActorClinicalSession({
       scenario: edChestPainScenario,
       stationRunId: "station_run_session_state_003",
@@ -106,13 +109,6 @@ describe("session state", () => {
       traceTag: "ecg_request",
       actionType: "order_requested",
       label: "12-lead ECG requested",
-    });
-    session = updateActorSpatialState(session, {
-      atSecond: 190,
-      actorId: "nurse_maria_alvarez_v1",
-      position: { x: 1.2, y: 0, z: -0.6 },
-      rotationYRadians: -0.4,
-      interactionState: "holding_equipment",
     });
 
     expect(session.clinicalState.completedTraceTags).toContain("ecg_request");
@@ -126,293 +122,147 @@ describe("session state", () => {
         traceTag: "ecg_request",
       },
     ]);
-    expect(session.spatialState.actorTransforms['nurse_maria_alvarez_v1']).toMatchObject({
-      position: { x: 1.2, y: 0, z: -0.6 },
-      rotationYRadians: -0.4,
-      interactionState: "holding_equipment",
-      lastUpdatedAtSecond: 190,
-    });
   });
 
-  it("rejects non-finite spatial coordinates before they can enter realtime snapshots", () => {
-    const session = createMultiActorClinicalSession({
-      scenario: edChestPainScenario,
-      stationRunId: "station_run_session_state_bad_spatial_001",
-    });
-
-    expect(() =>
-      updateActorSpatialState(session, {
-        atSecond: 191,
-        actorId: "nurse_maria_alvarez_v1",
-        position: { x: Number.NaN, y: 0, z: Number.POSITIVE_INFINITY },
-        rotationYRadians: Number.NEGATIVE_INFINITY,
-        interactionState: "holding_equipment",
-      })
-    ).toThrow("Spatial transform contains non-finite numeric values for actor nurse_maria_alvarez_v1");
-
-    expect(session.spatialState.actorTransforms['nurse_maria_alvarez_v1']?.position).toEqual({ x: 0.9, y: 0, z: -0.8 });
-  });
-
-  it("keeps Phase 2 durable actor history authoritative while realtime cache remains disposable", () => {
-    const stores = createPersistenceSpikeStores();
-    let session = createMultiActorClinicalSession({
-      scenario: edChestPainScenario,
-      stationRunId: "station_run_session_state_persistence_001",
-    });
-    const routed = routeActorInteraction(session, {
-      atSecond: 142,
-      learnerUtterance: "Anna, what happened right before he came in?",
-      traceContextTags: ["history_onset", "family_collateral"],
-      source: {
-        kind: "voice_transcript",
-        streamId: "voice_stream_station_001",
-        transcriptSegmentId: "segment_0008_final",
-        finalTranscriptText: "Anna, what happened right before he came in?",
-        provider: "local_fastapi_transport_echo",
-        provenanceRefs: ["trace:voice_stream_station_001:segment_0008_final"],
-      },
-    });
-    session = updateActorSpatialState(routed.updatedSession, {
-      atSecond: 145,
-      actorId: routed.routedActorId,
-      position: { x: -0.75, y: 0, z: -0.7 },
-      rotationYRadians: 0.35,
-      interactionState: "speaking",
-    });
-
-    const durableRecord = persistLatestInteractionTurn(stores, session);
-    writeRealtimeCacheSnapshot(stores, session, {
-      currentSecond: 146,
-      ttlSeconds: 20,
-      recentTurnLimit: 2,
-    });
-
-    expect(durableRecord).toMatchObject({
-      stationRunId: "station_run_session_state_persistence_001",
-      actorId: "spouse_anna_hayes_v1",
-      sourceKind: "voice_transcript",
-      text: "Anna, what happened right before he came in?",
-      traceContextTags: ["history_onset", "family_collateral"],
-      emotionalState: "anxious",
-      rawAudioStored: false,
-      durableStore: "database_source_of_truth",
-    });
-    expect(stores.durable.listConversationTurns(session.stationRunId)).toHaveLength(1);
-    expect(stores.durable.listEmotionalStateTimeline(session.stationRunId, "spouse_anna_hayes_v1")).toEqual([
-      {
-        stationRunId: "station_run_session_state_persistence_001",
-        actorId: "spouse_anna_hayes_v1",
-        atSecond: 142,
-        emotionalState: "anxious",
-        sourceTurnId: durableRecord.turnId,
-        durableStore: "database_source_of_truth",
-      },
-    ]);
-    expect(stores.realtime.read(session.stationRunId)).toMatchObject({
-      stationRunId: "station_run_session_state_persistence_001",
-      cacheStore: "redis_redka_ephemeral_cache",
-      expiresAtSecond: 166,
-      recentTurns: [{ turnId: durableRecord.turnId, actorId: "spouse_anna_hayes_v1" }],
-      actorTransforms: {
-        spouse_anna_hayes_v1: {
-          position: { x: -0.75, y: 0, z: -0.7 },
-          interactionState: "speaking",
-        },
-      },
-    });
-
-    stores.realtime.clear();
-    expect(stores.realtime.read(session.stationRunId)).toBeNull();
-
-    const rehydrated = rehydrateRealtimeCacheFromDurableState(stores, session, {
-      currentSecond: 200,
-      ttlSeconds: 30,
-      recentTurnLimit: 3,
-    });
-
-    expect(rehydrated).toMatchObject({
-      stationRunId: "station_run_session_state_persistence_001",
-      cacheStore: "redis_redka_ephemeral_cache",
-      expiresAtSecond: 230,
-      recentTurns: [{ turnId: durableRecord.turnId, actorId: "spouse_anna_hayes_v1" }],
-      rehydratedFromDurableStore: true,
-    });
-    expect(stores.durable.listConversationTurns(session.stationRunId)).toHaveLength(1);
-  });
-
-  it("persists durable clinical events separately from actor turns and redacts private payload", () => {
-    const stores = createPersistenceSpikeStores();
+  // IS85 (2026-12-27): the in-memory spike store is unpublished, so this test no longer
+  // saves/lists/summarises records through it. Clinical-event validation and the
+  // review-projection redaction are production behaviour (`projectDurableClinicalEventForReview`
+  // is used by @openclinxr/data-mongodb), so records are constructed directly and projected.
+  // Store-only behaviour (idempotency, replay ordering, conversation-turn separation and the
+  // internal review summary) is not covered here — see logs-is85/pilot-internal-report.md.
+  it("projects durable clinical events for review and redacts private payload", () => {
     const stationRunId = "station_run_durable_clinical_event_001";
 
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_003_checklist_airway",
-      stationRunId,
-      atSecond: 210,
-      eventKind: "checklist_item_updated",
-      label: "Airway and breathing assessed",
-      status: "completed",
-      payload: {
-        public: {
-          checklistItemId: "primary_survey_airway_breathing",
-          checked: true,
-        },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_001_ecg_order_requested",
-      stationRunId,
-      actorId: "nurse_maria_alvarez_v1",
-      atSecond: 180,
-      eventKind: "order_status_changed",
-      traceTag: "ecg_request",
-      label: "12-lead ECG",
-      status: "requested",
-      payload: {
-        public: {
-          orderId: "order_1_ecg_request",
-          requestedOrder: "12-lead ECG",
-        },
-        private: {
-          hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
-          serverOnlyNotes: ["Recent cocaine use remains hidden until elicited."],
-        },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_001_ecg_order_requested",
-      stationRunId,
-      actorId: "nurse_maria_alvarez_v1",
-      atSecond: 180,
-      eventKind: "order_status_changed",
-      traceTag: "ecg_request",
-      label: "12-lead ECG",
-      status: "requested",
-      payload: {
-        public: {
-          orderId: "order_1_ecg_request",
-          requestedOrder: "12-lead ECG",
-        },
-        private: {
-          hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
-          serverOnlyNotes: ["Recent cocaine use remains hidden until elicited."],
-        },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_001_ecg_order_requested",
-      stationRunId,
-      actorId: "nurse_maria_alvarez_v1",
-      atSecond: 180,
-      eventKind: "order_status_changed",
-      traceTag: "ecg_request",
-      label: "12-lead ECG",
-      status: "conflicting_duplicate_should_not_replace",
-      payload: {
-        public: {
-          orderId: "order_1_ecg_request",
-          requestedOrder: "12-lead ECG",
-          resultSummary: "This conflicting duplicate must not replace the original event.",
-        },
-        private: {
-          hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
-          serverOnlyNotes: ["Recent cocaine use remains hidden until elicited."],
-        },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_001_ecg_order_completed",
-      stationRunId,
-      actorId: "nurse_maria_alvarez_v1",
-      atSecond: 205,
-      eventKind: "order_status_changed",
-      traceTag: "ecg_request",
-      label: "12-lead ECG",
-      status: "completed",
-      payload: {
-        public: {
-          orderId: "order_1_ecg_request",
-          requestedOrder: "12-lead ECG",
-          resultSummary: "ST elevation present.",
-          hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
-          nested: {
-            hiddenClinicalTruth: "Recent cocaine use remains hidden until elicited.",
-            displayHint: "show ECG result after completion",
+    const records: DurableClinicalEventRecord[] = [
+      clinicalEvent({
+        clinicalEventId: "event_001_ecg_order_requested",
+        stationRunId,
+        actorId: "nurse_maria_alvarez_v1",
+        atSecond: 180,
+        eventKind: "order_status_changed",
+        traceTag: "ecg_request",
+        label: "12-lead ECG",
+        status: "requested",
+        payload: {
+          public: {
+            orderId: "order_1_ecg_request",
+            requestedOrder: "12-lead ECG",
+          },
+          private: {
+            hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
+            serverOnlyNotes: ["Recent cocaine use remains hidden until elicited."],
           },
         },
-        private: {
-          hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
-          serverOnlyNotes: ["Recent cocaine use remains hidden until elicited."],
+      }),
+      clinicalEvent({
+        clinicalEventId: "event_002_finding_diaphoresis",
+        stationRunId,
+        actorId: "patient_robert_hayes_v1",
+        atSecond: 190,
+        eventKind: "finding_recorded",
+        traceTag: "physical_exam_general",
+        label: "Patient appears diaphoretic",
+        payload: {
+          public: {
+            findingId: "finding_1_diaphoretic",
+            observed: true,
+          },
         },
-      },
-      provenanceRefs: [
-        "trace:station_run_durable_clinical_event_001:180",
-        "review:cardiology:ecg-overread",
-      ],
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_002_finding_diaphoresis",
-      stationRunId,
-      actorId: "patient_robert_hayes_v1",
-      atSecond: 190,
-      eventKind: "finding_recorded",
-      traceTag: "physical_exam_general",
-      label: "Patient appears diaphoretic",
-      payload: {
-        public: {
-          findingId: "finding_1_diaphoretic",
-          observed: true,
+      }),
+      clinicalEvent({
+        clinicalEventId: "event_001_ecg_order_completed",
+        stationRunId,
+        actorId: "nurse_maria_alvarez_v1",
+        atSecond: 205,
+        eventKind: "order_status_changed",
+        traceTag: "ecg_request",
+        label: "12-lead ECG",
+        status: "completed",
+        payload: {
+          public: {
+            orderId: "order_1_ecg_request",
+            requestedOrder: "12-lead ECG",
+            resultSummary: "ST elevation present.",
+            hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
+            nested: {
+              hiddenClinicalTruth: "Recent cocaine use remains hidden until elicited.",
+              displayHint: "show ECG result after completion",
+            },
+          },
+          private: {
+            hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
+            serverOnlyNotes: ["Recent cocaine use remains hidden until elicited."],
+          },
         },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_004_rubric_acs",
-      stationRunId,
-      atSecond: 240,
-      eventKind: "rubric_progress_updated",
-      traceTag: "diagnostic_reasoning_acs",
-      label: "ACS considered",
-      status: "met",
-      payload: {
-        public: {
-          rubricItemId: "diagnostic_reasoning_acs",
-          scoreDraft: "met",
+        provenanceRefs: [
+          "trace:station_run_durable_clinical_event_001:180",
+          "review:cardiology:ecg-overread",
+        ],
+      }),
+      clinicalEvent({
+        clinicalEventId: "event_003_checklist_airway",
+        stationRunId,
+        atSecond: 210,
+        eventKind: "checklist_item_updated",
+        label: "Airway and breathing assessed",
+        status: "completed",
+        payload: {
+          public: {
+            checklistItemId: "primary_survey_airway_breathing",
+            checked: true,
+          },
         },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_005_case_escalation",
-      stationRunId,
-      atSecond: 300,
-      eventKind: "case_status_changed",
-      traceTag: "escalation_to_attending",
-      label: "Case escalated to attending",
-      status: "escalated",
-      payload: {
-        public: {
-          casePhase: "escalated_care",
+      }),
+      clinicalEvent({
+        clinicalEventId: "event_004_rubric_acs",
+        stationRunId,
+        atSecond: 240,
+        eventKind: "rubric_progress_updated",
+        traceTag: "diagnostic_reasoning_acs",
+        label: "ACS considered",
+        status: "met",
+        payload: {
+          public: {
+            rubricItemId: "diagnostic_reasoning_acs",
+            scoreDraft: "met",
+          },
         },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_006_clinical_action",
-      stationRunId,
-      actorId: "nurse_maria_alvarez_v1",
-      atSecond: 320,
-      eventKind: "clinical_action_recorded",
-      traceTag: "team_communication",
-      label: "Nurse repeats closed-loop instruction",
-      status: "observed",
-      payload: {
-        public: {
-          actionId: "closed_loop_communication_001",
-          communicationPattern: "closed_loop",
+      }),
+      clinicalEvent({
+        clinicalEventId: "event_005_case_escalation",
+        stationRunId,
+        atSecond: 300,
+        eventKind: "case_status_changed",
+        traceTag: "escalation_to_attending",
+        label: "Case escalated to attending",
+        status: "escalated",
+        payload: {
+          public: {
+            casePhase: "escalated_care",
+          },
         },
-      },
-    }));
+      }),
+      clinicalEvent({
+        clinicalEventId: "event_006_clinical_action",
+        stationRunId,
+        actorId: "nurse_maria_alvarez_v1",
+        atSecond: 320,
+        eventKind: "clinical_action_recorded",
+        traceTag: "team_communication",
+        label: "Nurse repeats closed-loop instruction",
+        status: "observed",
+        payload: {
+          public: {
+            actionId: "closed_loop_communication_001",
+            communicationPattern: "closed_loop",
+          },
+        },
+      }),
+    ];
 
-    const replay = stores.durable.listClinicalEvents(stationRunId);
+    const projections = records.map(projectDurableClinicalEventForReview);
 
-    expect(replay.map((event) => [event.clinicalEventId, event.eventKind, event.status])).toEqual([
+    expect(projections.map((event) => [event.clinicalEventId, event.eventKind, event.status])).toEqual([
       ["event_001_ecg_order_requested", "order_status_changed", "requested"],
       ["event_002_finding_diaphoresis", "finding_recorded", undefined],
       ["event_001_ecg_order_completed", "order_status_changed", "completed"],
@@ -421,8 +271,7 @@ describe("session state", () => {
       ["event_005_case_escalation", "case_status_changed", "escalated"],
       ["event_006_clinical_action", "clinical_action_recorded", "observed"],
     ]);
-    expect(replay.filter((event) => event.clinicalEventId === "event_001_ecg_order_requested")).toHaveLength(1);
-    expect(new Set(replay.map((event) => event.eventKind))).toEqual(new Set<DurableClinicalEventKind>([
+    expect(new Set(projections.map((event) => event.eventKind))).toEqual(new Set<DurableClinicalEventKind>([
       "clinical_action_recorded",
       "order_status_changed",
       "finding_recorded",
@@ -430,79 +279,19 @@ describe("session state", () => {
       "rubric_progress_updated",
       "case_status_changed",
     ]));
-    expect(stores.durable.listConversationTurns(stationRunId)).toEqual([]);
+    expect(projections.filter((event) => event.privatePayloadRedacted).map((event) => event.clinicalEventId)).toEqual([
+      "event_001_ecg_order_requested",
+      "event_001_ecg_order_completed",
+    ]);
 
-    const completedOrderEvent = replay.find((event) => event.clinicalEventId === "event_001_ecg_order_completed");
-    if (!completedOrderEvent) {
+    const completedOrderProjection = projections.find((event) => event.clinicalEventId === "event_001_ecg_order_completed");
+    if (!completedOrderProjection) {
       throw new Error("Expected completed order clinical event for projection");
     }
-    const projection = projectDurableClinicalEventForReview(completedOrderEvent);
-
-    expect(projection).toMatchObject({
+    expect(completedOrderProjection).toMatchObject({
       clinicalEventId: "event_001_ecg_order_completed",
       stationRunId,
       eventKind: "order_status_changed",
-      payload: {
-        orderId: "order_1_ecg_request",
-        requestedOrder: "12-lead ECG",
-        resultSummary: "ST elevation present.",
-      },
-      privatePayloadRedacted: true,
-      durableStore: "database_source_of_truth",
-    });
-    expect(JSON.stringify(projection)).not.toContain("Recent cocaine use");
-    expect(JSON.stringify(projection)).not.toContain("serverOnlyNotes");
-    expect(JSON.stringify(projection)).not.toContain("hiddenFactRefs");
-    expect(JSON.stringify(projection)).not.toContain("hiddenClinicalTruth");
-    expect(projection.payload).toMatchObject({
-      nested: {
-        displayHint: "show ECG result after completion",
-      },
-    });
-
-    const reviewReplay = stores.durable.listClinicalEventReviewProjections(stationRunId);
-    const reviewSummary = summarizeDurableClinicalEventReviewProjections(reviewReplay);
-    expect(reviewSummary).toEqual({
-      stationRunId,
-      eventCount: 7,
-      redactedEventCount: 2,
-      clinicalEventKinds: {
-        clinical_action_recorded: 1,
-        order_status_changed: 2,
-        finding_recorded: 1,
-        checklist_item_updated: 1,
-        rubric_progress_updated: 1,
-        case_status_changed: 1,
-      },
-      traceTags: [
-        "ecg_request",
-        "physical_exam_general",
-        "diagnostic_reasoning_acs",
-        "escalation_to_attending",
-        "team_communication",
-      ],
-      statusCounts: {
-        requested: 1,
-        completed: 2,
-        met: 1,
-        escalated: 1,
-        observed: 1,
-      },
-      latestAtSecond: 320,
-      durableStore: "database_source_of_truth",
-      safeForFacultyReview: true,
-    });
-    expect(reviewReplay.map((event) => event.clinicalEventId)).toEqual([
-      "event_001_ecg_order_requested",
-      "event_002_finding_diaphoresis",
-      "event_001_ecg_order_completed",
-      "event_003_checklist_airway",
-      "event_004_rubric_acs",
-      "event_005_case_escalation",
-      "event_006_clinical_action",
-    ]);
-    const completedOrderProjection = reviewReplay.find((event) => event.clinicalEventId === "event_001_ecg_order_completed");
-    expect(completedOrderProjection).toMatchObject({
       payload: {
         orderId: "order_1_ecg_request",
         requestedOrder: "12-lead ECG",
@@ -511,111 +300,23 @@ describe("session state", () => {
           displayHint: "show ECG result after completion",
         },
       },
+      provenanceRefs: [
+        "trace:station_run_durable_clinical_event_001:180",
+        "review:cardiology:ecg-overread",
+      ],
       privatePayloadRedacted: true,
+      durableStore: "database_source_of_truth",
     });
-    expect(JSON.stringify(reviewReplay)).not.toContain("Recent cocaine use");
-    expect(JSON.stringify(reviewReplay)).not.toContain("hiddenFactRefs");
-    expect(JSON.stringify(reviewReplay)).not.toContain("hiddenClinicalTruth");
+    expect(JSON.stringify(completedOrderProjection)).not.toContain("Recent cocaine use");
+    expect(JSON.stringify(completedOrderProjection)).not.toContain("serverOnlyNotes");
+    expect(JSON.stringify(completedOrderProjection)).not.toContain("hiddenFactRefs");
+    expect(JSON.stringify(completedOrderProjection)).not.toContain("hiddenClinicalTruth");
+    expect(JSON.stringify(projections)).not.toContain("Recent cocaine use");
+    expect(JSON.stringify(projections)).not.toContain("hiddenFactRefs");
+    expect(JSON.stringify(projections)).not.toContain("hiddenClinicalTruth");
   });
 
-  it("keeps clinical-event idempotency insert-only while preserving same-second replay order", () => {
-    const stores = createPersistenceSpikeStores();
-    const stationRunId = "station_run_durable_clinical_event_same_second_001";
-
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_b_finding_recorded",
-      stationRunId,
-      atSecond: 200,
-      eventKind: "finding_recorded",
-      label: "Diaphoresis observed",
-      payload: {
-        public: {
-          findingId: "finding_1_diaphoretic",
-          observed: true,
-        },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_a_order_requested",
-      stationRunId,
-      atSecond: 200,
-      eventKind: "order_status_changed",
-      traceTag: "ecg_request",
-      label: "12-lead ECG",
-      status: "requested",
-      payload: {
-        public: {
-          orderId: "order_1_ecg_request",
-          requestedOrder: "12-lead ECG",
-        },
-      },
-    }));
-    stores.durable.saveClinicalEvent(clinicalEvent({
-      clinicalEventId: "event_a_order_requested",
-      stationRunId,
-      atSecond: 200,
-      eventKind: "order_status_changed",
-      traceTag: "ecg_request",
-      label: "12-lead ECG",
-      status: "conflicting_duplicate_should_not_replace",
-      payload: {
-        public: {
-          orderId: "order_1_ecg_request",
-          requestedOrder: "12-lead ECG",
-          resultSummary: "This conflicting duplicate must not replace the original event.",
-        },
-      },
-    }));
-
-    const replay = stores.durable.listClinicalEvents(stationRunId);
-
-    expect(replay.map((event) => [event.clinicalEventId, event.status])).toEqual([
-      ["event_a_order_requested", "requested"],
-      ["event_b_finding_recorded", undefined],
-    ]);
-    expect(replay[0]?.payload.public).toEqual({
-      orderId: "order_1_ecg_request",
-      requestedOrder: "12-lead ECG",
-    });
-  });
-
-  it("clones nested clinical-event private payload before storing", () => {
-    const stores = createPersistenceSpikeStores();
-    const stationRunId = "station_run_durable_clinical_event_private_clone_001";
-    const nestedPrivate = {
-      serverOnlyDetail: "Recent cocaine use remains hidden until elicited.",
-      reviewerSuppressionReasons: ["hidden_fact_not_elicited"],
-    };
-    const record = clinicalEvent({
-      clinicalEventId: "event_private_clone_001",
-      stationRunId,
-      atSecond: 240,
-      eventKind: "finding_recorded",
-      label: "Risk factor documented",
-      payload: {
-        public: {
-          findingId: "finding_1_risk_factor",
-        },
-        private: {
-          hiddenFactRefs: ["fact:patient_robert_hayes_v1:1"],
-          serverOnlyNotes: ["Keep hidden from learner-facing review until elicited."],
-          nestedPrivate,
-        },
-      },
-    });
-
-    stores.durable.saveClinicalEvent(record);
-    nestedPrivate.reviewerSuppressionReasons.push("mutated_by_caller");
-    nestedPrivate.serverOnlyDetail = "mutated_by_caller";
-
-    expect(stores.durable.listClinicalEvents(stationRunId)[0]?.payload.private?.['nestedPrivate']).toEqual({
-      serverOnlyDetail: "Recent cocaine use remains hidden until elicited.",
-      reviewerSuppressionReasons: ["hidden_fact_not_elicited"],
-    });
-  });
-
-  it("rejects non-database durable-store posture for clinical events", () => {
-    const stores = createPersistenceSpikeStores();
+  it("rejects non-database durable-store posture for clinical events in review projection", () => {
     const stationRunId = "station_run_durable_clinical_event_store_posture_001";
     const invalidRecord = {
       ...clinicalEvent({
@@ -628,11 +329,8 @@ describe("session state", () => {
       durableStore: "redis_redka_ephemeral_cache" as never,
     };
 
-    expect(() => stores.durable.saveClinicalEvent(invalidRecord))
-      .toThrow("durable clinical-event records must use durableStore database_source_of_truth");
     expect(() => projectDurableClinicalEventForReview(invalidRecord))
       .toThrow("durable clinical-event records must use durableStore database_source_of_truth");
-    expect(stores.durable.listClinicalEvents(stationRunId)).toEqual([]);
   });
 
   it("creates design-only WebSocket snapshot messages without leaking private actor memory", () => {
@@ -818,45 +516,9 @@ describe("session state", () => {
     ]);
   });
 
-  it("documents Phase 2 Redis/Redka versus database responsibilities without adding runtime dependencies", () => {
-    const strategy = evaluateMultiActorPersistencePhase2Strategy();
-
-    expect(strategy.approvedProposal).toBe(
-      "proposals/approved/proposal-server-side-multi-actor-state-context-persistence-phase2.md",
-    );
-    expect(strategy.recommendation).toBe("custom_domain_state_with_durable_database_and_ephemeral_redis_cache");
-    expect(strategy.localProfile).toMatchObject({
-      realtimeCache: "redka_or_adapter_test_double",
-      durableStore: "mongodb_memory_server_or_local_mongodb",
-    });
-    expect(strategy.productionProfile).toMatchObject({
-      realtimeCache: "redis",
-      durableStore: "mongodb_or_documentdb_compatible",
-    });
-    expect(strategy.responsibilitySplit.realtimeCache).toEqual(expect.arrayContaining([
-      "spatial_actor_transforms",
-      "presence",
-      "recent_context_window",
-      "pubsub_notifications",
-    ]));
-    expect(strategy.responsibilitySplit.durableDatabase).toEqual(expect.arrayContaining([
-      "conversation_history",
-      "emotional_state_timeline",
-      "clinical_trace_events",
-      "orders_and_findings",
-      "audit_relevant_interaction_records",
-    ]));
-    expect(strategy.guardrails).toEqual(expect.arrayContaining([
-      "redis_redka_is_not_the_clinical_source_of_truth",
-      "cache_entries_must_be_rehydratable_from_durable_database",
-      "raw_voice_audio_is_not_persisted_in_actor_state",
-    ]));
-    expect(strategy.notEvidenceFor).toContain("production_persistence_architecture");
-  });
 });
 
-it("rejects durable clinical events with blank identity fields before persistence or review projection", () => {
-  const stores = createPersistenceSpikeStores();
+it("rejects durable clinical events with blank identity fields before review projection", () => {
   const stationRunId = "station_run_durable_clinical_event_identity_001";
   const validEvent = clinicalEvent({
     clinicalEventId: "event_identity_guard_001",
@@ -866,21 +528,19 @@ it("rejects durable clinical events with blank identity fields before persistenc
     label: "Identity guard action",
   });
 
-  expect(() => stores.durable.saveClinicalEvent({ ...validEvent, clinicalEventId: " " }))
+  expect(() => projectDurableClinicalEventForReview({ ...validEvent, clinicalEventId: " " }))
     .toThrow("durable clinical-event records require nonblank clinicalEventId");
-  expect(() => stores.durable.saveClinicalEvent({ ...validEvent, stationRunId: " " }))
+  expect(() => projectDurableClinicalEventForReview({ ...validEvent, stationRunId: " " }))
     .toThrow("durable clinical-event records require nonblank stationRunId");
-  expect(() => stores.durable.saveClinicalEvent({ ...validEvent, label: " " }))
+  expect(() => projectDurableClinicalEventForReview({ ...validEvent, label: " " }))
     .toThrow("durable clinical-event records require nonblank label");
-  expect(() => stores.durable.saveClinicalEvent({ ...validEvent, atSecond: Number.NaN }))
+  expect(() => projectDurableClinicalEventForReview({ ...validEvent, atSecond: Number.NaN }))
     .toThrow("durable clinical-event records require a nonnegative finite atSecond");
   expect(() => projectDurableClinicalEventForReview({ ...validEvent, traceTag: " " }))
     .toThrow("durable clinical-event records require nonblank traceTag");
-  expect(stores.durable.listClinicalEvents(stationRunId)).toEqual([]);
 });
 
 it("rejects durable clinical events whose trace provenance refs point at another station run", () => {
-  const stores = createPersistenceSpikeStores();
   const stationRunId = "station_run_durable_clinical_event_provenance_001";
   const validEvent = clinicalEvent({
     clinicalEventId: "event_provenance_guard_001",
@@ -902,17 +562,12 @@ it("rejects durable clinical events whose trace provenance refs point at another
     ],
   };
 
-  expect(() => stores.durable.saveClinicalEvent(validEvent)).not.toThrow();
-  expect(() => stores.durable.saveClinicalEvent(invalidEvent))
-    .toThrow("durable clinical-event provenanceRefs trace ref trace:station_run_other:1 must match stationRunId station_run_durable_clinical_event_provenance_001");
+  expect(() => projectDurableClinicalEventForReview(validEvent)).not.toThrow();
   expect(() => projectDurableClinicalEventForReview(invalidEvent))
     .toThrow("durable clinical-event provenanceRefs trace ref trace:station_run_other:1 must match stationRunId station_run_durable_clinical_event_provenance_001");
-  expect(stores.durable.listClinicalEvents(stationRunId).map((event) => event.clinicalEventId))
-    .toEqual(["event_provenance_guard_001"]);
 });
 
 it("rejects durable clinical events with malformed trace provenance refs", () => {
-  const stores = createPersistenceSpikeStores();
   const stationRunId = "station_run_durable_clinical_event_malformed_provenance_001";
   const invalidEvent = clinicalEvent({
     clinicalEventId: "event_malformed_provenance_guard_001",
@@ -923,52 +578,8 @@ it("rejects durable clinical events with malformed trace provenance refs", () =>
     provenanceRefs: [`trace:${stationRunId}`],
   });
 
-  expect(() => stores.durable.saveClinicalEvent(invalidEvent))
-    .toThrow(`durable clinical-event provenanceRefs trace ref trace:${stationRunId} must include stationRunId and sequence`);
   expect(() => projectDurableClinicalEventForReview(invalidEvent))
     .toThrow(`durable clinical-event provenanceRefs trace ref trace:${stationRunId} must include stationRunId and sequence`);
-  expect(stores.durable.listClinicalEvents(stationRunId)).toEqual([]);
-});
-
-it("rejects durable actor-turn and emotional-state records with blank identity fields before in-memory persistence", () => {
-  const stores = createPersistenceSpikeStores();
-  const validTurn = {
-    turnId: "turn_identity_guard_001",
-    stationRunId: "station_run_actor_turn_identity_001",
-    actorId: "spouse_anna_hayes_v1",
-    atSecond: 10,
-    sourceKind: "voice_transcript" as const,
-    text: "He said the pain started while walking upstairs.",
-    traceContextTags: ["history_onset"],
-    emotionalState: "anxious",
-    routingReason: "addressed_actor_name" as const,
-    rawAudioStored: false as const,
-    provenanceRefs: ["voice:segment_001"],
-    durableStore: "database_source_of_truth" as const,
-  };
-  const validEmotionalState = {
-    stationRunId: validTurn.stationRunId,
-    actorId: validTurn.actorId,
-    atSecond: 11,
-    emotionalState: "anxious",
-    sourceTurnId: validTurn.turnId,
-    durableStore: "database_source_of_truth" as const,
-  };
-
-  expect(() => stores.durable.saveConversationTurn({ ...validTurn, turnId: " " }))
-    .toThrow("durable actor-turn records require nonblank turnId");
-  expect(() => stores.durable.saveConversationTurn({ ...validTurn, traceContextTags: [" "] }))
-    .toThrow("durable actor-turn records require nonblank traceContextTags");
-  expect(() => stores.durable.saveConversationTurn({ ...validTurn, rawAudioStored: true as false }))
-    .toThrow("durable actor-turn records must not persist raw audio");
-  expect(() => stores.durable.saveConversationTurn({ ...validTurn, atSecond: Number.NaN }))
-    .toThrow("durable actor-turn records require a nonnegative finite atSecond");
-  expect(() => stores.durable.saveEmotionalStateTimeline({ ...validEmotionalState, sourceTurnId: " " }))
-    .toThrow("durable actor-turn records require nonblank sourceTurnId");
-  expect(() => stores.durable.saveEmotionalStateTimeline({ ...validEmotionalState, atSecond: -1 }))
-    .toThrow("durable actor-turn records require a nonnegative finite atSecond");
-  expect(stores.durable.listConversationTurns(validTurn.stationRunId)).toEqual([]);
-  expect(stores.durable.listEmotionalStateTimeline(validTurn.stationRunId, validTurn.actorId)).toEqual([]);
 });
 
 function clinicalEvent(input: {
@@ -998,4 +609,3 @@ function clinicalEvent(input: {
   };
 }
 
-import { summarizeDurableClinicalEventReviewProjections } from "./internal.js";

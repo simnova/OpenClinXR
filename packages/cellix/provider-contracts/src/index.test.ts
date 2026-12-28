@@ -1,6 +1,7 @@
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import {
-  validateProviderAuditRecord,
+  ProviderAuditRecordSchema,
   validateProviderHealth,
   validateTraceEvent,
 } from "./index.js";
@@ -67,7 +68,11 @@ describe("@cellix/provider-contracts", () => {
     });
   });
 
-  describe("provider audit records", () => {
+  // The provider-audit validator is unpublished (IS85, 2026-12-27): no production code
+  // calls it, so its semantic nonblank rule is no longer tested here. The public
+  // `ProviderAuditRecordSchema` is production-consumed (shared-schemas compiles it), so its
+  // structural constraints are exercised directly through that schema below.
+  describe("provider audit record schema", () => {
     const audit = {
       requestId: "req_1",
       providerId: "local-model",
@@ -80,26 +85,18 @@ describe("@cellix/provider-contracts", () => {
       costEstimateUsd: 0,
       safetyStatus: "not_exercised" as const,
     };
+    const validateAuditRecord = new Ajv2020({ allErrors: true }).compile(ProviderAuditRecordSchema);
 
     it("accepts a complete audit record", () => {
-      expect(validateProviderAuditRecord(audit)).toEqual({ ok: true });
+      expect(validateAuditRecord(audit)).toBe(true);
     });
 
-    it("names every whitespace-only identity/policy field", () => {
-      // Whitespace passes ajv's minLength, so this exercises the SEMANTIC rule specifically.
-      const result = validateProviderAuditRecord({ ...audit, modelId: "  ", requestPolicyId: " " });
-      expect(result).toEqual({
-        ok: false,
-        errors: ["provider audit fields must be nonblank: modelId, requestPolicyId"],
-      });
-    });
-
-    it("rejects an empty-string field structurally (minLength), before the semantic pass", () => {
-      expect(validateProviderAuditRecord({ ...audit, modelId: "" }).ok).toBe(false);
+    it("rejects an empty-string field structurally (minLength)", () => {
+      expect(validateAuditRecord({ ...audit, modelId: "" })).toBe(false);
     });
 
     it("rejects negative cost", () => {
-      expect(validateProviderAuditRecord({ ...audit, costEstimateUsd: -1 }).ok).toBe(false);
+      expect(validateAuditRecord({ ...audit, costEstimateUsd: -1 })).toBe(false);
     });
   });
 });

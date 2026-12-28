@@ -15,9 +15,6 @@ export {
   setActorMovementGeneration,
 } from "./actor-movement-player.js";
 export {
-  humanoidBlinkIntervalMs,
-} from "./conversational-eye-schedule.js";
-export {
   applyHumanoidMorphTargetCue,
   createHumanoidEmotionExpressionState,
   startHumanoidEmotionTransition,

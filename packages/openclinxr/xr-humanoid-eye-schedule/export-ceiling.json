@@ -1,0 +1,4 @@
+{
+  "ceiling": 4,
+  "notes": "Created 2026-12-27 (IS85 functional-decomposition pilot): extracted from @openclinxr/xr-humanoid-animation with exactly the 4 names its production code consumes — HumanoidConversationEyeState, humanoidEyeSchedulePhaseMs, sampleHumanoidBlinkSchedule, sampleHumanoidGazeBout. humanoidBlinkIntervalMs is not published (review fix, 2026-12-27): it stays internal to the implementation module, called by humanoidEyeSchedulePhaseMs/sampleHumanoidBlinkSchedule, and tests derive blink timing from the public sampler. Shrink only; this package is declared under the recursive extracted-package rules, so no published name may be test-only or self-only."
+}
