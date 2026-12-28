@@ -4,8 +4,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { failingTestNames } from "./unit.js";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
+describe("failingTestNames", () => {
+  it("finds a failed test and its error above other packages' passing output", () => {
+    const passing = Array.from({ length: 80 }, (_, i) => `@openclinxr/rest:test:unit:  ✓ src/t${i}.test.ts (3 tests)`);
+    const failed = [
+      "@openclinxr/xr-pose:test:unit:  FAIL  src/pose.test.ts > keeps the pose",
+      "@openclinxr/xr-pose:test:unit: Error: Test timed out in 30000ms.",
+    ];
+    expect(failingTestNames([...failed, ...passing].join("\n"))).toEqual(failed);
+    expect(failingTestNames(passing.join("\n"))).toEqual([]);
+  });
+});
 
 describe("unit plant (public command)", () => {
   it(

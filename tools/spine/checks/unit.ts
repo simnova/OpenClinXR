@@ -44,11 +44,11 @@ export function unitMaxWorkers(): number {
   return Math.max(1, Math.min(8, availableParallelism()));
 }
 
-function failingTestNames(output: string): string[] {
-  return output
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.includes("FAIL") || line.includes("×") || line.includes("✗"))
+/** The failed tests' lines, each FAIL line with the line after it (the error itself). */
+export function failingTestNames(output: string): string[] {
+  const lines = output.split("\n").map((line) => line.trim());
+  return lines
+    .filter((line, i) => line.includes("FAIL") || line.includes("×") || line.includes("✗") || (lines[i - 1]?.includes("FAIL") ?? false))
     .slice(0, 40);
 }
 
@@ -200,8 +200,12 @@ export const unitCheck: Check = {
 
     const failures: string[] = [];
     if (!turboOk) {
+      // Turbo's last lines are its own summary and other packages' output, not the failure.
+      const names = failingTestNames(turboResult.output);
       failures.push(
-        `unit turbo test:unit failed (mode=${mode}, exit=${turboResult.code})\nlast 60 lines:\n${tailOf(turboResult.output, 60)}`,
+        `unit turbo test:unit failed (mode=${mode}, exit=${turboResult.code})\n` +
+          `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
+          `last 60 lines:\n${tailOf(turboResult.output, 60)}`,
       );
     }
     if (alwaysResult !== undefined && alwaysResult.code !== 0) {
