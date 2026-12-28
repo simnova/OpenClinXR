@@ -7,7 +7,7 @@ import WebSocket, { type RawData, WebSocketServer } from "ws";
 
 export { createRealtimeVoiceGatewayPosture } from "@openclinxr/voice-gateway";
 
-export type StoppableServer = {
+type StoppableServer = {
   httpUrl: string;
   wsUrl: string;
   stop: () => Promise<void>;

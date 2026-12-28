@@ -3,10 +3,11 @@ import WebSocket from "ws";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createRealtimeVoiceGatewayPosture,
-  type StoppableServer,
   startPythonCompatibleVoiceBackendFixture,
   startRealtimeVoiceGatewayServer,
 } from "./index.js";
+
+type StoppableServer = Awaited<ReturnType<typeof startRealtimeVoiceGatewayServer>>;
 
 const startedServers: StoppableServer[] = [];
 

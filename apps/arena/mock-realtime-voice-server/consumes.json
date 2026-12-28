@@ -27,11 +27,6 @@
         "name": "startRealtimeVoiceGatewayServer",
         "kind": "runtime",
         "via": "own-test"
-      },
-      {
-        "name": "StoppableServer",
-        "kind": "type",
-        "via": "own-test"
       }
     ]
   },
