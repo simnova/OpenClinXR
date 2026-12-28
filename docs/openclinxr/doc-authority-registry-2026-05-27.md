@@ -13,7 +13,7 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 - agent-memory: 34
 - agent-methodology: 118
 - archive-candidate: 160
-- current-reference: 206
+- current-reference: 205
 - decision-record: 55
 - evidence: 229
 - generated-evidence: 11
