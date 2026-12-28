@@ -280,6 +280,23 @@ class Person:
             _pw = _info[_par][0] if _par >= 0 else np.array([0.0, 0, 0, 1])
             q[_bn] = qmul(qinv(_pw), _neww)
         if posture == "seated":
+            _pp = float(seat.get("pelvis_pitch_deg", 0.0))
+            if _pp:
+                # CH4 hanging seats only (the seated solver passes this only
+                # when hanging): a posterior pelvis pitch about the rest side
+                # axis brings the buttock back-strip down to the seat plane
+                # (negative = back-strip down, forward hip crease). The spine
+                # aligns below then re-uprights the trunk in the rest frame.
+                _bn = g.name2node["root"]
+                _W, _info = g.fk_quats_pos(q)
+                _a = d(_pp)
+                _Rx = np.array(
+                    [[1.0, 0, 0], [0, np.cos(_a), -np.sin(_a)], [0, np.sin(_a), np.cos(_a)]]
+                )
+                _neww = mat_to_q(_Rx @ q_to_mat(_info[_bn][0]))
+                _par = g.parent[_bn]
+                _pw = _info[_par][0] if _par >= 0 else np.array([0.0, 0, 0, 1])
+                q[_bn] = qmul(qinv(_pw), _neww)
             lean = float(seat.get("spine_lean", 3.0))
             ext = float(seat.get("neck_ext", 6.0))
             align("spine03", np.array([0.0, np.cos(d(lean)), -np.sin(d(lean))]), "spine01")

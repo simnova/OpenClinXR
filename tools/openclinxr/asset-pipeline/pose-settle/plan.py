@@ -115,8 +115,14 @@ def solve_seated(person, support, P, hl, lat, root_lat):
     # byte-identically (every hanging branch is skipped when not hanging).
     seat_height_m = float(seat_y - support.ground)
     lower_leg_len_m = float(shin_len + float(getattr(person, "ankle_h_sole", 0.07)))
-    hanging = bool(lower_leg_len_m < seat_height_m)
-    hanging_toe_dir = unit(np.array([0.0, -0.94, 0.34]))  # chosen: toes ~70 deg below horizontal
+    # Chosen 20 mm margin: a shortfall under this still reaches the floor
+    # comfortably with the thigh angled down a few degrees (measured Sofia,
+    # 15y: effective lower leg 0.446 m vs the 0.45 m seat — 9 deg of thigh-down
+    # reaches; her dangling ball instead lands on the floor). Hanging is only
+    # for legs too short for that (Mara 0.305, Tomas 0.323, Ines 0.371,
+    # Leo 0.399 m on the same seat).
+    hanging = bool(lower_leg_len_m < seat_height_m - 0.02)
+    hanging_toe_dir = unit(np.array([0.0, -0.70, 0.71]))  # chosen: toes ~45 deg below horizontal (relaxed dangle; the 70 deg try put Sofia's ball below the floor)
     pelv = person.pos_rest[person.seg_id == 0]
     root_y = float(seat_y + (Rpos("root")[1] - pelv[:, 1].min()) + 0.001) if len(pelv) else seat_y + 0.1
     back_off = -0.05
@@ -142,6 +148,7 @@ def solve_seated(person, support, P, hl, lat, root_lat):
             fore_down_deg=fore_down,
             spine_lean=lean,
             neck_ext=ext,
+            pelvis_pitch_deg=-8.0 if hanging else 0.0,  # CH4 chosen hanging pitch (measured: -8 deg brought the 6y buttock strip to 11.1/11.4 mm; -10 deg overshot into seat crossing)
             toe_dir=hanging_toe_dir
             if hanging
             else getattr(person, "foot_toe_dir", np.array([0.0, -0.45, 1.0])),

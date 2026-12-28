@@ -407,7 +407,21 @@ def measure(person, support, plan, world_mats, frames_world_bones):
                 _td = unit(_knee - _hip)
                 _sd = unit(_ank - _knee)
                 R[f"knee_bend_deg_{s}"] = float(np.degrees(np.arccos(np.clip(float(_td @ _sd), -1, 1))))
-                R[f"thigh_seat_gap_mm_{s}"] = region(
+                # Thigh support is judged on the garment surface when the
+                # person wears thigh cloth (the garment is the contact
+                # surface, as for hands/seat crossing); body skin under
+                # jeans sits a garment-thickness above the seat by
+                # construction. Falls back to body verts without cloth.
+                _cgap = None
+                if cverts is not None and getattr(person, "cloth_seg", None) is not None:
+                    _cm = (person.cloth_seg == names[f"thigh{s}"]) & (cverts[:, 1] < seat_y + 0.06)
+                    if _cm.any():
+                        _csurf = support.surface_y(cverts[_cm])
+                        _cg = cverts[_cm, 1] - _csurf
+                        _cg = _cg[np.isfinite(_cg)]
+                        if len(_cg):
+                            _cgap = float(_cg.min() * 1000)
+                R[f"thigh_seat_gap_mm_{s}"] = _cgap if _cgap is not None else region(
                     S(f"thigh{s}") & (rel_front < -0.3 * fhv) & under & (verts[:, 1] < seat_y + 0.06)
                 )["gap_mm"]
     if plan.get("posture") == "supine":
@@ -659,7 +673,10 @@ def pose_checks(meas, kind, posture, plan):
             meas.get("feet_mode") == "hanging"
             and isinstance(meas.get("lower_leg_len_m"), (int, float))
             and isinstance(meas.get("seat_height_m"), (int, float))
-            and meas["lower_leg_len_m"] < meas["seat_height_m"]
+            # Same chosen 20 mm margin as the solver (plan.py): hanging is
+            # accepted only when the leg is too short for the thigh-down
+            # floor rule, never for a taller person with feet in the air.
+            and meas["lower_leg_len_m"] < meas["seat_height_m"] - 0.02
         )
         for s in "LR":
             if _hanging_ok:
