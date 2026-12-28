@@ -1,14 +1,4 @@
 {
-  "extends": [
-    "//"
-  ],
-  "tasks": {
-    "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads cross-package package.json files (apps/api, domain); unresolved external inputs"
-    }
-  },
-  "tags": [
-    "internal"
-  ]
+  "extends": ["//"],
+  "tags": ["internal"]
 }
