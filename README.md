@@ -1,6 +1,6 @@
 # OpenClinXR
 
-OpenClinXR is a **Step 2 CS–inspired XR clinical skills exam platform**: timed multi-station encounters, WebXR learner runtime, faculty/admin review, scenario authoring, and an evidence-gated path from case definitions to runtime scenes.
+OpenClinXR gives medical students **repeatable, formative practice in timed, multi-station XR clinical encounters inspired by Step 2 CS**, with an eye on graduating to a proper high-stakes exam once that is validated and approved: WebXR learner runtime, faculty/admin review, scenario authoring, and an evidence-gated path from case definitions to runtime scenes.
 
 **Claim control:** this is **not** an exam-equivalence product and does **not** claim clinical validity, licensure readiness, or production Quest certification. Early-stage R&D and local tooling first.
 
@@ -11,7 +11,7 @@ OpenClinXR is a **Step 2 CS–inspired XR clinical skills exam platform**: timed
 
 | Tier | What it is |
 |------|------------|
-| **Production exam platform** | Author, review, assemble, run, trace, and replay timed clinical encounters (learners, faculty, admins, scenario authors). |
+| **Production formative-practice platform** | Author, review, assemble, run, trace, and replay timed clinical encounters (learners, faculty, admins, scenario authors). |
 | **Encounter Blueprint Factory** | Turn reviewed case definitions into WebXR scenes, actor behavior, dialogue policies, emotion timelines, review packets, and persistence records. |
 | **Clinical Asset Commons** | Reuse rooms, equipment, clothing, humanoids, animation, and provenance across encounters. |
 | **Capability Arena** | Cage-match candidate tech (TTS, speech, humanoid generation, IWSDK sidecars, providers) before any production promotion. |
