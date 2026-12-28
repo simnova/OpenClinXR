@@ -246,9 +246,10 @@ export function observeAssembledStationClock(input: ObserveAssembledStationClock
   validateAdmittedEvents(input.admittedEvents);
   const historyFloor = maxAdmittedFormSecond(input.admittedEvents);
   const lastObservedFloor = input.lastObservedFormSecond ?? historyFloor;
-  if (nowFormSecond < lastObservedFloor) {
+  const rollbackFloor = Math.max(historyFloor, lastObservedFloor);
+  if (nowFormSecond < rollbackFloor) {
     throw new Error(
-      `clock rollback: nowFormSecond ${nowFormSecond} < lastObservedFormSecond ${lastObservedFloor}`,
+      `clock rollback: nowFormSecond ${nowFormSecond} < floor ${rollbackFloor} (admitted history ${historyFloor}, lastObservedFormSecond ${lastObservedFloor})`,
     );
   }
   const present = admittedTypes(input.admittedEvents);

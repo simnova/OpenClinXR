@@ -149,6 +149,27 @@ describe("assembled station clock", () => {
     ).toThrow(/clock rollback/);
   });
 
+  it("rejects rollback below admitted history even when lastObservedFormSecond is stale", () => {
+    expect(() =>
+      observeAssembledStationClock({
+        formTiming,
+        admittedEvents: [started(60)],
+        nowFormSecond: 50,
+        lastObservedFormSecond: 40,
+      }),
+    ).toThrow(/clock rollback/);
+
+    const atHistoryFloor = observeAssembledStationClock({
+      formTiming,
+      admittedEvents: [started(60)],
+      nowFormSecond: 60,
+      lastObservedFormSecond: 40,
+    });
+    expect(atHistoryFloor.nowFormSecond).toBe(60);
+    expect(atHistoryFloor.lastObservedFormSecond).toBe(60);
+    expect(atHistoryFloor.remainingEncounterSeconds).toBe(900);
+  });
+
   it("emits timeout-driven encounter.ended and note.started exactly once at the encounter deadline", () => {
     const first = observeAssembledStationClock({
       formTiming,
