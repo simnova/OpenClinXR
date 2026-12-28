@@ -43,8 +43,7 @@
     ],
     "./scenario-review-gate-panel": [
       "SCENARIO_REVIEW_RECORDABLE_DIMENSIONS",
-      "ScenarioReviewGatePanel",
-      "authoredScenarioContentIdentity"
+      "ScenarioReviewGatePanel"
     ],
     "./seed-worldview-queue": [
       "SeedWorldviewQueue"

@@ -170,10 +170,6 @@
     "entrypoint": "./scenario-review-gate-panel",
     "names": [
       {
-        "name": "authoredScenarioContentIdentity",
-        "kind": "runtime"
-      },
-      {
         "name": "SCENARIO_REVIEW_RECORDABLE_DIMENSIONS",
         "kind": "runtime"
       },

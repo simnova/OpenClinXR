@@ -5,7 +5,7 @@
  * #176: four dimensions with caller-supplied rationale; unmade gates render as pending.
  */
 
-import { authoredContentIdentity, authoredContentIdentityFromEvidenceRefs as domainAuthoredContentIdentityFromEvidenceRefs } from "@openclinxr/domain";
+import { authoredContentIdentityFromEvidenceRefs as domainAuthoredContentIdentityFromEvidenceRefs } from "@openclinxr/domain";
 import { REVIEWER_SPECIALTIES, type ReviewerSpecialty } from "@openclinxr/shared-schemas";
 import { Alert, Button, Collapse, Input, Space, Tag, Typography } from "antd";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
@@ -114,25 +114,6 @@ function gateDisplayState(stateName: string): string {
 
 const SCENARIO_REVIEW_STALE_DECISION_DISPLAY = "stale" as const;
 const AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX = "authoredContentIdentity:";
-
-/**
- * Root keys omitted from authored content identity (documented non-authored/transient):
- * - review: faculty decision labels; unchanged labels must not keep a decision current
- * - status: workflow state that flips when a decision is recorded
- * Nested GraphQL transport key omitted everywhere: __typename
- */
-export const AUTHORED_CONTENT_IDENTITY_OMITTED_ROOT_KEYS = ["review", "status"] as const;
-export const AUTHORED_CONTENT_IDENTITY_OMITTED_NESTED_KEYS = ["__typename"] as const;
-
-/**
- * Canonical hash of a complete scenario. Exported for callers and tests
- * that hold the complete persisted content (UI apps may not import the
- * domain root). The panel below must not use this as a fallback for a
- * GraphQL payload: only the server-issued identity counts there.
- */
-export function authoredScenarioContentIdentity(scenario: AdminScenario): string {
-  return authoredContentIdentity(scenario);
-}
 
 export function authoredContentIdentityFromEvidenceRefs(evidenceRefs: readonly string[]): string | undefined {
   return domainAuthoredContentIdentityFromEvidenceRefs(evidenceRefs);

@@ -5,13 +5,17 @@ import {
   mergeFacultyCompileLockRows,
 } from "@openclinxr/ui-route-admin/faculty-compile-lock";
 import {
-  authoredScenarioContentIdentity,
   SCENARIO_REVIEW_RECORDABLE_DIMENSIONS,
   ScenarioReviewGatePanel,
 } from "@openclinxr/ui-route-admin/scenario-review-gate-panel";
 import type { AdminScenario, AdminScenarioReviewDecision } from "@openclinxr/ui-route-shared/admin-api-client-types";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+/** Stands in for the version id the server issues; what counts as a change is tested in domain and the API. */
+function serverIssuedIdentity(scenario: AdminScenario): string {
+  return `id-of-${JSON.stringify(scenario)}`;
+}
 
 beforeAll(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -65,7 +69,7 @@ function makeScenario(overrides: Partial<AdminScenario> = {}): AdminScenario {
   // The panel uses only the server-issued identity; a real listing would
   // carry the identity computed from exactly this content.
   const authoredContentIdentity = (overrides as { authoredContentIdentity?: string }).authoredContentIdentity
-    ?? authoredScenarioContentIdentity(base);
+    ?? serverIssuedIdentity(base);
   return { ...base, authoredContentIdentity } as unknown as AdminScenario;
 }
 
@@ -110,7 +114,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
 
   it("marks each dimension stale when version advances even if labels stay approved", async () => {
     const v1 = makeScenario({ version: 1 });
-    const identity = authoredScenarioContentIdentity(v1);
+    const identity = serverIssuedIdentity(v1);
     const v2 = makeScenario({ version: 2, review: { ...approvedReview } });
 
     render(
@@ -132,8 +136,8 @@ describe("the scenario edit invalidates stale faculty approval", () => {
   it("marks gates stale when authored content identity moves at the same version", async () => {
     const original = makeScenario();
     const edited = makeScenario({ title: "Pediatric Asthma With Parent Anxiety (edited stem)" });
-    const originalIdentity = authoredScenarioContentIdentity(original);
-    expect(originalIdentity).not.toBe(authoredScenarioContentIdentity(edited));
+    const originalIdentity = serverIssuedIdentity(original);
+    expect(originalIdentity).not.toBe(serverIssuedIdentity(edited));
 
     render(
       <ScenarioReviewGatePanel
@@ -151,7 +155,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
 
   it("keeps a matching-version identity-bound approval current", async () => {
     const scenario = makeScenario();
-    const identity = authoredScenarioContentIdentity(scenario);
+    const identity = serverIssuedIdentity(scenario);
     render(
       <ScenarioReviewGatePanel
         scenario={scenario}
@@ -170,72 +174,11 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     );
   });
 
-  it("changes identity when environment is edited", () => {
-    const base = {
-      ...makeScenario(),
-      environment: { environmentId: "exam_room_peds_v1", name: "Peds exam room", description: "Bay 2" },
-    } as unknown as AdminScenario;
-    const edited = {
-      ...base,
-      environment: { environmentId: "telehealth_home_visit_v1", name: "Home visit", description: "Bay 2" },
-    } as unknown as AdminScenario;
-    expect(authoredScenarioContentIdentity(base)).not.toBe(authoredScenarioContentIdentity(edited));
-  });
-
-  it("changes identity when a nested actor emotionPolicy is edited", () => {
-    const actor = {
-      actorId: "patient_maya_johnson_v1",
-      role: "patient",
-      displayName: "Maya Johnson",
-      demeanor: "anxious",
-      communicationProfile: {
-        styleFamily: "pediatric",
-        style: "direct",
-        intensity: 2,
-        baselineMood: ["anxious"],
-        communicativeness: "moderate",
-      },
-      emotionPolicy: { baselineAffect: "anxious", peakAffect: "distressed" },
-      phenotype: { ageYears: 9, garmentLayers: ["short_sleeve_exam_tshirt"] },
-    };
-    const base = { ...makeScenario(), actors: [actor] } as unknown as AdminScenario;
-    const edited = {
-      ...base,
-      actors: [{ ...actor, emotionPolicy: { baselineAffect: "anxious", peakAffect: "panic" } }],
-    } as unknown as AdminScenario;
-    expect(authoredScenarioContentIdentity(base)).not.toBe(authoredScenarioContentIdentity(edited));
-  });
-
-  it("does not change identity when only review labels or workflow status change", () => {
-    const base = makeScenario();
-    const labelsOnly = makeScenario({
-      review: {
-        clinical: "draft",
-        psychometric: "approved",
-        legal: "changes_requested",
-        simulationQa: "approved",
-      },
-      status: "READY_FOR_REVIEW",
-    });
-    expect(authoredScenarioContentIdentity(base)).toBe(authoredScenarioContentIdentity(labelsOnly));
-  });
-
-  it("does not stale from object key insertion order", () => {
-    const a = makeScenario();
-    const record = a as unknown as Record<string, unknown>;
-    const reordered = Object.fromEntries(
-      Object.keys(record)
-        .reverse()
-        .map((key) => [key, record[key]]),
-    ) as unknown as AdminScenario;
-    expect(authoredScenarioContentIdentity(a)).toBe(authoredScenarioContentIdentity(reordered));
-  });
-
   it("renders stale tags and refuses compile/learner-use after a version advance", async () => {
     const v1 = makeScenario({ version: 1 });
     const v2 = makeScenario({ version: 2 });
     const listScenarioReviewDecisions = vi.fn(async (input: { version: number }) =>
-      input.version === 1 ? approvedHistory(v1, authoredScenarioContentIdentity(v1)) : [],
+      input.version === 1 ? approvedHistory(v1, serverIssuedIdentity(v1)) : [],
     );
     const submitScenarioReview = vi.fn();
 
@@ -284,7 +227,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
       title: "Pediatric Asthma With Parent Anxiety (edited stem)",
       review: { ...approvedReview },
     });
-    const originalIdentity = authoredScenarioContentIdentity(original);
+    const originalIdentity = serverIssuedIdentity(original);
     const listScenarioReviewDecisions = vi.fn(async () => approvedHistory(original, originalIdentity));
     const submitScenarioReview = vi.fn(async (input: { reviewerRole: string; comments: string }) => ({
       ...edited,
@@ -337,7 +280,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
           reviewerSpecialty: "pediatrician",
           comments: "Re-reviewed edited stem for local formative only.",
           evidenceRefs: expect.arrayContaining([
-            `${"authoredContentIdentity:"}${authoredScenarioContentIdentity(edited)}`,
+            `${"authoredContentIdentity:"}${serverIssuedIdentity(edited)}`,
           ]),
         }),
       );
