@@ -48,6 +48,9 @@ describe("stripStageDirections (PHY12 fix 6)", () => {
     expect(stripStageDirections("My blue inhaler (I take it daily).")).toBe("My blue inhaler (I take it daily).");
     for (const [text, spoken] of [
       ["I can't *breathe*.", "I can't breathe."],
+      ["I can't *breathe*", "I can't breathe"],
+      ["I get (short of breath)", "I get (short of breath)"],
+      ["Okay *nods*", "Okay"],
       ["I wet my *pants*.", "I wet my pants."],
       ["They heard a *murmur* last year.", "They heard a murmur last year."],
       ["I get (short of breath) on stairs.", "I get (short of breath) on stairs."],

@@ -159,7 +159,16 @@ describe("planRoomLayout", () => {
       { actorId: "sibling_a", role: "patient", displayName: "sibling_a", placement: { supportSurface: "bed" } },
     ]);
     const mutual = pairOf([seat("mother_a", "family", "child_a"), seat("child_a", "patient", "mother_a")]);
-    for (const { child, mother } of [withBed, mutual]) {
+    // Only the child is named beside the mother: the same pair, still facing the learner.
+    const childNamed = pairOf([seat("mother_a", "family"), seat("child_a", "patient", "mother_a")]);
+    expect(childNamed.child.rotationDeg).toBe(0);
+    expect(childNamed.plan.items.find((i) => i.kind === "learner")!.centre.z).toBeGreaterThan(childNamed.child.centre.z);
+    // Both parents beside the child: one on each side.
+    const parents = pairOf([seat("child_a", "patient"), seat("mother_a", "family", "child_a"), seat("father_a", "family", "child_a")]);
+    const father = parents.plan.items.find((i) => i.actorId === "father_a")!;
+    expect(father.centre.z).toBeCloseTo(parents.child.centre.z, 3);
+    expect(father.centre.x + parents.mother.centre.x).toBeCloseTo(2 * parents.child.centre.x, 2);
+    for (const { child, mother } of [withBed, mutual, childNamed, parents]) {
       expect(mother.rotationDeg).toBe(child.rotationDeg);
       expect(mother.centre.z).toBeCloseTo(child.centre.z, 3);
       expect(Math.abs(mother.centre.x - child.centre.x)).toBeCloseTo(0.6, 2);

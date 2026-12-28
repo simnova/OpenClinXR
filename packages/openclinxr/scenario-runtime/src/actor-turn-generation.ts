@@ -41,7 +41,10 @@ function isStageNote(text: string): boolean {
  */
 function isMarkedSpeech(note: string, whole: string, offset: number, text: string): boolean {
   if (/\s/u.test(note.trim()) && !VOICE_NOTE.test(note.trim())) return false;
-  return /[\p{L}\p{N}]\s*$/u.test(text.slice(0, offset)) && /^\s*(?:[.,!?;:]|\p{Ll})/u.test(text.slice(offset + whole.length));
+  if (!/[\p{L}\p{N}]\s*$/u.test(text.slice(0, offset))) return false;
+  const after = text.slice(offset + whole.length).trim();
+  // Nothing after it: "I can't *breathe*" is speech, "Okay *nods*" is not.
+  return after === "" ? !/s$/iu.test(note.trim()) : /^(?:[.,!?;:]|\p{Ll})/u.test(after);
 }
 
 function withoutStageAction(whole: string, inner: string, offset: number, text: string): string {

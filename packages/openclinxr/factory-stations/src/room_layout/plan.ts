@@ -701,22 +701,36 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
     patientChair.rotationDeg = 0;
     patientChair.workedFromFront = true;
   }
+  // "The child sits beside the mother" and "the mother beside the child" are the
+  // same pair: the patient's chair keeps its place and the other joins it.
+  const patientBeside = wanted.find((w) => w !== patientChair && w.kind === "chair" && w.actorId !== undefined && w.actorId === patientChair?.besideActorId);
+  if (patientChair?.actorId !== undefined && patientBeside !== undefined) {
+    delete patientChair.besideActorId;
+    patientBeside.besideActorId = patientChair.actorId;
+  }
   const besideTargetOf = (w: WantedItem): WantedItem | undefined =>
     w.kind === "chair" && w.besideActorId !== undefined && w.besideActorId !== w.actorId
       ? wanted.find((candidate) => candidate.kind === "chair" && candidate.actorId === w.besideActorId)
       : undefined;
   // A chair is set beside another only once that one has its own place. Two
-  // people each named beside the other: the patient's chair (else the first) stands.
+  // people each named beside the other: the first stands.
   const anchorOrder = wanted.filter((w) => besideTargetOf(w) === undefined);
   const followers = wanted.filter((w) => besideTargetOf(w) !== undefined);
   const standsAlone = new Set<WantedItem>();
   while (followers.length > 0) {
     let next = followers.findIndex((w) => anchorOrder.includes(besideTargetOf(w) as WantedItem));
     if (next < 0) {
-      next = Math.max(0, followers.findIndex((w) => w === patientChair));
+      next = 0;
       standsAlone.add(followers[next] as WantedItem);
     }
     anchorOrder.push(...followers.splice(next, 1));
+  }
+  const seatedBeside = new Map<WantedItem, number>();
+  if (placedSupport === undefined) {
+    for (const chair of wanted.filter((w) => wanted.filter((other) => besideTargetOf(other) === w).length > 1)) {
+      // Room for a chair on both sides, away from the west wall.
+      chair.anchor = { x: chair.anchor.x + footprintExtents(chair.localW, chair.localD, chair.rotationDeg).w + 0.05, z: chair.anchor.z };
+    }
   }
   for (const w of anchorOrder) {
     const besideTarget = standsAlone.has(w) ? undefined : besideTargetOf(w);
@@ -728,7 +742,11 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
       const ext = footprintExtents(w.localW, w.localD, besideTarget.rotationDeg);
       w.rotationDeg = besideTarget.rotationDeg;
       if (besideTarget.workedFromFront === true) w.workedFromFront = true;
-      w.anchor = { x: besideTarget.anchor.x + targetExt.w / 2 + 0.05 + ext.w / 2, z: besideTarget.anchor.z };
+      // The second person beside the same chair takes its other side.
+      const already = seatedBeside.get(besideTarget) ?? 0;
+      seatedBeside.set(besideTarget, already + 1);
+      const side = already % 2 === 0 ? 1 : -1;
+      w.anchor = { x: besideTarget.anchor.x + side * (targetExt.w / 2 + 0.05 + ext.w / 2), z: besideTarget.anchor.z };
     } else if (w.kind === "chair" && supportCentre !== undefined && supportExt !== undefined) {
       const ext = footprintExtents(w.localW, w.localD, w.rotationDeg);
       w.anchor = {
