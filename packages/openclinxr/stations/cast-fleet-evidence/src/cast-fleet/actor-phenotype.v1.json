@@ -1,0 +1,524 @@
+{
+  "schemaVersion": "openclinxr.actor-phenotype.v1",
+  "source": "packages/openclinxr/scenario-fixtures/src (scenarioBank + edChestPainScenarioV2); regenerate via pnpm exec tsx tools/openclinxr/dark-factory/export-actor-phenotype.ts",
+  "entries": {
+    "ed_chest_pain_priority_v1": {
+      "patient_robert_hayes_v1": {
+        "role": "patient",
+        "phenotype": {
+          "age": 52,
+          "body_profile": "adult_standard",
+          "pose": "standing_neutral_chest_pain_priority",
+          "skin_tone": "warm_medium",
+          "hair_color": "brown",
+          "eye_color": "brown",
+          "gender_presentation": "adult_male",
+          "height_cm": 178,
+          "build": "average_adult",
+          "hair_density": 0.65,
+          "brow_tension": 0.55,
+          "anxious": 0.65,
+          "flush": 0.15,
+          "age_wrinkle": 0.18,
+          "bmi": 26,
+          "clothing_style": "clinical_exam_tshirt_chest_pain",
+          "clothing_color": "soft_blue",
+          "role_visual_cue": "ed_chest_pain_patient",
+          "wardrobeRole": "ed_patient_exam",
+          "garmentLayers": [
+            "hospital_gown"
+          ],
+          "fabricPalette": "hospital_gown_blue_pattern",
+          "materialFinish": "cotton_slight_sheen",
+          "accessoryMarkers": [],
+          "fitProfile": "adult_standard_fit"
+        }
+      },
+      "spouse_anna_hayes_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "build": "average_adult",
+          "eye_color": "green",
+          "gender_presentation": "adult_female",
+          "skin_tone": "deep_warm",
+          "skin_tone_selection_seed": "st-vitdark-r2-2026-11-04",
+          "skin_tone_selection_note": "sha256 first uint64 big-endian modulo sorted eligible shipped adults; index 1 of 2",
+          "hair_color": "black"
+        }
+      },
+      "nurse_maria_alvarez_v1": {
+        "role": "nurse",
+        "phenotype": {
+          "body_profile": "adult_clinical_team",
+          "age": 29,
+          "height_cm": 176,
+          "bmi": 23,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "peds_asthma_parent_anxiety_v1": {
+      "patient_maya_johnson_v1": {
+        "role": "patient",
+        "phenotype": {
+          "age": 8,
+          "body_profile": "pediatric_school_age",
+          "pose": "standing_neutral_work_of_breathing",
+          "skin_tone": "warm_light_child",
+          "hair_color": "light_brown",
+          "eye_color": "green",
+          "gender_presentation": "child",
+          "height_cm": 125,
+          "build": "slender_asthma",
+          "hair_density": 0.55,
+          "brow_tension": 0.18,
+          "anxious": 0.42,
+          "flush": 0.05,
+          "age_wrinkle": 0.04,
+          "bmi": 16.5,
+          "clothing_style": "pediatric_soft_blue_exam_tshirt",
+          "clothing_color": "soft_blue",
+          "role_visual_cue": "pediatric_patient",
+          "wardrobeRole": "patient_casual_child",
+          "garmentLayers": [
+            "short_sleeve_exam_tshirt"
+          ],
+          "fabricPalette": "soft_blue_and_warm_white",
+          "materialFinish": "cotton_matte",
+          "accessoryMarkers": [],
+          "fitProfile": "pediatric_slim_fit"
+        }
+      },
+      "parent_tara_johnson_v1": {
+        "role": "family",
+        "phenotype": {
+          "age": 34,
+          "body_profile": "adult_standard_parent",
+          "pose": "standing_anxious_guardian",
+          "skin_tone": "warm_light",
+          "hair_color": "dark_brown",
+          "eye_color": "brown",
+          "gender_presentation": "adult_female_parent",
+          "height_cm": 166,
+          "build": "average_parent",
+          "hair_density": 0.72,
+          "brow_tension": 0.36,
+          "anxious": 0.82,
+          "flush": 0.28,
+          "age_wrinkle": 0.22,
+          "bmi": 24,
+          "clothing_style": "muted_rose_guardian_cardigan",
+          "clothing_color": "muted_rose",
+          "role_visual_cue": "anxious_parent_guardian",
+          "wardrobeRole": "anxious_parent_casual",
+          "garmentLayers": [
+            "casual_top",
+            "open_cardigan"
+          ],
+          "fabricPalette": "muted_rose_and_neutral",
+          "materialFinish": "cotton_knit_matte",
+          "accessoryMarkers": [],
+          "fitProfile": "adult_parent_average_fit"
+        }
+      },
+      "nurse_kevin_lee_v1": {
+        "role": "nurse",
+        "phenotype": {
+          "age": 29,
+          "body_profile": "adult_clinical_team",
+          "pose": "standing_clinical_ready",
+          "skin_tone": "medium_warm",
+          "hair_color": "black",
+          "eye_color": "brown",
+          "gender_presentation": "adult_male_nurse",
+          "height_cm": 176,
+          "build": "average_clinical_team",
+          "hair_density": 0.58,
+          "brow_tension": 0.12,
+          "anxious": 0.18,
+          "flush": 0.02,
+          "age_wrinkle": 0.1,
+          "bmi": 23,
+          "clothing_style": "teal_clinical_scrubs_with_name_badge",
+          "clothing_color": "teal_scrubs",
+          "role_visual_cue": "clinical_nurse",
+          "wardrobeRole": "pediatric_nurse_scrubs",
+          "garmentLayers": [
+            "scrub_top",
+            "scrub_pocket"
+          ],
+          "fabricPalette": "teal_scrubs_and_white_badge",
+          "materialFinish": "poly_cotton_slight_sheen",
+          "accessoryMarkers": [
+            "name_badge",
+            "scrub_pocket"
+          ],
+          "fitProfile": "adult_clinical_team_fit"
+        }
+      }
+    },
+    "ward_delirium_med_rec_v1": {
+      "patient_margaret_ellis_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "daughter_lena_ellis_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "senior_resident_ward_v1": {
+        "role": "physician",
+        "phenotype": {
+          "age": 34,
+          "body_profile": "adult_clinical_physician",
+          "pose": "standing_clinical_ready",
+          "skin_tone": "deep_warm",
+          "hair_color": "dark_brown",
+          "eye_color": "brown",
+          "gender_presentation": "adult_male_physician",
+          "height_cm": 172,
+          "build": "average_clinical_team",
+          "hair_density": 0.6,
+          "brow_tension": 0.25,
+          "anxious": 0.2,
+          "flush": 0.05,
+          "age_wrinkle": 0.15,
+          "bmi": 23.5,
+          "clothing_style": "white_lab_coat_over_scrubs",
+          "clothing_color": "clinical_white",
+          "role_visual_cue": "senior_resident_physician",
+          "wardrobeRole": "physician_clinical",
+          "garmentLayers": [
+            "scrub_shirt",
+            "scrub_pants",
+            "lab_coat"
+          ],
+          "fabricPalette": "clinical_teal_and_white",
+          "materialFinish": "cotton_matte",
+          "accessoryMarkers": [
+            "stethoscope",
+            "badge"
+          ],
+          "fitProfile": "adult_clinical_average_fit"
+        }
+      }
+    },
+    "telehealth_diabetes_health_literacy_v1": {
+      "patient_luis_martinez_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "ob_headache_preeclampsia_triage_v1": {
+      "patient_aisha_khan_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "build": "average_adult",
+          "gender_presentation": "adult_female",
+          "skin_tone": "warm_light",
+          "eye_color": "brown",
+          "hair_color": "dark_brown",
+          "gestational_weeks": 34,
+          "african": 0.05,
+          "asian": 0.3,
+          "caucasian": 0.65,
+          "ancestry_selection_seed": "aisha-anny-r1-2026-12-14",
+          "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3"
+        }
+      },
+      "partner_omar_khan_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "psych_suicidal_ideation_safety_v1": {
+      "patient_jordan_reed_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "ed_stroke_alert_handoff_v1": {
+      "patient_samuel_brooks_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "son_eric_brooks_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "stepdown_sepsis_nurse_escalation_v1": {
+      "patient_helen_carter_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "stepdown_nurse_rivera_v1": {
+        "role": "nurse",
+        "phenotype": {
+          "body_profile": "adult_clinical_team",
+          "age": 29,
+          "height_cm": 176,
+          "bmi": 23,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "clinic_abdominal_pain_interpreter_v1": {
+      "patient_lucia_morales_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "father_carlos_morales_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "oncology_bad_news_family_v1": {
+      "patient_david_miller_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "sister_rachel_miller_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "postop_fever_consult_pressure_v1": {
+      "patient_priya_shah_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "floor_nurse_bennett_v1": {
+        "role": "nurse",
+        "phenotype": {
+          "body_profile": "adult_clinical_team",
+          "age": 29,
+          "height_cm": 176,
+          "bmi": 23,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "primary_care_dyslipidemia_joint_pain_v1": {
+      "patient_mario_guzman_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "adult_abdominal_pain_v1": {
+      "patient_elena_vasquez_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "partner_diego_vasquez_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "nurse_priya_nair_v1": {
+        "role": "nurse",
+        "phenotype": {
+          "body_profile": "adult_clinical_team",
+          "age": 29,
+          "height_cm": 176,
+          "bmi": 23,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "peds_fever_v1": {
+      "patient_noah_chen_v1": {
+        "role": "patient",
+        "phenotype": {
+          "body_profile": "pediatric_school_age",
+          "age": 8,
+          "height_cm": 125,
+          "bmi": 16.5,
+          "descriptor_derived": true
+        }
+      },
+      "parent_mei_chen_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "descriptor_derived": true
+        }
+      },
+      "nurse_aisha_brooks_v1": {
+        "role": "nurse",
+        "phenotype": {
+          "body_profile": "adult_clinical_team",
+          "age": 29,
+          "height_cm": 176,
+          "bmi": 23,
+          "descriptor_derived": true
+        }
+      }
+    },
+    "ed_chest_pain_priority_v2": {
+      "patient_robert_hayes_v1": {
+        "role": "patient",
+        "phenotype": {
+          "age": 52,
+          "body_profile": "adult_standard",
+          "pose": "standing_neutral_chest_pain_priority",
+          "skin_tone": "warm_medium",
+          "hair_color": "brown",
+          "eye_color": "brown",
+          "gender_presentation": "adult_male",
+          "height_cm": 178,
+          "build": "average_adult",
+          "hair_density": 0.65,
+          "brow_tension": 0.55,
+          "anxious": 0.65,
+          "flush": 0.15,
+          "age_wrinkle": 0.18,
+          "bmi": 26,
+          "clothing_style": "clinical_exam_tshirt_chest_pain",
+          "clothing_color": "soft_blue",
+          "role_visual_cue": "ed_chest_pain_patient",
+          "wardrobeRole": "ed_patient_exam",
+          "garmentLayers": [
+            "hospital_gown"
+          ],
+          "fabricPalette": "hospital_gown_blue_pattern",
+          "materialFinish": "cotton_slight_sheen",
+          "accessoryMarkers": [],
+          "fitProfile": "adult_standard_fit"
+        }
+      },
+      "spouse_anna_hayes_v1": {
+        "role": "family",
+        "phenotype": {
+          "body_profile": "adult_standard_parent",
+          "age": 34,
+          "height_cm": 166,
+          "bmi": 24,
+          "build": "average_adult",
+          "eye_color": "green",
+          "gender_presentation": "adult_female",
+          "skin_tone": "deep_warm",
+          "skin_tone_selection_seed": "st-vitdark-r2-2026-11-04",
+          "skin_tone_selection_note": "sha256 first uint64 big-endian modulo sorted eligible shipped adults; index 1 of 2",
+          "hair_color": "black"
+        }
+      },
+      "nurse_maria_alvarez_v1": {
+        "role": "nurse",
+        "phenotype": {
+          "body_profile": "adult_clinical_team",
+          "age": 29,
+          "height_cm": 176,
+          "bmi": 23,
+          "descriptor_derived": true
+        }
+      }
+    }
+  }
+}

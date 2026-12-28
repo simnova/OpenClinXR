@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/locomotion.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/locomotion.static-assets.source-contract.test.ts src/locomotion.test.ts src/portal-trail.static-assets.source-contract.test.ts src/role-posture.static-assets.source-contract.test.ts src/types.static-assets.source-contract.test.ts"
   },
   "dependencies": {
     "@openclinxr/xr-pose": "workspace:*",

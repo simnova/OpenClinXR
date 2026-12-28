@@ -81,7 +81,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/admin-runtime-posture.test.ts src/admin-theme.test.ts src/admin-workbench-format.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/admin-runtime-posture.test.ts src/admin-theme.test.ts src/admin-workbench-format.test.ts src/the-compile-graph-canvas-keeps-required-wiring.test.ts"
   },
   "dependencies": {
     "@openclinxr/factory-stations": "workspace:*",

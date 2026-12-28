@@ -1,18 +1,17 @@
-import { accessSync, constants } from "node:fs";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { accessSync, constants, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildModelVettingStudioEvidence, optionalJsonFromResponse } from "./studio-state.js";
 
-function repoRelative(rel: string): string {
-  return process.cwd().endsWith(path.join("apps", "arena", "model-vetting-studio"))
-    ? path.join("..", "..", "..", rel)
-    : rel;
+const DOCS_DIR = fileURLToPath(new URL("../../../../docs/openclinxr/", import.meta.url));
+
+function docPath(fileName: string): string {
+  return fileURLToPath(new URL(fileName, new URL("../../../../docs/openclinxr/", import.meta.url)));
 }
 
-function isReadable(rel: string): boolean {
+function isReadable(absPath: string): boolean {
   try {
-    accessSync(repoRelative(rel), constants.R_OK);
+    accessSync(absPath, constants.R_OK);
     return true;
   } catch {
     return false;
@@ -21,20 +20,22 @@ function isReadable(rel: string): boolean {
 
 describe("model vetting studio state", () => {
   // Local-only Anny track fixtures are gitignored (docs/openclinxr/anny-skin-track-a-mit-pbr-*.json).
-  const reportPath =
-    "docs/openclinxr/anny-skin-track-a-mit-pbr-model-vetting-report-peds-asthma-parent-anxiety-2026-06-06.json";
-  const captureManifestPath =
-    "docs/openclinxr/anny-skin-track-a-mit-pbr-capture-manifest-peds-asthma-parent-anxiety-2026-06-06.json";
+  const reportPath = docPath("anny-skin-track-a-mit-pbr-model-vetting-report-peds-asthma-parent-anxiety-2026-06-06.json");
+  const captureManifestPath = docPath("anny-skin-track-a-mit-pbr-capture-manifest-peds-asthma-parent-anxiety-2026-06-06.json");
   const hasLocalAnnyFixtures = isReadable(reportPath) && isReadable(captureManifestPath);
 
   it.skipIf(!hasLocalAnnyFixtures)(
     "builds deterministic capture evidence from the current peds report without weakening gates",
     async () => {
-    const report = JSON.parse(await readFile(repoRelative(reportPath), "utf8")) as unknown;
-    const captureManifest = JSON.parse(
-      await readFile(repoRelative(captureManifestPath), "utf8"),
-    ) as unknown;
-    const evidence = buildModelVettingStudioEvidence(report, reportPath, null, undefined, captureManifest);
+    const report = JSON.parse(readFileSync(reportPath, "utf8")) as unknown;
+    const captureManifest = JSON.parse(readFileSync(captureManifestPath, "utf8")) as unknown;
+    const evidence = buildModelVettingStudioEvidence(
+      report,
+      "docs/openclinxr/anny-skin-track-a-mit-pbr-model-vetting-report-peds-asthma-parent-anxiety-2026-06-06.json",
+      null,
+      undefined,
+      captureManifest,
+    );
 
     expect(evidence).toMatchObject({
       source: "window.__openClinXrModelVettingStudioEvidence",

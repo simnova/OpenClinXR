@@ -1,11 +1,7 @@
 /** G1: sync guard for the lab regions the parity boot copies (cap42 2026-11-18).
  *
- * p2k copies runs of X/src/isolated-subject-lab.ts into X/src/parity/parity-lab.ts
- * so the lab stays byte-identical for the cornea pin. Until LAB-PARITY-DEDUPE
- * lands, a copied run must change in both files: this guard fails when a pinned
- * lab region changes without parity-lab.ts following (and vice versa).
- * Pins are content-anchored (sha256), NOT line numbers, so an insertion
- * elsewhere in the lab does not move them.
+ * IS-91 Clause D: moved from packages/openclinxr/stations/render-parity/src/lab-copy-guard.test.ts
+ * to the owning package (xr-scene). Reads only xr-scene-local sources.
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -14,15 +10,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REPO = path.resolve(HERE, "../../../../..");
-const LAB_REL = "packages/openclinxr/xr-scene/src/isolated-subject-lab.ts";
-const PARITY_REL = "packages/openclinxr/xr-scene/src/parity/parity-lab.ts";
-const PARITY_DIR = "packages/openclinxr/xr-scene/src/parity";
-const PINS_REL = "packages/openclinxr/stations/render-parity/src/lab-copy-pins.json";
+const LAB_PATH = path.resolve(HERE, "../isolated-subject-lab.ts");
+const PARITY_PATH = path.resolve(HERE, "./parity-lab.ts");
+const PARITY_DIR = HERE;
+const PINS_PATH = path.resolve(HERE, "./lab-copy-pins.json");
 const DEDUPE = "LAB-PARITY-DEDUPE tsk_fc8765e10b4f4f53";
 const CARRY =
   "carry the change into both files and re-pin in " +
-  "packages/openclinxr/stations/render-parity/src/lab-copy-pins.json; " +
+  "packages/openclinxr/xr-scene/src/parity/lab-copy-pins.json; " +
   "do not delete this guard, invert it when the dedupe lands";
 const REASON = "copied lab run must change in both files";
 
@@ -52,7 +47,7 @@ function anchorLines(lines: string[], startText: string): number[] {
 
 function failMessage(labRange: string, parityRange: string): string {
   return [
-    `lab: ${LAB_REL} ${labRange}`,
+    `lab: ${LAB_PATH} ${labRange}`,
     `parity: ${parityRange}`,
     `reason: ${REASON} (cap42 2026-11-18)`,
     DEDUPE,
@@ -60,21 +55,21 @@ function failMessage(labRange: string, parityRange: string): string {
   ].join("\n");
 }
 
-const pins: Pin[] = JSON.parse(readFileSync(path.join(REPO, PINS_REL), "utf8")).pins;
-const labText = readFileSync(path.join(REPO, LAB_REL), "utf8");
+const pins: Pin[] = JSON.parse(readFileSync(PINS_PATH, "utf8")).pins;
+const labText = readFileSync(LAB_PATH, "utf8");
 const labLines = labText.split("\n");
-const parityText = readFileSync(path.join(REPO, PARITY_REL), "utf8");
+const parityText = readFileSync(PARITY_PATH, "utf8");
 const parityLines = parityText.split("\n");
 
 function findParityDefinition(name: string): string | null {
-  const files = readdirSync(path.join(REPO, PARITY_DIR))
+  const files = readdirSync(PARITY_DIR)
     .filter((f) => f.endsWith(".ts"))
     .sort();
   const re = new RegExp(`function\\s+${name}\\s*\\(`);
   for (const f of files) {
-    const lines = readFileSync(path.join(REPO, PARITY_DIR, f), "utf8").split("\n");
+    const lines = readFileSync(path.join(PARITY_DIR, f), "utf8").split("\n");
     for (let i = 0; i < lines.length; i += 1) {
-      if (re.test(lines[i] ?? "")) return `${PARITY_DIR}/${f}:${i + 1}`;
+      if (re.test(lines[i] ?? "")) return `${path.join(PARITY_DIR, f)}:${i + 1}`;
     }
   }
   return null;
@@ -104,8 +99,8 @@ describe("lab copy guard: copied runs stay in sync until the dedupe lands", () =
         const pAnchors = anchorLines(parityLines, pin.labStartText);
         parityRange =
           pAnchors.length === 0
-            ? `${PARITY_REL} not found`
-            : `${PARITY_REL} lines ${pAnchors[0]}-${pAnchors[0]! + pin.lineCount - 1}`;
+            ? `${PARITY_PATH} not found`
+            : `${PARITY_PATH} lines ${pAnchors[0]}-${pAnchors[0]! + pin.lineCount - 1}`;
         // Clause (2): the same text occurs in parity-lab.ts.
         parityOk =
           hits.length === 1 &&
@@ -114,20 +109,15 @@ describe("lab copy guard: copied runs stay in sync until the dedupe lands", () =
           const at = parityText.indexOf(
             labLines.slice(hits[0]! - 1, hits[0]! - 1 + pin.lineCount).join("\n"),
           );
-          parityRange = `${PARITY_REL} lines ${lineOf(parityText, at)}-${lineOf(parityText, at) + pin.lineCount - 1}`;
+          parityRange = `${PARITY_PATH} lines ${lineOf(parityText, at)}-${lineOf(parityText, at) + pin.lineCount - 1}`;
         }
       } else {
         const found = findParityDefinition(pin.parityFunction ?? "");
-        parityRange =
-          found === null
-            ? `${pin.parityFunction} not found in ${PARITY_DIR}/**`
-            : `${pin.parityFunction} still defined at ${found}`;
-        parityOk = found !== null;
+        parityRange = found ?? `${pin.parityFunction} not found in ${PARITY_DIR}`;
+        parityOk = hits.length === 1 && found !== null;
       }
-      expect(
-        hits.length === 1 && parityOk,
-        `\n${failMessage(labRange, parityRange)}\n`,
-      ).toBe(true);
+      expect(hits.length, failMessage(labRange, parityRange)).toBe(1);
+      expect(parityOk, failMessage(labRange, parityRange)).toBe(true);
     });
   }
 });

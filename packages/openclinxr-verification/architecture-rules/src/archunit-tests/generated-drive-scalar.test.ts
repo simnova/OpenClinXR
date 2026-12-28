@@ -58,7 +58,7 @@ import { describe, expect, it } from "vitest";
  * ## FIXED (#362)
  *
  * `apps/ui-xr/src/generated-drive-scalar.ts` now exports `generatedDriveScalar` (extracted from
- * main.ts:8214-8239, pure move) and the class is bound at two levels:
+ * main.ts, pure move) and the class is bound at two levels:
  *
  *   - the resolver accepts `{ value, label }` scalar objects, so a drive channel carries the
  *     case-authored NUMBER with prose kept as a label beside it (D9: prose is not the number's
@@ -83,7 +83,7 @@ import { describe, expect, it } from "vitest";
  * clause pass for the wrong reason (#361's trap).
  */
 
-const REPO_ROOT = resolve(fileURLToPath(new URL("../../../../", import.meta.url)));
+const REPO_ROOT = resolve(fileURLToPath(new URL("../../../../../", import.meta.url)));
 const SCAN_ROOTS = ["apps/ui-xr/src", "packages/openclinxr"].map((root) => join(REPO_ROOT, root));
 const SELF = resolve(fileURLToPath(import.meta.url));
 const RESOLVER_MODULE = join(REPO_ROOT, "packages/openclinxr/xr-runtime-state/src/generated-drive-scalar.ts");
@@ -139,7 +139,7 @@ function enumerateDriveChannelProse(): DriveProseHit[] {
 }
 
 async function requireResolver(): Promise<(value: unknown) => number | null> {
-  const specifier = "./generated-drive-scalar.js";
+  const specifier = "@openclinxr/xr-runtime-state";
   const mod = (await import(/* @vite-ignore */ specifier).catch(() => null)) as {
     generatedDriveScalar?: unknown;
   } | null;

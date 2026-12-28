@@ -1,7 +1,4 @@
 import "@testing-library/jest-dom/vitest";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 // Warm the React.lazy canvas chunk before the timed findByRole below.
@@ -31,8 +28,6 @@ installWorldviewQueueTestDom();
  * findByRole that waits for it carries a measured 5 s budget. No assertion changed.
  */
 
-const SRC = dirname(fileURLToPath(import.meta.url));
-const CANVAS = readFileSync(join(SRC, "../../../packages/openclinxr/ui-shared/src/admin-compile-graph-canvas-mod.tsx"), "utf8");
 
 describe("the worldview canvas adds and removes nodes", () => {
   afterEach(() => {
@@ -59,13 +54,8 @@ describe("the worldview canvas adds and removes nodes", () => {
     expect(screen.getByText(/1 compile dependency edge/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /remove compile graph node/i }));
     expect(screen.getByText(/0 compile dependency edges/)).toBeInTheDocument();
-    expect(CANVAS).toMatch(/onAddNode|onRemoveNode/);
   });
-
-  it("(2) COUNTERWEIGHT: ReactFlow view remains (do not delete the canvas)", () => {
-    expect(CANVAS).toContain("ReactFlow");
-    expect(CANVAS).toContain("buildCompileGraphModel");
-  });
+  // Source-wiring counterweights for CompileGraphCanvas live in ui-shared (owning package).
 });
 
 // NOT TESTED: faculty drawing arbitrary edges; live bake; #167.

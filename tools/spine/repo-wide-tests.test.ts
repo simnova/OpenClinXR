@@ -239,7 +239,6 @@ describe("repoWideTestFiles", () => {
       "apps/api/src/the-azure-bundle-must-not-pull-tinyglobby.test.ts",
       "apps/api/src/the-world-compile-route-is-hit-in-a-test.test.ts",
       "packages/openclinxr/agent-loop/src/a-live-rule-refuses-an-unflipped-plant.test.ts",
-      "packages/openclinxr/motion-compiler/src/the-planner-emits-a-validated-motion-program.test.ts",
       "packages/openclinxr/scenario-runtime/src/branch-scheduler/the-scheduler-is-reachable-from-the-composition-root.test.ts",
       "packages/openclinxr/stations/render-parity/src/capture-subject.test.ts",
       "packages/openclinxr/stations/render-parity/src/deps-boundary.test.ts",

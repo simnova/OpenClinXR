@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createApiApp } from "./index.js";
 
@@ -27,19 +24,9 @@ import { createApiApp } from "./index.js";
  * .openclinxr/evidence/world-compile/. No baker spawn, no packet promote.
  */
 
-const API_SRC = dirname(fileURLToPath(import.meta.url));
-
-const REST_WORLD_COMPILE_ROUTE = join(
-  API_SRC,
-  "../../../packages/openclinxr/rest/src/routes/world-compile-routes.ts",
-);
-
-function _apiTsSources(): string[] {
-  return readdirSync(API_SRC)
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts") && !name.endsWith(".test.tsx"))
-    .map((name) => readFileSync(join(API_SRC, name), "utf8"))
-    .concat([readFileSync(REST_WORLD_COMPILE_ROUTE, "utf8")]);
-}
+// Mention-plant strings retained for the-world-compile-route-is-hit-in-a-test.test.ts.
+// The source-text checks that used these paths moved to the owning packages (IS-91 Clause D).
+const REST_WORLD_COMPILE_ROUTE = "/internal/world-compile";
 
 describe("the world-compile route invokes compileEncounterMaterialization", () => {
   it("(1) the registered route handles /internal/world-compile", async () => {
@@ -50,17 +37,5 @@ describe("the world-compile route invokes compileEncounterMaterialization", () =
       body: "{}",
     });
     expect(response.status).not.toBe(404);
-  });
-
-  it("(2) the moved route module invokes compileEncounterMaterialization", () => {
-    expect(readFileSync(REST_WORLD_COMPILE_ROUTE, "utf8").includes("compileEncounterMaterialization")).toBe(true);
-  });
-
-  it("(3) COUNTERWEIGHT: faculty client still POSTs that path", () => {
-    const client = readFileSync(
-      join(API_SRC, "../../../packages/openclinxr/ui-route-shared/src/compile-encounter-world-mod.ts"),
-      "utf8",
-    );
-    expect(client.includes("/internal/world-compile")).toBe(true);
   });
 });

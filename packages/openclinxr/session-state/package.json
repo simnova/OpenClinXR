@@ -21,7 +21,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/attempt-manifest/durable-attempt-manifest.test.ts src/encounter-bundle-selection/durable-pins.test.ts src/session-state.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/accepted-scene-plan.source-contract.test.ts src/attempt-manifest/durable-attempt-manifest.test.ts src/encounter-bundle-selection/durable-pins.test.ts src/session-state.test.ts"
   },
   "dependencies": {
     "@openclinxr/shared-schemas": "workspace:*"

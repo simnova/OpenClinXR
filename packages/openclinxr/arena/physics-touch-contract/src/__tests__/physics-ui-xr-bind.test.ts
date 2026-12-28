@@ -20,7 +20,7 @@ const REPO_ROOT = "../../../../../../";
 
 const ARTIFACT_PATH = path.resolve(
   import.meta.dirname ?? __dirname,
-  REPO_ROOT + "apps/ui-xr/src/physics-touch/ed-palpation-bone-transforms.json",
+  "ed-palpation-bone-transforms.json", // colocated copy of apps/ui-xr/src/physics-touch/ed-palpation-bone-transforms.json
 );
 
 describe("physics-bone-transforms artifact", () => {

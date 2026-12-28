@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startEncounterSyncFromUrl, writeSyncedDoorwayEyebrow as writeEyebrowThrough } from "@openclinxr/xr-sync-client/headset";
+import { createExamFlowAdvanceStatus } from "@openclinxr/xr-exam-flow";
 import { describe, expect, it } from "vitest";
 
 // C55' RED B: while the shell is joined to a synced rotation the Encounter Flow panel follows the server phase. The client dep
@@ -11,7 +12,6 @@ import { describe, expect, it } from "vitest";
 // be imported (it boots the page): its wiring is pinned by source and its on-screen position by the evidence/c55 stills.
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const MAIN = readFileSync(SRC + "main.ts", "utf8");
-const ADVANCE_STATUS = readFileSync(fileURLToPath(new URL("../../../packages/openclinxr/xr-exam-flow/src/exam-flow-advance-status.ts", import.meta.url)), "utf8");
 const MAIN_LINES_AT_BASE = 4419; // LAY2 2026-12-26: planned-layout adapters net 0 (behaviour in xr-scene builtBundlePlay; heading/clock folded onto existing lines) // P2 2026-12-25: conversation panel formatter moved to @openclinxr/xr-runtime-state, formatUnknownError wrapper deleted, 4719 -> 4693 // origin/main 62e2ae56f: card tsk_bf84681b185c6766 imports the eyebrow writer on the existing xr-sync-client/headset line (+0); 4724 after B'' tsk_0d56fb3d8be0c6d7 onTopicMenu own line (C49); 4776 after F4 2026-12-25 built-bundle play wiring (behaviour in xr-scene/rest) // PHY12 2026-12-26: direct-question wiring moved to xr-station createDirectActorUtteranceSubmit (22 readable lines replace the packed line, +21) and the dead _recordExamRunStationOutcome wrapper + its 2 import specifiers deleted (-41): 4693 -> 4673 // #800 2026-12-28: clinical-touch cluster extracted to apps/ui-xr/src/clinical-touch-runtime.ts behind createClinicalTouchRuntime deps (227-line block replaced by 15-line factory wiring, 9 now-unused imports dropped): 4673 -> 4453 // R2 load-telemetry 2026-12-28: boot/bundle load-timing helpers extracted to load-telemetry-runtime.ts behind createLoadTelemetryRuntime: 4453 -> 4419
 const flush = async (): Promise<void> => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 const ONPHASE = /onPhase: \(phase, remaining\) => \{\n([\s\S]*?)\n  \},\n/u;
@@ -123,8 +123,16 @@ describe("the synced flow panel follows the server phase (C55')", () => {
     // R3-1 (prod-sweep): the advance text moved to @openclinxr/xr-exam-flow so a remote-sync
     // failure can override it; main.ts delegates to it.
     expect(MAIN).toContain("examFlowAdvanceStatus.write(examFlowAdvance, evidence, nextScenarioId);");
-    expect(ADVANCE_STATUS).toContain("? `ready for ${nextScenarioId ?? \"completion\"}`");
-    expect(ADVANCE_STATUS).toContain(': [evidence.fallbackLabel, evidence.lastAdvanceReason ?? "complete encounter, then submit a non-empty patient note"].filter(Boolean).join(" — "));');
+    const advanceStatus = createExamFlowAdvanceStatus();
+    const sink = { textContent: "" as string | null };
+    advanceStatus.write(sink, { canAdvanceToNextEncounter: true, fallbackLabel: null, lastAdvanceReason: null }, "station-2");
+    expect(sink.textContent).toBe("ready for station-2");
+    advanceStatus.write(sink, { canAdvanceToNextEncounter: true, fallbackLabel: null, lastAdvanceReason: null }, null);
+    expect(sink.textContent).toBe("ready for completion");
+    advanceStatus.write(sink, { canAdvanceToNextEncounter: false, fallbackLabel: null, lastAdvanceReason: null }, null);
+    expect(sink.textContent).toBe("complete encounter, then submit a non-empty patient note");
+    advanceStatus.write(sink, { canAdvanceToNextEncounter: false, fallbackLabel: "waiting on sync", lastAdvanceReason: "note pending" }, null);
+    expect(sink.textContent).toBe("waiting on sync — note pending");
   });
 
   it("End encounter and Submit note follow the server phase while synced and keep the local rule otherwise (C57)", () => {

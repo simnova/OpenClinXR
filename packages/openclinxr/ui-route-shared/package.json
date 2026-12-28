@@ -26,7 +26,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/admin-api-client.test.ts src/route-manifest.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/admin-api-client-types.static-assets.source-contract.test.ts src/admin-api-client.test.ts src/route-manifest.test.ts src/the-world-compile-client-posts-compile-fields.test.ts"
   },
   "dependencies": {
     "@apollo/client": "catalog:",

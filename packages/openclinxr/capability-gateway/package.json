@@ -21,7 +21,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/azure-storage-queue-client.test.ts src/capability-gateway.test.ts src/deterministic-dialogue-adapter.test.ts src/the-animation-generation-job-publishes-the-motion-glb.test.ts src/the-real-touch-row-publishes-a-compiled-motion-sidecar.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/asset-generation-jobs.static-assets.source-contract.test.ts src/azure-storage-queue-client.test.ts src/capability-gateway.test.ts src/deterministic-dialogue-adapter.test.ts src/motion-manifest-publication.static-assets.source-contract.test.ts src/the-animation-generation-job-publishes-the-motion-glb.test.ts src/the-real-touch-row-publishes-a-compiled-motion-sidecar.test.ts"
   },
   "dependencies": {
     "@azure/storage-queue": "^12.29.0",

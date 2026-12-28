@@ -97,27 +97,6 @@ describe("the world-compile route forwards validated station payloads", () => {
     expect(response.status).not.toBe(400);
   });
 
-  it("(7) the route hands stationPayloads to compileEncounterMaterialization", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { dirname, join } = await import("node:path");
-    const { fileURLToPath } = await import("node:url");
-    const route = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "../../../packages/openclinxr/rest/src/routes/world-compile-routes.ts"),
-      "utf8",
-    );
-    expect(route).toMatch(/stationPayloads\s*\?\s*\{\s*stationPayloads\s*\}\s*:/);
-  });
-
-  it("(8) the faculty client sends stationPayloads in the POST body", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { dirname, join } = await import("node:path");
-    const { fileURLToPath } = await import("node:url");
-    const client = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "../../../packages/openclinxr/ui-route-shared/src/compile-encounter-world-mod.ts"),
-      "utf8",
-    );
-    expect(client).toMatch(/stationPayloads/);
-  });
 });
 
 // NOT TESTED: that the compiler changes its plan for a non-equipment station payload;

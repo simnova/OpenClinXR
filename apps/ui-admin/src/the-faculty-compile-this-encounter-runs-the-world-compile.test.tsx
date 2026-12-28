@@ -89,12 +89,6 @@ describe("the faculty Compile this encounter runs the world compile", () => {
     expect(typeof client["compileEncounterWorld"]).toBe("function");
   });
 
-  it("(3) COUNTERWEIGHT: FacultyReviewDecisionPanel is not the compile surface", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { join } = await import("node:path");
-    const src = readFileSync(join(import.meta.dirname, "../../../packages/openclinxr/ui-route-admin/src/faculty-review-decision-panel.tsx"), "utf8");
-    expect(src).not.toMatch(/compileEncounterMaterialization|Compile this encounter/i);
-  });
 });
 
 // NOT TESTED: live Blender; Mongo encounter_materialization_evidence write; #167 exam start.

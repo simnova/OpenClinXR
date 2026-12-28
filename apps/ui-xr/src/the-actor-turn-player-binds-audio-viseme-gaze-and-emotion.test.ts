@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { ActorTurnPlan } from "@openclinxr/shared-schemas";
 import {
@@ -257,15 +256,6 @@ describe("the actor turn player binds audio viseme gaze and emotion", () => {
     expect(adapters.startEmotion).not.toHaveBeenCalled();
   });
 
-  it("(6) COUNTERWEIGHT: player source never imports dialogue-visemes / visemesForText", () => {
-    const source = readFileSync(
-      new URL("../../../packages/openclinxr/xr-dialogue/src/actor-turn-player.ts", import.meta.url),
-      "utf8",
-    );
-    expect(source).not.toMatch(/from ["'].*dialogue-visemes/);
-    expect(source).not.toMatch(/from ["'].*actor-turn-playback/);
-    expect(source).toMatch(/baker: "rhubarb"/);
-  });
 
   it("(7) spies: each adapter is called once with the same identity, origin, and Rhubarb cues", () => {
     const plan = samplePlan();

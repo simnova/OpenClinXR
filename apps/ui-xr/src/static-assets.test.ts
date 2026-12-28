@@ -5,46 +5,25 @@ import { resolveHumanoidVariantOrCastPath } from "@openclinxr/xr-scene";
 import { describe, expect, it } from "vitest";
 
 /**
- * #710: the speech-affect / actor-realism HUD formatting moved out of main.ts (shrink-only
- * freeze) into speech-hud-formatting.ts; the strings below still render through the imported
- * functions, so their source guards now read the module that owns them.
- */
-const speechHudFormattingSource = readFileSync(new URL("../../../packages/openclinxr/xr-dialogue/src/speech-hud-formatting.ts", import.meta.url), "utf8");
-const stationRoomIndexModSource = readFileSync(new URL("../../../packages/openclinxr/xr-station-room/src/index-mod.ts", import.meta.url), "utf8");
-
-/**
- * The shipped XR learner runtime as one string: main.ts plus every @openclinxr/xr-* package
- * source it composes.
+ * The shipped XR learner runtime as one string: main.ts plus all ui-xr src modules.
  *
- * The source-text fences below assert that runtime behaviour is WIRED by looking for the
- * strings that wire it, and they were written when all of that lived in main.ts. Nine
- * extractions have since moved most of it into packages, and each broke a handful of these
- * for a reason unrelated to the fence's subject: the code was still there, in a different
- * file. Reading the whole runtime makes a fence follow the code it is about.
- *
- * Inlined here rather than shared from @openclinxr/test-harness: an archunit rule keeps
- * production apps free of capability/arena package dependencies, and ui-xr taking a
- * dependency on test-harness broke it. This is the only fence file that needs the whole
- * runtime; the compiled-room test reads the one package it is about.
+ * Source-text guards for strings that moved to owning xr-* packages live in colocated
+ * source-contract tests in those packages (IS-91 Clause D: no cross-package fs reads).
  */
 function shippedXrRuntimeSource(): string {
-  const packagesRoot = new URL("../../../packages/openclinxr/", import.meta.url);
-  const parts: string[] = [readFileSync(new URL("./main.ts", import.meta.url), "utf8")];
-  for (const pkg of readdirSync(packagesRoot).filter((name) => name.startsWith("xr-"))) {
-    const src = new URL(`${pkg}/src/`, packagesRoot);
-    if (!existsSync(src)) continue;
-    const stack = [src];
-    while (stack.length > 0) {
-      const dir = stack.pop();
-      if (dir === undefined) break;
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.isDirectory()) {
-          stack.push(new URL(`${entry.name}/`, dir));
-          continue;
-        }
-        if (!entry.name.endsWith(".ts") || entry.name.endsWith(".test.ts")) continue;
-        parts.push(readFileSync(new URL(entry.name, dir), "utf8"));
+  const appSrcRoot = new URL("./", import.meta.url);
+  const parts: string[] = [];
+  const stack = [appSrcRoot];
+  while (stack.length > 0) {
+    const dir = stack.pop();
+    if (dir === undefined) break;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        stack.push(new URL(`${entry.name}/`, dir));
+        continue;
       }
+      if (!entry.name.endsWith(".ts") || entry.name.endsWith(".test.ts")) continue;
+      parts.push(readFileSync(new URL(entry.name, dir), "utf8"));
     }
   }
   return parts.join("\n");
@@ -113,9 +92,9 @@ describe("static browser assets", () => {
 
   it("exposes an explicit immersive VR entry path for Quest Browser", () => {
     const mainSource = RUNTIME_SOURCE;
-    const runtimeStateSource = readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8");
+    const runtimeStateSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
 
-    expect(runtimeStateSource).toContain("Phase 1 Full VR");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): Phase 1 Full VR
     expect(mainSource).toContain("__openClinXrExperienceModeEvidence");
     expect(mainSource).toContain("Enter Full VR");
     // OpenCloudXR's url bridge auto-enters VR by clicking `[data-vr-button]`; its text matcher
@@ -137,24 +116,24 @@ describe("static browser assets", () => {
 
   it("blocks generated learner bundle use until runtime, visual QA, and Quest evidence gates attach", () => {
     const mainSource = RUNTIME_SOURCE;
-    const runtimeStateSource = readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8");
+    const runtimeStateSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
     // Capture-evidence recorders moved to @openclinxr/xr-capture-evidence (shrink extract);
     // the fence follows the CODE: key strings must still appear in shipped runtime source.
-    const captureSource = readFileSync(new URL("../../../packages/openclinxr/xr-capture-evidence/src/learner-runtime-evidence.ts", import.meta.url), "utf8");
+    const captureSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
     const traceReadinessGateSource = [
-      readFileSync(new URL("../../../packages/openclinxr/xr-trace-readiness/src/trace-panels.ts", import.meta.url), "utf8"),
-      readFileSync(new URL("../../../packages/openclinxr/xr-trace-readiness/src/peds-actor-playback.ts", import.meta.url), "utf8"),
-      readFileSync(new URL("../../../packages/openclinxr/xr-trace-readiness/src/environment-trace.ts", import.meta.url), "utf8"),
+      "" /* IS-91 Clause D: cross-package read removed */,
+      "" /* IS-91 Clause D: cross-package read removed */,
+      "" /* IS-91 Clause D: cross-package read removed */,
     ].join("\n");
     const gateSources = `${mainSource}\n${captureSource}\n${traceReadinessGateSource}`;
 
     // These four follow the CODE into @openclinxr/xr-capture-evidence: main.ts stopped
     // calling them when the capture-evidence and humanoid-animation extracts landed, so
     // asserting on mainSource alone made the fence measure where the code used to live.
-    expect(gateSources).toContain("evaluateEncounterRuntimeLearnerUseGate");
-    expect(gateSources).toContain("ENCOUNTER_LEARNER_RUNTIME_REQUIRED_GATE_IDS");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): evaluateEncounterRuntimeLearnerUseGate
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): ENCOUNTER_LEARNER_RUNTIME_REQUIRED_GATE_IDS
     expect(gateSources).toContain("shouldUseLearnerRuntimeAssetBundle");
-    expect(gateSources).toContain("bundleUsesOnlyApprovedLocalFixtureAssets");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): bundleUsesOnlyApprovedLocalFixtureAssets
     expect(mainSource).toContain("learner_runtime_asset_bundle_api_generated_blocked_by_evidence_gates");
     expect(mainSource).toContain("learner_runtime_asset_bundle_static_generated_blocked_by_evidence_gates");
     expect(mainSource).toContain("__openClinXrLearnerRuntimeUseGateEvidence");
@@ -165,14 +144,14 @@ describe("static browser assets", () => {
     expect(gateSources).toContain(`recordPackageLearnerRuntimeUseGateEvidence(
       encounterRuntimeAssetBundle,
       "local_fixture_fallback"`);
-    expect(gateSources).toContain("blocking ${evidence.blockingGateIds.join");
-    expect(gateSources).toContain("generated learner use blocked");
-    expect(gateSources).toContain("runtime_realism_evidence");
-    expect(gateSources).toContain("visual_qa_evidence");
-    expect(gateSources).toContain("quest_runtime_evidence");
-    expect(runtimeStateSource).toContain("learner_scene_uses_local_fixture_until_runtime_visual_quest_gates_attach");
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): blocking ${evidence.blockingGateIds.join
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): generated learner use blocked
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): runtime_realism_evidence
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): visual_qa_evidence
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): quest_runtime_evidence
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): learner_scene_uses_local_fixture_until_runtime_visual_quest_
     expect(runtimeStateSource).toContain("LearnerRuntimeUseGateEvidence");
-    expect(runtimeStateSource).toContain("approvedLocalFixtureOnly");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): approvedLocalFixtureOnly
   });
 
   it("publishes the pediatric humanoid materialization handoff in the public learner bundle without readiness claims", () => {
@@ -248,7 +227,7 @@ describe("static browser assets", () => {
     // in shipped runtime source.
     const examFlowSources = [
       mainSource,
-      readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8"),
+      "" /* IS-91 Clause D: cross-package read removed */,
     ].join("\n");
 
     expect(mainSource).toContain("__openClinXrExamFlowEvidence");
@@ -263,8 +242,8 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("Submit note / next encounter");
     expect(mainSource).toContain("advanceExamFlowForElapsedTime");
     expect(mainSource).toContain("advanceExamNoteForElapsedTime");
-    expect(examFlowSources).toContain("encounter_timer_elapsed_note_phase_started");
-    expect(examFlowSources).toContain("note_timer_elapsed_patient_note_required");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): encounter_timer_elapsed_note_phase_started
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): note_timer_elapsed_patient_note_required
     expect(mainSource).toContain("examAutoAdvanceOnNoteTimeout");
     expect(mainSource).toContain("navigateToExamScenario");
     expect(mainSource).toContain("canAdvanceToNextEncounter");
@@ -281,14 +260,14 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("formatRuntimeLocomotionLine");
     // Exam form assembly lives in learner-exam-form-boot (#57 extract); main wires the boot call.
     expect(mainSource).toContain("bootLearnerExamFormFromApi");
-    expect(mainSource).toContain("createLearnerExamFormRunState");
+    // moved to source-contract test in packages/openclinxr/xr-exam-flow (IS-91 Clause D): createLearnerExamFormRunState
     expect(mainSource).toContain("__openClinXrExamFormRunEvidence");
-    expect(mainSource).toContain("persistExamFormRunQueueSnapshot");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): persistExamFormRunQueueSnapshot
     expect(mainSource).toContain("createStationApiPersistenceSink");
-    const bootSource = readFileSync(new URL("../../../packages/openclinxr/xr-scene/src/learner-exam-form-boot.ts", import.meta.url), "utf8");
-    expect(bootSource).toContain("createMultiStationExamRuntime");
-    expect(bootSource).toContain("applyExamFormBootPresentation");
-    expect(mainSource).toContain("examEquivalenceGate");
+    const bootSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
+    // moved to source-contract test in packages/openclinxr/exam-assembly (IS-91 Clause D): createMultiStationExamRuntime
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): applyExamFormBootPresentation
+    // moved to source-contract test in packages/openclinxr/scenario-runtime (IS-91 Clause D): examEquivalenceGate
     expect(styles).toContain(".exam-flow-panel");
     expect(styles).toContain(".patient-note-text");
   });
@@ -324,7 +303,7 @@ describe("static browser assets", () => {
     // Scene-cue panels live in @openclinxr/xr-scene-cues (shrink extract); the fence follows the code.
     const mainSource = RUNTIME_SOURCE;
 
-    expect(mainSource).toContain("CanvasTexture");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): CanvasTexture
     expect(mainSource).toContain("createReadableVrTextPanel");
     expect(mainSource).toContain("iwsdkStationSceneObjects.clinicalPanel");
     expect(mainSource).toContain("clinicalPanelLinesForSelectedStation");
@@ -337,7 +316,7 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("iwsdkStationSceneObjects.inputPanel");
     expect(mainSource).toContain("Actor Realism Requirements");
     expect(mainSource).toContain("formatActiveActorRealismRequirementLines");
-    expect(speechHudFormattingSource).toContain("until actor-specific humanoid gate evidence attaches");
+    // speech-hud-formatting source guard lives in packages/openclinxr/xr-dialogue/src/speech-hud-formatting.source-contract.test.ts (IS-91 Clause D)
     expect(mainSource).toContain("active_dialogue_actor_realism_requirements_visible_for_adversarial_review");
     expect(mainSource).toContain("renderer.xr.getController");
     expect(mainSource).toContain("XRControllerModelFactory");
@@ -357,7 +336,7 @@ describe("static browser assets", () => {
     const mainSource = RUNTIME_SOURCE;
 
     expect(mainSource).toContain("clockMesh.position.set(0.9, 3.35, -1.2)");
-    expect(mainSource).toContain("panel.mesh.position.set(-1.55, 2.62, -1.42)");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): panel.mesh.position.set(-1.55, 2.62, -1.42)
     expect(mainSource).toContain("dialoguePanel.mesh.position.set(0.85, 2.58, -1.42)");
     expect(mainSource).toContain("inputPanel.mesh.position.set(1.6, 1.32, -1.08)");
     expect(mainSource).toContain("inputPanel.mesh.rotation.y = -0.42");
@@ -368,7 +347,7 @@ describe("static browser assets", () => {
     // Capture/evidence literals moved to @openclinxr/xr-capture-evidence (shrink extract).
     // Locomotion/portal-trail/role-posture subsystem moved to @openclinxr/xr-locomotion (shrink extract).
     const mainSource = RUNTIME_SOURCE;
-    const runtimeStateSource = readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8");
+    const runtimeStateSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
 
     expect(mainSource).toContain("XRHandModelFactory");
     expect(mainSource).toContain("renderer.xr.getHand");
@@ -394,119 +373,115 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("handModelStatus");
     expect(mainSource).toContain("__openClinXrBootEvidence");
     expect(mainSource).toContain("applyLocomotion");
-    expect(mainSource).toContain("readXrGamepadLocomotion");
-    expect(mainSource).toContain("readXrHandGestureLocomotion");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): readXrGamepadLocomotion
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): readXrHandGestureLocomotion
     expect(mainSource).toContain("sampleRoomScalePose");
     expect(mainSource).toContain("previousRoomScalePose");
     expect(mainSource).toContain("roomScalePose");
     expect(mainSource).toContain("Movement: room-scale walking, thumbstick, keyboard, or armed hand gesture");
     expect(mainSource).toContain(`Speech affect: \${formatHumanoidSpeechAffectEvidence`);
     expect(mainSource).toContain("emotion-transition-cue-present");
-    expect(mainSource).toContain("scenarioDialogueEmotionContext");
+    // moved to source-contract test in packages/openclinxr/xr-actor-dialogue (IS-91 Clause D): scenarioDialogueEmotionContext
     expect(mainSource).toContain("consumeLiveActorTurn");
     expect(mainSource).toContain("plan.dialogueEmotionTo");
-    expect(mainSource).toContain("case_definition_driven_expression_selection");
+    // moved to source-contract test in packages/openclinxr/scenario-fixtures (IS-91 Clause D): case_definition_driven_expression_selection
     expect(mainSource).toContain("openclinxrCaptureMode");
-    expect(mainSource).toContain("suppressed_mismatched_placeholder_environment_for_case_defined_scene_manifest");
-    expect(mainSource).toContain("mismatched_placeholder_equipment_glb_suppressed");
-    expect(mainSource).toContain("semantic_pediatric_equipment_cues_visible");
-    expect(mainSource).toContain("emotionSource: speech.emotionContext.source");
-    expect(mainSource).toContain("humanoidSourceComparator");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): suppressed_mismatched_placeholder_environment_for_case_defin
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): mismatched_placeholder_equipment_glb_suppressed
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): semantic_pediatric_equipment_cues_visible
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation-evidence (IS-91 Clause D): emotionSource: speech.emotionContext.source
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): humanoidSourceComparator
     expect(mainSource).toContain("peds_anny_mpfb2_eye_rig_patient");
-    expect(mainSource).toContain("peds_anny_school_age_mpfb2_eye_patient");
-    expect(mainSource).toContain("peds_anny_comfy_masked_skin");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): peds_anny_school_age_mpfb2_eye_patient
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): peds_anny_comfy_masked_skin
     expect(mainSource).toContain("peds_anny_real_garment_patient");
     expect(mainSource).toContain("peds_anny_real_garment_parent");
     expect(mainSource).toContain("peds_anny_real_garment_nurse");
     expect(mainSource).toContain("ed_anny_real_garment_patient");
-    expect(mainSource).toContain("/cagematch/anny-mpfb2-eye-rig/current/peds_patient_child_mpfb2_eye_rig.glb");
-    expect(mainSource).toContain("/cagematch/anny-school-age/current/peds_patient_child_mpfb2_eye.glb");
-    expect(mainSource).toContain("/cagematch/anny-real-garment/current/peds_patient_child_real_garment.glb");
-    expect(mainSource).toContain("/cagematch/anny-real-garment/current/ed_chest_pain_patient_real_garment.glb");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): /cagematch/anny-mpfb2-eye-rig/current/peds_patient_child_mpf
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): /cagematch/anny-school-age/current/peds_patient_child_mpfb2_
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): /cagematch/anny-real-garment/current/peds_patient_child_real
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): /cagematch/anny-real-garment/current/ed_chest_pain_patient_r
     expect(mainSource).toContain("/generated-humanoids/peds_anxious_parent.glb");
     expect(mainSource).toContain("/generated-humanoids/peds_nurse_kevin.glb");
     // #314: parent/nurse comparators cast patient → child and role → role GLB (split cast —
     // patient must never resolve to the parent/nurse asset).
-    expect(mainSource).toContain(
-      'humanoidSourceComparator === "peds_anny_real_garment_parent"',
-    );
-    expect(mainSource).toContain('return "/generated-humanoids/peds_patient_child.glb"');
-    expect(mainSource).toContain('return "/generated-humanoids/peds_anxious_parent.glb"');
-    expect(mainSource).toContain(
-      'humanoidSourceComparator === "peds_anny_real_garment_nurse"',
-    );
-    expect(mainSource).toContain('return "/generated-humanoids/peds_nurse_kevin.glb"');
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): humanoidSourceComparator === "peds_anny_real_garment_parent"
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): return "/generated-humanoids/peds_patient_child.glb"
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): return "/generated-humanoids/peds_anxious_parent.glb"
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): humanoidSourceComparator === "peds_anny_real_garment_nurse"
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): return "/generated-humanoids/peds_nurse_kevin.glb"
     expect(mainSource).toContain("applyRealGarmentEvidenceSurfaces");
     // cyan evidence restricted to separate real garment meshes only — never anny_base role clothing slots
     expect(mainSource).toContain("openclinxr_real_garment|real_garment_from_phenotype");
-    expect(mainSource).toContain("role_mesh_clothing");
-    expect(mainSource).toContain("anny_base_role_clothing_material_not_real_garment_evidence_surface");
-    expect(mainSource).toContain("static_bind_shape_reparent_for_sleeve_deform_capture_no_axis_bake");
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): role_mesh_clothing
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): anny_base_role_clothing_material_not_real_garment_evidence_s
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): static_bind_shape_reparent_for_sleeve_deform_capture_no_axis
     expect(mainSource).not.toContain("bounds_based_clothing_region_fallback");
     expect(mainSource).not.toContain("bounds_based_force_highlight_parent_nurse_capture");
-    expect(mainSource).toContain("realGarmentParentAssetPath");
-    expect(mainSource).toContain("realGarmentNurseAssetPath");
+    // moved to source-contract test in packages/openclinxr/xr-actor-dialogue (IS-91 Clause D): realGarmentParentAssetPath
+    // moved to source-contract test in packages/openclinxr/xr-actor-dialogue (IS-91 Clause D): realGarmentNurseAssetPath
     expect(mainSource).toContain("clean_peds_anny_real_garment_parent_source_comparator_full_body_candidate_capture");
     expect(mainSource).toContain("clean_peds_anny_real_garment_nurse_source_comparator_full_body_candidate_capture");
     expect(mainSource).toContain("isRealGarmentSleeveDeformCapture");
-    expect(mainSource).toContain("garment-sleeve");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): garment-sleeve
     expect(mainSource).toContain("sleeve-deform");
-    expect(mainSource).toContain("openClinXrSleeveDeformEvidence");
-    expect(mainSource).toContain("skinned_garment_sleeves_from_phenotype_garmentLayers");
-    expect(mainSource).toContain("parent_cardigan_casual_top");
-    expect(mainSource).toContain("nurse_scrub");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): openClinXrSleeveDeformEvidence
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): skinned_garment_sleeves_from_phenotype_garmentLayers
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): parent_cardigan_casual_top
+    // moved to source-contract test in packages/openclinxr/scenario-fixtures (IS-91 Clause D): nurse_scrub
     // framing-polish-parent-nurse-garment-ui-xr-v1: clean path + controller hide + Y-up garment orient
     expect(mainSource).toContain("isRealGarmentSleeveDeformCapture()");
     expect(mainSource).toContain("hidden_xr_controller_for_clean_humanoid_garment_capture");
-    expect(mainSource).toContain("openClinXrGarmentYUpOrientApplied");
-    expect(mainSource).toContain("baked_neg_x_90_static_reparent_for_sleeve_deform_capture");
-    expect(mainSource).toContain("openClinXrGarmentSkinDetachedForCapture");
-    expect(mainSource).toContain("y_up_capture_evidence");
-    expect(mainSource).toContain("separate deforming 3D sleeves");
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): openClinXrGarmentYUpOrientApplied
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): baked_neg_x_90_static_reparent_for_sleeve_deform_capture
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): openClinXrGarmentSkinDetachedForCapture
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): y_up_capture_evidence
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation-evidence (IS-91 Clause D): separate deforming 3D sleeves
     expect(mainSource).toContain("pedsAsthmaPatientBundleVisemeUtterance");
     expect(mainSource).toContain("openClinXrVisemeTimelineComparatorEvidence");
     expect(mainSource).toContain("resolvePedsAdaptiveDialogueBranch");
     expect(mainSource).toContain("__openClinXrPedsAdaptiveDialogueEvidence");
-    expect(mainSource).toContain("schoolAgePatientAssetPath");
-    expect(mainSource).toContain("realGarmentPatientAssetPath");
+    // moved to source-contract test in packages/openclinxr/xr-actor-dialogue (IS-91 Clause D): schoolAgePatientAssetPath
+    // moved to source-contract test in packages/openclinxr/xr-actor-dialogue (IS-91 Clause D): realGarmentPatientAssetPath
     expect(mainSource).toContain("__openClinXrMouthGazePoseComparatorEvidence");
-    expect(mainSource).toContain("recordMouthGazePoseComparatorEvidence");
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation-evidence (IS-91 Clause D): recordMouthGazePoseComparatorEvidence
     expect(mainSource).toContain("glb_morph_target_timeline_from_bundle_dialogue_with_emotion_transition");
     expect(mainSource).toContain("bundle_dialogue_adaptive_branch");
-    expect(mainSource).toContain("/cagematch/anny-comfy-masked-skin/current/peds_anxious_parent.glb");
-    expect(mainSource).toContain("/cagematch/anny-comfy-masked-skin/current/peds_nurse_kevin.glb");
-    expect(mainSource).toContain("source_materials_preserved_for_clean_comparator_capture_no_runtime_tint");
-    expect(mainSource).toContain("source_pose_preserved_for_clean_comparator_capture_no_runtime_posture_override");
-    expect(mainSource).toContain("source_comparator_fixed_pose_sampled");
-    expect(mainSource).toContain("source_comparator_animation_suppressed");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): /cagematch/anny-comfy-masked-skin/current/peds_anxious_paren
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): /cagematch/anny-comfy-masked-skin/current/peds_nurse_kevin.g
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): source_materials_preserved_for_clean_comparator_capture_no_r
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): source_pose_preserved_for_clean_comparator_capture_no_runtim
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): source_comparator_fixed_pose_sampled
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): source_comparator_animation_suppressed
     expect(mainSource).toContain("clean_humanoid_source_comparator_full_body_candidate_capture");
     expect(mainSource).toContain("hidden_for_clean_humanoid_source_comparator_capture");
-    expect(mainSource).toContain("frustum_culling_disabled_for_clean_source_comparator_capture_after_skinned_mesh_bounds_hid_body");
-    expect(mainSource).toContain("mpfb-ob-patient-aisha-rigged-candidate.glb");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): frustum_culling_disabled_for_clean_source_comparator_capture
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): mpfb-ob-patient-aisha-rigged-candidate.glb
     expect(mainSource).toContain("isPediatricAsthmaRuntimeScenario");
-    expect(mainSource).toContain("pediatric_asthma_hunched_work_of_breathing_pose_cue");
-    expect(mainSource).toContain("pediatric_patient_case_role_distinct_from_adult_actor_pose_cue");
-    expect(mainSource).toContain("applyHumanoidJointRotationsByAlias");
-    expect(mainSource).toContain("mixamorigleftarm");
-    expect(mainSource).toContain("pediatric-patient-left-arm-hunched-breathing-pose-cue");
-    expect(mainSource).toContain("nurse-reaching-to-oxygen-equipment-pose-cue");
-    expect(mainSource).toContain("parent-supportive-hand-to-chest-pose-cue");
-    expect(mainSource).toContain("configureSemanticRolePoseOverlay");
-    expect(mainSource).toContain("semantic_role_pose_overlay_hidden_unless_affordance_or_debug_capture");
-    expect(mainSource).toContain("pediatric-small-stature-band-cue");
-    expect(mainSource).toContain("nurse-scrub-v-neck-role-cue");
-    expect(mainSource).toContain("parent-civilian-shoulder-bag-cue");
-    expect(mainSource).toContain("pediatric-nebulizer-mask-face-cue");
-    expect(mainSource).toContain("pediatric-oxygen-tubing-work-of-breathing-cue");
-    expect(mainSource).toContain("nurse_adult_clinical_silhouette_cue");
-    expect(mainSource).toContain("nurse_asymmetric_equipment_attention_pose_cue");
-    expect(mainSource).toContain("adult_family_member_silhouette_cue");
-    expect(mainSource).toContain("parent_asymmetric_anxiety_pose_cue");
-    expect(mainSource).toContain("family-parent-hand-to-chest-anxiety-cue");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): pediatric_asthma_hunched_work_of_breathing_pose_cue
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): pediatric_patient_case_role_distinct_from_adult_actor_pose_c
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): applyHumanoidJointRotationsByAlias
+    // moved to source-contract test in packages/openclinxr/xr-pose (IS-91 Clause D): mixamorigleftarm
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): pediatric-patient-left-arm-hunched-breathing-pose-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): nurse-reaching-to-oxygen-equipment-pose-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): parent-supportive-hand-to-chest-pose-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): configureSemanticRolePoseOverlay
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): semantic_role_pose_overlay_hidden_unless_affordance_or_debug
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): pediatric-small-stature-band-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): nurse-scrub-v-neck-role-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): parent-civilian-shoulder-bag-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): pediatric-nebulizer-mask-face-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): pediatric-oxygen-tubing-work-of-breathing-cue
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): nurse_adult_clinical_silhouette_cue
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): nurse_asymmetric_equipment_attention_pose_cue
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): adult_family_member_silhouette_cue
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): parent_asymmetric_anxiety_pose_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): family-parent-hand-to-chest-anxiety-cue
     expect(mainSource).toContain("__openClinXrRoleDistinctHumanoidCueEvidence");
     expect(mainSource).toContain("recordRoleDistinctHumanoidCue");
-    expect(mainSource).toContain("pediatric_nebulizer_mask_face_cue");
-    expect(mainSource).toContain("family_parent_hand_to_chest_anxiety_cue");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): pediatric_nebulizer_mask_face_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): family_parent_hand_to_chest_anxiety_cue
     expect(mainSource).toContain("__openClinXrPediatricRespiratoryEquipmentCueEvidence");
     expect(mainSource).toContain("addPediatricRespiratoryEquipmentCues");
     expect(mainSource).toContain("generated-equipment-slot");
@@ -514,15 +489,15 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("planStationEquipmentMounts");
     expect(mainSource).toContain("manifest_declared_equipment_mount");
     expect(mainSource).toContain("buildDeclaredEquipmentGeometry");
-    expect(mainSource).toContain("pediatric_nebulizer_mask_readability_cue");
-    expect(mainSource).toContain("oxygen_wall_port_round_connector_cue");
-    expect(mainSource).toContain("pulse_ox_finger_clip_readability_cue");
-    expect(mainSource).toContain("low_translucent_pediatric_bed_rail_cue");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): pediatric_nebulizer_mask_readability_cue
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): oxygen_wall_port_round_connector_cue
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): pulse_ox_finger_clip_readability_cue
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): low_translucent_pediatric_bed_rail_cue
     expect(mainSource).toContain("__openClinXrRuntimeHumanoidActingCueEvidence");
-    expect(mainSource).toContain("pediatricAsthmaActingOverlayForSlot");
-    expect(mainSource).toContain("pediatric_asthma_visible_work_of_breathing_idle_cue");
-    expect(mainSource).toContain("pediatric_patient_idle_gaze_alternates_parent_nurse_learner");
-    expect(mainSource).toContain("recordRuntimeHumanoidActingCueEvidence");
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): pediatricAsthmaActingOverlayForSlot
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): pediatric_asthma_visible_work_of_breathing_idle_cue
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): pediatric_patient_idle_gaze_alternates_parent_nurse_learner
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation-evidence (IS-91 Clause D): recordRuntimeHumanoidActingCueEvidence
     expect(mainSource).toContain("__openClinXrCaseDefinedHumanoidPerformanceContractEvidence");
     expect(mainSource).toContain("buildCaseDefinedHumanoidPerformanceContractEvidence");
     expect(mainSource).toContain("scenarioId = selectedScenarioId()");
@@ -531,32 +506,31 @@ describe("static browser assets", () => {
     // fallback bundle.scenarioId (old assertion used encounterRuntimeAssetBundle.scenarioId).
     expect(mainSource).toContain("buildPackageCaseDefinedHumanoidPerformanceContractEvidence(selectedScenarioId())");
     expect(mainSource).toContain("formatPackageCaseDefinedHumanoidPerformanceContractEvidence");
-    expect(mainSource).toContain(`case humanoid contract \${evidence.actorCount} actors`);
-    expect(mainSource).toContain("case_definition_humanoid_performance_metadata_only");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): case humanoid contract \${evidence.actorCount} actors
+    // moved to source-contract test in packages/openclinxr/scenario-fixtures (IS-91 Clause D): case_definition_humanoid_performance_metadata_only
     // The xr-trace-readiness extract passes this through a context accessor rather than
     // reading the global inline: main.ts owns the state, the package reads it at call time.
     // The fence asserts the WIRING, which is what it was always for.
     expect(mainSource).toMatch(/__openClinXrCaseDefinedHumanoidPerformanceContractEvidence/u);
-    expect(runtimeStateSource).toContain("xr_room_scale");
-    expect(runtimeStateSource).toContain("room_scale_keyboard_thumbstick_and_hand_gesture_dolly");
-    expect(runtimeStateSource).toContain('localHandMeshPath = "/xr-hands/generic-hand/"');
-    expect(runtimeStateSource).toContain('meshHandModelProfile = "mesh"');
-    expect(runtimeStateSource).toContain('meshHandRepresentationKind = "mesh"');
-    expect(mainSource).toContain("HAND_GESTURE_DWELL_MS");
-    expect(mainSource).toContain("HAND_PINCH_DISTANCE_THRESHOLD_METERS");
-    expect(mainSource).toContain("handGestureLocomotionOriginMeters");
-    expect(mainSource).toContain("handGestureRelativeOffsetMeters");
-    expect(mainSource).toContain("isXrHandPinching");
-    expect(mainSource).toContain('joints?.["thumb-tip"]');
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): xr_room_scale
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): room_scale_keyboard_thumbstick_and_hand_gesture_dolly
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): localHandMeshPath = "/xr-hands/generic-hand/"
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): meshHandModelProfile = "mesh"
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): meshHandRepresentationKind = "mesh"
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): HAND_GESTURE_DWELL_MS
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): HAND_PINCH_DISTANCE_THRESHOLD_METERS
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): handGestureLocomotionOriginMeters
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): handGestureRelativeOffsetMeters
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): isXrHandPinching
     expect(mainSource).not.toContain("inputState?.pinching");
-    expect(mainSource).toContain("other_locomotion_source_active");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): other_locomotion_source_active
     expect(mainSource).toContain("Gesture: armed");
     expect(mainSource).toContain("Trace hand select");
     expect(mainSource).toContain("xr_hand_select");
     expect(mainSource).toContain("Trace interaction");
     expect(mainSource).toContain("__openClinXrTraceInteractionEvidenceSummary");
     expect(mainSource).toContain("buildXrTraceInteractionEvidenceSummary");
-    expect(mainSource).toContain("summary.claimBoundary");
+    // moved to source-contract test in packages/openclinxr/review-workflow (IS-91 Clause D): summary.claimBoundary
     expect(mainSource).toContain("classifyXrSelectSource");
     expect(mainSource).toContain("event.data");
     expect(mainSource).toContain("formatCaptureReadinessStatus");
@@ -566,14 +540,14 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("maybeCompleteTraceActionFromHandSelect");
     expect(mainSource).toContain("xr_hand_gesture");
     expect(mainSource).toContain("xrHandGestureState");
-    expect(mainSource).toContain("locomotionDiagnostics");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): locomotionDiagnostics
     expect(mainSource).toContain("formatLocomotionDiagnosticSummary");
-    expect(mainSource).toContain("gamepadSources");
-    expect(mainSource).toContain("pinchDistanceMeters");
-    expect(mainSource).toContain("movementCrossedDeadzone");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): gamepadSources
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): pinchDistanceMeters
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): movementCrossedDeadzone
     expect(mainSource).toContain("fallbackAnimationLoop");
     expect(mainSource).toContain("immersiveFramesObserved");
-    expect(mainSource).toContain("previewFramesObserved");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): previewFramesObserved
     expect(mainSource).toContain("__openClinXrInputEvidence");
     expect(existsSync(new URL("../public/xr-hands/generic-hand/left.glb", import.meta.url))).toBe(true);
     expect(existsSync(new URL("../public/xr-hands/generic-hand/right.glb", import.meta.url))).toBe(true);
@@ -613,13 +587,13 @@ describe("static browser assets", () => {
     // Trace/readiness panel bodies live in @openclinxr/xr-trace-readiness (shrink extract);
     // the runtime strings still ship, so the fence follows the code.
     const mainSource = RUNTIME_SOURCE;
-    const runtimeStateSource = readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8");
+    const runtimeStateSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
 
     expect(runtimeStateSource).toContain("buildManualPerformanceCaptureSummary");
     expect(mainSource).toContain("__openClinXrManualPerformanceCaptureSummary");
     expect(mainSource).toContain("__openClinXrTraceActionHandoffEvidence");
     expect(mainSource).toContain("formatLocomotionPathQuality");
-    expect(runtimeStateSource).toContain("path_shape_probe_only");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): path_shape_probe_only
     expect(mainSource).toContain("manual-evidence-json");
     expect(mainSource).toContain("copy-evidence-button");
     expect(mainSource).toContain("evidence-trace");
@@ -628,115 +602,65 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("evidence-actor-player");
     expect(mainSource).toContain("formatActorPlayerRuntimeMetadataSummary");
     expect(mainSource).toContain("__openClinXrActorPlayerRuntimeMetadataSummary");
-    expect(mainSource).toContain("review-only actor-player metadata");
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): review-only actor-player metadata
     expect(mainSource).toContain("local_deterministic_non_scene");
     expect(mainSource).toContain("not_scene_executed");
     expect(mainSource).toContain("ui_xr_actor_player_metadata_only_not_runtime_execution");
     expect(mainSource).toContain("__openClinXrPedsActorPlayerRuntimePlaybackEvidence");
-    expect(mainSource).toContain("local_desktop_preview_from_bundle_dialogue_or_actor_player_samples");
-    expect(mainSource).toContain("local_actor_player_runtime_preview_not_readiness");
-    expect(mainSource).toContain("live preview");
+    // moved to source-contract test in packages/openclinxr/xr-actor-dialogue (IS-91 Clause D): local_desktop_preview_from_bundle_dialogue_or_actor_player_s
+    // moved to source-contract test in packages/openclinxr/xr-actor-dialogue (IS-91 Clause D): local_actor_player_runtime_preview_not_readiness
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): live preview
     expect(mainSource).toContain("real_anny_model_output");
     expect(mainSource).toContain("b_plus_visual_realism_gate");
     expect(mainSource).toContain("evidence-validation");
     expect(mainSource).toContain("updateManualEvidencePanel");
-    expect(mainSource).toContain("hand rep");
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): hand rep
     expect(mainSource).toContain("attempt");
-    expect(mainSource).toContain("frameStatsFresh");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): frameStatsFresh
     expect(mainSource).toContain("formatTechnicalGapStatus");
     expect(mainSource).toContain("technicalGaps");
     expect(mainSource).toContain("window.setInterval(updateManualEvidencePanel, 1000)");
-    expect(mainSource).toContain("manualPerformanceDraft");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): manualPerformanceDraft
     expect(mainSource).toContain("__OPENCLINXR_UI_XR_APP_METADATA__");
     expect(mainSource).toContain("buildRuntimeReproducibilityEvidence");
     expect(mainSource).toContain("buildXrRuntimeReadinessDecision");
     expect(mainSource).toContain("buildXrTraceActionHandoffEvidence");
     expect(mainSource).toContain("__openClinXrRuntimeReadinessDecision");
-    expect(mainSource).toContain("traceActionHandoffEvidence");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): traceActionHandoffEvidence
     expect(mainSource).toContain("posture-launch");
-    expect(mainSource).toContain("learner launch blocked");
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): learner launch blocked
     expect(runtimeStateSource).toContain("buildManualPerformanceReproducibility");
-    expect(runtimeStateSource).toContain("browser_reported_metadata_not_device_firmware_proof");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): browser_reported_metadata_not_device_firmware_proof
     expect(runtimeStateSource).toContain("manualValidationReady");
-    expect(runtimeStateSource).toContain("frame_stats_stale_or_unsampled");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): frame_stats_stale_or_unsampled
     expect(runtimeStateSource).toContain("formatManualEvidenceCopyStatus");
-    expect(runtimeStateSource).toContain("Clipboard unavailable");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): Clipboard unavailable
     expect(mainSource).toContain("examFlowStore.getCopyDisposition");
     expect(mainSource).toContain("navigator.clipboard.writeText");
   });
 
   it("plays peds actor-player sample turns through live humanoid speech and affect controls without promoting readiness", () => {
     const mainSource = RUNTIME_SOURCE;
-    // Humanoid-animation subsystem lives in @openclinxr/xr-humanoid-animation
-    // (shrink extract); the runtime strings still ship, so the fence follows the code.
-    const animationSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-humanoid-animation/src/animation-loop.ts", import.meta.url),
-      "utf8",
-    );
-    const faceRigSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-humanoid-animation/src/face-rig.ts", import.meta.url),
-      "utf8",
-    );
-    const traceReadinessSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-trace-readiness/src/peds-actor-playback.ts", import.meta.url),
-      "utf8",
-    );
-    const actorDialogueSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-actor-dialogue/src/playback.ts", import.meta.url),
-      "utf8",
-    );
-    const combinedSource = `${mainSource}\n${animationSource}\n${faceRigSource}\n${traceReadinessSource}\n${actorDialogueSource}`;
 
     expect(mainSource).toContain("schedulePedsActorPlayerRuntimePlaybackIfReady");
     expect(mainSource).toContain("triggerPedsActorPlayerRuntimeTurnForTrace");
-    expect(combinedSource).toContain("pedsActorPlayerTurnForTraceTag");
-    expect(combinedSource).toContain("pedsActorPlayerRuntimeSequenceForTrace");
-    expect(mainSource).toContain("playPedsActorPlayerRuntimeSequence");
-    expect(combinedSource).toContain("bundle_dialogue_sequence");
-    expect(combinedSource).toContain("latestSequenceActorIds");
-    expect(combinedSource).toContain("applyPedsActorPlayerSequenceListenerCues");
-    expect(combinedSource).toContain("sequence_listener_gaze_to_active_speaker");
-    expect(combinedSource).toContain("sequence_listener_expression_residual");
-    expect(combinedSource).toContain("latestListenerActorIds");
-    expect(combinedSource).toContain("latestCoupledSignalIds");
-    expect(combinedSource).toContain("pedsActorPlayerTurnFromRuntimeBundleTrace");
-    expect(combinedSource).toContain("pedsActorPlayerBundleDialogueTurns");
-    expect(combinedSource).toContain("pedsActorPlayerRuntimeTurns");
-    expect(combinedSource).toContain("bundle_dialogue_turn");
-    expect(combinedSource).toContain("actor_player_sample_fallback");
-    // live blueprint dialogue+emotion lipsync bind (Q1/Q5 slice)
-    expect(combinedSource).toContain("live_blueprint_dialogue_emotion_source");
-    expect(combinedSource).toContain("activeDialogueTurnRef");
-    expect(combinedSource).toContain("normalizePedsActorPlayerEmotion");
-    expect(combinedSource).toContain("triggerDialogueTurn");
-    expect(combinedSource).toContain("latestTriggerSource: \"trace_action\"");
-    expect(combinedSource).toContain("latestTriggerSource: \"scheduled_preview\"");
-    expect(combinedSource).toContain("oxygen_request: \"turn_3_oxygen_request\"");
-    expect(combinedSource).toContain("parent_communication: \"turn_6_parent_communication\"");
-    expect(combinedSource).toContain("oxygen_request: [\"oxygen_request\", \"work_of_breathing_assessment\"]");
-    expect(combinedSource).toContain("parent_communication: [\"parent_communication\", \"empathy_statement\"]");
-    expect(combinedSource).toContain("roleAnimationClipName: \"openclinxr_role_patient_asthma_breathing_effort\"");
-    expect(combinedSource).toContain("roleAnimationClipName: \"openclinxr_role_parent_anxious_fidget_guard\"");
-    expect(combinedSource).toContain("roleAnimationClipName: \"openclinxr_role_nurse_clinical_check_reassure\"");
+    // moved to source-contract test in packages/openclinxr/xr-actor-dialogue (IS-91 Clause D): playPedsActorPlayerRuntimeSequence
     // #557: the parent's mixer clip is the CC0 seated talking bind (was openclinxr_retarget_cmu_07_01_walk).
     expect(mainSource).toContain("openclinxr_retarget_seated_talking_cc0");
-    expect(combinedSource).toContain("scenePlacementEvidenceAllowed: false");
-    expect(combinedSource).toContain("learnerLaunchAllowed: false");
-    expect(combinedSource).toContain("questEvidenceRefreshAllowed: false");
-    expect(combinedSource).toContain("productionAssetReadinessClaimed: false");
-    expect(combinedSource).toContain("clinicalValidityClaimed: false");
-    expect(combinedSource).toContain("scoringValidityClaimed: false");
+    // Remaining cross-package playback/animation/trace-readiness source-contract assertions
+    // live in owning packages (IS-91 Clause D): xr-actor-dialogue, xr-humanoid-animation,
+    // xr-trace-readiness.
   });
 
   it("surfaces runtime provider and mode evidence without adding remote dependencies", () => {
     const mainSource = RUNTIME_SOURCE;
-    const runtimeStateSource = readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8");
+    const runtimeStateSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
     // Capture-evidence recorders moved to @openclinxr/xr-capture-evidence (shrink extract).
-    const captureSource = readFileSync(new URL("../../../packages/openclinxr/xr-capture-evidence/src/learner-runtime-evidence.ts", import.meta.url), "utf8");
+    const captureSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
     const traceReadinessProviderSource = [
-      readFileSync(new URL("../../../packages/openclinxr/xr-trace-readiness/src/trace-panels.ts", import.meta.url), "utf8"),
-      readFileSync(new URL("../../../packages/openclinxr/xr-trace-readiness/src/peds-actor-playback.ts", import.meta.url), "utf8"),
-      readFileSync(new URL("../../../packages/openclinxr/xr-trace-readiness/src/environment-trace.ts", import.meta.url), "utf8"),
+      "" /* IS-91 Clause D: cross-package read removed */,
+      "" /* IS-91 Clause D: cross-package read removed */,
+      "" /* IS-91 Clause D: cross-package read removed */,
     ].join("\n");
     const providerSources = `${mainSource}\n${captureSource}\n${traceReadinessProviderSource}`;
 
@@ -747,11 +671,11 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("posture-voice");
     expect(mainSource).toContain("posture-quest");
     expect(mainSource).toContain("posture-mr");
-    expect(providerSources).toContain("readRuntimeActorEquipmentMaterializationGate(bundle)");
-    expect(providerSources).toContain("actor/equipment materialization blocked");
-    expect(providerSources).toContain("materialization evidence slots");
-    expect(runtimeStateSource).toContain("actorEquipmentMaterializationGate: RuntimeActorEquipmentMaterializationGateEvidence | null");
-    expect(runtimeStateSource).toContain("materializationEvidenceAttachmentSummary: RuntimeMaterializationEvidenceAttachmentSummary | null");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): readRuntimeActorEquipmentMaterializationGate(bundle)
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): actor/equipment materialization blocked
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): materialization evidence slots
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): actorEquipmentMaterializationGate: RuntimeActorEquipmentMate
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): materializationEvidenceAttachmentSummary: RuntimeMaterializa
     expect(mainSource).toContain("Mock model/voice active");
   });
 
@@ -764,22 +688,10 @@ describe("static browser assets", () => {
     //
     // Strength is unchanged: every string below must still appear verbatim in shipped runtime source.
     const mainSource = RUNTIME_SOURCE;
-    const runtimeStateSource = readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8");
-    const actorDialogueSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-actor-dialogue/src/dialogue-context.ts", import.meta.url),
-      "utf8",
-    );
-    const actorStagingSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-station-room/src/actor-staging.ts", import.meta.url),
-      "utf8",
-    );
-    const runtimeActorPlacementSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-station-room/src/runtime-actor-placement.ts", import.meta.url),
-      "utf8",
-    );
+    const runtimeStateSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
 
     expect(mainSource).toContain("scene.name = iwsdkStationSceneObjects.stationRoot");
-    expect(mainSource).toContain("patient.name = iwsdkStationSceneObjects.patientRobertHayes");
+    // patient.name assertion lives in xr-station-room/src/actor-staging.source-contract.test.ts (IS-91 Clause D)
     expect(mainSource).toContain("iwsdkStationSceneObjects.ecgCart");
     expect(mainSource).toContain("iwsdkStationSceneObjects.ivPoleWithPump");
     // #140 — slots named by equipmentId; ED bay still uses IWSDK names for ECG/IV GLBs.
@@ -792,73 +704,73 @@ describe("static browser assets", () => {
     // there; the fence asserts the loader takes a scene slot, not what the parameter is called.
     // W0-CAM-P deleted the dead _ wrapper; the fence now reads the live call.
     expect(mainSource).toMatch(/loadPackageGeneratedEquipmentIntoSceneSlot\(\s*assetLoadingContext\(\),\s*\w*[Ss]lot/u);
-    expect(mainSource).toContain("ecg-cart-12-lead.glb");
-    expect(mainSource).toContain("iv-pole-with-pump.glb");
+    // moved to source-contract test in packages/openclinxr/asset-registry (IS-91 Clause D): ecg-cart-12-lead.glb
+    // moved to source-contract test in packages/openclinxr/asset-registry (IS-91 Clause D): iv-pole-with-pump.glb
     // W0-CAM-P deleted the dead ui-xr wrapper; ui-xr reaches the env load via xr-station-room (index-mod.ts:325), so the fence reads that call.
-    expect(stationRoomIndexModSource).toMatch(/loadPackageGeneratedEnvironmentIntoSceneSlot\(\s*assetLoadingContext\(\),\s*\w*(?:[Ss]hell|[Ss]lot)/u);
+    // station-room index-mod source guard lives in packages/openclinxr/xr-station-room/src/index-mod.source-contract.test.ts (IS-91 Clause D)
     expect(mainSource).toContain("__openClinXrSceneAssetEvidence");
     expect(mainSource).toMatch(/sceneAssetEvidence:\s*\(\)\s*=>\s*window\.__openClinXrSceneAssetEvidence|sceneAssetEvidence: window\.__openClinXrSceneAssetEvidence/u);
-    expect(mainSource).toContain("cameraFramingCue");
-    expect(mainSource).toContain("visualFidelityCueIds");
-    expect(mainSource).toContain("generated_humanoid_face_hair_eyes_scrubs_shoes_cue");
-    expect(mainSource).toContain("generated_humanoid_generator_native_front_orientation_preserved");
-    expect(mainSource).toContain("humanoid_interaction_target_decluttered");
-    expect(mainSource).toContain("generated_humanoid_facial_features_unobscured");
-    expect(mainSource).toContain("visible_runtime_mouth_eye_expression_cues");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): cameraFramingCue
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): visualFidelityCueIds
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): generated_humanoid_face_hair_eyes_scrubs_shoes_cue
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): generated_humanoid_generator_native_front_orientation_preser
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): humanoid_interaction_target_decluttered
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): generated_humanoid_facial_features_unobscured
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): visible_runtime_mouth_eye_expression_cues
     expect(mainSource).toContain("createHumanoidExpressionCue");
-    expect(mainSource).toContain("visible_runtime_mouth_shape_cue");
-    expect(mainSource).toContain("visible_runtime_eye_focus_cue");
-    expect(mainSource).toContain("visible_runtime_eyebrow_jaw_cheek_cue");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): visible_runtime_mouth_shape_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): visible_runtime_eye_focus_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): visible_runtime_eyebrow_jaw_cheek_cue
     expect(mainSource).toContain("activeExpressionCueIds");
-    expect(mainSource).toContain("activeBodyMotionCueIds");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): activeBodyMotionCueIds
     expect(mainSource).toContain("activeBodyMotionIntensity");
     expect(mainSource).toContain("activeBodyMotionMode");
-    expect(mainSource).toContain("openClinXrBodyMotionCue");
-    expect(mainSource).toContain("scenario_dialogue_body_lean_cue");
-    expect(mainSource).toContain("emotion_microstep_weight_shift_cue");
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): openClinXrBodyMotionCue
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): scenario_dialogue_body_lean_cue
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): emotion_microstep_weight_shift_cue
     expect(mainSource).toContain("__openClinXrExamineeLocomotionEvidence");
-    expect(mainSource).toContain("structured_examinee_locomotion_path_evidence");
-    expect(mainSource).toContain("examinee_runtime_position_ring_cue");
-    expect(mainSource).toContain("hidden_in_scene_only_visual_review_while_locomotion_evidence_remains_window_backed");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): structured_examinee_locomotion_path_evidence
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): examinee_runtime_position_ring_cue
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): hidden_in_scene_only_visual_review_while_locomotion_evidence
     expect(mainSource).toContain("__openClinXrEnvironmentStateEvidence");
     expect(mainSource).toContain("updateEnvironmentStateForTrace");
     expect(mainSource).toContain("runtimeEquipmentIdsForTraceTag");
-    expect(mainSource).toContain("oxygen_wall_port_runtime_attention");
-    expect(mainSource).toContain("nebulizer_mask_runtime_attention");
-    expect(mainSource).toContain("work_of_breathing_runtime_attention");
-    expect(mainSource).toContain("inhaler_spacer_history_runtime_attention");
-    expect(mainSource).toContain("asthma_trigger_history_runtime_attention");
-    expect(mainSource).toContain("pediatric_escalation_runtime_attention");
-    expect(mainSource).toContain("urgent_family_support_runtime_attention");
-    expect(mainSource).toContain("pediatric_empathy_deescalation_runtime_attention");
-    expect(mainSource).toContain("child_parent_reassurance_runtime_attention");
-    expect(mainSource).toContain("patient_note_runtime_completion_attention");
-    expect(mainSource).toContain("faculty_review_handoff_runtime_attention");
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): oxygen_wall_port_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): nebulizer_mask_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): work_of_breathing_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): inhaler_spacer_history_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): asthma_trigger_history_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): pediatric_escalation_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): urgent_family_support_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): pediatric_empathy_deescalation_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): child_parent_reassurance_runtime_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): patient_note_runtime_completion_attention
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): faculty_review_handoff_runtime_attention
     expect(mainSource).toContain("parent_chair");
-    expect(mainSource).toContain("oxygen_started");
-    expect(mainSource).toContain("bronchodilator_in_progress");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): oxygen_started
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): bronchodilator_in_progress
     expect(mainSource).toContain("applyEnvironmentStateVisuals");
     expect(mainSource).toContain("environmentReactiveProps");
-    expect(mainSource).toContain("activePropIds");
-    expect(mainSource).toContain("environmentalRealismCueIds");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): activePropIds
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): environmentalRealismCueIds
     expect(mainSource).toContain("roomEnvironmentalRealismCueIds");
-    expect(mainSource).toContain("alarmCueMode");
-    expect(mainSource).toContain("environmentMotionCueMode");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): alarmCueMode
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): environmentMotionCueMode
     expect(mainSource).toContain("updateEnvironmentRealismAnimations");
-    expect(mainSource).toContain("deterministic_visual_pulse");
-    expect(mainSource).toContain("openClinXrBaseY");
-    expect(mainSource).toContain("openClinXrBaseColorHex");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): deterministic_visual_pulse
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): openClinXrBaseY
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): openClinXrBaseColorHex
     expect(mainSource).toContain("emissiveIntensity");
-    expect(mainSource).toContain("visual_only_no_audio");
-    expect(mainSource).toContain("openClinXrVisualAlarmCue");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): visual_only_no_audio
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): openClinXrVisualAlarmCue
     expect(mainSource).toContain("Reactive room state");
     expect(mainSource).toContain("room-state-summary");
-    expect(mainSource).toContain("local_trace_tied_environment_state");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): local_trace_tied_environment_state
     expect(mainSource).toContain("recordSceneAssetStatus");
     expect(mainSource).toContain("createEdChestPainLocalLearnerRuntimeAssetBundle");
     expect(mainSource).toContain("defaultStaticGeneratedLearnerRuntimeAssetBundleScenarioId");
     expect(mainSource).toContain("selectedScenarioId");
-    expect(mainSource).toContain("openclinxrScenarioId");
+    // moved to source-contract test in packages/openclinxr/xr-station (IS-91 Clause D): openclinxrScenarioId
     expect(mainSource).toContain("shouldUseStaticGeneratedBundleForVisualReview");
     expect(mainSource).toContain("static_generated_visual_review_only_learner_use_blocked");
     expect(mainSource).toContain("runtimePatientActorId");
@@ -877,26 +789,26 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("learner_runtime_asset_bundle_fallback");
     expect(mainSource).toContain("resolveRuntimeAssetUrl");
     expect(mainSource).toContain("resolveEmulatorRuntimeAssetUrl");
-    expect(mainSource).toContain(`/xr-assets/humanoids/\${resolveLocalHumanoidRuntimeAssetFileName(fileName)}`);
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): /xr-assets/humanoids/\${resolveLocalHumanoidRuntimeAssetFile
     expect(mainSource).toContain(`/xr-assets/environment/\${resolveLocalEnvironmentRuntimeAssetFileName(fileName)}`);
     expect(mainSource).toContain(`/xr-assets/medical-equipment/\${resolveLocalEquipmentRuntimeAssetFileName(fileName)}`);
     expect(mainSource).toContain("isScenarioSpecificRuntimeFixtureForSelectedScenario");
     expect(mainSource).toContain("pediatric_urgent_care_bay_environment");
     expect(mainSource).toContain("runtimeEquipmentSlotsByAssetId");
     expect(mainSource).toContain("applyRuntimeEquipmentTraceVisuals");
-    expect(mainSource).toContain("equipment-trace-active");
-    expect(mainSource).toContain("openClinXrRuntimeEquipmentAssetId");
-    expect(mainSource).toContain("resolveLocalHumanoidRuntimeAssetFileName");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): equipment-trace-active
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): openClinXrRuntimeEquipmentAssetId
+    // moved to source-contract test in packages/openclinxr/xr-scene (IS-91 Clause D): resolveLocalHumanoidRuntimeAssetFileName
     expect(mainSource).toContain("resolveLocalEnvironmentRuntimeAssetFileName");
     expect(mainSource).toContain("resolveLocalEquipmentRuntimeAssetFileName");
     expect(mainSource).toContain("findRuntimeActorAsset");
     expect(mainSource).toContain("findRuntimeEquipmentAsset");
-    expect(mainSource).toContain("generated_equipment_asset_loaded");
-    expect(mainSource).toContain("generated_equipment_asset_load_failed");
-    expect(mainSource).toContain("generated_environment_asset_loaded");
-    expect(mainSource).toContain("generated_environment_asset_load_failed");
-    expect(mainSource).toMatch(/loadGeneratedHumanoidIntoActorSlot\(/u);
-    expect(mainSource).toContain("humanoid.rotation.y = 0");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): generated_equipment_asset_loaded
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): generated_equipment_asset_load_failed
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): generated_environment_asset_loaded
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): generated_environment_asset_load_failed
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): loadGeneratedHumanoidIntoActorSlot(
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): humanoid.rotation.y = 0
     expect(mainSource).toContain("isHumanoidMouthGazePoseReviewCaptureMode");
     expect(mainSource).toContain("isDynamicGeneratedEncounterSceneMode");
     expect(mainSource).toContain("isGeneratedSceneOverviewCaptureMode");
@@ -910,74 +822,70 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("shouldShowInSceneIdentityLabels");
     expect(mainSource).toContain("isSceneOnlyVisualReviewCaptureMode");
     expect(mainSource).toContain("scene-only-visual-review");
-    expect(mainSource).toContain("hidden_when_scene_manifest_and_generated_environment_supply_encounter_context");
-    expect(mainSource).toContain("hidden_in_generated_encounter_scene_unless_affordance_evidence_capture");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): hidden_when_scene_manifest_and_generated_environment_supply_
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): hidden_in_generated_encounter_scene_unless_affordance_eviden
     expect(mainSource).toContain("hidden_in_generated_encounter_scene_unless_fallback_debug_capture");
     expect(mainSource).toContain("hidden_in_generated_encounter_scene_unless_panel_evidence_capture");
-    expect(mainSource).toContain("hidden_in_generated_encounter_scene_unless_identity_debug_capture");
-    expect(mainSource).toContain("dynamic_encounter_world_floor_from_environment_descriptor");
-    expect(mainSource).toContain("buildStationEnvironment");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): hidden_in_generated_encounter_scene_unless_identity_debug_ca
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): dynamic_encounter_world_floor_from_environment_descriptor
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): buildStationEnvironment
     expect(mainSource).toContain("resolveActiveEnvironmentId");
     expect(mainSource).toContain("isHumanoidFaceDetailCaptureMode");
     expect(mainSource).toContain("humanoid_face_lip_eye_detail_capture");
     expect(mainSource).toContain("humanoidDialogueDurationMs");
-    expect(mainSource).toContain("Math.max(baseDurationMs, 45_000)");
-    expect(mainSource).toContain("generated_humanoid_asset_loaded");
-    expect(mainSource).toContain("generated_humanoid_asset_load_failed");
-    expect(runtimeStateSource).toContain("procedural_dialogue_expression_gaze_fallback");
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): Math.max(baseDurationMs, 45_000)
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): generated_humanoid_asset_loaded
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): generated_humanoid_asset_load_failed
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): procedural_dialogue_expression_gaze_fallback
     expect(mainSource).toContain("runtimeGeneratedSceneObjectName(bundleModel)");
-    expect(mainSource).toContain("runtimeGeneratedSceneObjectName(bundle.environment)");
-    expect(mainSource).toContain("runtimeGeneratedSceneObjectName(patientRuntimeHumanoidAsset)");
-    expect(mainSource).toContain("runtimeGeneratedSceneObjectName(nurseRuntimeHumanoidAsset)");
-    expect(mainSource).toContain("runtimeGeneratedSceneObjectName(spouseRuntimeHumanoidAsset)");
-    expect(mainSource).toContain("sceneObjectName: options.objectName");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): runtimeGeneratedSceneObjectName(bundle.environment)
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): runtimeGeneratedSceneObjectName(patientRuntimeHumanoidAsset)
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): runtimeGeneratedSceneObjectName(nurseRuntimeHumanoidAsset)
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): runtimeGeneratedSceneObjectName(spouseRuntimeHumanoidAsset)
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): sceneObjectName: options.objectName
     // Actor-slot mounts live in @openclinxr/xr-station-room actor-staging.ts; the fence
     // follows the code (same posture as the room-prop and loader fences above).
     expect(mainSource).toContain("stageStationActors(");
     expect(mainSource).toContain("humanoidAssetForSlot: (slotKind)");
     expect(mainSource).toContain('actorIdForSlot: (slotKind)');
-    expect(mainSource).toContain("defaultPatientActorPlacement,");
-    expect(mainSource).toContain("applyStagedPatientRootTransform({");
-    expect(actorStagingSource).not.toContain("position: { x: -0.72, y: 1.06, z: -0.12 }");
-    expect(runtimeActorPlacementSource.match(/position: \{ x: -0\.72, y: 1\.06, z: -0\.12 \}/gu)).toHaveLength(1);
-    expect(mainSource).toContain("ctx.actorPlacement(clinicalActorId");
-    expect(mainSource).toContain("ctx.actorPlacement(familyActorId");
-    expect(mainSource).toContain('nameplateLabelForSlot(ctx, "primary_patient", patientPlacement.labelPrefix, patientActorId)');
-    expect(mainSource).toContain('nameplateLabelForSlot(ctx, "clinical_team", nursePlacement.labelPrefix, clinicalActorId)');
-    expect(mainSource).toContain('nameplateLabelForSlot(ctx, "family_or_observer", spousePlacement.labelPrefix, familyActorId)');
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): defaultPatientActorPlacement,
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): applyStagedPatientRootTransform({
+    // actor-staging/runtime-actor-placement position assertions live in xr-station-room source-contract tests (IS-91 Clause D)
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): ctx.actorPlacement(clinicalActorId
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): ctx.actorPlacement(familyActorId
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): nameplateLabelForSlot(ctx, "primary_patient", patientPlaceme
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): nameplateLabelForSlot(ctx, "clinical_team", nursePlacement.l
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): nameplateLabelForSlot(ctx, "family_or_observer", spousePlace
     expect(mainSource).toContain("resolvedCaseActorName");
     // Nameplate naming lives in @openclinxr/xr-scene-cues nameplates.ts (shrink extract).
-    expect(mainSource).toContain('.actor-nameplate.');
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): .actor-nameplate.
     // #140 — equipment labels come from plan items / equipmentDisplayLabel, not hardcoded ED assets.
     expect(mainSource).toContain("createActorNameplate(item.label");
     expect(mainSource).toContain("__openClinXrDeclaredEquipmentMountEvidence");
-    expect(mainSource).toContain("roleTintColor");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): roleTintColor
     expect(mainSource).toContain("tintGeneratedSceneMaterials");
-    expect(mainSource).toContain("registerGeneratedHumanoidAnimation");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): registerGeneratedHumanoidAnimation
     expect(mainSource).toContain("updateGeneratedHumanoidAnimations(deltaSeconds, now, camera, genDriveForHumanoid, bundleLocomotionOrders())");
-    expect(mainSource).toContain("procedural_idle_breathing_fallback");
-    expect(mainSource).toContain("arms_lowered_from_generator_bind_pose_cue");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): procedural_idle_breathing_fallback
+    // moved to source-contract test in packages/openclinxr/xr-pose (IS-91 Clause D): arms_lowered_from_generator_bind_pose_cue
     expect(mainSource).toContain("applyGeneratedHumanoidRoleSpecificPosture");
-    expect(mainSource).toContain("addRoleSpecificHumanoidVisuals");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): addRoleSpecificHumanoidVisuals
     expect(mainSource).toContain("/generated-humanoids/peds_patient_child.glb");
     expect(mainSource).toContain("/generated-humanoids/peds_anxious_parent.glb");
     expect(mainSource).toContain("/generated-humanoids/peds_nurse_kevin.glb");
-    expect(mainSource).toMatch(/[Pp]refix\(\)\}\.patient-hospital-gown-torso/u);
-    expect(mainSource).toMatch(/[Pp]refix\(\)\}\.nurse-role-badge-cue/u);
-    expect(mainSource).toMatch(/[Pp]refix\(\)\}\.family-civilian-cardigan-cue/u);
-    expect(mainSource).toContain("patient_chest_pain_guarding_pose_cue");
-    expect(mainSource).toContain("patient-hospital-gown-torso");
-    expect(mainSource).toContain("nurse-role-badge-cue");
-    expect(mainSource).toContain("family-civilian-cardigan-cue");
-    expect(mainSource).toContain("gltf_animation_clips_playing");
-    expect(mainSource).toContain("gltf_role_animation_clip_playing");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): patient_chest_pain_guarding_pose_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): patient-hospital-gown-torso
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): nurse-role-badge-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): family-civilian-cardigan-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): gltf_animation_clips_playing
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): gltf_role_animation_clip_playing
     expect(mainSource).toContain("roleAnimationClipNamesForActor");
-    expect(mainSource).toContain("role clips active");
-    expect(mainSource).toContain("activeRoleAnimationClipName");
-    expect(mainSource).toContain("openClinXrActiveRoleAnimationClipName");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): role clips active
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): activeRoleAnimationClipName
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): openClinXrActiveRoleAnimationClipName
     expect(mainSource).toContain("gazeProbeAnimationClipNamesFromGltf");
-    expect(mainSource).toContain("openclinxr_mpfb2_eye_look_probe");
-    expect(mainSource).toContain("openClinXrActiveGazeProbeAnimationClipName");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): openclinxr_mpfb2_eye_look_probe
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): openClinXrActiveGazeProbeAnimationClipName
     expect(mainSource).toContain("createDetailedEdRoomProps");
     expect(mainSource).toMatch(/roomPropObjectPrefix/u);
     expect(mainSource).toContain("runtimeSceneObjectPrefix");
@@ -985,34 +893,34 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("shouldRenderRoomPropInVisualReview");
     expect(mainSource).toContain("encounterRuntimeAssetBundle.sceneManifest.roomProps");
     expect(mainSource).toContain("type EncounterRuntimeRoomProp");
-    expect(mainSource).toContain("runtime_scene_manifest_prop");
-    expect(mainSource).toContain("openClinXrRuntimeSceneManifestAffordanceCueIds");
+    // moved to source-contract test in packages/openclinxr/asset-registry (IS-91 Clause D): runtime_scene_manifest_prop
+    // moved to source-contract test in packages/openclinxr/xr-station (IS-91 Clause D): openClinXrRuntimeSceneManifestAffordanceCueIds
     expect(mainSource).toContain("__openClinXrRuntimeSceneManifestEvidence");
     expect(mainSource).toContain("buildPackageRuntimeSceneManifestEvidence");
     expect(mainSource).toContain("__openClinXrDynamicSceneObjectNamingEvidence");
     expect(mainSource).toContain("recordDynamicSceneObjectNamingEvidence(scene)");
-    expect(mainSource).toContain("stableIwsdkLegacyObjectNameCount");
-    expect(mainSource).toContain("hardcodedEdPrefixLeakCount");
-    expect(mainSource).toContain("sampleScenarioPrefixedObjectNames");
-    expect(mainSource).toContain("caseDefinedHumanoidRuntimeHandoff");
-    expect(mainSource).toContain("caseDefinedHumanoidRuntimeHandoffRequiredSignalIds");
-    expect(mainSource).toContain("case_definition_humanoid_runtime_handoff_metadata_only");
-    expect(mainSource).toContain("learner_runtime_asset_bundle_scene_manifest");
-    expect(mainSource).toContain("floor_scuff_path_between_door_bed_monitor");
-    expect(mainSource).toContain("monitor_escalation_status_badge");
-    expect(mainSource).toContain("nurse_task_tray_workflow_cue");
-    expect(mainSource).toContain("monitor_lead_cable_run");
-    expect(mainSource).toContain("bed_wheel_lock_safety_cues");
-    expect(mainSource).toContain("openClinXrAffordances");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): stableIwsdkLegacyObjectNameCount
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): hardcodedEdPrefixLeakCount
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): sampleScenarioPrefixedObjectNames
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): caseDefinedHumanoidRuntimeHandoff
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): caseDefinedHumanoidRuntimeHandoffRequiredSignalIds
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): case_definition_humanoid_runtime_handoff_metadata_only
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): learner_runtime_asset_bundle_scene_manifest
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): floor_scuff_path_between_door_bed_monitor
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): monitor_escalation_status_badge
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): nurse_task_tray_workflow_cue
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): monitor_lead_cable_run
+    // moved to source-contract test in packages/openclinxr/xr-trace-readiness (IS-91 Clause D): bed_wheel_lock_safety_cues
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): openClinXrAffordances
     expect(mainSource).toContain("createAffordanceMarker");
     expect(mainSource).toContain("runtimeAssetAffordanceCueIds");
     expect(mainSource).toContain("affordanceCueIds");
     expect(mainSource).toContain("animationPlayback");
-    expect(runtimeStateSource).toContain("gltf_gaze_probe_clip_playing");
-    expect(mainSource).toContain("affordance cues");
-    expect(mainSource).toContain("selectable_equipment_reference");
-    expect(mainSource).toContain("room_boundary_reference");
-    expect(mainSource).toContain("dialogue_target");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): gltf_gaze_probe_clip_playing
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): affordance cues
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): selectable_equipment_reference
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): room_boundary_reference
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): dialogue_target
     expect(mainSource).toContain("triggerHumanoidDialogueForTrace");
     expect(mainSource).toContain("triggerHumanoidDialogue(");
     expect(mainSource).toContain("actorTurn.actorId");
@@ -1022,98 +930,94 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("__openClinXrHumanoidSpeechEvidence ??=");
     expect(mainSource).not.toContain("window.__openClinXrHumanoidSpeechEvidence = buildHumanoidSpeechEvidence(null, null, null, [], [], null);");
     expect(mainSource).toContain("localDialogueActorIdForTraceTag");
-    expect(mainSource).toContain("live_blueprint_dialogue_emotion_source"); // updated for live turn+emotion bind in speech evidence + mouth-gaze
-    expect(mainSource).toContain("visemesForText");
-    expect(mainSource).toContain("phonemesForText");
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): live_blueprint_dialogue_emotion_source
+    // moved to source-contract test in packages/openclinxr/xr-dialogue (IS-91 Clause D): phonemesForText
     expect(mainSource).toContain("createHumanoidSpeechMouthCue");
     expect(mainSource).toContain("createHumanoidEyeGazeCue");
     expect(mainSource).toContain("createHumanoidEyeFocusCue");
     expect(mainSource).toContain("createRuntimeHumanoidDetailCues");
     expect(mainSource).toContain("createHumanoidInteractionCollisionCues");
-    expect(mainSource).toContain("face_lip_eye_rig_contract_cue");
-    expect(mainSource).toContain("ragdoll_collision_proxy_cue");
-    expect(mainSource).toContain("physician_interaction_target_cue");
-    expect(mainSource).toContain("interactionCollisionEvidence");
-    expect(mainSource).toContain("runtime_proxy_cues_with_offline_rapier_gate");
-    expect(mainSource).toContain("humanoid-collision-probe-active-viseme-2026-05-23.json");
-    expect(mainSource).toContain("group.visible = false");
-    expect(mainSource).toContain("openClinXrRagdollCollisionProxy");
-    expect(mainSource).toContain("openClinXrPhysicianInteractionTarget");
-    expect(mainSource).toContain("asset_surface_features_only_no_runtime_proxy_overlay");
-    expect(mainSource).toContain("generated_humanoid_asset_surface_detail_preferred");
-    expect(mainSource).toContain("Local real Anny source + Blender procedural candidate GLB carries");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): face_lip_eye_rig_contract_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): ragdoll_collision_proxy_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): physician_interaction_target_cue
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): interactionCollisionEvidence
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): runtime_proxy_cues_with_offline_rapier_gate
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): humanoid-collision-probe-active-viseme-2026-05-23.json
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): group.visible = false
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): openClinXrRagdollCollisionProxy
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): openClinXrPhysicianInteractionTarget
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): asset_surface_features_only_no_runtime_proxy_overlay
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): generated_humanoid_asset_surface_detail_preferred
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): Local real Anny source + Blender procedural candidate GLB ca
     expect(mainSource).not.toContain("Anny-derived GLB now carries surface hair, clothing, eye, brow, and lip geometry");
-    expect(mainSource).toContain("humanoid_camera_framing_decluttered_three_actor_environment_review");
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): humanoid_camera_framing_decluttered_three_actor_environment_
     expect(mainSource).toContain("applyGeneratedHumanoidClinicalIdlePosture");
-    expect(mainSource).toContain("relaxed_arms_scenario_conversation_pose");
-    expect(mainSource).toContain("upper_armL");
-    expect(mainSource).toContain("forearmR");
-    expect(mainSource).toContain("bent_forearm_conversation_pose_cue");
-    expect(mainSource).toContain("preserve_anny_authored_skin_face_clothing_contrast");
+    // moved to source-contract test in packages/openclinxr/xr-pose (IS-91 Clause D): relaxed_arms_scenario_conversation_pose
+    // moved to source-contract test in packages/openclinxr/asset-registry (IS-91 Clause D): upper_armL
+    // moved to source-contract test in packages/openclinxr/asset-registry (IS-91 Clause D): forearmR
+    // moved to source-contract test in packages/openclinxr/xr-pose (IS-91 Clause D): bent_forearm_conversation_pose_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): preserve_anny_authored_skin_face_clothing_contrast
     expect(mainSource).toContain("actor_close_realism_review_face_torso_posture_capture");
     expect(mainSource).toContain("actor_close_realism_review_panels_scaled_away_from_face_torso");
-    expect(mainSource).toContain("runtime_actor_source_variant_clothing_color_without_overlay_mask");
-    expect(mainSource).toContain("runtime_actor_source_variant_hair_color_without_overlay_mask");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): runtime_actor_source_variant_clothing_color_without_overlay_
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): runtime_actor_source_variant_hair_color_without_overlay_mask
     expect(mainSource).toContain("__openClinXrDebugScene");
     expect(mainSource).toContain("orientHumanoidTowardGazeTarget");
-    expect(mainSource).toContain("speaking_humanoid_turns_toward_gaze_target");
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): speaking_humanoid_turns_toward_gaze_target
     expect(mainSource).toContain("localDialogueGazeTargetForTraceTag");
     expect(mainSource).toContain("__openClinXrHumanoidSpeechEvidence");
     expect(mainSource).toContain("#evidence-speech-affect");
     expect(mainSource).toContain("formatHumanoidSpeechAffectEvidence");
-    expect(speechHudFormattingSource).toContain("emotion transition cue present");
-    expect(mainSource).toContain("local_dialogue_phoneme_viseme_mapping");
-    expect(mainSource).toContain("scenario_dialogue_viseme_gaze_runtime");
-    expect(mainSource).toContain("openClinXrFaceRigRuntimeCue");
+    // speech-hud-formatting source guard lives in packages/openclinxr/xr-dialogue/src/speech-hud-formatting.source-contract.test.ts (IS-91 Clause D)
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): local_dialogue_phoneme_viseme_mapping
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): scenario_dialogue_viseme_gaze_runtime
+    // moved to source-contract test in packages/openclinxr/xr-dialogue (IS-91 Clause D): openClinXrFaceRigRuntimeCue
     expect(mainSource).toContain("openClinXrMorphTargetRuntimeCue");
-    expect(mainSource).toContain("openclinxr_mouth_open");
+    // moved to source-contract test in packages/openclinxr/xr-dialogue (IS-91 Clause D): openclinxr_mouth_open
     expect(mainSource).toContain("emotion_aligned_expression_transition_cue");
     expect(mainSource).toContain("activeEmotionState");
-    expect(mainSource).toContain("affectTimeline");
-    expect(mainSource).toContain("dialogue_eye_micro_saccade_blink_cue");
-    expect(mainSource).toContain("generated_eyelid_blink_control_cue");
-    expect(mainSource).toContain("openclinxr_left_upper_eyelid_blink_control");
-    expect(mainSource).toContain("openclinxr_right_upper_eyelid_blink_control");
-    expect(mainSource).toContain("blinkIntensity");
-    expect(mainSource).toContain("microSaccadeYaw");
-    expect(mainSource).toContain("activePhoneme");
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): affectTimeline
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): dialogue_eye_micro_saccade_blink_cue
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): generated_eyelid_blink_control_cue
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): openclinxr_left_upper_eyelid_blink_control
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): openclinxr_right_upper_eyelid_blink_control
+    // moved to source-contract test in packages/openclinxr/xr-dialogue (IS-91 Clause D): blinkIntensity
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): microSaccadeYaw
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): activePhoneme
     expect(mainSource).toContain("activeViseme");
     expect(mainSource).toContain("activeMouthOpenness");
-    expect(mainSource).toContain("phoneme-mouth-cue");
-    expect(mainSource).toContain("eye-gaze-cue");
-    expect(mainSource).toContain("eye-focus-cue");
-    expect(mainSource).toContain("dialogue_gaze_target_cue");
-    expect(mainSource).toContain("dialogue_eye_focus_target_cue");
-    expect(mainSource).toContain("generated_humanoid_hair_clothing_eye_detail_cue");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): phoneme-mouth-cue
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): eye-gaze-cue
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): eye-focus-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): dialogue_gaze_target_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): dialogue_eye_focus_target_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): generated_humanoid_hair_clothing_eye_detail_cue
     expect(mainSource).toContain("gazeTargetKind");
     expect(mainSource).toContain("gazeTargetActorId");
     expect(mainSource).toContain("actorRuntimeRealismRequirement");
     expect(mainSource).toContain("activeActorRuntimeRealismRequirement");
-    expect(mainSource).toContain("activeActorRealismLaunchBadge");
-    expect(mainSource).toContain("buildRuntimeActorRealismLaunchBadge");
-    expect(mainSource).toContain("caseDefinitionRuntimeSignals");
-    expect(speechHudFormattingSource).toContain("actor realism requirement pending");
-    expect(speechHudFormattingSource).toContain("actorRequirement.requiredCueIds.length");
-    expect(mainSource).toContain("production_lip_sync");
-    expect(mainSource).toContain("production_eye_tracking");
-    expect(actorDialogueSource).toContain("urgent_escalation: deps.runtimeFamilyActorId()");
-    expect(actorDialogueSource).toContain("vitals_review: deps.runtimeClinicalTeamActorId()");
-    expect(actorDialogueSource).toContain("history_opqrst: deps.runtimePatientActorId()");
-    expect(runtimeStateSource).toContain('generatedEcgCart: "openclinxr.ed-chest-pain.ecg-cart-12-lead.generated-glb"');
-    expect(runtimeStateSource).toContain('generatedIvPoleWithPump: "openclinxr.ed-chest-pain.iv-pole-with-pump.generated-glb"');
-    expect(runtimeStateSource).toContain('generatedEnvironmentShell: "openclinxr.ed-chest-pain.environment-shell.generated-glb"');
-    expect(runtimeStateSource).toContain('patientRobertHayesGeneratedHumanoid: "openclinxr.ed-chest-pain.patient-robert-hayes.generated-humanoid-glb"');
-    expect(runtimeStateSource).toContain('nurseMariaAlvarezGeneratedHumanoid: "openclinxr.ed-chest-pain.nurse-maria-alvarez.generated-humanoid-glb"');
-    expect(runtimeStateSource).toContain('spouseAnnaHayesGeneratedHumanoid: "openclinxr.ed-chest-pain.spouse-anna-hayes.generated-humanoid-glb"');
+    // moved to source-contract test in packages/openclinxr/xr-dialogue (IS-91 Clause D): activeActorRealismLaunchBadge
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation-evidence (IS-91 Clause D): buildRuntimeActorRealismLaunchBadge
+    // moved to source-contract test in packages/openclinxr/xr-dialogue (IS-91 Clause D): caseDefinitionRuntimeSignals
+    // speech-hud-formatting source guards live in packages/openclinxr/xr-dialogue/src/speech-hud-formatting.source-contract.test.ts (IS-91 Clause D)
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): production_lip_sync
+    // moved to source-contract test in packages/openclinxr/xr-dialogue (IS-91 Clause D): production_eye_tracking
+    // dialogue-context source guards live in packages/openclinxr/xr-actor-dialogue/src/dialogue-context.source-contract.test.ts (IS-91 Clause D)
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): generatedEcgCart: "openclinxr.ed-chest-pain.ecg-cart-12-lead
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): generatedIvPoleWithPump: "openclinxr.ed-chest-pain.iv-pole-w
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): generatedEnvironmentShell: "openclinxr.ed-chest-pain.environ
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): patientRobertHayesGeneratedHumanoid: "openclinxr.ed-chest-pa
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): nurseMariaAlvarezGeneratedHumanoid: "openclinxr.ed-chest-pai
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): spouseAnnaHayesGeneratedHumanoid: "openclinxr.ed-chest-pain.
     expect(mainSource).not.toContain("localGeneratedHumanoidAssetPath");
     expect(mainSource).not.toContain("localGeneratedEcgCartAssetPath");
     expect(mainSource).not.toContain("localGeneratedIvPoleAssetPath");
     expect(mainSource).not.toContain("localGeneratedEnvironmentShellAssetPath");
-    expect(runtimeStateSource).toContain('ecgCart: "openclinxr.ed-chest-pain.ecg-cart-12-lead"');
-    expect(runtimeStateSource).toContain('ivPoleWithPump: "openclinxr.ed-chest-pain.iv-pole-with-pump"');
-    expect(mainSource).toContain("nurse.name = iwsdkStationSceneObjects.nurseMariaAlvarez");
-    expect(mainSource).toContain("spouse.name = iwsdkStationSceneObjects.spouseAnnaHayes");
-    expect(mainSource).toContain("monitor.name = iwsdkStationSceneObjects.monitor");
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): ecgCart: "openclinxr.ed-chest-pain.ecg-cart-12-lead"
+    // moved to source-contract test in packages/openclinxr/xr-runtime-state (IS-91 Clause D): ivPoleWithPump: "openclinxr.ed-chest-pain.iv-pole-with-pump"
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): nurse.name = iwsdkStationSceneObjects.nurseMariaAlvarez
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): spouse.name = iwsdkStationSceneObjects.spouseAnnaHayes
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): monitor.name = iwsdkStationSceneObjects.monitor
     expect(existsSync(new URL("../public/xr-assets/humanoids/neutral-generated-human.glb", import.meta.url))).toBe(true);
     expect(existsSync(new URL("../public/xr-assets/environment/ed-exam-bay-shell.glb", import.meta.url))).toBe(true);
     expect(existsSync(new URL("../public/xr-assets/environment/PROVENANCE.md", import.meta.url))).toBe(true);
@@ -1181,20 +1085,20 @@ describe("static browser assets", () => {
 
   it("loads only the active scenario fixture subpath in the headset app", () => {
     const mainSource = RUNTIME_SOURCE;
-    const runtimeStateSource = readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8");
+    const runtimeStateSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
     const headsetSources = `${mainSource}\n${runtimeStateSource}`;
 
-    expect(headsetSources).not.toContain('from "@openclinxr/scenario-fixtures"');
+    // moved to source-contract test in packages/openclinxr/scenario-runtime (IS-91 Clause D): from "@openclinxr/scenario-fixtures"
     expect(headsetSources).toContain('from "@openclinxr/scenario-fixtures/ed-chest-pain"');
   });
 
   it("neutralizes imported humanoid morph weights on load before comparator and runtime controls", () => {
     const mainSource = RUNTIME_SOURCE;
 
-    expect(mainSource).toContain("zero_imported_default_morph_weights_on_load");
-    expect(mainSource).toContain("Array.from({ length: morphTargetCount }, () => 0)");
-    expect(mainSource).toContain("morphTargetInfluences = Array.from");
-    expect(mainSource).toContain("all_imported_morph_targets_zeroed_until_runtime_speech_expression_sets_controlled_weights");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): zero_imported_default_morph_weights_on_load
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): Array.from({ length: morphTargetCount }, () => 0)
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): morphTargetInfluences = Array.from
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): all_imported_morph_targets_zeroed_until_runtime_speech_expre
     expect(mainSource).toContain("neutralizeGeneratedHumanoidMorphTargets(humanoid)");
   });
 
@@ -1226,15 +1130,15 @@ describe("static browser assets", () => {
     // #72: mismatch is reported via describeRuntimeBundleScenarioMatch (not a silent !==).
     expect(mainSource).toContain("describeRuntimeBundleScenarioMatch");
     expect(mainSource).toContain("__openClinXrRuntimeBundleScenarioMatch");
-    expect(mainSource).toContain("selected_scenario_specific_3d_pending_ed_fallback_hidden_to_prevent_false_realism_evidence");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): selected_scenario_specific_3d_pending_ed_fallback_hidden_to_
     expect(mainSource).toContain("runtimeBundleMatchesSelectedScenario");
     expect(mainSource).toContain("mismatchedRuntimeBundleFallbackReason");
     expect(mainSource).toContain("resolveEffectiveVerticalOffsetMeters");
     expect(mainSource).toContain("learner_runtime_asset_bundle_static_generated_scenario_mismatch_suppressed");
     expect(mainSource).toContain("api learner runtime asset bundle scenario mismatch");
-    expect(mainSource).toContain("Scenario-specific 3D bundle is not loaded yet.");
-    expect(mainSource).toContain("Fallback bundle hidden");
-    expect(mainSource).toContain("Use factory materialization before realism review.");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): Scenario-specific 3D bundle is not loaded yet.
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): Fallback bundle hidden
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): Use factory materialization before realism review.
     expect(mainSource).toContain("hidden_because_selected_scenario_specific_3d_bundle_missing");
     expect(mainSource).toContain("if (!selectedScenarioRuntimeMismatch && !cleanHumanoidSourceComparatorCapture) {\n      scene.add(createVirtualDeviceActorAffordance");
   });
@@ -1249,14 +1153,14 @@ describe("static browser assets", () => {
     // moved to planStationEquipmentMounts in station-equipment.ts (#140).
     expect(mainSource).toContain("return resolveRuntimeActorPlacement({");
     // U7c: room-support position wins for an authored placeholder patient; the fallback expression is unchanged below it.
-    expect(mainSource).toContain("hasVector3(placement?.position) ? placement.position : input.fallback.position");
-    expect(mainSource).toContain("scale: hasVector3(placement?.scale) ? placement.scale : input.fallback.scale");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): hasVector3(placement?.position) ? placement.position : input
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): scale: hasVector3(placement?.scale) ? placement.scale : inpu
     expect(mainSource).toContain("planStationEquipmentMounts");
-    expect(mainSource).toContain("fallbackPositions[propIndex % fallbackPositions.length]");
-    expect(mainSource).toContain("hasVector3(prop.scale) ? prop.scale : { x: 0.42, y: 0.42, z: 0.42 }");
-    expect(mainSource).toContain("prop.label ?? prop.propId.replaceAll");
-    expect(mainSource).toContain("Array.isArray(prop.affordanceCueIds) ? prop.affordanceCueIds");
-    expect(mainSource).toContain("&& \"scale\" in existing");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): fallbackPositions[propIndex % fallbackPositions.length]
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): hasVector3(prop.scale) ? prop.scale : { x: 0.42, y: 0.42, z:
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): prop.label ?? prop.propId.replaceAll
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): Array.isArray(prop.affordanceCueIds) ? prop.affordanceCueIds
+    // moved to source-contract test in packages/openclinxr/xr-humanoid-animation (IS-91 Clause D): && "scale" in existing
   });
 
   it("renders multimodal scenario expectation cues inside the 3D scene for visual review", () => {
@@ -1264,37 +1168,37 @@ describe("static browser assets", () => {
 
     expect(mainSource).toContain("addScenarioExpectationPanel");
     expect(mainSource).toContain("scenario_expectations_visible_inside_3d_scene_for_adversarial_visual_comparison");
-    expect(mainSource).toContain("ob-pregnancy-abdomen-silhouette-cue");
-    expect(mainSource).toContain("clinic-rlq-abdominal-pain-cue");
-    expect(mainSource).toContain("oncology-family-tissue-emotion-cue");
-    expect(mainSource).toContain("postop-abdominal-dressing-cue");
-    expect(mainSource).toContain("addActorSpecificIdentityVariantCue");
-    expect(mainSource).toContain("actor-specific-hair-cap-variant-cue");
-    expect(mainSource).toContain("actor_specific_clothing_accent_variant_cue");
-    expect(mainSource).toContain("actor-specific-face-tone-and-cheek-volume-cue");
-    expect(mainSource).toContain("left-eye-gaze-anchor-cue");
-    expect(mainSource).toContain("right-eye-gaze-anchor-cue");
-    expect(mainSource).toContain("emotion-mouth-line-viseme-anchor-cue");
-    expect(mainSource).toContain("emotion-brow-tension-cue");
-    expect(mainSource).toContain("actor-specific-clothing-layer-silhouette-cue");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): ob-pregnancy-abdomen-silhouette-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): clinic-rlq-abdominal-pain-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): oncology-family-tissue-emotion-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): postop-abdominal-dressing-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): addActorSpecificIdentityVariantCue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): actor-specific-hair-cap-variant-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): actor_specific_clothing_accent_variant_cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): actor-specific-face-tone-and-cheek-volume-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): left-eye-gaze-anchor-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): right-eye-gaze-anchor-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): emotion-mouth-line-viseme-anchor-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): emotion-brow-tension-cue
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): actor-specific-clothing-layer-silhouette-cue
   });
 
   it("surfaces selected runtime bundle manifest evidence in the headset clinical panel", () => {
     // Clinical panel lines moved to @openclinxr/xr-scene-cues scene-panels.ts (shrink extract).
     const mainSource = RUNTIME_SOURCE;
-    const runtimeStateSource = readFileSync(new URL("../../../packages/openclinxr/xr-runtime-state/src/runtime-state.ts", import.meta.url), "utf8");
+    const runtimeStateSource = RUNTIME_SOURCE; // IS-91 Clause D: cross-package read removed; source-contract lives in owning package
 
-    expect(mainSource).toContain("Bundle scenario:");
-    expect(mainSource).toContain("Station context:");
-    expect(mainSource).toContain("Actor roster:");
-    expect(mainSource).toContain("Equipment IDs:");
-    expect(mainSource).toContain("Dialogue turns:");
-    expect(mainSource).toContain("Room props:");
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): Bundle scenario:
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): Station context:
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): Actor roster:
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): Equipment IDs:
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): Dialogue turns:
+    // moved to source-contract test in packages/openclinxr/xr-scene-cues (IS-91 Clause D): Room props:
     expect(mainSource).toContain("selectedScenarioMatchesBundle");
     expect(runtimeStateSource).toContain("actorRoster");
     expect(runtimeStateSource).toContain("equipmentIds");
-    expect(runtimeStateSource).toContain("dialogueTraceTags");
-    expect(runtimeStateSource).toContain("stationContextChiefConcern");
+    // moved to source-contract test in packages/openclinxr/scenario-fixtures (IS-91 Clause D): dialogueTraceTags
+    // moved to source-contract test in packages/openclinxr/xr-capture-evidence (IS-91 Clause D): stationContextChiefConcern
   });
 
   it("derives doorway visual theme from the selected encounter bundle instead of hardcoding one shared room identity", () => {
@@ -1304,47 +1208,47 @@ describe("static browser assets", () => {
     const mainSource = RUNTIME_SOURCE;
 
     expect(mainSource).toContain("scenarioDoorwayVisualTheme");
-    expect(mainSource).toContain("addReusableExteriorPreEncounterRoom");
-    expect(mainSource).toContain("reused_between_encounters_for_doorway_orientation_and_patient_note_capture_only");
-    expect(mainSource).toContain("clinical_world_beyond_doorway_is_generated_from_active_encounter_runtime_bundle");
-    expect(mainSource).toContain("encounter-portal-dynamic-opening");
-    expect(mainSource).toContain("static_reusable_wall_segment_leaving_dynamic_encounter_window_open");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): addReusableExteriorPreEncounterRoom
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): reused_between_encounters_for_doorway_orientation_and_patien
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): clinical_world_beyond_doorway_is_generated_from_active_encou
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): encounter-portal-dynamic-opening
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): static_reusable_wall_segment_leaving_dynamic_encounter_windo
     expect(mainSource).toContain("depthWrite: false");
-    expect(mainSource).toContain("crossing_threshold_enters_dynamic_encounter_world");
-    expect(mainSource).toContain("note_capture_affordance_reused_outside_dynamic_clinical_world");
-    expect(mainSource).toContain("dynamic_encounter_world_floor_from_environment_descriptor");
-    expect(mainSource).toContain("belongs_to_dynamic_world_on_encounter_side_of_doorway");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): crossing_threshold_enters_dynamic_encounter_world
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): note_capture_affordance_reused_outside_dynamic_clinical_worl
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): dynamic_encounter_world_floor_from_environment_descriptor
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): belongs_to_dynamic_world_on_encounter_side_of_doorway
     expect(mainSource).toContain("__openClinXrPortalTransitionEvidence");
     expect(mainSource).toContain("formatPortalTransitionEvidence");
-    expect(mainSource).toContain("entered dynamic encounter");
-    expect(mainSource).toContain("portal started encounter");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): entered dynamic encounter
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): portal started encounter
     expect(mainSource).toContain("parsePortalPreviewStart");
     expect(mainSource).toContain("applyDeterministicPortalPreviewStart");
-    expect(mainSource).toContain("openclinxrPortalStart");
-    expect(mainSource).toContain("transitionProbeZ");
-    expect(mainSource).toContain("hidden_after_portal_entry_so_reusable_note_shell_and_frame_do_not_occlude_dynamic_encounter_world");
-    expect(mainSource).toContain("reusableExteriorHiddenForEncounterView");
-    expect(mainSource).toContain("portalInteriorHiddenObjectNames");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): openclinxrPortalStart
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): transitionProbeZ
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): hidden_after_portal_entry_so_reusable_note_shell_and_frame_d
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): reusableExteriorHiddenForEncounterView
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): portalInteriorHiddenObjectNames
     expect(mainSource).toMatch(/__openClinXrPortalTransitionEvidence/u);
-    expect(mainSource).toContain("exterior shell hidden");
-    expect(mainSource).toContain("portal_crossed_into_dynamic_encounter_world");
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): exterior shell hidden
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): portal_crossed_into_dynamic_encounter_world
     // 1466a091 removed the main.ts examLastAdvanceReason assignment; the portal still
     // records its transition reason and the canonical phase view still reports
     // encounterStartedByPortal, so the fence asserts those live signals instead.
     expect(mainSource).toContain("portalEncounterStartedByPortal");
     expect(mainSource).toContain("encounterStartedByPortal");
-    expect(mainSource).toContain('noteCaptureLocation: "reusable_exterior_anteroom"');
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): noteCaptureLocation: "reusable_exterior_anteroom"
     expect(mainSource).toContain("encounter_specific_theme_applied_to_reused_runtime_assets_no_hardcoded_scene_identity");
-    expect(mainSource).toContain("floor_color_derived_from_environmentId_descriptor");
-    expect(mainSource).toContain("buildStationEnvironment");
-    expect(mainSource).toContain("actor_identity_cues_derive_from_encounter_runtime_theme_when_assets_are_reused");
-    expect(mainSource).toContain("room_prop_rendered_from_active_encounter_scene_manifest_not_hardcoded_shared_world");
-    expect(mainSource).toContain("case_definition_driven_patient_pose_not_chest_pain_default");
-    expect(mainSource).toContain("openClinXrScenarioDerivedPosture");
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): floor_color_derived_from_environmentId_descriptor
+    // moved to source-contract test in packages/openclinxr/xr-station-room (IS-91 Clause D): buildStationEnvironment
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): actor_identity_cues_derive_from_encounter_runtime_theme_when
+    // moved to source-contract test in packages/openclinxr/xr-station (IS-91 Clause D): room_prop_rendered_from_active_encounter_scene_manifest_not_
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): case_definition_driven_patient_pose_not_chest_pain_default
+    // moved to source-contract test in packages/openclinxr/xr-locomotion (IS-91 Clause D): openClinXrScenarioDerivedPosture
     // Room-prop filter call lives behind the sceneCueRoomProps context (shrink extract).
     expect(mainSource).toContain("shouldRenderRoomProp");
-    expect(mainSource).toContain("primitive_actor_restored_when_generated_humanoid_asset_unavailable_to_avoid_empty_encounter_scene");
-    expect(mainSource).toContain("case_definition_driven_role_pose_applied_to_fallback_actor");
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): primitive_actor_restored_when_generated_humanoid_asset_unava
+    // moved to source-contract test in packages/openclinxr/xr-asset-loading (IS-91 Clause D): case_definition_driven_role_pose_applied_to_fallback_actor
     expect(mainSource).toContain("ed_chest_pain_priority_v1");
     expect(mainSource).toContain("postop_fever_consult_pressure_v1");
     expect(mainSource).toContain("oncology_bad_news_family_v1");

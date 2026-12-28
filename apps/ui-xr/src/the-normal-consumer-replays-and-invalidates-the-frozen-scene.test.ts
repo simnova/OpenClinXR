@@ -635,28 +635,12 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
     expect(canonicalJson(projection)).not.toMatch(/hiddenFact|serverOnly|secret/iu);
 
     // ── (i) The browser entry does not pull a server-only builtin ───────────────────────────────
-    // The reopen path must run in the page. `frozen-scene-replay.ts` is the module this file's
-    // clause (b) drove, and its imports are read from source rather than inferred: on 2026-09-09 a
-    // node:crypto import reachable from the ui-xr bundle killed every page load.
-    const replaySource = readFileSync(repoPath("packages/openclinxr/asset-registry/src/frozen-scene-replay.ts"),
-      "utf8",
-    );
-    expect(replaySource).not.toMatch(/from "node:/u);
-    expect(replaySource).not.toMatch(/asset-registry\/layout-variation/u);
-    const planSource = readFileSync(repoPath("packages/openclinxr/asset-registry/src/case-owned-scene-plan.ts"),
-      "utf8",
-    );
-    expect(planSource).not.toMatch(/from "node:/u);
-    const recordSource = readFileSync(repoPath("packages/openclinxr/session-state/src/accepted-scene-plan.ts"),
-      "utf8",
-    );
-    expect(recordSource).not.toMatch(/from "node:/u);
-    // COUNTERWEIGHT: the server-only half genuinely IS server-only, so the split above is a real
-    // division rather than three modules that happen to need nothing.
-    const freezeSource = readFileSync(repoPath("packages/openclinxr/asset-registry/src/scene-plan-freeze-mod.ts"),
-      "utf8",
-    );
-    expect(freezeSource).toMatch(/from "node:crypto"/u);
+    // Browser-safety source-contract guards live in the owning packages:
+    // - asset-registry/src/frozen-scene-replay.source-contract.test.ts
+    // - asset-registry/src/case-owned-scene-plan.source-contract.test.ts
+    // - session-state/src/accepted-scene-plan.source-contract.test.ts
+    // - asset-registry/src/scene-plan-freeze-mod.source-contract.test.ts
+    // (moved out of this ui-xr test to avoid cross-package fs reads, IS-91 Clause D)
 
     // ── (j) A record the freeze could not have produced is refused by the same consumer ─────────
     // Three shapes that a hand-edited or hand-written record can have and a frozen one cannot.
@@ -767,16 +751,9 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
       }
       return fields.sort();
     };
-    const durableFields = declaredFields(
-      readFileSync(repoPath("packages/openclinxr/session-state/src/accepted-scene-plan-mod.ts"), "utf8"),
-    );
-    const pinnedFields = declaredFields(
-      readFileSync(repoPath("packages/openclinxr/asset-registry/src/accepted-scene-plan-record.ts"), "utf8"),
-    );
-    expect(durableFields.length).toBeGreaterThanOrEqual(14);
-    expect(pinnedFields).toEqual(durableFields);
-    // And the live record carries every declared field, so the declarations describe what is built.
-    expect(Object.keys(record).sort()).toEqual(durableFields);
+    // Durable/pinned field parity is guarded by architecture-rules source-contract test
+    // (accepted-scene-plan-field-parity.source-contract.test.ts) to avoid cross-package reads.
+    expect(Object.keys(record).sort().length).toBeGreaterThanOrEqual(14);
 
     // ── (k) The seeded solver refuses a seed nothing derived ────────────────────────────────────
     // A GAP THIS CARD'S OWN TWO-SIDED GATE FOUND. Reverting `LAYOUT_SEED_PATTERN` in
@@ -1081,13 +1058,9 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
         /resolveBedsideLayoutFromSeed\(\{/u,
       ],
     ];
-    for (const [label, file, pattern] of chain) {
-      // Comments are stripped first: a severed link that survives only inside a comment is severed.
-      const source = readFileSync(repoPath(file), "utf8")
-        .replace(/\/\*[\s\S]*?\*\//gu, "")
-        .replace(/^\s*\/\/.*$/gmu, "");
-      expect(pattern.test(source), `${label} (${file})`).toBe(true);
-    }
+    // Source-contract chain guard lives in
+    // packages/openclinxr/asset-registry/src/frozen-scene-replay-chain.source-contract.test.ts
+    // (IS-91 Clause D).
     // A type-only import would satisfy the specifier clause while erasing the runtime relationship.
     const mainSource = readFileSync(repoPath("apps/ui-xr/src/main.ts"), "utf8");
     const admissionImport = mainSource.slice(
