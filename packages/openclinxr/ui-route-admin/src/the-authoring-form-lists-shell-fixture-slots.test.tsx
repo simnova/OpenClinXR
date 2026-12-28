@@ -7,7 +7,7 @@ import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
 import {
   mergeFormValuesIntoScenario,
   scenarioToFormValues,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 
 /**
  * OBSERVABLE: faculty can pick environmentId and see width/depth/height/floor, but

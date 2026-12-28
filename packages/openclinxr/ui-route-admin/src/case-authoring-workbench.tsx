@@ -21,21 +21,24 @@ import { type ReactElement, useCallback, useEffect, useMemo, useState } from "re
 import { ActorPhenotypeFields } from "./actor-phenotype-fields.js";
 import { ActorTouchResponseFields } from "./actor-touch-response-fields.js";
 import { AssetNeedsPanel } from "./asset-needs-panel.js";
-import { actorFormFromDraft, extractScenario, extractScenarioList, structuredCloneScenario } from "./case-authoring-io.js";
 import {
+  actorFormFromDraft,
   actorRoleOptions,
   caseAuthoringClaimBoundary,
   collectTouchResponseTraceTags,
   createActorDraft,
   exportScenarioJson,
+  extractScenario,
+  extractScenarioList,
   habitusOptions,
   mergeFormValuesIntoScenario,
   type ScenarioFormValues,
   scenarioStatusOptions,
   scenarioToFormValues,
+  structuredCloneScenario,
   supportSurfaceOptions,
   validateScenarioDraft,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 import { EmotionPolicyPanel } from "./emotion-policy-panel.js";
 import { EncounterEnvironmentPanel } from "./encounter-environment-panel.js";
 import { EquipmentPanel } from "./equipment-panel.js";
@@ -159,7 +162,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
 
   const handleImport = useCallback(() => {
     // Lazy import to avoid a hard dependency cycle in the model module surface.
-    import("./case-authoring-model.js")
+    import("@openclinxr/case-authoring")
       .then(({ parseScenarioJson }) => {
         const result = parseScenarioJson(importText);
         if (result.ok) {

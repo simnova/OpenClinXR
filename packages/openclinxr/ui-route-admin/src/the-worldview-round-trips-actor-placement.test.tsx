@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { mergeFormValuesIntoScenario, scenarioToFormValues } from "@openclinxr/case-authoring";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -14,10 +14,13 @@ import { describe, expect, it } from "vitest";
  * project placement. actorFromFormValue does not copy preserved.placement.
  *
  * Diagnosis header IMMUTABLE. Flip it.fails → it and append ## FIXED.
+ *
+ * ## REWRITTEN (SP1, 2026-12-28)
+ * The model moved to @openclinxr/case-authoring, so these clauses no longer
+ * read its source text (a cross-package filesystem read). They assert the
+ * same behaviour — plus the blind-form case the FIXED note below says source
+ * slices cannot see — through the public interface.
  */
-
-const SRC = dirname(fileURLToPath(import.meta.url));
-const MODEL = readFileSync(join(SRC, "case-authoring-model.ts"), "utf8");
 
 /**
  * ## FIXED (W11, tsk_250729c006996e58)
@@ -42,25 +45,57 @@ const MODEL = readFileSync(join(SRC, "case-authoring-model.ts"), "utf8");
  * The blind-form case is the one no clause here reaches: a form that never surfaces the
  * control must not strip authored staging.
  */
+const patientId = "patient_robert_hayes_v1";
+
 describe("the worldview round-trips actor placement", () => {
   it("(1) scenarioToFormValues projects actor.placement", () => {
-    const slice = MODEL.slice(
-      MODEL.indexOf("export function scenarioToFormValues"),
-      MODEL.indexOf("function cleanStrings"),
+    const basePatient = edChestPainScenario.actors.find((actor) => actor.actorId === patientId);
+    const formValues = scenarioToFormValues(edChestPainScenario);
+    expect(formValues.actors.find((actor) => actor.actorId === patientId)?.placement).toEqual(
+      basePatient?.placement,
     );
-    expect(slice).toMatch(/placement/);
+    expect(basePatient?.placement).toBeDefined();
   });
 
   it("(2) actorFromFormValue copies placement onto the merged actor", () => {
-    const slice = MODEL.slice(
-      MODEL.indexOf("function actorFromFormValue"),
-      MODEL.indexOf("export function mergeFormValuesIntoScenario"),
+    const basePatient = edChestPainScenario.actors.find((actor) => actor.actorId === patientId);
+    const edited = mergeFormValuesIntoScenario(
+      edChestPainScenario,
+      (() => {
+        const formValues = scenarioToFormValues(edChestPainScenario);
+        const formPatient = formValues.actors.find((actor) => actor.actorId === patientId);
+        if (formPatient?.placement) {
+          formPatient.placement = {
+            ...formPatient.placement,
+            supportSurface: "chair",
+            plantOffsetMeters: { x: -0.55, y: 0, z: -0.9 },
+          };
+        }
+        return formValues;
+      })(),
     );
-    expect(slice).toMatch(/placement/);
+    expect(validateScenario(edited)).toEqual({ ok: true });
+    expect(edited.actors.find((actor) => actor.actorId === patientId)?.placement).toEqual({
+      supportSurface: "chair",
+      plantOffsetMeters: { x: -0.55, y: 0, z: -0.9 },
+    });
+
+    // BLIND FORM: no placement value at all preserves the imported staging.
+    const blindValues = scenarioToFormValues(edChestPainScenario);
+    const blindPatient = blindValues.actors.find((actor) => actor.actorId === patientId);
+    if (blindPatient) {
+      blindPatient.placement = undefined;
+    }
+    const blind = mergeFormValuesIntoScenario(edChestPainScenario, blindValues);
+    expect(blind.actors.find((actor) => actor.actorId === patientId)?.placement).toEqual(basePatient?.placement);
   });
 
   it("(3) COUNTERWEIGHT: communicationProfile still round-trips by name", () => {
-    expect(MODEL).toMatch(/communicationProfile/);
+    const basePatient = edChestPainScenario.actors.find((actor) => actor.actorId === patientId);
+    const merged = mergeFormValuesIntoScenario(edChestPainScenario, scenarioToFormValues(edChestPainScenario));
+    expect(merged.actors.find((actor) => actor.actorId === patientId)?.communicationProfile).toEqual(
+      basePatient?.communicationProfile,
+    );
   });
 });
 

@@ -10,7 +10,7 @@
 import { ENVIRONMENT_SHELL_DESCRIPTORS } from "@openclinxr/asset-registry";
 import { Alert, Card, Form, Input, InputNumber, Select, Space, Typography } from "antd";
 import { type ReactElement, useMemo } from "react";
-import type { ScenarioFormValues } from "./case-authoring-model.js";
+import type { ScenarioFormValues } from "@openclinxr/case-authoring";
 
 /** Option source stays the shared registry — never a hardcoded list. */
 const environmentOptions = Object.values(ENVIRONMENT_SHELL_DESCRIPTORS).map((descriptor) => ({

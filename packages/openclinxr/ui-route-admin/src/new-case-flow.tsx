@@ -9,8 +9,7 @@ import { Alert, Button, Card, Input, InputNumber, Modal, Select, Space, Steps, T
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { buildTryCaseInRoomUrl, isApprovedAndCompleteScenario } from "./try-case-in-room.js";
-import { extractScenario, extractScenarioList } from "./case-authoring-io.js";
-import { scenarioToFormValues, validateScenarioDraft } from "./case-authoring-model.js";
+import { extractScenario, extractScenarioList, scenarioToFormValues, validateScenarioDraft } from "@openclinxr/case-authoring";
 import type { CaseAuthoringApiClient } from "./case-authoring-workbench.js";
 import {
   APPEARANCE_BUILD_OPTIONS,

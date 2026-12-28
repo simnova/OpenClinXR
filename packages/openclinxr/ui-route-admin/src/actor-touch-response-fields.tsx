@@ -5,7 +5,7 @@ import {
   createTouchResponseDraft,
   interactionEmotionOptions,
   touchResponseKindOptions,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 
 /**
  * Per-actor touch-response rows (ActorCard.bodyMechanics.touchResponses).

@@ -1,6 +1,10 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import {
+  createEmptyScenarioDraft,
+  mergeFormValuesIntoScenario,
+  scenarioToFormValues,
+} from "@openclinxr/case-authoring";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -14,26 +18,50 @@ import { describe, expect, it } from "vitest";
  * those keys (case-authoring-model.ts:174-191).
  *
  * Diagnosis header IMMUTABLE. Flip it.fails → it and append ## FIXED.
+ *
+ * ## REWRITTEN (SP1, 2026-12-28)
+ * The model moved to @openclinxr/case-authoring, so these clauses no longer
+ * read its source text (a cross-package filesystem read). They assert the
+ * same behaviour through the public interface: form values carry governance
+ * and reviewRubric, edited values round-trip onto the scenario, members the
+ * form does not surface are preserved from the base, and the empty draft
+ * still ships formative governance.
  */
-
-const SRC = dirname(fileURLToPath(import.meta.url));
-const MODEL = readFileSync(join(SRC, "case-authoring-model.ts"), "utf8");
-const SLICE = MODEL.slice(
-  MODEL.indexOf("export type ScenarioFormValues"),
-  MODEL.indexOf("export type ScenarioActorFormValue"),
-);
 
 describe("the worldview authors governance and review rubric", () => {
   it("(1) ScenarioFormValues includes governance", () => {
-    expect(SLICE).toMatch(/governance/);
+    const formValues = scenarioToFormValues(edChestPainScenario);
+    expect(formValues.governance).toEqual(edChestPainScenario.governance);
+    formValues.governance = {
+      ...formValues.governance,
+      validationLimitations: ["Edited limitation for this station."],
+    };
+    const merged = mergeFormValuesIntoScenario(edChestPainScenario, formValues);
+    expect(validateScenario(merged)).toEqual({ ok: true });
+    expect(merged.governance.validationLimitations).toEqual(["Edited limitation for this station."]);
+    // Members the form does not surface survive from the base.
+    expect(merged.governance.requiredReviewerRoles).toEqual(edChestPainScenario.governance.requiredReviewerRoles);
+    expect(merged.governance.sourceIds).toEqual(edChestPainScenario.governance.sourceIds);
+    expect(merged.governance.safetyCriticalTraceTags).toEqual(
+      edChestPainScenario.governance.safetyCriticalTraceTags,
+    );
+    expect(merged.governance.hiddenFactPolicy).toEqual(edChestPainScenario.governance.hiddenFactPolicy);
   });
 
   it("(2) ScenarioFormValues includes reviewRubric", () => {
-    expect(SLICE).toMatch(/reviewRubric/);
+    const formValues = scenarioToFormValues(edChestPainScenario);
+    expect(formValues.reviewRubric).toEqual(edChestPainScenario.reviewRubric);
+    const firstRow = formValues.reviewRubric?.[0];
+    if (firstRow) {
+      firstRow.label = "Edited focused history";
+    }
+    const merged = mergeFormValuesIntoScenario(edChestPainScenario, formValues);
+    expect(validateScenario(merged)).toEqual({ ok: true });
+    expect(merged.reviewRubric?.[0]?.label).toBe("Edited focused history");
   });
 
   it("(3) COUNTERWEIGHT: createEmptyScenarioDraft still ships formative governance", () => {
-    expect(MODEL).toContain('scoreUseLabel: "formative_local_only"');
+    expect(createEmptyScenarioDraft().governance.scoreUseLabel).toBe("formative_local_only");
   });
 });
 

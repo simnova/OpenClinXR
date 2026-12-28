@@ -1,0 +1,31 @@
+{
+  "entrypoints": {
+    ".": [
+      "ScenarioFormValues",
+      "actorFormFromDraft",
+      "actorRoleOptions",
+      "assetTypeOptions",
+      "authoredEnvironment",
+      "caseAuthoringClaimBoundary",
+      "collectTouchResponseTraceTags",
+      "complianceRegionOptions",
+      "createActorDraft",
+      "createAssetNeedDraft",
+      "createEmptyScenarioDraft",
+      "createTouchResponseDraft",
+      "exportScenarioJson",
+      "extractScenario",
+      "extractScenarioList",
+      "habitusOptions",
+      "interactionEmotionOptions",
+      "mergeFormValuesIntoScenario",
+      "parseScenarioJson",
+      "scenarioStatusOptions",
+      "scenarioToFormValues",
+      "structuredCloneScenario",
+      "supportSurfaceOptions",
+      "touchResponseKindOptions",
+      "validateScenarioDraft"
+    ]
+  }
+}

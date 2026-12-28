@@ -1,0 +1,142 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/asset-registry",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ENVIRONMENT_SHELL_DESCRIPTORS",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/case-authoring",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "caseAuthoringClaimBoundary",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "collectTouchResponseTraceTags",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createActorDraft",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createEmptyScenarioDraft",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createTouchResponseDraft",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "exportScenarioJson",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "mergeFormValuesIntoScenario",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "parseScenarioJson",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "scenarioToFormValues",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "validateScenarioDraft",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/domain",
+    "entrypoint": "./claim-language",
+    "names": [
+      {
+        "name": "findUnsafeClaimLanguage",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/shared-schemas",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ActorCard",
+        "kind": "type"
+      },
+      {
+        "name": "ActorPhenotype",
+        "kind": "type"
+      },
+      {
+        "name": "BodyMechanics",
+        "kind": "type"
+      },
+      {
+        "name": "ComplianceRegion",
+        "kind": "type"
+      },
+      {
+        "name": "InteractionEmotion",
+        "kind": "type"
+      },
+      {
+        "name": "Scenario",
+        "kind": "type"
+      },
+      {
+        "name": "TouchResponse",
+        "kind": "type"
+      },
+      {
+        "name": "ValidationResult",
+        "kind": "type"
+      },
+      {
+        "name": "validateScenario",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

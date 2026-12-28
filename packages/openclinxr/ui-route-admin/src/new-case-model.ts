@@ -16,7 +16,7 @@ import {
   createEmptyScenarioDraft,
   mergeFormValuesIntoScenario,
   scenarioToFormValues,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 
 /**
  * Plain-answers builder for a brand-new case.

@@ -2,7 +2,7 @@
  * Asset-needs authoring for a case (scenario.assetNeeds rows: assetId, assetType,
  * description, licenseStatus). Row-based editor bound to the form `assetNeeds`
  * field; the list round-trips onto scenario.assetNeeds via the shared model
- * (case-authoring-model merge). assetType is a closed enum Select (AssetKindSchema);
+ * (@openclinxr/case-authoring merge). assetType is a closed enum Select (AssetKindSchema);
  * licenseStatus stays free text — enum authoring is out of scope. Not 3D placement.
  */
 
@@ -11,7 +11,7 @@ import type { ReactElement } from "react";
 import {
   assetTypeOptions,
   createAssetNeedDraft,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 
 function toOptions(values: readonly string[]): { label: string; value: string }[] {
   return values.map((value) => ({ label: value, value }));

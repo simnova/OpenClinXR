@@ -6,7 +6,7 @@ import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
 import {
   mergeFormValuesIntoScenario,
   scenarioToFormValues,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 
 /**
  * OBSERVABLE: faculty cannot edit scenario.assetNeeds. The workbench has no

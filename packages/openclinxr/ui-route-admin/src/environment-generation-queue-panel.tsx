@@ -12,7 +12,7 @@ import { FactoryStationCards } from "@openclinxr/ui-shared/admin-factory-station
 import { lazy, type ReactElement, Suspense, useEffect, useMemo } from "react";
 import { ConnectNodesRow } from "./connect-nodes-row.js";
 import type { CreateScenarioSceneGenerationRequestResult, ScenarioSceneGenerationRequestPublicationReadiness, ScenarioSceneGenerationRequestQueue } from "./admin-review-types.js";
-import { supportSurfaceOptions } from "./case-authoring-model.js";
+import { supportSurfaceOptions } from "@openclinxr/case-authoring";
 import type { CompileEdge } from "@openclinxr/ui-shared/admin-compile-graph-canvas";
 import {
   buildFacultyCompileLockColumns,

@@ -3,7 +3,7 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
-import { createEmptyScenarioDraft } from "./case-authoring-model.js";
+import { createEmptyScenarioDraft } from "@openclinxr/case-authoring";
 import {
   APPEARANCE_SEX_OPTIONS,
   appearanceAnswersOfPhenotype,

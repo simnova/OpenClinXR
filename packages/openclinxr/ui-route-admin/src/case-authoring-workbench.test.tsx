@@ -14,7 +14,7 @@ import {
   parseScenarioJson,
   type ScenarioFormValues,
   scenarioToFormValues,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
 
 function PhenotypeExportHarness() {

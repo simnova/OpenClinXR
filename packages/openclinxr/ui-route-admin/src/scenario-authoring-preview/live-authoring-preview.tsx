@@ -1,7 +1,7 @@
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { Form } from "antd";
 import { type ReactElement, useMemo } from "react";
-import { mergeFormValuesIntoScenario, type ScenarioFormValues } from "../case-authoring-model.js";
+import { mergeFormValuesIntoScenario, type ScenarioFormValues } from "@openclinxr/case-authoring";
 import { ScenarioAuthoringPreviewPanel } from "./scenario-authoring-preview-panel.js";
 
 /**

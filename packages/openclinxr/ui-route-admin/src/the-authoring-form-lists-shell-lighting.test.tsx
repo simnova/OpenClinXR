@@ -7,7 +7,7 @@ import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
 import {
   mergeFormValuesIntoScenario,
   scenarioToFormValues,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 
 /**
  * OBSERVABLE: Encounter environment panel lists floor/wall hex and fixtureSlots,

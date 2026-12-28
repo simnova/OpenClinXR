@@ -59,6 +59,9 @@
       "path": "./packages/openclinxr/capability-gateway"
     },
     {
+      "path": "./packages/openclinxr/case-authoring"
+    },
+    {
       "path": "./packages/openclinxr/config-rolldown"
     },
     {

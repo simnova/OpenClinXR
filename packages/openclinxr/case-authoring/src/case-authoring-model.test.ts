@@ -13,7 +13,7 @@ import {
   parseScenarioJson,
   scenarioToFormValues,
   validateScenarioDraft,
-} from "./case-authoring-model.js";
+} from "@openclinxr/case-authoring";
 
 describe("case authoring model", () => {
   it("keeps the claim boundary aligned with the protected notEvidenceFor contract", () => {

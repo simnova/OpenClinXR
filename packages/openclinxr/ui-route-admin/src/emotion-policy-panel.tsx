@@ -12,7 +12,7 @@
 
 import { Button, Card, Form, Select, Space } from "antd";
 import type { ReactElement } from "react";
-import { interactionEmotionOptions } from "./case-authoring-model.js";
+import { interactionEmotionOptions } from "@openclinxr/case-authoring";
 
 const emotionSelectOptions = interactionEmotionOptions.map((value) => ({ label: value, value }));
 const emotionEventKindOptions = [

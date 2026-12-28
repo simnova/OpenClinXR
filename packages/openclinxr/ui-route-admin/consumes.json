@@ -66,6 +66,112 @@
     ]
   },
   {
+    "provider": "@openclinxr/case-authoring",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ScenarioFormValues",
+        "kind": "type"
+      },
+      {
+        "name": "actorFormFromDraft",
+        "kind": "runtime"
+      },
+      {
+        "name": "actorRoleOptions",
+        "kind": "runtime"
+      },
+      {
+        "name": "assetTypeOptions",
+        "kind": "runtime"
+      },
+      {
+        "name": "authoredEnvironment",
+        "kind": "runtime"
+      },
+      {
+        "name": "caseAuthoringClaimBoundary",
+        "kind": "runtime"
+      },
+      {
+        "name": "collectTouchResponseTraceTags",
+        "kind": "runtime"
+      },
+      {
+        "name": "complianceRegionOptions",
+        "kind": "runtime"
+      },
+      {
+        "name": "createActorDraft",
+        "kind": "runtime"
+      },
+      {
+        "name": "createAssetNeedDraft",
+        "kind": "runtime"
+      },
+      {
+        "name": "createEmptyScenarioDraft",
+        "kind": "runtime"
+      },
+      {
+        "name": "createTouchResponseDraft",
+        "kind": "runtime"
+      },
+      {
+        "name": "exportScenarioJson",
+        "kind": "runtime"
+      },
+      {
+        "name": "extractScenario",
+        "kind": "runtime"
+      },
+      {
+        "name": "extractScenarioList",
+        "kind": "runtime"
+      },
+      {
+        "name": "habitusOptions",
+        "kind": "runtime"
+      },
+      {
+        "name": "interactionEmotionOptions",
+        "kind": "runtime"
+      },
+      {
+        "name": "mergeFormValuesIntoScenario",
+        "kind": "runtime"
+      },
+      {
+        "name": "parseScenarioJson",
+        "kind": "runtime"
+      },
+      {
+        "name": "scenarioStatusOptions",
+        "kind": "runtime"
+      },
+      {
+        "name": "scenarioToFormValues",
+        "kind": "runtime"
+      },
+      {
+        "name": "structuredCloneScenario",
+        "kind": "runtime"
+      },
+      {
+        "name": "supportSurfaceOptions",
+        "kind": "runtime"
+      },
+      {
+        "name": "touchResponseKindOptions",
+        "kind": "runtime"
+      },
+      {
+        "name": "validateScenarioDraft",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/domain",
     "entrypoint": ".",
     "names": [
