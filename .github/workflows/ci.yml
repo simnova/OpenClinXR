@@ -106,10 +106,20 @@ jobs:
         # it against the manifest sha256. Fails if any is unavailable.
         run: pnpm assets:materialize --from git --strict
 
-      # No zsh, Playwright or Python setup in this job: build, typecheck and
-      # unit need none of them (the unit suite's one tools test spawns a bare
-      # stdlib-only python3, which the ubuntu image already ships; every
-      # browser/python/zsh consumer lives in the spine-suite shard).
+      # No zsh or Playwright in this job: build, typecheck and unit need
+      # neither. Python setup IS needed though: unit tests spawn python3
+      # and require the pip requirements (e.g. numpy in the hair-generate
+      # station tests); the bare runner python3 is stdlib-only.
+      - name: Setup Python (spine python check; mise pins python 3.13)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/spine/python-requirements.txt
+
+      - name: Install python test deps
+        run: python -m pip install -r tools/spine/python-requirements.txt
+
       - name: Spine shard unit (build, typecheck, unit)
         # pull_request: affected base resolved above (empty = full shard).
         # push to main: the resolve step is skipped, so this is empty and
