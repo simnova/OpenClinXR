@@ -28,18 +28,19 @@ import {
  * so neither spine nor workflow files needed touching.
  *
  * MEASURED 2026-12-27 (IS85 landing; AST/checker scan in `public-interfaces.ts`, cross-
- * checked against the read-only regex analysis in logs-is85; correction counts updated
- * 2026-12-27 after the pilot restoration below). Checker-published rows:
+ * checked against the read-only regex analysis in logs-is85; counts updated 2026-12-27
+ * after the final pilot correction below). Checker-published rows:
  * 1,703 before the pilots, 1,696 after them, 1,700 after the extracted-package split
  * pilot below (+5 published by the new package, -1 interval row leaving
  * `@openclinxr/xr-humanoid-animation`), 1,699 after the review fix below (-1
- * `humanoidBlinkIntervalMs` row leaving the new package's publication too), and 1,706
- * after the correction below (+7 rows restored to the two pilot packages' public
- * entries). Clause A test-only: 144 before the pilots, 137 after them, 136 after the
- * split and review fix (the `humanoidBlinkIntervalMs` row left with the extracted
- * module and never returned; the augmented `sampleHumanoidBlinkSchedule` row stays, see
- * below), and 143 after the correction (the 7 pilot rows restored, see below — this
- * restores rows the pilots removed, it adds no new baseline rows);
+ * `humanoidBlinkIntervalMs` row leaving the new package's publication too), 1,706 after
+ * an intermediate restoration (+7 rows restored to the two pilot packages' public
+ * entries), and 1,699 again after the final pilot correction below (the 7 unpublished
+ * again; 3,190 files scanned). Clause A test-only: 144 before the pilots, 137 after
+ * them, 136 after the split and review fix (the `humanoidBlinkIntervalMs` row left with
+ * the extracted module and never returned; the augmented `sampleHumanoidBlinkSchedule`
+ * row stays, see below), 143 after the intermediate restoration, and 136 after the final
+ * correction (the 7 pilot rows removed from the baseline with the symbols unpublished);
  * clause A unused: 8; clause B bare deep/unpublished: 0; clause C2 package cycles: 0
  * in both graphs; clause C2 file cycles: 31 SCCs / 139 files, set-identical to the
  * analysis scanner's production-graph list; strict-package violations: 0; strict
@@ -59,31 +60,40 @@ import {
  * names where the regex counted 1,701 (the known delta in `@openclinxr/asset-registry`
  * and `@openclinxr/graphql`).
 
- * PILOTS, CORRECTED 2026-12-27 (review of PR #815): the first pilots unpublished 7
- * symbols and pointed the packages' own tests at internal files
+ * PILOTS, FINAL CORRECTION 2026-12-27 (reviews of PR #815): the first pilots unpublished
+ * 7 symbols and pointed the packages' own tests at internal files
  * (`@openclinxr/session-state`'s 6 persistence-spike symbols via `./session-core.js`;
- * `@cellix/provider-contracts`' `validateProviderAuditRecord` via
- * `./provider-audit-validation.js`). That made tests depend on internals — the shape
- * the review rejects: tests may not depend on internals that exist only for testing,
- * and artificial production consumers must not be invented to justify test-only
- * exports. Investigation found no production use of any of the 7 inside its own
- * package or elsewhere (the same-named functions in `@openclinxr/multi-actor-state-spike`
- * and `@openclinxr/shared-schemas` are distinct origins, themselves test-only/baselined;
- * no non-test file in `apps/`/`packages/`/`tools/` imports the 7 from these two
- * packages), so neither set qualifies for a consumed-in-production split. Both sets
- * are therefore RESTORED to their packages' public entries, their tests import them
- * through the public entry (`./index.js`) again, ceilings return to the pre-pilot
- * counts (session-state 34, provider-contracts 11), `public-api.json`/`consumes.json`
- * are consistent with origin/main again (consumes.json never changed), and exactly
- * the 7 rows the pilots removed return to the clause-A shrink-only baseline. For
- * provider-contracts the pilot's deletions of the unexported, uncalled audit
- * wrappers (`validateModelProviderAudit`/`validateVoiceProviderAudit` and their unused
- * type aliases) stay deleted — dead code needs no restoration — while the validator
- * implementation itself moved back into `index.ts` and the internal-only module was
- * deleted. The shrink-only baseline still shrinks whenever a row is genuinely fixed
- * by consuming the symbol in production, extracting consumed functionality into a
- * strict new package with its own public interface, or unpublishing a symbol nothing
- * uses (tests must then go through a public interface, never an internal file).
+ * `@cellix/provider-contracts`' audit validator via `./provider-audit-validation.js`).
+ * An intermediate correction then republished all 7 and pointed the tests at the public
+ * entries again. Both shapes were rejected: tests may not depend on internals that exist
+ * only for testing, artificial production consumers must not be invented to justify
+ * test-only exports, and republishing test-only symbols merely restores the clause-A
+ * rows the pilots removed. Investigation found no production use of any of the 7 inside
+ * its own package or elsewhere (the same-named functions in
+ * `@openclinxr/multi-actor-state-spike` and `@openclinxr/shared-schemas` are distinct
+ * origins, themselves test-only/baselined; no non-test file in `apps/`/`packages/`/
+ * `tools/` imports the 7 from these two packages), so neither set qualifies for a
+ * consumed-in-production split. FINAL OUTCOME: the 7 stay INTERNAL and unpublished —
+ * session-state's 6 remain implemented in `session-core.ts` but are no longer re-exported
+ * from its entrypoint (`public-api.json` and `consumes.json` updated to match, ceiling
+ * 34 -> 28), and provider-contracts' audit validator remains implemented in the internal
+ * `provider-audit-validation.ts` module, not published from its entrypoint (ceiling
+ * 11 -> 10; the pilot's deletions of the unexported, uncalled audit wrappers and their
+ * unused type aliases stay deleted). Neither pilot test imports any of the 7 from any
+ * module: session-state's clinical-event validation, provenance and private-payload
+ * redaction are now covered through the public `projectDurableClinicalEventForReview`
+ * (production-consumed by `@openclinxr/data-mongodb`) by constructing records directly,
+ * and provider-contracts' audit structural constraints through the public
+ * `ProviderAuditRecordSchema`. Assertions that only exercised behaviour unreachable
+ * through production public behaviour (the in-memory spike store's idempotency,
+ * ordering and cloning, actor-turn/emotional-state store validation, the persistence
+ * spike/strategy/spatial updates, and the audit validator's semantic nonblank rule) were
+ * removed — itemised in `logs-is85/pilot-internal-report.md`. The 7 clause-A baseline
+ * rows are removed with the symbols. The shrink-only baseline still shrinks whenever a
+ * row is genuinely fixed by consuming the symbol in production, extracting consumed
+ * functionality into a strict new package with its own public interface, or unpublishing
+ * a symbol nothing uses (tests must then go through a public interface, never an
+ * internal file).
  *
  * SPLIT PILOT (functional decomposition, 2026-12-27): the conversational eye schedule
  * moved out of `@openclinxr/xr-humanoid-animation` into the new secondary package
@@ -121,7 +131,7 @@ import {
  * *cause* clause-A violations. The intent is enforced through clause A instead:
  * however a test reaches a symbol, if only tests consume it, it must not be published;
  * and a fix must never consist of pointing a test at an internal file to unpublish a
- * symbol (the corrected pilots above). For NEW packages there is no adaptation:
+ * symbol (the pilots above). For NEW packages there is no adaptation:
  * clause E(a) below bans internal-file test imports (relative or deep-bare) outright.
 
  * FUNCTIONAL DECOMPOSITION + AUTOMATIC STRICT RULE FOR NEW PACKAGES (Patrick,
@@ -198,8 +208,8 @@ import {
  * Probe directory deleted and manifest restored byte-for-byte (sha256-verified):
  * green again. Stale-baseline failure is covered directly by the `baselineDrift` unit
  * tests below and by the temp-fixture scan. Runtime (heavy slot, machine load varying):
- * this file alone 3.58s vitest Duration in the correction run and ~2.2s for the scan
- * itself (3,189 files, 1,706 published rows); earlier landing measurements were
+ * this file alone 3.87s vitest Duration in the final-correction run (3,190 files scanned,
+ * 1,699 published rows); earlier correction-run and landing measurements were 3.58s,
  * 3.79s/3.86s, then 3.42s/3.17s standalone — see logs-is85 reports for tables.
 
  * NOT TESTED: symbols reached only through inference; runtime string references and
@@ -341,7 +351,7 @@ describe("public interfaces (clauses A / B-bare / C2 / E-strict-new-packages)", 
     expect(existing.existingPackages.length).toBeLessThanOrEqual(existing.packageCountCeiling);
     // The split pilot's package is new (absent from the manifest) and must be
     // detected automatically, with no declaration needed; pre-existing packages
-    // (including the restored pilots) stay non-strict.
+    // (including the two pilots, whose test-only symbols are now unpublished) stay non-strict.
     expect(scan.strictPackages).toContain("@openclinxr/xr-humanoid-eye-schedule");
     expect(scan.strictPackages).not.toContain("@openclinxr/session-state");
     expect(scan.strictPackages).not.toContain("@cellix/provider-contracts");
