@@ -1147,6 +1147,116 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(parentSkin.tool).toContain("case-skin/build.py");
   });
 
+  it("CH4: a safe child graph has no unavailable step and case hair colour reaches the station; an unsafe case refuses hair and skin; a grey case colour stays unset", { timeout: 120000 }, async () => {
+    const safeChildScenario = () => {
+      const scenario = g1Scenario();
+      scenario["clinicalObjectives"] = [
+        "Explain to the child what the exam involves and ask the child for their agreement before the exam steps",
+        "Assess breathing",
+      ];
+      scenario["clinical"] = {
+        historyGiver: "both",
+        examination: ["Listen to the child's chest"],
+        history: ["History from parent and child"],
+      };
+      const actors = scenario["actors"] as Array<Record<string, unknown>>;
+      const child = actors[0]!;
+      const phenotype = child["phenotype"] as Record<string, unknown>;
+      phenotype["age"] = 8;
+      phenotype["gender_presentation"] = "female_child";
+      phenotype["skin_tone"] = "warm_light_child";
+      phenotype["hair_color"] = "light_brown";
+      phenotype["height_cm"] = 125;
+      phenotype["weight_kg"] = 26;
+      phenotype["bmi"] = 16.6;
+      phenotype["build"] = "average";
+      phenotype["body_profile"] = "pediatric_school_age";
+      phenotype["garmentLayers"] = [
+        "short_sleeve_exam_tshirt",
+        "elvs_jeans_straight_leg",
+        "toigo_mj_cloth_shoes",
+      ];
+      child["communicationProfile"] = {
+        communicativeness: "Answers short concrete questions in age-appropriate plain words",
+        adverseResponse: "Gives shorter answers",
+        culturalLanguageNotes: ["child-centered language"],
+      };
+      actors.push({
+        actorId: "parent_g1_v1",
+        role: "family",
+        displayName: "G1 Parent",
+        phenotype: {
+          age: 36,
+          gender_presentation: "adult_female",
+          skin_tone: "warm_light",
+          hair_color: "black",
+          eye_color: "brown",
+          height_cm: 165,
+          bmi: 24,
+          build: "average_adult",
+          body_profile: "adult_standard",
+        },
+      });
+      (scenario["governance"] as Record<string, unknown>)["requiredReviewerRoles"] = ["pediatrician", "clinician"];
+      return scenario;
+    };
+
+    // Safe child: no unavailable step anywhere for the child actor, and the
+    // case hair colour reaches the strand_hair node as a menu choice.
+    const safe = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch4-safechild-")),
+      scenario: safeChildScenario(),
+    });
+    const safeHair = safe.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "strand_hair")!;
+    expect(safeHair.unavailable).toBeUndefined();
+    expect(safe.nodes.filter((n) => n.actorId === G1_ACTOR).every((n) => n.unavailable === undefined)).toBe(true);
+    const colourView = safeHair.params.find((p) => p.dest === "colour")!;
+    expect(colourView.value).toBe("light brown");
+    expect(colourView.chooseAgain).toBeUndefined();
+    expect(colourView.choices).toContain("light brown");
+    expect(colourView.choices).not.toContain("grey");
+    expect(colourView.choices).not.toContain("silver");
+    expect(colourView.choices).not.toContain("white");
+    // Style: the case states none, so it stays unset with the girl menu's
+    // choices (high ponytail withheld) — never silently swapped.
+    const styleView = safeHair.params.find((p) => p.dest === "style-id")!;
+    expect(styleView.value).toBeNull();
+    expect(styleView.choices).toContain("straight-shoulder-side-part");
+    expect(styleView.choices).not.toContain("ponytail-high");
+
+    // Unsafe child (no stated weight): hair and skin both refuse in plain
+    // words naming the broken rule; the bake stays buildable.
+    const unsafeScenario = safeChildScenario();
+    delete (((unsafeScenario["actors"] as Array<Record<string, unknown>>)[0]!["phenotype"]) as Record<string, unknown>)["weight_kg"];
+    const unsafe = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch4-unsafechild-")),
+      scenario: unsafeScenario,
+    });
+    const unsafeHair = unsafe.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "strand_hair")!;
+    expect(unsafeHair.unavailable).toContain("Hair is refused for this child.");
+    expect(unsafeHair.unavailable).toContain("CH1.R8");
+    expect(unsafeHair.state.kind).toBe("unavailable");
+    const unsafeSkin = unsafe.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "case_skin")!;
+    expect(unsafeSkin.unavailable).toContain("Case skin is refused for this child.");
+    expect(unsafe.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!.unavailable).toBeUndefined();
+
+    // A grey case hair colour for a child is shown unset (choose again),
+    // never swapped to a natural colour silently.
+    const greyScenario = safeChildScenario();
+    (((greyScenario["actors"] as Array<Record<string, unknown>>)[0]!["phenotype"]) as Record<string, unknown>)["hair_color"] = "grey";
+    const grey = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-ch4-greychild-")),
+      scenario: greyScenario,
+    });
+    const greyHair = grey.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "strand_hair")!;
+    const greyColour = greyHair.params.find((p) => p.dest === "colour")!;
+    expect(greyColour.value).toBeNull();
+    expect(greyColour.chooseAgain).toBe(true);
+    // The graph itself is still buildable (safe case): the unset colour is a
+    // pick to make, not an unavailable step.
+    expect(greyHair.unavailable).toBeUndefined();
+  });
+
   it("CH2c: an adult stem actor on the non-supplied loop keeps runnable skin and bake (stamps are child/invalid-only)", { timeout: 120000 }, async () => {
     const graph = await compileRecipeGraph(SCENARIO, { runDir: mkdtempSync(join(tmpdir(), "rg-ch2c-stemadult-")) });
     const skin = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "case_skin")!;

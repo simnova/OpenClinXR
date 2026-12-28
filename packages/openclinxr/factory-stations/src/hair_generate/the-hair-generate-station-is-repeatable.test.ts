@@ -277,6 +277,48 @@ describe("hair_generate station (S1)", () => {
     expect(planned.plan?.["age"]).toBeNull();
   }, 400_000);
 
+  it("(4f) CH4: grey-family colours are withheld from children at plan time; the high ponytail is refused on a child-sized head at run", () => {
+    const CHILD = { ...VALID, glbPath: CHILD_GLB };
+    for (const grey of ["grey", "gray", "silver", "white"]) {
+      for (const extra of [{ age: 8, sex: "female" }, { age: 17 }, { age: 6, sex: "male" }] as const) {
+        const refused = planHairGenerate({ ...CHILD, colour: grey, ...extra });
+        const messages = refused.issues?.map((i) => i.message).join(" ") ?? "";
+        expect(messages, `${grey} ${JSON.stringify(extra)}`).toMatch(/not offered to a child/);
+      }
+      // Adults keep grey; without age the head size at run decides styles, not colours.
+      expect(planHairGenerate({ ...CHILD, colour: grey, age: 30 }).issues, `${grey} adult`).toBeUndefined();
+      expect(planHairGenerate({ ...CHILD, colour: grey }).issues, `${grey} no-age`).toBeUndefined();
+    }
+    // A custom material hex is not a named grey and stays allowed for a child.
+    expect(planHairGenerate({ ...CHILD, colour: "#8d8a86", age: 8 }).issues).toBeUndefined();
+    // Natural colours and offered styles still plan for children.
+    expect(planHairGenerate({ ...CHILD, colour: "light_brown", age: 8, sex: "female" }).issues).toBeUndefined();
+
+    // Run-time head-size refusal: stage.py prepare on the MPFB child GLB with
+    // the high ponytail refuses in plain words; the adult nurse head passes.
+    const stage = path.join(import.meta.dirname, "stage.py");
+    const work = mkdtempSync(path.join(tmpdir(), `ch4-hair-stage-${process.pid}-`));
+    try {
+      const childRun = spawnSync(
+        PYTHON[0],
+        [...PYTHON.slice(1), stage, "prepare", "--glb", path.join(REPO, CHILD_GLB), "--work", work, "--groom-only", "--style-id", "ponytail-high"],
+        { cwd: REPO, encoding: "utf8", timeout: 300_000 },
+      );
+      expect(childRun.status, childRun.stderr).not.toBe(0);
+      expect(childRun.stderr + childRun.stdout).toMatch(/high ponytail is not offered to a child-sized head/);
+      const adultRun = spawnSync(
+        PYTHON[0],
+        [...PYTHON.slice(1), stage, "prepare", "--glb", path.join(REPO, NURSE_GLB), "--work", work, "--groom-only", "--style-id", "ponytail-high"],
+        { cwd: REPO, encoding: "utf8", timeout: 300_000 },
+      );
+      expect(adultRun.status, adultRun.stderr).toBe(0);
+      const adultJson = JSON.parse(adultRun.stdout.trim().split("\n").pop() ?? "{}") as Record<string, unknown>;
+      expect(Number(adultJson["measuredScaleUp"])).toBeLessThanOrEqual(1.05);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 600_000);
+
   it("(5) plan() refuses an Anny child GLB with the ship-code reason", () => {
     expect(existsSync(path.join(REPO, ANNY_CHILD_GLB))).toBe(true);
     const refused = planHairGenerate({ ...VALID, glbPath: ANNY_CHILD_GLB, styleId: "short-tapered-crop" });

@@ -512,6 +512,106 @@ def test_seated_solver_on_generated_body_and_chair():
     )  # body sole is above the floor: contact measured is the shoe sole
 
 
+def fake_high_chair():
+    # Seat top at 0.50 m (0.485 + 0.015): above the fake person's effective
+    # lower leg (shin 0.36 + ankle-to-sole 0.09 = 0.45 m) by more than the
+    # chosen 20 mm hanging margin.
+    tris = [box_tris((0, 0.485, 0), (0.28, 0.015, 0.26))]
+    for sx in (-0.24, 0.24):
+        tris.append(box_tris((sx, 0.705, -0.24), (0.03, 0.22, 0.02)))
+        tris.append(box_tris((sx, 0.2425, 0.22), (0.025, 0.2425, 0.025)))
+        tris.append(box_tris((sx, 0.2425, -0.22), (0.025, 0.2425, 0.025)))
+    tris.append(box_tris((0, 0.895, -0.24), (0.27, 0.04, 0.02)))
+    tris.append(box_tris((0, 0.735, -0.24), (0.27, 0.025, 0.018)))
+    return np.vstack(tris)
+
+
+def test_seated_solver_hanging_feet_on_high_chair():
+    person = fake_person()
+    sup = Support(fake_high_chair(), "chair")
+    plan = build_plan(person, sup, "chair", "seated")
+    assert plan.get("feet_mode") == "hanging", plan.get("feet_mode")
+    assert plan["lower_leg_len_m"] < plan["seat_height_m"] - 0.02
+    g = person.glb
+    W = g.fk_mats(plan["qsup"], {plan["root_node"]: plan["root_pos"]})
+    _, W, fix = apply_hand_contact_fix(person, plan, None, [W[i] for i in range(len(g.nodes))], plan["root_pos"])
+    meas, _ = measure(person, sup, plan, W, W)
+    meas["contact_fix"] = fix
+    assert fix["L"]["applied"] and fix["R"]["applied"], fix
+    for s in "LR":
+        assert 80.0 <= meas[f"knee_bend_deg_{s}"] <= 100.0, (s, meas[f"knee_bend_deg_{s}"])
+        assert meas[f"foot_ball_mm_{s}"] >= 5.0 and meas[f"foot_heel_mm_{s}"] >= 5.0, (
+            s,
+            meas[f"foot_heel_mm_{s}"],
+            meas[f"foot_ball_mm_{s}"],
+        )  # soles clear of the floor
+        assert -15.0 <= meas[f"thigh_seat_gap_mm_{s}"] <= 10.0, (s, meas[f"thigh_seat_gap_mm_{s}"])
+    acc, fail = pose_checks(meas, "chair", "seated", plan)
+    for nm in (
+        "footL_hanging_clear_ge_5mm",
+        "footR_hanging_clear_ge_5mm",
+        "kneeL_bend_80_100deg",
+        "kneeR_bend_80_100deg",
+        "thighL_seat_gap_-15_10mm",
+        "thighR_seat_gap_-15_10mm",
+    ):
+        assert nm in acc, (nm, fail)
+    assert not any(nm.startswith(("heel", "ball")) for nm in fail), fail
+    # The same fake person on the standard 0.345 m chair keeps the floor rule.
+    plan_floor = build_plan(person, Support(fake_chair(), "chair"), "chair", "seated")
+    assert plan_floor.get("feet_mode") == "floor"
+
+
+def test_pose_checks_hanging_feet_only_for_short_leg():
+    def seated_meas(**over):
+        meas = dict(
+            buttocks=_reg(5),
+            foot_heel_mm_L=120.0,
+            foot_heel_mm_R=118.0,
+            foot_ball_mm_L=60.0,
+            foot_ball_mm_R=58.0,
+            handL_to_thigh_mm=3.0,
+            handR_to_thigh_mm=3.0,
+            handL_thigh_crossing_mm=0.0,
+            handR_thigh_crossing_mm=0.0,
+            handL_palm_angle_deg=10.0,
+            handR_palm_angle_deg=10.0,
+            head_pitch_deg=0.0,
+            trunk_pitch_deg=3.0,
+            backrest_gap_mm=20.0,
+            seat_body_crossing_mm=0.0,
+            feet_mode="hanging",
+            seat_height_m=0.45,
+            lower_leg_len_m=0.32,
+            knee_bend_deg_L=90.0,
+            knee_bend_deg_R=85.0,
+            thigh_seat_gap_mm_L=2.0,
+            thigh_seat_gap_mm_R=3.0,
+            joint_limit_margin_deg=None,
+        )
+        meas.update(over)
+        return meas
+
+    acc, fail = pose_checks(seated_meas(), "chair", "seated", None)
+    assert "footL_hanging_clear_ge_5mm" in acc and "kneeR_bend_80_100deg" in acc
+    assert "heelL_floor_-5_10mm" not in fail and "ballR_floor_-5_10mm" not in fail
+    # A taller person with feet in the air still fails the floor gaps: the
+    # hanging acceptance must not fire when the leg is not too short.
+    acc, fail = pose_checks(seated_meas(lower_leg_len_m=0.50), "chair", "seated", None)
+    assert "heelL_floor_-5_10mm" in fail and "ballL_floor_-5_10mm" in fail
+    assert "footL_hanging_clear_ge_5mm" not in acc
+    # Borderline within the chosen 20 mm margin: still the floor rule.
+    acc, fail = pose_checks(seated_meas(lower_leg_len_m=0.446), "chair", "seated", None)
+    assert "heelL_floor_-5_10mm" in fail
+    # Knee too straight / sole not clear / thigh off the seat each fail.
+    acc, fail = pose_checks(seated_meas(knee_bend_deg_L=40.0), "chair", "seated", None)
+    assert "kneeL_bend_80_100deg" in fail and "kneeR_bend_80_100deg" in acc
+    acc, fail = pose_checks(seated_meas(foot_ball_mm_R=-2.0), "chair", "seated", None)
+    assert "footR_hanging_clear_ge_5mm" in fail and "footL_hanging_clear_ge_5mm" in acc
+    acc, fail = pose_checks(seated_meas(thigh_seat_gap_mm_L=25.0), "chair", "seated", None)
+    assert "thighL_seat_gap_-15_10mm" in fail and "thighR_seat_gap_-15_10mm" in acc
+
+
 def test_contact_fix_reports_failure_and_leaves_the_arm():
     person = fake_person()
     sup = Support(fake_chair(), "chair")
