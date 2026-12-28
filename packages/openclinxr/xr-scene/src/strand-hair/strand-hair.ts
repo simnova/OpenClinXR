@@ -721,17 +721,19 @@ uniform sampler3D uOccMinus;
 uniform vec3 uOccMin;
 uniform vec3 uOccSize;
 
-out vec3 vViewPos;
-out vec3 vTangentV;
-out vec3 vNormalV;
-out vec3 vSkullQ;
-out vec3 vHeadPos;
-out vec3 vOccP;
-out vec3 vOccM;
-out float vT;
-out float vCoverage;
-out float vTint;
-out float vCoverageThreshold;
+// Centroid: on a ribbon about a pixel wide, multisampling otherwise evaluates
+// these at a pixel centre outside the ribbon, and the light comes out black.
+centroid out vec3 vViewPos;
+centroid out vec3 vTangentV;
+centroid out vec3 vNormalV;
+centroid out vec3 vSkullQ;
+centroid out vec3 vHeadPos;
+centroid out vec3 vOccP;
+centroid out vec3 vOccM;
+centroid out float vT;
+centroid out float vCoverage;
+centroid out float vTint;
+centroid out float vCoverageThreshold;
 
 #include <fog_pars_vertex>
 
@@ -784,17 +786,17 @@ uniform int uBodyCapsuleCount;
 uniform vec4 uBodyCapsuleA[6];
 uniform vec3 uBodyCapsuleB[6];
 
-in vec3 vViewPos;
-in vec3 vTangentV;
-in vec3 vNormalV;
-in vec3 vSkullQ;
-in vec3 vHeadPos;
-in vec3 vOccP;
-in vec3 vOccM;
-in float vT;
-in float vCoverage;
-in float vTint;
-in float vCoverageThreshold;
+centroid in vec3 vViewPos;
+centroid in vec3 vTangentV;
+centroid in vec3 vNormalV;
+centroid in vec3 vSkullQ;
+centroid in vec3 vHeadPos;
+centroid in vec3 vOccP;
+centroid in vec3 vOccM;
+centroid in float vT;
+centroid in float vCoverage;
+centroid in float vTint;
+centroid in float vCoverageThreshold;
 
 #include <common>
 #include <lights_pars_begin>

@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import type { StationPlanResult, StationRunner } from "@openclinxr/factory-station-core/runner";
-import { HAIR_COLOURS, hairAudienceGroupFor, hairStyleById, resolveHairColour, type HairAudienceGroup } from "./menu.js";
+import { browHexFor, HAIR_COLOURS, hairAudienceGroupFor, hairStyleById, resolveHairColour, type HairAudienceGroup } from "./menu.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -177,6 +177,7 @@ export function planHairGenerate(input: unknown): StationPlanResult {
       colourHex: resolvedColour?.materialHex,
       colourMaterialHex: resolvedColour?.materialHex,
       colourNameHex: resolvedColour?.nameHex ?? null,
+      browHex: resolvedColour ? browHexFor(resolvedColour) : null,
       colourName: resolvedColour?.name ?? null,
       colourLabel: resolvedColour?.label ?? null,
       age: ageGiven ? age : null,
@@ -301,6 +302,8 @@ export async function runHairGenerate(
         String(prepared["measuredScaleUp"] ?? prepared["scaleUp"]),
         "--colour",
         String(plan["colourHex"]),
+        "--brow-colour",
+        String(plan["browHex"]),
         "--install",
         plan["install"] === true ? "true" : "false",
         "--style-id",

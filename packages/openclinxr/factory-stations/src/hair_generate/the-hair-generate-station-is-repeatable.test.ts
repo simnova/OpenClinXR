@@ -13,6 +13,7 @@ import {
   chooseHair,
   hairAudienceGroupFor,
   hairStylesOfferedTo,
+  browHexFor,
   resolveHairColour,
   type HairStyleMenuEntry,
 } from "./menu.js";
@@ -168,6 +169,7 @@ describe("hair_generate station (S1)", () => {
     expect(ok.plan["colourHex"]).toBe("#9d8572");
     expect(ok.plan["colourMaterialHex"]).toBe("#9d8572");
     expect(ok.plan["colourNameHex"]).toBe("#3b2a1e");
+    expect(ok.plan["browHex"]).toMatch(/^#[0-9a-f]{6}$/);
     expect(ok.plan["colourName"]).toBe("dark brown");
     expect(String(ok.plan["generatorScript"])).toContain("hairbox/generate.py");
     expect(ok.plan["install"]).toBe(false);
@@ -349,6 +351,13 @@ describe("hair_generate station (S1)", () => {
     expect(resolveHairColour("#3B2A1E")).toEqual({ name: null, label: null, hex: "#3b2a1e", nameHex: null, materialHex: "#3b2a1e" });
     expect(resolveHairColour("grey")).toEqual({ name: "grey", label: "Grey", hex: "#dadfe2", nameHex: "#8d8a86", materialHex: "#dadfe2" });
     expect(resolveHairColour("neon pink")).toBeNull();
+    // Eyebrows: the name colour a shade darker, never the paler material colour.
+    const brow = (colour: string) => browHexFor(resolveHairColour(colour) as NonNullable<ReturnType<typeof resolveHairColour>>);
+    const light = (hex: string) => (hex.slice(1).match(/../g) ?? []).reduce((sum, pair) => sum + Number.parseInt(pair, 16), 0);
+    for (const c of HAIR_COLOURS) expect(light(brow(c.name)), c.name).toBeLessThan(light(c.nameHex));
+    expect(light(brow("blonde"))).toBeGreaterThan(light(brow("brown")));
+    expect(light(brow("brown"))).toBeGreaterThan(light(brow("black")));
+    expect(brow("#9d8572")).toMatch(/^#[0-9a-f]{6}$/);
     expect(resolveHairColour("#fff")).toBeNull();
     // every playbook natural colour is offered
     for (const name of ["jet black", "black", "dark brown", "chestnut", "light brown", "brown", "auburn", "ginger", "red", "strawberry blonde", "platinum", "blonde", "silver", "grey", "gray", "white", "copper"]) {

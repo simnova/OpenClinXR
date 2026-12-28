@@ -34,6 +34,7 @@ import { addGeneratedHumanoidRuntimeCues } from "./generated-humanoid-runtime-cu
 import { addRoleSpecificHumanoidVisuals } from "./role-visuals.js";
 import type { AssetLoadingContext, HumanoidSourceComparator } from "./types.js";
 import { runtimeHumanoidVariantAssetPath } from "./variant-paths.js";
+import { keepPosedPersonDrawn } from "./keep-posed-person-drawn.js";
 
 /** Minimal GLTF shape the humanoid compose path reads (scene graph + clip list). */
 type LoadedHumanoidGltf = { scene: Group; animations: unknown[] };
@@ -311,6 +312,7 @@ export function loadGeneratedHumanoidIntoActorSlot(
         roleTintColor: options.roleTintColor,
         cleanSourceComparatorCapture,
       });
+      keepPosedPersonDrawn(humanoid);
       actorSlot.add(humanoid);
       if (!cleanSourceComparatorCapture) {
         // A26 S3: case pigment belongs to the case actor, resolved from the

@@ -15,6 +15,10 @@
  * colour, or a custom #rrggbb hex, which stays a material colour exactly as
  * given (not name-calibrated).
  *
+ * strand-hair.json also carries `browColor`, the eyebrow colour that goes with
+ * the hair (a shade darker); the app tints the person's fitted eyebrows with
+ * it, so a new hair colour never needs a new body.
+ *
  * --age <years> [--sex female|male] (S1d, optional): passed to the station;
  * when age is given, a style the menu withholds for this person (e.g. a
  * child's high ponytail) is refused with the menu's reason. Without age

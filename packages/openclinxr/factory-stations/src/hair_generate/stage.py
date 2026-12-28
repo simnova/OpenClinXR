@@ -316,6 +316,8 @@ def finish(args):
         "headLocalToBone": [round(float(x), 6) for x in (bind @ head_to_model).flatten()],
         "source": source,
     }
+    if getattr(args, "brow_colour", None):
+        entry["browColor"] = args.brow_colour
     with open(os.path.join(out, "strand-hair.json"), "w", encoding="utf-8") as f:
         json.dump({os.path.basename(orig): entry}, f, indent=2)
         f.write("\n")
@@ -361,6 +363,7 @@ def main():
     f.add_argument("--measured-scale-up", type=float, default=None,
                    help="measured child/adult head ratio, recorded in the manifest")
     f.add_argument("--colour", required=True)
+    f.add_argument("--brow-colour", default=None)
     f.add_argument("--install", choices=["true", "false"], required=True)
     f.add_argument("--style-id", required=True)
     args = ap.parse_args()

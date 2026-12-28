@@ -215,6 +215,9 @@ describe("createStrandHair", () => {
     const material = strandMesh.material;
     expect(material.alphaToCoverage).toBe(true);
     expect(material.vertexShader).toContain("out float vCoverageThreshold");
+    // Every interpolated value is read inside the ribbon, or multisampled thin strands show black specks.
+    expect(material.vertexShader.match(/^out .* v[A-Z].*;$/gmu)).toBeNull();
+    expect(material.fragmentShader.match(/^in .* v[A-Z].*;$/gmu)).toBeNull();
     expect(material.vertexShader).toContain("in float aWidthScale;");
     expect(material.vertexShader).toContain("uWidthRoot * aWidthScale * mix(1.0, uWidthTip, t)");
     expect(material.fragmentShader).toContain("vCoverageThreshold >= vCoverage");

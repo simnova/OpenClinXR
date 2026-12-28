@@ -1,6 +1,6 @@
 /** Replace an actor's card hair with strands on hosts that can draw them. */
 
-import { type Camera, type Material, Matrix4, type Object3D, type Scene, type SkinnedMesh, Vector3, type WebGLRenderer } from "three";
+import { type Camera, type Color, type Material, Matrix4, type Object3D, type Scene, type SkinnedMesh, Vector3, type WebGLRenderer } from "three";
 import {
   resolveFibreMaterial,
   resolveFibreMaterialFromPigment,
@@ -22,6 +22,8 @@ export type StrandHairAttachment = {
   /** File name of the `.cxrhair`, beside that index. */
   file: string;
   color: string;
+  /** Eyebrow colour (sRGB hex) that goes with this hair; absent = the eyebrows keep the model's own. */
+  browColor?: string;
   headBone: string;
   /** Row-major: groom space to head bone. */
   headLocalToBone: number[];
@@ -29,6 +31,16 @@ export type StrandHairAttachment = {
 
 const materialNames = (mesh: SkinnedMesh): string =>
   (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m: Material) => m.name).join(" ");
+
+/** Give the actor's fitted eyebrows the colour that goes with the hair. */
+function tintEyebrows(actor: Object3D, browColor: string): void {
+  actor.traverse((o) => {
+    const material = (o as SkinnedMesh).material as Material | Material[] | undefined;
+    for (const m of material === undefined ? [] : [material].flat()) {
+      if (m.name.startsWith("openclinxr_fitted_eyebrow_") && "color" in m) (m as Material & { color: Color }).color.set(browColor);
+    }
+  });
+}
 
 /** Skin triangles of the head in groom space, read through the skin's bind pose. */
 function headTriangles(meshes: SkinnedMesh[], headBone: string, boneToGroom: Matrix4): Float32Array {
@@ -107,6 +119,9 @@ export function attachStrandHair(
   const bone = skin[0]?.skeleton.bones.find((b) => b.name === attachment.headBone);
   if (!bone) throw new Error(`strand hair: actor has no head bone "${attachment.headBone}"`);
   if (attachment.headLocalToBone.length !== 16) throw new Error("strand hair: headLocalToBone needs 16 numbers");
+  if (attachment.browColor !== undefined && !/^#[0-9a-f]{6}$/iu.test(attachment.browColor)) {
+    throw new Error(`strand hair: browColor "${attachment.browColor}" is not #rrggbb`);
+  }
   const groomToBone = new Matrix4().fromArray(attachment.headLocalToBone).transpose();
   const capsuleBindings = fitStrandHairBodyCapsules(skin, groomToBone);
   let bodyCapsules: StrandHairCapsuleProvider = () => new Float32Array(0);
@@ -174,6 +189,7 @@ export function attachStrandHair(
   bodyCapsules = options.bodyCapsulesOverride
     ?? createStrandHairCapsuleProvider(capsuleBindings, hair.object, childClearance);
   for (const mesh of cards) mesh.visible = false;
+  if (attachment.browColor !== undefined) tintEyebrows(actor, attachment.browColor);
   driveFromScene(hair, bone);
   return hair;
 }

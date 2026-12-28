@@ -4,6 +4,7 @@ import {
   BufferGeometry,
   Group,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
   Skeleton,
   SkinnedMesh,
@@ -185,6 +186,34 @@ describe("attachStrandHair legacy colour (S1b)", () => {
     expect(albedoOf("#e2d7c1")).toBe("e2d7c1");
     expect(albedoOf("#1b1716")).toBe("1b1716");
     expect(albedoOf("#a04a22")).toBe("a04a22");
+  });
+});
+
+describe("attachStrandHair eyebrow colour", () => {
+  afterEach(() => {
+    delete (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame;
+  });
+
+  function actorWithFace() {
+    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 0;
+    const { actor } = buildAttachActor(false);
+    const brow = new MeshBasicMaterial({ name: "openclinxr_fitted_eyebrow_03_mat", color: "#101010" });
+    const lash = new MeshBasicMaterial({ name: "openclinxr_fitted_eyelash_01_mat", color: "#101010" });
+    actor.add(new Mesh(new BufferGeometry(), brow), new Mesh(new BufferGeometry(), lash));
+    return { actor, brow, lash };
+  }
+
+  it("gives the eyebrows the entry's colour and leaves the lashes alone", () => {
+    const { actor, brow, lash } = actorWithFace();
+    attachStrandHair(actor, tinyBytes([4, 1], 0.05), { ...attachment, browColor: "#987d50" }).dispose();
+    expect([brow.color.getHexString(), lash.color.getHexString()]).toEqual(["987d50", "101010"]);
+  });
+
+  it("leaves the eyebrows alone when the entry has no eyebrow colour, and refuses a bad one", () => {
+    const { actor, brow } = actorWithFace();
+    attachStrandHair(actor, tinyBytes([4, 1], 0.05), attachment).dispose();
+    expect(brow.color.getHexString()).toBe("101010");
+    expect(() => attachStrandHair(actor, tinyBytes([4, 1], 0.05), { ...attachment, browColor: "brown" })).toThrow(/browColor/);
   });
 });
 
