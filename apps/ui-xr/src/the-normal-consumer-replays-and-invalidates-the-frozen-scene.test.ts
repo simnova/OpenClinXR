@@ -15,7 +15,6 @@ const REPO_ROOT = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.ur
 const repoPath = (relative: string): string =>
   nodePath.isAbsolute(relative) ? relative : nodePath.join(REPO_ROOT, relative);
 
-import { revalidateAcceptedScenePlan } from "@openclinxr/asset-registry/accepted-scene-plan-evidence";
 import {
   composeSupportedActorWorldPosition,
   supineActorWorldPosition,
@@ -313,6 +312,24 @@ function observeNow(
   });
 }
 
+/** Builds the repaired record the reopen-after-repair case needs: new revision, fresh clip revision, acknowledgment bound to the new revision. */
+function repairedRecord(
+  record: DurableAcceptedScenePlanRecord,
+  clipRevision: string,
+): DurableAcceptedScenePlanRecord {
+  const planRevision = `${record.planRevision}-r2`;
+  return {
+    ...record,
+    planRevision,
+    revisions: { ...record.revisions, clipRevision },
+    acknowledgment: {
+      acknowledgedBy: "faculty_reviewer_ward_v1",
+      acknowledgedAtIso: "2026-09-10T01:00:00.000Z",
+      acknowledgedPlanRevision: planRevision,
+    },
+  };
+}
+
 describe("the normal consumer replays and invalidates the frozen scene", () => {
   it("SC-06-required-behavior", () => {
     const ward = stageWard();
@@ -548,41 +565,16 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
     if (stale.status !== "refused") return;
     expect(stale.reason).toBe("stale_acknowledgment");
 
-    // ── (g) Repair requires FRESH OBSERVATION, not a sidecar overwrite ──────────────────────────
+    // ── (g) A repaired record (new revision, fresh clip revision, acknowledgment bound to it)
+    // passes through the same consumer.
     const invalidatedEvidence = {
       ...clean,
       clipRevision: "openclinxr_retarget_walk_formal_cc0_v2",
     };
-    // The cheapest "repair" is to re-stamp the record under its own revision. Refused.
-    const overwrite = revalidateAcceptedScenePlan(record, {
-      observedBy: "someone",
-      observedAtIso: "2026-09-10T01:00:00.000Z",
-      evidence: invalidatedEvidence,
-      planRevision: record.planRevision,
-    });
-    expect(overwrite.status).toBe("refused");
-    // So is an unattributed one.
-    expect(
-      revalidateAcceptedScenePlan(record, {
-        observedBy: "",
-        observedAtIso: "2026-09-10T01:00:00.000Z",
-        evidence: invalidatedEvidence,
-        planRevision: `${record.planRevision}-r2`,
-      }).status,
-    ).toBe("refused");
-    // A genuine fresh observation, with a new revision and a named observer, succeeds — and the
-    // reopened plan then passes through the same consumer.
-    const repaired = revalidateAcceptedScenePlan(record, {
-      observedBy: "faculty_reviewer_ward_v1",
-      observedAtIso: "2026-09-10T01:00:00.000Z",
-      evidence: invalidatedEvidence,
-      planRevision: `${record.planRevision}-r2`,
-    });
-    expect(repaired.status, repaired.status === "refused" ? repaired.reason : "").toBe("revalidated");
-    if (repaired.status !== "revalidated") return;
-    expect(repaired.record.revisions.clipRevision).toBe("openclinxr_retarget_walk_formal_cc0_v2");
-    expect(repaired.record.acknowledgment.acknowledgedPlanRevision).toBe(repaired.record.planRevision);
-    const reopenedAfterRepair = reopen(repaired.record, {
+    const repaired = repairedRecord(record, "openclinxr_retarget_walk_formal_cc0_v2");
+    expect(repaired.revisions.clipRevision).toBe("openclinxr_retarget_walk_formal_cc0_v2");
+    expect(repaired.acknowledgment.acknowledgedPlanRevision).toBe(repaired.planRevision);
+    const reopenedAfterRepair = reopen(repaired, {
       evidence: invalidatedEvidence,
       geometry: ward.geometry,
       patientWorldPosition: ward.patientWorld,
@@ -1066,17 +1058,6 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
     );
     const lastImport = admissionImport.lastIndexOf("import ");
     expect(admissionImport.slice(lastImport, lastImport + 12)).not.toContain("type");
-
-    // ── (n) A REPAIR MUST POSTDATE THE ACCEPTANCE IT REPLACES ───────────────────────────────────
-    expect(
-      revalidateAcceptedScenePlan(record, {
-        observedBy: "faculty_reviewer_ward_v1",
-        // The plan was accepted at 2026-09-10T00:00:00Z; this looks back a day.
-        observedAtIso: "2026-09-09T00:00:00.000Z",
-        evidence: { ...clean, clipRevision: "openclinxr_retarget_walk_formal_cc0_v2" },
-        planRevision: `${record.planRevision}-backdated`,
-      }).status,
-    ).toBe("refused");
 
     observe([
       { observationId: "sc06-a09-fields-present", metric: "a09_fields_present_on_record", unit: "count", value: a09Present, source: "counted off the frozen record" },

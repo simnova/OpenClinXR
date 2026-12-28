@@ -42,9 +42,6 @@
       "resolvePoseBone",
       "selectAssetPipelineToolsForLane"
     ],
-    "./accepted-scene-plan-evidence": [
-      "revalidateAcceptedScenePlan"
-    ],
     "./actor-posture": [
       "ActorPosture",
       "DEFAULT_PATIENT_CHAIR_POSITION",
@@ -112,9 +109,6 @@
     ],
     "./frozen-scene-replay": [
       "reopenFrozenScene"
-    ],
-    "./initial-scene-contents": [
-      "bindInitialSceneContents"
     ],
     "./layout-solve": [
       "resolveBedsideLayoutFromSeed"

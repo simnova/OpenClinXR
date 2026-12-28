@@ -29,16 +29,6 @@
   },
   {
     "provider": "@openclinxr/asset-registry",
-    "entrypoint": "./accepted-scene-plan-evidence",
-    "names": [
-      {
-        "name": "revalidateAcceptedScenePlan",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/asset-registry",
     "entrypoint": "./actor-posture",
     "names": [
       {

@@ -49,8 +49,6 @@ export const VERIFICATION_MODULES: readonly string[] = [
   "packages/openclinxr/xr-humanoid-animation-evidence/src/mouth-gaze-pose-comparator-evidence.ts",
   "packages/openclinxr/xr-humanoid-animation-evidence/src/humanoid-animation-evidence-observer.ts",
   // asset-registry scene-plan evidence/verification remainder
-  "packages/openclinxr/asset-registry/src/accepted-scene-plan-evidence-mod.ts",
-  "packages/openclinxr/asset-registry/src/accepted-scene-plan-evidence.ts",
   "packages/openclinxr/asset-registry/src/scene-plan-disk-verification.ts",
   "packages/openclinxr/asset-registry/src/scene-plan-disk-verification-entry.ts",
 ] as const;

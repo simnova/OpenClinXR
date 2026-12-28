@@ -1,5 +1,4 @@
 import { authoredCasePlacements } from "@openclinxr/asset-registry/case-actor-placements";
-import { bindInitialSceneContents } from "@openclinxr/asset-registry/initial-scene-contents";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle, resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { signAuthToken } from "../test/test-auth-token.js";
@@ -110,17 +109,6 @@ async function caseSource(): Promise<CaseSourceModule> {
   // edge into `tools/`; only its base changes.
   return (await import(/* @vite-ignore */ new URL(CASE_SOURCE_SPECIFIER, import.meta.url).href)) as CaseSourceModule;
 }
-
-/** Catalogue ids the authoring-time planner may bind to. From the case, never invented here. */
-const CATALOGUE_EQUIPMENT_IDS = [
-  "hospital_bed_equipment",
-  "side_rails_equipment",
-  "call_bell_equipment",
-  "ehr_screen_equipment",
-  "medication_cart_equipment",
-  "12_lead_ecg_machine_equipment",
-  "iv_pole_equipment",
-] as const;
 
 /** The two real-GLB fixtures the local encounter bundle can realize. */
 const ECG = "ecg_cart_equipment";
@@ -391,27 +379,6 @@ describe("the persisted scene reaches the normal xr consumer", () => {
       "daughter_lena_ellis_v1",
       "senior_resident_ward_v1",
     ]);
-
-    // AUTHORING-SIDE, and labelled as such: the reviewed phrase -> catalogue binding is also
-    // order-independent. This half exercises the planner, not the scene.
-    const decisions = source.SCENE_CLOSURE_EQUIPMENT_DECISIONS;
-    const planFor = (doc: CaseDocument) =>
-      bindInitialSceneContents({
-        scenario: { scenarioId: doc.scenarioId, equipment: doc.equipment, assetNeeds: doc.assetNeeds },
-        catalogueEquipmentIds: [...CATALOGUE_EQUIPMENT_IDS],
-        reviewedAliases: decisions.reviewedAliases,
-        requirementSources: decisions.requirementSources,
-        optional: decisions.optional,
-        intentionallyAbsent: decisions.intentionallyAbsent,
-        copies: decisions.copies,
-      });
-    const byPhrase = (plan: ReturnType<typeof planFor>) =>
-      Object.fromEntries(plan.rows.map((row) => [row.authoredPhrase, {
-        boundEquipmentId: row.boundEquipmentId,
-        precedence: row.precedence,
-        realizedPlacementIds: row.realizedPlacementIds,
-      }]));
-    expect(byPhrase(planFor(reordered))).toEqual(byPhrase(planFor(document)));
   });
 
   it("(4) the deliberately absent ECG and IV are not injected into the served scene", async () => {

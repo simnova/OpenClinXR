@@ -42,16 +42,6 @@
   },
   {
     "provider": "@openclinxr/asset-registry",
-    "entrypoint": "./initial-scene-contents",
-    "names": [
-      {
-        "name": "bindInitialSceneContents",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/asset-registry",
     "entrypoint": "./runtime-bundles",
     "names": [
       {
