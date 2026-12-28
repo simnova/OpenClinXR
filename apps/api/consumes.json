@@ -75,10 +75,6 @@
       {
         "name": "DEFAULT_DEV_AUTH_SECRET",
         "kind": "runtime"
-      },
-      {
-        "name": "signAuthToken",
-        "kind": "runtime"
       }
     ]
   },

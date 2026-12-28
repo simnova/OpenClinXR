@@ -194,10 +194,6 @@
         "kind": "runtime"
       },
       {
-        "name": "signAuthToken",
-        "kind": "runtime"
-      },
-      {
         "name": "verifyAuthToken",
         "kind": "runtime"
       }

@@ -6,7 +6,8 @@
  * Each refusal here fails without the server rule: the page is never the
  * only gate, submitScenarioReview refuses in the resolver.
  */
-import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { signAuthToken } from "./test-auth-token.js";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";

@@ -30,7 +30,8 @@
  * NOT TESTED: durability across restart.
  */
 
-import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { signAuthToken } from "../test-auth-token.js";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
 import type { Scenario } from "@openclinxr/shared-schemas";

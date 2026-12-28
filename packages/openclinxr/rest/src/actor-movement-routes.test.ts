@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { createDefaultScenarioRuntime, ScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiApplication } from "./index.js";
@@ -38,7 +38,6 @@ function liveClipJson(): string {
 function learnerHeaders() {
   // No Authorization header: the dev-default identity (allowDevDefaultIdentity
   // in composeApp) is what the existing actor-response API tests use.
-  void signAuthToken;
   void DEFAULT_DEV_AUTH_SECRET;
   return { "content-type": "application/json" };
 }

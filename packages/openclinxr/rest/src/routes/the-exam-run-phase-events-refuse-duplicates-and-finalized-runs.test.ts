@@ -26,7 +26,8 @@
  * "exam run is finalized" for a new admit once every station has station.advanced.
  */
 
-import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { signAuthToken } from "../test-auth-token.js";
 import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import { describe, expect, it } from "vitest";
 import {

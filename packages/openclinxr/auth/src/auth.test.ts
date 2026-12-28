@@ -6,9 +6,9 @@ import {
   hasFacultyAccess,
   parseBearerAuthorization,
   resolveSessionLearnerId,
-  signAuthToken,
   verifyAuthToken,
 } from "./index.js";
+import { signAuthToken } from "./test-auth-token.js";
 
 describe("@openclinxr/auth HMAC-JWT", () => {
   it("signs and verifies learner identity claims", () => {

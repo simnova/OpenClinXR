@@ -19,7 +19,6 @@
 @openclinxr/asset-registry | selectAssetPipelineToolsForLane
 @openclinxr/asset-registry | validateAssetManifestStructure
 @openclinxr/asset-registry | verifyCommittedScenePlanAgainstDisk
-@openclinxr/auth | signAuthToken
 @openclinxr/capability-gateway | HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT
 @openclinxr/capability-gateway | evaluateCapabilityRoutingMatrix
 @openclinxr/capability-gateway | processEncounterAssetGenerationQueueMessage

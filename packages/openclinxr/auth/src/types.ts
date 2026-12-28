@@ -12,16 +12,6 @@ export type AuthIdentity = {
   learnerId?: string;
 };
 
-export type SignTokenInput = {
-  identity: AuthIdentity;
-  /** HMAC secret (UTF-8). */
-  secret: string;
-  /** Expiry in seconds from now (default 8h). */
-  expiresInSeconds?: number;
-  /** Optional issued-at override (unix seconds). */
-  issuedAt?: number;
-};
-
 export type VerifyTokenInput = {
   token: string;
   secret: string;

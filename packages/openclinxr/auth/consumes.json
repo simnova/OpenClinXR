@@ -44,11 +44,6 @@
         "via": "own-test"
       },
       {
-        "name": "signAuthToken",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "verifyAuthToken",
         "kind": "runtime",
         "via": "own-test"

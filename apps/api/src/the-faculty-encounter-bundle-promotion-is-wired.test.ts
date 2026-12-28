@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { signAuthToken } from "../test/test-auth-token.js";
 import { createApiApp } from "./index.js";
 import {
   FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH,

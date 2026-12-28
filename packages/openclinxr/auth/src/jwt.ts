@@ -1,41 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { AuthIdentity, AuthRole, SignTokenInput, VerifyTokenInput, VerifyTokenResult } from "./types.js";
+import type { AuthIdentity, AuthRole, VerifyTokenInput, VerifyTokenResult } from "./types.js";
 
-const JWT_HEADER = { alg: "HS256", typ: "JWT" } as const;
-const DEFAULT_EXPIRES_IN_SECONDS = 8 * 60 * 60;
 const DEFAULT_CLOCK_TOLERANCE_SECONDS = 30;
-
-type JwtPayload = {
-  sub: string;
-  role: AuthRole;
-  learnerId?: string;
-  iat: number;
-  exp: number;
-};
-
-/**
- * Sign a compact HMAC-SHA256 JWT (hand-rolled via node:crypto; no paid/AGPL deps).
- */
-export function signAuthToken(input: SignTokenInput): string {
-  const secret = requireNonEmptySecret(input.secret);
-  const identity = normalizeIdentity(input.identity);
-  const iat = input.issuedAt ?? Math.floor(Date.now() / 1000);
-  const exp = iat + (input.expiresInSeconds ?? DEFAULT_EXPIRES_IN_SECONDS);
-
-  const payload: JwtPayload = {
-    sub: identity.subject,
-    role: identity.role,
-    iat,
-    exp,
-    ...(identity.learnerId ? { learnerId: identity.learnerId } : {}),
-  };
-
-  const encodedHeader = base64UrlEncode(JSON.stringify(JWT_HEADER));
-  const encodedPayload = base64UrlEncode(JSON.stringify(payload));
-  const signingInput = `${encodedHeader}.${encodedPayload}`;
-  const signature = hmacSha256Base64Url(signingInput, secret);
-  return `${signingInput}.${signature}`;
-}
 
 /**
  * Verify compact HMAC-SHA256 JWT and extract identity claims.
@@ -150,25 +116,6 @@ export function canReadStationRun(identity: AuthIdentity, ownerLearnerId: string
   return learnerId === ownerLearnerId;
 }
 
-function normalizeIdentity(identity: AuthIdentity): AuthIdentity {
-  const subject = identity.subject.trim();
-  if (subject.length === 0) {
-    throw new Error("auth_identity_subject_required");
-  }
-  if (!isAuthRole(identity.role)) {
-    throw new Error("auth_identity_role_invalid");
-  }
-  const learnerId = identity.learnerId?.trim();
-  if (identity.role === "learner" && (!learnerId || learnerId.length === 0)) {
-    throw new Error("auth_identity_learner_id_required");
-  }
-  return {
-    subject,
-    role: identity.role,
-    ...(learnerId ? { learnerId } : {}),
-  };
-}
-
 function requireNonEmptySecret(secret: string): string {
   if (typeof secret !== "string" || secret.trim().length === 0) {
     throw new Error("auth_secret_required");
@@ -186,10 +133,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function hmacSha256Base64Url(signingInput: string, secret: string): string {
   return createHmac("sha256", secret).update(signingInput, "utf8").digest("base64url");
-}
-
-function base64UrlEncode(value: string): string {
-  return Buffer.from(value, "utf8").toString("base64url");
 }
 
 function base64UrlDecodeToString(value: string): string {

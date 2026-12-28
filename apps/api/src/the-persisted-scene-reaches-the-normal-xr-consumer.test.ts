@@ -1,7 +1,8 @@
 import { authoredCasePlacements } from "@openclinxr/asset-registry/case-actor-placements";
 import { bindInitialSceneContents } from "@openclinxr/asset-registry/initial-scene-contents";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle, resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
-import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { signAuthToken } from "../test/test-auth-token.js";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import {

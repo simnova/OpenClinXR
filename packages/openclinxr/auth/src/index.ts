@@ -3,7 +3,6 @@ export {
   hasFacultyAccess,
   parseBearerAuthorization,
   resolveSessionLearnerId,
-  signAuthToken,
   verifyAuthToken,
 } from "./jwt.js";
 export {
