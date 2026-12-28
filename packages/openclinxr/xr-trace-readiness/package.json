@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/trace-readiness.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/environment-trace.static-assets.source-contract.test.ts src/peds-actor-playback.source-contract.test.ts src/peds-actor-playback.static-assets.source-contract.test.ts src/trace-panels.static-assets.source-contract.test.ts src/trace-readiness.test.ts"
   },
   "dependencies": {
     "@openclinxr/xr-runtime-state": "workspace:*",

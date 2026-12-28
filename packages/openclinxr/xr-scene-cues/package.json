@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/scene-cues.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/cue-evidence.static-assets.source-contract.test.ts src/humanoid-cues.static-assets.source-contract.test.ts src/nameplates.static-assets.source-contract.test.ts src/room-props.static-assets.source-contract.test.ts src/scene-cues.test.ts src/scene-panels.static-assets.source-contract.test.ts src/trace-visuals.static-assets.source-contract.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",

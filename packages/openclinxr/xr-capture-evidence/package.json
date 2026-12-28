@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-suppressed-slot-is-not-ready.test.ts src/capture-evidence.test.ts src/scene-manifest-evidence.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-suppressed-slot-is-not-ready.test.ts src/capture-evidence.test.ts src/learner-runtime-evidence.static-assets.source-contract.test.ts src/real-garment-capture.static-assets.source-contract.test.ts src/scene-asset-evidence.static-assets.source-contract.test.ts src/scene-manifest-evidence.static-assets.source-contract.test.ts src/scene-manifest-evidence.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",

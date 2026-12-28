@@ -21,7 +21,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-staging.test.ts src/index.test.ts src/planned-room-fixtures.test.ts src/portal-root-bridge.test.ts src/runtime-actor-placement.test.ts src/station-interaction.test.ts src/station-scene-assembly.test.ts src/the-resolved-case-reaches-the-room-panel.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-staging.source-contract.test.ts src/actor-staging.static-assets.source-contract.test.ts src/actor-staging.test.ts src/index-mod.source-contract.test.ts src/index-mod.static-assets.source-contract.test.ts src/index.test.ts src/planned-room-fixtures.test.ts src/portal-root-bridge.test.ts src/runtime-actor-placement.source-contract.test.ts src/runtime-actor-placement.static-assets.source-contract.test.ts src/runtime-actor-placement.test.ts src/station-interaction.test.ts src/station-scene-assembly.test.ts src/the-resolved-case-reaches-the-room-panel.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",

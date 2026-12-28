@@ -26,7 +26,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-resolved-placement-says-where-it-came-from.test.ts src/bedside-approach-stop.test.ts src/footstep-crossing-exit.test.ts src/footstep-phase-correction.test.ts src/generated-drive-scalar.test.ts src/null-tolerant-gamepad-axes.test.ts src/runtime-actor-slots.test.ts src/runtime-state.test.ts src/session-recovery-diagnostics.test.ts src/the-sway-composes-onto-the-heading.test.ts src/walk-exit-contact-window.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-resolved-placement-says-where-it-came-from.test.ts src/bedside-approach-stop.test.ts src/footstep-crossing-exit.test.ts src/footstep-phase-correction.test.ts src/null-tolerant-gamepad-axes.test.ts src/runtime-actor-slots.test.ts src/runtime-state.static-assets.source-contract.test.ts src/runtime-state.test.ts src/session-recovery-diagnostics.test.ts src/supported-actor-placement.source-contract.test.ts src/the-sway-composes-onto-the-heading.test.ts src/walk-exit-contact-window.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
