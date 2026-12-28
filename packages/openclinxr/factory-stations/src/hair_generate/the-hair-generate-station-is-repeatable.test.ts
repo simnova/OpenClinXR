@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { factoryStationSchemas, productionStationIds } from "../catalog.js";
 import { stationRunners } from "../station-runners.js";
+import { browHexFor } from "./brow-colour.js";
 import {
   CHILD_PONYTAIL_HIGH_REASON,
   HAIR_COLOURS,
@@ -13,7 +14,6 @@ import {
   chooseHair,
   hairAudienceGroupFor,
   hairStylesOfferedTo,
-  browHexFor,
   resolveHairColour,
   type HairStyleMenuEntry,
 } from "./menu.js";
