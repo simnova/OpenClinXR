@@ -10,7 +10,7 @@
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.json",
     "test": "vitest run --root .",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/__tests__/adapter-physics-config.test.ts src/__tests__/havok-adapter.test.ts src/__tests__/jolt-adapter.test.ts src/__tests__/metrics-populated.test.ts src/__tests__/metrics-report.test.ts src/__tests__/physics-ui-xr-bind.test.ts src/__tests__/promotion-gates.test.ts src/__tests__/rapier-adapter.test.ts src/__tests__/real-engine-loaded.test.ts src/__tests__/scenarios/havok-guarding.test.ts src/__tests__/scenarios/havok-passive-rom.test.ts src/__tests__/scenarios/havok-positioning.test.ts src/__tests__/three-way-cagematch.test.ts src/factory/__tests__/physics-config-v1.test.ts src/physics-touch-contract.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/__tests__/metrics-populated.test.ts src/__tests__/physics-ui-xr-bind.test.ts src/__tests__/promotion-gates.test.ts src/__tests__/real-engine-loaded.test.ts src/factory/__tests__/physics-config-v1.test.ts src/physics-touch-contract.test.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.19.3"

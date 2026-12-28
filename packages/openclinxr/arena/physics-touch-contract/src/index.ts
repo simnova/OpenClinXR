@@ -29,10 +29,6 @@ export {
 
 // Adapter contract
 
-// Three-way cagematch (Havok vs Rapier vs Jolt)
-export {
-  runThreeWayCagematch,
-} from "./cagematch/three-way.js";
 export {
   runMeasuredMetrics,
 } from "./metrics/measure.js";

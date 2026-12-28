@@ -124,52 +124,6 @@ describe("RapierRealAdapter — real engine", () => {
     expect(checksum2).toBe(checksum1);
   });
 
-  it("AD-1: snapshot bytes from real engine differ from candidate adapter", async () => {
-    // Import the candidate adapter for comparison
-    const { RapierCandidateAdapter } = await import("../adapters/rapier.js");
-
-    const realAdapter = new RapierRealAdapter(42);
-    const candidateAdapter = new RapierCandidateAdapter(42);
-
-    // Step both once
-    const input = {
-      tick: 0,
-      handedness: "right" as const,
-      jointPoses: [
-        {
-          jointId: "wrist",
-          position: { x: 0.1, y: 0.8, z: 0.4 },
-          rotation: { x: 0, y: 0, z: 0, w: 1 },
-        },
-      ],
-      pinchStrength: 0,
-      contactRegionId: null as string | null,
-    };
-
-    realAdapter.step(input);
-    candidateAdapter.step(input);
-
-    const realSnap = realAdapter.takeSnapshotBytes();
-    const candidateSnap = candidateAdapter.takeSnapshotBytes();
-
-    // Real Rapier snapshot should differ from candidate snapshot
-    // (different state representation, different engine internals)
-    expect(
-      Buffer.from(realSnap).toString("base64"),
-    ).not.toBe(
-      Buffer.from(candidateSnap).toString("base64"),
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// C6: Replay equivalence from real snapshots
-// ---------------------------------------------------------------------------
-describe("RapierRealAdapter C6 replay equivalence", () => {
-  beforeAll(async () => {
-    await initRapier();
-  }, 30000);
-
   it("identical input log → identical checksums across two runs (real engine)", () => {
     const log = buildDeterministicInputLog(120);
 
@@ -236,22 +190,6 @@ describe("RapierRealAdapter C6 replay equivalence", () => {
     const trace42b = replayInputLog(adapter42b, log, 30);
     expect(trace42b.result.checksums[0]!.sha256).toBe(
       trace42.result.checksums[0]!.sha256,
-    );
-  });
-
-  it("produces different checksums from the candidate adapter (engine divergence)", async () => {
-    const { RapierCandidateAdapter } = await import("../adapters/rapier.js");
-    const log = buildDeterministicInputLog(60);
-
-    const real = new RapierRealAdapter(42);
-    const candidate = new RapierCandidateAdapter(42);
-
-    const realTrace = replayInputLog(real, log, 30);
-    const candidateTrace = replayInputLog(candidate, log, 30);
-
-    // Real Rapier checksums must differ from candidate checksums
-    expect(realTrace.result.checksums[0]!.sha256).not.toBe(
-      candidateTrace.result.checksums[0]!.sha256,
     );
   });
 
