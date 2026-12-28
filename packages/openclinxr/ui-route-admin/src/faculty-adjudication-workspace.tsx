@@ -14,6 +14,7 @@ import {
 } from "@openclinxr/review-workflow";
 import { FacultyAdjudicationDispositionTrail } from "./faculty-adjudication-disposition.js";
 import type { FacultyGraphqlExecute } from "./faculty-adjudication-graphql.js";
+import { AssembledStationReviewDecision } from "./assembled-station-review-decision.js";
 
 export type AdminAssembledExamReviewPacket = AssembledExamReviewPacket;
 
@@ -438,6 +439,18 @@ export function FacultyAdjudicationWorkspace({
                 );
               })}
           </ol>
+
+          <section aria-label="Per-station faculty review decisions">
+            <Typography.Text strong>Per-station faculty review decisions</Typography.Text>
+            <Typography.Paragraph type="secondary">
+              Deterministic review handoff computed from assembled-packet evidence only. Durable clinical-event summary status is not embedded in this packet; confirm summary safety in the station replay/readiness view before learner-facing use.
+            </Typography.Paragraph>
+            {[...packet.stations]
+              .sort((left, right) => left.identity.stationOrder - right.identity.stationOrder)
+              .map((station) => (
+                <AssembledStationReviewDecision key={`review-decision:${station.identity.stationRunId}`} station={station} />
+              ))}
+          </section>
 
           <AssembledExamReplayTimeline projection={projection} />
 
