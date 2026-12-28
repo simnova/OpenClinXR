@@ -34,8 +34,10 @@ import {
   addHumanoidSourceComparatorFaceReviewCues as addPackageHumanoidSourceComparatorFaceReviewCues,
   clinicalTouchResponseClipNamesForActor as clinicalPackageTouchResponseClipNamesForActor,
   comparatorCaptureSubjectActorId as comparatorPackageCaptureSubjectActorId,
+  createLoadTelemetryRuntime,
   gazeProbeAnimationClipNamesFromGltf as gazePackageProbeAnimationClipNamesFromGltf,
   hasAuthoredClinicalIdlePoseClip as hasPackageAuthoredClinicalIdlePoseClip,
+  type LoadTelemetryBootEvidence,
   loadGeneratedEquipmentIntoSceneSlot as loadPackageGeneratedEquipmentIntoSceneSlot,
   neutralizeGeneratedHumanoidMorphTargets as neutralizePackageGeneratedHumanoidMorphTargets,
   type AssetLoadingContext as PackageAssetLoadingContext,
@@ -388,7 +390,6 @@ import {
 } from "./peds-adaptive-dialogue-policy.js";
 import { isPedsAsthmaScenario, learnerVisiblePedsDialogueForTraceTag } from "./peds-authored-turn-surface.js";
 import { createClinicalTouchRuntime, type ClinicalTouchResponseConfig } from "./clinical-touch-runtime.js";
-import { createLoadTelemetryRuntime, type LoadTelemetryBootEvidence } from "./load-telemetry-runtime.js";
 import "./styles.css";
 
 import { applyPhysicsBoneTransforms as applyPhysicsBoneTransformsImpl } from "./physics-touch/apply-physics-bone-transforms.js";
@@ -612,8 +613,7 @@ function requireElement<TElement extends Element>(selector: string): TElement {
   return element;
 }
 
-// Load-telemetry runtime: boot timing/status helpers live in
-// load-telemetry-runtime.ts; this root owns the instance and its window wiring.
+// Load-telemetry runtime (@openclinxr/xr-asset-loading): this root owns the instance and its window wiring.
 const loadTelemetry = createLoadTelemetryRuntime({
   nowMs: () => performance.now(), formatError: formatUnknownError,
   publishBootEvidence: (evidence) => { window.__openClinXrBootEvidence = evidence; },
