@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  describeSpineSchedule,
+  detectedCpuCount,
   exitCodeForResults,
   formatSummary,
   parseSpineConcurrency,
   partitionByPhase,
   phaseForCheck,
+  planPoolSteps,
   type RunnableCheck,
   runScheduledChecks,
   type ScheduledResult,
@@ -36,7 +39,8 @@ function fakeCheck(name: string, opts: FakeOptions = {}): RunnableCheck {
   };
 }
 
-const quiet = { log: () => undefined };
+/** Simulated >4-CPU machine: the pre-existing pool behaviour, whatever host runs the test. */
+const quiet = { log: () => undefined, cpuCount: 16 };
 
 function eventIndex(events: string[], event: string): number {
   const index = events.indexOf(event);
@@ -100,6 +104,52 @@ describe("phase assignment", () => {
     expect(pre.map((c) => c.name)).toEqual(["build", "licences"]);
     expect(pool.map((c) => c.name)).toEqual(["unit", "python", "actor"]);
     expect(tail.map((c) => c.name)).toEqual(["references", "mac", "exam-review"]);
+  });
+});
+
+describe("CPU-aware pool planning", () => {
+  const ALL_POOL = ["unit", "python", "admin-ui", "actor", "replay", "typecheck"];
+
+  it("on <=4 CPUs: unit alone, python alone, then admin-ui overlapped with the actor->typecheck->replay lane", () => {
+    const expected = [
+      { kind: "alone", name: "unit" },
+      { kind: "alone", name: "python" },
+      { kind: "overlap", lanes: [["admin-ui"], ["actor", "typecheck", "replay"]] },
+    ];
+    for (const cpus of [1, 2, 4]) expect(planPoolSteps(ALL_POOL, cpus), `cpus=${cpus}`).toEqual(expected);
+  });
+
+  it("on >4 CPUs: the current pool of longest-first queue untouched", () => {
+    const shuffled = ["typecheck", "replay", "actor", "admin-ui", "python", "unit"];
+    for (const cpus of [5, 8, 16]) {
+      expect(planPoolSteps(shuffled, cpus), `cpus=${cpus}`).toEqual([{ kind: "queue", names: ALL_POOL }]);
+    }
+  });
+
+  it("keeps subsets working: absent (skipped) checks are simply absent from every step", () => {
+    expect(planPoolSteps(["python", "typecheck"], 4)).toEqual([
+      { kind: "alone", name: "python" },
+      { kind: "overlap", lanes: [["typecheck"]] },
+    ]);
+    expect(planPoolSteps(["actor"], 4)).toEqual([{ kind: "overlap", lanes: [["actor"]] }]);
+    expect(planPoolSteps(["unit"], 4)).toEqual([{ kind: "alone", name: "unit" }]);
+    expect(planPoolSteps([], 4)).toEqual([]);
+    expect(planPoolSteps([], 16)).toEqual([]);
+    expect(planPoolSteps(["replay"], 16)).toEqual([{ kind: "queue", names: ["replay"] }]);
+  });
+
+  it("describes the detected CPU count and the schedule it selects", () => {
+    expect(describeSpineSchedule(4, 2)).toContain("cpus=4 schedule=low-cpu<=4");
+    expect(describeSpineSchedule(4, 2)).toContain("unit alone -> python alone -> admin-ui || actor->typecheck->replay");
+    expect(describeSpineSchedule(16, 2)).toContain("cpus=16 schedule=parallel>4");
+    expect(describeSpineSchedule(16, 1)).toContain("schedule=sequential");
+    expect(describeSpineSchedule(4, 2, 1)).toContain("schedule=sequential");
+  });
+
+  it("detects a usable CPU count on this host", () => {
+    const cpus = detectedCpuCount();
+    expect(Number.isInteger(cpus)).toBe(true);
+    expect(cpus).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -177,11 +227,73 @@ describe("runScheduledChecks", () => {
   it("logs start lines and the same PASS/FAIL line shape as the sequential loop", async () => {
     const lines: string[] = [];
     const checks = [fakeCheck("unit", { delayMs: 1 }), fakeCheck("actor", { delayMs: 1, fail: true })];
-    await runScheduledChecks(checks, { concurrency: 2, log: (line) => lines.push(line) });
+    await runScheduledChecks(checks, { concurrency: 2, cpuCount: 16, log: (line) => lines.push(line) });
     expect(lines).toContain("spine: start unit");
     expect(lines).toContain("spine: start actor");
     expect(lines.some((line) => /^unit PASS \d+\.\ds$/.test(line))).toBe(true);
     expect(lines.some((line) => /^actor FAIL \d+\.\ds :: Error: boom-actor$/.test(line))).toBe(true);
+  });
+
+  it("on <=4 CPUs unit and python never overlap anything, and admin-ui overlaps the actor lane", async () => {
+    const events: string[] = [];
+    const checks = [
+      fakeCheck("build", { delayMs: 1, events }),
+      fakeCheck("unit", { delayMs: 30, events }),
+      fakeCheck("python", { delayMs: 30, events }),
+      fakeCheck("admin-ui", { delayMs: 120, events }),
+      fakeCheck("actor", { delayMs: 50, events }),
+      fakeCheck("typecheck", { delayMs: 20, events }),
+      fakeCheck("replay", { delayMs: 5, events }),
+      fakeCheck("references", { delayMs: 1, events }),
+    ];
+    const results = await runScheduledChecks(checks, { ...quiet, concurrency: 2, cpuCount: 4 });
+    // unit alone, then python alone: neither overlaps the other or anything else.
+    expect(eventIndex(events, "end unit")).toBeLessThan(eventIndex(events, "start python"));
+    expect(eventIndex(events, "end python")).toBeLessThan(eventIndex(events, "start admin-ui"));
+    expect(eventIndex(events, "end python")).toBeLessThan(eventIndex(events, "start actor"));
+    // admin-ui overlaps the lane; the lane itself stays sequential.
+    expect(eventIndex(events, "start actor")).toBeLessThan(eventIndex(events, "end admin-ui"));
+    expect(eventIndex(events, "start admin-ui")).toBeLessThan(eventIndex(events, "end actor"));
+    expect(eventIndex(events, "end actor")).toBeLessThan(eventIndex(events, "start typecheck"));
+    expect(eventIndex(events, "end typecheck")).toBeLessThan(eventIndex(events, "start replay"));
+    // The tail still waits for the whole pool.
+    expect(eventIndex(events, "start references")).toBeGreaterThan(eventIndex(events, "end admin-ui"));
+    expect(eventIndex(events, "start references")).toBeGreaterThan(eventIndex(events, "end replay"));
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(exitCodeForResults(results)).toBe(0);
+  });
+
+  it("on <=4 CPUs a failing unit neither skips python nor the admin-ui/lane wave", async () => {
+    const events: string[] = [];
+    const checks = [
+      fakeCheck("unit", { delayMs: 5, fail: true, events }),
+      fakeCheck("python", { delayMs: 5, fail: true, events }),
+      fakeCheck("admin-ui", { delayMs: 5, events }),
+      fakeCheck("actor", { delayMs: 5, events }),
+      fakeCheck("references", { delayMs: 1, events }),
+    ];
+    const results = await runScheduledChecks(checks, { ...quiet, concurrency: 3, cpuCount: 2 });
+    expect(results.map((r) => [r.name, r.ok])).toEqual([
+      ["unit", false],
+      ["python", false],
+      ["admin-ui", true],
+      ["actor", true],
+      ["references", true],
+    ]);
+    expect(exitCodeForResults(results)).toBe(1);
+    expect(eventIndex(events, "start references")).toBeGreaterThan(eventIndex(events, "end unit"));
+  });
+
+  it("on <=4 CPUs with admin-ui absent the actor lane still runs sequentially", async () => {
+    const events: string[] = [];
+    const checks = [
+      fakeCheck("actor", { delayMs: 20, events }),
+      fakeCheck("typecheck", { delayMs: 5, events }),
+      fakeCheck("replay", { delayMs: 5, events }),
+    ];
+    await runScheduledChecks(checks, { ...quiet, concurrency: 2, cpuCount: 4 });
+    expect(eventIndex(events, "end actor")).toBeLessThan(eventIndex(events, "start typecheck"));
+    expect(eventIndex(events, "end typecheck")).toBeLessThan(eventIndex(events, "start replay"));
   });
 
   it("returns results in canonical input order regardless of completion order", async () => {

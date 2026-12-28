@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -16,6 +16,7 @@ import {
   pythonRelevantFile,
   relevanceForTargets,
   renamedFilesSince,
+  runCmd,
   touchesRootConfig,
   unknownCodeFiles,
   withTurboMutex,
@@ -287,3 +288,109 @@ describe("non-code outside-package files are conservative", () => {
     ]);
   });
 });
+
+describe("runCmd timeout cleanup", () => {
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  function pidAlive(pid: number): boolean {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "EPERM";
+    }
+  }
+
+  async function waitUntilDead(pid: number, timeoutMs = 3_000): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (!pidAlive(pid)) return true;
+      await sleep(50);
+    }
+    return !pidAlive(pid);
+  }
+
+  /** A parent that spawns a long-lived grandchild (stdio ignored, so it holds no pipe), records its pid, then hangs. */
+  function hangingParent(dir: string): { script: string; pidFile: string } {
+    const pidFile = join(dir, "grandchild.pid");
+    const script = join(dir, "parent.mjs");
+    writeFileSync(
+      script,
+      [
+        'import { spawn } from "node:child_process";',
+        'import { writeFileSync } from "node:fs";',
+        `const gc = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });`,
+        `writeFileSync(${JSON.stringify(pidFile)}, String(gc.pid));`,
+        "setTimeout(() => {}, 60000);",
+        "",
+      ].join("\n"),
+    );
+    return { script, pidFile };
+  }
+
+  function grandchildPid(pidFile: string): number {
+    const pid = Number(readFileSync(pidFile, "utf8").trim());
+    expect(Number.isInteger(pid) && pid > 0, readFileSync(pidFile, "utf8")).toBe(true);
+    return pid;
+  }
+
+  function killLeftover(pidFile: string): void {
+    if (!existsSync(pidFile)) return;
+    try {
+      process.kill(Number(readFileSync(pidFile, "utf8").trim()), "SIGKILL");
+    } catch {
+      // Already gone, which is the pass condition.
+    }
+  }
+
+  it("resolves a short command exactly as before (detached grouping changes nothing on completion)", async () => {
+    const result = await runCmd(process.execPath, ["-e", "console.log('hello-spine')"], { timeoutMs: 10_000 });
+    expect(result.code).toBe(0);
+    expect(result.output).toContain("hello-spine");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "on timeout kills the whole process group: a grandchild does not outlive the command",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "spine-runcmd-timeout-"));
+      const { script, pidFile } = hangingParent(dir);
+      try {
+        await expect(runCmd(process.execPath, [script], { cwd: dir, timeoutMs: 2_000 })).rejects.toThrow(/timed out after 2000ms/);
+        expect(await waitUntilDead(grandchildPid(pidFile))).toBe(true);
+      } finally {
+        killLeftover(pidFile);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    15_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "an aborted signal kills the tree and rejects with the abort reason (the python sibling path)",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "spine-runcmd-abort-"));
+      const { script, pidFile } = hangingParent(dir);
+      const controller = new AbortController();
+      const running = runCmd(process.execPath, [script], { cwd: dir, timeoutMs: 30_000, signal: controller.signal });
+      try {
+        const deadline = Date.now() + 5_000;
+        while (!existsSync(pidFile) && Date.now() < deadline) await sleep(50);
+        const pid = grandchildPid(pidFile);
+        controller.abort(new Error("sibling aborted after timeout"));
+        await expect(running).rejects.toThrow("sibling aborted after timeout");
+        expect(await waitUntilDead(pid)).toBe(true);
+      } finally {
+        killLeftover(pidFile);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    15_000,
+  );
+
+  it("rejects without spawning when the signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("already aborted"));
+    await expect(runCmd(process.execPath, ["-e", "console.log('never')"], { signal: controller.signal })).rejects.toThrow("already aborted");
+  });
+});
+

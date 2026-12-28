@@ -10,10 +10,15 @@
  *   barrier waits for every pre check to *settle* (pass or fail, exactly as
  *   the old sequential loop continued after a build failure) before any
  *   dist-reading check starts.
- * - "pool": unit, python, admin-ui, actor, replay, typecheck, dispatched
- *   longest-first (measured CI durations) under the concurrency limit. Turbo
- *   invocations inside these checks are serialised by the turbo mutex in
- *   lib.ts; reading a half-written dist is prevented by the barrier.
+ * - "pool": unit, python, admin-ui, actor, replay, typecheck. On >4 CPUs
+ *   dispatched longest-first (measured CI durations) under the concurrency
+ *   limit, unit and python may overlap. On <=4 CPUs (the ubuntu-24.04 CI
+ *   runner, PR run 52201129666: unit+python both timed out when overlapped):
+ *   unit alone, then python alone (each already saturates the machine
+ *   internally), then admin-ui overlapped with the sequential lane
+ *   actor -> typecheck -> replay. Turbo invocations inside these checks are
+ *   serialised by the turbo mutex in lib.ts; reading a half-written dist is
+ *   prevented by the barrier.
  * - "tail": exam-review (freed-then-rebound ephemeral port TOCTOU),
  *   factory-table (in-process dist import) and references (reads generated
  *   sources the build rewrites), run sequentially after the pool.
@@ -22,8 +27,44 @@
  * run.ts verbatim; this scheduler is only entered for concurrency >= 2.
  */
 
+import { availableParallelism } from "node:os";
+
 export const DEFAULT_CONCURRENCY = 2;
 export const MAX_CONCURRENCY = 3;
+/** At or below this CPU count unit/python must never overlap anything. */
+export const LOW_CPU_MAX_CPUS = 4;
+
+/** Detected parallelism for the schedule decision; unusable readings fall back to 1 (the safe, low-CPU schedule). */
+export function detectedCpuCount(): number {
+  try {
+    const count = availableParallelism();
+    if (Number.isFinite(count) && count >= 1) return Math.floor(count);
+  } catch {
+    // fall through to the safe default
+  }
+  return 1;
+}
+
+function normalizeCpuCount(cpuCount: number | undefined): number {
+  if (cpuCount === undefined) return detectedCpuCount();
+  return Number.isFinite(cpuCount) && cpuCount >= 1 ? Math.floor(cpuCount) : 1;
+}
+
+export function isLowCpuSchedule(cpuCount: number): boolean {
+  return normalizeCpuCount(cpuCount) <= LOW_CPU_MAX_CPUS;
+}
+
+/** One-line description of the detected CPUs and the schedule they select, for the run log. */
+export function describeSpineSchedule(cpuCount: number, concurrency: number, selectedCount = 2): string {
+  const cpus = normalizeCpuCount(cpuCount);
+  if (concurrency <= 1 || selectedCount <= 1) {
+    return `cpus=${cpus} schedule=sequential (verbatim sequential loop; SPINE_CONCURRENCY=1 or a single check)`;
+  }
+  if (isLowCpuSchedule(cpus)) {
+    return `cpus=${cpus} schedule=low-cpu<=${LOW_CPU_MAX_CPUS} (pre -> unit alone -> python alone -> admin-ui || actor->typecheck->replay -> sequential tail)`;
+  }
+  return `cpus=${cpus} schedule=parallel>4 (pre -> pool concurrency=${concurrency} longest-first, unit/python may overlap -> sequential tail)`;
+}
 
 /** A check as the scheduler sees it. The spine `Check` type satisfies this. */
 export type RunnableCheck = { name: string; run: () => Promise<void> };
@@ -101,9 +142,53 @@ export function partitionByPhase<T extends RunnableCheck>(checks: readonly T[]):
   return { pre, pool, tail };
 }
 
+/** The lane-followers overlapped with admin-ui on low-CPU machines, run sequentially in this order. */
+export const LOW_CPU_LANE_ORDER: readonly string[] = ["actor", "typecheck", "replay"];
+
+/**
+ * How the pool runs, as executable steps. "alone" runs one check by itself,
+ * "queue" dispatches under the caller's concurrency limit, "overlap" runs
+ * its lanes concurrently with each lane sequential. Checks affected-mode
+ * skipped are simply absent from `presentNames` and from every step.
+ */
+export type PoolStep = { kind: "alone"; name: string } | { kind: "queue"; names: string[] } | { kind: "overlap"; lanes: string[][] };
+
+export function planPoolSteps(presentNames: readonly string[], cpuCount: number): PoolStep[] {
+  const present = new Set(presentNames);
+  if (!isLowCpuSchedule(cpuCount)) {
+    const ordered = POOL_DISPATCH_ORDER.filter((name) => present.has(name));
+    for (const name of presentNames) if (!ordered.includes(name)) ordered.push(name);
+    return ordered.length > 0 ? [{ kind: "queue", names: ordered }] : [];
+  }
+  const steps: PoolStep[] = [];
+  const handled = new Set<string>();
+  for (const name of ["unit", "python"] as const) {
+    if (present.has(name)) {
+      steps.push({ kind: "alone", name });
+      handled.add(name);
+    }
+  }
+  const lanes: string[][] = [];
+  if (present.has("admin-ui")) {
+    lanes.push(["admin-ui"]);
+    handled.add("admin-ui");
+  }
+  const lane = LOW_CPU_LANE_ORDER.filter((name) => present.has(name));
+  for (const name of lane) handled.add(name);
+  if (lane.length > 0) lanes.push(lane);
+  if (lanes.length > 0) steps.push({ kind: "overlap", lanes });
+  // Any future pool name runs alone and sequentially rather than being dropped.
+  for (const name of presentNames) {
+    if (!handled.has(name)) steps.push({ kind: "alone", name });
+  }
+  return steps;
+}
+
 export type RunScheduledOptions = {
   /** Maximum checks running at once within a phase. Values below 1 behave as 1. */
   concurrency: number;
+  /** CPUs driving the schedule (os.availableParallelism() when omitted); <=4 selects the low-CPU waves. */
+  cpuCount?: number;
   now?: () => number;
   log?: (line: string) => void;
 };
@@ -158,10 +243,35 @@ export async function runScheduledChecks(checks: readonly RunnableCheck[], opts:
   };
 
   const { pre, pool, tail } = partitionByPhase(checks);
+  const byName = new Map(pool.map((check) => [check.name, check] as const));
+  const runPool = async (): Promise<void> => {
+    for (const step of planPoolSteps(pool.map((check) => check.name), opts.cpuCount ?? detectedCpuCount())) {
+      if (step.kind === "alone") {
+        const check = byName.get(step.name);
+        if (check) await runOne(check);
+      } else if (step.kind === "queue") {
+        await runQueue(
+          step.names.flatMap((name) => byName.get(name) ?? []),
+          limit,
+        );
+      } else {
+        // Lanes run concurrently; runOne never rejects, so a failing check
+        // neither cancels its lane-mates nor skips the rest of its lane.
+        await Promise.all(
+          step.lanes.map(async (lane) => {
+            for (const name of lane) {
+              const check = byName.get(name);
+              if (check) await runOne(check);
+            }
+          }),
+        );
+      }
+    }
+  };
   // Barriers: each phase fully settles before the next starts. The pre
   // barrier is what keeps dist readers from starting before build settles.
   await runQueue(pre, limit);
-  await runQueue(pool, limit);
+  await runPool();
   await runQueue(tail, 1);
   return results;
 }

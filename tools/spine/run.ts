@@ -13,6 +13,8 @@ import { typecheckCheck } from "./checks/typecheck.js";
 import { unitCheck } from "./checks/unit.js";
 import { affectedContext, type Check } from "./lib.js";
 import {
+  describeSpineSchedule,
+  detectedCpuCount,
   exitCodeForResults,
   formatSummary,
   parseSpineConcurrency,
@@ -97,12 +99,13 @@ async function main(): Promise<void> {
   }
   const parsedConcurrency = parseSpineConcurrency(process.env["SPINE_CONCURRENCY"]);
   if (parsedConcurrency.warning !== undefined) console.log(parsedConcurrency.warning);
+  const cpuCount = detectedCpuCount();
   if (useParallelScheduler(selected.length, parsedConcurrency.concurrency)) {
     console.log(
-      `spine: concurrency=${parsedConcurrency.concurrency} (independent checks overlap inside this job; SPINE_CONCURRENCY=1 restores the sequential loop)`,
+      `spine: ${describeSpineSchedule(cpuCount, parsedConcurrency.concurrency, selected.length)} concurrency=${parsedConcurrency.concurrency} (SPINE_CONCURRENCY=1 restores the sequential loop)`,
     );
     const spineStart = Date.now();
-    const results = await runScheduledChecks(selected, { concurrency: parsedConcurrency.concurrency });
+    const results = await runScheduledChecks(selected, { concurrency: parsedConcurrency.concurrency, cpuCount });
     console.log(formatSummary(results, Date.now() - spineStart));
     // Fall through to a natural exit 0 on success (process.exit can truncate
     // piped stdout); exit 1 only when a check failed. Either way the
@@ -111,6 +114,7 @@ async function main(): Promise<void> {
     if (exitCodeForResults(results) !== 0) process.exit(1);
     return;
   }
+  console.log(`spine: ${describeSpineSchedule(cpuCount, parsedConcurrency.concurrency, selected.length)}`);
   let failed = 0;
   for (const check of selected) {
     const start = Date.now();

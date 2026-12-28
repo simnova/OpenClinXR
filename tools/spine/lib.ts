@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -21,17 +21,51 @@ export function sha256File(path: string): string {
 
 export type RunResult = { code: number; output: string };
 
+/**
+ * Terminate a child's whole process group on POSIX. Children spawn detached
+ * (their own group, gid === pid), so killing `-pid` reaches grandchildren a
+ * direct-child kill misses (vitest workers under pnpm, say) without ever
+ * signalling this process's group: the pid guard excludes it and the group
+ * is the child's own. Falls back to the direct child when the group is
+ * already gone. A descendant that setsid()s escapes the group; nothing
+ * short of a cgroup can close that, and no check here does it.
+ */
+function killProcessTree(child: ChildProcess): void {
+  const pid = child.pid;
+  if (process.platform !== "win32" && pid !== undefined && pid !== process.pid) {
+    try {
+      process.kill(-pid, "SIGKILL");
+      return;
+    } catch {
+      // Group already gone (or never created): fall through to the child.
+    }
+  }
+  try {
+    child.kill("SIGKILL");
+  } catch {
+    // Already exited; the close/timeout path settles the promise either way.
+  }
+}
+
 export function runCmd(
   cmd: string,
   args: string[],
-  opts: { cwd?: string; timeoutMs?: number; env?: Record<string, string> } = {},
+  opts: { cwd?: string; timeoutMs?: number; env?: Record<string, string>; signal?: AbortSignal | undefined } = {},
 ): Promise<RunResult> {
   const timeoutMs = opts.timeoutMs ?? 120_000;
+  const signal = opts.signal;
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason instanceof Error ? signal.reason : new Error(`aborted: ${cmd} ${args.join(" ")}`));
+      return;
+    }
     const child = spawn(cmd, args, {
       cwd: opts.cwd ?? REPO,
       env: { ...process.env, ...opts.env },
       stdio: ["ignore", "pipe", "pipe"],
+      // POSIX: own process group so a timeout/abort can kill the tree. Normal
+      // completion, output capture and exit codes are unchanged.
+      detached: process.platform !== "win32",
     });
     let out = "";
     const keep = (chunk: Buffer) => {
@@ -40,18 +74,36 @@ export function runCmd(
     };
     child.stdout?.on("data", keep);
     child.stderr?.on("data", keep);
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(new Error(`timed out after ${timeoutMs}ms: ${cmd} ${args.join(" ")}\n${out.slice(-2000)}`));
-    }, timeoutMs);
-    child.once("error", (error) => {
+    let settled = false;
+    const cleanup = () => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    const settleReject = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       reject(error);
-    });
+    };
+    const onAbort = () => {
+      killProcessTree(child);
+      settleReject(signal?.reason instanceof Error ? signal.reason : new Error(`aborted: ${cmd} ${args.join(" ")}`));
+    };
+    const timer = setTimeout(() => {
+      killProcessTree(child);
+      settleReject(new Error(`timed out after ${timeoutMs}ms: ${cmd} ${args.join(" ")}\n${out.slice(-2000)}`));
+    }, timeoutMs);
+    child.once("error", (error) => settleReject(error));
     child.once("close", (code) => {
-      clearTimeout(timer);
+      if (settled) return;
+      settled = true;
+      cleanup();
       resolve({ code: code ?? 1, output: out });
     });
+    // Abort after spawn but before this listener lands still fires (the
+    // check above only covers pre-spawn aborts); listeners are already on.
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
