@@ -144,6 +144,45 @@
       ],
       "outputs": []
     },
+    "//#spine-unit": {
+      "description": "IS83 PROTOTYPE (not for adoption as-is): monolithic whole-tree cache for the spine unit check, behind SPINE_UNIT_TURBO_CACHE=1 in tools/spine/checks/unit.ts. Inputs deliberately over-include the whole tracked tree plus the gitignored generated-humanoid GLBs, because spine unit tests read assets/docs/git history by path (see cache-experiment report). Failing runs are never cached by Turbo.",
+      "cache": true,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/ui-xr/public/generated-humanoids/**",
+        "$TURBO_ROOT$/tools/openclinxr/asset-store/runtime-assets.json",
+        "!**/dist/**",
+        "!**/*.tsbuildinfo",
+        "!node_modules/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "env": [
+        "CI",
+        "NODE_ENV",
+        "SPINE_AFFECTED_BASE",
+        "SPINE_UNIT_WORKERS",
+        "OPENCLINXR_CAST_DIR",
+        "OPENCLINXR_SC02_OBSERVATIONS",
+        "OPENCLINXR_SC03_OBSERVATIONS",
+        "OPENCLINXR_SC05_OBSERVATIONS",
+        "OPENCLINXR_LOCK_ROOT",
+        "OPENCLINXR_JOB_TMP",
+        "OPENCLINXR_ROOM_GENERATE_LIVE",
+        "OPENCLINXR_BLENDER",
+        "OPENCLINXR_KOKORO_PYTHON",
+        "OPENCLINXR_EQUIPMENT_FREEZE_DIR",
+        "OPENCLINXR_ASSET_STORE",
+        "OPENCLINXR_TOOLS_TESTS_SKIP_ECG_ARCHIVE",
+        "S0_EVIDENCE_DIR",
+        "OPENROUTER_API_KEY"
+      ],
+      "passThroughEnv": [
+        "CELLIX_VITEST_MAX_WORKERS",
+        "OPENCLINXR_HEAVY_SLOT_HELD",
+        "SPINE_UNIT_CACHE_INNER"
+      ]
+    },
     "//#gen": {
       "description": "Runs @openclinxr/graphql generate (static SDL artifacts + graphql-codegen resolvers/client)",
       "cache": true,

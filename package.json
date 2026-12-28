@@ -93,6 +93,7 @@
     "browser:agent": "agent-browser",
     "test:integration": "pnpm --filter @openclinxr/data-mongodb test:integration",
     "spine": "tsx tools/spine/run.ts",
+    "spine-unit": "env -u SPINE_AFFECTED_BASE SPINE_UNIT_CACHE_INNER=1 pnpm spine --only unit",
     "spine:mac": "tsx tools/spine/run.ts --only mac",
     "skill:slice:check": "node --experimental-strip-types .agents/skills/openclinxr-slice/evaluator/check-slice.ts",
     "test:skill:slice": "pnpm run test:skill:slice:unit && pnpm run test:skill:slice:integration",

@@ -4,10 +4,15 @@
 # Pull requests run affected-only spine checks (SPINE_AFFECTED_BASE = PR
 # merge-base, resolved below; a missing/unusable base runs the FULL spine).
 # Pushes to main never set affected mode and always run the full spine.
-# The Turbo cache is restored on every run and saved only on push to main,
-# so a pull request (including an untrusted fork PR) can never write a cache
-# entry that a later run restores. Cache contents never change which checks
-# run: selection is decided by the diff in tools/spine, not by cache hits.
+# The Turbo cache is restored on every run and saved only on push to main
+# (plus, on this IS-83 experiment branch only, on workflow_dispatch), so a
+# pull request (including an untrusted fork PR) can never write a cache entry
+# that a later run restores. Cache contents never change which checks run:
+# selection is decided by the diff in tools/spine, not by cache hits. The one
+# exception is the env-flagged IS-83 prototype: dispatch input result_cache
+# routes the full-mode unit check through a cached Turbo task, which can
+# only replay identical inputs that previously passed (Turbo never caches
+# failures) and still fails the gate on any non-zero exit.
 # Full `pnpm verify` additionally runs local model/voice/godot/asset artifact
 # validations that need local caches unavailable on GitHub-hosted runners.
 # Run the full gate locally or on a self-hosted runner when those caches exist.
@@ -18,9 +23,21 @@ on:
   push:
     branches:
       - main
-  # IS-83 experiment only: lets this branch run CI twice to measure a cold and a warm
-  # Vitest fs module cache. Remove before merge.
+  # IS-83 experiment only: lets this branch run CI twice (or more) to measure
+  # cold vs warm Vitest fs module cache and Turbo test-result caching,
+  # including restore/save overhead. Remove before merge. Defaults keep the
+  # pre-existing behaviour when the inputs are absent (push/pull_request):
+  # result_cache off (direct Vitest), vitest_fs_cache on (restore as before).
   workflow_dispatch:
+    inputs:
+      result_cache:
+        description: "IS-83: route the full spine unit check through the cached Turbo task //#spine-unit (SPINE_UNIT_TURBO_CACHE=1). First dispatch on a SHA is a cold MISS that executes and saves; a second dispatch on the same SHA can HIT. Failing runs are never cached and still fail the gate."
+        type: boolean
+        default: false
+      vitest_fs_cache:
+        description: "IS-83: restore and save the Vitest fs module cache. Set false to isolate result-cache timing from transform-cache savings (neither restore nor save happens for that run)."
+        type: boolean
+        default: true
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
@@ -72,6 +89,7 @@ jobs:
           echo "::notice::spine affected base=$BASE_SHA (merge-base of HEAD and origin/$BASE_BRANCH)"
 
       - name: Restore Turbo cache
+        id: turbo-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
@@ -94,7 +112,10 @@ jobs:
       - name: Restore Vitest fs module cache
         # Transform cache only: Vitest keys each entry by module content, config
         # and lockfile, and every test still executes. Restored after install so
-        # pnpm install cannot prune it.
+        # pnpm install cannot prune it. IS-83 dispatch input vitest_fs_cache=false
+        # skips the restore (and the matching save below) to isolate timings;
+        # on push/pull_request the input is absent and the restore always runs.
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.vitest_fs_cache }}
         id: vitest-cache
         uses: actions/cache/restore@v4
         with:
@@ -102,6 +123,32 @@ jobs:
           key: vitest-fs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             vitest-fs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: IS-83 cache timing (restore)
+        # The cache restore steps above log their own start/end timestamps;
+        # this line brackets them with one absolute, greppable timestamp and
+        # records the exact-key hit flags plus the dispatch inputs, so a cold
+        # vs warm run can be told apart from a later re-run's logs alone.
+        # Dispatch-only: push/pull_request runs stay exactly as before.
+        if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() }}
+        env:
+          TURBO_CACHE_HIT: ${{ steps.turbo-cache.outputs.cache-hit }}
+          VITEST_CACHE_HIT: ${{ steps.vitest-cache.outputs.cache-hit }}
+          RESULT_CACHE_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.result_cache || false }}
+          VITEST_FS_CACHE_INPUT: ${{ github.event_name != 'workflow_dispatch' || inputs.vitest_fs_cache }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          [ -n "$TURBO_CACHE_HIT" ] || TURBO_CACHE_HIT=unknown
+          [ -n "$VITEST_CACHE_HIT" ] || VITEST_CACHE_HIT=skipped-or-no-exact-hit
+          echo "is83-timing restore-end=$(date -u +%FT%T.%3NZ) turboCacheHit=$TURBO_CACHE_HIT vitestFsCacheHit=$VITEST_CACHE_HIT result_cache=$RESULT_CACHE_INPUT vitest_fs_cache=$VITEST_FS_CACHE_INPUT event=$EVENT_NAME ref=$REF_NAME sha=$SHA"
+          {
+            echo "### IS-83 cache timing (restore)"
+            echo "- restore-end: $(date -u +%FT%T.%3NZ)"
+            echo "- turboCacheHit=$TURBO_CACHE_HIT vitestFsCacheHit=$VITEST_CACHE_HIT"
+            echo "- result_cache=$RESULT_CACHE_INPUT vitest_fs_cache=$VITEST_FS_CACHE_INPUT event=$EVENT_NAME sha=$SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Materialize store-held assets
         # Files over 5 MiB live in the local asset store, not the tree
@@ -160,6 +207,15 @@ jobs:
         # the full spine always runs.
         env:
           SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
+          # IS-83 experiment only: dispatch input result_cache=true routes the
+          # full-mode unit check through the cached Turbo task. Empty on every
+          # other event/input, which keeps the direct Vitest path (and the
+          # affected-mode selection on pull requests) exactly as before.
+          # SPINE_UNIT_WORKERS is pinned only in that mode so the worker count
+          # is part of the Turbo task hash (ubuntu-24.04 runners have 4 vCPU;
+          # the value only caps workers and hashes, it never skips tests).
+          SPINE_UNIT_TURBO_CACHE: ${{ (github.event_name == 'workflow_dispatch' && inputs.result_cache) && '1' || '' }}
+          SPINE_UNIT_WORKERS: ${{ (github.event_name == 'workflow_dispatch' && inputs.result_cache) && '4' || '' }}
         run: pnpm spine
 
       - name: Security audit policy
@@ -185,12 +241,23 @@ jobs:
           echo "pnpm audit exit $AUDIT_STATUS (non-zero when findings exist); policy script decides blocking high/critical findings"
           pnpm security:audit-policy -- --audit-json "$AUDIT_JSON"
 
+      - name: IS-83 cache timing (before save)
+        if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() }}
+        env:
+          RESULT_CACHE_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.result_cache || false }}
+          VITEST_FS_CACHE_INPUT: ${{ github.event_name != 'workflow_dispatch' || inputs.vitest_fs_cache }}
+        run: |
+          echo "is83-timing save-start=$(date -u +%FT%T.%3NZ) result_cache=$RESULT_CACHE_INPUT vitest_fs_cache=$VITEST_FS_CACHE_INPUT"
+          echo "- save-start: $(date -u +%FT%T.%3NZ) result_cache=$RESULT_CACHE_INPUT vitest_fs_cache=$VITEST_FS_CACHE_INPUT" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Save Vitest fs module cache
         # Push to main only, like the Turbo cache, so pull requests never write an
         # entry a later run restores. The workflow_dispatch clause exists only for
         # the IS-83 cold/warm experiment on this branch; remove before merge.
         # Entries are per-module transforms, valid whether the gate passed or failed.
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ci/is83-test-result-cache')) }}
+        # Dispatch input vitest_fs_cache=false also skips the save, so an isolated
+        # cold run neither reads nor seeds the fs cache.
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.vitest_fs_cache) && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ci/is83-test-result-cache')) }}
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
@@ -203,9 +270,23 @@ jobs:
         # later runs restore. !cancelled() keeps the save available after a
         # failed gate; Turbo only caches successful task outputs. The exact
         # key already existing on a re-run is expected, not a job failure.
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        # The workflow_dispatch clause exists only for the IS-83 cold/warm
+        # result-cache experiment on this branch (a dispatch run must save
+        # the //#spine-unit result entry created by a passing cold run so the
+        # next dispatch on the same SHA can restore and HIT it); remove
+        # before merge. Pull requests still never save.
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ci/is83-test-result-cache')) }}
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
           key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+
+      - name: IS-83 cache timing (after save)
+        if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() }}
+        env:
+          RESULT_CACHE_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.result_cache || false }}
+          VITEST_FS_CACHE_INPUT: ${{ github.event_name != 'workflow_dispatch' || inputs.vitest_fs_cache }}
+        run: |
+          echo "is83-timing save-end=$(date -u +%FT%T.%3NZ) result_cache=$RESULT_CACHE_INPUT vitest_fs_cache=$VITEST_FS_CACHE_INPUT"
+          echo "- save-end: $(date -u +%FT%T.%3NZ) result_cache=$RESULT_CACHE_INPUT vitest_fs_cache=$VITEST_FS_CACHE_INPUT" >> "$GITHUB_STEP_SUMMARY"
