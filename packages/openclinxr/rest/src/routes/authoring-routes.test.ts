@@ -30,6 +30,35 @@ function createApp(persistence: ApiPersistenceSink) {
 }
 
 describe("authoring routes", () => {
+  it("CH6: a copy of the shipped child case saves with clothes picks, and a recorded gown still refuses them", async () => {
+    // The shipped case's own clothing words are not garments the recipe can use,
+    // so they must not block the picks that are.
+    const save = async (garments: Record<string, string>, layers?: string[]) => {
+      const scenario = structuredClone(pediatricAsthmaScenario) as unknown as Record<string, unknown> & { actors: Array<Record<string, unknown>> };
+      scenario["scenarioId"] = "peds_asthma_clothes_picks_v1";
+      const child = scenario.actors.find((actor) => actor["role"] === "patient") as Record<string, unknown>;
+      if (layers !== undefined) child["phenotype"] = { ...(child["phenotype"] as object), garmentLayers: layers };
+      scenario["factoryRecipe"] = {
+        version: 1,
+        picks: Object.entries(garments).map(([param, value]) => ({
+          targetId: child["actorId"], stepId: "mpfb_bake", param, value, source: "person", kept: true,
+        })),
+      };
+      return createApp(memoryAuthored()).request(routeById("save-authored-scenario").path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scenario }),
+      });
+    };
+    const picks = { upper_mhclo: "toigo_basic_tucked_t-shirt", lower_mhclo: "elvs_jeans_straight_leg", shoe_mhclo: "toigo_mj_cloth_shoes" };
+    const saved = await save(picks);
+    expect(saved.status, await saved.clone().text()).toBe(201);
+
+    const gown = await save(picks, ["hospital_gown"]);
+    expect(gown.status).toBe(400);
+    expect(await gown.text()).toContain("garmentLayers");
+  });
+
   it("serves authored scenarios under the dedicated /admin/authored-scenarios prefix", async () => {
     expect(routeById("save-authored-scenario").path).toBe("/admin/authored-scenarios");
     expect(routeById("list-authored-scenarios").path).toBe("/admin/authored-scenarios");
