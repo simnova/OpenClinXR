@@ -1,5 +1,4 @@
 apps/arena/viseme-audio-clock/grok-voice/grok-voice.test.ts writes
-apps/ui-xr/src/the-normal-consumer-replays-and-invalidates-the-frozen-scene.test.ts drift
 apps/ui-xr/src/the-runtime-reproduces-the-frozen-room-digest.test.ts cwd
 packages/cellix/config-vitest/src/cold-task-graph.test.ts spawn
 packages/cellix/config-vitest/src/configs/storybook.config.test.ts browser
