@@ -5,7 +5,7 @@
 **Supersedes/Augments:** [0030-arena-physics-clinical-touch-realbind-proven.md](0030-arena-physics-clinical-touch-realbind-proven.md)
 **Context:** Pre-production fence refinement — split-gate model after realbind evidence
 
-> **Update 2026-12-28:** the `@openclinxr/physics-touch-artifacts` package was removed on 2026-12-28 because nothing used it; `apps/ui-xr` holds its own baked-transform type. Live physics stays forbidden in production apps (`liveEngineProductionAllowed: false` unchanged).
+> **Update 2026-12-28:** the `@openclinxr/physics-touch-artifacts` package was removed on 2026-12-28 because nothing used it; `apps/ui-xr/src/physics-touch/apply-physics-bone-transforms.ts` declares the baked-transform type it applies. Live physics stays forbidden in production apps (`liveEngineProductionAllowed: false` unchanged).
 
 ---
 

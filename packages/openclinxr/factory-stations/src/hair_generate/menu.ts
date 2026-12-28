@@ -4,7 +4,7 @@
  * description (paired with an explicit `color` override at run time), checked
  * against `generate.resolve_recipe` in the station tests.
  *
- * `offeredTo` is who a style is offered to BY DEFAULT in chooseHair. A
+ * `offeredTo` is who a style is offered to BY DEFAULT. A
  * styleId outside this menu is refused at plan time in plain words (never
  * silently replaced). A style that fails on a body group is marked in `notOffered`
  * with the reason instead of being tuned, and planHairGenerate REFUSES such a
@@ -14,9 +14,7 @@
  *
  * Person groups: adult woman (adult-female), adult man (adult-male), girl,
  * boy, and older person. "Older person" is not a separate style group: at
- * older ages (chooseHair age >= 70 in the proof counts) the style menu is
- * the adult menu for that sex, and age changes only the colour pool
- * (grey-family share rises with age; see greyFamilyShare).
+ * older ages the style menu is the adult menu for that sex.
  */
 
 export type HairAudienceGroup = "adult-female" | "adult-male" | "girl" | "boy";
@@ -222,10 +220,8 @@ export function hairStyleById(styleId: string): HairStyleMenuEntry | undefined {
  * `nameHex` values are the previous station/playbook hexes, except white:
  * raised from #d9d6d0 (whose lightness sits below platinum) to #f3f1ec so
  * the white > platinum order holds for the name colours themselves.
- * `greyFamily` colours (grey/gray/silver/white) are age-weighted in
- * chooseHair and never offered to children. `gray` is a spelling alias of
- * `grey` (same hexes, weight 0: it resolves as an input name but chooseHair
- * returns `grey`).
+ * `greyFamily` colours (grey/gray/silver/white) are never offered to
+ * children. `gray` is a spelling alias of `grey` (same hexes).
  */
 type HairColour = {
   readonly name: string;
@@ -238,28 +234,26 @@ type HairColour = {
   /** Back-compatible alias of `materialHex` (what older consumers read). */
   readonly hex: string;
   readonly greyFamily: boolean;
-  /** Relative weight inside its pool in chooseHair. */
-  readonly weight: number;
 };
 
 export const HAIR_COLOURS: readonly HairColour[] = [
-  { name: "jet black", label: "Jet black", nameHex: "#0e0c0c", materialHex: "#4c4a4e", hex: "#4c4a4e", greyFamily: false, weight: 8 },
-  { name: "black", label: "Black", nameHex: "#1b1716", materialHex: "#666264", hex: "#666264", greyFamily: false, weight: 14 },
-  { name: "dark brown", label: "Dark brown", nameHex: "#3b2a1e", materialHex: "#9d8572", hex: "#9d8572", greyFamily: false, weight: 18 },
-  { name: "chestnut", label: "Chestnut", nameHex: "#5b3420", materialHex: "#ce9674", hex: "#ce9674", greyFamily: false, weight: 8 },
-  { name: "light brown", label: "Light brown", nameHex: "#8a6342", materialHex: "#ffd1a0", hex: "#ffd1a0", greyFamily: false, weight: 12 },
-  { name: "brown", label: "Brown", nameHex: "#5a3a24", materialHex: "#cb9f7b", hex: "#cb9f7b", greyFamily: false, weight: 16 },
-  { name: "auburn", label: "Auburn", nameHex: "#6e2f1c", materialHex: "#eb8c69", hex: "#eb8c69", greyFamily: false, weight: 4 },
-  { name: "ginger", label: "Ginger", nameHex: "#a04a22", materialHex: "#ffb38c", hex: "#ffb38c", greyFamily: false, weight: 2 },
-  { name: "red", label: "Red", nameHex: "#8c2f1a", materialHex: "#fd957a", hex: "#fd957a", greyFamily: false, weight: 3 },
-  { name: "strawberry blonde", label: "Strawberry blonde", nameHex: "#c08a5e", materialHex: "#ffc38a", hex: "#ffc38a", greyFamily: false, weight: 3 },
-  { name: "platinum", label: "Platinum", nameHex: "#e2d7c1", materialHex: "#faf6e1", hex: "#faf6e1", greyFamily: false, weight: 2 },
-  { name: "blonde", label: "Blonde", nameHex: "#c9a66b", materialHex: "#ffe9b5", hex: "#ffe9b5", greyFamily: false, weight: 8 },
-  { name: "copper", label: "Copper", nameHex: "#8a3b1e", materialHex: "#ff9157", hex: "#ff9157", greyFamily: false, weight: 3 },
-  { name: "grey", label: "Grey", nameHex: "#8d8a86", materialHex: "#dadfe2", hex: "#dadfe2", greyFamily: true, weight: 50 },
-  { name: "gray", label: "Gray", nameHex: "#8d8a86", materialHex: "#dadfe2", hex: "#dadfe2", greyFamily: true, weight: 0 },
-  { name: "silver", label: "Silver", nameHex: "#b9b6b2", materialHex: "#e8eef1", hex: "#e8eef1", greyFamily: true, weight: 25 },
-  { name: "white", label: "White", nameHex: "#f3f1ec", materialHex: "#f6fdff", hex: "#f6fdff", greyFamily: true, weight: 25 },
+  { name: "jet black", label: "Jet black", nameHex: "#0e0c0c", materialHex: "#4c4a4e", hex: "#4c4a4e", greyFamily: false },
+  { name: "black", label: "Black", nameHex: "#1b1716", materialHex: "#666264", hex: "#666264", greyFamily: false },
+  { name: "dark brown", label: "Dark brown", nameHex: "#3b2a1e", materialHex: "#9d8572", hex: "#9d8572", greyFamily: false },
+  { name: "chestnut", label: "Chestnut", nameHex: "#5b3420", materialHex: "#ce9674", hex: "#ce9674", greyFamily: false },
+  { name: "light brown", label: "Light brown", nameHex: "#8a6342", materialHex: "#ffd1a0", hex: "#ffd1a0", greyFamily: false },
+  { name: "brown", label: "Brown", nameHex: "#5a3a24", materialHex: "#cb9f7b", hex: "#cb9f7b", greyFamily: false },
+  { name: "auburn", label: "Auburn", nameHex: "#6e2f1c", materialHex: "#eb8c69", hex: "#eb8c69", greyFamily: false },
+  { name: "ginger", label: "Ginger", nameHex: "#a04a22", materialHex: "#ffb38c", hex: "#ffb38c", greyFamily: false },
+  { name: "red", label: "Red", nameHex: "#8c2f1a", materialHex: "#fd957a", hex: "#fd957a", greyFamily: false },
+  { name: "strawberry blonde", label: "Strawberry blonde", nameHex: "#c08a5e", materialHex: "#ffc38a", hex: "#ffc38a", greyFamily: false },
+  { name: "platinum", label: "Platinum", nameHex: "#e2d7c1", materialHex: "#faf6e1", hex: "#faf6e1", greyFamily: false },
+  { name: "blonde", label: "Blonde", nameHex: "#c9a66b", materialHex: "#ffe9b5", hex: "#ffe9b5", greyFamily: false },
+  { name: "copper", label: "Copper", nameHex: "#8a3b1e", materialHex: "#ff9157", hex: "#ff9157", greyFamily: false },
+  { name: "grey", label: "Grey", nameHex: "#8d8a86", materialHex: "#dadfe2", hex: "#dadfe2", greyFamily: true },
+  { name: "gray", label: "Gray", nameHex: "#8d8a86", materialHex: "#dadfe2", hex: "#dadfe2", greyFamily: true },
+  { name: "silver", label: "Silver", nameHex: "#b9b6b2", materialHex: "#e8eef1", hex: "#e8eef1", greyFamily: true },
+  { name: "white", label: "White", nameHex: "#f3f1ec", materialHex: "#f6fdff", hex: "#f6fdff", greyFamily: true },
 ];
 
 /**

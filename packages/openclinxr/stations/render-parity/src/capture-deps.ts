@@ -36,7 +36,7 @@ export type CaptureChromium = {
   launch(opts?: { headless?: boolean; channel?: string; args?: string[] }): Promise<CaptureBrowser>;
 };
 
-/** Everything runRuntimeCapture takes from the evidence lib side, passed in by the thin CLI. */
+/** What a runtime capture takes from the evidence lib side. */
 export type CaptureDeps = {
   chromium: CaptureChromium;
   spawnPortlessDevServer(opts: {

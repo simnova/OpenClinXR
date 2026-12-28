@@ -14,23 +14,11 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "ModelProviderAuditSchema",
-        "kind": "runtime"
-      },
-      {
-        "name": "ProviderAuditRecordSchema",
-        "kind": "runtime"
-      },
-      {
         "name": "ProviderHealthSchema",
         "kind": "runtime"
       },
       {
         "name": "TraceEventSchema",
-        "kind": "runtime"
-      },
-      {
-        "name": "VoiceProviderAuditSchema",
         "kind": "runtime"
       }
     ]

@@ -8,41 +8,5 @@
         "kind": "runtime"
       }
     ]
-  },
-  {
-    "provider": "@openclinxr/compute-slots",
-    "entrypoint": "./slots",
-    "names": [
-      {
-        "name": "withComputeSlot",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/factory-station-core",
-    "entrypoint": "./runner",
-    "names": [
-      {
-        "name": "repoRoot",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/station-render-parity",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "CaptureCli",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "resolveLevers",
-        "kind": "runtime",
-        "via": "own-test"
-      }
-    ]
   }
 ]

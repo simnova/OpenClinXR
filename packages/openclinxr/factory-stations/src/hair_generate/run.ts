@@ -130,9 +130,9 @@ export function planHairGenerate(input: unknown): StationPlanResult {
         `(e.g. "dark brown" or the case word "dark_brown", "grey") or a custom material #rrggbb hex`,
     );
   } else if (ageValid && (age as number) < 18 && resolvedColour.name !== null) {
-    // CH4: grey-family hair stays withheld from children (menu.ts
-    // greyFamilyShare is 0 under 18; an explicit grey request refuses
-    // plainly instead of being honoured or swapped). A custom #rrggbb
+    // CH4: grey-family hair stays withheld from children (an
+    // explicit grey request refuses plainly instead of being honoured or
+    // swapped). A custom #rrggbb
     // material hex is not a named grey and stays allowed as documented.
     const entry = HAIR_COLOURS.find((c) => c.name === resolvedColour.name);
     if (entry?.greyFamily === true) {

@@ -60,7 +60,6 @@ packages/openclinxr/service-local-compute/src/local-compute.test.ts blender
 packages/openclinxr/service-local-compute/src/process-cancellation.test.ts blender
 packages/openclinxr/stations/mouth-executor/src/executor.test.ts python
 packages/openclinxr/stations/render-parity/src/capture-spec.test.ts volumes
-packages/openclinxr/stations/render-parity/src/entrypoint.test.ts python
 packages/openclinxr/xr-asset-loading/src/a-glb-face-hides-the-placeholder-face-cues.test.ts browser
 packages/openclinxr/xr-capacity/src/stage2/grading/reservations.test.ts python
 packages/openclinxr/xr-scene/src/cornea-env/the-cornea-env-intensity-changes-the-globe.test.ts python

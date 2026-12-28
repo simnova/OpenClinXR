@@ -30,7 +30,7 @@ const PYTHON: readonly [string, ...string[]] =
  *
  * claimScope: catalog registration, the 13-style menu agreeing with the
  * generator's accepted set both ways (python resolve_recipe), plan-time
- * refusals, deterministic chooseHair distribution, and the child head-scale
+ * refusals, and the child head-scale
  * mechanism in stage.py. Live builds through run() are exercised in the S1
  * proof builds, not here.
  * notEvidenceFor: that any rendered groom looks good; Quest; clinical claims.
