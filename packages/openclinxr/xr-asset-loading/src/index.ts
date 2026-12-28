@@ -43,7 +43,6 @@ export {
 } from "./morph-helpers.js";
 export type {
   AssetLoadingScenarioTheme,
-  HumanoidCueMode,
 } from "./role-visuals.js";
 export {
   addActorSpecificIdentityVariantCue,
