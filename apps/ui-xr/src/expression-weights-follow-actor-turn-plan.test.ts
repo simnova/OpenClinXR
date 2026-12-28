@@ -4,11 +4,8 @@ import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schem
 import {
   LIVE_ACTOR_TURN_CONSUMPTION_SEAM,
   consumeLiveActorTurn,
-  emotionForDialogueText,
   liveActorTurnFromPayload,
-  liveCaptionFromPlan,
   registerLiveActorTurn,
-  resetLiveActorTurnRegistry,
 } from "@openclinxr/xr-dialogue";
 import { attachBakedCuesToSpeech, resolveLiveActorTurnForTrace } from "@openclinxr/xr-dialogue/package-actor-turn";
 import { expressionWeightsForEmotion } from "@openclinxr/xr-dialogue/package-viseme";
@@ -27,7 +24,7 @@ import { expressionWeightsForEmotion } from "@openclinxr/xr-dialogue/package-vis
  * ## FIXED (DVA-7)
  * consumeLiveActorTurn drives FACE from plan.dialogueEmotionTo. Captions are
  * plan.spokenText. Barge-in is execution.interruption.kind. emotionForDialogueText
- * remains exported for fixtures only; main.ts live path no longer calls it.
+ * is deleted; main.ts live path never calls it.
  */
 
 const PLAN_ID = "plan_maya_wob_001";
@@ -102,7 +99,6 @@ describe("expression weights follow actor turn plan", () => {
 
     expect(dismissive.plan.spokenText).toBe(KEYWORD_FREE_LINE);
     expect(empathetic.plan.spokenText).toBe(KEYWORD_FREE_LINE);
-    expect(emotionForDialogueText(KEYWORD_FREE_LINE)).toBe("neutral");
     expect(dismissive.faceEmotion).toBe("anxious");
     expect(empathetic.faceEmotion).toBe("reassured");
     expect(dismissive.faceWeights.browConcern).toBeGreaterThan(empathetic.faceWeights.browConcern);
@@ -120,7 +116,6 @@ describe("expression weights follow actor turn plan", () => {
       sampleExecution(),
     );
 
-    expect(emotionForDialogueText(PAINFUL_LINE)).toBe("pain");
     expect(live.faceEmotion).toBe("reassured");
     expect(live.faceWeights).toEqual(expressionWeightsForEmotion("reassured"));
     expect(live.faceWeights.browConcern).not.toBe(expressionWeightsForEmotion("pain").browConcern);
@@ -131,7 +126,6 @@ describe("expression weights follow actor turn plan", () => {
     const live = consumeLiveActorTurn(plan, sampleExecution());
 
     expect(live.caption).toBe(PAINFUL_LINE);
-    expect(live.caption).toBe(liveCaptionFromPlan(plan));
     expect(live.captionSource).toBe("plan.spokenText");
     expect(live.caption).not.toBe(plan.spokenTextForTts);
     expect(live.caption).not.toContain("<soft>");
@@ -203,14 +197,16 @@ describe("expression weights follow actor turn plan", () => {
   });
 
   it("(9) registry join is planId+turnId and can be resolved by trace tag", () => {
-    resetLiveActorTurnRegistry();
-    const consumed = registerLiveActorTurn(samplePlan(), sampleExecution(), "work_of_breathing_assessment");
-    const resolved = resolveLiveActorTurnForTrace("work_of_breathing_assessment");
+    const consumed = registerLiveActorTurn(
+      samplePlan({ planId: "plan_maya_wob_009", turnId: "turn_maya_wob_009" }),
+      sampleExecution({ planId: "plan_maya_wob_009", turnId: "turn_maya_wob_009" }),
+      "work_of_breathing_assessment_009",
+    );
+    const resolved = resolveLiveActorTurnForTrace("work_of_breathing_assessment_009");
 
-    expect(consumed.joinKey).toBe(`${PLAN_ID}::${TURN_ID}`);
+    expect(consumed.joinKey).toBe("plan_maya_wob_009::turn_maya_wob_009");
     expect(resolved?.faceEmotion).toBe("anxious");
     expect(resolveLiveActorTurnForTrace("unknown_tag")).toBeUndefined();
-    resetLiveActorTurnRegistry();
   });
 
   it("(10) live main.ts path no longer calls emotionForDialogueText", () => {

@@ -3,7 +3,6 @@ import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schem
 import {
   ACTOR_TURN_PLAYBACK_SEAM,
   playFrozenActorTurn,
-  resetActorTurnPlaybackStarts,
   type ActorTurnLiveSlot,
   type ActorTurnPlaybackAdapters,
 } from "@openclinxr/xr-dialogue";
@@ -20,6 +19,9 @@ import { expressionWeightsForEmotion } from "@openclinxr/xr-dialogue/package-vis
  * known-good: consumeLiveActorTurn caption = plan.spokenText; anxious brow 0.62.
  */
 
+let stationRunCounter = 0;
+let currentStationRunId = "run_peds_0";
+
 const PLAN_ID = "plan_maya_wob_001";
 const TURN_ID = "turn_maya_wob_001";
 const ACTOR_ID = "patient_maya_johnson_v1";
@@ -32,7 +34,7 @@ function samplePlan(overrides: Partial<ActorTurnPlan> = {}): ActorTurnPlan {
     planId: PLAN_ID,
     planVersion: 1,
     turnId: TURN_ID,
-    stationRunId: "run_peds",
+    stationRunId: currentStationRunId,
     actorId: ACTOR_ID,
     respondingActorId: ACTOR_ID,
     turnIndex: 0,
@@ -99,7 +101,8 @@ function spyAdapters(overrides: Partial<ActorTurnPlaybackAdapters> = {}): ActorT
 
 describe("the frozen actor turn drives multimodal playback", () => {
   beforeEach(() => {
-    resetActorTurnPlaybackStarts();
+    stationRunCounter += 1;
+    currentStationRunId = `run_peds_${stationRunCounter}`;
   });
 
   it("(0) COUNTERWEIGHT: known-good anxious brow weight stays 0.62", () => {
@@ -264,14 +267,13 @@ describe("the frozen actor turn drives multimodal playback", () => {
     expect(absent.lanes.map((lane) => lane.modality)).not.toContain("voice");
     expect(absent.droppedModalities.some((drop) => drop.modality === "voice" && drop.reason === "adapter_failed")).toBe(true);
 
-    resetActorTurnPlaybackStarts();
     playClip.mockClear();
     const live: ActorTurnLiveSlot = {
       activeSpeech: { actorId: ACTOR_ID, text: SPOKEN, visemeSequence: ["AA"] },
       emotionExpression: { targetEmotion: "anxious" },
       root: { userData: {} },
     };
-    const unavailable = playFrozenActorTurnOnSlot(samplePlan(), sampleExecution(), {
+    const unavailable = playFrozenActorTurnOnSlot(samplePlan({ stationRunId: "run_peds_after_absent" }), sampleExecution(), {
       nowMs: 0,
       clipNames: [OTHER_CLIP],
       getSlot: () => live,

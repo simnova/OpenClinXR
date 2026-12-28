@@ -90,21 +90,6 @@ export function expressionWeightsForEmotion(emotion: UiXrExpressionEmotion): UiX
   return EXPRESSION_WEIGHTS[emotion];
 }
 
-/**
- * Fixture-only keyword heuristic. Live UI-XR must not call this.
- * Speak-fixture / unit tests may still assert what the old path would have picked.
- */
-export function emotionForDialogueText(text: string): UiXrExpressionEmotion {
-  const spoken = text.toLowerCase();
-  if (/pain|crushing|tight|pressure|hurts|can't breathe|short of breath/u.test(spoken)) return "pain";
-  if (/worried|scared|urgent|anxious|need to know|what does this mean|could be his heart/u.test(spoken)) {
-    return "anxious";
-  }
-  if (/concern|include us|please|help|support/u.test(spoken)) return "concerned";
-  if (/thank|better|reassur|understand|okay/u.test(spoken)) return "reassured";
-  return "neutral";
-}
-
 export function consumeLiveActorTurn(
   plan: ActorTurnPlan,
   execution: ActorTurnExecution | null,
@@ -152,10 +137,6 @@ export function consumeLiveActorTurn(
 
 export function liveFaceEmotionFromPlan(plan: ActorTurnPlan): DialogueEmotion {
   return DIALOGUE_EMOTIONS.has(plan.dialogueEmotionTo) ? plan.dialogueEmotionTo : "neutral";
-}
-
-export function liveCaptionFromPlan(plan: ActorTurnPlan): string {
-  return plan.spokenText;
 }
 
 export function liveDroppedTagLog(
@@ -220,11 +201,6 @@ export function resolveLiveActorTurnForTrace(traceTag: string): LiveActorTurnCon
     return undefined;
   }
   return consumeLiveActorTurn(stored.plan, stored.execution);
-}
-
-export function resetLiveActorTurnRegistry(): void {
-  byJoin.clear();
-  joinByTraceTag.clear();
 }
 
 function parseActorTurnPlan(value: unknown): ActorTurnPlan | undefined {

@@ -718,10 +718,6 @@
         "kind": "runtime"
       },
       {
-        "name": "emotionForDialogueText",
-        "kind": "runtime"
-      },
-      {
         "name": "formatActiveActorRealismRequirementLines",
         "kind": "runtime"
       },
@@ -750,10 +746,6 @@
         "kind": "runtime"
       },
       {
-        "name": "liveCaptionFromPlan",
-        "kind": "runtime"
-      },
-      {
         "name": "loadBakedMouthCuesForUtterance",
         "kind": "runtime"
       },
@@ -771,14 +763,6 @@
       },
       {
         "name": "registerLiveActorTurn",
-        "kind": "runtime"
-      },
-      {
-        "name": "resetActorTurnPlaybackStarts",
-        "kind": "runtime"
-      },
-      {
-        "name": "resetLiveActorTurnRegistry",
         "kind": "runtime"
       },
       {

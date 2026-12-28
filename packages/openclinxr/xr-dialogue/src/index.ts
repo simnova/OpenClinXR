@@ -13,12 +13,9 @@
 
 export {
   consumeLiveActorTurn,
-  emotionForDialogueText,
   LIVE_ACTOR_TURN_CONSUMPTION_SEAM,
   liveActorTurnFromPayload,
-  liveCaptionFromPlan,
   registerLiveActorTurn,
-  resetLiveActorTurnRegistry,
 } from "./actor-turn-plan-consumption.js";
 export type {
   ActorTurnLiveSlot,
@@ -27,7 +24,6 @@ export type {
 export {
   ACTOR_TURN_PLAYBACK_SEAM,
   playFrozenActorTurn,
-  resetActorTurnPlaybackStarts,
 } from "./actor-turn-playback.js";
 export type {
   ActorTurnExecutionArtifacts,

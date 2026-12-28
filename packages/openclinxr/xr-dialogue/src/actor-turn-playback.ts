@@ -116,11 +116,6 @@ export function beginActorTurnPlaybackStation(stationRunId: string): void {
   activePlaybackStationRunId = stationRunId;
 }
 
-export function resetActorTurnPlaybackStarts(): void {
-  startedPlaybackByJoin.clear();
-  activePlaybackStationRunId = null;
-}
-
 /** Drop a started join so a later play of the same plan/turn can start again. */
 export function cancelStartedActorTurnPlayback(joinKey: string): ActorTurnPlayback | undefined {
   const started = startedPlaybackByJoin.get(joinKey);

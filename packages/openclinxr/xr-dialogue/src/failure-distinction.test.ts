@@ -6,16 +6,18 @@ import {
   playIdentityBoundActorTurn,
   type ActorTurnExecutionArtifacts,
 } from "./actor-turn-player.js";
-import { playFrozenActorTurn, resetActorTurnPlaybackStarts } from "./actor-turn-playback.js";
+import { playFrozenActorTurn } from "./actor-turn-playback.js";
 import { requestUnscriptedLiveTurn, type LiveVoiceSocket } from "./live-voice-turn-client.js";
 import { attachBakedCuesToSpeech, type BakedSpeechSlotLike } from "./viseme-baked-cues.js";
+
+let planCounter = 0;
 
 function plan(overrides: Partial<ActorTurnPlan> = {}): ActorTurnPlan {
   return {
     planId: "plan_failure_distinction",
     planVersion: 1,
     turnId: "turn_failure_distinction",
-    stationRunId: "run_failure_distinction",
+    stationRunId: `run_failure_distinction_${planCounter += 1}`,
     actorId: "patient_failure_distinction",
     respondingActorId: "patient_failure_distinction",
     turnIndex: 0,
@@ -64,10 +66,6 @@ function matchingArtifacts(value: ActorTurnPlan): ActorTurnExecutionArtifacts {
 }
 
 describe("failure distinctions", () => {
-  beforeEach(() => {
-    resetActorTurnPlaybackStarts();
-  });
-
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();

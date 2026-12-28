@@ -7,7 +7,6 @@ import {
   ACTOR_TURN_PLAYBACK_CLOCK_KIND,
   ACTOR_TURN_PLAYBACK_DRIFT_TOLERANCE_MS,
   cleanupActorTurnLiveSlot,
-  resetActorTurnPlaybackStarts,
   type ActorTurnLiveSlot,
 } from "./actor-turn-playback.js";
 import {
@@ -34,6 +33,9 @@ type GazeTargetKind = "learner_camera" | "actor" | "environment";
  * Headset audio latency is unmeasured; the test clock is synthetic_audio_time.
  */
 
+let stationRunCounter = 0;
+let currentStationRunId = "run_peds_0";
+
 const PLAN_ID = "plan_maya_wob_001";
 const TURN_ID = "turn_maya_wob_001";
 const ACTOR_ID = "patient_maya_johnson_v1";
@@ -51,7 +53,7 @@ function samplePlan(overrides: Partial<ActorTurnPlan> = {}): ActorTurnPlan {
     planId: PLAN_ID,
     planVersion: 1,
     turnId: TURN_ID,
-    stationRunId: "run_peds",
+    stationRunId: currentStationRunId,
     actorId: ACTOR_ID,
     respondingActorId: ACTOR_ID,
     turnIndex: 0,
@@ -184,7 +186,8 @@ function recordingAdapters(): CoordinatorModalityAdapters & {
 
 describe("actor turn playback coordinator", () => {
   beforeEach(() => {
-    resetActorTurnPlaybackStarts();
+    stationRunCounter += 1;
+    currentStationRunId = `run_peds_${stationRunCounter}`;
     resetActorTurnPlaybackCoordinator();
   });
 

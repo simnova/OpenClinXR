@@ -1,4 +1,4 @@
 {
-  "ceiling": 81,
+  "ceiling": 77,
   "notes": "76 -> 77 on 2026-12-19 (U7): InitialDialogueScenarioInput published from ./package-actor-turn, consumed outside the package by @openclinxr/xr-actor-dialogue (resolved-case dialogue deps) and apps/ui-xr/src/main.ts."
 }
