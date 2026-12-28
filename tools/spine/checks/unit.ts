@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { affectedContext, type Check, fail, logMode, renamedFilesSince, runCmd, tailOf, tmpDir } from "../lib.js";
@@ -9,8 +9,11 @@ const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
 /** Self-contained tools tests admitted to unit: temp-dir git/store fixtures, offline, no local asset store. */
 const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/openclinxr/asset-store/runtime-assets.test.ts",
+  "tools/spine/checks/unit.test.ts",
   "tools/spine/lib.test.ts",
 ]);
+
+const PLANTED_FILE = "planted-failure.test.ts";
 
 function includedTestFiles(): string[] {
   const out = execFileSync("git", ["ls-files"], { encoding: "utf8" });
@@ -140,9 +143,13 @@ export const unitCheck: Check = {
   },
   plant: async () => {
     const dir = tmpDir("spine-unit-plant-");
-    const bad = join(dir, "planted-failure.test.ts");
+    const bad = join(dir, PLANTED_FILE);
     writeFileSync(bad, "import { expect, it } from 'vitest';\nit('planted wrong scoring result', () => {\n  expect(1 + 1).toBe(3);\n});\n");
-    const result = await runCmd("pnpm", ["exec", "vitest", "run", "--root", dir, bad], { timeoutMs: 120_000 });
+    // Canonical root plus a filter relative to it: Vitest realpaths `--root`
+    // (macOS: /var -> /private/var) but not the file filter, so an absolute
+    // filter spelled through a symlink matches nothing ("No test files
+    // found") and the plant fails for the wrong reason.
+    const result = await runCmd("pnpm", ["exec", "vitest", "run", "--root", realpathSync(dir), PLANTED_FILE], { timeoutMs: 120_000 });
     if (result.code === 0) fail("vitest accepted a test with a wrong result");
     if (!result.output.includes("planted wrong scoring result")) {
       fail(`unit plant failed for the wrong reason (expected the planted test name in output)\n${tailOf(result.output, 20)}`);
