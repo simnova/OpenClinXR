@@ -406,7 +406,8 @@ async function learnerGet(app: ReturnType<typeof makeApp>) {
   return app.request(`/scenarios/${CASE_ID}/built-bundle`);
 }
 
-describe("P1 built bundle play (server)", () => {
+// Damages and rereads real build files dozens of times: over 5 s on a busy machine.
+describe("P1 built bundle play (server)", { timeout: 60_000 }, () => {
   it("approval through the review route records the server-resolved identity, snapshots at approval, and plays the approved bytes after a rebuild", async () => {
     const { fixture, sink, app } = setup();
     const fakePin = "0".repeat(64);
