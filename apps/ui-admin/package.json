@@ -9,7 +9,8 @@
     "build": "vite build",
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --root ."
+    "test": "vitest run --root .",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-turn-replay-panel.test.tsx src/app.test.tsx src/emission-replay-bind-panel.test.tsx src/faculty-disposition-panel.test.tsx src/the-admin-app-wires-compile-this-encounter.test.ts src/the-admin-bundle-reaches-no-node-only-module.test.ts src/the-admin-shell-shows-the-factory-run-record.test.ts src/the-described-appearance-matches-the-factory-body-param-plan.test.ts src/the-factory-run-progress-panel-shows-station-classifications.test.tsx src/the-factory-station-cards-derive-from-schema.test.tsx src/the-faculty-compile-this-encounter-runs-the-world-compile.test.tsx src/the-faculty-replay-shows-assembled-station-transitions.test.tsx src/the-scenario-edit-invalidates-stale-faculty-approval.test.tsx src/the-ui-admin-typecheck-has-browser-dom-types.test.ts src/the-worldview-add-actor-creates-case-and-compile-nodes.test.tsx src/the-worldview-adds-trellis-bake-model.test.tsx src/the-worldview-canvas-adds-and-removes-nodes.test.tsx src/the-worldview-connect-nodes-refuses-mismatched-types.test.tsx src/the-worldview-equipment-nodes-bind-fixture-slots.test.tsx src/the-worldview-shows-llm-proposed-vs-faculty-accepted.test.tsx vite.config.test.ts"
   },
   "dependencies": {
     "@apollo/client": "catalog:",

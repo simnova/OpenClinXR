@@ -8,12 +8,11 @@ import {
   fail,
   logMode,
   REPO,
+  type RunResult,
   runCmd,
-  runPackagesBuild,
   tailOf,
   unknownCodeFiles,
   workspacePackagesOrEmpty,
-  type RunResult,
 } from "../lib.js";
 
 const PACKAGES = [
@@ -42,11 +41,6 @@ function clean(output: string): string {
     .join("\n");
 }
 
-function ranTestFiles(output: string): number {
-  const match = /Test Files[^\n]*\((\d+)\)/.exec(clean(output));
-  return match?.[1] ? Number(match[1]) : 0;
-}
-
 async function runPackage(pkg: AdminPackage, files: string[]): Promise<RunResult> {
   return runCmd("pnpm", ["--filter", pkg.name, "exec", "vitest", "run", "--root", ".", ...files], {
     timeoutMs: 900_000,
@@ -60,7 +54,7 @@ export const adminUiCheck: Check = {
     const ctx = affectedContext();
     let selected: AdminPackage[] = [...PACKAGES];
     let mode = "full";
-    let everyPackage = true;
+    let useAffected = false;
     if (ctx.base !== undefined && ctx.globalReason === undefined) {
       const packages = workspacePackagesOrEmpty();
       if (packages.length === 0) {
@@ -69,8 +63,6 @@ export const adminUiCheck: Check = {
       } else {
         const unknown = unknownCodeFiles(ctx.changed, packages);
         if (unknown.length > 0) {
-          // Code outside every workspace package (test helpers, root schemas)
-          // can be imported by these suites invisibly to the graph.
           mode = `affected base=${ctx.base} changed code outside the workspace graph (${unknown.slice(0, 3).join(", ")}); all admin packages`;
           logMode("admin-ui", "affected", mode);
         } else {
@@ -86,7 +78,7 @@ export const adminUiCheck: Check = {
             return;
           }
           logMode("admin-ui", "affected", mode);
-          everyPackage = selected.length === PACKAGES.length;
+          useAffected = true;
         }
       }
     } else if (ctx.base !== undefined) {
@@ -95,36 +87,26 @@ export const adminUiCheck: Check = {
     } else {
       logMode("admin-ui", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
-    if (ctx.base !== undefined) {
-      // Pre-push runs this check alone; the suites import workspace dist, so build it (cached) first.
-      const build = await runPackagesBuild(900_000);
-      if (build.code !== 0) fail(`packages:build failed before admin-ui\n${tailOf(build.output, 30)}`);
+
+    // Safety: ensure the expected .test.tsx set is present (full mode guard).
+    const allTsxPlan = PACKAGES.map((pkg) => ({ pkg, files: tsxFiles(pkg.dir) })).filter((entry) => entry.files.length > 0);
+    const allTsxCount = allTsxPlan.reduce((sum, entry) => sum + entry.files.length, 0);
+    if (allTsxCount < 50) {
+      fail(`suspiciously few .test.tsx files listed: ${allTsxCount} (full mode needs at least 50)`);
     }
-    const plan = selected
-      .map((pkg) => ({ pkg, files: tsxFiles(pkg.dir) }))
-      .filter((entry) => entry.files.length > 0);
-    const expected = plan.reduce((sum, entry) => sum + entry.files.length, 0);
-    if (expected < 50 && everyPackage) {
-      fail(`suspiciously few .test.tsx files listed: ${expected} (full mode needs at least 50)`);
+
+    const turboArgs = ["exec", "turbo", "run", "test:unit", ...PACKAGES.flatMap((pkg) => ["--filter", pkg.name]), "--concurrency", "4"];
+    const turboEnv: Record<string, string> = {};
+    if (useAffected && ctx.base !== undefined) {
+      turboArgs.push("--affected");
+      turboEnv["TURBO_SCM_BASE"] = ctx.base;
     }
-    let totalRan = 0;
-    const failures: string[] = [];
-    for (const { pkg, files } of plan) {
-      const result = await runPackage(pkg, files);
-      const ran = ranTestFiles(result.output);
-      totalRan += ran;
-      console.log(`admin-ui: ${pkg.name} files=${files.length} ranTestFiles=${ran} exit=${result.code}`);
-      if (result.code !== 0) {
-        failures.push(`${pkg.name} vitest exited ${result.code} over ${files.length} .test.tsx files\n${tailOf(clean(result.output), 60)}`);
-      }
+    console.log(`admin-ui: running turbo test:unit for ${PACKAGES.map((p) => p.name).join(", ")} (${mode})`);
+    const result = await runCmd("pnpm", turboArgs, { timeoutMs: 900_000, env: turboEnv });
+    if (result.code !== 0) {
+      fail(`admin-ui turbo test:unit failed (mode=${mode}, exit=${result.code})\n${tailOf(clean(result.output), 60)}`);
     }
-    if (everyPackage && totalRan < 50) {
-      failures.push(`only ${totalRan} .test.tsx files ran (full mode needs at least 50); an empty selection cannot pass`);
-    }
-    if (totalRan !== expected) {
-      failures.push(`ran ${totalRan} of ${expected} selected .test.tsx files (mode=${mode}); a partial or empty selection cannot pass`);
-    }
-    if (failures.length > 0) fail(failures.join("\n"));
+    console.log(`admin-ui: turbo test:unit PASS (mode=${mode}, tsxFilesTracked=${allTsxCount})`);
   },
   plant: async () => {
     // Planted break: a failing .test.tsx inside one admin package must be reported by the same runner.

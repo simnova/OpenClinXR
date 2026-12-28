@@ -1,4 +1,14 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): uses git show fixed-sha reads (git history object dependency); fail-closed"
+    }
+  },
+  "tags": [
+    "internal"
+  ]
 }

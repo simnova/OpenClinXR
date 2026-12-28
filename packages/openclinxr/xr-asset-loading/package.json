@@ -15,7 +15,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-autoplayed-idle-keeps-no-leg-tracks.test.ts src/a-locomotion-clip-does-not-auto-play.test.ts src/a-supine-patient-mixes-only-posture-safe-one-shots.test.ts src/asset-loading.test.ts src/body-lod-initial.test.ts src/body-lod-parallel-initial.test.ts src/body-lod-quest-assets.test.ts src/body-lod-runtime.test.ts src/humanoid-lod-swap.test.ts src/load-telemetry-runtime.test.ts src/shipped-mpfb-materials-keep-their-authored-colour.test.ts src/skin-high-tier.test.ts src/skin-shade-loader-wiring.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",

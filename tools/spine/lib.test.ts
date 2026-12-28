@@ -43,22 +43,22 @@ describe("global files force a full run", () => {
       "tsconfig.base.json",
       "mise.toml",
       ".gitignore",
+      "vitest.config.ts",
     ]) {
       expect(isGlobalFile(file), file).toBe(true);
     }
   });
 
-  it("treats any package manifest, tsconfig and vitest/vite config as global", () => {
+  it("treats package-local manifests and tsconfig/vitest/vite configs as package-scoped (not global)", () => {
     for (const file of [
       "packages/openclinxr/xr-scene/package.json",
       "apps/ui-admin/package.json",
       "packages/openclinxr/xr-scene/tsconfig.json",
       "packages/openclinxr/xr-scene/tsconfig.vitest.json",
-      "vitest.config.ts",
       "apps/ui-admin/vitest.config.ts",
       "apps/ui-xr/vite.config.ts",
     ]) {
-      expect(isGlobalFile(file), file).toBe(true);
+      expect(isGlobalFile(file), file).toBe(false);
     }
   });
 

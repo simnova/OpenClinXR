@@ -19,7 +19,8 @@
     "test": "vitest run --root .",
     "bench:mock": "tsx src/bench-mock.ts",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/adversarial-report.test.ts src/benchmark-report.test.ts src/station-simulation.test.ts"
   },
   "dependencies": {
     "@openclinxr/model-gateway": "workspace:*",

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, renamedFilesSince, runCmd, tailOf, tmpDir } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir, workspacePackagesOrEmpty } from "../lib.js";
 import { repoWideTestFiles } from "../repo-wide-tests.js";
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
@@ -16,6 +16,8 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/checks/python.test.ts",
   "tools/spine/repo-wide-tests.test.ts",
 ]);
+
+const ARCH_RULES_PREFIX = "packages/openclinxr-verification/architecture-rules/";
 
 const PLANTED_FILE = "planted-failure.test.ts";
 
@@ -50,24 +52,60 @@ function failingTestNames(output: string): string[] {
     .slice(0, 40);
 }
 
-const TS_FAMILY = /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
-
-/**
- * vitest --changed traces the module graph, which covers TS/JS imports
- * (including cross-package imports, resolved to source by the root config's
- * openclinxr-source condition). It cannot trace a fixture a test reads by
- * filesystem path, so a non-TS asset change under packages/ or apps/ runs
- * the full unit suite instead of trusting the trace.
- */
-function untraceableAssetChanges(changed: string[]): string[] {
-  return changed.filter(
-    (file) =>
-      (file.startsWith("packages/") || file.startsWith("apps/")) && !TS_FAMILY.test(file) && !file.endsWith(".md"),
-  );
+/** Lane B: always-run uncached (architecture-rules included tests + root tools tests). */
+export function laneBTestFiles(expected: readonly string[]): string[] {
+  return expected.filter((file) => TOOLS_TESTS_IN_UNIT.has(file) || file.startsWith(ARCH_RULES_PREFIX));
 }
 
-function codeChanges(changed: string[]): string[] {
-  return changed.filter((file) => TS_FAMILY.test(file));
+function testUnitFilesFromPackageScript(pkgDir: string): string[] {
+  const pkgPath = join(REPO, pkgDir, "package.json");
+  let parsed: { scripts?: Record<string, string> };
+  try {
+    parsed = JSON.parse(readFileSync(pkgPath, "utf8")) as { scripts?: Record<string, string> };
+  } catch {
+    return [];
+  }
+  const script = parsed.scripts?.["test:unit"];
+  if (!script) return [];
+  return script
+    .split(/\s+/)
+    .filter((token) => token.endsWith(".test.ts") || token.endsWith(".test.tsx"))
+    .map((token) => join(pkgDir, token));
+}
+
+/** Union of all per-package test:unit files (repo-relative). */
+export function perPackageTestUnitFiles(): string[] {
+  const packages = workspacePackagesOrEmpty();
+  const files: string[] = [];
+  for (const pkg of packages) {
+    // architecture-rules is Lane B only and must not have test:unit
+    if (pkg.dir === ARCH_RULES_PREFIX.replace(/\/$/, "")) continue;
+    files.push(...testUnitFilesFromPackageScript(pkg.dir));
+  }
+  return files.sort();
+}
+
+function assertFileSetParity(expected: readonly string[]): void {
+  // Unit parity covers .test.ts files. The 3 admin packages also carry .test.tsx
+  // in their test:unit scripts (run by admin-ui turbo lane); those are excluded here.
+  const perPkg = perPackageTestUnitFiles().filter((file) => file.endsWith(".test.ts"));
+  const laneB = laneBTestFiles(expected).sort();
+  const union = [...new Set([...perPkg, ...laneB])].sort();
+  const expectedSorted = [...expected].sort();
+  const missing = expectedSorted.filter((file) => !union.includes(file));
+  const extra = union.filter((file) => !expectedSorted.includes(file));
+  const dupes = perPkg.filter((file, i) => perPkg.indexOf(file) !== i);
+  if (missing.length > 0 || extra.length > 0 || dupes.length > 0) {
+    const parts: string[] = ["unit: test:unit file-set parity check FAILED"];
+    if (missing.length > 0) parts.push(`missing (${missing.length}):\n${missing.slice(0, 40).join("\n")}`);
+    if (extra.length > 0) parts.push(`extra (${extra.length}):\n${extra.slice(0, 40).join("\n")}`);
+    if (dupes.length > 0) parts.push(`duplicates (${dupes.length}):\n${dupes.slice(0, 40).join("\n")}`);
+    parts.push(`expected=${expectedSorted.length} perPackageTs=${perPkg.length} laneB=${laneB.length} union=${union.length}`);
+    fail(parts.join("\n"));
+  }
+  console.log(
+    `unit: file-set parity OK expected=${expectedSorted.length} perPackageTs=${perPkg.length} laneB=${laneB.length} union=${union.length}`,
+  );
 }
 
 export const unitCheck: Check = {
@@ -78,101 +116,109 @@ export const unitCheck: Check = {
     if (files.length < 100) fail(`suspiciously few test files listed: ${files.length}`);
     const workers = unitMaxWorkers();
     const ctx = affectedContext();
-    let changedArgs: string[] = [];
+
+    // Automated parity check: per-package test:unit union + Lane B == includedTestFiles()
+    assertFileSetParity(files);
+
+    const laneB = laneBTestFiles(files);
+    if (laneB.length === 0) fail("unit: Lane B selected 0 files; refusing to skip architecture-rules/tools tests");
+
     let mode = "full";
+    let turboArgs: string[] = ["exec", "turbo", "run", "test:unit", "--concurrency", String(workers)];
+    const turboEnv: Record<string, string> = {};
     if (ctx.base !== undefined && ctx.globalReason === undefined) {
-      const assets = untraceableAssetChanges(ctx.changed);
-      if (assets.length > 0) {
-        logMode("unit", "full", `base=${ctx.base} non-TS asset change (${assets.slice(0, 3).join(", ")}) cannot be traced by vitest --changed; running the full ${files.length} files`);
-      } else {
-        // vitest --changed computes its own diff and may apply rename
-        // detection, hiding the old path of a move; probe with rename
-        // detection and fail closed (full) on any rename or probe error.
-        let renamed: string[] = [];
-        let renameProbeFailed = false;
-        try {
-          renamed = renamedFilesSince(ctx.base);
-        } catch {
-          renameProbeFailed = true;
-        }
-        if (renameProbeFailed) {
-          logMode("unit", "full", `base=${ctx.base} rename probe failed; running the full ${files.length} files`);
-        } else if (renamed.length > 0) {
-          logMode(
-            "unit",
-            "full",
-            `base=${ctx.base} rename detected (${renamed.slice(0, 3).join(", ")}); vitest --changed may miss the old path; running the full ${files.length} files`,
-          );
-        } else {
-          changedArgs = ["--changed", ctx.base];
-          mode = `affected base=${ctx.base} changedFiles=${ctx.changed.length}`;
-          logMode("unit", "affected", `base=${ctx.base} changed=${ctx.changed.length}; vitest --changed selects from the same ${files.length} included files`);
-        }
-      }
+      turboArgs = ["exec", "turbo", "run", "test:unit", "--affected", "--concurrency", String(workers)];
+      turboEnv["TURBO_SCM_BASE"] = ctx.base;
+      mode = `affected base=${ctx.base} changedFiles=${ctx.changed.length}`;
+      logMode("unit", "affected", `base=${ctx.base} changed=${ctx.changed.length}; turbo --affected selects per-package test:unit tasks (file-set parity pre-checked)`);
     } else if (ctx.base !== undefined) {
-      logMode("unit", "full", `base=${ctx.base} global change ${ctx.globalReason}; running the full ${files.length} files`);
+      logMode("unit", "full", `base=${ctx.base} global change ${ctx.globalReason}; running full turbo test:unit (cached where possible)`);
     } else {
       logMode("unit", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
-    const runVitest = (args: string[], testFiles: string[] = files) =>
-      runCmd(
-        "pnpm",
-        ["exec", "vitest", "run", ...args, "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...testFiles],
-        { timeoutMs: 900_000 },
-      );
-    let result = await runVitest(changedArgs);
-    let selected =
-      /Affected\s+(\d+)\s+of\s+\d+/.exec(result.output)?.[1] ?? /Test Files\s+(?:\d+ failed \|\s*)?(\d+) passed/.exec(result.output)?.[1];
-    // A code change that selects nothing is suspicious: the changed file may
-    // reach tests only through a dist build or a string path the trace
-    // misses. Re-running full costs once and can never skip a covering test.
-    let zeroSelectionGuard = false;
-    if (changedArgs.length > 0 && result.code === 0 && selected === "0" && codeChanges(ctx.changed).length > 0) {
-      console.log(
-        `unit: --changed selected 0 test files despite ${codeChanges(ctx.changed).length} code change(s) (${codeChanges(ctx.changed).slice(0, 3).join(", ")}); re-running the full ${files.length} files`,
-      );
-      result = await runVitest([]);
-      mode = "full (zero-selection guard)";
-      zeroSelectionGuard = true;
-      selected =
-        /Test Files\s+(?:\d+ failed \|\s*)?(\d+) passed/.exec(result.output)?.[1] ?? selected;
-    }
-    console.log(`unit: mode=${mode} includedFiles=${files.length} selectedTestFiles=${selected ?? "unknown"}`);
-    // Affected mode only: also run the repository-wide tests unconditionally.
-    // They read files from disk (line pins, export ceilings, tree walks), so
-    // --changed cannot see them. This is a second invocation because
-    // explicit file filters intersect with --changed rather than unioning.
-    // Full mode already runs them; the zero-selection guard re-ran full, so
-    // neither case runs this set twice.
+
+    const turboResult = await runCmd("pnpm", turboArgs, { timeoutMs: 900_000, env: turboEnv });
+    const turboOk = turboResult.code === 0;
+    console.log(`unit: turbo test:unit ${turboOk ? "PASS" : "FAIL"} mode=${mode}`);
+
+    // Affected mode only: repository-wide tests read source/config files from
+    // disk, so a change in another package is invisible to turbo --affected
+    // package selection (IS-86). They always run, uncached, in affected mode.
+    // Full mode already runs every package's test:unit plus Lane B.
     let alwaysFiles: string[] = [];
-    let alwaysResult: Awaited<ReturnType<typeof runVitest>> | undefined;
-    if (changedArgs.length > 0 && zeroSelectionGuard) {
-      alwaysFiles = repoWideTestFiles(files);
-      console.log(`unit: affected mode always-run repo-wide tests=${alwaysFiles.length} covered by the full zero-selection-guard run`);
-    } else if (changedArgs.length > 0) {
-      alwaysFiles = repoWideTestFiles(files);
+    let alwaysResult: Awaited<ReturnType<typeof runCmd>> | undefined;
+    if (mode.startsWith("affected")) {
+      alwaysFiles = repoWideTestFiles(files).filter((file) => !laneB.includes(file));
       if (alwaysFiles.length === 0) {
         fail("affected-mode always-run derivation selected 0 repo-wide tests; refusing to skip the disk-reading tests silently");
       }
       const alwaysStart = Date.now();
-      alwaysResult = await runVitest([], alwaysFiles);
+      alwaysResult = await runCmd(
+        "pnpm",
+        [
+          "exec",
+          "vitest",
+          "run",
+          "--maxWorkers",
+          String(workers),
+          "--fileParallelism",
+          "--testTimeout",
+          "30000",
+          "--hookTimeout",
+          "60000",
+          ...alwaysFiles,
+        ],
+        { timeoutMs: 900_000 },
+      );
       const alwaysSecs = ((Date.now() - alwaysStart) / 1000).toFixed(1);
       console.log(
         `unit: affected mode always-run repo-wide tests=${alwaysFiles.length} duration=${alwaysSecs}s ${alwaysResult.code === 0 ? "PASS" : "FAIL"}`,
       );
     }
-    const describeFailure = (label: string, code: number, overFiles: number, output: string) => {
-      const names = failingTestNames(output);
-      return (
-        `${label}: vitest exited ${code} over ${overFiles} included files (mode=${mode}, maxWorkers=${workers})\n` +
-        `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
-        `last 60 lines:\n${tailOf(output, 60)}`
-      );
-    };
+
+    // Lane B always runs uncached (architecture-rules + root tools tests).
+    const laneBStart = Date.now();
+    const laneBResult = await runCmd(
+      "pnpm",
+      [
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        String(workers),
+        "--fileParallelism",
+        "--testTimeout",
+        "30000",
+        "--hookTimeout",
+        "60000",
+        ...laneB,
+      ],
+      { timeoutMs: 900_000 },
+    );
+    const laneBSecs = ((Date.now() - laneBStart) / 1000).toFixed(1);
+    console.log(`unit: laneB (architecture-rules + tools) files=${laneB.length} duration=${laneBSecs}s ${laneBResult.code === 0 ? "PASS" : "FAIL"}`);
+
     const failures: string[] = [];
-    if (result.code !== 0) failures.push(describeFailure("unit", result.code, files.length, result.output));
+    if (!turboOk) {
+      failures.push(
+        `unit turbo test:unit failed (mode=${mode}, exit=${turboResult.code})\nlast 60 lines:\n${tailOf(turboResult.output, 60)}`,
+      );
+    }
     if (alwaysResult !== undefined && alwaysResult.code !== 0) {
-      failures.push(describeFailure("unit always-run repo-wide", alwaysResult.code, alwaysFiles.length, alwaysResult.output));
+      const names = failingTestNames(alwaysResult.output);
+      failures.push(
+        `unit always-run repo-wide failed (exit=${alwaysResult.code}, files=${alwaysFiles.length})\n` +
+          `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
+          `last 60 lines:\n${tailOf(alwaysResult.output, 60)}`,
+      );
+    }
+    if (laneBResult.code !== 0) {
+      const names = failingTestNames(laneBResult.output);
+      failures.push(
+        `unit laneB failed (exit=${laneBResult.code}, files=${laneB.length})\n` +
+          `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
+          `last 60 lines:\n${tailOf(laneBResult.output, 60)}`,
+      );
     }
     if (failures.length > 0) fail(failures.join("\n---\n"));
   },

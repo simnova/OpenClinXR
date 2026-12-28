@@ -1,4 +1,20 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/docs/openclinxr/**"
+      ]
+    }
+  },
+  "tags": [
+    "internal"
+  ]
 }

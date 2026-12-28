@@ -24,10 +24,6 @@ export default mergeConfig(nodeConfig, defineConfig({
   ssr: { resolve: { conditions: [...defaultServerConditions, "openclinxr-source"] } },
   resolve: { conditions: [...defaultClientConditions, "openclinxr-source"], alias: {
     "@openclinxr/xr-dialogue/actor-audio-runtime": existsSync(actorAudioRuntimeDist) ? actorAudioRuntimeDist : actorAudioRuntimeSource,
-    "../../../../apps/ui-xr/src/prepared-actor-audio.ts": fileURLToPath(new URL("./apps/ui-xr/tests/actor-audio-compat.ts", import.meta.url)),
-    "../../../../apps/ui-xr/src/prepared-actor-audio.js": fileURLToPath(new URL("./apps/ui-xr/tests/actor-audio-compat.ts", import.meta.url)),
-    "../../../../apps/ui-xr/src/ordinary-actor-turn-speech.ts": fileURLToPath(new URL("./apps/ui-xr/tests/actor-audio-compat.ts", import.meta.url)),
-    "../../../../apps/ui-xr/src/ordinary-actor-turn-speech.js": fileURLToPath(new URL("./apps/ui-xr/tests/actor-audio-compat.ts", import.meta.url)),
   } },
   test: {
     // Root-only: root UI probes share one browser slot; run files serially

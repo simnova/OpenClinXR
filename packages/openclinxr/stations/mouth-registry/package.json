@@ -16,7 +16,8 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "solver-map": "tsx scripts/generate-solver-map.ts"
+    "solver-map": "tsx scripts/generate-solver-map.ts",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/the-pin-is-checked-before-solve.test.ts"
   },
   "dependencies": {
     "@openclinxr/station-mouth-executor": "workspace:*",

@@ -1,5 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { execFileSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -151,12 +150,17 @@ function baseName(file: string): string {
 export function isGlobalFile(file: string): boolean {
   if (ROOT_CONFIG_FILES.includes(file)) return true;
   if (GLOBAL_PREFIXES.some((prefix) => file.startsWith(prefix))) return true;
-  const name = baseName(file);
-  if (name === "package.json") return true;
-  if (/^tsconfig[^/]*\.json$/.test(name)) return true;
-  if (/^vitest(\..*)?\.config\.[^/]+$/.test(name)) return true;
-  if (name === "vitest.workspace.ts") return true;
-  if (/^vite\.config\./.test(name)) return true;
+  // Package-local manifests/configs are NOT global: Turbo hashes them per-package
+  // and `--affected`/per-package test:unit will select only the owning package + dependents.
+  // Root-level config files (no '/' in path) remain global.
+  if (!file.includes("/")) {
+    const name = file;
+    if (name === "package.json") return true;
+    if (/^tsconfig[^/]*\.json$/.test(name)) return true;
+    if (/^vitest(\..*)?\.config\.[^/]+$/.test(name)) return true;
+    if (name === "vitest.workspace.ts") return true;
+    if (/^vite\.config\./.test(name)) return true;
+  }
   return false;
 }
 

@@ -9,7 +9,8 @@
   "scripts": {
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --root ."
+    "test": "vitest run --root .",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/openclinxr-rolldown-config.test.ts"
   },
   "peerDependencies": {
     "rolldown": "^1.5.1"

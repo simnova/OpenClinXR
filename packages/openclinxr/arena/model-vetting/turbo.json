@@ -1,4 +1,14 @@
 {
-  "extends": ["//"],
-  "tags": ["arena"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads docs/ and has /Users/patrick cache literals; fail-closed"
+    }
+  },
+  "tags": [
+    "arena"
+  ]
 }

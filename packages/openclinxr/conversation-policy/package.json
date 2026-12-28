@@ -15,7 +15,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/barge-in.test.ts src/emotion-engine.test.ts src/emotion-event-classifier-holds-on-unknown.test.ts src/emotion-event-classifier.test.ts src/emotion-performance-mapper.test.ts src/history-coverage.test.ts src/learner-stt-barge-in.test.ts src/turn-taking.test.ts"
   },
   "dependencies": {
     "@openclinxr/shared-schemas": "workspace:*"

@@ -1,0 +1,14 @@
+{
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): reads tools/ and cross-package source paths; unresolved external inputs"
+    }
+  },
+  "tags": [
+    "internal"
+  ]
+}

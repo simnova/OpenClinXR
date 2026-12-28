@@ -15,7 +15,8 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo"
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-mismatched-tuning-file-is-refused.test.ts src/solve-is-deterministic.test.ts"
   },
   "dependencies": {
     "@openclinxr/station-mouth-objective": "workspace:*"

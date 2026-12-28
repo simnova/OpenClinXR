@@ -38,7 +38,6 @@
     }
   },
   "globalDependencies": [
-    "biome.json",
     "package.json",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
@@ -160,6 +159,20 @@
       "outputs": [
         "packages/openclinxr/graphql/src/generated/**"
       ]
+    },
+    "test:unit": {
+      "dependsOn": [
+        "build",
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json"
+      ],
+      "outputs": []
     }
   },
   "futureFlags": {
