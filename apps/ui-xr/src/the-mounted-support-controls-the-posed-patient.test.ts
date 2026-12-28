@@ -10,7 +10,7 @@ import { createEdChestPainRuntimeSceneManifest } from "@openclinxr/asset-registr
 import type { AssetLoadingContext } from "@openclinxr/xr-asset-loading";
 import * as assetLoading from "@openclinxr/xr-asset-loading";
 import {
-  ensureActorPlacementsForStagedSlots,
+  ensureAndPublishActorPlacementSsot,
   supportedActorPlacementPosition,
 } from "@openclinxr/xr-runtime-state";
 import { applyCleanEncounterVisualReviewActorFraming } from "@openclinxr/xr-scene";
@@ -498,20 +498,28 @@ describe("the mounted support controls the posed patient", () => {
     // (f) SLOT REPAIR PRESERVES HEADING AND PROVENANCE on all three relevant slots, not only
     // additional_cast. runtime-actor-placements.ts:108-118 carried three fields and dropped these.
     const repaired = { sceneManifest: { actorPlacements: withMismatchedSlotKinds(placements) } };
-    const repair = ensureActorPlacementsForStagedSlots(repaired, {
-      stagedActorIds: [
-        PATIENT_ACTOR_ID,
-        "ward_nurse_patel_v1",
-        "daughter_lena_ellis_v1",
-        PHYSICIAN_ACTOR_ID,
-      ],
-      notStagedActorIds: [],
-      patientActorId: PATIENT_ACTOR_ID,
-      clinicalTeamActorId: "ward_nurse_patel_v1",
-      familyActorId: "daughter_lena_ellis_v1",
-      additionalActorId: PHYSICIAN_ACTOR_ID,
-    });
-    expect(repair.rewrittenActorIds.length, "the repair actually re-anchored something").toBeGreaterThan(0);
+    const windowStub: Record<string, unknown> = {};
+    const previousWindow = (globalThis as Record<string, unknown>)["window"];
+    (globalThis as Record<string, unknown>)["window"] = windowStub;
+    try {
+      ensureAndPublishActorPlacementSsot(repaired, {
+        stagedActorIds: [
+          PATIENT_ACTOR_ID,
+          "ward_nurse_patel_v1",
+          "daughter_lena_ellis_v1",
+          PHYSICIAN_ACTOR_ID,
+        ],
+        notStagedActorIds: [],
+        patientActorId: PATIENT_ACTOR_ID,
+        clinicalTeamActorId: "ward_nurse_patel_v1",
+        familyActorId: "daughter_lena_ellis_v1",
+        additionalActorId: PHYSICIAN_ACTOR_ID,
+      });
+      const ssot = windowStub["__openClinXrActorPlacementSsot"] as { rewrittenActorIds: string[] };
+      expect(ssot.rewrittenActorIds.length, "the repair actually re-anchored something").toBeGreaterThan(0);
+    } finally {
+      (globalThis as Record<string, unknown>)["window"] = previousWindow;
+    }
     for (const actorId of [PATIENT_ACTOR_ID, "ward_nurse_patel_v1", PHYSICIAN_ACTOR_ID]) {
       const before = placements[actorId];
       const after = repaired.sceneManifest.actorPlacements[actorId];

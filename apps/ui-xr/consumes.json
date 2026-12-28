@@ -1422,10 +1422,6 @@
         "kind": "runtime"
       },
       {
-        "name": "ensureActorPlacementsForStagedSlots",
-        "kind": "runtime"
-      },
-      {
         "name": "ensureAndPublishActorPlacementSsot",
         "kind": "runtime"
       },
@@ -1475,10 +1471,6 @@
       },
       {
         "name": "LEARNER_CANONICAL_PHASE_TYPES",
-        "kind": "runtime"
-      },
-      {
-        "name": "LEARNER_EXAM_PHASE_NOT_EVIDENCE_FOR",
         "kind": "runtime"
       },
       {

@@ -169,14 +169,17 @@ describe("A staged transform survives slot repair, framing and the frame loop", 
       additionalActorId: "actor-4",
     };
 
-    const rt = (await import("@openclinxr/xr-runtime-state")) as Record<string, unknown>;
-    const ensureActorPlacementsForStagedSlots = rt["ensureActorPlacementsForStagedSlots"] as Loose;
-    expect(typeof ensureActorPlacementsForStagedSlots).toBe("function");
-    const result = ensureActorPlacementsForStagedSlots(bundle, slots);
-
-    // The result type must include rewrittenActorIds (actors whose position/scale was rewritten from anchor)
-    // Currently it only returns { declaredActorIds, addedActorIds }
-    const evidence = result as { rewrittenActorIds?: string[] };
+    const { ensureAndPublishActorPlacementSsot } = await import("@openclinxr/xr-runtime-state");
+    const windowStub: Record<string, unknown> = {};
+    (globalThis as Record<string, unknown>)["window"] = windowStub;
+    try {
+      ensureAndPublishActorPlacementSsot(bundle, slots);
+    } finally {
+      delete (globalThis as Record<string, unknown>)["window"];
+    }
+    // The published SSOT evidence must include rewrittenActorIds (actors whose
+    // position/scale was rewritten from anchor).
+    const evidence = windowStub["__openClinXrActorPlacementSsot"] as { rewrittenActorIds?: string[] };
 
     // actor-1 has existing placement with same slotKind -> should NOT be rewritten
     // actor-2 has different slotKind (family_or_observer vs clinical_team) -> SHOULD be rewritten

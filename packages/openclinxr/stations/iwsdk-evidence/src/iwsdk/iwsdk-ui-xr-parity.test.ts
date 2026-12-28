@@ -2,10 +2,7 @@ import {
   buildIwsdkUiXrStationParityContract,
   evaluateIwsdkSpikeMetrics,
 } from "@openclinxr/iwsdk-spike";
-import {
-  buildIwsdkStationMcpSmokePlan,
-  iwsdkStationMcpSmokePlanHash,
-} from "@openclinxr/xr-runtime-state";
+import { buildIwsdkStationMcpSmokePlan } from "@openclinxr/xr-runtime-state";
 import { describe, expect, it } from "vitest";
 
 describe("IWSDK UI-XR parity contract", () => {
@@ -13,7 +10,7 @@ describe("IWSDK UI-XR parity contract", () => {
     const plan = buildIwsdkStationMcpSmokePlan();
     const contract = buildIwsdkUiXrStationParityContract();
 
-    expect(plan.smokePlanHash).toBe(iwsdkStationMcpSmokePlanHash);
+    expect(plan.smokePlanHash).toBe("runtime-state:iwsdk-station-mcp-smoke-plan:v1");
     expect(contract.smokePlanHash).toBe(plan.smokePlanHash);
     expect(contract.mcpToolOrder).toEqual(plan.steps.map((step) => step.toolName));
     expect(contract.requiredSceneObjectNames).toEqual(plan.requiredSceneObjectNames);

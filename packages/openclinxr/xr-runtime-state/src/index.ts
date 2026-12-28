@@ -19,7 +19,6 @@ export {
 export {
   ADDITIONAL_CAST_FRAMING_XZ,
   additionalCastPlacementFallback,
-  ensureActorPlacementsForStagedSlots,
   ensureAndPublishActorPlacementSsot,
 } from "./runtime-actor-placements.js";
 export type {
@@ -109,11 +108,9 @@ export {
   handGestureLocomotionOriginMeters,
   handGestureRelativeOffsetMeters,
   isImmersiveFrameEvidenceActive,
-  iwsdkStationMcpSmokePlanHash,
   iwsdkStationSceneObjectNames,
   iwsdkStationSceneObjects,
   LEARNER_CANONICAL_PHASE_TYPES,
-  LEARNER_EXAM_PHASE_NOT_EVIDENCE_FOR,
   localHandMeshPath,
   mapHandGestureLocomotionVector,
   meshHandModelProfile,

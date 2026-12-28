@@ -81,7 +81,4 @@
 @openclinxr/xr-humanoid-animation | playLocomotionClip
 @openclinxr/xr-humanoid-animation | sampleHumanoidBlinkSchedule
 @openclinxr/xr-pose | applyMovementOnRestingPose
-@openclinxr/xr-runtime-state | LEARNER_EXAM_PHASE_NOT_EVIDENCE_FOR
 @openclinxr/xr-runtime-state | buildIwsdkStationMcpSmokePlan
-@openclinxr/xr-runtime-state | ensureActorPlacementsForStagedSlots
-@openclinxr/xr-runtime-state | iwsdkStationMcpSmokePlanHash

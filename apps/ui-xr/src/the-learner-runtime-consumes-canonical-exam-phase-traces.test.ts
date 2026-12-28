@@ -6,7 +6,6 @@ import {
   applyLearnerExamFlowIntent,
   createLearnerCanonicalPhaseTraceStore,
   LEARNER_CANONICAL_PHASE_TYPES,
-  LEARNER_EXAM_PHASE_NOT_EVIDENCE_FOR,
   restoreLearnerCanonicalPhaseTraceFromJson,
   viewLearnerCanonicalExamPhase,
 } from "@openclinxr/xr-runtime-state";
@@ -95,7 +94,7 @@ describe("the learner runtime consumes canonical exam phase traces", () => {
     expect(view.phase).toBe("encounter");
     expect(view.examEquivalenceGate).toBe(false);
     expect(view.notEvidenceFor).toEqual(expect.arrayContaining(["exam_equivalence"]));
-    expect([...LEARNER_EXAM_PHASE_NOT_EVIDENCE_FOR]).toEqual(expect.arrayContaining(["exam_equivalence"]));
+    expect([...view.notEvidenceFor]).toEqual(["exam_equivalence", "clinical_validity", "scoring_validity", "quest_readiness"]);
   });
 
   it("admits a persisted same-run trace as canonical and surfaces its advance reason", () => {

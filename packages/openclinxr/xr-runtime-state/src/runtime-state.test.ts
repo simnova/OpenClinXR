@@ -35,7 +35,6 @@ import {
   handGestureLocomotionOriginMeters,
   handGestureRelativeOffsetMeters,
   isImmersiveFrameEvidenceActive,
-  iwsdkStationMcpSmokePlanHash,
   iwsdkStationMcpSmokeToolOrder,
   iwsdkStationSceneObjectNames,
   iwsdkStationSceneObjects,
@@ -537,7 +536,7 @@ describe("XR runtime state", () => {
       },
       iwsdkSidecarHandoff: {
         posture: "sidecar_only_supporting_evidence",
-        smokePlanHash: iwsdkStationMcpSmokePlanHash,
+        smokePlanHash: "runtime-state:iwsdk-station-mcp-smoke-plan:v1",
         controllerSelectTraceTag: "ecg_request",
         reviewTargets: {
           inputPanel: iwsdkStationSceneObjects.inputPanel,
@@ -794,7 +793,7 @@ describe("XR runtime state", () => {
 
     expect(plan).toMatchObject({
       mode: "agent",
-      smokePlanHash: iwsdkStationMcpSmokePlanHash,
+      smokePlanHash: "runtime-state:iwsdk-station-mcp-smoke-plan:v1",
       scenarioId: edChestPainScenario.scenarioId,
       scenarioVersion: edChestPainScenario.version,
       scenarioTitle: edChestPainScenario.title,
@@ -3107,7 +3106,7 @@ describe("XR runtime state", () => {
           traceHandoffNextTraceTag: "history_opqrst",
           traceHandoffLatestSource: "xr_controller_select",
           iwsdkSidecarPosture: "sidecar_only_supporting_evidence",
-          iwsdkSmokePlanHash: iwsdkStationMcpSmokePlanHash,
+          iwsdkSmokePlanHash: "runtime-state:iwsdk-station-mcp-smoke-plan:v1",
         }),
       }),
       expect.objectContaining({

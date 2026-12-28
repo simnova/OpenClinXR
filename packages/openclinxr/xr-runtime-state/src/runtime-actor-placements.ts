@@ -85,7 +85,7 @@ const SLOT_FOR_INDEX: readonly SlotKind[] = [
  * Ensure every filled staged slot has a declared actorPlacements entry.
  * Mutates the in-memory bundle the runtime holds (shipped SSOT for this session).
  */
-export function ensureActorPlacementsForStagedSlots(
+function ensureActorPlacementsForStagedSlots(
   bundle: BundleWithPlacements,
   slots: RuntimeSlotAssignment,
 ): { declaredActorIds: string[]; addedActorIds: string[]; rewrittenActorIds: string[] } {
