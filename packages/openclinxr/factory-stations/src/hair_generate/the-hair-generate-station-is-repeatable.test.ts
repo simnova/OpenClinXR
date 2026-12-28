@@ -7,7 +7,6 @@ import { factoryStationSchemas, productionStationIds } from "../catalog.js";
 import { stationRunners } from "../station-runners.js";
 import { browHexFor, hairMaterialHexFor } from "./hair-colours-drawn.js";
 import {
-  CHILD_PONYTAIL_HIGH_REASON,
   HAIR_COLOURS,
   HAIR_LABELS,
   HAIR_STYLE_MENU,
@@ -15,7 +14,6 @@ import {
   hairAudienceGroupFor,
   hairStylesOfferedTo,
   resolveHairColour,
-  type HairStyleMenuEntry,
 } from "./menu.js";
 import { hairGenerateRunner, planHairGenerate, runHairGenerate } from "./run.js";
 
@@ -69,6 +67,13 @@ const EXPECTED_MENU: Record<string, { kind: string; style?: string; cut?: string
   "bun-mid": { kind: "gathered", style: "bun", tie: "mid", length: "long" },
   "bun-low": { kind: "gathered", style: "bun", tie: "low", length: "long" },
 };
+
+const CHILD_PONYTAIL_HIGH_REASON =
+  "S1b native captures on the MPFB child body: high ponytail tail fans out in the groom itself " +
+  "(tip spread ~2x an adult high ponytail, wispy strands over the chest) — not offered to children; " +
+  "mid/low ponytails and buns cover like adults after the station generation-scale fix";
+
+type HairStyleMenuEntry = (typeof HAIR_STYLE_MENU)[number];
 
 function offeredTo(entry: HairStyleMenuEntry, group: string): boolean {
   const g = group as (typeof entry.offeredTo)[number];

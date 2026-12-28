@@ -31,7 +31,7 @@ export function hairStylesOfferedTo(group: HairAudienceGroup): readonly HairStyl
   return HAIR_STYLE_MENU.filter((entry) => entry.offeredTo.includes(group) && entry.notOffered?.[group] === undefined);
 }
 
-export type HairStyleMenuEntry = {
+type HairStyleMenuEntry = {
   readonly id: string;
   readonly label: string;
   /** Generator request description (hairbox/generate.py resolve_recipe input). */
@@ -54,7 +54,7 @@ export type HairStyleMenuEntry = {
 // 117 mm z vs 34/34 mm for an adult high ponytail; wispy chest strands in
 // front views, two seeds), so it alone stays withheld from children.
 
-export const CHILD_PONYTAIL_HIGH_REASON =
+const CHILD_PONYTAIL_HIGH_REASON =
   "S1b native captures on the MPFB child body: high ponytail tail fans out in the groom itself " +
   "(tip spread ~2x an adult high ponytail, wispy strands over the chest) — not offered to children; " +
   "mid/low ponytails and buns cover like adults after the station generation-scale fix";
@@ -227,7 +227,7 @@ export function hairStyleById(styleId: string): HairStyleMenuEntry | undefined {
  * `grey` (same hexes, weight 0: it resolves as an input name but chooseHair
  * returns `grey`).
  */
-export type HairColour = {
+type HairColour = {
   readonly name: string;
   /** Plain-words label for admin/recipe lists ("Light brown"). */
   readonly label: string;

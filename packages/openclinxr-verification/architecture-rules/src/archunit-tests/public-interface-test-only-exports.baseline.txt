@@ -27,8 +27,6 @@
 @openclinxr/domain | createScenarioBankDraft
 @openclinxr/domain | findUnsafeClaimLanguage
 @openclinxr/domain | updateScenarioBankDraft
-@openclinxr/factory-stations | CHILD_PONYTAIL_HIGH_REASON
-@openclinxr/factory-stations | HairStyleMenuEntry
 @openclinxr/factory-stations | chooseHair
 @openclinxr/rest-promotion-harness | CONTROL_SCENARIO_ID
 @openclinxr/rest-promotion-harness | PRE_FIX_ARTIFACT_RELATIVE_PATH
