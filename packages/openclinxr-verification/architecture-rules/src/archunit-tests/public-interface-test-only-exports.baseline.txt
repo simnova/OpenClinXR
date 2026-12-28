@@ -66,7 +66,6 @@
 @openclinxr/ui-route-admin | authoredScenarioContentIdentity
 @openclinxr/ui-route-admin | facultyCompileLockAllowsCompile
 @openclinxr/ui-route-admin | facultyCompileLockIdentityMoved
-@openclinxr/ui-route-admin | findAdminWorkbenchRoute
 @openclinxr/ui-route-admin | mergeFacultyCompileLockRows
 @openclinxr/ui-route-admin | resolveScenarioReviewGateDisplay
 @openclinxr/ui-route-admin | scenarioReviewGatesAllowLearnerUse

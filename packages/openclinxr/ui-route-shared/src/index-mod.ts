@@ -24,12 +24,6 @@ export function createRouteManifest<const TRoute extends RouteManifestEntry>(
   return Object.freeze(routes.map((route) => Object.freeze({ ...route })));
 }
 
-export function findRouteByPath<TRoute extends RouteManifestEntry>(
-  routes: readonly TRoute[],
-  path: string,
-): Readonly<TRoute> | undefined {
-  return routes.find((route) => route.path === path);
-}
 
 export {
   buildAdminGraphqlEndpoint,

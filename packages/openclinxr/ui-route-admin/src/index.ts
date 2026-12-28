@@ -1,4 +1,4 @@
-import { createRouteManifest, findRouteByPath } from "@openclinxr/ui-route-shared";
+import { createRouteManifest } from "@openclinxr/ui-route-shared";
 
 export const adminWorkbenchRoutes = createRouteManifest([
   {
@@ -66,9 +66,6 @@ export const adminPublicationGates = Object.freeze([
   "Simulation QA",
 ]);
 
-export function findAdminWorkbenchRoute(path: string) {
-  return findRouteByPath(adminWorkbenchRoutes, path);
-}
 
 /** The /faculty-review route: joins a finished encounter room as faculty and finalizes the review. */
 export { FacultyReviewRoute } from "./faculty-review-console.js";

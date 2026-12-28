@@ -5,8 +5,7 @@
       "FacultyCompileLockClient",
       "buildAdminGraphqlEndpoint",
       "createAdminControlPlaneClient",
-      "createRouteManifest",
-      "findRouteByPath"
+      "createRouteManifest"
     ],
     "./admin-api-client-types": [
       "AdminAssembledExamReplayProjection",

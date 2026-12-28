@@ -382,11 +382,6 @@
         "via": "own-test"
       },
       {
-        "name": "findAdminWorkbenchRoute",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "WorkbenchOverview",
         "kind": "runtime"
       }
@@ -398,10 +393,6 @@
     "names": [
       {
         "name": "createRouteManifest",
-        "kind": "runtime"
-      },
-      {
-        "name": "findRouteByPath",
         "kind": "runtime"
       }
     ]

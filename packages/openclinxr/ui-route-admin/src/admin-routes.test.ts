@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminPublicationGates, adminWorkbenchRoutes, findAdminWorkbenchRoute } from "./index.js";
+import { adminPublicationGates, adminWorkbenchRoutes } from "./index.js";
 
 describe("admin route manifest", () => {
   it("keeps the admin workbench routes outside the SPA app shell", () => {
@@ -23,8 +23,8 @@ describe("admin route manifest", () => {
       "faculty-review",
       "recipe-graph",
     ]);
-    expect(findAdminWorkbenchRoute("/reviews")?.label).toBe("Review Replay");
-    expect(findAdminWorkbenchRoute("/authoring")?.label).toBe("Case Authoring");
+    expect(adminWorkbenchRoutes.find((route) => route.path === "/reviews")?.label).toBe("Review Replay");
+    expect(adminWorkbenchRoutes.find((route) => route.path === "/authoring")?.label).toBe("Case Authoring");
   });
 
   it("keeps publication gates in the expected review order", () => {

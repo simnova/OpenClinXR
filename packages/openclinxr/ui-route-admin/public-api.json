@@ -13,8 +13,7 @@
       "WorkbenchOverview",
       "adminPublicationGates",
       "adminWorkbenchRoutes",
-      "capabilityTagColor",
-      "findAdminWorkbenchRoute"
+      "capabilityTagColor"
     ],
     "./case-authoring-workbench": [
       "CaseAuthoringWorkbench"

@@ -9,5 +9,4 @@ export {
   buildAdminGraphqlEndpoint,
   createAdminControlPlaneClient,
   createRouteManifest,
-  findRouteByPath,
 } from "./index-mod.js";
