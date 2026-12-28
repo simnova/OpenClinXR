@@ -19,13 +19,6 @@
 @openclinxr/rest-promotion-harness | inspectScenarioPromotionPath
 @openclinxr/rest-promotion-harness | inspectStageZeroStaysBlocking
 @openclinxr/rest-promotion-harness | measureBankBaseline
-@openclinxr/review-workflow | COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE
-@openclinxr/review-workflow | COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR
-@openclinxr/review-workflow | CounterfactualReleaseGate
-@openclinxr/review-workflow | LearnerAttemptRecord
-@openclinxr/review-workflow | ReviewedAlternative
-@openclinxr/review-workflow | buildCounterfactualCheckpoint
-@openclinxr/review-workflow | buildCounterfactualDebrief
 @openclinxr/shared-schemas | CHILD_GARMENT_MARKS
 @openclinxr/ui-route-admin | facultyCompileLockIdentityMoved
 @openclinxr/ui-route-admin | mergeFacultyCompileLockRows

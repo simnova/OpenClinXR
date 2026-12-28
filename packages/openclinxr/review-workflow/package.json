@@ -13,11 +13,6 @@
       "openclinxr-source": "./src/accepted-scene-plan-review.ts",
       "types": "./dist/accepted-scene-plan-review.d.ts",
       "default": "./dist/accepted-scene-plan-review.js"
-    },
-    "./counterfactual-debrief": {
-      "openclinxr-source": "./src/counterfactual-debrief-entry.ts",
-      "types": "./dist/counterfactual-debrief-entry.d.ts",
-      "default": "./dist/counterfactual-debrief-entry.js"
     }
   },
   "scripts": {
@@ -27,7 +22,7 @@
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
     "probe:reds": "tsx probe-planted-reds.mts",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/assembled-actor-turn-replay.test.ts src/assembled-exam-review-packet.test.ts src/attempt-replay-manifest/the-assembled-review-packet-binds-stations-to-pinned-bundles.test.ts src/branch-replay/branch-replay.test.ts src/counterfactual-debrief/counterfactual-debrief.test.ts src/faculty-causal-chain/faculty-causal-chain.test.ts src/faculty-causal-chain/the-chain-reads-the-events-the-runtime-emits.test.ts src/faculty-review-path.test.ts src/faculty-score-decision-draft.test.ts src/review-packet-distinguishes-plan-from-execution.test.ts src/review-packet.test.ts src/scenario-bank-approval.test.ts src/scenario-publication.test.ts src/the-release-gate-refuses-a-self-declared-reviewer.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/assembled-actor-turn-replay.test.ts src/assembled-exam-review-packet.test.ts src/attempt-replay-manifest/the-assembled-review-packet-binds-stations-to-pinned-bundles.test.ts src/branch-replay/branch-replay.test.ts src/faculty-causal-chain/faculty-causal-chain.test.ts src/faculty-causal-chain/the-chain-reads-the-events-the-runtime-emits.test.ts src/faculty-review-path.test.ts src/faculty-score-decision-draft.test.ts src/review-packet-distinguishes-plan-from-execution.test.ts src/review-packet.test.ts src/scenario-bank-approval.test.ts src/scenario-publication.test.ts src/the-release-gate-refuses-a-self-declared-reviewer.test.ts"
   },
   "dependencies": {
     "@openclinxr/domain": "workspace:*",
