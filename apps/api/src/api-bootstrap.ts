@@ -4,23 +4,21 @@ import { createDefaultScenarioRuntime, type ScenarioRuntime } from "@openclinxr/
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { createTelemetryRecorder, type TelemetryRecorder } from "@openclinxr/telemetry";
 import type { RealtimeVoiceGatewayPostureInput } from "@openclinxr/voice-gateway";
+import { createComposedApiApp } from "./app.js";
 import {
   type ApiFacultyReviewDecisionRecord,
   type ApiFacultyScoreDraftRecord,
   type ApiPersistenceSink,
   type ApiScenarioReviewDecisionRecord,
   type ApiStationRunQueueSnapshot,
-  createComposedApiApp,
-} from "./app.js";
-import {
   type ComposedApiApp,
   createOpenClinXrApiProtocolPosture,
+  createOpenClinXrApiProtocolPostureFromEnvironment,
+  createScenarioRuntimeDurableStoreFromApiPersistence,
   parsePort,
   type OpenClinXrApiProtocolPosture,
   type OpenClinXrApiProtocolSupport,
-  createOpenClinXrApiProtocolPostureFromEnvironment,
 } from "@openclinxr/rest";
-import { createScenarioRuntimeDurableStoreFromApiPersistence } from "@openclinxr/rest";
 
 export type AzureFunctionHttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE" | "OPTIONS" | "HEAD";
 
@@ -256,8 +254,6 @@ export function createOpenClinXrApiStartup(options: OpenClinXrApiStartupOptions 
      port: options.port ?? parsePort(),
    };
  }
-
-
 
 function defaultContextFactory(
   serviceRegistry: ApiInfrastructureRegistry,
