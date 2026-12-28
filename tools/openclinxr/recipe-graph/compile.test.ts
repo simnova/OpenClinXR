@@ -1000,6 +1000,8 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(childSkin.unavailable).toContain("[CH1.R1]");
     expect(childSkin.unavailable).not.toContain("not available yet for this child");
     expect(childSkin.state.kind).toBe("unavailable");
+    const childHair = child.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "strand_hair")!;
+    expect(childHair.unavailable).toContain("Hair is refused for this child");
     const childBake = child.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
     expect(childBake.unavailable).toBeUndefined();
     const childRefit = child.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "garment_refit")!;

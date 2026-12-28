@@ -287,14 +287,14 @@ def apply_hand_contact_fix(person, plan, locals_q, W, root_pos):
             twist = float((np.degrees(2 * np.arctan2(dq[:3] @ line, dq[3])) + 180) % 360 - 180)
             if mid_n is not None:
                 mid_rest = g.world_rest[el_n][:3, :3].T @ g.world_rest[mid_n][:3, :3]
-                _newR = worlds[el_n][:3, :3] @ _rodrigues(line, np.radians(twist / 2)) @ mid_rest
-                # CH4: rotate the whole subtree about the mid joint, not just its
-                # rotation. Setting the rotation alone left wrist/finger translations
-                # where the untwisted chain put them, so posed_from_bone_worlds (FK)
-                # swung the fingertips millimetres from the pose this fix judged
-                # (Leo's right little fingertip: judged -0.6 mm, measured -6.7 mm).
-                _delta = _newR @ worlds[mid_n][:3, :3].T
-                rotate_subtree(mid_n, worlds[mid_n][:3, 3].copy(), _delta)
+                mid_M, wrist_at = worlds[mid_n], worlds[wr_n][:3, 3].copy()
+                new_R = worlds[el_n][:3, :3] @ _rodrigues(line, np.radians(twist / 2)) @ mid_rest
+                # The hand keeps the direction the palm solve gave it, but its wrist hangs
+                # from this bone, so the turn carries the wrist and fingers along with it.
+                moved = mid_M[:3, 3] + new_R @ mid_M[:3, :3].T @ (wrist_at - mid_M[:3, 3]) - wrist_at
+                mid_M[:3, :3] = new_R
+                for nd in subtree(wr_n):
+                    worlds[nd][:3, 3] += moved
             return twist
 
         ok = False

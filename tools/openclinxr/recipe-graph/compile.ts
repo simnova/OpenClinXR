@@ -2127,6 +2127,9 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     const stemSkinRefusal = stemActorIsChild
       ? childSkinUnavailableReason(scenario as Record<string, unknown>, phenotype)
       : undefined;
+    const stemHairRefusal = stemActorIsChild
+      ? childHairUnavailableReason(scenario as Record<string, unknown>, phenotype)
+      : undefined;
     const stemChildSkin = stemActorIsChild && stemSkinRefusal === undefined;
     let stemPhenotypeFile: string | undefined;
     if (stemChildSkin) {
@@ -2159,6 +2162,7 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
         node = buildRegistryNode(ctx, useStep, actor, phenotype, stem);
       }
       if (stemSkinRefusal !== undefined && step.stepId === "case_skin") node.unavailable = stemSkinRefusal;
+      if (stemHairRefusal !== undefined && step.stepId === "strand_hair") node.unavailable = stemHairRefusal;
       if (stemAgeClass === "under_6" && step.stepId === "mpfb_bake") node.unavailable = CHILD_UNDER_6_UNAVAILABLE;
       if (stemAgeClass === "invalid" && step.stepId === "mpfb_bake") node.unavailable = CHILD_AGE_INVALID_UNAVAILABLE;
     }

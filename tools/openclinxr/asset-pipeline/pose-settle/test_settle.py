@@ -259,7 +259,7 @@ def fake_faces(verts):
     return np.array(tris, int)
 
 
-def fake_person():
+def fake_person(split_forearm=False):
     nodes = []
 
     def N(nm, par, pos):
@@ -279,7 +279,9 @@ def fake_person():
         N(f"shoulder01.{s}", "neck01", (sgn * 0.10, 1.32, 0))
         N(f"upperarm01.{s}", f"shoulder01.{s}", (sgn * 0.16, 1.30, 0))
         N(f"lowerarm01.{s}", f"upperarm01.{s}", (sgn * 0.17, 1.02, 0.01))
-        N(f"wrist.{s}", f"lowerarm01.{s}", (sgn * 0.17, 0.80, 0.02))
+        if split_forearm:  # a second forearm bone a little off the elbow-to-wrist line
+            N(f"lowerarm02.{s}", f"lowerarm01.{s}", (sgn * 0.176, 0.91, 0.02))
+        N(f"wrist.{s}", f"lowerarm02.{s}" if split_forearm else f"lowerarm01.{s}", (sgn * 0.17, 0.80, 0.02))
         N(f"finger3-1.{s}", f"wrist.{s}", (sgn * 0.17, 0.70, 0.03))
         for fi in range(1, 6):
             prev = f"wrist.{s}"
@@ -627,6 +629,20 @@ def test_contact_fix_reports_failure_and_leaves_the_arm():
     meas["contact_fix"] = fix
     _, fail = pose_checks(meas, "bed", "supine", None)
     assert "handL_contact_fix_failed" in fail
+
+
+def test_forearm_twist_leaves_the_palm_facing_down():
+    sup = Support(fake_chair(), "chair")
+    palms = []
+    for split in (False, True):
+        person = fake_person(split_forearm=split)
+        g = person.glb
+        plan = build_plan(person, sup, "chair", "seated")
+        W0 = g.fk_mats(plan["qsup"], {plan["root_node"]: plan["root_pos"]})
+        _, W, fix = apply_hand_contact_fix(person, plan, None, [W0[i] for i in range(len(g.nodes))], plan["root_pos"])
+        assert fix["L"]["applied"] and abs(fix["L"]["forearm_twist_deg"]) > 20, fix["L"]
+        palms.append(W[g.name2node["wrist.L"]][:3, :3] @ person.palm_local["L"])
+    assert np.degrees(np.arccos(np.clip(palms[0] @ palms[1], -1, 1))) < 5
 
 
 def test_unmeasured_hand_or_heel_fails():

@@ -100,8 +100,11 @@ def load_body(glb):
             hidden.append(o.name)
     # CH4: a supplied-route body bakes --hair-style none, so it carries no
     # library hair mesh at all (CH2/CH3 child bodies): there is nothing to
-    # hide, and the signed-distance push runs off body+garments only. Bodies
-    # that do carry library hair still hide it above, unchanged.
+    # hide, and the signed-distance push runs off body+garments only. A hair
+    # mesh under another name would stay visible below the new groom: refuse.
+    untagged = [o.name for o in objs if o.type == "MESH" and "hair" in o.name.lower() and o.name not in hidden]
+    if untagged:
+        raise RuntimeError("hair mesh without the library tag %r: %s" % (LIB_HAIR_TAG, untagged))
     body = [o for o in objs if o.type == "MESH" and (o.name.endswith("_body") or o.name.endswith("_body_mesh"))]
     if len(body) != 1:
         raise RuntimeError("expected one *_body mesh, got %s" % [o.name for o in body])
