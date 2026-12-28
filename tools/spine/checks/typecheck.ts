@@ -10,6 +10,7 @@ import {
   runCmd,
   tailOf,
   tmpDir,
+  withTurboMutex,
   workspacePackagesOrEmpty,
 } from "../lib.js";
 
@@ -33,10 +34,13 @@ function nonEvidenceTypecheckFilters(): string[] {
 
 async function runTurboTypecheck(filters: string[], label: string): Promise<void> {
   const turboCacheDir = process.env["TURBO_CACHE_DIR"] || `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`;
-  const result = await runCmd("pnpm", ["exec", "turbo", "run", "typecheck", ...filters], {
-    timeoutMs: 1_200_000,
-    env: { TURBO_TELEMETRY_DISABLED: "1", DO_NOT_TRACK: "1", TURBO_CACHE_DIR: turboCacheDir },
-  });
+  // Serialised with every other turbo invocation (see withTurboMutex in lib.ts).
+  const result = await withTurboMutex(() =>
+    runCmd("pnpm", ["exec", "turbo", "run", "typecheck", ...filters], {
+      timeoutMs: 1_200_000,
+      env: { TURBO_TELEMETRY_DISABLED: "1", DO_NOT_TRACK: "1", TURBO_CACHE_DIR: turboCacheDir },
+    }),
+  );
   if (result.code !== 0) fail(`${label} exited ${result.code}\n${tailOf(result.output)}`);
 }
 

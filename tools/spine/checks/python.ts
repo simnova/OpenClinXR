@@ -51,22 +51,59 @@ export function failingTests(code: number, output: string): string[] {
   return names.size > 0 ? [...names].sort() : [WHOLE_FILE];
 }
 
-async function runFile(python: string[], path: string, cwd: string): Promise<FileResult> {
+async function runFile(
+  python: string[],
+  path: string,
+  cwd: string,
+  opts: { timeoutMs?: number | undefined; signal?: AbortSignal | undefined } = {},
+): Promise<FileResult> {
   const [cmd, ...args] = python;
-  const result = await runCmd(cmd ?? "python3", [...args, path], { cwd, timeoutMs: FILE_TIMEOUT_MS });
+  const result = await runCmd(cmd ?? "python3", [...args, path], {
+    cwd,
+    timeoutMs: opts.timeoutMs ?? FILE_TIMEOUT_MS,
+    // Unbuffered: a timed-out file's output so far must survive in runCmd's
+    // captured tail instead of dying in a block buffer.
+    env: { PYTHONUNBUFFERED: "1" },
+    signal: opts.signal,
+  });
   return { path, code: result.code, failing: failingTests(result.code, result.output), output: result.output };
 }
 
-async function runAll(python: string[], files: string[], cwd: string): Promise<FileResult[]> {
+/**
+ * Run every file under the shared AbortController. The first rejection (a
+ * file timeout, in practice) aborts the signal: sibling loops stop starting
+ * new files and in-flight siblings are killed through runCmd's abort path,
+ * then that first error is thrown once every worker has settled — so a
+ * timeout still fails the check and no python process is left running
+ * behind the thrown error. Siblings rejected by the abort itself are
+ * swallowed; only the originating failure is reported. The opts overrides
+ * exist for the timeout-cleanup test; production callers use the defaults.
+ */
+export async function runAll(
+  python: string[],
+  files: string[],
+  cwd: string,
+  opts: { timeoutMs?: number; concurrency?: number } = {},
+): Promise<FileResult[]> {
   const results: FileResult[] = [];
+  const controller = new AbortController();
+  let failure: Error | undefined;
   let next = 0;
   const worker = async () => {
-    while (next < files.length) {
+    while (!controller.signal.aborted && next < files.length) {
       const path = files[next++] as string;
-      results.push(await runFile(python, path, cwd));
+      try {
+        results.push(await runFile(python, path, cwd, { timeoutMs: opts.timeoutMs, signal: controller.signal }));
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        failure ??= error instanceof Error ? error : new Error(String(error));
+        controller.abort(new Error(`python sibling aborted after failure in ${path}`));
+        return;
+      }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(opts.concurrency ?? CONCURRENCY, files.length) }, worker));
+  if (failure !== undefined) throw failure;
   return results.sort((a, b) => a.path.localeCompare(b.path));
 }
 
@@ -126,7 +163,9 @@ export const pythonCheck: Check = {
       logMode("python", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
     const python = pythonCommand();
-    const probe = await runCmd(python[0] ?? "python3", [...python.slice(1), "-c", `import ${IMPORTS.join(", ")}`]);
+    const probe = await runCmd(python[0] ?? "python3", [...python.slice(1), "-c", `import ${IMPORTS.join(", ")}`], {
+      env: { PYTHONUNBUFFERED: "1" },
+    });
     if (probe.code !== 0) fail(`python deps missing; install ${REQUIREMENTS}\n${tailOf(probe.output, 10)}`);
     const files = pythonTestFiles();
     if (files.length < 20) fail(`suspiciously few python test files listed: ${files.length}`);

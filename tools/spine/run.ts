@@ -12,6 +12,18 @@ import { siteCheck } from "./checks/site.js";
 import { typecheckCheck } from "./checks/typecheck.js";
 import { unitCheck } from "./checks/unit.js";
 import { affectedContext, type Check } from "./lib.js";
+import {
+  checksForList,
+  checksForShard,
+  describeSpineSchedule,
+  detectedCpuCount,
+  exitCodeForResults,
+  formatSummary,
+  parseSpineConcurrency,
+  runScheduledChecks,
+  useParallelScheduler,
+  withBuildIfNeeded,
+} from "./scheduler.js";
 
 /** Loaded on demand: it imports built packages, which do not exist before the build check runs. */
 const macCheck: Check = {
@@ -38,7 +50,7 @@ const ALL: Check[] = [
 ];
 
 function usage(): never {
-  console.error("usage: spine [--only <name>] [--plant <name>] [--risks]");
+  console.error("usage: spine [--only <name>] [--shard unit|suite] [--checks a,b,c] [--plant <name>] [--risks]");
   console.error(`checks: ${[...ALL.map((c) => c.name), "mac"].join(", ")}`);
   process.exit(2);
 }
@@ -51,7 +63,9 @@ async function main(): Promise<void> {
   }
   const onlyIndex = args.indexOf("--only");
   const plantIndex = args.indexOf("--plant");
-  if (onlyIndex >= 0 && plantIndex >= 0) usage();
+  const shardIndex = args.indexOf("--shard");
+  const checksIndex = args.indexOf("--checks");
+  if ([onlyIndex, plantIndex, shardIndex, checksIndex].filter((index) => index >= 0).length > 1) usage();
   if (plantIndex >= 0) {
     const name = args[plantIndex + 1];
     const check = [...ALL, macCheck].find((c) => c.name === name);
@@ -67,6 +81,9 @@ async function main(): Promise<void> {
     return;
   }
   let selected = ALL;
+  let shardName: string | undefined;
+  let checksArgUsed = false;
+  let buildPrepended = false;
   if (onlyIndex >= 0) {
     const name = args[onlyIndex + 1];
     if (name === "mac") {
@@ -76,9 +93,37 @@ async function main(): Promise<void> {
       if (!name || !check) usage();
       selected = [check];
     }
+  } else if (shardIndex >= 0 || checksIndex >= 0) {
+    // CI split jobs (is83): a shard/checks subset reuses the same check
+    // objects and affected-mode logic, then runs sequentially on its own
+    // runner (forced below), so heavy checks never overlap in one machine.
+    let names: string[];
+    if (shardIndex >= 0) {
+      const raw = args[shardIndex + 1];
+      const found = raw !== undefined ? checksForShard(raw) : undefined;
+      if (raw === undefined || found === undefined) usage();
+      shardName = raw;
+      names = found;
+    } else {
+      const raw = args[checksIndex + 1];
+      const found = raw !== undefined ? checksForList(raw, ALL.map((c) => c.name)) : undefined;
+      if (found === undefined) usage();
+      checksArgUsed = true;
+      names = found;
+    }
+    const withBuild = withBuildIfNeeded(names);
+    buildPrepended = withBuild.length !== names.length;
+    selected = withBuild.flatMap((name) => {
+      const check = ALL.find((c) => c.name === name);
+      return check !== undefined ? [check] : [];
+    });
+    if (selected.length !== withBuild.length) usage();
   } else if (args.length > 0) {
     usage();
   }
+  if (shardName !== undefined) console.log(`spine: shard=${shardName} checks=${selected.map((c) => c.name).join(",")}`);
+  else if (checksArgUsed) console.log(`spine: checks=${selected.map((c) => c.name).join(",")}`);
+  if (buildPrepended) console.log("spine: prepended build (subset includes dist-reading checks)");
   const ctx = affectedContext();
   if (ctx.base !== undefined) {
     console.log(
@@ -88,6 +133,30 @@ async function main(): Promise<void> {
   } else {
     console.log(`spine: mode=full${ctx.badBase ? ` unusableAffectedBase=${ctx.badBase}` : " (no SPINE_AFFECTED_BASE)"}`);
   }
+  const parsedConcurrency = parseSpineConcurrency(process.env["SPINE_CONCURRENCY"]);
+  if (parsedConcurrency.warning !== undefined) console.log(parsedConcurrency.warning);
+  const cpuCount = detectedCpuCount();
+  // --shard/--checks subsets always run sequentially (SPINE_CONCURRENCY=1
+  // semantics): CI gives each shard its own runner, so no check overlaps
+  // another inside one machine. The full local run keeps the scheduler.
+  const subsetRun = shardName !== undefined || checksArgUsed;
+  const effectiveConcurrency = subsetRun ? 1 : parsedConcurrency.concurrency;
+  if (subsetRun) console.log("spine: subset run sequential (SPINE_CONCURRENCY=1 semantics)");
+  if (useParallelScheduler(selected.length, effectiveConcurrency)) {
+    console.log(
+      `spine: ${describeSpineSchedule(cpuCount, effectiveConcurrency, selected.length)} concurrency=${effectiveConcurrency} (SPINE_CONCURRENCY=1 restores the sequential loop)`,
+    );
+    const spineStart = Date.now();
+    const results = await runScheduledChecks(selected, { concurrency: effectiveConcurrency, cpuCount });
+    console.log(formatSummary(results, Date.now() - spineStart));
+    // Fall through to a natural exit 0 on success (process.exit can truncate
+    // piped stdout); exit 1 only when a check failed. Either way the
+    // scheduled run is complete: return instead of falling into the
+    // sequential loop below.
+    if (exitCodeForResults(results) !== 0) process.exit(1);
+    return;
+  }
+  console.log(`spine: ${describeSpineSchedule(cpuCount, effectiveConcurrency, selected.length)}`);
   let failed = 0;
   for (const check of selected) {
     const start = Date.now();

@@ -6,7 +6,7 @@
   "counts": {
     "agent-methodology": 118,
     "current-reference": 206,
-    "archive-candidate": 160,
+    "archive-candidate": 161,
     "evidence": 229,
     "temporary": 54,
     "protected-policy": 10,
@@ -6276,6 +6276,13 @@
     },
     {
       "path": "tools/openclinxr/openclaw/fixtures/superagent-loop-prompt.md",
+      "authority": "archive-candidate",
+      "agentInstructionWeight": "none",
+      "action": "summarize-before-use",
+      "rationale": "Unclassified Markdown; review before using as instruction."
+    },
+    {
+      "path": "tools/test-result-cache/README.md",
       "authority": "archive-candidate",
       "agentInstructionWeight": "none",
       "action": "summarize-before-use",

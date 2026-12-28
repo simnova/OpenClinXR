@@ -7,6 +7,7 @@ import {
   fail,
   logMode,
   runCmd,
+  runPackagesBuild,
   runTurboBuild,
   tailOf,
   tmpDir,
@@ -54,7 +55,7 @@ export const buildCheck: Check = {
     } else {
       logMode("build", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
-    const result = await runCmd("pnpm", ["packages:build"], { timeoutMs: 1_200_000 });
+    const result = await runPackagesBuild(1_200_000);
     if (result.code !== 0) fail(`packages:build exited ${result.code}\n${tailOf(result.output)}`);
   },
   plant: async () => {

@@ -9,6 +9,7 @@ import {
   logMode,
   REPO,
   runCmd,
+  runPackagesBuild,
   tailOf,
   unknownCodeFiles,
   workspacePackagesOrEmpty,
@@ -96,7 +97,7 @@ export const adminUiCheck: Check = {
     }
     if (ctx.base !== undefined) {
       // Pre-push runs this check alone; the suites import workspace dist, so build it (cached) first.
-      const build = await runCmd("pnpm", ["packages:build"], { timeoutMs: 900_000 });
+      const build = await runPackagesBuild(900_000);
       if (build.code !== 0) fail(`packages:build failed before admin-ui\n${tailOf(build.output, 30)}`);
     }
     const plan = selected

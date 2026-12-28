@@ -12,6 +12,8 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/openclinxr/asset-store/runtime-assets.test.ts",
   "tools/spine/checks/unit.test.ts",
   "tools/spine/lib.test.ts",
+  "tools/spine/scheduler.test.ts",
+  "tools/spine/checks/python.test.ts",
   "tools/spine/repo-wide-tests.test.ts",
 ]);
 
