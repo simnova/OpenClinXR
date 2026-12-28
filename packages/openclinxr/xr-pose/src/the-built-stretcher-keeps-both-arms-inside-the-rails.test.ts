@@ -21,8 +21,8 @@
  */
 import { readFileSync } from "node:fs";
 import { Group, Vector3 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
+import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
 import { findSupineBone } from "./hob-extremity-flex.js";
 import { applyAndPlantSupineOnDeck } from "./index.js";
 import { BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS } from "./supine-support-contact.js";
@@ -33,22 +33,7 @@ const SKIN_MARGIN_METERS = 0.005;
 
 async function loadGlb(relPath: string): Promise<Group> {
   const bytes = readFileSync(new URL(relPath, import.meta.url));
-  const jsonLength = bytes.readUInt32LE(12);
-  const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
-  const binLength = bytes.readUInt32LE(20 + jsonLength);
-  json.buffers[0].uri = `data:application/octet-stream;base64,${bytes.subarray(28 + jsonLength, 28 + jsonLength + binLength).toString("base64")}`;
-  for (const material of json.materials ?? []) {
-    delete material.normalTexture;
-    delete material.occlusionTexture;
-    delete material.emissiveTexture;
-    delete material.pbrMetallicRoughness?.baseColorTexture;
-    delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
-  }
-  json.images = [];
-  json.textures = [];
-  const platform = globalThis as unknown as { ProgressEvent?: typeof Event };
-  if (!platform.ProgressEvent) platform.ProgressEvent = class extends Event {};
-  return (await new GLTFLoader().parseAsync(JSON.stringify(json), "")).scene;
+  return loadGlbWithoutTextures(bytes);
 }
 
 function shippedBody(): Promise<Group> {

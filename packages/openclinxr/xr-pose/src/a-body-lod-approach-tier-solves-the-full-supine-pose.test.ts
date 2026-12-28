@@ -8,8 +8,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { buildPatientStretcher } from "@openclinxr/xr-station";
 import { Group, Quaternion, Vector3 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
+import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
 import { applyAndPlantSupineOnDeck } from "./index.js";
 import { measureSupineSupportRegions, type SupineSupportPlane } from "./supine-support-contact.js";
 
@@ -22,19 +22,7 @@ const CHAIN = ["neck01", "neck02", "neck03", "head"] as const;
 
 async function load(relative: string): Promise<Group> {
   const bytes = readFileSync(new URL(relative, HUMANOIDS));
-  const jsonLength = bytes.readUInt32LE(12);
-  const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
-  const binLength = bytes.readUInt32LE(20 + jsonLength);
-  json.buffers[0].uri = `data:application/octet-stream;base64,${bytes.subarray(28 + jsonLength, 28 + jsonLength + binLength).toString("base64")}`;
-  for (const material of json.materials) {
-    delete material.normalTexture; delete material.occlusionTexture; delete material.emissiveTexture;
-    delete material.pbrMetallicRoughness?.baseColorTexture;
-    delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
-  }
-  json.images = []; json.textures = [];
-  const platform = globalThis as unknown as { ProgressEvent?: typeof Event };
-  if (!platform.ProgressEvent) platform.ProgressEvent = class extends Event {};
-  return (await new GLTFLoader().parseAsync(JSON.stringify(json), "")).scene;
+  return loadGlbWithoutTextures(bytes);
 }
 
 async function plantedChain(relative: string): Promise<Record<(typeof CHAIN)[number], Quaternion>> {

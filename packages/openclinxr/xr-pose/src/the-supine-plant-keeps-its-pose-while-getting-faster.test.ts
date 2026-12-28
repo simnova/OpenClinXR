@@ -18,8 +18,8 @@
 import { readFileSync } from "node:fs";
 import { buildPatientStretcher } from "@openclinxr/xr-station";
 import { Group, type Object3D, Vector3 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
+import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
 import { applyAndPlantSupineOnDeck } from "./index.js";
 
 const TOLERANCE_METERS = 1e-4;
@@ -42,19 +42,7 @@ const ALLOWED_NEW_USERDATA_KEYS = new Set(["openClinXrPlantPhases", "openClinXrP
 
 async function shippedBody(asset: string): Promise<Group> {
   const bytes = readFileSync(new URL(`../../../../apps/ui-xr/public/generated-humanoids/${asset}`, import.meta.url));
-  const jsonLength = bytes.readUInt32LE(12);
-  const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
-  const binLength = bytes.readUInt32LE(20 + jsonLength);
-  json.buffers[0].uri = `data:application/octet-stream;base64,${bytes.subarray(28 + jsonLength, 28 + jsonLength + binLength).toString("base64")}`;
-  for (const material of json.materials) {
-    delete material.normalTexture; delete material.occlusionTexture; delete material.emissiveTexture;
-    delete material.pbrMetallicRoughness?.baseColorTexture;
-    delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
-  }
-  json.images = []; json.textures = [];
-  const platform = globalThis as unknown as { ProgressEvent?: typeof Event };
-  if (!platform.ProgressEvent) platform.ProgressEvent = class extends Event {};
-  return (await new GLTFLoader().parseAsync(JSON.stringify(json), "")).scene;
+  return loadGlbWithoutTextures(bytes);
 }
 
 function withoutMs(value: unknown): unknown {

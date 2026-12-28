@@ -22,8 +22,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPatientStretcher } from "@openclinxr/xr-station";
 import { Group, type Matrix4, MeshBasicMaterial, SkinnedMesh, Vector3 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
+import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
 import {
   buildPair,
   type RowXYZ,
@@ -114,19 +114,7 @@ describe("shared-accessor consumers sample referenced rows (illustrative fixture
     const glbDir = fileURLToPath(new URL("../../../../apps/ui-xr/public/generated-humanoids", import.meta.url));
     const loadChild = async (): Promise<Group> => {
       const bytes = readFileSync(join(glbDir, "mpfb-peds-patient-child.glb"));
-      const jsonLength = bytes.readUInt32LE(12);
-      const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
-      const binLength = bytes.readUInt32LE(20 + jsonLength);
-      json.buffers[0].uri = `data:application/octet-stream;base64,${bytes.subarray(28 + jsonLength, 28 + jsonLength + binLength).toString("base64")}`;
-      for (const material of json.materials) {
-        delete material.normalTexture; delete material.occlusionTexture; delete material.emissiveTexture;
-        delete material.pbrMetallicRoughness?.baseColorTexture;
-        delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
-      }
-      json.images = []; json.textures = [];
-      const platform = globalThis as unknown as { ProgressEvent?: typeof Event };
-      if (!platform.ProgressEvent) platform.ProgressEvent = class extends Event {};
-      return (await new GLTFLoader().parseAsync(JSON.stringify(json), "")).scene as Group;
+      return loadGlbWithoutTextures(bytes);
     };
     const bed = buildPatientStretcher({ slotId: "patient", position: { x: 0, y: 0, z: 0 }, trimColor: 0, inclineDegrees: 0 });
     const laneBeforeOf = async (variant: "alone" | "hidden" | "invisible"): Promise<{ accepted: boolean; lane: { triangles: number; separation: number | null; shift: number; buffer: number }; status: string }> => {
