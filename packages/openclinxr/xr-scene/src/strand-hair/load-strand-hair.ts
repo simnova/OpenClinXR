@@ -23,7 +23,7 @@ const INDEX_URL = "/generated-humanoids/strand-hair.json";
 const STUDIO_HDRI_URL = "/cagematch/kevin-parity/studio_small_09_2k.hdr";
 
 /** `?hair=strand` and `?hair=cards` override the host check. */
-export function hostDrawsStrandHair(search: string, gpu: () => string): boolean {
+function hostDrawsStrandHair(search: string, gpu: () => string): boolean {
   const asked = new URLSearchParams(search).get("hair");
   if (asked === "strand") return true;
   if (asked === "cards") return false;

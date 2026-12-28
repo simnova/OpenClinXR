@@ -40,7 +40,7 @@ import {
 import { applySkinShade } from "./skin-shade.js";
 
 /** glTF material extension name = the registered plugin name. */
-export const SKIN_SHADE_EXTENSION_NAME = "OPENCLINXR_skin_shade";
+const SKIN_SHADE_EXTENSION_NAME = "OPENCLINXR_skin_shade";
 
 /** Material extension definition the producer writes into the GLB. */
 interface SkinShadeMaterialExtension {

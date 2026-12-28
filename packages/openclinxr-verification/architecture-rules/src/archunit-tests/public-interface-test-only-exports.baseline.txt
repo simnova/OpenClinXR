@@ -85,5 +85,3 @@
 @openclinxr/xr-runtime-state | buildIwsdkStationMcpSmokePlan
 @openclinxr/xr-runtime-state | ensureActorPlacementsForStagedSlots
 @openclinxr/xr-runtime-state | iwsdkStationMcpSmokePlanHash
-@openclinxr/xr-scene | SKIN_SHADE_EXTENSION_NAME
-@openclinxr/xr-scene | hostDrawsStrandHair

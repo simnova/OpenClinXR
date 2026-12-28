@@ -40,7 +40,6 @@
       "sleeveDeformCueForAssetPath"
     ],
     "./skin-shade-loader": [
-      "SKIN_SHADE_EXTENSION_NAME",
       "createSkinShadeGLTFLoader"
     ]
   }

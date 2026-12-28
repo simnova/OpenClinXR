@@ -300,11 +300,6 @@
         "name": "createSkinShadeGLTFLoader",
         "kind": "runtime",
         "via": "own-test"
-      },
-      {
-        "name": "SKIN_SHADE_EXTENSION_NAME",
-        "kind": "runtime",
-        "via": "own-test"
       }
     ]
   },

@@ -32,10 +32,10 @@ import {
 import { type CropRect, countChangedPx, decodePngFile, sobelEnergy } from "./png-crop.js";
 // Arch D2: the loader factory binds through its ./skin-shade-loader entrypoint
 // source (own-test via), so testInternalImports holds at 10.
-import {
-  createSkinShadeGLTFLoader,
-  SKIN_SHADE_EXTENSION_NAME,
-} from "./skin-shade-loader.js";
+import { createSkinShadeGLTFLoader } from "./skin-shade-loader.js";
+
+/** Literal extension name written by the loader (unpublished, ID3). */
+const SKIN_SHADE_EXTENSION_NAME = "OPENCLINXR_skin_shade";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const reportPath = join(here, "shader-report.json");

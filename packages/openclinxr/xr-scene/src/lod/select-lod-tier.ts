@@ -1,6 +1,6 @@
 /** Distance-based LOD selection shared by strand hair and humanoid bodies. Pure; no three import. */
 
-export type SelectLodTierOptions = {
+type SelectLodTierOptions = {
   /**
    * XR presentation. Rendering runs on a server GPU and streams to the headset (OpenCloudXR),
    * so presenting selects by distance exactly as desktop does unless presentingMinTier is set.

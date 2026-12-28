@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveFibreMaterialFromPigment, selectSeededPigment } from "./fibre-material.js";
 import { requestedHairShading } from "./hair-shading-request.js";
 import { bundleHairAttachmentFromIndex } from "./load-bundle-strand-hair.js";
-import { caseHairPigmentForActor, hostDrawsStrandHair, loadStrandHair } from "./load-strand-hair.js";
+import { caseHairPigmentForActor, loadStrandHair } from "./load-strand-hair.js";
 
 const gpu = () => "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max)";
 const serverGpu = () => "NVIDIA GeForce RTX 4090/PCIe/SSE2";
@@ -62,18 +62,50 @@ describe("loadStrandHair indexUrl loopback guard (K2-4)", () => {
   });
 });
 
-describe("hostDrawsStrandHair", () => {
-  it("draws strands on any host with a hardware GPU, XR streaming servers included", () => {
-    expect(hostDrawsStrandHair("", gpu)).toBe(true);
-    expect(hostDrawsStrandHair("", serverGpu)).toBe(true);
+describe("hostDrawsStrandHair (through loadStrandHair)", () => {
+  // The host decision is read through the published loader: with an empty
+  // strand index the load returns false either way, so a fetch attempt is
+  // the observable "this host draws strands" signal. Fresh module per case
+  // because the loader caches its host decision.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
   });
-  it("keeps card hair on a software renderer or without WebGL2", () => {
-    expect(hostDrawsStrandHair("", () => "Google SwiftShader")).toBe(false);
-    expect(hostDrawsStrandHair("", () => "")).toBe(false);
+
+  async function fetchAttempted(search: string, gpuName: string): Promise<boolean> {
+    vi.resetModules();
+    let fetched = false;
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        getContext: () => ({
+          getExtension: (name: string) =>
+            name === "WEBGL_debug_renderer_info" ? {} : { loseContext: () => undefined },
+          getParameter: () => gpuName,
+        }),
+      }),
+    });
+    vi.stubGlobal("location", { search, href: "http://127.0.0.1:5173/isolated-subject.html" });
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      fetched = true;
+      return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode("{}").buffer };
+    }));
+    const fresh = await import("./load-strand-hair.js");
+    const ok = await fresh.loadStrandHair({ userData: {} } as never, "a.glb");
+    expect(ok).toBe(false);
+    return fetched;
+  }
+
+  it("draws strands on any host with a hardware GPU, XR streaming servers included", async () => {
+    expect(await fetchAttempted("", gpu())).toBe(true);
+    expect(await fetchAttempted("", serverGpu())).toBe(true);
   });
-  it("obeys the URL on any host", () => {
-    expect(hostDrawsStrandHair("?hair=strand", () => "")).toBe(true);
-    expect(hostDrawsStrandHair("?hair=cards", gpu)).toBe(false);
+  it("keeps card hair on a software renderer or without WebGL2", async () => {
+    expect(await fetchAttempted("", "Google SwiftShader")).toBe(false);
+    expect(await fetchAttempted("", "")).toBe(false);
+  });
+  it("obeys the URL on any host", async () => {
+    expect(await fetchAttempted("?hair=strand", "")).toBe(true);
+    expect(await fetchAttempted("?hair=cards", gpu())).toBe(false);
   });
 });
 
