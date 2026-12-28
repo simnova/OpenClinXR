@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyStationIdleSway } from "./composed-body-direction-mod.js";
+import { applyStationIdleSway } from "@openclinxr/xr-runtime-state/composed-body-direction";
 
 const person = (userData: Record<string, unknown> = {}, children: unknown[] = []) => ({ rotation: { y: 0.4 }, userData, children });
 

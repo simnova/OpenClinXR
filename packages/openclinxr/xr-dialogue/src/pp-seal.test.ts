@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyNamedSpeechVisemes } from "./package-viseme.js";
+import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
 
 type Cue = { phoneme: string; atSecond: number; durationSeconds: number; intensity: number };
 

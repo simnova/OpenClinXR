@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { type Group, SkinnedMesh } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
-import { applyDialogueVisemeTimelineToRoot } from "./viseme-runtime.js";
+import { applyDialogueVisemeTimelineToRoot } from "@openclinxr/xr-dialogue/viseme-runtime";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* Shipped bytes (installed by the neck card; no .openclinxr stage path is read). */

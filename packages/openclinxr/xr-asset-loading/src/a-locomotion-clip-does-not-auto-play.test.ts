@@ -1,6 +1,6 @@
 import { AnimationClip, type AnimationMixer, Group } from "three";
 import { describe, expect, it } from "vitest";
-import { registerGeneratedHumanoidAnimation } from "./index.js";
+import { registerGeneratedHumanoidAnimation } from "@openclinxr/xr-asset-loading";
 
 /**
  * Publishing a walk clip into a shipped actor must not make that actor walk.

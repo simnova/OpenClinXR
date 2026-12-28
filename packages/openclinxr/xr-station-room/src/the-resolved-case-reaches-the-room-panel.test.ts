@@ -1,7 +1,7 @@
 import type { StationContextView } from "@openclinxr/xr-station";
 import { Group, Scene } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { buildStationRoomShell } from "./index.js";
+import { buildStationRoomShell } from "@openclinxr/xr-station-room";
 
 /**
  * U7 — the room's own expectation panel reads the one resolved case.

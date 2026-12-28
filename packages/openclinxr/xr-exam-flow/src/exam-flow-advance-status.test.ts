@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createExamFlowAdvanceStatus } from "./exam-flow-advance-status.js";
+import { createExamFlowAdvanceStatus } from "@openclinxr/xr-exam-flow";
 
 describe("exam flow advance status", () => {
   it("shows a remote-sync failure and clears it after a successful sync", () => {

@@ -6,7 +6,7 @@ import {
   formatDuration,
   pluralizeWorkbenchCount,
   uniqueWorkbenchValues,
-} from "./index.js";
+} from "@openclinxr/ui-shared";
 
 describe("admin workbench format helpers", () => {
   it("counts actors with communication profiles", () => {

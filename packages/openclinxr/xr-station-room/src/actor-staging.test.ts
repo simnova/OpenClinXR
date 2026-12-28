@@ -10,12 +10,12 @@ import {
   type StationActorSlotKind,
   type StationActorStagingContext,
   stageStationActors,
-} from "./actor-staging.js";
+} from "@openclinxr/xr-station-room";
 import {
   applyStagedPatientRootTransform,
   defaultPatientActorPlacement,
   resolveRuntimeActorPlacement,
-} from "./index.js";
+} from "@openclinxr/xr-station-room";
 
 function asset(assetId: string): EncounterRuntimeAsset {
   return {
@@ -274,7 +274,7 @@ describe("stageStationActors", () => {
   });
 
   it("exports stageStationActors", async () => {
-    const mod = await import("./actor-staging.js");
+    const mod = await import("@openclinxr/xr-station-room");
     expect(typeof mod.stageStationActors).toBe("function");
   });
 

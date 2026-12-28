@@ -2,7 +2,7 @@ import type { EncounterRuntimeSceneManifest } from "@openclinxr/asset-registry/r
 import { describe, expect, it } from "vitest";
 import {
   planStationEquipmentMounts,
-} from "./index.js";
+} from "@openclinxr/xr-station";
 
 //
 // OBSERVABLE: Two copies of one equipment asset id cannot be represented in a runtime bundle.

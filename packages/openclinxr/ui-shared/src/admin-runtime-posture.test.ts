@@ -3,7 +3,7 @@ import type {
   AdminRealtimeVoicePosture,
   AdminRuntimeProtocolPosture,
   AdminRuntimeProviderReadiness,
-} from "./admin-runtime-posture.js";
+} from "@openclinxr/ui-shared/admin-runtime-posture";
 
 describe("admin runtime posture types", () => {
   it("accepts a provider readiness surface", () => {

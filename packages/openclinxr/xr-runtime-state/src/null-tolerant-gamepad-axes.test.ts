@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildManualPerformanceInputEvidence } from "./index.js";
+import { buildManualPerformanceInputEvidence } from "@openclinxr/xr-runtime-state";
 
 function rawAxesAfterRounding(axes: unknown[]): unknown[] {
   const evidence = buildManualPerformanceInputEvidence({

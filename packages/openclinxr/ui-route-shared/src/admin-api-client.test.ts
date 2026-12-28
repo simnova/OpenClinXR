@@ -11,7 +11,7 @@ import {
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { print } from "graphql";
 import { describe, expect, it, vi } from "vitest";
-import { buildAdminGraphqlEndpoint, createAdminControlPlaneClient } from "./index.js";
+import { buildAdminGraphqlEndpoint, createAdminControlPlaneClient } from "@openclinxr/ui-route-shared";
 
 describe("admin control-plane API client", () => {
   it("builds the Apollo endpoint from the same base URL as fetch-backed GraphQL requests", () => {

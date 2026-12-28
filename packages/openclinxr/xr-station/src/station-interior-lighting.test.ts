@@ -6,7 +6,7 @@ import { Scene, type WebGLRenderer } from "three";
 import {
   applyStationInteriorLighting,
   resolveStationInteriorLightingVariantId,
-} from "./station-interior-lighting.js";
+} from "@openclinxr/xr-station";
 
 describe("station-interior-lighting (#525)", () => {
   it("resolves unknown/absent to control — does not invent a shipped pick", () => {

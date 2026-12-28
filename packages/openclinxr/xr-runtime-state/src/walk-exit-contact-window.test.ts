@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type BedsideApproachExecution,
   stepBedsideApproachExecution,
-} from "./bedside-approach-execution.js";
+} from "@openclinxr/xr-runtime-state/bedside-approach-execution";
 
 /**
  * Contact-window walk exit, through the public entrypoint.

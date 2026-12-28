@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRuntimeSceneManifestEvidence } from "./scene-manifest-evidence.js";
+import { buildRuntimeSceneManifestEvidence } from "@openclinxr/xr-capture-evidence";
 
 /**
  * U7b — manifest evidence for an authored case must not carry the placeholder

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { compileEncounterWorld } from "./compile-encounter-world-mod.js";
+import { compileEncounterWorld } from "@openclinxr/ui-route-shared/compile-encounter-world";
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 const CLIENT = readFileSync(join(SRC, "compile-encounter-world-mod.ts"), "utf8");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleStationScene } from "./station-scene-assembly.js";
+import { assembleStationScene } from "@openclinxr/xr-station-room";
 
 /**
  * The point of the typestate shape is that an out-of-order call does not COMPILE. A runtime

@@ -5,7 +5,7 @@
  */
 import { Bone, Object3D, Quaternion, Euler } from "three";
 import { describe, expect, it } from "vitest";
-import { applySupinePose } from "./index.js";
+import { applySupinePose } from "@openclinxr/xr-pose";
 
 const EXPECTED_KEYS = [
   "pelvis", "spine", "chest", "thighL", "thighR", "shinL", "shinR", "footL", "footR",

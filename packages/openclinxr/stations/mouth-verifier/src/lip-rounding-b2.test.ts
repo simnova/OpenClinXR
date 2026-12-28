@@ -15,7 +15,7 @@ import {
   lipPurseWeights,
 } from "@openclinxr/xr-dialogue/package-viseme";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type HeadlessScene, loadHeadlessScene } from "./headless-scene.js";
+import { type HeadlessScene, loadHeadlessScene } from "@openclinxr/station-mouth-verifier";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const ASSETS = [

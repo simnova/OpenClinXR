@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { supportedActorPlacementPosition } from "./index.js";
+import { supportedActorPlacementPosition } from "@openclinxr/xr-runtime-state";
 
 /**
  * Brief §3: "With no intent, retain the existing resolved defaults and label their provenance; do

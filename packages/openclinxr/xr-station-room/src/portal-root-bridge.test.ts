@@ -1,6 +1,6 @@
 import { Group, Scene } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { buildStationRoomShell } from "./index.js";
+import { buildStationRoomShell } from "@openclinxr/xr-station-room";
 
 type StationRoomContext = Parameters<typeof buildStationRoomShell>[0];
 

@@ -14,7 +14,7 @@
  */
 import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial } from "three";
 import { describe, expect, it } from "vitest";
-import { stampSuppressedDeclaredEquipmentOntoFixtures } from "./index.js";
+import { stampSuppressedDeclaredEquipmentOntoFixtures } from "@openclinxr/xr-station";
 
 // Synthetic owned unit fixture (not a production-fixture claim): a real THREE
 // Group + Mesh/BoxGeometry pair carrying the owned wall_board slot id, so the

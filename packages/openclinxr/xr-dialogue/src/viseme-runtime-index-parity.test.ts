@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from "three";
 import { Bone } from "three";
 import { describe, expect, it } from "vitest";
-import { applyDialogueVisemeTimelineToRoot } from "./viseme-runtime-wire.js";
+import { applyDialogueVisemeTimelineToRoot } from "@openclinxr/xr-dialogue/viseme-runtime";
 
 const TARGETS = [
   "viseme_sil",

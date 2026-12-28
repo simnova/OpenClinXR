@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { mouthClosedformSolver } from "./index.js";
+import { mouthClosedformSolver } from "@openclinxr/station-mouth-solver-closedform";
 
 const tuning = JSON.parse(
   readFileSync(new URL("./tuning.json", import.meta.url), "utf8"),

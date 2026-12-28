@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type BedsideApproachExecution,
   stepBedsideApproachExecution,
-} from "./bedside-approach-execution.js";
+} from "@openclinxr/xr-runtime-state/bedside-approach-execution";
 
 /**
  * Late two-half correction (M3) plus the G6 probe legs, through the public

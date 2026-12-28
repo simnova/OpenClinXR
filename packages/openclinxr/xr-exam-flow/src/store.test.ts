@@ -8,7 +8,7 @@ import {
   createFormRunState,
   readExamRunSummaryOutcomes,
   recordStationOutcome,
-} from "./index.js";
+} from "@openclinxr/xr-exam-flow";
 
 function stubAccessors(options: { persistenceSink?: ExamAssemblyPersistenceSink; noteText?: string } = {}) {
   const persistPhase: Array<unknown> = [];

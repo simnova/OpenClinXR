@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultPatientActorPlacement, resolveRuntimeActorPlacement } from "./runtime-actor-placement.js";
+import { defaultPatientActorPlacement, resolveRuntimeActorPlacement } from "@openclinxr/xr-station-room";
 
 /**
  * U7c — the placeholder patient of an authored case must rest on a surface

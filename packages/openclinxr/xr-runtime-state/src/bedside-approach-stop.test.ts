@@ -5,7 +5,7 @@ import {
   buildDistanceCurve,
   stepBedsideApproachExecution,
   type StopClipTrigger,
-} from "./bedside-approach-execution.js";
+} from "@openclinxr/xr-runtime-state/bedside-approach-execution";
 
 /**
  * The distance-indexed stop handoff: R-range entry with no stance gate, procedural stopping

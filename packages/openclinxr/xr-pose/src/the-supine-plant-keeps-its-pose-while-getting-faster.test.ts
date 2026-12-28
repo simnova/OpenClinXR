@@ -20,7 +20,7 @@ import { buildPatientStretcher } from "@openclinxr/xr-station";
 import { Group, type Object3D, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
-import { applyAndPlantSupineOnDeck } from "./index.js";
+import { applyAndPlantSupineOnDeck } from "@openclinxr/xr-pose";
 
 const TOLERANCE_METERS = 1e-4;
 

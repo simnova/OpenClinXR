@@ -24,8 +24,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveMorphTarget } from "@openclinxr/asset-registry";
 import { describe, expect, it } from "vitest";
-import { mouthCuesToPhonemeCues } from "./index.js";
-import { applyNamedSpeechVisemes } from "./package-viseme.js";
+import { mouthCuesToPhonemeCues } from "@openclinxr/xr-dialogue";
+import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, "..", "..", "..", "..");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminWorkbenchCapabilityTags, openClinXrAdminTheme } from "./index.js";
+import { adminWorkbenchCapabilityTags, openClinXrAdminTheme } from "@openclinxr/ui-shared";
 
 describe("shared UI configuration", () => {
   it("exports the admin theme tokens used by Ant Design 6 portals", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   type AssembledStationApiClient,
   syncRemoteAssembledPhase,
-} from "./station-api-client.js";
+} from "@openclinxr/xr-station";
 
 describe("syncRemoteAssembledPhase", () => {
   it("reports a rejected note-start with its step and error message", async () => {

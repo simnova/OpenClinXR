@@ -15,7 +15,7 @@ import {
   loadGeneratedEquipmentIntoSceneSlot,
   loadGeneratedHumanoidIntoActorSlot,
   tintGeneratedSceneMaterials,
-} from "./index.js";
+} from "@openclinxr/xr-asset-loading";
 
 const loaderState = vi.hoisted(() => ({
   instances: [] as Array<{ plugins: unknown[]; meshoptDecoder: unknown }>,

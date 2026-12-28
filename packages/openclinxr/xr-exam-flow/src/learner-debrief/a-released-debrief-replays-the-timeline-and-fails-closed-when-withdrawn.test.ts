@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildExamRunSummaryEvidence } from "../index.js";
+import { buildExamRunSummaryEvidence } from "@openclinxr/xr-exam-flow";
 // NOT TESTED: following a superseded release to its successor is not
 // implemented because the caller passes one release.
 

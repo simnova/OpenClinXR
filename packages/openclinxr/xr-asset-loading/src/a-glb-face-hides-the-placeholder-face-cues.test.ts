@@ -22,7 +22,7 @@ import {
   type AssetLoadingContext,
   addRoleSpecificHumanoidVisuals,
   loadGeneratedHumanoidIntoActorSlot,
-} from "./index.js";
+} from "@openclinxr/xr-asset-loading";
 
 const AISHA_GLB = new URL("../../../../apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb", import.meta.url);
 const ACTOR_ID = "patient_aisha_khan_v1";

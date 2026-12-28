@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRouteManifest } from "./index.js";
+import { createRouteManifest } from "@openclinxr/ui-route-shared";
 
 describe("createRouteManifest", () => {
   it("freezes ordered route definitions for portal navigation", () => {

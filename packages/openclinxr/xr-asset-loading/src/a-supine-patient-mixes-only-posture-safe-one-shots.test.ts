@@ -1,6 +1,6 @@
 import { AnimationClip, type AnimationMixer, Group, QuaternionKeyframeTrack, VectorKeyframeTrack } from "three";
 import { describe, expect, it } from "vitest";
-import { registerGeneratedHumanoidAnimation } from "./index.js";
+import { registerGeneratedHumanoidAnimation } from "@openclinxr/xr-asset-loading";
 
 type RegisterArgs = Parameters<typeof registerGeneratedHumanoidAnimation>;
 type SlotWithMixer = { mixer?: AnimationMixer; actorId: string };
