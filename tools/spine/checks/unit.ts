@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { affectedContext, type Check, fail, logMode, renamedFilesSince, runCmd, tailOf, tmpDir } from "../lib.js";
+import { repoWideTestFiles } from "../repo-wide-tests.js";
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
 
@@ -12,6 +13,7 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/lib.test.ts",
   "tools/spine/scheduler.test.ts",
   "tools/spine/checks/python.test.ts",
+  "tools/spine/repo-wide-tests.test.ts",
 ]);
 
 function includedTestFiles(): string[] {
@@ -109,10 +111,10 @@ export const unitCheck: Check = {
     } else {
       logMode("unit", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
-    const runVitest = (args: string[]) =>
+    const runVitest = (args: string[], testFiles: string[] = files) =>
       runCmd(
         "pnpm",
-        ["exec", "vitest", "run", ...args, "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...files],
+        ["exec", "vitest", "run", ...args, "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...testFiles],
         { timeoutMs: 900_000 },
       );
     let result = await runVitest(changedArgs);
@@ -121,24 +123,55 @@ export const unitCheck: Check = {
     // A code change that selects nothing is suspicious: the changed file may
     // reach tests only through a dist build or a string path the trace
     // misses. Re-running full costs once and can never skip a covering test.
+    let zeroSelectionGuard = false;
     if (changedArgs.length > 0 && result.code === 0 && selected === "0" && codeChanges(ctx.changed).length > 0) {
       console.log(
         `unit: --changed selected 0 test files despite ${codeChanges(ctx.changed).length} code change(s) (${codeChanges(ctx.changed).slice(0, 3).join(", ")}); re-running the full ${files.length} files`,
       );
       result = await runVitest([]);
       mode = "full (zero-selection guard)";
+      zeroSelectionGuard = true;
       selected =
         /Test Files\s+(?:\d+ failed \|\s*)?(\d+) passed/.exec(result.output)?.[1] ?? selected;
     }
     console.log(`unit: mode=${mode} includedFiles=${files.length} selectedTestFiles=${selected ?? "unknown"}`);
-    if (result.code !== 0) {
-      const names = failingTestNames(result.output);
-      fail(
-        `vitest exited ${result.code} over ${files.length} included files (mode=${mode}, maxWorkers=${workers})\n` +
-          `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
-          `last 60 lines:\n${tailOf(result.output, 60)}`,
+    // Affected mode only: also run the repository-wide tests unconditionally.
+    // They read files from disk (line pins, export ceilings, tree walks), so
+    // --changed cannot see them. This is a second invocation because
+    // explicit file filters intersect with --changed rather than unioning.
+    // Full mode already runs them; the zero-selection guard re-ran full, so
+    // neither case runs this set twice.
+    let alwaysFiles: string[] = [];
+    let alwaysResult: Awaited<ReturnType<typeof runVitest>> | undefined;
+    if (changedArgs.length > 0 && zeroSelectionGuard) {
+      alwaysFiles = repoWideTestFiles(files);
+      console.log(`unit: affected mode always-run repo-wide tests=${alwaysFiles.length} covered by the full zero-selection-guard run`);
+    } else if (changedArgs.length > 0) {
+      alwaysFiles = repoWideTestFiles(files);
+      if (alwaysFiles.length === 0) {
+        fail("affected-mode always-run derivation selected 0 repo-wide tests; refusing to skip the disk-reading tests silently");
+      }
+      const alwaysStart = Date.now();
+      alwaysResult = await runVitest([], alwaysFiles);
+      const alwaysSecs = ((Date.now() - alwaysStart) / 1000).toFixed(1);
+      console.log(
+        `unit: affected mode always-run repo-wide tests=${alwaysFiles.length} duration=${alwaysSecs}s ${alwaysResult.code === 0 ? "PASS" : "FAIL"}`,
       );
     }
+    const describeFailure = (label: string, code: number, overFiles: number, output: string) => {
+      const names = failingTestNames(output);
+      return (
+        `${label}: vitest exited ${code} over ${overFiles} included files (mode=${mode}, maxWorkers=${workers})\n` +
+        `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
+        `last 60 lines:\n${tailOf(output, 60)}`
+      );
+    };
+    const failures: string[] = [];
+    if (result.code !== 0) failures.push(describeFailure("unit", result.code, files.length, result.output));
+    if (alwaysResult !== undefined && alwaysResult.code !== 0) {
+      failures.push(describeFailure("unit always-run repo-wide", alwaysResult.code, alwaysFiles.length, alwaysResult.output));
+    }
+    if (failures.length > 0) fail(failures.join("\n---\n"));
   },
   plant: async () => {
     const dir = tmpDir("spine-unit-plant-");

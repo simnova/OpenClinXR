@@ -176,10 +176,20 @@ class Person:
             [in_subtree(g.joint_nodes[j], neck_node) and not h for j, h in zip(self.dom, self.is_head)]
         )
         vol = abs(g.body_volume()) * 1060.0
-        self.weight = float(np.clip(vol, 40, 120)) if 35 <= vol <= 130 else 70.0
-        self.weight_source = (
-            "skin volume x 1060 kg/m3" if 35 <= vol <= 130 else "fallback 70 kg (skin volume implausible)"
-        )
+        if 35 <= vol <= 130:
+            self.weight = float(np.clip(vol, 40, 120))
+            self.weight_source = "skin volume x 1060 kg/m3"
+        elif 12 <= vol < 35:
+            # CH4 (chosen bound 12 kg): a child-size skin volume. Measured on the
+            # CH2/CH3 proof bodies the volume mass tracks the case weight within
+            # ~4% (19.9 vs 19 kg at 6, 33.6 vs 32 kg at 10, 48.3 vs 48 kg at 10),
+            # but the adult 35 kg plausibility floor sent every lighter child to
+            # the 70 kg adult fallback. The adult range above is unchanged.
+            self.weight = float(vol)
+            self.weight_source = "skin volume x 1060 kg/m3 (child-size volume)"
+        else:
+            self.weight = 70.0
+            self.weight_source = "fallback 70 kg (skin volume implausible)"
         self.front_local = {}
         self.side_local = {}
         self.up_local = {}
@@ -270,6 +280,23 @@ class Person:
             _pw = _info[_par][0] if _par >= 0 else np.array([0.0, 0, 0, 1])
             q[_bn] = qmul(qinv(_pw), _neww)
         if posture == "seated":
+            _pp = float(seat.get("pelvis_pitch_deg", 0.0))
+            if _pp:
+                # CH4 hanging seats only (the seated solver passes this only
+                # when hanging): a posterior pelvis pitch about the rest side
+                # axis brings the buttock back-strip down to the seat plane
+                # (negative = back-strip down, forward hip crease). The spine
+                # aligns below then re-uprights the trunk in the rest frame.
+                _bn = g.name2node["root"]
+                _W, _info = g.fk_quats_pos(q)
+                _a = d(_pp)
+                _Rx = np.array(
+                    [[1.0, 0, 0], [0, np.cos(_a), -np.sin(_a)], [0, np.sin(_a), np.cos(_a)]]
+                )
+                _neww = mat_to_q(_Rx @ q_to_mat(_info[_bn][0]))
+                _par = g.parent[_bn]
+                _pw = _info[_par][0] if _par >= 0 else np.array([0.0, 0, 0, 1])
+                q[_bn] = qmul(qinv(_pw), _neww)
             lean = float(seat.get("spine_lean", 3.0))
             ext = float(seat.get("neck_ext", 6.0))
             align("spine03", np.array([0.0, np.cos(d(lean)), -np.sin(d(lean))]), "spine01")

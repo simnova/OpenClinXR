@@ -52,7 +52,7 @@ export type SampleRow = { index: number; region: SupineSupportRegion; skipContac
 
 type SampleCacheEntry = {
   anatomicalBody: boolean; geometry: unknown;
-  position: unknown; positionVersion: unknown;
+  position: unknown; positionVersion: unknown; positionCount: number;
   skinIndexAttr: unknown; skinIndexVersion: unknown;
   skinWeightAttr: unknown; skinWeightVersion: unknown;
   normalAttr: unknown; normalVersion: unknown;
@@ -243,7 +243,7 @@ function ensureSupportSampleEntry(
   }
   const influences = mesh.morphTargetInfluences;
   const entry: SampleCacheEntry = {
-    anatomicalBody, geometry, position, positionVersion,
+    anatomicalBody, geometry, position, positionVersion, positionCount: position.count,
     skinIndexAttr, skinIndexVersion, skinWeightAttr, skinWeightVersion,
     normalAttr, normalVersion, indexAttr, indexVersion,
     groupsCopy, bones, boneNames, materialCount: materials.length,
@@ -270,6 +270,53 @@ export function resolveSupportSampleRows(
 ): SampleRow[] {
   const entry = ensureSupportSampleEntry(mesh, anatomicalBody, materials);
   return entry ? entry.rows : [];
+}
+
+function allSampleRowsClaimed(rows: SampleRow[], claimed: ReadonlySet<number>): boolean {
+  if (claimed.size < rows.length) return false;
+  for (const row of rows) if (!claimed.has(row.index)) return false;
+  return true;
+}
+
+/**
+ * Cheap fully-claimed pre-check for the fast path: true only when every sampled
+ * row of this mesh was already claimed in this measure call (so
+ * aggregateSupportEntry would drop all of them anyway) and the cached row list
+ * is provably current for the factors that build it. Anatomical rows are built
+ * from position/skin/normal attributes + bone names only (index/groups/materials/
+ * sharedSource do not affect them), so those identity/version checks suffice;
+ * anything else falls through to accumulateSupportGapsFast's ensured check.
+ * On a skip the incremental skinning state is invalidated (hasPrevious=false):
+ * the next non-skipped call treats the mesh as allDirty and recomputes every
+ * row, so stale gapValue/kind/previous matrices can never be reused.
+ */
+export function trySkipFullyClaimedSupportMesh(
+  mesh: SkinnedLike, anatomicalBody: boolean, seen: CrossMeshRowSeen,
+): boolean {
+  if (!anatomicalBody || !mesh.visible || !mesh.isSkinnedMesh || !mesh.getVertexPosition) return false;
+  const geometry = mesh.geometry;
+  const position = geometry?.attributes?.position;
+  const bones = mesh.skeleton?.bones;
+  if (!position || !bones) return false;
+  const claimed = seen.get(position);
+  if (!claimed || claimed.size === 0) return false;
+  const entry = sampleCache.get(mesh);
+  if (!entry || !entry.anatomicalBody || entry.rows.length === 0) return false;
+  const versionOf = (attr: unknown): unknown => (attr as { version?: unknown } | undefined)?.version;
+  if (entry.geometry !== geometry || entry.position !== position
+    || entry.positionVersion !== versionOf(position) || entry.positionCount !== position.count
+    || entry.skinIndexAttr !== geometry?.attributes?.skinIndex
+    || entry.skinIndexVersion !== versionOf(geometry?.attributes?.skinIndex)
+    || entry.skinWeightAttr !== geometry?.attributes?.skinWeight
+    || entry.skinWeightVersion !== versionOf(geometry?.attributes?.skinWeight)
+    || entry.normalAttr !== geometry?.attributes?.normal
+    || entry.normalVersion !== versionOf(geometry?.attributes?.normal)
+    || entry.bones !== bones) return false;
+  if (!allSampleRowsClaimed(entry.rows, claimed)) return false;
+  if (entry.boneNames.length !== bones.length) return false;
+  for (let i = 0; i < bones.length; i += 1) if (bones[i]!.name !== entry.boneNames[i]) return false;
+  entry.hasPrevious = false;
+  return true;
 }
 
 function skinSupportRowToWorld(entry: SampleCacheEntry, row: number, bindInverse: Matrix4, matrixWorld: Matrix4): void {
@@ -332,6 +379,14 @@ export function accumulateSupportGapsFast(
 ): void {
   const entry = ensureSupportSampleEntry(mesh, anatomicalBody, materials);
   if (!entry || entry.rows.length === 0) return;
+  // Fully claimed by earlier siblings in this measure call: contributes
+  // nothing, so skip skinning/aggregation. Invalidate incremental state so a
+  // later non-claimed call recomputes all rows (see trySkip... above).
+  const claimed = seen.get(entry.position);
+  if (claimed && claimed.size > 0 && allSampleRowsClaimed(entry.rows, claimed)) {
+    entry.hasPrevious = false;
+    return;
+  }
   const bones = mesh.skeleton?.bones;
   const inverses = mesh.skeleton?.boneInverses;
   const bindInverse = mesh.bindMatrixInverse;

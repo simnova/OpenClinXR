@@ -192,6 +192,28 @@ export function childSkinUnavailableReason(
   }
   return undefined;
 }
+/** CH4 plain sentence for a child strand_hair step that must not run. */
+export const CHILD_HAIR_REFUSED_PREFIX = "Hair is refused for this child.";
+
+/**
+ * CH4: why this child's strand_hair step must not run, or undefined when
+ * the hair station may run. Mirrors the CH3 skin gate: a 6-to-under-18
+ * child on a case that breaks child-safety rules (CH1.R5: the child's own
+ * hair sources only) gets no hair build, with the rule sentences verbatim.
+ * Under-6 and unusable ages keep their bake-node refusal (the body does
+ * not exist, so hair cannot run), and a safe case gets no refusal.
+ */
+export function childHairUnavailableReason(
+  scenario: Record<string, unknown>,
+  phenotype: Record<string, unknown>,
+): string | undefined {
+  if (caseAgeClassification(phenotype["age"]) !== "child") return undefined;
+  const problems = childSafetyProblems(scenario);
+  if (problems.length > 0) {
+    return `${CHILD_HAIR_REFUSED_PREFIX} ${problems.join(" ")}`;
+  }
+  return undefined;
+}
 export const CHILD_UNDER_6_UNAVAILABLE =
   "This child is under 6, so no body is built. Children aged 6 to 17 can be built.";
 export const CHILD_AGE_INVALID_UNAVAILABLE =
@@ -2046,6 +2068,9 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
       const skinRefusal = actorIsChild
         ? childSkinUnavailableReason(scenario as Record<string, unknown>, phenotype)
         : undefined;
+      const hairRefusal = actorIsChild
+        ? childHairUnavailableReason(scenario as Record<string, unknown>, phenotype)
+        : undefined;
       try {
         for (const step of stepsForActor(
           SUPPLIED_ACTOR_STEPS,
@@ -2057,6 +2082,7 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
             : step;
           const node = buildRegistryNode(ctx, useStep, actor, phenotype, suppliedStem);
           if (skinRefusal !== undefined && step.stepId === "case_skin") node.unavailable = skinRefusal;
+          if (hairRefusal !== undefined && step.stepId === "strand_hair") node.unavailable = hairRefusal;
           if (under6 && step.stepId === "mpfb_bake") node.unavailable = CHILD_UNDER_6_UNAVAILABLE;
           if (ageInvalid && step.stepId === "mpfb_bake") node.unavailable = CHILD_AGE_INVALID_UNAVAILABLE;
         }
@@ -2101,6 +2127,9 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     const stemSkinRefusal = stemActorIsChild
       ? childSkinUnavailableReason(scenario as Record<string, unknown>, phenotype)
       : undefined;
+    const stemHairRefusal = stemActorIsChild
+      ? childHairUnavailableReason(scenario as Record<string, unknown>, phenotype)
+      : undefined;
     const stemChildSkin = stemActorIsChild && stemSkinRefusal === undefined;
     let stemPhenotypeFile: string | undefined;
     if (stemChildSkin) {
@@ -2133,6 +2162,7 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
         node = buildRegistryNode(ctx, useStep, actor, phenotype, stem);
       }
       if (stemSkinRefusal !== undefined && step.stepId === "case_skin") node.unavailable = stemSkinRefusal;
+      if (stemHairRefusal !== undefined && step.stepId === "strand_hair") node.unavailable = stemHairRefusal;
       if (stemAgeClass === "under_6" && step.stepId === "mpfb_bake") node.unavailable = CHILD_UNDER_6_UNAVAILABLE;
       if (stemAgeClass === "invalid" && step.stepId === "mpfb_bake") node.unavailable = CHILD_AGE_INVALID_UNAVAILABLE;
     }

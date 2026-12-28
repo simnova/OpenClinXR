@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import type { StationPlanResult, StationRunner } from "@openclinxr/factory-station-core/runner";
-import { hairAudienceGroupFor, hairStyleById, resolveHairColour, type HairAudienceGroup } from "./menu.js";
+import { HAIR_COLOURS, hairAudienceGroupFor, hairStyleById, resolveHairColour, type HairAudienceGroup } from "./menu.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -128,6 +128,18 @@ export function planHairGenerate(input: unknown): StationPlanResult {
       `unknown colour "${colour}": expected a colour name from HAIR_COLOURS in hair_generate/menu.ts ` +
         `(e.g. "dark brown" or the case word "dark_brown", "grey") or a custom material #rrggbb hex`,
     );
+  } else if (ageValid && (age as number) < 18 && resolvedColour.name !== null) {
+    // CH4: grey-family hair stays withheld from children (menu.ts
+    // greyFamilyShare is 0 under 18; an explicit grey request refuses
+    // plainly instead of being honoured or swapped). A custom #rrggbb
+    // material hex is not a named grey and stays allowed as documented.
+    const entry = HAIR_COLOURS.find((c) => c.name === resolvedColour.name);
+    if (entry?.greyFamily === true) {
+      issues.push(
+        `grey-family hair colour "${resolvedColour.name}" is not offered to a child: grey colours are withheld ` +
+          `from children aged 6 to 17 (choose a natural colour from HAIR_COLOURS)`,
+      );
+    }
   }
   if (!Number.isInteger(seed) || seed < 0) {
     issues.push(`seed must be a nonnegative integer, got ${String(seed)}`);
@@ -251,6 +263,8 @@ export async function runHairGenerate(
         glbAbs,
         "--work",
         work,
+        "--style-id",
+        styleId,
         ...(gathered ? ["--groom-only"] : []),
       ],
       { cwd, timeoutMs, env },

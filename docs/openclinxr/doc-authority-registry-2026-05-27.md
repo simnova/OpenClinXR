@@ -458,3 +458,4 @@ These files should be summarized, archived, or explicitly marked historical befo
 - `tools/openclinxr/hair-groom-2/briefs/sheen-3-dual-light.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `tools/openclinxr/hair-groom-2/briefs/sheen-light-match.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `tools/openclinxr/openclaw/fixtures/superagent-loop-prompt.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
+- `tools/test-result-cache/README.md` - archive-candidate; Unclassified Markdown; review before using as instruction.

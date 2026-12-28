@@ -394,6 +394,36 @@ def measure(person, support, plan, world_mats, frames_world_bones):
                 gaps.append(float((np.min(cverts[cm2] @ hl) - face) * 1000))
         if gaps:
             R["backrest_gap_mm"] = float(min(gaps))
+        if plan.get("feet_mode") == "hanging":
+            # CH4 hanging feet: recorded only in hanging mode, so a floor-mode
+            # (taller) seated pose measures and reports exactly as before.
+            R["feet_mode"] = "hanging"
+            R["seat_height_m"] = plan.get("seat_height_m")
+            R["lower_leg_len_m"] = plan.get("lower_leg_len_m")
+            for s in "LR":
+                _hip = Wq_pos[g.name2node[f"pelvis.{s}"]][0]
+                _knee = Wq_pos[g.name2node[f"lowerleg01.{s}"]][0]
+                _ank = Wq_pos[g.name2node[f"foot.{s}"]][0]
+                _td = unit(_knee - _hip)
+                _sd = unit(_ank - _knee)
+                R[f"knee_bend_deg_{s}"] = float(np.degrees(np.arccos(np.clip(float(_td @ _sd), -1, 1))))
+                # Thigh support is judged on the garment surface when the
+                # person wears thigh cloth (the garment is the contact
+                # surface, as for hands/seat crossing); body skin under
+                # jeans sits a garment-thickness above the seat by
+                # construction. Falls back to body verts without cloth.
+                _cgap = None
+                if cverts is not None and getattr(person, "cloth_seg", None) is not None:
+                    _cm = (person.cloth_seg == names[f"thigh{s}"]) & (cverts[:, 1] < seat_y + 0.06)
+                    if _cm.any():
+                        _csurf = support.surface_y(cverts[_cm])
+                        _cg = cverts[_cm, 1] - _csurf
+                        _cg = _cg[np.isfinite(_cg)]
+                        if len(_cg):
+                            _cgap = float(_cg.min() * 1000)
+                R[f"thigh_seat_gap_mm_{s}"] = _cgap if _cgap is not None else region(
+                    S(f"thigh{s}") & (rel_front < -0.3 * fhv) & under & (verts[:, 1] < seat_y + 0.06)
+                )["gap_mm"]
     if plan.get("posture") == "supine":
         # Face direction against straight up, signed toward the feet (PHY6): 0 is straight
         # up, positive is the chin tipped a little toward the feet (slight neck flexion),
@@ -633,9 +663,45 @@ def pose_checks(meas, kind, posture, plan):
         add("legs_knees_not_touching_ge_2mm", legs.get("knee_gap_mm"), 2, ge=True)
         add("legs_ankles_not_touching_ge_2mm", legs.get("ankle_gap_mm"), 2, ge=True)
     else:
+        # CH4: hanging feet are accepted only when the leg really is too short
+        # for this seat (effective lower leg < seat height, both recorded by
+        # the plan). A taller person with feet in the air still fails the
+        # floor gaps below. Chosen hanging numbers: sole clear of the floor
+        # by at least 5 mm, knee bend 80-100 deg, thigh resting on the seat
+        # (the same -15..10 mm gap rule as every other resting region).
+        _hanging_ok = (
+            meas.get("feet_mode") == "hanging"
+            and isinstance(meas.get("lower_leg_len_m"), (int, float))
+            and isinstance(meas.get("seat_height_m"), (int, float))
+            # Same chosen 20 mm margin as the solver (plan.py): hanging is
+            # accepted only when the leg is too short for the thigh-down
+            # floor rule, never for a taller person with feet in the air.
+            and meas["lower_leg_len_m"] < meas["seat_height_m"] - 0.02
+        )
         for s in "LR":
-            gap(f"heel{s}_floor_-5_10mm", meas.get(f"foot_heel_mm_{s}"), 5.0)
-            gap(f"ball{s}_floor_-5_10mm", meas.get(f"foot_ball_mm_{s}"), 5.0)
+            if _hanging_ok:
+                _heel = meas.get(f"foot_heel_mm_{s}")
+                _ball = meas.get(f"foot_ball_mm_{s}")
+                _clear = None
+                if _heel is not None and _ball is not None:
+                    _clear = min(_heel, _ball)
+                elif _heel is not None:
+                    _clear = _heel
+                elif _ball is not None:
+                    _clear = _ball
+                add(f"foot{s}_hanging_clear_ge_5mm", _clear, 5.0, ge=True, required=True)
+                _knee = meas.get(f"knee_bend_deg_{s}")
+                _knee_name = f"knee{s}_bend_80_100deg"
+                if _knee is None:
+                    fail.append(_knee_name + "_not_measured")
+                elif 80.0 <= _knee <= 100.0:
+                    acc.append(_knee_name)
+                else:
+                    fail.append(_knee_name)
+                gap(f"thigh{s}_seat_gap_-15_10mm", meas.get(f"thigh_seat_gap_mm_{s}"), 15.0)
+            else:
+                gap(f"heel{s}_floor_-5_10mm", meas.get(f"foot_heel_mm_{s}"), 5.0)
+                gap(f"ball{s}_floor_-5_10mm", meas.get(f"foot_ball_mm_{s}"), 5.0)
             add(f"hand{s}_on_thigh_le_10mm", meas.get(f"hand{s}_to_thigh_mm"), 10, required=True)
             add(f"hand{s}_thigh_no_crossing_le_5mm", meas.get(f"hand{s}_thigh_crossing_mm"), 5)
             add(f"hand{s}_palm_down_le_45deg", meas.get(f"hand{s}_palm_angle_deg"), 45, required=True)

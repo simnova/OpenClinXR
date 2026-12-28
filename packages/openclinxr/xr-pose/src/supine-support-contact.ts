@@ -14,6 +14,7 @@ import {
   isMaterialRendered,
   resolveSupportSampleRows,
   selectContactGap,
+  trySkipFullyClaimedSupportMesh,
   type SampleRow,
   type SkinnedLike,
 } from "./supine-support-skin-cache.js";
@@ -214,7 +215,14 @@ function measureCore(
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     if (!anatomicalBody && materials.every((material) => !isMaterialRendered(material))) return;
     if (!withPoints) {
-      accumulateSupportGapsFast(mesh, anatomicalBody, materials, planes, gaps, minimum, seen);
+      // Fast path only: a mesh whose every sampled row was already claimed by
+      // an earlier sibling on this POSITION set contributes nothing (all rows
+      // would be dropped by claimSharedSampleRow), so skip it entirely. The
+      // skin-cache helper invalidates incremental state on a skip; the
+      // withPoints path below is untouched.
+      if (!trySkipFullyClaimedSupportMesh(mesh, anatomicalBody, seen)) {
+        accumulateSupportGapsFast(mesh, anatomicalBody, materials, planes, gaps, minimum, seen);
+      }
       return;
     }
     const rows: SampleRow[] = resolveSupportSampleRows(mesh, anatomicalBody, materials);
