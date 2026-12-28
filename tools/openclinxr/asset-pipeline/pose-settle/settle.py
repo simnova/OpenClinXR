@@ -68,7 +68,7 @@ def settle_lying(person, support, kind, posture, plan):
     them beside the body afterwards. A body that lies down properly the first time keeps
     that result unchanged.
     """
-    refusal = None
+    refusal = sim = None
     try:
         sim = simulate(plan, support)
         if not hips_held_up(person, support, plan, sim):
@@ -80,7 +80,12 @@ def settle_lying(person, support, kind, posture, plan):
         if refusal is not None:
             raise refusal
         return plan, sim
-    return freed, simulate(freed, support)
+    try:
+        return freed, simulate(freed, support)
+    except NotAtRest:
+        if sim is None:
+            raise
+        return plan, sim  # the first pose rests; its raised hips are reported by the checks
 
 
 def run_case(person_path, support_path, kind, posture, out, baseline_out=None, obj_dir=None, baseline_only=False):

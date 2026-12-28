@@ -914,6 +914,16 @@ def test_trapped_hands_settle_again_with_hands_freed():
             plan, sim = st.settle_lying(person, sup, "exam_table", "supine", normal)
             assert plan["free_hands"] is want and sim["freed"] is want
             assert (plan is normal) is (not want)
+
+        def only_first_rests(plan, _sup):
+            if plan["free_hands"]:
+                raise NotAtRest("still moving")
+            return {"freed": False}
+
+        st.simulate = only_first_rests
+        st.hips_held_up = lambda *_a: True
+        plan, sim = st.settle_lying(person, sup, "exam_table", "supine", normal)
+        assert plan is normal and sim == {"freed": False}
     finally:
         st.simulate, st.hips_held_up = saved
 
