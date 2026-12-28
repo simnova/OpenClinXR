@@ -1,4 +1,4 @@
-# MADR 0055: Room realism is a material problem, not a geometry problem
+# MADR 0056: Room realism is a material problem, not a geometry problem
 
 Status: Proposed
 Date: 2026-08-12
