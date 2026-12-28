@@ -3,7 +3,7 @@
  * before any Blender stage runs (these calls must reject fast, no build).
  */
 import { describe, expect, it } from "vitest";
-import { runRoomChain } from "./run.js";
+import { runRoomChain } from "@openclinxr/factory-stations/room-chain";
 
 describe("runRoomChain planned shell (LAY2)", () => {
   it("refuses a size outside the plan's standard sizes", async () => {

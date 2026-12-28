@@ -1,6 +1,6 @@
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";
-import { buildEnvironmentGenerationQueue, createScenarioPlaceholderManifests } from "./index.js";
+import { buildEnvironmentGenerationQueue, createScenarioPlaceholderManifests } from "@openclinxr/asset-registry";
 
 /**
  * PLANTED CONTRACT (#44) — the factory plans an ED bay for every encounter, whatever it is.

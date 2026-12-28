@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createEdChestPainLocalLearnerRuntimeAssetBundle,
   toLearnerRuntimeAssetBundle,
-} from "./runtime-bundles.js";
+} from "@openclinxr/asset-registry/runtime-bundles";
 
 const MARKERS = [
   "CANARY-U6-HISTORY-11",

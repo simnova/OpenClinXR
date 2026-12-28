@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { planMotionProgram } from "./index.js";
+import { planMotionProgram } from "@openclinxr/motion-compiler";
 
 /**
  * PLANTED RED — BothyBoard card tsk_c0d67f74a7891719 (instrument stage). IMMUTABLE HEADER.

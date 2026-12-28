@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createEdChestPainRuntimeSceneManifest } from "./runtime-bundles-entry.js";
+import { createEdChestPainRuntimeSceneManifest } from "@openclinxr/asset-registry/runtime-bundles";
 
 function roomPropsForEnvironment(environmentId: string) {
   return createEdChestPainRuntimeSceneManifest({ environmentId }).roomProps;

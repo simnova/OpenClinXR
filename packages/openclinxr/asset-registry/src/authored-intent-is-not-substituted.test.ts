@@ -33,7 +33,7 @@ function resolveBedsideLayout(input: {
 import {
   bedsideClearanceViolations,
   ED_STRETCHER_DECK_BOUNDS,
-} from "./index.js";
+} from "@openclinxr/asset-registry";
 
 /**
  * Brief §3, deterministic solving: "Apply hard constraints before ranking valid alternatives, break

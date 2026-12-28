@@ -1,6 +1,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { describe, expect, it } from "vitest";
-import { factoryStationSchemas, PRODUCTION_STATION_IDS } from "./runner.js";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
+import { PRODUCTION_STATION_IDS } from "@openclinxr/factory-station-core/runner";
 
 /**
  * factory-stations publishes `~standard` and has since it was written, but it was shaped like

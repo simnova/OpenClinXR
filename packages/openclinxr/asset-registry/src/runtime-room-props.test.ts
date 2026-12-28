@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { ENVIRONMENT_SHELL_DESCRIPTORS } from "./index.js";
-import { resolveActorPosture } from "./actor-posture.js";
-import { createEdChestPainRuntimeSceneManifest } from "./runtime-bundles-entry.js";
+import { ENVIRONMENT_SHELL_DESCRIPTORS } from "@openclinxr/asset-registry";
+import { resolveActorPosture } from "@openclinxr/asset-registry/actor-posture";
+import { createEdChestPainRuntimeSceneManifest } from "@openclinxr/asset-registry/runtime-bundles";
 
 function roomPropsForEnvironment(environmentId: string) {
   return createEdChestPainRuntimeSceneManifest({ environmentId }).roomProps;

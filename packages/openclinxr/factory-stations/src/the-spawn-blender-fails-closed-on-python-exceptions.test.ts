@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { withComputeSlot } from "@openclinxr/compute-slots/slots";
 import { describe, expect, it } from "vitest";
-import { runRoomGenerate } from "./index.js";
+import { runRoomGenerate } from "@openclinxr/factory-stations";
 
 /**
  * Blender must exit non-zero on an uncaught Python exception (S1 fail-closed).

@@ -3,7 +3,7 @@ import {
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,
   headingRadiansToward,
-} from "./index.js";
+} from "@openclinxr/asset-registry";
 
 /**
  * Brief §7 step 3: the clinician stands at a bedside target ORIENTED TOWARD THE PATIENT.

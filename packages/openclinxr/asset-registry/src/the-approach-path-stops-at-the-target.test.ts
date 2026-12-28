@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,
-} from "./index.js";
+} from "@openclinxr/asset-registry";
 
 const PATIENT = { x: -0.9, y: 0, z: -0.1 };
 const DOORWAY = { x: 2.6, y: 0, z: 2.2 };

@@ -4,7 +4,7 @@ import {
   resolveRuntimeAssetStoreConfig,
 } from "@openclinxr/asset-registry/runtime-bundles";
 import { describe, expect, it } from "vitest";
-import { promoteEncounterRuntimeAssetBundleForLocalUse } from "./runtime-asset-review.js";
+import { promoteEncounterRuntimeAssetBundleForLocalUse } from "@openclinxr/asset-registry/runtime-asset-review";
 
 describe("runtime asset review promotion", () => {
   it("promotes generated assets to local runtime only after required review roles approve with evidence", () => {

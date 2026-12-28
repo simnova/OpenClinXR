@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planRoomGenerate } from "./run.js";
+import { planRoomGenerate } from "@openclinxr/factory-stations";
 
 /**
  * Door style pin + hingeSide perpendicular-axis RED (plan-only: no Blender,

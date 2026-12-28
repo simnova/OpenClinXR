@@ -1,9 +1,9 @@
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { stationIdForSceneClosureScenario } from "./encounter-bundle-admission.js";
-import { resolveStartupRuntimeCast } from "./runtime-bundle-lookups.js";
-import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "./runtime-bundles-entry.js";
+import { stationIdForSceneClosureScenario } from "@openclinxr/asset-registry/encounter-bundle-admission";
+import { resolveStartupRuntimeCast } from "@openclinxr/asset-registry/runtime-bundle-lookups";
+import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 
 /**
  * ui-xr binds four humanoid models at module load (main.ts, via resolveStartupRuntimeCast). After

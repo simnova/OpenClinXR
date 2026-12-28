@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { factoryStationSchemas, productionStationIds, type ProductionStationId } from "./catalog.js";
+import { factoryStationSchemas, productionStationIds, type ProductionStationId } from "@openclinxr/factory-stations/catalog";
 
 /**
  * OBSERVABLE: The staging station schema diverges from the authored case schema in

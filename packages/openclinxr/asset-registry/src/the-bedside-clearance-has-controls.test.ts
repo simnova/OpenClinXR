@@ -3,7 +3,7 @@ import {
   bedsideClearanceViolations,
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,
-} from "./index.js";
+} from "@openclinxr/asset-registry";
 
 /**
  * The brief refuses a check without controls: "Define tolerances and known-good/known-bad controls

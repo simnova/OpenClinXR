@@ -5,12 +5,12 @@ import {
   resolveRuntimeAssetStoreConfig,
 } from "@openclinxr/asset-registry/runtime-bundles";
 import { describe, expect, it } from "vitest";
-import type { RuntimeAssetReviewDecision } from "./runtime-asset-review.js";
+import type { RuntimeAssetReviewDecision } from "@openclinxr/asset-registry/runtime-asset-review";
 import {
   type EncounterBundleFactoryMember,
   type EncounterBundleFactoryMemberKind,
   promoteReviewedFactoryOutputsToImmutableEncounterBundle,
-} from "./runtime-asset-review.js";
+} from "@openclinxr/asset-registry/runtime-asset-review";
 
 const STORE = resolveRuntimeAssetStoreConfig({
   storeKind: "azurite_blob",

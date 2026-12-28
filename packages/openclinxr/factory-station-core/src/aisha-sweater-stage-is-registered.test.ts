@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { POST_EXPORT_STAGE_REGISTRY } from "./runner.js";
+import { POST_EXPORT_STAGE_REGISTRY } from "@openclinxr/factory-station-core/runner";
 
 /**
  * AISHA-SWEATER-POKE-THROUGH stage registration (tsk_4c6a7143f7dff5e0).

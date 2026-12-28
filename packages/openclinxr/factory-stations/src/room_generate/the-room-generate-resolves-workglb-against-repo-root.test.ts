@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { runRoomGenerate } from "./run.js";
+import { runRoomGenerate } from "@openclinxr/factory-stations";
 
 /** Repo root without importing the station internals (keeps the test import ceiling flat). */
 function findRepoRoot(): string {
