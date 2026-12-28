@@ -13,17 +13,17 @@ import { describe, expect, it } from "vitest";
  * package.json exports dist -> src):
  *   apps/ui-admin/src/main.tsx:4 ("./app.js")
  *   -> apps/ui-admin/src/app.tsx:3 (@openclinxr/ui-route-admin ".")
- *   -> packages/openclinxr/ui-route-admin/src/index.ts:49 (./seed-blueprint-workbench.js)
+ *   -> packages/openclinxr/ui-route-admin/src/index.ts (./seed-blueprint-workbench.js)
  *   -> packages/openclinxr/ui-route-admin/src/seed-blueprint-workbench.tsx:33 (./seed-worldview-queue.js)
  *   -> packages/openclinxr/ui-route-admin/src/seed-worldview-queue.tsx:5 (./environment-generation-queue-panel.js)
  *   -> packages/openclinxr/ui-route-admin/src/environment-generation-queue-panel.tsx:11 (@openclinxr/ui-shared/admin-factory-station-cards)
  *   -> packages/openclinxr/ui-shared/src/admin-factory-station-cards.tsx:4 (./admin-factory-station-cards-mod.js)
  *   -> packages/openclinxr/ui-shared/src/admin-factory-station-cards-mod.tsx:1 (@openclinxr/factory-stations/catalog)
- *   -> packages/openclinxr/factory-stations/src/catalog.ts:10 (@openclinxr/factory-station-core/runner)
- *   -> packages/openclinxr/factory-station-core/src/runner.ts:56 (./spawn-blender.js)
- *   -> packages/openclinxr/factory-station-core/src/spawn-blender.ts:2 (@openclinxr/service-local-compute/local)
- *   -> packages/openclinxr/service-local-compute/src/local.ts:21 (@openclinxr/compute-slots/slots)
- *   -> packages/openclinxr/compute-slots/src/slots.ts:1 (node:async_hooks, ALS)
+ *   -> packages/openclinxr/factory-stations/src/catalog.ts (@openclinxr/factory-station-core/runner)
+ *   -> packages/openclinxr/factory-station-core/src/runner.ts (./spawn-blender.js)
+ *   -> packages/openclinxr/factory-station-core/src/spawn-blender.ts (@openclinxr/service-local-compute/local)
+ *   -> packages/openclinxr/service-local-compute/src/local.ts (@openclinxr/compute-slots/slots)
+ *   -> packages/openclinxr/compute-slots/src/slots.ts (node:async_hooks, ALS)
  *
  * Import extraction: only node:fs + a regex over static import/export-from
  * statements (no typescript API). `import type` / `export type` statements are

@@ -58,7 +58,7 @@ import { describe, expect, it } from "vitest";
  * ## FIXED (#362)
  *
  * `apps/ui-xr/src/generated-drive-scalar.ts` now exports `generatedDriveScalar` (extracted from
- * main.ts:8214-8239, pure move) and the class is bound at two levels:
+ * main.ts, pure move) and the class is bound at two levels:
  *
  *   - the resolver accepts `{ value, label }` scalar objects, so a drive channel carries the
  *     case-authored NUMBER with prose kept as a label beside it (D9: prose is not the number's
