@@ -9,6 +9,8 @@ export type PersistFacultyCompileLockInput = {
   scenarioId: string;
   nodeId: string;
   locked: boolean;
+  /** True when the faculty member sets the lock itself, which counts as reviewing the case as it is now. */
+  reviewed?: boolean;
   /** ActorPhenotypeSchema pointer; only the four constant paths are accepted (400 otherwise). */
   overridePath?: string;
   /**

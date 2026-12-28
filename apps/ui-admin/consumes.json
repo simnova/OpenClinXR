@@ -132,10 +132,6 @@
     "entrypoint": "./faculty-compile-lock",
     "names": [
       {
-        "name": "facultyCompileLockAllowsCompile",
-        "kind": "runtime"
-      },
-      {
         "name": "facultyCompileLockIdentityMoved",
         "kind": "runtime"
       },

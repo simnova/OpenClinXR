@@ -37,6 +37,8 @@ export type FacultyCompileLockFileLock = {
   overridePath?: string;
   /** ActorPhenotypeSchema value the override applies (the value half of the overridePatch). Opaque review metadata. */
   overrideValue?: unknown;
+  /** The case content the faculty member locked against. Absent when the case was unknown at the time. */
+  reviewedCaseIdentity?: string;
 };
 
 export type FacultyCompileLockFile = {
@@ -123,21 +125,31 @@ export async function readFacultyCompileLocksRecord(scenarioId: string, repoRoot
       locked: entry.locked as boolean,
       ...(typeof entry.overridePath === "string" ? { overridePath: entry.overridePath } : {}),
       ...(entry.overrideValue === undefined ? {} : { overrideValue: entry.overrideValue }),
+      ...(typeof entry.reviewedCaseIdentity === "string" ? { reviewedCaseIdentity: entry.reviewedCaseIdentity } : {}),
     })),
   };
 }
 
-/** Upsert one lock by nodeId and persist the file. Returns the updated record. */
+/**
+ * Upsert one lock by nodeId and persist the file. Returns the updated record.
+ *
+ * An item that is already locked keeps the case identity it was locked against
+ * unless `reviewed` says the lock itself was set again, so changing its override
+ * never counts as reviewing a changed case.
+ */
 export async function writeFacultyCompileLock(
   scenarioId: string,
   lock: FacultyCompileLockFileLock,
   repoRoot?: string,
+  reviewed = false,
 ): Promise<FacultyCompileLockFile> {
   if (lock.overridePath !== undefined && !(FACULTY_COMPILE_LOCK_OVERRIDE_PATHS as readonly string[]).includes(lock.overridePath)) {
     throw new Error(`faculty compile-lock store: invalid overridePath ${lock.overridePath} for ${lock.nodeId}`);
   }
   const existing = await readFacultyCompileLocksRecord(scenarioId, repoRoot);
   const withoutNode = existing.locks.filter((entry) => entry.nodeId !== lock.nodeId);
+  const previous = existing.locks.find((entry) => entry.nodeId === lock.nodeId);
+  const reviewedCaseIdentity = previous?.locked && !reviewed ? previous.reviewedCaseIdentity : lock.reviewedCaseIdentity;
   const next: FacultyCompileLockFile = {
     scenarioId,
     updatedAt: new Date().toISOString(),
@@ -150,6 +162,7 @@ export async function writeFacultyCompileLock(
         locked: lock.locked,
         ...(lock.overridePath === undefined ? {} : { overridePath: lock.overridePath }),
         ...(lock.overrideValue === undefined ? {} : { overrideValue: lock.overrideValue }),
+        ...(lock.locked && reviewedCaseIdentity !== undefined ? { reviewedCaseIdentity } : {}),
       },
     ],
   };
@@ -157,6 +170,18 @@ export async function writeFacultyCompileLock(
   await mkdir(dirname(filePath), { recursive: true });
   await writeFile(filePath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
   return next;
+}
+
+/** Items locked against a case version other than the current one, or against none on record. */
+export async function outdatedFacultyCompileLocks(
+  scenarioId: string,
+  currentCaseIdentity: string | undefined,
+  repoRoot?: string,
+): Promise<string[]> {
+  const record = await readFacultyCompileLocksRecord(scenarioId, repoRoot);
+  return record.locks
+    .filter((lock) => lock.locked && (lock.reviewedCaseIdentity === undefined || lock.reviewedCaseIdentity !== currentCaseIdentity))
+    .map((lock) => lock.nodeId);
 }
 
 function emptyFacultyCompileLockFile(scenarioId: string): FacultyCompileLockFile {
@@ -180,6 +205,7 @@ type ParsedCompileLockEntry = {
   locked?: unknown;
   overridePath?: unknown;
   overrideValue?: unknown;
+  reviewedCaseIdentity?: unknown;
 };
 
 function isObject(value: unknown): value is ParsedCompileLockFile & ParsedCompileLockEntry {

@@ -129,6 +129,6 @@ function registerAllRoutes(app: ApiApp, ctx: ApiAppContext): void {
   registerAssembledExamDispositionRoutes(app, ctx);
   registerAssembledExamRunRoutes(app, ctx);
   registerEncounterBundlePromotionRoutes(app, ctx);
-  registerWorldCompileRoutes(app, repoRootProvider);
+  registerWorldCompileRoutes(app, { ...repoRootProvider, persistence: ctx.persistence });
   registerFactoryRunTableRoutes(app, repoRootProvider);
 }

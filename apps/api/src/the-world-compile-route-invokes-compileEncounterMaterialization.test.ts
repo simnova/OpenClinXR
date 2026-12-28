@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { repoRoot } from "./app.js";
 import { createApiApp } from "./index.js";
 
 /**
@@ -37,5 +40,9 @@ describe("the world-compile route invokes compileEncounterMaterialization", () =
       body: "{}",
     });
     expect(response.status).not.toBe(404);
+  });
+
+  it("(2) the planner the route loads from the workspace root is there", () => {
+    expect(existsSync(join(repoRoot(), "tools/openclinxr/factory/encounter-materialization-compile.ts"))).toBe(true);
   });
 });

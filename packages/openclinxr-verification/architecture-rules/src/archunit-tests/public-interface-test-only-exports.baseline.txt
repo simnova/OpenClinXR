@@ -40,7 +40,6 @@
 @openclinxr/station-render-parity | parseCaptureArgs
 @openclinxr/station-render-parity | runRuntimeCapture
 @openclinxr/ui-route-admin | authoredScenarioContentIdentity
-@openclinxr/ui-route-admin | facultyCompileLockAllowsCompile
 @openclinxr/ui-route-admin | facultyCompileLockIdentityMoved
 @openclinxr/ui-route-admin | mergeFacultyCompileLockRows
 @openclinxr/xr-dialogue | applyDialogueVisemeTimelineToRoot

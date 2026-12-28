@@ -60,6 +60,7 @@ import {
   writeLipSyncFixtureWav,
 } from "@openclinxr/factory-stations";
 import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/room-chain";
+import { authoredScenarioContentIdentity } from "@openclinxr/rest";
 import { edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
@@ -1516,9 +1517,11 @@ async function runWorldCompileStage(
   const artifactPathsByNodeId = await resolveChainArtifactPaths(caseId, caseDir);
   const outPath = path.join(stageDir, "compiled-evidence.json");
   try {
+    const caseDocument = findFixtureById(caseId);
     const result = await compileEncounterMaterialization({
       priorPath,
       outPath,
+      ...(caseDocument ? { caseContentIdentity: authoredScenarioContentIdentity(caseDocument) } : {}),
       artifactPathsByNodeId,
     });
     const plannerNodes = (result.report.compileNodes ?? []) as CompilePlanNode[];

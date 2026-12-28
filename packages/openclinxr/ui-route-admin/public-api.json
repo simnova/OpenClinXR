@@ -23,7 +23,6 @@
     ],
     "./faculty-compile-lock": [
       "FacultyCompileLockRow",
-      "facultyCompileLockAllowsCompile",
       "facultyCompileLockIdentityMoved",
       "mergeFacultyCompileLockRows"
     ],

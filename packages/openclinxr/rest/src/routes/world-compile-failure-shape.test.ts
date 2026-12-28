@@ -33,7 +33,7 @@ function composeWithPriorEvidence() {
     .withContext(undefined, {})
     .withCoreMiddleware()
     .withRoutes((app) => {
-      registerWorldCompileRoutes(app, { repoRoot: () => repoRoot });
+      registerWorldCompileRoutes(app, { repoRoot: () => repoRoot, persistence: {} });
     })
     .build();
 }

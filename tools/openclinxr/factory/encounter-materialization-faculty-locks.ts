@@ -53,6 +53,8 @@ export type FacultyCompileLock = {
   overridePath?: string;
   /** Faculty-set phenotype value, copied onto overridePatch.value so compile recipe keys change. */
   overrideValue?: unknown;
+  /** Content identity of the case this lock was set against, written by the admin lock API. */
+  reviewedCaseIdentity?: string;
 };
 
 export type PersistFacultyCompileLocksOptions = {
@@ -115,6 +117,9 @@ export async function readFacultyCompileLocksFile(
     }
     if (entry["overrideValue"] !== undefined) {
       lock.overrideValue = entry["overrideValue"];
+    }
+    if (typeof entry["reviewedCaseIdentity"] === "string") {
+      lock.reviewedCaseIdentity = entry["reviewedCaseIdentity"];
     }
     compiled.push(lock);
   }

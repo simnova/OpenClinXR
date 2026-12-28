@@ -50,6 +50,10 @@ export async function compileEncounterWorld(
   if (!response.ok) {
     const errorBody = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     const errorCode = readErrorCode(errorBody);
+    const { reason } = errorBody;
+    if (errorCode === "outdated_faculty_locks" && typeof reason === "string") {
+      throw new Error(reason);
+    }
     throw new Error(`OpenClinXR admin API request failed: POST ${url} ${response.status} ${errorCode}`);
   }
 

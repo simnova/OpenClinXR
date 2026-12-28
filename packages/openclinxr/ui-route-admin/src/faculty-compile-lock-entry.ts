@@ -2,7 +2,6 @@
 
 export {
   type FacultyCompileLockRow,
-  facultyCompileLockAllowsCompile,
   facultyCompileLockIdentityMoved,
   mergeFacultyCompileLockRows,
 } from "./faculty-compile-lock.js";

@@ -1,14 +1,18 @@
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { Hono } from "hono";
-import { readJsonBody } from "../json-body.js";
+import { pathToFileURL } from "node:url";
 import { hasFacultyAccess } from "@openclinxr/auth";
-import type { ApiAppVariables } from "../api-types.js";
+import type { Hono } from "hono";
+import type { ApiAppVariables, ApiPersistenceSink } from "../api-types.js";
+import { currentCaseIdentity } from "../current-case-identity.js";
+import { outdatedFacultyCompileLocks } from "../faculty-compile-lock-store.js";
+import { readJsonBody } from "../json-body.js";
 import { parseStationPayloads } from "../station-payload-validation.js";
 
-/** What the route needs from its owner: where the workspace root is. */
+/** What the route needs from its owner: where the workspace root is, and the saved cases. */
 export type WorldCompileContext = {
   repoRoot: () => string;
+  persistence: Pick<ApiPersistenceSink, "getAuthoredScenario">;
 };
 
 /**
@@ -37,14 +41,13 @@ export function registerWorldCompileRoutes(app: Hono<{ Variables: ApiAppVariable
       return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
     }
 
-    const body = (await readJsonBody(context)) as { scenarioId?: unknown; compileNodes?: unknown; infinigenPrompt?: unknown; facultyLocks?: unknown; removedNodeIds?: unknown; stationPayloads?: unknown };
+    const body = (await readJsonBody(context)) as { scenarioId?: unknown; compileNodes?: unknown; infinigenPrompt?: unknown; removedNodeIds?: unknown; stationPayloads?: unknown };
     const scenarioId =
       typeof body.scenarioId === "string" && body.scenarioId.trim().length > 0 ? body.scenarioId.trim() : undefined;
     if (!scenarioId || !SCENARIO_ID_PATTERN.test(scenarioId)) {
       return context.json({ error: "invalid_body", reason: "scenarioId_required" }, 400);
     }
     const compileNodes = Array.isArray(body.compileNodes) ? body.compileNodes : undefined;
-    const facultyLocks = Array.isArray(body.facultyLocks) ? body.facultyLocks : undefined;
     const removedNodeIds = Array.isArray(body.removedNodeIds)
       ? body.removedNodeIds.filter((id): id is string => typeof id === "string")
       : undefined;
@@ -70,12 +73,34 @@ export function registerWorldCompileRoutes(app: Hono<{ Variables: ApiAppVariable
       );
     }
 
+    // A lock keeps an item as it was reviewed. Once the case has changed, keeping
+    // it would carry old clothing or equipment into the new version.
+    try {
+      const outdatedLocks = await outdatedFacultyCompileLocks(scenarioId, await currentCaseIdentity(scenarioId, ctx.persistence), repoRoot());
+      if (outdatedLocks.length > 0) {
+        return context.json(
+          {
+            error: "outdated_faculty_locks",
+            reason: `The case has changed since these items were locked: ${[...new Set(outdatedLocks.map((nodeId) => nodeId.split(":")[1] ?? nodeId))].join(", ")}. Check each one, then switch its lock off and on again.`,
+            outdatedLocks,
+          },
+          409,
+        );
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "unknown_compile_lock_store_error";
+      return context.json({ error: "world_compile_failed", reason }, 500);
+    }
+
     // Load the compile runner through a non-static specifier so the default
     // build graph stays tools-free and the typecheck never resolves it.
     // Import + mkdir stay inside the try so a missing module or an unwritable
     // dir ends in the shaped { error: "world_compile_failed" } 500 below,
     // never an unshaped Hono 500.
-    const compileSpecifier = "../../../tools/openclinxr/factory/encounter-materialization-compile.js";
+    // Resolved from the workspace root, so moving this file cannot break it.
+    const compileSpecifier = pathToFileURL(
+      join(repoRoot(), "tools", "openclinxr", "factory", "encounter-materialization-compile.js"),
+    ).href;
 
     const outPath = join(outDir, `${scenarioId}-${new Date().toISOString().slice(0, 10)}.json`);
 
@@ -86,7 +111,6 @@ export function registerWorldCompileRoutes(app: Hono<{ Variables: ApiAppVariable
         priorPath,
         outPath,
         ...(compileNodes ? { compileNodes } : {}),
-        ...(facultyLocks ? { facultyLocks } : {}),
         ...(removedNodeIds && removedNodeIds.length > 0 ? { removedNodeIds } : {}),
         ...(infinigenPrompt ? { infinigenPrompt } : {}),
         ...(stationPayloads ? { stationPayloads } : {}),
@@ -167,7 +191,6 @@ type WorldCompileModule = {
     priorPath: string;
     outPath?: string;
     compileNodes?: unknown[];
-    facultyLocks?: unknown[];
     removedNodeIds?: string[];
     infinigenPrompt?: string;
     stationPayloads?: Record<string, Record<string, unknown>>;

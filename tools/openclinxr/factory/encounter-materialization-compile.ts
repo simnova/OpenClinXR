@@ -227,6 +227,11 @@ export type CompileEncounterMaterializationOptions = {
    */
   compileLocksPath?: string;
   /**
+   * Content identity of the case being compiled. When given, the compile refuses
+   * if a saved lock was set against another version of the case.
+   */
+  caseContentIdentity?: string;
+  /**
    * Faculty compile graph from POST /internal/world-compile (W14a). When
    * present and non-empty, these nodes are the copy-prior source instead of
    * only the dated evidence JSON.
@@ -494,6 +499,12 @@ async function resolveFacultyCompileLocks(
   }
   const filePath = opts.compileLocksPath ?? facultyCompileLocksPathForScenario(scenarioId);
   const fileLocks = await readFacultyCompileLocksFile(filePath, scenarioId);
+  const outdated = fileLocks.filter((lock) => lock.locked && lock.reviewedCaseIdentity !== opts.caseContentIdentity);
+  if (opts.caseContentIdentity !== undefined && outdated.length > 0) {
+    throw new Error(
+      `outdated_faculty_locks: the case has changed since these items were locked: ${outdated.map((lock) => lock.nodeId).join(", ")}`,
+    );
+  }
   return [...fileLocks, ...explicit];
 }
 

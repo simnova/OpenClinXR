@@ -1,18 +1,17 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { AdminScenario, AdminScenarioReviewDecision } from "@openclinxr/ui-route-shared/admin-api-client-types";
 import {
-  facultyCompileLockAllowsCompile,
+  type FacultyCompileLockRow,
   facultyCompileLockIdentityMoved,
   mergeFacultyCompileLockRows,
-  type FacultyCompileLockRow,
 } from "@openclinxr/ui-route-admin/faculty-compile-lock";
 import {
   authoredScenarioContentIdentity,
   SCENARIO_REVIEW_RECORDABLE_DIMENSIONS,
   ScenarioReviewGatePanel,
 } from "@openclinxr/ui-route-admin/scenario-review-gate-panel";
+import type { AdminScenario, AdminScenarioReviewDecision } from "@openclinxr/ui-route-shared/admin-api-client-types";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 beforeAll(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -392,7 +391,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
       contentHash: "hash-after-edit",
       reviewedVersion: 2,
     });
-    expect(facultyCompileLockAllowsCompile(merged)).toBe(false);
+    expect(merged.some(({ stale }) => stale)).toBe(true);
   });
 
   it("does not inherit compile readiness from an unchanged lock label when authored identity moved", () => {
@@ -424,7 +423,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     const merged = mergeFacultyCompileLockRows(next, previous);
     expect(merged[0]?.locked).toBe(true);
     expect(merged[0]?.stale).toBe(true);
-    expect(facultyCompileLockAllowsCompile(merged)).toBe(false);
+    expect(merged.some(({ stale }) => stale)).toBe(true);
   });
 
   it("keeps a lock current when version, authored identity, and contentHash all match", () => {
@@ -440,6 +439,6 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     };
     const merged = mergeFacultyCompileLockRows([{ ...row, locked: false }], [row]);
     expect(merged[0]).toMatchObject({ locked: true, stale: false, contentHash: "same-hash" });
-    expect(facultyCompileLockAllowsCompile(merged)).toBe(true);
+    expect(merged.some(({ stale }) => stale)).toBe(false);
   });
 });

@@ -399,6 +399,7 @@ export function createAdminControlPlaneClient(options: AdminControlPlaneClientOp
           scenarioId: input.scenarioId,
           nodeId: input.nodeId,
           locked: input.locked,
+          ...(input.reviewed ? { reviewed: true } : {}),
           ...(input.overridePath === undefined ? {} : { overridePath: input.overridePath }),
           ...(input.overrideValue === undefined ? {} : { overrideValue: input.overrideValue }),
         },

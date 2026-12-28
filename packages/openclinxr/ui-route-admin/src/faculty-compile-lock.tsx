@@ -1,7 +1,7 @@
+import type { CompileEdge } from "@openclinxr/ui-shared/admin-compile-graph-canvas";
 import { Input, Select, Space, Switch, type TableColumnsType, Tag, Typography } from "antd";
 import { type ReactElement, useEffect, useState } from "react";
 import type { ScenarioSceneGenerationPipelineWorkOrderQueue } from "./admin-review-types.js";
-import type { CompileEdge } from "@openclinxr/ui-shared/admin-compile-graph-canvas";
 import type { FacultyCompileLockClient } from "./faculty-compile-lock-types.js";
 
 /** ActorPhenotypeSchema pointer paths a faculty compile lock may override. Review metadata only. */
@@ -187,11 +187,6 @@ export function mergeFacultyCompileLockRows(
   });
 }
 
-/** Compile/learner-use is refused while any lock row is stale. Not a production readiness claim. */
-export function facultyCompileLockAllowsCompile(rows: readonly FacultyCompileLockRow[]): boolean {
-  return rows.every((row) => !row.stale);
-}
-
 /**
  * Resolve a faculty compile lock row to the compile-graph nodeId and its owning
  * scenario (the workOrder that derived the row). Actor rows lock the split
@@ -312,7 +307,7 @@ export function useFacultyCompileLocks(
   // Compile Graph compile runner reads .openclinxr/compile-locks/<scenarioId>.json).
   // The compile-lock client surface lives in faculty-compile-lock-types.ts as
   // FacultyCompileLockClient.
-  const persistCompileLock = (row: FacultyCompileLockRow, patch: { locked: boolean; overridePath: FacultyCompileOverridePath | undefined; overrideValue: unknown }): void => {
+  const persistCompileLock = (row: FacultyCompileLockRow, patch: { locked: boolean; reviewed?: boolean; overridePath: FacultyCompileOverridePath | undefined; overrideValue: unknown }): void => {
     const context = findFacultyCompileLockContext(sceneGenerationPipelineQueue, row.compileSubject, row.kind);
     if (!context) {
       return;
@@ -322,6 +317,7 @@ export function useFacultyCompileLocks(
         scenarioId: context.scenarioId,
         nodeId: context.nodeId,
         locked: patch.locked,
+        ...(patch.reviewed ? { reviewed: true } : {}),
         ...(patch.overridePath === undefined ? {} : { overridePath: patch.overridePath }),
         ...(patch.overrideValue === undefined ? {} : { overrideValue: patch.overrideValue }),
       })
@@ -345,7 +341,7 @@ export function useFacultyCompileLocks(
       }),
     );
     if (row) {
-      persistCompileLock(row, { locked, overridePath: row.overridePath, overrideValue: row.overrideValue });
+      persistCompileLock(row, { locked, reviewed: locked, overridePath: row.overridePath, overrideValue: row.overrideValue });
     }
   };
   const handleFacultyCompileOverrideChange = (rowId: string, overridePath: FacultyCompileOverridePath | undefined): void => {

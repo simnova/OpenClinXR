@@ -666,6 +666,27 @@ describe("compileEncounterMaterialization", () => {
     }
   });
 
+  it("refuses a saved lock that was set against another version of the case", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "wcg-lock-outdated-"));
+    try {
+      const prior = (await compileEncounterMaterialization({ bundleReport: twoActorBundleFixture() })).report;
+      const scenarioId = prior.scenarioId;
+      const compileLocksPath = path.join(dir, "locks.json");
+      const save = (reviewedCaseIdentity?: string) =>
+        writeFile(compileLocksPath, JSON.stringify({ scenarioId, locks: [{ nodeId: MAY_WARDROBE, locked: true, reviewedCaseIdentity }] }), "utf8");
+      const compile = () => compileEncounterMaterialization({ prior, compileLocksPath, caseContentIdentity: "case-v2" });
+
+      await save("case-v2");
+      expect(nodeOf((await compile()).report, MAY_WARDROBE)?.lock?.locked).toBe(true);
+      await save("case-v1");
+      await expect(compile()).rejects.toThrow(/outdated_faculty_locks.*wardrobe/);
+      await save();
+      await expect(compile()).rejects.toThrow(/outdated_faculty_locks/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("bake=false wardrobe still stamps its cacheKey while wouldInvoke stays null", async () => {
     const first = await compileEncounterMaterialization({ bundleReport: twoActorBundleFixture() });
     const baked = withNodeState(first.report, {

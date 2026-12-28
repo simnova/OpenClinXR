@@ -1,14 +1,15 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import type { Hono } from "hono";
-import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables, ApiFacultyCompileLockRecord } from "../api-types.js";
+import { currentCaseIdentity } from "../current-case-identity.js";
 import {
   FACULTY_COMPILE_LOCK_OVERRIDE_PATHS,
   resolveCompileLocksRepoRoot,
   writeFacultyCompileLock,
 } from "../faculty-compile-lock-store.js";
+import { readJsonBody } from "../json-body.js";
 
 /** Workspace-root default for direct callers; the composition root passes its own. */
 function defaultLockRepoRoot(): string {
@@ -24,7 +25,7 @@ function defaultLockRepoRoot(): string {
  */
 export function registerFacultyCompileLockRoutes(
   app: Hono<{ Variables: ApiAppVariables }>,
-  _ctx: ApiAppContext,
+  ctx: ApiAppContext,
   repoRoot: () => string = defaultLockRepoRoot,
 ): void {
   app.post(routeById("save-faculty-compile-lock").path, async (context) => {
@@ -36,6 +37,7 @@ export function registerFacultyCompileLockRoutes(
       scenarioId?: unknown;
       nodeId?: unknown;
       locked?: unknown;
+      reviewed?: unknown;
       overridePath?: unknown;
       overrideValue?: unknown;
     };
@@ -60,12 +62,14 @@ export function registerFacultyCompileLockRoutes(
     }
 
     try {
+      const reviewedCaseIdentity = body.locked ? await currentCaseIdentity(scenarioId, ctx.persistence) : undefined;
       const record = await writeFacultyCompileLock(scenarioId, {
         nodeId,
         locked: body.locked,
         ...(overridePath === undefined ? {} : { overridePath }),
         ...(body.overrideValue === undefined ? {} : { overrideValue: body.overrideValue }),
-      }, repoRoot());
+        ...(reviewedCaseIdentity === undefined ? {} : { reviewedCaseIdentity }),
+      }, repoRoot(), body.reviewed === true);
       return context.json(record satisfies ApiFacultyCompileLockRecord);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "unknown_compile_lock_store_error";
