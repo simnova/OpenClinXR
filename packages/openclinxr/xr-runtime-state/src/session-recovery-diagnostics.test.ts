@@ -279,7 +279,7 @@ describe("createSessionRecoveryDiagnostics", () => {
 
     const sensitiveInputs = [
       "wss://relay.example.com/session?token=supersecret123&peer=abc",
-      "TypeError: connect failed at /Users/patrick/app.ts:42:7\n    at ws.connect (net.js:1:1)",
+      "TypeError: connect failed at /srv/demo/socket\n    at ws.connect (net-transport)",
       "Authorization: Bearer sk-live-DO-NOT-LEAK",
       "https://user:pass@example.com/ws?auth=SECRET",
     ];
@@ -300,7 +300,7 @@ describe("createSessionRecoveryDiagnostics", () => {
         "TypeError",
         "wss://",
         "https://",
-        "app.ts:42",
+        "demo/socket",
         "net.js:1:1",
       ]) {
         expect(serialized).not.toContain(forbidden);
