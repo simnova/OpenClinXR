@@ -19,11 +19,6 @@
         "via": "own-test"
       },
       {
-        "name": "runRealtimeVoiceProxyHarness",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "startPythonCompatibleVoiceBackendFixture",
         "kind": "runtime",
         "via": "own-test"

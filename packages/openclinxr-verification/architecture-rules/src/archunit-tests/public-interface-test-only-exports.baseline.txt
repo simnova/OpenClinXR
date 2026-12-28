@@ -33,7 +33,6 @@
 @openclinxr/factory-stations | HairStyleMenuEntry
 @openclinxr/factory-stations | chooseHair
 @openclinxr/mock-realtime-voice-server | StoppableServer
-@openclinxr/mock-realtime-voice-server | runRealtimeVoiceProxyHarness
 @openclinxr/physics-touch-contract | currentTick
 @openclinxr/rest-promotion-harness | CONTROL_SCENARIO_ID
 @openclinxr/rest-promotion-harness | PRE_FIX_ARTIFACT_RELATIVE_PATH
