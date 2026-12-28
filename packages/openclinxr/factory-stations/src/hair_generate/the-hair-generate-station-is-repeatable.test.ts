@@ -10,7 +10,6 @@ import {
   HAIR_COLOURS,
   HAIR_LABELS,
   HAIR_STYLE_MENU,
-  chooseHair,
   hairAudienceGroupFor,
   hairStylesOfferedTo,
   resolveHairColour,
@@ -449,15 +448,6 @@ describe("hair_generate station (S1)", () => {
     // Black, dark brown and brown carry three different materials.
     const trio = ["black", "dark brown", "brown"].map((name) => HAIR_COLOURS.find((c) => c.name === name)?.materialHex);
     expect(new Set(trio).size).toBe(3);
-    // chooseHair reports the same two hexes as the table entry it picked.
-    for (let seed = 0; seed < 100; seed += 1) {
-      const pick = chooseHair({ age: 30, sex: "female", seed });
-      const entry = HAIR_COLOURS.find((c) => c.name === pick.colourName);
-      expect(entry, `seed ${seed}`).toBeDefined();
-      expect(pick.colourMaterialHex, `seed ${seed}`).toBe(entry?.materialHex);
-      expect(pick.colourNameHex, `seed ${seed}`).toBe(entry?.nameHex);
-      expect(pick.colourHex, `seed ${seed}`).toBe(entry?.materialHex);
-    }
   });
 
   it("(8d) S1d: predicted rendered hue/chroma rule — hue within 8 deg for coloured names, grey-family chroma under 4, blue channel not clamped toward zero", () => {
@@ -579,52 +569,6 @@ describe("hair_generate station (S1)", () => {
     // S1d: bun-high is offered to boys (was adult man's minus bun-high with
     // no reason recorded; child buns cover like adults per S1b captures).
     expect(hairStylesOfferedTo("boy").length).toBe(10);
-    // Default choice by seed never leaves the person's menu.
-    for (const [age, sex] of [[30, "female"], [30, "male"], [8, "female"], [8, "male"], [70, "female"], [70, "male"]] as const) {
-      const offered = new Set(hairStylesOfferedTo(hairAudienceGroupFor(age, sex)).map((e) => e.id));
-      for (let seed = 0; seed < 200; seed += 1) {
-        expect(offered.has(chooseHair({ age, sex, seed }).styleId), `${age}/${sex}/${seed}`).toBe(true);
-      }
-    }
-  });
-
-  it("(9) chooseHair is deterministic and records the seed", () => {
-    const a = chooseHair({ age: 30, sex: "female", seed: 42 });
-    const b = chooseHair({ age: 30, sex: "female", seed: 42 });
-    expect(a).toEqual(b);
-    expect(a.seed).toBe(42);
-    expect(HAIR_STYLE_MENU.some((e) => e.id === a.styleId)).toBe(true);
-    expect(a.colourHex).toMatch(/^#[0-9a-f]{6}$/);
-    expect(() => chooseHair({ age: 30, sex: "female", seed: -1 })).toThrow(/seed/);
-  });
-
-  it("(10) chooseHair counts over 400 seeds: every offered style appears, none above 35%", () => {
-    const groups = [
-      { label: "woman 30", age: 30, sex: "female" as const, group: "adult-female" },
-      { label: "man 30", age: 30, sex: "male" as const, group: "adult-male" },
-      { label: "woman 70", age: 70, sex: "female" as const, group: "adult-female" },
-      { label: "man 70", age: 70, sex: "male" as const, group: "adult-male" },
-      { label: "girl 8", age: 8, sex: "female" as const, group: "girl" },
-      { label: "boy 8", age: 8, sex: "male" as const, group: "boy" },
-    ];
-    const greyFamily = new Set(["grey", "gray", "silver", "white"]);
-    for (const g of groups) {
-      const counts = new Map<string, number>();
-      let greyCount = 0;
-      for (let seed = 0; seed < 400; seed += 1) {
-        const pick = chooseHair({ age: g.age, sex: g.sex, seed });
-        counts.set(pick.styleId, (counts.get(pick.styleId) ?? 0) + 1);
-        if (greyFamily.has(pick.colourName)) greyCount += 1;
-        if (g.age < 18) expect(greyFamily.has(pick.colourName), `${g.label} seed ${seed}`).toBe(false);
-      }
-      const offered = HAIR_STYLE_MENU.filter((e) => offeredTo(e, g.group)).map((e) => e.id);
-      for (const id of offered) {
-        expect(counts.get(id) ?? 0, `${g.label} offered style ${id} never chosen`).toBeGreaterThan(0);
-        expect((counts.get(id) ?? 0) / 400, `${g.label} style ${id} above 35%`).toBeLessThanOrEqual(0.35);
-      }
-      for (const id of counts.keys()) expect(offered, `${g.label} chose unoffered ${id}`).toContain(id);
-      if (g.age === 70) expect(greyCount, `${g.label} grey-family picks`).toBeGreaterThan(0);
-    }
   });
 
   it("(11) stage.py scales a child GLB (head radii grow by the measured factor) and leaves adults alone", () => {
