@@ -147,7 +147,7 @@ import {
  * needed: a workspace package under `packages/` whose name is absent from
  * `public-interface-existing-packages.json` (the 78 workspace packages generated from
  * 4ea1071b5, origin/main before this PR) is NEW and strict. The manifest is
- * shrink-only: its `packageCountCeiling` is pinned to 78 here as well as in the file,
+ * shrink-only: its `packageCountCeiling` is pinned to 76 here as well as in the file,
  * so adding a name to grandfather a package fails (`existing-packages-manifest-grew`,
  * or the pinned-ceiling cross-check); removing a name is allowed only when its
  * package is deleted. The manual declaration in
@@ -234,7 +234,7 @@ const FILE_CYCLES_BASELINE = join(ARCH_TESTS_DIR, "public-interface-file-cycles.
 const EXTRACTED_PACKAGES_DECLARATION = join(ARCH_TESTS_DIR, "public-interface-extracted-packages.json");
 const EXISTING_PACKAGES_MANIFEST = join(ARCH_TESTS_DIR, "public-interface-existing-packages.json");
 /** Baseline count pinned in `public-interface-existing-packages.json` (4ea1071b5). */
-const EXISTING_PACKAGES_COUNT_CEILING = 77;
+const EXISTING_PACKAGES_COUNT_CEILING = 76;
 
 function baselineText(path: string): string {
   return readFileSync(path, "utf8");

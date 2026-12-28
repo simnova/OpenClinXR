@@ -55,7 +55,7 @@ in a successor MADR or BOD decision:
 
 > **`bakedTransformsCaptureAllowed`** — already `true` (MADR 0031).
 > Baked offline JSON bone transforms may be captured in arena and consumed
-> by production apps via `@openclinxr/physics-touch-artifacts`.
+> by production apps (apps/ui-xr holds its own baked-transform type).
 
 **Current values:** all human-review gates `false` except `bakedTransformsCaptureAllowed = true`
 (see `packages/openclinxr/arena/physics-touch-contract/src/promotion-gates.ts`)
@@ -70,11 +70,9 @@ No agent, automated pipeline, or subagent may flip `runtimePromotionAllowed` or
 The following architecture-rule tests must pass before any production promotion claim:
 
 - [ ] Production apps (`apps/ui-xr`, `apps/ui-admin`, `apps/api`) free of `@openclinxr/physics-touch-contract` dependency
-- [x] Production apps (`apps/ui-xr`, `apps/ui-admin`, `apps/api`) MAY depend on `@openclinxr/physics-touch-artifacts` (baked path)
 - [ ] Production apps free of `@dimforge/rapier3d` / `@dimforge/rapier3d-compat` dependency
 - [ ] Production apps free of relative-path imports from `apps/arena/physics-clinical-touch/`
 - [ ] Production apps free of relative-path imports from `packages/openclinxr/arena/physics-touch-contract/`
-- [x] `@openclinxr/physics-touch-artifacts` package.json contains zero `@dimforge/rapier*` entries
 - [ ] Arena MADR link expectations include 0030 + 0031 for physics package + app READMEs
 
 Enforced by `packages/openclinxr-verification/architecture-rules/src/workspace-architecture.test.ts`.
@@ -88,13 +86,13 @@ Enforced by `packages/openclinxr-verification/architecture-rules/src/workspace-a
 | Arena cagematch | Live WASM (`@dimforge/rapier3d-compat`) | Arena-only, allowed |
 | UI-XR capture evidence | Offline baked JSON transforms | Opt-in only, `bakedTransformsCaptureAllowed: true` |
 | Production `apps/ui-xr` runtime | Live WASM | **FORBIDDEN** (`liveEngineProductionAllowed: false`) |
-| Production `apps/ui-xr` runtime | Baked JSON transforms (via `@openclinxr/physics-touch-artifacts`) | **Allowed** (MADR 0031) |
+| Production `apps/ui-xr` runtime | Baked JSON transforms (apps/ui-xr holds its own type) | **Allowed** (MADR 0031) |
 | Production `apps/api` | Any physics import | **FORBIDDEN** |
 | Production `apps/ui-admin` | Any physics import | **FORBIDDEN** |
 
 Live Rapier WASM stays in arena (`apps/arena/physics-clinical-touch`).
 Production consumers may only use offline-baked JSON transforms via
-`@openclinxr/physics-touch-artifacts` (zero Rapier dependency), and
+baked JSON (apps/ui-xr holds its own type; zero Rapier dependency), and
 live-engine promotion requires a human to flip both `runtimePromotionAllowed`
 and `liveEngineProductionAllowed`.
 

@@ -89,9 +89,6 @@
       "path": "./packages/openclinxr/motion-compiler"
     },
     {
-      "path": "./packages/openclinxr/physics-touch-artifacts"
-    },
-    {
       "path": "./packages/openclinxr/rest"
     },
     {
