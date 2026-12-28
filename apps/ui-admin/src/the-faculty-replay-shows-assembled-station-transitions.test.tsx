@@ -3,7 +3,6 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AdminAssembledExamReplayProjection, AdminAssembledExamStationReplaySlice } from "@openclinxr/ui-shared/assembled-exam-replay-timeline";
 import {
-  assembledExamDerivedBlockers,
   assembledExamStationReplayPosture,
 } from "@openclinxr/ui-shared/assembled-exam-replay-timeline";
 import type { AdminReviewPacketReplay } from "@openclinxr/ui-route-shared/admin-api-client-types";
@@ -83,7 +82,6 @@ describe("the faculty replay shows assembled station transitions", () => {
     expect(station.blockers).toEqual([]);
     expect(station.omissions).toEqual([]);
     expect(assembledExamStationReplayPosture(station)).toBe("summary_only_station_started");
-    expect(assembledExamDerivedBlockers(station)).toContain("derived_reordered_phase_transitions");
     render(<ReviewReplayReadinessSummaryPanel summary={summaryWithAssembledExam({ stations: [station] })} />);
     const card = screen.getByLabelText("Assembled station 1 ed_chest_pain_priority_v1");
     expect(card).toHaveTextContent("Summary-only station.started");
@@ -95,7 +93,6 @@ describe("the faculty replay shows assembled station transitions", () => {
     expect(station.blockers).toEqual([]);
     expect(station.omissions).toEqual([]);
     expect(assembledExamStationReplayPosture(station)).toBe("summary_only_station_started");
-    expect(assembledExamDerivedBlockers(station)).toContain("derived_duplicate_phase_transition:encounter.started");
     render(<ReviewReplayReadinessSummaryPanel summary={summaryWithAssembledExam({ stations: [station] })} />);
     const card = screen.getByLabelText("Assembled station 1 ed_chest_pain_priority_v1");
     expect(card).toHaveTextContent("Summary-only station.started");
@@ -107,7 +104,6 @@ describe("the faculty replay shows assembled station transitions", () => {
     expect(station.blockers).toEqual([]);
     expect(station.omissions).toEqual([]);
     expect(assembledExamStationReplayPosture(station)).toBe("summary_only_station_started");
-    expect(assembledExamDerivedBlockers(station)).toContain("derived_forged_durable_event_ref");
     render(<ReviewReplayReadinessSummaryPanel summary={summaryWithAssembledExam({ stations: [station] })} />);
     const card = screen.getByLabelText("Assembled station 1 ed_chest_pain_priority_v1");
     expect(card).toHaveTextContent("Summary-only station.started");
@@ -119,7 +115,6 @@ describe("the faculty replay shows assembled station transitions", () => {
     expect(station.blockers).toEqual([]);
     expect(station.omissions).toEqual([]);
     expect(assembledExamStationReplayPosture(station)).toBe("summary_only_station_started");
-    expect(assembledExamDerivedBlockers(station)).toContain("derived_misplaced_advance_reason");
     render(<ReviewReplayReadinessSummaryPanel summary={summaryWithAssembledExam({ stations: [station] })} />);
     const card = screen.getByLabelText("Assembled station 1 ed_chest_pain_priority_v1");
     expect(card).toHaveTextContent("Summary-only station.started");

@@ -1,11 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  ACTOR_TURN_REPLAY_CLAIM_BOUNDARY,
-  ACTOR_TURN_REPLAY_NOT_EVIDENCE_FOR,
-  ActorTurnReplayPanel,
-} from "@openclinxr/ui-shared/actor-turn-replay-panel";
+import { ActorTurnReplayPanel } from "@openclinxr/ui-shared/actor-turn-replay-panel";
 
 const HIDDEN = "HIDDEN_DIAGNOSIS_MODERATE_PERSISTENT_ASTHMA";
 const DISMISSIVE_LINE = "The hallway light is on.";
@@ -23,10 +19,10 @@ describe("ActorTurnReplayPanel", () => {
     expect(within(panel).getByRole("heading", { name: "Actor Turn Replay" })).toBeInTheDocument();
     expect(within(panel).getByLabelText("Prosody neutralization state")).toHaveTextContent("prosody neutralized");
     expect(within(panel).getByLabelText("Actor turn replay claim boundary")).toHaveTextContent(
-      ACTOR_TURN_REPLAY_CLAIM_BOUNDARY,
+      "faculty_actor_turn_plan_vs_execution_not_clinical_validity",
     );
     const notEvidence = within(panel).getByLabelText("Actor turn replay not evidence for");
-    for (const item of ACTOR_TURN_REPLAY_NOT_EVIDENCE_FOR) {
+    for (const item of ["clinical_validity", "scoring_validity", "quest_readiness", "exam_equivalence", "production_readiness"]) {
       expect(notEvidence).toHaveTextContent(item);
     }
     expect(panel).toHaveTextContent("examEquivalenceGate false");

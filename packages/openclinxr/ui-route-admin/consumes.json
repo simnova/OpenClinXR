@@ -516,10 +516,6 @@
         "kind": "runtime"
       },
       {
-        "name": "assembledExamDerivedBlockers",
-        "kind": "runtime"
-      },
-      {
         "name": "AssembledExamReplayTimeline",
         "kind": "runtime"
       },

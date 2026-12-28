@@ -258,14 +258,6 @@
     "entrypoint": "./actor-turn-replay-panel",
     "names": [
       {
-        "name": "ACTOR_TURN_REPLAY_CLAIM_BOUNDARY",
-        "kind": "runtime"
-      },
-      {
-        "name": "ACTOR_TURN_REPLAY_NOT_EVIDENCE_FOR",
-        "kind": "runtime"
-      },
-      {
         "name": "ActorTurnReplayPanel",
         "kind": "runtime"
       }
@@ -294,10 +286,6 @@
         "kind": "type"
       },
       {
-        "name": "assembledExamDerivedBlockers",
-        "kind": "runtime"
-      },
-      {
         "name": "assembledExamStationReplayPosture",
         "kind": "runtime"
       }
@@ -308,23 +296,7 @@
     "entrypoint": "./emission-replay-bind-panel",
     "names": [
       {
-        "name": "AdminReplayFromEmissionV1",
-        "kind": "type"
-      },
-      {
-        "name": "CLI_LATEST_FIXTURE_URL",
-        "kind": "runtime"
-      },
-      {
         "name": "EmissionReplayBindPanel",
-        "kind": "runtime"
-      },
-      {
-        "name": "parseAdminReplayFromEmissionV1",
-        "kind": "runtime"
-      },
-      {
-        "name": "SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1",
         "kind": "runtime"
       }
     ]
@@ -354,15 +326,7 @@
     "entrypoint": "./faculty-disposition-panel",
     "names": [
       {
-        "name": "appendAssembledExamFacultyDisposition",
-        "kind": "runtime"
-      },
-      {
         "name": "FacultyDispositionPanel",
-        "kind": "runtime"
-      },
-      {
-        "name": "getAssembledExamFacultyDisposition",
         "kind": "runtime"
       }
     ]

@@ -25,7 +25,7 @@ export function assembledExamDispositionPath(examRunId: string): string {
   return `/exam-runs/${encodeURIComponent(examRunId)}/assembled-review-disposition`;
 }
 
-export async function getAssembledExamFacultyDisposition(
+async function getAssembledExamFacultyDisposition(
   input: { examRunId: string } & FacultyDispositionTransport,
 ): Promise<AdminFacultyDispositionTrail | null> {
   const response = await dispositionRequest(input, input.examRunId);
@@ -38,7 +38,7 @@ export async function getAssembledExamFacultyDisposition(
   return asTrail(await response.json());
 }
 
-export async function appendAssembledExamFacultyDisposition(
+async function appendAssembledExamFacultyDisposition(
   input: AppendFacultyDispositionCommand & FacultyDispositionTransport,
 ): Promise<AdminFacultyDispositionTrail | AdminFacultyDispositionRefusal> {
   const response = await dispositionRequest(input, input.examRunId, {

@@ -9,6 +9,5 @@ export {
   ASSEMBLED_EXAM_PHASE_BY_TYPE,
   ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES,
   AssembledExamReplayTimeline,
-  assembledExamDerivedBlockers,
   assembledExamStationReplayPosture,
 } from "./assembled-exam-replay-timeline-mod.js";

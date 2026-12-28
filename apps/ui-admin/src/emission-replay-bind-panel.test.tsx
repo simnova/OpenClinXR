@@ -1,13 +1,88 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  CLI_LATEST_FIXTURE_URL,
-  EmissionReplayBindPanel,
-  parseAdminReplayFromEmissionV1,
-  SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1,
-  type AdminReplayFromEmissionV1,
-} from "@openclinxr/ui-shared/emission-replay-bind-panel";
+import { EmissionReplayBindPanel } from "@openclinxr/ui-shared/emission-replay-bind-panel";
+
+type AdminReplayFromEmissionV1 = NonNullable<Parameters<typeof EmissionReplayBindPanel>[0]["projection"]>;
+
+/** Literal copy of the panel's embedded sample (unpublished, ID3). */
+const SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1: AdminReplayFromEmissionV1 = {
+  schemaVersion: "openclinxr.admin-replay-from-emission.v1",
+  generatedAt: "2026-08-02T12:00:00.000Z",
+  sourceEmissionPath: "(embedded-sample-from-admin-replay-from-emission.test)",
+  sourceEmissionSchemaVersion: "openclinxr.encounter-runtime-emission.v1",
+  stationRunId: "run_ed_chest_pain_priority_v1_test",
+  scenarioId: "ed_chest_pain_priority_v1",
+  scenarioVersion: 1,
+  phase: "review",
+  learnerId: "runtime_emission_learner_001",
+  actorTurnRefs: [
+    "actor_turn:run_ed_chest_pain_priority_v1_test:turn_1_patient_robert_hayes_v1_120",
+    "actor_turn:run_ed_chest_pain_priority_v1_test:turn_2_patient_robert_hayes_v1_210",
+  ],
+  actorTurnCount: 2,
+  timeline: [
+    {
+      sequence: 0,
+      atSecond: 120,
+      eventType: "learner.utterance",
+      source: "learner",
+      actorId: "patient_robert_hayes_v1",
+      tag: "history_opqrst",
+      summary: "Learner utterance: When did the chest pressure start?",
+    },
+    {
+      sequence: 1,
+      atSecond: 120,
+      eventType: "actor.response.generated",
+      source: "runtime_emission",
+      actorId: "patient_robert_hayes_v1",
+      tag: "history_opqrst",
+      summary:
+        "Actor response (spoken_actor_response): Robert Hayes: Demeanor: anxious, diaphoretic, protective of chest",
+    },
+    {
+      sequence: 2,
+      atSecond: 210,
+      eventType: "clinical.touch.guarding",
+      source: "runtime_emission",
+      actorId: "patient_robert_hayes_v1",
+      tag: "clinical_touch_guard_rlq",
+      summary:
+        "touch→guard→dialogue at abdomen_rlq; kind guarding; dialogue Ow— that hurts a lot, please don't push there.; notEvidenceFor clinical_validity/scoring",
+    },
+  ],
+  timelineEntryCount: 3,
+  traceEventTypes: [
+    "station.started",
+    "consent.accepted",
+    "encounter.started",
+    "learner.utterance",
+    "actor.response.generated",
+    "clinical.touch.guarding",
+  ],
+  reviewPacket: {
+    stationRunId: "run_ed_chest_pain_priority_v1_test",
+    scenarioId: "ed_chest_pain_priority_v1",
+    eventCount: 8,
+    observedTraceTags: ["history_opqrst", "ecg_request", "clinical_touch_guard_rlq"],
+    missingRequiredTraceTags: ["risk_factor_question"],
+  },
+  privatePayloadRedacted: true,
+  turnSource: "runtime_emission_real_turns",
+  wiring: {
+    input: "encounter-runtime-emission.v1",
+    projection: "admin_replay_review_packet_summary",
+    path: "loadEmission→mapActorTurns+clinicalTouch→writeAdminReplay",
+  },
+  claimBoundary: "admin_replay_from_runtime_emission_not_clinical_validity",
+  notEvidenceFor: [
+    "clinical_validity",
+    "scoring_validity",
+    "quest_readiness",
+    "production_readiness",
+  ],
+};
 
 describe("EmissionReplayBindPanel", () => {
   afterEach(() => {
@@ -147,7 +222,7 @@ describe("EmissionReplayBindPanel", () => {
 
     // Auto-load fires on mount — fetch called with fixture URL
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(CLI_LATEST_FIXTURE_URL);
+      expect(fetchMock).toHaveBeenCalledWith("/fixtures/admin-replay-from-emission-latest.json");
     });
 
     await waitFor(() => {
@@ -182,7 +257,7 @@ describe("EmissionReplayBindPanel", () => {
     const panel = screen.getByLabelText("Runtime emission admin replay bind");
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(CLI_LATEST_FIXTURE_URL);
+      expect(fetchMock).toHaveBeenCalledWith("/fixtures/admin-replay-from-emission-latest.json");
     });
 
     // Source badge stays embedded_sample after failed auto-load
@@ -196,28 +271,30 @@ describe("EmissionReplayBindPanel", () => {
     );
   });
 
-  it("parseAdminReplayFromEmissionV1 accepts valid v1 and rejects seeds-only or wrong schema", () => {
-    expect(parseAdminReplayFromEmissionV1(SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1).actorTurnCount).toBe(2);
+  it("panel accepts valid v1 and rejects seeds-only or wrong schema projections", () => {
+    const { unmount } = render(<EmissionReplayBindPanel projection={SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1} />);
+    expect(screen.getByLabelText("Runtime emission admin replay bind")).toHaveTextContent("2 real actor turns");
+    unmount();
 
     expect(() =>
-      parseAdminReplayFromEmissionV1({
+      render(<EmissionReplayBindPanel projection={{
         ...SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1,
         schemaVersion: "openclinxr.other.v1",
-      }),
+      } as never} />),
     ).toThrow(/schemaVersion/);
 
     expect(() =>
-      parseAdminReplayFromEmissionV1({
+      render(<EmissionReplayBindPanel projection={{
         ...SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1,
         turnSource: "authoring_seeds",
-      }),
+      } as never} />),
     ).toThrow(/turnSource/);
 
     expect(() =>
-      parseAdminReplayFromEmissionV1({
+      render(<EmissionReplayBindPanel projection={{
         ...SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1,
         actorTurnRefs: [],
-      }),
+      } as never} />),
     ).toThrow(/actorTurnRefs/);
   });
 });

@@ -23,7 +23,7 @@ export type EmissionReplayTimelineEntry = {
   summary: string;
 };
 
-export type AdminReplayFromEmissionV1 = {
+type AdminReplayFromEmissionV1 = {
   schemaVersion: "openclinxr.admin-replay-from-emission.v1";
   generatedAt: string;
   sourceEmissionPath: string;
@@ -68,10 +68,10 @@ export type EmissionReplayProjectionSource =
   | "user_file";
 
 /** Static Vite asset path for CLI `admin-replay-from-emission-latest.json` snapshot. */
-export const CLI_LATEST_FIXTURE_URL = "/fixtures/admin-replay-from-emission-latest.json";
+const CLI_LATEST_FIXTURE_URL = "/fixtures/admin-replay-from-emission-latest.json";
 
 /** Sample projection aligned with tools/openclinxr/admin-replay-from-emission.test.ts (mapEmissionToAdminReplayProjection). */
-export const SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1: AdminReplayFromEmissionV1 = {
+const SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1: AdminReplayFromEmissionV1 = {
   schemaVersion: "openclinxr.admin-replay-from-emission.v1",
   generatedAt: "2026-08-02T12:00:00.000Z",
   sourceEmissionPath: "(embedded-sample-from-admin-replay-from-emission.test)",
@@ -154,7 +154,7 @@ export type EmissionReplayBindPanelProps = {
   projection?: AdminReplayFromEmissionV1;
 };
 
-export function parseAdminReplayFromEmissionV1(value: unknown): AdminReplayFromEmissionV1 {
+function parseAdminReplayFromEmissionV1(value: unknown): AdminReplayFromEmissionV1 {
   if (!value || typeof value !== "object") {
     throw new Error("Admin replay projection is not an object");
   }

@@ -15,7 +15,7 @@ vi.stubGlobal("ResizeObserver", class {
   unobserve(): void {}
   disconnect(): void {}
 });
-import { assembledExamDerivedBlockers } from "@openclinxr/ui-shared/assembled-exam-replay-timeline";
+import { assembledExamStationReplayPosture } from "@openclinxr/ui-shared/assembled-exam-replay-timeline";
 import {
   actorTurnDurableRef,
   assembledExamReplayProjectionFromReviewPacket,
@@ -42,7 +42,7 @@ describe("the faculty adjudication workspace preserves assembled evidence", () =
     expect(packet.stations[0]?.phaseTransitions.map((event) => event.eventType)).toEqual([
       ...ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES,
     ]);
-    expect(assembledExamDerivedBlockers(assembledExamReplayProjectionFromReviewPacket(packet).stations[0]!)).toEqual([]);
+    expect(assembledExamStationReplayPosture(assembledExamReplayProjectionFromReviewPacket(packet).stations[0]!)).toBe("complete_encounter_to_note_timeline");
     const loadPacket = vi.fn(async () => packet);
     const executeGraphql = createEvidenceDispositionExecute(EXAM_RUN_ID, "packet-digest-frozen");
 

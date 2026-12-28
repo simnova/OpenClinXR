@@ -1,25 +1,22 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  appendAssembledExamFacultyDisposition,
-  FacultyDispositionPanel,
-  getAssembledExamFacultyDisposition,
-} from "@openclinxr/ui-shared/faculty-disposition-panel";
+import { FacultyDispositionPanel } from "@openclinxr/ui-shared/faculty-disposition-panel";
 
 // The panel barrel publishes the three functions above but not the record
 // types (faculty-disposition-record/codec barrels are keep-only and empty),
 // so this test derives them from the published signatures instead of naming
 // unpublished members. Revert to direct type imports if the barrels ever
 // re-export them.
+type FacultyDispositionPanelProps = Parameters<typeof FacultyDispositionPanel>[0];
 type AdminFacultyDispositionTrail = NonNullable<
-  Awaited<ReturnType<typeof getAssembledExamFacultyDisposition>>
+  Awaited<ReturnType<NonNullable<FacultyDispositionPanelProps["loadTrail"]>>>
 >;
 type AppendFacultyDispositionCommand = Parameters<
-  typeof appendAssembledExamFacultyDisposition
+  NonNullable<FacultyDispositionPanelProps["appendTrail"]>
 >[0];
 type AdminFacultyDispositionRefusal = Exclude<
-  Awaited<ReturnType<typeof appendAssembledExamFacultyDisposition>>,
+  Awaited<ReturnType<NonNullable<FacultyDispositionPanelProps["appendTrail"]>>>,
   AdminFacultyDispositionTrail | null
 >;
 
@@ -186,36 +183,47 @@ describe("FacultyDispositionPanel", () => {
 describe("faculty disposition REST transport", () => {
   it("GETs the trail and POSTs an append without replacing evidence or the trail", async () => {
     const calls: Array<{ url: string; method: string; body: Record<string, unknown> | null }> = [];
+    let postedBody: AppendFacultyDispositionCommand | null = null;
     const fetchImpl: typeof fetch = async (url, init) => {
       const method = String(init?.method ?? "GET");
       const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
       calls.push({ url: String(url), method, body });
       if (method === "GET") {
-        return jsonResponse(emptyTrail());
+        return jsonResponse(postedBody === null ? emptyTrail() : draftedTrail(postedBody));
       }
-      return jsonResponse(draftedTrail(body as AppendFacultyDispositionCommand), 201);
+      postedBody = body as AppendFacultyDispositionCommand;
+      return jsonResponse(draftedTrail(postedBody), 201);
     };
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      render(<FacultyDispositionPanel examRunId={EXAM_RUN_ID} now={() => ATTESTED_AT} />);
 
-    const loaded = await getAssembledExamFacultyDisposition({ examRunId: EXAM_RUN_ID, fetch: fetchImpl, baseUrl: "http://127.0.0.1:8787" });
-    expect(loaded?.packetDigest).toBe(DIGEST);
-    expect(calls[0]?.url).toBe(`http://127.0.0.1:8787/exam-runs/${EXAM_RUN_ID}/assembled-review-disposition`);
-    expect(calls[0]?.method).toBe("GET");
+      const panel = await screen.findByLabelText("Faculty disposition panel");
+      expect(within(panel).getByLabelText("Visible packet digest")).toHaveTextContent(DIGEST);
+      expect(calls[0]?.url).toBe(`/exam-runs/${EXAM_RUN_ID}/assembled-review-disposition`);
+      expect(calls[0]?.method).toBe("GET");
 
-    const appended = await appendAssembledExamFacultyDisposition({
-      examRunId: EXAM_RUN_ID,
-      reviewerId: "faculty_reviewer_001",
-      packetDigest: DIGEST,
-      disposition: "hold",
-      status: "draft",
-      rationale: "Hold.",
-      attestedAt: ATTESTED_AT,
-      fetch: fetchImpl,
-      baseUrl: "http://127.0.0.1:8787",
-    });
-    expect("packetDigest" in appended && appended.packetDigest).toBe(DIGEST);
-    expect(calls[1]?.method).toBe("POST");
-    expect(calls[1]?.body).not.toHaveProperty("evidencePacket");
-    expect(calls[1]?.body).not.toHaveProperty("decisions");
+      fireEvent.change(screen.getByLabelText("Faculty reviewer identity"), { target: { value: "faculty_reviewer_001" } });
+      fireEvent.change(screen.getByLabelText("Faculty disposition rationale"), { target: { value: "Hold." } });
+      fireEvent.click(screen.getByLabelText("Save disposition draft"));
+
+      await waitFor(() => {
+        expect(calls[1]?.method).toBe("POST");
+      });
+      expect(calls[1]?.body).toMatchObject({
+        reviewerId: "faculty_reviewer_001",
+        packetDigest: DIGEST,
+        disposition: "hold",
+        status: "draft",
+        rationale: "Hold.",
+        attestedAt: ATTESTED_AT,
+      });
+      expect(calls[1]?.body).not.toHaveProperty("evidencePacket");
+      expect(calls[1]?.body).not.toHaveProperty("decisions");
+      expect(await screen.findByLabelText("Disposition decision 1")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

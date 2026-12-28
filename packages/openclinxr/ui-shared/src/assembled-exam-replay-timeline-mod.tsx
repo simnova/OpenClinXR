@@ -62,7 +62,7 @@ export type AssembledExamReplayTimelineProps = {
   projection: AdminAssembledExamReplayProjection;
 };
 
-export function assembledExamDerivedBlockers(
+function assembledExamDerivedBlockers(
   station: AdminAssembledExamStationReplaySlice,
 ): string[] {
   const blockers: string[] = [];

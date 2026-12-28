@@ -2,12 +2,12 @@ import type { ReviewPacketReplayQuery } from "@openclinxr/graphql/client";
 import { Tag, Typography } from "antd";
 import type { ReactElement } from "react";
 
-export const ACTOR_TURN_REPLAY_CLAIM_BOUNDARY =
+const ACTOR_TURN_REPLAY_CLAIM_BOUNDARY =
   "faculty_actor_turn_plan_vs_execution_not_clinical_validity" as const;
 
 export const ACTOR_TURN_REPLAY_CLAIM_SCOPE = "simulated_actor_behavior" as const;
 
-export const ACTOR_TURN_REPLAY_NOT_EVIDENCE_FOR = [
+const ACTOR_TURN_REPLAY_NOT_EVIDENCE_FOR = [
   "clinical_validity",
   "scoring_validity",
   "quest_readiness",

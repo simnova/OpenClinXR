@@ -43,15 +43,6 @@
 @openclinxr/ui-route-admin | facultyCompileLockAllowsCompile
 @openclinxr/ui-route-admin | facultyCompileLockIdentityMoved
 @openclinxr/ui-route-admin | mergeFacultyCompileLockRows
-@openclinxr/ui-shared | ACTOR_TURN_REPLAY_CLAIM_BOUNDARY
-@openclinxr/ui-shared | ACTOR_TURN_REPLAY_NOT_EVIDENCE_FOR
-@openclinxr/ui-shared | AdminReplayFromEmissionV1
-@openclinxr/ui-shared | CLI_LATEST_FIXTURE_URL
-@openclinxr/ui-shared | SAMPLE_ADMIN_REPLAY_FROM_EMISSION_V1
-@openclinxr/ui-shared | appendAssembledExamFacultyDisposition
-@openclinxr/ui-shared | assembledExamDerivedBlockers
-@openclinxr/ui-shared | getAssembledExamFacultyDisposition
-@openclinxr/ui-shared | parseAdminReplayFromEmissionV1
 @openclinxr/xr-dialogue | ACTOR_TURN_PLAYBACK_SEAM
 @openclinxr/xr-dialogue | ACTOR_TURN_PLAYER_SEAM
 @openclinxr/xr-dialogue | ActorTurnPlaybackStartContext
