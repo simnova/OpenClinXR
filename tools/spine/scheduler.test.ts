@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  checksForList,
+  checksForShard,
   describeSpineSchedule,
   detectedCpuCount,
   exitCodeForResults,
@@ -11,7 +13,9 @@ import {
   type RunnableCheck,
   runScheduledChecks,
   type ScheduledResult,
+  SPINE_SHARDS,
   useParallelScheduler,
+  withBuildIfNeeded,
 } from "./scheduler.js";
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -343,5 +347,84 @@ describe("exit code and summary", () => {
     const summary = formatSummary([ok("build", 6_000)], 6_000);
     expect(summary).not.toContain("failed checks");
     expect(summary).toContain("passed=1 failed=0");
+  });
+});
+
+describe("CI shards (--shard / --checks)", () => {
+  const CANONICAL = [
+    "build",
+    "typecheck",
+    "unit",
+    "admin-ui",
+    "python",
+    "exam-review",
+    "actor",
+    "replay",
+    "licences",
+    "factory-table",
+    "site",
+    "references",
+    "assets",
+  ];
+
+  it("pins the unit shard to build, typecheck and unit in canonical order", () => {
+    expect(checksForShard("unit")).toEqual(["build", "typecheck", "unit"]);
+    expect(checksForShard(" unit ")).toEqual(["build", "typecheck", "unit"]);
+  });
+
+  it("pins the suite shard to build plus every remaining check in canonical order", () => {
+    expect(checksForShard("suite")).toEqual([
+      "build",
+      "admin-ui",
+      "python",
+      "exam-review",
+      "actor",
+      "replay",
+      "licences",
+      "factory-table",
+      "site",
+      "references",
+      "assets",
+    ]);
+  });
+
+  it("the two shards together cover every canonical check exactly once, apart from build in both", () => {
+    const unit = SPINE_SHARDS["unit"] ?? [];
+    const suite = SPINE_SHARDS["suite"] ?? [];
+    expect([...new Set([...unit, ...suite])].sort()).toEqual([...CANONICAL].sort());
+    expect(unit.filter((name) => suite.includes(name))).toEqual(["build"]);
+    for (const name of [...unit, ...suite]) expect(CANONICAL, name).toContain(name);
+  });
+
+  it("rejects unknown or empty shards so run.ts fails closed with usage", () => {
+    expect(checksForShard("bogus")).toBeUndefined();
+    expect(checksForShard("")).toBeUndefined();
+    expect(checksForShard("UNIT")).toBeUndefined();
+  });
+
+  it("--checks returns canonical order, trimmed and de-duplicated", () => {
+    expect(checksForList("site, licences,site", CANONICAL)).toEqual(["licences", "site"]);
+    expect(checksForList("unit", CANONICAL)).toEqual(["unit"]);
+    expect(checksForList(" assets , build ", CANONICAL)).toEqual(["build", "assets"]);
+  });
+
+  it("--checks fails closed on unknown names and empty lists", () => {
+    expect(checksForList("bogus", CANONICAL)).toBeUndefined();
+    expect(checksForList("site,bogus", CANONICAL)).toBeUndefined();
+    expect(checksForList("mac", CANONICAL)).toBeUndefined();
+    expect(checksForList("", CANONICAL)).toBeUndefined();
+    expect(checksForList(" , ", CANONICAL)).toBeUndefined();
+  });
+
+  it("prepends build only when a dist-reading check is selected without it", () => {
+    expect(withBuildIfNeeded(["admin-ui"])).toEqual(["build", "admin-ui"]);
+    expect(withBuildIfNeeded(["actor", "replay"])).toEqual(["build", "actor", "replay"]);
+    expect(withBuildIfNeeded(["build", "actor"])).toEqual(["build", "actor"]);
+    expect(withBuildIfNeeded(["unit"])).toEqual(["unit"]);
+    expect(withBuildIfNeeded(["licences", "site"])).toEqual(["licences", "site"]);
+    expect(withBuildIfNeeded([])).toEqual([]);
+    // Both CI shards already build first, so prepending never changes them.
+    expect(withBuildIfNeeded(checksForShard("unit") ?? [])).toEqual(["build", "typecheck", "unit"]);
+    expect(withBuildIfNeeded(checksForShard("suite") ?? [])[0]).toBe("build");
   });
 });

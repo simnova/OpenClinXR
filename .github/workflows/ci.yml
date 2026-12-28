@@ -1,13 +1,24 @@
-# Required gate: `pnpm spine` (tools/spine). Budget: 30 min on push.
+# Required gate: `pnpm spine` (tools/spine), split across two parallel jobs
+# on separate runners (`spine-unit`, `spine-suite`) plus the `fast-ci`
+# aggregator job. `fast-ci` keeps the required check name and passes only
+# when both shard jobs succeed, so branch protection is unchanged. Each
+# shard job runs its checks sequentially on its own runner
+# (`pnpm spine --shard ...`); overlapping heavy checks inside one 4-vCPU
+# runner does not help on GitHub CI (PR #814 run 52211896743 was slower and
+# admin-ui flaked under load). Budget: 30 min per shard job on push.
 # Slow suites (browser/python/SC-10 store/sampled tests) live in nightly.yml, non-blocking.
 # Hosted-runner-safe subset of `pnpm verify`.
 # Pull requests run affected-only spine checks (SPINE_AFFECTED_BASE = PR
-# merge-base, resolved below; a missing/unusable base runs the FULL spine).
-# Pushes to main never set affected mode and always run the full spine.
+# merge-base, resolved in each job below; a missing/unusable base runs the
+# FULL spine in that shard). Pushes to main never set affected mode and
+# always run the full spine across the two jobs.
 # The Turbo cache is restored on every run and saved only on push to main,
 # so a pull request (including an untrusted fork PR) can never write a cache
-# entry that a later run restores. Cache contents never change which checks
-# run: selection is decided by the diff in tools/spine, not by cache hits.
+# entry that a later run restores. The two jobs save under per-shard key
+# suffixes so their saves cannot collide; the restore-keys prefix is shared,
+# so either job can restore the other's entries. Cache contents never change
+# which checks run: selection is decided by the diff in tools/spine, not by
+# cache hits.
 # Full `pnpm verify` additionally runs local model/voice/godot/asset artifact
 # validations that need local caches unavailable on GitHub-hosted runners.
 # Run the full gate locally or on a self-hosted runner when those caches exist.
@@ -27,7 +38,7 @@ permissions:
   contents: read
 
 jobs:
-  fast-ci:
+  spine-unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -72,7 +83,102 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
-          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-unit
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Materialize store-held assets
+        # Files over 5 MiB live in the local asset store, not the tree
+        # (tools/openclinxr/asset-store/runtime-assets.json). The runner has no store, so it
+        # fetches each one from origin by the git blob id the manifest records, and verifies
+        # it against the manifest sha256. Fails if any is unavailable.
+        run: pnpm assets:materialize --from git --strict
+
+      # No zsh, Playwright or Python setup in this job: build, typecheck and
+      # unit need none of them (the unit suite's one tools test spawns a bare
+      # stdlib-only python3, which the ubuntu image already ships; every
+      # browser/python/zsh consumer lives in the spine-suite shard).
+      - name: Spine shard unit (build, typecheck, unit)
+        # pull_request: affected base resolved above (empty = full shard).
+        # push to main: the resolve step is skipped, so this is empty and
+        # the full shard always runs.
+        env:
+          SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
+        run: pnpm spine --shard unit
+
+      - name: Save Turbo cache
+        # Push to main only: pull requests (including untrusted fork PRs)
+        # restore but never save, so PR code cannot poison the cache that
+        # later runs restore. !cancelled() keeps the save available after a
+        # failed gate; Turbo only caches successful task outputs. The exact
+        # key already existing on a re-run is expected, not a job failure.
+        # The -unit suffix keeps this job's save from colliding with the
+        # spine-suite job saving the same key in parallel.
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TURBO_CACHE_DIR }}
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-unit
+
+  spine-suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo/cache
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Thinning gate diffs against the push base / PR base.
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Resolve pull-request affected base
+        if: github.event_name == 'pull_request'
+        id: affected-base
+        shell: bash
+        # Full history (fetch-depth: 0 above) makes the merge-base resolvable.
+        # Any failure here leaves the sha empty, and the spine step then runs
+        # the FULL spine: affected mode is never entered on a guess.
+        run: |
+          BASE_BRANCH="${{ github.base_ref }}"
+          if [ -z "$BASE_BRANCH" ]; then
+            echo "::warning::pull_request event has no base_ref; spine will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git fetch -q origin "$BASE_BRANCH"; then
+            echo "::warning::could not fetch origin/$BASE_BRANCH; spine will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE_SHA="$(git merge-base HEAD "origin/$BASE_BRANCH" 2>/dev/null || true)"
+          if [ -z "$BASE_SHA" ] || ! git rev-parse --verify "${BASE_SHA}^{commit}" >/dev/null 2>&1; then
+            echo "::warning::no usable merge-base with origin/$BASE_BRANCH; spine will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "::notice::spine affected base=$BASE_SHA (merge-base of HEAD and origin/$BASE_BRANCH)"
+
+      - name: Restore Turbo cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.TURBO_CACHE_DIR }}
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-suite
           restore-keys: |
             turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
@@ -139,13 +245,13 @@ jobs:
       - name: Install python test deps
         run: python -m pip install -r tools/spine/python-requirements.txt
 
-      - name: Spine gate (build, typecheck, unit, admin-ui, python, exam-review, actor, replay, licences, site)
-        # pull_request: affected base resolved above (empty = full spine).
+      - name: Spine shard suite (build, admin-ui, python, exam-review, actor, replay, licences, factory-table, site, references, assets)
+        # pull_request: affected base resolved above (empty = full shard).
         # push to main: the resolve step is skipped, so this is empty and
-        # the full spine always runs.
+        # the full shard always runs.
         env:
           SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
-        run: pnpm spine
+        run: pnpm spine --shard suite
 
       - name: Security audit policy
         # pnpm audit exits non-zero when it finds anything; capture that
@@ -176,9 +282,33 @@ jobs:
         # later runs restore. !cancelled() keeps the save available after a
         # failed gate; Turbo only caches successful task outputs. The exact
         # key already existing on a re-run is expected, not a job failure.
+        # The -suite suffix keeps this job's save from colliding with the
+        # spine-unit job saving the same key in parallel.
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
-          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-suite
+
+  fast-ci:
+    name: fast-ci
+    needs: [spine-unit, spine-suite]
+    # always(): this aggregator must run (and fail) even when a shard job
+    # fails, is cancelled, or is skipped, so the required `fast-ci` check
+    # never silently passes on a missing shard.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require both spine shards to succeed
+        env:
+          SPINE_UNIT_RESULT: ${{ needs.spine-unit.result }}
+          SPINE_SUITE_RESULT: ${{ needs.spine-suite.result }}
+        run: |
+          echo "spine-unit=$SPINE_UNIT_RESULT spine-suite=$SPINE_SUITE_RESULT"
+          if [ "$SPINE_UNIT_RESULT" != "success" ] || [ "$SPINE_SUITE_RESULT" != "success" ]; then
+            echo "::error::required spine shards did not both succeed (spine-unit=$SPINE_UNIT_RESULT, spine-suite=$SPINE_SUITE_RESULT)" >&2
+            exit 1
+          fi
+          echo "both spine shards succeeded"

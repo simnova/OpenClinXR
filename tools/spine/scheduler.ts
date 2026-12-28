@@ -25,6 +25,13 @@
  *
  * SPINE_CONCURRENCY=1 (or an invalid value) restores the sequential loop in
  * run.ts verbatim; this scheduler is only entered for concurrency >= 2.
+ *
+ * CI no longer uses this in-process schedule on GitHub runners: overlapping
+ * heavy checks inside one 4-vCPU runner was slower and load-flaked admin-ui
+ * (PR 814, run 52211896743). The workflow now splits checks across separate
+ * jobs with --shard/--checks (below), each running sequentially. This
+ * scheduler remains the local full-run path, where many-core machines can
+ * still benefit; SPINE_CONCURRENCY=1 disables it there too.
  */
 
 import { availableParallelism } from "node:os";
@@ -106,6 +113,61 @@ export function parseSpineConcurrency(raw: string | undefined): ConcurrencyParse
 /** Parallel scheduling is used only for a multi-check run at concurrency >= 2. Single-check runs (--only, mac) keep the plain sequential shape. */
 export function useParallelScheduler(selectedCount: number, concurrency: number): boolean {
   return concurrency > 1 && selectedCount > 1;
+}
+
+/**
+ * CI shards (issue is83 split jobs): each GitHub job runs one shard
+ * sequentially on its own runner, so heavy checks never overlap inside a
+ * single 4-vCPU machine. Membership is pinned here and covered by tests;
+ * every name is a canonical spine check (the ALL list in run.ts), listed in
+ * canonical order so a shard's PASS/FAIL lines match the full run's order.
+ * `build` is in both shards on purpose: it is cheap (~30 s), each shard
+ * needs its own dist on its own runner, and sharing a build artifact would
+ * cost more in upload/download and staleness risk than it saves.
+ */
+export const SPINE_SHARDS: Readonly<Record<string, readonly string[]>> = {
+  unit: ["build", "typecheck", "unit"],
+  suite: [
+    "build",
+    "admin-ui",
+    "python",
+    "exam-review",
+    "actor",
+    "replay",
+    "licences",
+    "factory-table",
+    "site",
+    "references",
+    "assets",
+  ],
+};
+
+/** Checks that read workspace dist in full mode (their affected mode builds what it needs itself; full mode relied on the preceding build check). */
+export const CHECKS_NEEDING_BUILD: readonly string[] = ["admin-ui", "actor", "exam-review", "factory-table", "replay"];
+
+/** Check names for a --shard argument, or undefined when the shard is unknown or empty. */
+export function checksForShard(shard: string): string[] | undefined {
+  const names = SPINE_SHARDS[shard.trim()];
+  return names !== undefined && names.length > 0 ? [...names] : undefined;
+}
+
+/**
+ * Parse a --checks argument ("a,b,c") against the canonical check names:
+ * trims, de-duplicates, and returns canonical order regardless of input
+ * order. Undefined for an empty list or any unknown name, so run.ts can
+ * fail closed with usage instead of silently dropping a typo.
+ */
+export function checksForList(raw: string, available: readonly string[]): string[] | undefined {
+  const wanted = new Set(raw.split(",").map((name) => name.trim()).filter((name) => name.length > 0));
+  if (wanted.size === 0) return undefined;
+  if ([...wanted].some((name) => !available.includes(name))) return undefined;
+  return available.filter((name) => wanted.has(name));
+}
+
+/** Prepend `build` when a subset includes a dist-reading check and does not already build. Standalone subsets stay runnable on a clean tree. */
+export function withBuildIfNeeded(names: readonly string[]): string[] {
+  if (names.includes("build") || !names.some((name) => CHECKS_NEEDING_BUILD.includes(name))) return [...names];
+  return ["build", ...names];
 }
 
 export type SpinePhase = "pre" | "pool" | "tail";
