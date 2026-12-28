@@ -1,4 +1,4 @@
 {
-  "ceiling": 34,
+  "ceiling": 32,
   "notes": "30 -> 34 on 2026-12-19 (U6): approvedClinicalInitialVitalsText + clinicalInitialVitalsText and their two input types published from ./scenario-bank, consumed outside the package by @openclinxr/xr-station's chart vitals resolver, the factory bundle producer (one shared approved-vitals format) and @openclinxr/ui-route-admin's author/review vitals display."
 }

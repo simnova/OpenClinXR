@@ -6,7 +6,8 @@ import {
   buildEncounterAssetGenerationPlan,
   createEncounterAssetGenerationQueueMessage,
 } from "@openclinxr/capability-gateway";
-import { buildDynamicEncounterFactoryProjectionArtifact, edChestPainScenarioV3, variantScenarioBank } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenarioV3 } from "@openclinxr/scenario-fixtures";
+import { buildDynamicEncounterFactoryProjectionArtifact, variantScenarioBank } from "./projection-artifact-test-helper.js";
 import { edChestPainScenario, edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
 import {

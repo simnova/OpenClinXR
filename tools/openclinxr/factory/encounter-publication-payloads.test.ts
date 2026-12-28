@@ -2,11 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { buildEncounterFactorySummaryContracts } from "@openclinxr/asset-registry/runtime-bundles";
-import {
-  buildDynamicEncounterFactoryProjectionArtifact,
-  edChestPainScenarioV3,
-  variantScenarioBank,
-} from "@openclinxr/scenario-fixtures";
+import { edChestPainScenarioV3 } from "@openclinxr/scenario-fixtures";
+import { buildDynamicEncounterFactoryProjectionArtifact, variantScenarioBank } from "./projection-artifact-test-helper.js";
 import { edChestPainScenario, edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";

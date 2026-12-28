@@ -24,11 +24,6 @@
         "via": "own-test"
       },
       {
-        "name": "buildDynamicEncounterFactoryProjectionArtifact",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "buildScenarioBankExamSequenceProjection",
         "kind": "runtime",
         "via": "own-test"
@@ -55,11 +50,6 @@
       },
       {
         "name": "keywordAffectFallbackFromText",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "variantScenarioBank",
         "kind": "runtime",
         "via": "own-test"
       }

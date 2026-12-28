@@ -1,11 +1,10 @@
 import {
   validateCommunicationProfile,
-  validateDynamicEncounterFactoryProjectionArtifact,
   validateEnvironmentManifest,
   validateScenario,
 } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { buildDynamicEncounterFactoryPlanningProjection, buildDynamicEncounterFactoryProjectionArtifact, buildScenarioBankExamSequenceProjection, createLearnerScenarioView, edChestPainScenarioV3, evaluateScenarioBankMaturity, variantScenarioBank } from "./index.js";
+import { buildDynamicEncounterFactoryPlanningProjection, buildScenarioBankExamSequenceProjection, createLearnerScenarioView, evaluateScenarioBankMaturity } from "./index.js";
 import { edChestPainScenario, edChestPainScenarioV2 } from "./ed-chest-pain.js";
 import { pediatricAsthmaScenario } from "./pediatric-asthma.js";
 import { scenarioBank, scenarioDialogueSeedBank } from "./scenario-bank.js";
@@ -365,25 +364,6 @@ describe("scenario bank maturity", () => {
       factorySelectionClaimBoundary: "review_gated_factory_metadata_only",
     });
     expect(projection.nextFactoryPlanningScenarioSelectionMode).toBe("next_scenario_fallback");
-  });
-
-  it("emits a projection artifact slice with approved-variant selection from additional fixture variants", () => {
-    const projectionArtifact = buildDynamicEncounterFactoryProjectionArtifact(variantScenarioBank, edChestPainScenario.scenarioId);
-
-    expect(validateDynamicEncounterFactoryProjectionArtifact(projectionArtifact)).toEqual({ ok: true });
-    expect(projectionArtifact).toMatchObject({
-      schemaVersion: "openclinxr.dynamic-encounter-factory-projection-artifact.v1",
-      source: "scenario_bank_dynamic_encounter_factory_projection_artifact",
-      anchorScenarioId: edChestPainScenario.scenarioId,
-      learnerUseBoundary: "activation_ready_only",
-      nextFactoryPlanningScenarioSelectionMode: "approved_encounter_variant",
-      nextFactoryPlanningScenarioId: edChestPainScenarioV2.scenarioId,
-    });
-    expect(projectionArtifact.scenarioBankSlice.map((scenario) => scenario.scenarioId)).toEqual([
-      edChestPainScenario.scenarioId,
-      edChestPainScenarioV2.scenarioId,
-      edChestPainScenarioV3.scenarioId,
-    ]);
   });
 
   it("prefers the next approved same-encounter scenario variant before falling back to the next fixture", () => {

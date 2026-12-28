@@ -31,11 +31,9 @@ export type {
 } from "./scenario-bank-maturity.js";
 export {
   buildDynamicEncounterFactoryPlanningProjection,
-  buildDynamicEncounterFactoryProjectionArtifact,
   buildScenarioBankExamSequenceProjection,
   createLearnerScenarioView,
   evaluateScenarioBankMaturity,
-  variantScenarioBank,
 } from "./scenario-bank-maturity.js";
 export {
   authoredStagingCameraForScenario,

@@ -182,17 +182,7 @@
         "via": "path-reach"
       },
       {
-        "name": "buildDynamicEncounterFactoryProjectionArtifact",
-        "kind": "runtime",
-        "via": "path-reach"
-      },
-      {
         "name": "edChestPainScenarioV3",
-        "kind": "runtime",
-        "via": "path-reach"
-      },
-      {
-        "name": "variantScenarioBank",
         "kind": "runtime",
         "via": "path-reach"
       }

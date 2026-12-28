@@ -7,15 +7,13 @@
       "affectForAuthoredRecord",
       "authoredStagingCameraForScenario",
       "buildDynamicEncounterFactoryPlanningProjection",
-      "buildDynamicEncounterFactoryProjectionArtifact",
       "buildScenarioBankExamSequenceProjection",
       "clinicKneePainScenario",
       "createLearnerScenarioView",
       "edChestPainDialogueSeeds",
       "edChestPainScenarioV3",
       "evaluateScenarioBankMaturity",
-      "keywordAffectFallbackFromText",
-      "variantScenarioBank"
+      "keywordAffectFallbackFromText"
     ],
     "./authored-utterance-record": [
       "PEDS_ASTHMA_SCENARIO_ID",
