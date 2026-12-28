@@ -4,12 +4,34 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads generated-humanoids and uses env-driven external paths (CAST_DIR/S0_EVIDENCE_DIR); fail-closed"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-store/runtime-assets.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/generated-humanoids/**"
+      ],
+      "env": [
+        "OPENCLINXR_CAST_DIR",
+        "S0_EVIDENCE_DIR"
+      ]
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads generated-humanoids and uses env-driven external paths (CAST_DIR/S0_EVIDENCE_DIR); fail-closed"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-store/runtime-assets.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/generated-humanoids/**"
+      ],
+      "env": [
+        "OPENCLINXR_CAST_DIR",
+        "S0_EVIDENCE_DIR"
+      ]
     }
   },
   "tags": [

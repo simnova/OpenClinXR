@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir, workspacePackagesOrEmpty } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir, turboCacheDir, workspacePackagesOrEmpty } from "../lib.js";
 import { repoWideTestFiles } from "../repo-wide-tests.js";
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
@@ -125,7 +125,7 @@ export const unitCheck: Check = {
 
     let mode = "full";
     let turboArgs: string[] = ["exec", "turbo", "run", "test:unit", "--concurrency", String(workers)];
-    const turboEnv: Record<string, string> = {};
+    const turboEnv: Record<string, string> = { TURBO_CACHE_DIR: turboCacheDir() };
     if (ctx.base !== undefined && ctx.globalReason === undefined) {
       turboArgs = ["exec", "turbo", "run", "test:unit", "--affected", "--concurrency", String(workers)];
       turboEnv["TURBO_SCM_BASE"] = ctx.base;

@@ -4,12 +4,24 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads tools/ paths and cross-package sources; unresolved external inputs"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/packages/openclinxr/factory-stations/src/motion_retarget/*.json"
+      ]
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads tools/ paths and cross-package sources; unresolved external inputs"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/packages/openclinxr/factory-stations/src/motion_retarget/*.json"
+      ]
     }
   },
   "tags": [

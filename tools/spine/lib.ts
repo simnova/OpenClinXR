@@ -504,6 +504,11 @@ export async function withTurboMutex<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The one Turborepo cache folder, shared with the root `packages:*` scripts, so each reuses the others' results. */
+export function turboCacheDir(): string {
+  return process.env["TURBO_CACHE_DIR"] || `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`;
+}
+
 /** Run the root `packages:build` turbo build under the turbo mutex. */
 export async function runPackagesBuild(timeoutMs = 1_200_000): Promise<RunResult> {
   return withTurboMutex(() => runCmd("pnpm", ["packages:build"], { timeoutMs }));
@@ -511,11 +516,10 @@ export async function runPackagesBuild(timeoutMs = 1_200_000): Promise<RunResult
 
 /** Run a turbo build for explicit package filters (includes `^build` dependencies). Cache hits make this cheap when the builds already ran. */
 export async function runTurboBuild(filters: string[], label: string): Promise<void> {
-  const turboCacheDir = process.env["TURBO_CACHE_DIR"] || `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`;
   const result = await withTurboMutex(() =>
     runCmd("pnpm", ["exec", "turbo", "run", "build", ...filters.map((filter) => `--filter=${filter}`)], {
       timeoutMs: 1_200_000,
-      env: { TURBO_TELEMETRY_DISABLED: "1", DO_NOT_TRACK: "1", TURBO_CACHE_DIR: turboCacheDir },
+      env: { TURBO_TELEMETRY_DISABLED: "1", DO_NOT_TRACK: "1", TURBO_CACHE_DIR: turboCacheDir() },
     }),
   );
   if (result.code !== 0) fail(`${label}: turbo build (${filters.join(",")}) exited ${result.code}\n${tailOf(result.output, 30)}`);

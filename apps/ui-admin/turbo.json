@@ -2,16 +2,6 @@
   "extends": [
     "//"
   ],
-  "tasks": {
-    "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads cross-package source files (packages/openclinxr ui-route-admin sources)"
-    },
-    "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads cross-package source files (packages/openclinxr ui-route-admin sources)"
-    }
-  },
   "tags": [
     "production"
   ]

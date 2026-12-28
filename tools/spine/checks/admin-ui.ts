@@ -11,6 +11,7 @@ import {
   type RunResult,
   runCmd,
   tailOf,
+  turboCacheDir,
   unknownCodeFiles,
   workspacePackagesOrEmpty,
 } from "../lib.js";
@@ -96,7 +97,7 @@ export const adminUiCheck: Check = {
     }
 
     const turboArgs = ["exec", "turbo", "run", "test:unit", ...PACKAGES.flatMap((pkg) => ["--filter", pkg.name]), "--concurrency", "4"];
-    const turboEnv: Record<string, string> = {};
+    const turboEnv: Record<string, string> = { TURBO_CACHE_DIR: turboCacheDir() };
     if (useAffected && ctx.base !== undefined) {
       turboArgs.push("--affected");
       turboEnv["TURBO_SCM_BASE"] = ctx.base;

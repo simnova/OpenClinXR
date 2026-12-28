@@ -2,16 +2,6 @@
   "extends": [
     "//"
   ],
-  "tasks": {
-    "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads docs/ and has /Users/patrick cache literal; fail-closed"
-    },
-    "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads docs/ and has /Users/patrick cache literal; fail-closed"
-    }
-  },
   "tags": [
     "internal"
   ]

@@ -4,12 +4,24 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads apps/ui-xr source and tools/ paths; unresolved external inputs"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/physics-touch-capture-output*"
+      ]
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads apps/ui-xr source and tools/ paths; unresolved external inputs"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/physics-touch-capture-output*"
+      ]
     }
   },
   "tags": [

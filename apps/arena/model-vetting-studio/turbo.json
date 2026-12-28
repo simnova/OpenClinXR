@@ -4,12 +4,24 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads docs/ and has /Users/patrick/.openclinxr-cache dependent paths; fail-closed"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/docs/openclinxr/**"
+      ]
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads docs/ and has /Users/patrick/.openclinxr-cache dependent paths; fail-closed"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/docs/openclinxr/**"
+      ]
     }
   },
   "tags": [

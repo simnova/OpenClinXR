@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, matchesGlob, relative, sep } from "node:path";
 import { buildOpenClinXrCapabilityRoutingMatrix, evaluateCapabilityRoutingMatrix } from "@openclinxr/capability-gateway";
 import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { projectFiles } from "archunit";
@@ -760,6 +760,53 @@ describe("workspace architecture rules", () => {
         return settings("test") !== settings("test:unit");
       });
     expect(differing).toEqual([]);
+  });
+
+  it("declares each file a cached test suite reads outside its package, so an edit there re-runs it", () => {
+    // Covers paths written relative to the test file. A path composed from a root variable, or read
+    // by a program the test launches, is not seen here.
+    const packages = packageManifestFiles()
+      .filter((path) => /^(?:apps|packages)\//u.test(path))
+      .map((path) => {
+        const manifest = JSON.parse(readFileSync(join(workspaceRoot, path), "utf8")) as {
+          name: string;
+          scripts?: Record<string, string>;
+          dependencies?: Record<string, string>;
+          devDependencies?: Record<string, string>;
+        };
+        return { ...manifest, root: dirname(path) };
+      });
+    const rootOf = new Map(packages.map(({ name, root }) => [name, root]));
+    const globalFiles = (
+      JSON.parse(readFileSync(join(workspaceRoot, "turbo.json"), "utf8")) as { globalDependencies: string[] }
+    ).globalDependencies;
+    const testFiles = ["apps", "packages"]
+      .flatMap((dir) => walk(join(workspaceRoot, dir)))
+      .map((file) => relative(workspaceRoot, file).split(sep).join("/"))
+      .filter((file) => /(?<!\.integration)\.test\.tsx?$/u.test(file));
+    const undeclared: string[] = [];
+    for (const { root, scripts, dependencies, devDependencies } of packages) {
+      const turboPath = join(workspaceRoot, root, "turbo.json");
+      const { tasks } = (existsSync(turboPath) ? JSON.parse(readFileSync(turboPath, "utf8")) : {}) as {
+        tasks?: Record<string, { cache?: boolean; inputs?: string[] }>;
+      };
+      if (scripts?.["test:unit"] === undefined || tasks?.["test:unit"]?.cache === false) continue;
+      const declared = [
+        ...globalFiles,
+        ...(tasks?.["test:unit"]?.inputs ?? []).map((input) => input.replace("$TURBO_ROOT$/", "")),
+        ...Object.keys({ ...dependencies, ...devDependencies }).flatMap((name) => rootOf.get(name) ?? []).map((dir) => `${dir}/**`),
+      ];
+      for (const path of testFiles.filter((file) => file.startsWith(`${root}/`))) {
+        const source = readFileSync(join(workspaceRoot, path), "utf8");
+        for (const [, literal] of source.matchAll(/(?<!from )["'`]((?:\.\.\/)+[\w@.][^"'`$\n]*)["'`]/gu)) {
+          const target = join(dirname(path), literal ?? "");
+          const isParentFolder = target.startsWith(".") && !/\w/u.test(target) || `${root}/`.startsWith(`${target.replace(/\/$/u, "")}/`);
+          if (isParentFolder || target.startsWith(`${root}/`) || !existsSync(join(workspaceRoot, target))) continue;
+          if (!declared.some((glob) => matchesGlob(target, glob) || glob === `${target}/**`)) undeclared.push(`${path} -> ${target}`);
+        }
+      }
+    }
+    expect(undeclared, "add the path to `inputs` of test and test:unit in the package's turbo.json").toEqual([]);
   });
 
   it("links code packages at the root, so an edit re-runs only the tasks it affects", () => {

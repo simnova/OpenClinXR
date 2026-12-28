@@ -4,12 +4,28 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): uses git show fixed-sha reads (git history object dependency); fail-closed"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-store/runtime-assets.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/generated-humanoids/**",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/**"
+      ]
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): uses git show fixed-sha reads (git history object dependency); fail-closed"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-store/runtime-assets.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/generated-humanoids/**",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/**"
+      ]
     }
   },
   "tags": [

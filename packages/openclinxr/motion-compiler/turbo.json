@@ -4,12 +4,38 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads tools/ and cross-package source paths; unresolved external inputs"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-store/runtime-assets.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/**",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/materialize-guard-withdraw-clip.ts",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/clinical-touch-smoke.ts",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/bvh-retarget-lab-smoke.ts"
+      ],
+      "env": [
+        "OPENCLINXR_PROBE_REDS"
+      ]
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads tools/ and cross-package source paths; unresolved external inputs"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-store/runtime-assets.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/**",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/materialize-guard-withdraw-clip.ts",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/clinical-touch-smoke.ts",
+        "$TURBO_ROOT$/tools/openclinxr/evidence/bvh-retarget-lab-smoke.ts"
+      ],
+      "env": [
+        "OPENCLINXR_PROBE_REDS"
+      ]
     }
   },
   "tags": [
