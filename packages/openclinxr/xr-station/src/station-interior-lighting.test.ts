@@ -6,7 +6,6 @@ import { Scene, type WebGLRenderer } from "three";
 import {
   applyStationInteriorLighting,
   resolveStationInteriorLightingVariantId,
-  STATION_INTERIOR_LIGHTING_VARIANT_IDS,
 } from "./station-interior-lighting.js";
 
 describe("station-interior-lighting (#525)", () => {
@@ -18,8 +17,13 @@ describe("station-interior-lighting (#525)", () => {
   });
 
   it("exposes control plus at least two candidates", () => {
-    expect(STATION_INTERIOR_LIGHTING_VARIANT_IDS.length).toBeGreaterThanOrEqual(3);
-    expect(STATION_INTERIOR_LIGHTING_VARIANT_IDS).toContain("control");
+    // Recognised variant ids, read through the published resolver: each
+    // candidate resolves to itself instead of falling back to control.
+    const candidateIds = ["control", "lab_ambient_fill", "raised_hemisphere_ground", "room_environment_ibl"] as const;
+    expect(candidateIds.length).toBeGreaterThanOrEqual(3);
+    for (const id of candidateIds) {
+      expect(resolveStationInteriorLightingVariantId(id), id).toBe(id);
+    }
   });
 
   it("control adds hemisphere + key on the product scene (no WebGL required for light graph)", () => {

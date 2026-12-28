@@ -216,7 +216,7 @@ function findBackPivot(stretcher: Object3D): Object3D | null {
  * Set head-of-bed incline. Deck leads — one inclineDeg SSOT on stretcher userData.
  * Positive degrees raise the head (−X) end via −Z rotation on the back pivot.
  */
-export function setStretcherInclineDegrees(stretcher: Object3D, degrees: number): void {
+function setStretcherInclineDegrees(stretcher: Object3D, degrees: number): void {
   const deg = clampIncline(degrees);
   const back = findBackPivot(stretcher);
   if (back) {

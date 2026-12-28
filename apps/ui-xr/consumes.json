@@ -2004,10 +2004,6 @@
         "kind": "runtime"
       },
       {
-        "name": "parametricWallInnerPlane",
-        "kind": "runtime"
-      },
-      {
         "name": "PATIENT_CHAIR_SEAT_HEIGHT_METERS",
         "kind": "runtime"
       },

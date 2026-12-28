@@ -103,7 +103,7 @@ export function parametricShellFloorCenterZ(depthMeters: number): number {
  * to cannot drift apart. `+z` has no wall — the shell is deliberately open at the front
  * for capture framing — so its plane is the floor's front edge.
  */
-export function parametricWallInnerPlane(
+function parametricWallInnerPlane(
   wall: NamedShellWall,
   widthMeters: number,
   depthMeters: number,

@@ -87,6 +87,3 @@
 @openclinxr/xr-runtime-state | iwsdkStationMcpSmokePlanHash
 @openclinxr/xr-scene | SKIN_SHADE_EXTENSION_NAME
 @openclinxr/xr-scene | hostDrawsStrandHair
-@openclinxr/xr-station | STATION_INTERIOR_LIGHTING_VARIANT_IDS
-@openclinxr/xr-station | parametricWallInnerPlane
-@openclinxr/xr-station | setStretcherInclineDegrees

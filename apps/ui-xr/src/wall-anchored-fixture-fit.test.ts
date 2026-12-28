@@ -54,10 +54,7 @@ import {
 import type { NamedShellWall } from "@openclinxr/asset-registry/fixture-wall-mounting";
 import { Box3, type Group, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
-import {
-  buildStationEnvironment,
-  parametricWallInnerPlane,
-} from "@openclinxr/xr-station";
+import { buildStationEnvironment } from "@openclinxr/xr-station";
 
 type WallAnchoredSlot = { slotId: string; wall: NamedShellWall };
 
@@ -82,16 +79,38 @@ function findFixtureRoot(shell: Group, slotId: string): Object3D | null {
   return found;
 }
 
+/**
+ * The wall's inner plane, read from the built shell's own wall mesh AABB
+ * (the +z side is the open front, so its plane is the floor's front edge).
+ */
+function wallInnerPlane(shell: Group, wall: NamedShellWall): number {
+  const meshName = wall === "-x"
+    ? "openclinxr.station-environment.left-wall"
+    : wall === "+x"
+      ? "openclinxr.station-environment.right-wall"
+      : wall === "-z"
+        ? "openclinxr.station-environment.back-wall"
+        : "openclinxr.station-environment.floor";
+  let mesh: Object3D | null = null;
+  shell.traverse((obj) => {
+    if (!mesh && obj.name === meshName) mesh = obj;
+  });
+  if (!mesh) throw new Error(`no shell mesh named ${meshName}`);
+  mesh.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(mesh);
+  if (wall === "+x") return box.min.x;
+  return wall === "-x" ? box.max.x : box.max.z;
+}
+
 /** Metres the fixture's world AABB crosses the wall's inner plane. <= 0 means it clears. */
 function penetrationMetres(
+  shell: Group,
   root: Object3D,
   wall: NamedShellWall,
-  widthMeters: number,
-  depthMeters: number,
 ): number {
   root.updateMatrixWorld(true);
   const box = new Box3().setFromObject(root);
-  const plane = parametricWallInnerPlane(wall, widthMeters, depthMeters);
+  const plane = wallInnerPlane(shell, wall);
   const axis: "x" | "z" = wall === "+x" || wall === "-x" ? "x" : "z";
   // Interior lies at greater coordinate for -x / -z, so the fixture's MIN must not go below the plane.
   const interiorIsGreater = wall === "-x" || wall === "-z";
@@ -118,12 +137,7 @@ describe("#342c wall-anchored fixtures lie against their named wall", () => {
       for (const slot of wallAnchoredSlotsFor(environmentId)) {
         const root = findFixtureRoot(shell, slot.slotId);
         if (!root) continue;
-        const over = penetrationMetres(
-          root,
-          slot.wall,
-          descriptor.roomWidthMeters,
-          descriptor.roomDepthMeters,
-        );
+        const over = penetrationMetres(shell, root, slot.wall);
         if (over > 0.001) {
           offenders.push(`${environmentId}/${slot.slotId} wall ${slot.wall} crosses by ${over.toFixed(3)} m`);
         }
@@ -162,7 +176,7 @@ describe("#342c wall-anchored fixtures lie against their named wall", () => {
     expect(alongWall).toBeGreaterThan(1.1); // full authored 1.15 m frame survives
     expect(acrossWall).toBeLessThan(0.2); // a panel, not a slab poking into the room
     // And it must still be mounted: no further from the -X inner face than a shallow cabinet.
-    const plane = parametricWallInnerPlane("-x", descriptor.roomWidthMeters, descriptor.roomDepthMeters);
+    const plane = wallInnerPlane(shell, "-x");
     expect(box.min.x - plane).toBeLessThan(0.25);
   });
 

@@ -20,7 +20,7 @@ import {
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createCaptureKeyLight } from "./capture-shadow-map.js";
 
-export const STATION_INTERIOR_LIGHTING_VARIANT_IDS = [
+const STATION_INTERIOR_LIGHTING_VARIANT_IDS = [
   "control",
   "lab_ambient_fill",
   "raised_hemisphere_ground",

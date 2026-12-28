@@ -66,7 +66,6 @@ export type {
 } from "./station-environment.js";
 export {
   buildStationEnvironment,
-  parametricWallInnerPlane,
   resolveStationEnvironment,
 } from "./station-environment.js";
 export {
@@ -86,7 +85,6 @@ export type {
 export {
   applyStationInteriorLighting,
   resolveStationInteriorLightingVariantId,
-  STATION_INTERIOR_LIGHTING_VARIANT_IDS,
 } from "./station-interior-lighting.js";
 export {
   buildPatientStretcher,
@@ -99,6 +97,5 @@ export {
   readStretcherPillowWorld,
   STRETCHER_DECK_TOP_METERS,
   STRETCHER_LENGTH_METERS,
-  setStretcherInclineDegrees,
 } from "./station-stretcher.js";
 
