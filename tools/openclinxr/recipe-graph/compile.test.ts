@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -624,6 +625,17 @@ describe("compileRecipeGraph room_layout (LAY1)", () => {
     const items = plan["items"] as Array<{ itemId: string; kind: string; sizeSource: string }>;
     expect(items.map((i) => i.kind)).toEqual(expect.arrayContaining(["support", "chair", "equipment", "learner"]));
     expect(items.find((i) => i.kind === "support")?.sizeSource).toContain("hospital-bed");
+
+    // The step's command names the plan it will write, so a planner change makes a
+    // saved plan out of date; the step itself runs, and refuses any other plan.
+    const [program, ...args] = layout.command as [string, ...string[]];
+    const ran = spawnSync(program, args, { cwd: fileURLToPath(new URL("../../../", import.meta.url)), encoding: "utf8" });
+    expect(ran.status, ran.stderr).toBe(0);
+    const written = JSON.stringify(JSON.parse(readFileSync(planFile, "utf8")));
+    expect(args.at(-1)).toBe(createHash("sha256").update(written).digest("hex"));
+    const other = spawnSync(program, [...args.slice(0, -1), "0".repeat(64)], { cwd: fileURLToPath(new URL("../../../", import.meta.url)), encoding: "utf8" });
+    expect(other.status).toBe(2);
+    expect(other.stderr).toContain("the room planner changed");
   });
 
   it("missing patient support: suggestion param offered; an AI pick is labelled suggested", { timeout: 60000 }, async () => {

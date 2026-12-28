@@ -88,6 +88,33 @@ describe("resting_pose compile (PHY9)", () => {
     expect(graph.nodes.indexOf(patient)).toBeGreaterThan(chainIdx);
   });
 
+  it("CH5: a besideActorId placement reaches the plan — paired chairs side by side, both seated poses", { timeout: 120000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-ch5-beside-"));
+    const scenario = savedScenario("chair");
+    const relative = (scenario["actors"] as Array<Record<string, unknown>>)[1]!;
+    relative["placement"] = { supportSurface: "chair", besideActorId: "patient_a" };
+    const graph = await compileRecipeGraph(CASE_ID, { runDir, scenario });
+    const layout = graph.nodes.find((n) => n.stepId === "room_layout")!;
+    const plan = JSON.parse(String(layout.params.find((p) => p.dest === "plan")!.value)) as {
+      items: Array<{ actorId?: string; kind: string; centre: { x: number; z: number }; rotationDeg: number; besideActorId?: string }>;
+      problems: string[];
+    };
+    const patient = plan.items.find((i) => i.actorId === "patient_a")!;
+    const mother = plan.items.find((i) => i.actorId === "relative_a")!;
+    expect(patient.kind).toBe("chair");
+    expect(mother.kind).toBe("chair");
+    expect(mother.besideActorId).toBe("patient_a");
+    expect(mother.centre.z).toBeCloseTo(patient.centre.z, 3);
+    expect(mother.rotationDeg).toBe(0);
+    expect(Math.hypot(mother.centre.x - patient.centre.x, mother.centre.z - patient.centre.z)).toBeCloseTo(0.425, 2);
+    expect(plan.problems).toEqual([]);
+    const poses = graph.nodes.filter((n) => n.stepId === "resting_pose");
+    expect(poses.map((n) => n.actorId).sort()).toEqual(["patient_a", "relative_a"]);
+    for (const pose of poses) {
+      expect(pose.params.find((p) => p.dest === "posture")?.value).toBe("seated");
+    }
+  });
+
   it("a standing patient gets no resting_pose node", { timeout: 120000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-phy9-stand-"));
     const graph = await compileRecipeGraph(CASE_ID, { runDir, scenario: savedScenario("none") });

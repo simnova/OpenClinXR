@@ -24,10 +24,18 @@ import type {
 import { durableEventRef } from "./trace.js";
 
 const STAGE_ACTION =
-  /^(?:(?:slowly|gently|slightly|quickly|quietly|weakly|then|tries to|starts to|is)\s+)*(?:nod|shak|shake|rais|raise|lift|lower|wav|wave|winc|wince|sigh|point|lean|turn|shrug|breath|breathe|inhal|inhale|exhal|exhale|cough|laugh|chuckl|chuckle|smil|smile|grimac|grimace|paus|pause|look|glanc|glance|tak|take|gasp|groan|moan|cry|cries|sob|hold|clutch|rub|touch|grip|squeez|squeeze|mov|move|sit|stand|reach|clos|close|open|hesitat|hesitate|frown|whisper)(?:s|es|ing)?\b/iu;
+  /^(?:(?:slowly|gently|slightly|quickly|quietly|weakly|then|tries to|starts to|is)\s+)*(?:nod|shak|shake|rais|raise|lift|lower|wav|wave|winc|wince|sigh|point|lean|turn|shrug|breath|breathe|inhal|inhale|exhal|exhale|cough|laugh|chuckl|chuckle|smil|smile|grimac|grimace|paus|pause|look|glanc|glance|tak|take|gasp|groan|moan|cry|cries|sob|hold|clutch|rub|touch|grip|squeez|squeeze|mov|move|sit|stand|reach|clos|close|open|hesitat|hesitate|frown|whisper|wheez|wheeze|pant|sniffl|sniffle|gulp|swallow|mumbl|mumble|murmur|cling|shiver|trembl|tremble)(?:s|es|ing)?\b/iu;
+
+/** A note on how the line sounds: "small voice, wheezing", "in a shaky voice", "breathless", "barely audible". */
+const VOICE_NOTE = /^(?:(?:in|with)\s+an?\s+(?:(?:very|quiet|small|soft|shaky|tiny|weak|hoarse|low|trembling|scared|strained|raspy)[\s,]+)*voice|(?:(?:very|quiet|small|soft|shaky|tiny|weak|hoarse|low|trembling|scared|strained|raspy)[\s,]+)+voice|breathless(?:ly)?|barely audible|short of breath|between breaths|sounds? of)\b/iu;
+
+function isStageNote(text: string): boolean {
+  const note = text.trim();
+  return STAGE_ACTION.test(note) || VOICE_NOTE.test(note);
+}
 
 function withoutStageAction(whole: string, inner: string): string {
-  return STAGE_ACTION.test(inner.trim()) ? "" : whole;
+  return isStageNote(inner) ? "" : whole;
 }
 
 /**
@@ -40,7 +48,9 @@ function withoutStageAction(whole: string, inner: string): string {
  */
 export function stripStageDirections(text: string): string {
   const spoken = text
-    .replace(/\*{1,2}([A-Za-z][^*\n]{0,80}?)\*{1,2}/gu, (_whole, inner: string) => withoutStageAction(inner, inner))
+    .replace(/\*{1,2}([A-Za-z][^*\n]{0,80}?)\*{1,2}/gu, (_whole, inner: string) =>
+      // Between asterisks "I nod, breathing fast" is an action too; in brackets "(I take it daily)" is speech.
+      isStageNote(inner.replace(/^(?:I|he|she)\s+/iu, "")) ? "" : inner)
     .replace(/\(([^()\n]{1,80})\)/gu, withoutStageAction)
     .replace(/\[([^[\]\n]{1,80})\]/gu, withoutStageAction)
     .replace(/\s+/gu, " ")

@@ -45,6 +45,24 @@ function resolve(env: string, input: { authored?: boolean; extra?: Record<string
 }
 
 describe("authored placeholder patient rests on the room's own surface (U7c)", () => {
+  it("CH5: a built case's own patient chair stands in a room whose kind has none", () => {
+    // The pediatric bay normally has a stretcher and no patient chair. The room
+    // plan of a built case brings the chair, so the child sits on it, and not on
+    // the stretcher's spot (from where the nearest chair was the mother's).
+    const env = "pediatric_urgent_care_bay_v1";
+    const own = {
+      posture: "seated", placementProvenance: "authored_intent", position: { x: -0.6, y: 0, z: -0.145 },
+      supportInstanceId: `${env}:patient_chair`,
+    };
+    const supportMount = { glbFileName: "clinic-chair-kenney-cc0.glb", fixtureSlotId: "patient_chair", headingRadians: Math.PI, seatHeightMeters: 0.45 };
+    const placed = resolve(env, { authored: true, extra: { ...own, supportMount }, mounted: [`${env}:family_chair`, `${env}:patient_chair`] });
+    expect(placed.posture).toBe("seated");
+    expect(placed.supportInstanceId).toBe(`${env}:patient_chair`);
+    expect(placed.supportAcceptance?.accepted).toBe(true);
+    // Without a chair of its own the old rule holds: the room's stretcher carries the patient.
+    expect(resolve(env, { authored: true, extra: own }).posture).toBe("supine");
+  });
+
   it("primary care: supine on the exam surface the room mounts, not the absent stretcher", () => {
     const placed = resolve("primary_care_clinic_room_v1", {
       authored: true,

@@ -19,7 +19,7 @@ import { parseArgs } from "node:util";
 
 import { planRoomLayout, type RoomLayoutCaseInput } from "@openclinxr/factory-stations/room-layout";
 
-const USAGE = "usage: room-layout-cli.ts --input <input.json> --out <plan.json> --seed <int> [--input-sha256 <hex>]\n";
+const USAGE = "usage: room-layout-cli.ts --input <input.json> --out <plan.json> --seed <int> [--input-sha256 <hex>] [--plan-sha256 <hex>]\n";
 
 async function main(): Promise<number> {
   const { values } = parseArgs({
@@ -28,6 +28,7 @@ async function main(): Promise<number> {
       out: { type: "string" },
       seed: { type: "string" },
       "input-sha256": { type: "string" },
+      "plan-sha256": { type: "string" },
     },
     allowPositionals: false,
   });
@@ -54,6 +55,11 @@ async function main(): Promise<number> {
     if (Number.isFinite(seed)) input = { ...input, seed: Math.trunc(seed) };
   }
   const plan = planRoomLayout(input);
+  const expectedPlan = values["plan-sha256"];
+  if (expectedPlan !== undefined && createHash("sha256").update(JSON.stringify(plan)).digest("hex") !== expectedPlan) {
+    process.stderr.write("room_layout: the room planner changed since this step was prepared; build again\n");
+    return 2;
+  }
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, `${JSON.stringify(plan, null, 2)}\n`);
   if (plan.refusal !== undefined) {

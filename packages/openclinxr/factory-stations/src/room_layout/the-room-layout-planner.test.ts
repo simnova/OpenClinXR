@@ -104,6 +104,65 @@ describe("planRoomLayout", () => {
     expect(chair?.workingSpaces.map((s) => s.id)).toEqual(["front", "side-west", "side-east"]);
   });
 
+  it("CH5: a chair besideActorId sits the pair side by side within arm's reach, facing the learner", () => {
+    const plan = planRoomLayout(
+      baseInput({
+        environmentId: "pediatric_urgent_care_bay_v1",
+        actors: [
+          { actorId: "patient_a", role: "patient", displayName: "Child Patient", placement: { supportSurface: "chair" } },
+          { actorId: "mother_a", role: "family", displayName: "Mother", placement: { supportSurface: "chair", besideActorId: "patient_a" } },
+          { actorId: "nurse_a", role: "nurse", displayName: "Nurse", placement: { supportSurface: "none" } },
+        ],
+        equipment: [],
+      }),
+    );
+    expect(plan.status).toBe("planned");
+    const child = plan.items.find((i) => i.actorId === "patient_a");
+    const mother = plan.items.find((i) => i.actorId === "mother_a");
+    expect(child?.kind).toBe("chair");
+    expect(mother?.kind).toBe("chair");
+    // Side by side: same row (z), same facing, centres one chair width plus a
+    // small gap apart — within an adult's arm reach of the child.
+    expect(mother?.centre.z).toBeCloseTo(child?.centre.z ?? -1, 3);
+    expect(mother?.rotationDeg).toBe(child?.rotationDeg);
+    const centreDist = Math.hypot((mother?.centre.x ?? 0) - (child?.centre.x ?? 0), (mother?.centre.z ?? 0) - (child?.centre.z ?? 0));
+    expect(centreDist).toBeCloseTo(0.55 + 0.05, 2);
+    expect(centreDist).toBeLessThan(0.7);
+    // The patient's chair faces the learner (front = plan south at rotation 0),
+    // and the learner stands in front of the child, within reach.
+    expect(child?.rotationDeg).toBe(0);
+    const learner = plan.items.find((i) => i.kind === "learner");
+    expect(learner).toBeDefined();
+    expect((learner?.centre.z ?? 0) - (child?.centre.z ?? 0)).toBeGreaterThan(0.5);
+    expect(Math.abs((learner?.centre.x ?? 0) - (child?.centre.x ?? 0))).toBeLessThanOrEqual(0.35);
+    const learnerDist = Math.hypot((learner?.centre.x ?? 0) - (child?.centre.x ?? 0), (learner?.centre.z ?? 0) - (child?.centre.z ?? 0));
+    expect(learnerDist).toBeGreaterThan(0.6);
+    expect(learnerDist).toBeLessThan(1.4);
+    // Paired chairs do not raise side-clear or front-clear problems, and the
+    // learner working in front of the seated child is not a clash.
+    expect(plan.problems).toEqual([]);
+  });
+
+  it("CH5: without besideActorId two chairs keep their side clear space apart", () => {
+    const plan = planRoomLayout(
+      baseInput({
+        environmentId: "pediatric_urgent_care_bay_v1",
+        actors: [
+          { actorId: "patient_a", role: "patient", displayName: "Child Patient", placement: { supportSurface: "chair" } },
+          { actorId: "mother_a", role: "family", displayName: "Mother", placement: { supportSurface: "chair" } },
+        ],
+        equipment: [],
+      }),
+    );
+    const child = plan.items.find((i) => i.actorId === "patient_a");
+    const mother = plan.items.find((i) => i.actorId === "mother_a");
+    const centreDist = Math.hypot((mother?.centre.x ?? 0) - (child?.centre.x ?? 0), (mother?.centre.z ?? 0) - (child?.centre.z ?? 0));
+    // Without the pairing the side-clear strips keep the chairs out of a
+    // same-row, arm's-reach adjacency (they may still sit diagonally apart).
+    const sameRowBeside = Math.abs((mother?.centre.z ?? 0) - (child?.centre.z ?? 0)) < 0.01 && centreDist < 0.7;
+    expect(sameRowBeside).toBe(false);
+  });
+
   it("trolley case: a stretcher patient gets trolley working space on both sides", () => {
     const plan = planRoomLayout(
       baseInput({

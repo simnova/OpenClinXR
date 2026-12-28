@@ -1678,7 +1678,12 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
         role: String(actor["role"] ?? ""),
         ...(typeof actor["displayName"] === "string" ? { displayName: actor["displayName"] } : {}),
         ...(placement !== undefined && typeof placement["supportSurface"] === "string"
-          ? { placement: { supportSurface: placement["supportSurface"] } }
+          ? {
+              placement: {
+                supportSurface: placement["supportSurface"],
+                ...(typeof placement["besideActorId"] === "string" ? { besideActorId: placement["besideActorId"] } : {}),
+              },
+            }
           : {}),
       };
     }),
@@ -1722,6 +1727,10 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
   writeFileSync(inputPath, inputText);
   // On the command, so moving an item marks the saved plan as out of date.
   const inputSha256 = createHash("sha256").update(inputText).digest("hex");
+  // The plan the step will write is on the command too: a change to the planner
+  // gives a new plan from the same case, and the saved plan must not then read
+  // as up to date while the page shows the new one.
+  const planSha256 = createHash("sha256").update(JSON.stringify(planRoomLayout(JSON.parse(inputText) as RoomLayoutCaseInput))).digest("hex");
 
   const nodeId = `room__${environmentId}__room_layout`;
   const toolAbs = resolve(REPO, roomLayoutStep.tool);
@@ -1744,6 +1753,7 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
     param({ dest: "out", flags: ["--out"], type: "path", value: planPath, origin: "bind", source: { from: "output", name: "plan" } }),
     param({ dest: "seed", flags: ["--seed"], type: "integer", value: seed, origin: "bind" }),
     param({ dest: "inputSha256", flags: ["--input-sha256"], value: inputSha256, origin: "bind", help: "fingerprint of the case input this plan is made from" }),
+    param({ dest: "planSha256", flags: ["--plan-sha256"], value: planSha256, origin: "bind", help: "fingerprint of the plan this step writes" }),
     param({ dest: "plan", value: JSON.stringify(plan), origin: "bind", help: "the computed room plan (view only; the CLI writes the same plan to the plan output)" }),
   ];
   const patientMissingSupport = scenarioActors.some(
@@ -1796,7 +1806,7 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
       resolvedPath: substituteVars(o.path, { runDir: ctx.runDir, environmentId, scenarioId: ctx.scenarioId, repo: REPO }),
       exists: existsSync(planPath),
     })),
-    command: ["pnpm", "exec", "tsx", toolAbs, "--input", inputPath, "--out", planPath, "--seed", String(seed), "--input-sha256", inputSha256],
+    command: ["pnpm", "exec", "tsx", toolAbs, "--input", inputPath, "--out", planPath, "--seed", String(seed), "--input-sha256", inputSha256, "--plan-sha256", planSha256],
     state: { kind: "cached", reason: "compiled", commandHash: "" },
   };
   ctx.nodes.push(node);

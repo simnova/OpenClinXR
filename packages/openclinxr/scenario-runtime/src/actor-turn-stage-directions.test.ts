@@ -33,7 +33,21 @@ describe("stripStageDirections (PHY12 fix 6)", () => {
     expect(stripStageDirections("*raises right arm*")).toBe("…");
   });
 
+  it("CH5: removes breathing sounds and notes on the voice, which a breathless child's replies are full of", () => {
+    expect(stripStageDirections("It just feels tight. *wheeze* Like something's squeezing me.")).toBe(
+      "It just feels tight. Like something's squeezing me.",
+    );
+    expect(stripStageDirections("*small voice, wheezing*...I can't breathe good.")).toBe("...I can't breathe good.");
+    expect(stripStageDirections("(in a shaky voice) Is Mom here?")).toBe("Is Mom here?");
+    expect(stripStageDirections("[breathless] It hurts.")).toBe("It hurts.");
+    expect(stripStageDirections("*I nod, breathing fast* I can't get enough air.")).toBe("I can't get enough air.");
+    expect(stripStageDirections("Okay. [sound of deep breath]")).toBe("Okay.");
+  });
+
   it("keeps what the person says in brackets or with emphasis", () => {
+    expect(stripStageDirections("My blue inhaler (I take it daily).")).toBe("My blue inhaler (I take it daily).");
+    expect(stripStageDirections("I lost my *voice* yesterday.")).toBe("I lost my voice yesterday.");
+    expect(stripStageDirections("My *small* inhaler ran out.")).toBe("My small inhaler ran out.");
     expect(stripStageDirections("I live with my sister (Ann).")).toBe("I live with my sister (Ann).");
     expect(stripStageDirections("Two tablets (about 500 mg) daily.")).toBe("Two tablets (about 500 mg) daily.");
     expect(stripStageDirections("It is *really* bad.")).toBe("It is really bad.");

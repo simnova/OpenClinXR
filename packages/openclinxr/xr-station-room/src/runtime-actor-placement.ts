@@ -123,6 +123,9 @@ export function resolveRuntimeActorPlacement(input: {
     && slotKind === "primary_patient"
     && (!authoredIntent
       || (declaredPosture !== "standing"
+        // A built case brings its own chair or bed (supportMount), whether or not
+        // this kind of room normally has one.
+        && placement?.supportMount === undefined
         && !namedSupportSlotMounted(input.environmentId, placement?.supportInstanceId)));
   const roomSupport = useRoomSupport
     ? roomPatientSupportSurface(input.environmentId, input.fallback)

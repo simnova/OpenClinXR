@@ -244,6 +244,13 @@ export const ActorPlacementSchema = Type.Object({
     }),
   ),
   headingRadians: Type.Optional(Type.Number()),
+  /**
+   * CH5: when seated on a chair, the actor this person sits beside (by actor
+   * id) — e.g. a parent within arm's reach of their child. The layout planner
+   * pairs the two chairs side by side; absent, chairs keep their side clear
+   * space apart and nothing is inferred.
+   */
+  besideActorId: Type.Optional(Type.String()),
 });
 
 // ActorPhenotypeSchema lives in ./face-phenotype/actor-phenotype.js: this file

@@ -38,6 +38,23 @@ describe("OpenClinXR shared schemas", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("CH5: an actor placement may state the chair they sit beside (besideActorId)", () => {
+    const ok = validateActorCard({
+      actorId: "mother_a",
+      role: "family",
+      displayName: "Mother",
+      placement: { supportSurface: "chair", besideActorId: "patient_a" },
+    });
+    expect(ok.ok).toBe(true);
+    const wrongType = validateActorCard({
+      actorId: "mother_a",
+      role: "family",
+      displayName: "Mother",
+      placement: { supportSurface: "chair", besideActorId: 7 },
+    });
+    expect(wrongType.ok).toBe(false);
+  });
+
   it("validates clinical skills exam blueprints with timing and station slots", () => {
     expect(
       validateExamBlueprint({

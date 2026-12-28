@@ -751,6 +751,24 @@ def sample_lab(u8: np.ndarray, uv_pt: np.ndarray, mask: np.ndarray) -> list:
     return [round(float(v), 2) for v in L.to_lab(sel.mean(0, keepdims=True) / 255.0)[0]]
 
 
+def clear_pore_detail(mat):
+    """No adult pore detail on a child, in a block the app can still load.
+
+    A freshly baked body has no skin block and so no pore detail: leave it so.
+    The app's loader refuses a block without its curvature map, and refuses a
+    strength whose detail map is not declared, so neither is ever written.
+    """
+    shade = mat.get("extensions", {}).get("OPENCLINXR_skin_shade")
+    if shade is None:
+        return
+    for texture, strength in (("detailNormalTexture", "detailNormalStrength"),
+                              ("bodyDetailNormalTexture", "bodyDetailNormalStrength")):
+        if texture in shade:
+            shade[strength] = 0
+        else:
+            shade.pop(strength, None)
+
+
 def run(in_glb: Path, out_glb: Path, guide: Path | None = None,
         params: SkinParams | None = None) -> dict:
     # Phenotype route (params given): any dressed child GLB basename; age,
@@ -797,9 +815,7 @@ def run(in_glb: Path, out_glb: Path, guide: Path | None = None,
     for k in ("metallicRoughnessTexture", "normalTexture", "occlusionTexture"):
         mat.pop(k, None)
         pbr.pop(k, None)
-    ext = mat.setdefault("extensions", {}).setdefault("OPENCLINXR_skin_shade", {})
-    ext["detailNormalStrength"] = 0
-    ext["bodyDetailNormalStrength"] = 0
+    clear_pore_detail(mat)
 
     out_glb.parent.mkdir(parents=True, exist_ok=True)
     EMBED.write_glb(out_glb, doc, bytes(new_bin))

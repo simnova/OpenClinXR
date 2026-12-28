@@ -434,5 +434,22 @@ class ChildSkinTest(unittest.TestCase):
         self.assertEqual(float((f["w"][torso] > 0).mean()), 0.0)
 
 
+
+class PoreDetailTest(unittest.TestCase):
+    """The app refuses a skin block without a curvature map, and a strength without its map."""
+
+    def test_a_fresh_body_gets_no_partial_block(self):
+        mat = {"name": "mpfb_skin"}
+        CS.clear_pore_detail(mat)
+        self.assertEqual(mat, {"name": "mpfb_skin"})
+
+    def test_declared_detail_is_switched_off_and_undeclared_is_not_named(self):
+        shade = {"curvatureTexture": {"index": 4}, "detailNormalTexture": {"index": 5},
+                 "detailNormalStrength": 0.15, "bodyDetailNormalStrength": 0.2}
+        CS.clear_pore_detail({"extensions": {"OPENCLINXR_skin_shade": shade}})
+        self.assertEqual(shade, {"curvatureTexture": {"index": 4}, "detailNormalTexture": {"index": 5},
+                                 "detailNormalStrength": 0})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
