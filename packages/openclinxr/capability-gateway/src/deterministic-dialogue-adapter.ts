@@ -6,7 +6,7 @@ import type {
 } from "./types.js";
 
 export const AUTHORED_LOCAL_FIXTURE_PROVIDER_ID = "authored-local-fixture" as const;
-export const HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT =
+const HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT =
   "I can only respond as this simulated actor from information that has been appropriately elicited.";
 export const ACTOR_TURN_PLAN_CLAIM_SCOPE = "simulated_actor_behavior" as const;
 export const ACTOR_TURN_PLAN_NOT_EVIDENCE_FOR = [
@@ -172,7 +172,7 @@ export function assertDeterministicDialogueBinding(binding: CapabilityProviderBi
   }
 }
 
-export function resolveDeterministicActorTurnPlan(
+function resolveDeterministicActorTurnPlan(
   payload: DeterministicDialogueRequestPayload,
   catalog: AuthoredDialogueCatalog,
 ): FrozenActorTurnPlan {

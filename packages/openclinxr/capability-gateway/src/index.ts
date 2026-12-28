@@ -46,8 +46,6 @@ export type {
 export {
   AUTHORED_LOCAL_FIXTURE_PROVIDER_ID,
   createDeterministicDialogueAdapter,
-  HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT,
-  resolveDeterministicActorTurnPlan,
 } from "./deterministic-dialogue-adapter.js";
 export {
   evaluateCapabilityRoutingMatrix,

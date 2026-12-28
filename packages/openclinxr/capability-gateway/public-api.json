@@ -18,7 +18,6 @@
       "EncounterExecutableAssetGenerationRequest",
       "EncounterHumanoidRealismRequirements",
       "FrozenActorTurnPlan",
-      "HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT",
       "RuntimeProfile",
       "buildEncounterAssetGenerationPlan",
       "buildEncounterAssetGenerationPublicationTargets",
@@ -30,8 +29,7 @@
       "evaluateCapabilityRoutingMatrix",
       "evaluateRuntimeProviderReadinessSurface",
       "processEncounterAssetGenerationQueueMessage",
-      "processNextEncounterAssetGenerationQueueMessage",
-      "resolveDeterministicActorTurnPlan"
+      "processNextEncounterAssetGenerationQueueMessage"
     ]
   }
 }

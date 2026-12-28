@@ -18,10 +18,8 @@
 @openclinxr/asset-registry | selectAssetPipelineToolsForLane
 @openclinxr/asset-registry | validateAssetManifestStructure
 @openclinxr/asset-registry | verifyCommittedScenePlanAgainstDisk
-@openclinxr/capability-gateway | HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT
 @openclinxr/capability-gateway | evaluateCapabilityRoutingMatrix
 @openclinxr/capability-gateway | processEncounterAssetGenerationQueueMessage
-@openclinxr/capability-gateway | resolveDeterministicActorTurnPlan
 @openclinxr/domain | assemblyVisibleRevisions
 @openclinxr/domain | authoredContentIdentityEvidenceRef
 @openclinxr/domain | createScenarioBankDraft

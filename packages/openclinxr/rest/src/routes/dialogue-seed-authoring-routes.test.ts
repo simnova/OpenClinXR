@@ -3,8 +3,9 @@ import { signAuthToken } from "../../test/test-auth-token.js";
 import {
   AUTHORED_LOCAL_FIXTURE_PROVIDER_ID,
   type AuthoredDialogueCatalog,
-  HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT,
-  resolveDeterministicActorTurnPlan,
+  buildOpenClinXrCapabilityRoutingMatrix,
+  createDeterministicDialogueAdapter,
+  type FrozenActorTurnPlan,
 } from "@openclinxr/capability-gateway";
 import { describe, expect, it } from "vitest";
 import { ApiApplication } from "../api-application.js";
@@ -120,18 +121,26 @@ describe("dialogue-seed authoring preview route", () => {
     expect(response.status).toBe(200);
     const json = await response.json() as {
       ok: boolean;
-      preview: ReturnType<typeof resolveDeterministicActorTurnPlan>;
+      preview: FrozenActorTurnPlan;
       catalog: { scenarioId: string; actorIds: string[]; seedIds: string[] };
       liveProviderEnabled: boolean;
       providerExecutionAllowed: boolean;
       claimBoundary: string;
     };
-    const expected = resolveDeterministicActorTurnPlan({
-      scenarioId: "ed_chest_pain_priority_v1",
-      actorId: patient.actorId,
-      learnerUtterance: onsetSeed.learnerUtterance,
-      turnIndex: 0,
-    }, catalogFrom([onsetSeed]));
+    const binding = buildOpenClinXrCapabilityRoutingMatrix().bindings.find(
+      (entry) => entry.profile === "local-development" && entry.capabilityId === "model-dialogue",
+    );
+    if (binding === undefined) throw new Error("missing_local_development_model_dialogue_binding");
+    const expected = await createDeterministicDialogueAdapter(binding, catalogFrom([onsetSeed])).execute({
+      profile: "local-development",
+      capabilityId: "model-dialogue",
+      payload: {
+        scenarioId: "ed_chest_pain_priority_v1",
+        actorId: patient.actorId,
+        learnerUtterance: onsetSeed.learnerUtterance,
+        turnIndex: 0,
+      },
+    });
 
     expect(json.ok).toBe(true);
     expect(json.preview).toEqual(JSON.parse(JSON.stringify(expected)));
@@ -165,7 +174,7 @@ describe("dialogue-seed authoring preview route", () => {
     }));
     expect(response.status).toBe(200);
     const json = await response.json() as { preview: { spokenText: string } };
-    expect(json.preview.spokenText).toBe(HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT);
+    expect(json.preview.spokenText).toBe("I can only respond as this simulated actor from information that has been appropriately elicited.");
     expect(JSON.stringify(json)).not.toContain(HIDDEN_CANARY);
   });
 

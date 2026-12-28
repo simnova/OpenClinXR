@@ -1,7 +1,6 @@
 import {
   AUTHORED_LOCAL_FIXTURE_PROVIDER_ID,
-  HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT,
-  resolveDeterministicActorTurnPlan,
+  createDeterministicDialogueAdapter,
   type AuthoredDialogueCatalog,
 } from "@openclinxr/capability-gateway";
 import {
@@ -31,6 +30,7 @@ import {
   actorLocalAuthoredTurnIndex,
   authoredDialogueCatalogFromScenario,
   createDeterministicDialoguePort,
+  localDevelopmentModelDialogueBinding,
   recoverFrozenActorTurnPlanFromReplay,
 } from "./deterministic-dialogue-runtime.js";
 import { resolveCaseEmotionPolicy } from "./emotion-policy.js";
@@ -67,16 +67,20 @@ describe("deterministic dialogue runtime", () => {
       expect.arrayContaining(["live_provider_readiness", "clinical_validity", "exam_equivalence"]),
     );
 
-    const direct = resolveDeterministicActorTurnPlan(
-      {
+    const direct = await createDeterministicDialogueAdapter(
+      localDevelopmentModelDialogueBinding(),
+      chestPainCatalog(),
+    ).execute({
+      profile: "local-development",
+      capabilityId: "model-dialogue",
+      payload: {
         scenarioId: edChestPainScenario.scenarioId,
         actorId: "patient_robert_hayes_v1",
         learnerUtterance: ONSET,
         turnIndex: 0,
         stationRunId: harness.session.run.stationRunId,
       },
-      chestPainCatalog(),
-    );
+    });
     expect(JSON.stringify(generated.actorTurnPlan)).toBe(JSON.stringify({
       ...direct,
       gestureClipIds: [...direct.gestureClipIds],
@@ -109,7 +113,7 @@ describe("deterministic dialogue runtime", () => {
       conversationTurn: 4,
       learnerUtterance: HIDDEN_PROBE,
     });
-    expect(blocked.actorTurnPlan.spokenText).toBe(HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT);
+    expect(blocked.actorTurnPlan.spokenText).toBe("I can only respond as this simulated actor from information that has been appropriately elicited.");
     expect(blocked.actorTurnPlan.spokenText).not.toContain(FATHER_MI_CANARY);
     expect(blocked.response.text).not.toContain(FATHER_MI_CANARY);
 
@@ -278,7 +282,7 @@ describe("deterministic dialogue runtime", () => {
       "Please just tell me what is happening. Is it his heart?",
     );
     expect(a.nurse.actorTurnPlan.spokenText).toBe("He looks worse to me. I am getting the ECG machine and paging the team now.");
-    expect(a.patientHidden.actorTurnPlan.spokenText).toBe(HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT);
+    expect(a.patientHidden.actorTurnPlan.spokenText).toBe("I can only respond as this simulated actor from information that has been appropriately elicited.");
     expect(JSON.stringify(a.patientOnset.actorTurnPlan)).toBe(JSON.stringify(b.patientOnset.actorTurnPlan));
     expect(JSON.stringify(a.spouse.actorTurnPlan)).toBe(JSON.stringify(b.spouse.actorTurnPlan));
     expect(JSON.stringify(a.nurse.actorTurnPlan)).toBe(JSON.stringify(b.nurse.actorTurnPlan));

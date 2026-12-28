@@ -68,14 +68,6 @@
       {
         "name": "DeterministicDialogueRequestPayload",
         "kind": "type"
-      },
-      {
-        "name": "HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT",
-        "kind": "runtime"
-      },
-      {
-        "name": "resolveDeterministicActorTurnPlan",
-        "kind": "runtime"
       }
     ]
   },
