@@ -31,7 +31,7 @@ export type RunOptions = {
 };
 
 /** Seated bytes, the receipt note and the pinned solution that produced them. */
-export type RunResult = {
+type RunResult = {
   /** Seated GLB bytes. */
   glbBytes: Uint8Array;
   /** One-line provenance note for the receipt (solver, input hash, target, rest gap). */

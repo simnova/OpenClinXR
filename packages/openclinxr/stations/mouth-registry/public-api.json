@@ -2,7 +2,6 @@
   "entrypoints": {
     ".": [
       "Problem",
-      "RunResult",
       "Solution",
       "run"
     ]

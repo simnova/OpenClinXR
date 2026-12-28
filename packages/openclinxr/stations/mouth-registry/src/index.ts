@@ -15,5 +15,4 @@ export { run } from "./run.js";
 /** Solver input: the unseated asset and the cue track it must satisfy. */
 /** Solver output: scored frames plus the provenance the receipt records. */
 export type { Problem, Solution } from "@openclinxr/station-mouth-objective";
-/** Seated bytes, the receipt note and the pinned solution that produced them. */
-export type { RunResult } from "./run.js";
+// RunResult unpublished (ID3): consumers derive it from run via ReturnType.
