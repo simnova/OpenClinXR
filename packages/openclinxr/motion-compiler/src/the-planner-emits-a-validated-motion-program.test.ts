@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ComplianceRegionSchema } from "@openclinxr/shared-schemas";
 
 import {
   COMPLIANCE_TO_MOTION_REGION,
@@ -108,8 +108,6 @@ import {
  * (`OPENCLINXR_PROBE_REDS=1`), 5 passed (5).
  */
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = join(HERE, "..", "..", "..", "..");
 
 /**
  * The ten values authored in ComplianceRegionSchema, restated here so clause (3) has something to
@@ -314,32 +312,6 @@ async function shippedGuardingRow(): Promise<{ scenarioId: string; actorId: stri
   return { scenarioId: scenario.scenarioId, actorId: actor.actorId, row };
 }
 
-/**
- * Extract the literal members of a `Type.Union([...])` declaration from the schema SOURCE, by
- * bracket-balanced scan of the named binding. This reads the declared vocabulary structurally; it
- * is not a substring presence check. Limitation stated in the header.
- */
-function declaredUnionMembers(sourcePath: string, bindingName: string): string[] {
-  const src = readFileSync(sourcePath, "utf8");
-  const start = src.indexOf(`export const ${bindingName} = Type.Union([`);
-  if (start < 0) throw new Error(`${bindingName} is no longer declared as a Type.Union in ${sourcePath}`);
-  const open = src.indexOf("[", start);
-  let depth = 0;
-  let end = -1;
-  for (let i = open; i < src.length; i += 1) {
-    if (src[i] === "[") depth += 1;
-    else if (src[i] === "]") {
-      depth -= 1;
-      if (depth === 0) {
-        end = i;
-        break;
-      }
-    }
-  }
-  if (end < 0) throw new Error(`unbalanced union body for ${bindingName}`);
-  const body = src.slice(open, end + 1);
-  return [...body.matchAll(/Type\.Literal\(\s*"([^"]+)"\s*\)/g)].map((m) => m[1] as string);
-}
 
 describe("the planner emits a validated motion program", () => {
   it(
@@ -538,8 +510,9 @@ describe("the planner emits a validated motion program", () => {
   );
 
   it("the clinical touch vocabulary stays ten clinical sites and admits no effector or bone-track name", () => {
-    const schemas = join(REPO_ROOT, "packages/openclinxr/shared-schemas/src/schemas.ts");
-    const declared = declaredUnionMembers(schemas, "ComplianceRegionSchema");
+    const declared = (ComplianceRegionSchema as unknown as { anyOf: Array<{ const: string }> }).anyOf.map(
+      (member) => member.const,
+    );
 
     expect([...declared].sort()).toEqual([...KNOWN_COMPLIANCE_REGIONS].sort());
 

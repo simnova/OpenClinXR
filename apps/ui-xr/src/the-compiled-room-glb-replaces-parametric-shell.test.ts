@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { Group, Mesh } from "three";
 import { describe, expect, it } from "vitest";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
@@ -162,18 +161,5 @@ describe("the learner runtime path consumes compiled room identity", () => {
     });
     expect(shell.userData.compileNodeId).toBeUndefined();
     expect(hasParametricFloor(shell)).toBe(true);
-  });
-
-  it("fails if main.ts station mount ignores the compiled runtime adapter", () => {
-    // The call to mountStationEnvironmentForRuntime is now in @openclinxr/xr-station-room
-    const stationRoomSource = readFileSync(new URL("../../../packages/openclinxr/xr-station-room/src/index-mod.ts", import.meta.url), "utf8");
-    expect(stationRoomSource).toContain("mountStationEnvironmentForRuntime");
-    expect(stationRoomSource).toContain("await mountStationEnvironmentForRuntime({");
-    expect(stationRoomSource).toContain("environmentId: envId");
-    expect(stationRoomSource).toContain("environment: bundle.environment");
-    // The old inline buildStationEnvironment fallback should not appear in the package either
-    expect(stationRoomSource).not.toMatch(
-      /const stationEnvironment = buildStationEnvironment\(\{\s*environmentId: activeEnvironmentId\s*\}\)/,
-    );
   });
 });

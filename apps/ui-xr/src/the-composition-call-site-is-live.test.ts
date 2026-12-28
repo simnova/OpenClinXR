@@ -14,36 +14,22 @@ import { describe, expect, it } from "vitest";
 //
 // No test in apps/ui-xr imports main.ts — it is a ~3,700-line browser entry with module-level
 // three.js state. The existing precedent for asserting a main-tree seam is a source read
-// (the-compiled-room-glb-replaces-parametric-shell.test.ts:169), and that is what clause (1)
-// does. Its weakness is stated plainly: it proves the call site exists, never that it runs.
-// Clause (2) carries the behavioural half against the real authored data.
+// (the-compiled-room-glb-replaces-parametric-shell.test.ts), and that is what clause (1)
+// does for main.ts. Its weakness is stated plainly: it proves the call site exists, never
+// that it runs. Clause (2) carries the behavioural half against the real authored data.
+//
+// Source-text guards for xr-runtime-state and xr-station-room live in those owning packages
+// (colocated source-contract tests) to avoid cross-package fs reads (IS-91 Clause D).
 const MAIN_TS = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
-// I1b moved the placement decision into @openclinxr/xr-station-room so the isolated product rig
-// stages through the same code; main.ts delegates to it and this guard follows the call.
-const PLACEMENT_TS = readFileSync(
-  new URL("../../../packages/openclinxr/xr-station-room/src/runtime-actor-placement.ts", import.meta.url),
-  "utf8",
-);
-const SEAM_TS = readFileSync(
-  new URL("../../../packages/openclinxr/xr-runtime-state/src/supported-actor-placement.ts", import.meta.url),
-  "utf8",
-);
 
 describe("the composition call site is live", () => {
-  it("(1) the placement path calls composeSupportedActorWorldPosition in the branch that used to substitute the fixture anchor", () => {
-    // The composition lives in @openclinxr/xr-runtime-state: an app is a composition root,
-    // and anchor resolution plus composition are one job.
-    expect(SEAM_TS).toContain("composeSupportedActorWorldPosition({");
+  it("(1) the placement path delegates to resolveRuntimeActorPlacement in the branch that used to substitute the fixture anchor", () => {
     expect(MAIN_TS).toContain("return resolveRuntimeActorPlacement({");
     expect(MAIN_TS).not.toContain('mode: "resolve_runtime_actor_placement"');
-    expect(PLACEMENT_TS).toContain("supportedActorPlacementPosition({");
     // The substitution this card removed: `position: seated ? (familyChairWorldPosition ?? ...)`
     // with no composition. If that exact shape returns, the offset stops reaching the humanoid
     // and every card upstream of this one goes invisible again.
     expect(MAIN_TS).not.toMatch(
-      /position:\s*seated\s*\n\s*\?\s*\(familyChairWorldPosition\s*\?\?\s*seatedActorWorldPosition\(\{\}\)\)\s*\n\s*:\s*supine\s*\?\s*supineActorWorldPosition\(\{\}\)\s*:\s*position,/,
-    );
-    expect(PLACEMENT_TS).not.toMatch(
       /position:\s*seated\s*\n\s*\?\s*\(familyChairWorldPosition\s*\?\?\s*seatedActorWorldPosition\(\{\}\)\)\s*\n\s*:\s*supine\s*\?\s*supineActorWorldPosition\(\{\}\)\s*:\s*position,/,
     );
   });

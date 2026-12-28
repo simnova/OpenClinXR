@@ -284,13 +284,6 @@ describe("the runtime reproduces the frozen room digest", () => {
     expect(admission.observedGeometryRevision).toBe(REANCHORED_DIGEST);
     expect(admission.reproduced, "admission returned without re-solving the frozen layout").not.toBeNull();
     expect(digestOf(scene)).toBe(REANCHORED_DIGEST);
-    const admissionSource = readFileSync(
-      nodePath.join(REPO_ROOT, "packages/openclinxr/asset-registry/src/encounter-bundle-admission-mod.ts"),
-      "utf8",
-    );
-    expect(admissionSource).not.toMatch(/prepareObservedSceneForAdmission/u);
-    expect(admissionSource).not.toMatch(/restoreWallAnchorsMovedByGeneratedRoom/u);
-    expect(admissionSource).toMatch(/publishFrozenScenePlanAdmission\(/u);
     const mainSource = readFileSync(nodePath.join(REPO_ROOT, "apps/ui-xr/src/main.ts"), "utf8");
     expect(mainSource).toMatch(/admitFrozenScenePlanForObservedScene\(\{/u);
   });

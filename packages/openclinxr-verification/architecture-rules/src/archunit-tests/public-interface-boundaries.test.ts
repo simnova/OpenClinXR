@@ -6,8 +6,10 @@ import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
 import { packageInternalsImports } from "../checks/package-internals-imports.js";
 import {
   baselineDrift,
+  crossPackageFsReadsInTests,
   existingPackagesGrowth,
   fileCycleKey,
+  findCrossPackageFsReadsInSource,
   formatBaselineRow,
   isTestFilePath,
   parseBaselineRows,
@@ -331,6 +333,19 @@ describe("public interfaces (clauses A / B-bare / C2 / E-strict-new-packages)", 
       stale,
       `Baseline SCCs that disappeared or shrank — update the baseline in this change so\n` +
         `it only shrinks.\n  ${stale.join("\n  ")}`,
+    ).toEqual([]);
+  });
+
+  it("clause D: tests do not read another workspace package's or app's source/manifest files by filesystem path (zero tolerance)", () => {
+    const lines = scan.crossPackageFsReadViolations.map(
+      (v) => `${v.file} -> ${v.fsFunction}(${v.targetPath}) [${v.targetPackage ?? "unknown"}]`,
+    );
+    expect(
+      lines,
+      `Cross-package filesystem source reads in tests bypass the public interface and\n` +
+        `invalidate Turbo per-package caching. Assert through the dependency's public\n` +
+        `interface, move the source-text check into the owning package, or move a\n` +
+        `genuinely repo-wide invariant into architecture-rules.\n  ${lines.join("\n  ")}`,
     ).toEqual([]);
   });
 
@@ -870,6 +885,72 @@ describe("public-interface checker logic (temp fixtures)", () => {
         ),
       ).toEqual(["(existing-packages-manifest) [existing-packages-manifest-grew]"]);
       expect(scan.extractedViolations[0]?.detail).toContain("above its shrink-only ceiling of 1");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("clause D: finds cross-package fs reads in a test but ignores own-package, temp, and ui-xr/public reads", () => {
+    const dirs = [
+      { dirRel: "apps/ui-xr", name: "@openclinxr/ui-xr" },
+      { dirRel: "packages/openclinxr/foo", name: "@openclinxr/foo" },
+      { dirRel: "packages/openclinxr/bar", name: "@openclinxr/bar" },
+    ];
+    const src = [
+      `import { readFileSync, existsSync } from "node:fs";`,
+      `import { join } from "node:path";`,
+      `const own = readFileSync(join(__dirname, "./local-fixture.json"), "utf8");`,
+      `const other = readFileSync(join(process.cwd(), "packages/openclinxr/bar/src/thing.ts"), "utf8");`,
+      `const pub = existsSync("apps/ui-xr/public/xr-assets/room.glb");`,
+      `const tmp = readFileSync("/tmp/scratch.txt", "utf8");`,
+      `void own; void other; void pub; void tmp;`,
+    ].join("\n");
+    const hits = findCrossPackageFsReadsInSource(
+      "packages/openclinxr/foo/src/foo.test.ts",
+      src,
+      "packages/openclinxr/foo",
+      dirs,
+    );
+    expect(hits.map((h) => `${h.fsFunction}:${h.targetPath}:${h.targetPackage}`)).toEqual([
+      "readFileSync:packages/openclinxr/bar/src/thing.ts:@openclinxr/bar",
+    ]);
+  });
+
+  it("clause D: scans test files and reports cross-package reads (temp fixture)", () => {
+    const root = mkdtempSync(join(tmpdir(), `public-interfaces-clause-d-${process.pid}-`));
+    try {
+      const write = (rel: string, content: string): void => {
+        const abs = join(root, rel);
+        mkdirSync(join(abs, ".."), { recursive: true });
+        writeFileSync(abs, content);
+      };
+      write(
+        "packages/openclinxr/foo/package.json",
+        JSON.stringify({ name: "@openclinxr/foo", exports: { ".": { "openclinxr-source": "./src/index.ts" } } }),
+      );
+      write("packages/openclinxr/foo/src/index.ts", `export const foo = 1;\n`);
+      write(
+        "packages/openclinxr/foo/src/foo.test.ts",
+        [
+          `import { readFileSync } from "node:fs";`,
+          `readFileSync("packages/openclinxr/bar/src/index.ts", "utf8");`,
+          `readFileSync("apps/ui-xr/public/xr-assets/a.glb");`,
+          ``,
+        ].join("\n"),
+      );
+      write(
+        "packages/openclinxr/bar/package.json",
+        JSON.stringify({ name: "@openclinxr/bar", exports: { ".": { "openclinxr-source": "./src/index.ts" } } }),
+      );
+      write("packages/openclinxr/bar/src/index.ts", `export const bar = 2;\n`);
+      const dirs = [
+        { dirRel: "packages/openclinxr/foo", name: "@openclinxr/foo" },
+        { dirRel: "packages/openclinxr/bar", name: "@openclinxr/bar" },
+      ];
+      const violations = crossPackageFsReadsInTests(root, dirs);
+      expect(violations.map((v) => `${v.file} -> ${v.targetPath}`)).toEqual([
+        "packages/openclinxr/foo/src/foo.test.ts -> packages/openclinxr/bar/src/index.ts",
+      ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

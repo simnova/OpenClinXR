@@ -603,31 +603,13 @@ describe("the mounted support controls the posed patient", () => {
     // proves the call site passes these arguments, never that it runs. Clauses (a) to (j) carry
     // the behavioural half against the same production functions main.ts calls.
     const mainTs = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
-    // I1b: main.ts delegates the placement decision to xr-station-room's resolver.
-    const placementTs = readFileSync(
-      new URL("../../../packages/openclinxr/xr-station-room/src/runtime-actor-placement.ts", import.meta.url),
-      "utf8",
-    );
     expect(mainTs).toContain("return resolveRuntimeActorPlacement({");
     expect(mainTs).not.toContain('mode: "resolve_runtime_actor_placement"');
     expect(mainTs, "main.ts forwards the OBSERVED mounted set to the resolver").toContain(
       "mountedSupportInstanceIds,\n    scenarioId: selectedScenarioId(),",
     );
-    expect(placementTs).toContain("supportedActorPlacementPosition({");
-    expect(placementTs, "the live caller passes the OBSERVED mounted set").toContain(
-      "mountedSupportInstanceIds: input.mountedSupportInstanceIds,",
-    );
-    // U7c: the computed supportInstanceId (placement's own, or the room
-    // support surface for an authored placeholder patient) is what passes.
-    expect(placementTs, "the live caller passes the required support instance").toContain(
-      "{ supportInstanceId }",
-    );
-    expect(placementTs, "the live caller passes the PERSISTED authored offset").toContain(
-      "{ authoredOffsetMeters: placement.plantOffsetMeters }",
-    );
-    expect(placementTs, "the verdict rides back on the record instead of being warned about").toContain(
-      "supportAcceptance: supported.supportAcceptance",
-    );
+    // Source-text guards for xr-station-room runtime-actor-placement live in
+    // packages/openclinxr/xr-station-room/src/runtime-actor-placement.source-contract.test.ts (IS-91 Clause D).
     expect(mainTs, "the staging context forwards what the scene observed").toContain(
       "actorPlacement: (actorId, fallback, mounted) => runtimeActorPlacement(actorId, fallback, mounted)",
     );
@@ -777,18 +759,13 @@ describe("the mounted support controls the posed patient", () => {
     );
     expect(appliedScale).toBeCloseTo(patient.scale.x, 9);
     expect(appliedScale).not.toBeCloseTo(patient.scale.x * patient.scale.x, 3);
-    // AND THE CONTRACT ITSELF, read from the shipped loader rather than from the reproduction
-    // above: the loaded child is forced to identity scale and zero yaw, so whatever scale the
-    // outer slot carries is applied exactly once and the GLB's own scale cannot multiply it a
-    // second time. Stated precisely because framing OWNS the supine slot scale
+    // AND THE CONTRACT ITSELF: the shipped loader forces the loaded child to identity scale and
+    // zero yaw, so whatever scale the outer slot carries is applied exactly once and the GLB's own
+    // scale cannot multiply it a second time. Source-text guard lives in
+    // packages/openclinxr/xr-asset-loading/src/generated-loaders.source-contract.test.ts (IS-91 Clause D).
+    // Stated precisely because framing OWNS the supine slot scale
     // (encounter-actor-framing.ts:143 sets 0.82), so an authored scale of 2 never reaches the
     // slot; what is proved is single application, not that an authored scale survives framing.
-    const loaderSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-asset-loading/src/generated-loaders.ts", import.meta.url),
-      "utf8",
-    );
-    expect(loaderSource).toContain("humanoid.scale.set(1, 1, 1);");
-    expect(loaderSource).toContain("humanoid.rotation.y = 0;");
     observe("changed-glb-scale-refuses", "scale applied to a loaded child once, against the doubled value a second multiplication would produce; the loader forces the child to identity scale", "ratio", `applied=${appliedScale.toFixed(6)} slot=${patient.scale.x.toFixed(6)} doubled=${(patient.scale.x * patient.scale.x).toFixed(6)}`);
   }, 180_000);
 

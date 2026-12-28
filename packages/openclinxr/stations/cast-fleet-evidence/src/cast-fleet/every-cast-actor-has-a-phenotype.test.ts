@@ -1,6 +1,6 @@
-import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -77,8 +77,8 @@ import { describe, expect, it } from "vitest";
  *   - **Nothing about clinical correctness.** This counts fields; it cannot say a phenotype is right.
  */
 
-const REPO_ROOT = repoRoot();
-const EXPORT_PATH = "packages/openclinxr/scenario-fixtures/generated/actor-phenotype.v1.json";
+const REPO_ROOT = dirname(fileURLToPath(import.meta.url));
+const EXPORT_PATH = "actor-phenotype.v1.json"; // colocated copy of packages/openclinxr/scenario-fixtures/generated/actor-phenotype.v1.json
 
 /** Every actor slot `humanoid-runtime-asset-url.ts` resolves to a humanoid. */
 const CAST: ReadonlyArray<readonly [string, string]> = [

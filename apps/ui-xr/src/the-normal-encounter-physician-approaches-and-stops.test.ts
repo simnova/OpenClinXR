@@ -830,26 +830,9 @@ describe("the normal encounter physician approaches and stops", () => {
 
     // ── (i) SC-00's FROZEN RUBRIC, ON THE ACTUAL LOADED SKELETON AND SKIN ─────────────────────
     // The loaded child's transform contract is reproduced from the loader's own source, and the
-    // source is read here so a change to the loader breaks this claim rather than invalidating it
-    // silently.
-    const loaderSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-asset-loading/src/generated-loaders.ts", import.meta.url),
-      "utf8",
-    );
-    expect(loaderSource).toContain("ctx.resolveEffectiveVerticalOffset({");
-    expect(loaderSource).toContain("humanoid.position.set(0, effectiveVerticalOffset, 0)");
-    expect(loaderSource).toContain("humanoid.rotation.y = 0;");
-    expect(loaderSource).toContain("humanoid.scale.set(1, 1, 1);");
-    // AND THE FRAME LOOP NO LONGER TRANSLATES A STANDING BODY VERTICALLY. Read from source for the
-    // same reason: the harness reproduces the loop's idle terms, and a loop that reintroduced a
-    // rigid bob would put toes back under the floor while this file kept passing.
-    const frameLoopSource = readFileSync(
-      new URL("../../../packages/openclinxr/xr-humanoid-animation/src/animation-loop.ts", import.meta.url),
-      "utf8",
-    );
-    expect(frameLoopSource).toContain("slot.root.position.y = slot.baseY;");
-    expect(frameLoopSource).not.toContain("slot.root.position.y = slot.baseY + breathing");
-    expect(frameLoopSource).toContain("slot.root.scale.y = slot.baseScaleY + breathing * 0.012");
+    // frame loop's no-vertical-bob contract is guarded by colocated source-contract tests in the
+    // owning packages (xr-asset-loading, xr-humanoid-animation) to avoid cross-package fs reads
+    // (IS-91 Clause D).
 
     const walkEnd = run.frames.findIndex((frame) => frame.phase === "settling");
     const stopStart = run.frames.findIndex((frame) => frame.phase === "arrived");

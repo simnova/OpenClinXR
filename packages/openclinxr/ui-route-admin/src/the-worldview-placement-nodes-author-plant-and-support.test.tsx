@@ -45,10 +45,7 @@ describe("the worldview placement nodes author plant and support", () => {
     expect(panel).not.toMatch(/min=\{0\}/u);
   });
 
-  it("(2) COUNTERWEIGHT: compile graph canvas remains (read-only today)", () => {
-    const canvas = readFileSync(join(SRC, "../../ui-shared/src/admin-compile-graph-canvas.tsx"), "utf8");
-    expect(canvas).toContain("CompileGraphCanvas");
-  });
+  // (2) COUNTERWEIGHT moved to ui-shared owning package source-wiring test.
 });
 
 // NOT TESTED: clinical staging consult; live room capture; #167.
