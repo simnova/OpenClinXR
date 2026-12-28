@@ -44,9 +44,7 @@
 @openclinxr/scenario-runtime | buildInitialSceneSpec
 @openclinxr/scenario-runtime | initialSceneSpecPermitsPromotion
 @openclinxr/shared-schemas | CHILD_GARMENT_MARKS
-@openclinxr/shared-schemas | ChildGarmentMark
 @openclinxr/shared-schemas | validateModelProviderAudit
-@openclinxr/shared-schemas | validateProviderAuditRecord
 @openclinxr/shared-schemas | validateVoiceProviderAudit
 @openclinxr/station-render-parity | parseCaptureArgs
 @openclinxr/station-render-parity | runRuntimeCapture

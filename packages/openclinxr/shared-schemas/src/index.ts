@@ -25,7 +25,6 @@ export {
   pediatricianClinicalSignoffProblem,
   REVIEWER_SPECIALTIES,
   sensitiveExamRequestAboutChild,
-  type ChildGarmentMark,
   type ReviewerSpecialty,
 } from "./child-safety.js";
 export {
@@ -76,7 +75,6 @@ export {
   validateDynamicEncounterFactoryProjectionArtifact,
   validateModelProviderAudit,
   validatePatientNote,
-  validateProviderAuditRecord,
   validateProviderHealth,
   validateReviewPacket,
   validateScenario,

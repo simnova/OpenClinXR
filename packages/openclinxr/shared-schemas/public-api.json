@@ -35,7 +35,6 @@
       "validateDynamicEncounterFactoryProjectionArtifact",
       "validateModelProviderAudit",
       "validatePatientNote",
-      "validateProviderAuditRecord",
       "validateProviderHealth",
       "validateReviewPacket",
       "validateScenario",

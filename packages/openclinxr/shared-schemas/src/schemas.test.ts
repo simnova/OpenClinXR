@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validateModelProviderAudit, validatePatientNote, validateProviderAuditRecord, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent, validateVoiceProviderAudit } from "./index.js";
+import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validateModelProviderAudit, validatePatientNote, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent, validateVoiceProviderAudit } from "./index.js";
 import { validateActorCard, validateDynamicEncounterFactoryPlanningProjection, validateExamBlueprint, validateSharedAssetLibraryReuse, validateStationRun } from "./validators.js";
 
 describe("OpenClinXR shared schemas", () => {
@@ -1033,7 +1033,7 @@ describe("OpenClinXR shared schemas", () => {
 
   it("accepts provider audit records with request identity, runtime, latency, and safety status", () => {
     expect(
-      validateProviderAuditRecord({
+      validateModelProviderAudit({
         requestId: "model-request-001",
         providerId: "mock-model",
         modelId: "deterministic-mock",
@@ -1050,7 +1050,7 @@ describe("OpenClinXR shared schemas", () => {
 
   it("rejects provider audit records without request identity or safety status", () => {
     expect(
-      validateProviderAuditRecord({
+      validateModelProviderAudit({
         providerId: "mock-model",
         modelId: "deterministic-mock",
         modelVersion: "1.0.0",
@@ -1063,7 +1063,7 @@ describe("OpenClinXR shared schemas", () => {
     ).toBe(false);
 
     expect(
-      validateProviderAuditRecord({
+      validateModelProviderAudit({
         requestId: "   ",
         providerId: "mock-model",
         modelId: "deterministic-mock",

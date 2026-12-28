@@ -113,11 +113,6 @@
         "via": "own-test"
       },
       {
-        "name": "validateProviderAuditRecord",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "validateProviderHealth",
         "kind": "runtime",
         "via": "own-test"

@@ -552,7 +552,7 @@ export function validateProviderHealth(value: unknown): ValidationResult {
   return { ok: true };
 }
 
-export function validateProviderAuditRecord(value: unknown): ValidationResult {
+function validateProviderAuditRecord(value: unknown): ValidationResult {
   const structural = validateWith(providerAuditRecordValidator, value);
   if (!structural.ok) {
     return structural;
