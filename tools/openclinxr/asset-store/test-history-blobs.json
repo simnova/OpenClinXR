@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "ref": "1439e023f",
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.glb",
+      "gitBlob": "d8d647ed53ab0c6a08f2366be50b283700795687",
+      "sha256": "1e90c396b7eeba779fa33be9ebfffef3a76f4b15c28b1f63b7e85656be4f980b",
+      "bytes": 14341940,
+      "consumer": "packages/openclinxr/factory-station-core/src/a-material-only-stage-repins-no-geometry-file.test.ts"
+    },
+    {
+      "ref": "1439e023f",
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.glb",
+      "gitBlob": "54e7959c87a117290af6610e160a97dcd79b7ab6",
+      "sha256": "4707db8662d8de790370efaf3356b41780f5ee0b880470ef496d70b82f79a27e",
+      "bytes": 11734352,
+      "consumer": "packages/openclinxr/factory-station-core/src/a-material-only-stage-repins-no-geometry-file.test.ts"
+    },
+    {
+      "ref": "1439e023f",
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+      "gitBlob": "594e5959029fd662c33ac08f986a15512beaa72f",
+      "sha256": "1fd58873ddba9519d442396635bd2d91a08c8b4b63606b186ecc56a9c0f5cb8b",
+      "bytes": 13327592,
+      "consumer": "packages/openclinxr/factory-station-core/src/a-material-only-stage-repins-no-geometry-file.test.ts"
+    },
+    {
+      "ref": "d78d602fb",
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.glb",
+      "gitBlob": "6c3d7bb5affa4eb54a456ec1c64fcfb85c371c6b",
+      "sha256": "82bd15663737ea871e62df917db5c36e16ff447bd88ad3b973e0b15d548e12ce",
+      "bytes": 35332712,
+      "consumer": "packages/openclinxr/factory-station-core/src/a-material-only-stage-repins-no-geometry-file.test.ts"
+    },
+    {
+      "ref": "d78d602fb",
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.glb",
+      "gitBlob": "f9ccc12f903623c47298ceacda506dbd8ea049ee",
+      "sha256": "d0c15d7166cda923d209f74bf2f488e6b5907ee6c6f70d3411f1742f30b8861b",
+      "bytes": 30184040,
+      "consumer": "packages/openclinxr/factory-station-core/src/a-material-only-stage-repins-no-geometry-file.test.ts"
+    },
+    {
+      "ref": "15045a543",
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+      "gitBlob": "aa9eafa203d841b62eb106bd97b1d3e1a7a30fa8",
+      "sha256": "9f7e3c13abe278e35f9b7f53a1dc9069a36db8a3cca1a5d34ad4048e3de52be0",
+      "bytes": 31816816,
+      "consumer": "packages/openclinxr/factory-station-core/src/a-material-only-stage-repins-no-geometry-file.test.ts"
+    },
+    {
+      "ref": "e206a186b",
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+      "gitBlob": "2beb49481a824f285859be9f6e49ab42791aef24",
+      "sha256": "b8bf4466dabdbf85b53e2c2e1f73d4d02ad00068e5db468b1e276335a4746ca4",
+      "bytes": 39701572,
+      "consumer": "packages/openclinxr/factory-station-core/src/a-material-only-stage-repins-no-geometry-file.test.ts"
+    }
+  ]
+}

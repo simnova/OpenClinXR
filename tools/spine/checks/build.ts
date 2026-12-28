@@ -4,15 +4,56 @@ import {
   affectedContext,
   affectedPackagesForScript,
   type Check,
+  dependenciesClosure,
   fail,
   logMode,
+  packageForFile,
   runCmd,
   runPackagesBuild,
   runTurboBuild,
   tailOf,
   tmpDir,
+  type WorkspacePackage,
   workspacePackagesOrEmpty,
 } from "../lib.js";
+import { repoWideTestFiles } from "../repo-wide-tests.js";
+import { includedTestFiles } from "./unit.js";
+
+/**
+ * Turbo build filters for an affected run: the diff-affected build packages
+ * plus every workspace package owning a repo-wide (always-run) test that can
+ * pull a build into the run — its own `build` script, or a build script on a
+ * (transitive) workspace dependency.
+ *
+ * `runTurboBuild` passes each name as `turbo run build --filter=<pkg>`, and
+ * the `build` task declares `dependsOn: ["^build", ...]` (turbo.json), so
+ * filtering an owner also builds its declared workspace dependencies (e.g.
+ * `@openclinxr/xr-sync-server` pulls in `@openclinxr/xr-sync-client`, and
+ * `@openclinxr/ui-xr-iwsdk-spike` pulls in `@openclinxr/iwsdk-spike`).
+ * Without the owners, a diff that touches none of them (an apps/api-only
+ * change) leaves those `dist/` trees unbuilt on a clean checkout, and the
+ * repo-wide tests that affected-mode unit always runs fail against the
+ * missing builds.
+ */
+export function buildTargetsForAffectedRun(
+  affectedNames: readonly string[],
+  packages: readonly WorkspacePackage[],
+  repoWideFiles: readonly string[],
+): string[] {
+  const byName = new Map(packages.map((pkg) => [pkg.name, pkg] as const));
+  const targets = new Set<string>(affectedNames);
+  const owners = new Set<string>();
+  for (const file of repoWideFiles) {
+    const owner = packageForFile(file, packages);
+    if (owner) owners.add(owner.name);
+  }
+  for (const name of owners) {
+    const closure = dependenciesClosure([name], packages);
+    const canPullBuild = [...closure].some((dep) => byName.get(dep)?.scripts.includes("build") ?? false);
+    if (canPullBuild) targets.add(name);
+  }
+  return [...targets].sort();
+}
 
 async function assertGateRejectsBadFile(): Promise<void> {
   const dir = tmpDir("spine-build-plant-");
@@ -42,12 +83,20 @@ export const buildCheck: Check = {
             ? "workspace graph unavailable"
             : `changed code outside every package (${plan.unknown.slice(0, 3).join(", ")})`;
         logMode("build", "full", `base=${ctx.base} ${why}; running packages:build`);
-      } else if (plan.names.length === 0) {
-        logMode("build", "affected", `base=${ctx.base} changed=${ctx.changed.length} no package build affected; nothing to build`);
-        return;
       } else {
-        logMode("build", "affected", `base=${ctx.base} changed=${ctx.changed.length} packages=${plan.names.join(",")}`);
-        await runTurboBuild(plan.names, "build");
+        // Affected-mode unit always runs the repo-wide tests, so their
+        // owners (and, via turbo `^build`, the owners' workspace
+        // dependencies) must be built even when the diff touches none of
+        // them — otherwise a clean checkout has no `dist/` for those tests
+        // to read. When nothing is affected and no repo-wide owner can pull
+        // a build, there is still nothing to do.
+        const targets = buildTargetsForAffectedRun(plan.names, packages, repoWideTestFiles(includedTestFiles()));
+        if (targets.length === 0) {
+          logMode("build", "affected", `base=${ctx.base} changed=${ctx.changed.length} no package build affected; nothing to build`);
+          return;
+        }
+        logMode("build", "affected", `base=${ctx.base} changed=${ctx.changed.length} packages=${targets.join(",")}`);
+        await runTurboBuild(targets, "build");
         return;
       }
     } else if (ctx.base !== undefined) {

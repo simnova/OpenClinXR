@@ -33,6 +33,12 @@ export {
 export {
   registerGeneratedHumanoidAnimation,
 } from "./humanoid-animation.js";
+export type {
+  LoadTelemetryBootEvidence,
+} from "./load-telemetry-runtime.js";
+export {
+  createLoadTelemetryRuntime,
+} from "./load-telemetry-runtime.js";
 export {
   tintGeneratedSceneMaterials,
 } from "./material-tint.js";

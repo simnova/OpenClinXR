@@ -8,10 +8,14 @@ import {
   checkManifest,
   gitBlobOf,
   ingest,
+  loadHistoryManifest,
   loadManifest,
   MANIFEST_REPO_PATH,
   materializeEntry,
+  prefetchHistoryBlobs,
   runCheck,
+  sha256Of,
+  validateHistoryManifest,
   validateManifest,
   withGitignoreBlock,
   writeManifestAndIgnore,
@@ -160,9 +164,54 @@ describe("runtime assets: bytes in the store, recipe and provenance in git", () 
   });
 });
 
+describe("history prefetch (IS-83): historical test blobs local before timed tests", () => {
+  it("prefetch verifies a present blob against rev-parse and sha256, and refuses a wrong pin", () => {
+    const { repo } = fixture();
+    const bytes = Buffer.alloc(4096, 9);
+    put(repo, "public/historical.dat", bytes);
+    git(repo, ["add", "public/historical.dat"]);
+    git(repo, ["commit", "-q", "-m", "historical"]);
+    const entry = {
+      ref: git(repo, ["rev-parse", "HEAD"]),
+      path: "public/historical.dat",
+      gitBlob: gitBlobOf(bytes),
+      sha256: sha256Of(bytes),
+      bytes: bytes.length,
+      consumer: "public/actor.provenance.json",
+    };
+    expect(prefetchHistoryBlobs(repo, { schemaVersion: 1, entries: [entry] }, { offline: true })).toEqual([entry]);
+    expect(() => prefetchHistoryBlobs(repo, { schemaVersion: 1, entries: [{ ...entry, sha256: "0".repeat(64) }] }, { offline: true })).toThrow(/does not hash/u);
+    expect(() => prefetchHistoryBlobs(repo, { schemaVersion: 1, entries: [{ ...entry, gitBlob: "0".repeat(40) }] }, { offline: true })).toThrow(/resolves/u);
+  });
+
+  it("history validation refuses bad refs, hashes, paths and duplicates", () => {
+    const good = { ref: "1439e023f", path: "a/b.glb", gitBlob: "d".repeat(40), sha256: "c".repeat(64), bytes: 3, consumer: "a/b.test.ts" };
+    expect(validateHistoryManifest({ schemaVersion: 1, entries: [good] }).entries).toHaveLength(1);
+    for (const bad of [
+      { ...good, ref: "main" },
+      { ...good, ref: "XYZ" },
+      { ...good, sha256: "XYZ" },
+      { ...good, gitBlob: "1" },
+      { ...good, path: "../x" },
+      { ...good, consumer: "../x" },
+    ]) {
+      expect(() => validateHistoryManifest({ schemaVersion: 1, entries: [bad] })).toThrow(/refused/u);
+    }
+    expect(() => validateHistoryManifest({ schemaVersion: 1, entries: [good, good] })).toThrow(/duplicate/u);
+    expect(() => validateHistoryManifest({ schemaVersion: 1, entries: [] })).toThrow(/refused/u);
+  });
+});
+
 describe("the shipped manifest", () => {
   it("every entry names a tracked recipe/provenance file that exists, and its bytes are not tracked", () => {
     const repo = git(dirname(new URL(import.meta.url).pathname), ["rev-parse", "--show-toplevel"]);
     expect(runCheck(repo)).toEqual([]);
+  });
+
+  it("every history entry's gitBlob is what its ref:path resolves to (trees only, no blob fetch)", () => {
+    const repo = git(dirname(new URL(import.meta.url).pathname), ["rev-parse", "--show-toplevel"]);
+    for (const e of loadHistoryManifest(repo).entries) {
+      expect(git(repo, ["rev-parse", `${e.ref}:${e.path}`]), `${e.ref}:${e.path} consumer=${e.consumer}`).toBe(e.gitBlob);
+    }
   });
 });

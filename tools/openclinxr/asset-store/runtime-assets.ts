@@ -21,6 +21,11 @@
  *   ingest <path>... [--provenance <tracked file>] [--recipe <tracked file>]...
  *   check
  *   publish-ci <path>...
+ *   prefetch-history
+ *     Batch-fetch (one git fetch, into the object store only) the historical
+ *     blobs listed in test-history-blobs.json and verify each against its
+ *     pinned sha256. CI runs this before `pnpm spine` so a blob:none clone's
+ *     lazy promisor fetch never happens inside a timed test (IS-83).
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -30,6 +35,7 @@ import path from "node:path";
 import { readStoreRefBytes } from "../evidence/asset-store/resolve-store-ref.js";
 
 export const MANIFEST_REPO_PATH = "tools/openclinxr/asset-store/runtime-assets.json";
+export const HISTORY_MANIFEST_REPO_PATH = "tools/openclinxr/asset-store/test-history-blobs.json";
 export const DEFAULT_STORE = "/Volumes/files/openclinxr-assets/store";
 export const CAS_SUBDIR = "sha256";
 export const GITIGNORE_BEGIN = `# >>> asset-store: generated from ${MANIFEST_REPO_PATH}; edit with pnpm assets:ingest >>>`;
@@ -95,6 +101,54 @@ export function validateManifest(raw: unknown): AssetManifest {
 
 export function loadManifest(repo: string): AssetManifest {
   return validateManifest(JSON.parse(readFileSync(path.join(repo, MANIFEST_REPO_PATH), "utf8")));
+}
+
+export interface HistoryBlobEntry {
+  /** Short or full commit sha naming the revision the consumer test reads. */
+  ref: string;
+  /** Repo path at `ref`. */
+  path: string;
+  /** Git blob id at `ref:path`; the CI batch-fetch key. */
+  gitBlob: string;
+  /** sha256 of the blob bytes; the consumer test pins the same value. */
+  sha256: string;
+  bytes: number;
+  /** Tracked test file that reads these bytes via `git show <ref>:<path>`. */
+  consumer: string;
+}
+
+export interface HistoryManifest {
+  schemaVersion: 1;
+  entries: HistoryBlobEntry[];
+}
+
+const HISTORY_REF = /^[0-9a-f]{7,40}$/u;
+
+export function validateHistoryManifest(raw: unknown): HistoryManifest {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) refuse("history manifest is not an object");
+  const m = raw as Record<string, unknown>;
+  if (m["schemaVersion"] !== 1) refuse("history manifest schemaVersion 1");
+  if (!Array.isArray(m["entries"]) || m["entries"].length === 0) refuse("history manifest entries is not a non-empty array");
+  const seen = new Set<string>();
+  const entries = (m["entries"] as unknown[]).map((e): HistoryBlobEntry => {
+    if (e === null || typeof e !== "object" || Array.isArray(e)) refuse("history entry is not an object");
+    const r = e as Record<string, unknown>;
+    if (typeof r["ref"] !== "string" || !HISTORY_REF.test(r["ref"])) refuse(`bad ref for history entry ${String(r["ref"])}`);
+    const p = safeRepoPath(r["path"], "history entry path");
+    const key = `${r["ref"]}:${p}`;
+    if (seen.has(key)) refuse(`duplicate history entry ${key}`);
+    seen.add(key);
+    if (typeof r["gitBlob"] !== "string" || !HEX40.test(r["gitBlob"])) refuse(`bad gitBlob for ${key}`);
+    if (typeof r["sha256"] !== "string" || !HEX64.test(r["sha256"])) refuse(`bad sha256 for ${key}`);
+    if (typeof r["bytes"] !== "number" || !Number.isInteger(r["bytes"]) || r["bytes"] <= 0) refuse(`bad bytes for ${key}`);
+    const consumer = safeRepoPath(r["consumer"], `consumer for ${key}`);
+    return { ref: r["ref"], path: p, gitBlob: r["gitBlob"], sha256: r["sha256"], bytes: r["bytes"], consumer };
+  });
+  return { schemaVersion: 1, entries };
+}
+
+export function loadHistoryManifest(repo: string): HistoryManifest {
+  return validateHistoryManifest(JSON.parse(readFileSync(path.join(repo, HISTORY_MANIFEST_REPO_PATH), "utf8")));
 }
 
 /** One key per line, so a sha256 never shares a line with a .glb path (thinning pin rule). */
@@ -266,6 +320,42 @@ function prefetchBlobs(repo: string, oids: string[]): void {
   } catch {
     // per-object lazy fetch in bytesFromGit is the fallback
   }
+}
+
+/**
+ * IS-83: make every historical test blob a local object before any timed test
+ * runs. In CI's blob:none clone none of these blobs is present (checkout
+ * fetches trees/commits only; materialize fetches current manifest blobs
+ * only), so `git show <ref>:<path>` inside a test lazily fetches each
+ * 11-40 MB blob over the network, one synchronous fetch at a time - the
+ * 30 s testTimeout failure. One batched fetch here (the same request shape
+ * as materialize's prefetch) moves that cost to an untimed CI step; every
+ * blob is then sha256-verified and checked against `rev-parse <ref>:<path>`
+ * (trees are local in a blob:none clone), so a missing or stripped blob
+ * fails this step fast instead of timing out or silently reading earlier
+ * bytes. Writes no working-tree file: the consumer reads by ref:path.
+ */
+export function prefetchHistoryBlobs(repo: string, manifest: HistoryManifest, opts: { offline?: boolean } = {}): HistoryBlobEntry[] {
+  if (!opts.offline) prefetchBlobs(repo, manifest.entries.map((e) => e.gitBlob));
+  for (const entry of manifest.entries) {
+    let resolved: string;
+    try {
+      resolved = git(repo, ["rev-parse", `${entry.ref}:${entry.path}`]).toString("utf8").trim();
+    } catch {
+      return refuse(`history blob ${entry.ref}:${entry.path} does not resolve in this clone (full-history trees required; CI uses fetch-depth: 0)`);
+    }
+    if (resolved !== entry.gitBlob) refuse(`history manifest gitBlob for ${entry.ref}:${entry.path} is ${entry.gitBlob}, this clone resolves ${resolved}`);
+    let bytes: Buffer;
+    try {
+      bytes = git(repo, ["cat-file", "blob", entry.gitBlob], { env: opts.offline ? { GIT_NO_LAZY_FETCH: "1" } : {} });
+    } catch {
+      return refuse(`history blob ${entry.gitBlob} (${entry.ref}:${entry.path}, consumer ${entry.consumer}) is not present and could not be fetched; run assets:prefetch-history on a clone with network and origin`);
+    }
+    if (bytes.length !== entry.bytes || sha256Of(bytes) !== entry.sha256) {
+      refuse(`history blob ${entry.gitBlob} (${entry.ref}:${entry.path}) does not hash to the history manifest sha256 ${entry.sha256}`);
+    }
+  }
+  return manifest.entries;
 }
 
 export async function materialize(repo: string, manifest: AssetManifest, opts: MaterializeOptions): Promise<MaterializeResult[]> {
@@ -449,7 +539,12 @@ async function main(argv: string[]): Promise<number> {
     console.log(`assets:publish-ci pushed ${refs.length} blob refs`);
     return 0;
   }
-  console.error("usage: runtime-assets.ts materialize|ingest|check|publish-ci");
+  if (cmd === "prefetch-history") {
+    const verified = prefetchHistoryBlobs(repo, loadHistoryManifest(repo));
+    console.log(`assets:prefetch-history ${verified.length} entries: all historical blobs present and sha256-verified`);
+    return 0;
+  }
+  console.error("usage: runtime-assets.ts materialize|ingest|check|publish-ci|prefetch-history");
   return 2;
 }
 

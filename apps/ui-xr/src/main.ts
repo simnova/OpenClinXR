@@ -34,8 +34,10 @@ import {
   addHumanoidSourceComparatorFaceReviewCues as addPackageHumanoidSourceComparatorFaceReviewCues,
   clinicalTouchResponseClipNamesForActor as clinicalPackageTouchResponseClipNamesForActor,
   comparatorCaptureSubjectActorId as comparatorPackageCaptureSubjectActorId,
+  createLoadTelemetryRuntime,
   gazeProbeAnimationClipNamesFromGltf as gazePackageProbeAnimationClipNamesFromGltf,
   hasAuthoredClinicalIdlePoseClip as hasPackageAuthoredClinicalIdlePoseClip,
+  type LoadTelemetryBootEvidence,
   loadGeneratedEquipmentIntoSceneSlot as loadPackageGeneratedEquipmentIntoSceneSlot,
   neutralizeGeneratedHumanoidMorphTargets as neutralizePackageGeneratedHumanoidMorphTargets,
   type AssetLoadingContext as PackageAssetLoadingContext,
@@ -438,15 +440,6 @@ type OpenClinXrFrameStats = ManualPerformanceFrameStats;
 
 type OpenClinXrInputEvidence = ManualPerformanceInputEvidence;
 
-type OpenClinXrBootEvidence = {
-  app: "ui-xr";
-  events: Array<{
-    phase: string;
-    atMs: number;
-    error?: string;
-  }>;
-};
-
 type OpenClinXrTraceLatencyEvidence = ManualPerformanceTraceLatencyEvidence;
 
 type XrHeadsetSelectSource = Extract<OpenClinXrTraceLatencyEvidence["source"], "xr_controller_select" | "xr_hand_select">;
@@ -488,7 +481,7 @@ declare global {
     __openClinXrExperienceModeEvidence?: XrExperienceModeEvidence;
     __openClinXrInputEvidence?: OpenClinXrInputEvidence;
     __openClinXrExamineeLocomotionEvidence?: ExamineeLocomotionEvidence;
-    __openClinXrBootEvidence?: OpenClinXrBootEvidence;
+    __openClinXrBootEvidence?: LoadTelemetryBootEvidence;
     __openClinXrTraceLatencyEvidence?: OpenClinXrTraceLatencyEvidence;
     __openClinXrSelectedCaseAudio?: ReturnType<ReturnType<typeof createActorAudioRuntime>["caseAudio"]["snapshot"]>;
     __openClinXrXrEntryEvidence?: OpenClinXrXrEntryEvidence;
@@ -620,20 +613,16 @@ function requireElement<TElement extends Element>(selector: string): TElement {
   return element;
 }
 
-const bootStartedAtMs = performance.now();
-
-function recordBootPhase(phase: string, error?: unknown): void {
-  const current: OpenClinXrBootEvidence = window.__openClinXrBootEvidence ?? { app: "ui-xr", events: [] };
-  const nextEvent = {
-    phase,
-    atMs: Number((performance.now() - bootStartedAtMs).toFixed(2)),
-    ...(error === undefined ? {} : { error: formatUnknownError(error) }),
-  };
-  window.__openClinXrBootEvidence = {
-    ...current,
-    events: [...current.events, nextEvent].slice(-30),
-  };
-}
+// Load-telemetry runtime (@openclinxr/xr-asset-loading): this root owns the instance and its window wiring.
+const loadTelemetry = createLoadTelemetryRuntime({
+  nowMs: () => performance.now(), formatError: formatUnknownError,
+  publishBootEvidence: (evidence) => { window.__openClinXrBootEvidence = evidence; },
+  selectedScenarioId: () => selectedScenarioId(), describeBundleScenarioMatch: (input) => describeRuntimeBundleScenarioMatch(input),
+  storeScenarioId: (scenarioId) => { window.localStorage.setItem("openclinxr.scenarioId", scenarioId); },
+});
+loadTelemetry.attachDiagnosticAccessor(window);
+const bootStartedAtMs = loadTelemetry.originMs();
+function recordBootPhase(phase: string, error?: unknown): void { loadTelemetry.recordBootPhase(phase, error); }
 
 const runtimeEquipmentSlotsByAssetId = new Map<string, Group>();
 const selectedSceneClosureStationId = stationIdForSceneClosureScenario(selectedScenarioId());
@@ -686,28 +675,13 @@ function useEncounterRuntimeAssetBundle(
   // IS-80 R2: every bundle acceptance (static, API, pinned, built-bundle) funnels through
   // here after its learner-use/evidence gate, so warm the shared body-LOD stem index now.
   // Index JSON only: no manifest or humanoid GLB request starts before that gate has passed.
-  void prefetchBodyLodCatalogIndex();
+  void prefetchBodyLodCatalogIndex()
+    .then(() => loadTelemetry.tierReady({ assetId: "body-lod-catalog-index", tier: "catalog_index" }))
+    .catch((error: unknown) => loadTelemetry.error({ assetId: "body-lod-catalog-index", tier: "catalog_index", error }));
 }
 
-function runtimeBundleMatchesSelectedScenario(bundle: LearnerRuntimeAssetBundle): boolean {
-  return describeRuntimeBundleScenarioMatch({
-    selectedScenarioId: selectedScenarioId(),
-    bundleScenarioId: bundle.scenarioId,
-  }).matches;
-}
-
-function mismatchedRuntimeBundleFallbackReason(
-  bundle: LearnerRuntimeAssetBundle,
-  source: ActiveRuntimeAssetBundleSource,
-): string | null {
-  const match = describeRuntimeBundleScenarioMatch({
-    selectedScenarioId: selectedScenarioId(),
-    bundleScenarioId: bundle.scenarioId,
-  });
-  if (match.matches) return null;
-  // reason is always set on mismatch — surface it rather than silent composition (#72 / #57 layer).
-  return `${source}_scenario_mismatch:${match.reason ?? `${selectedScenarioId()}!=${bundle.scenarioId}`}`;
-}
+function runtimeBundleMatchesSelectedScenario(bundle: LearnerRuntimeAssetBundle): boolean { return loadTelemetry.bundleMatchesSelectedScenario(bundle.scenarioId); }
+function mismatchedRuntimeBundleFallbackReason(bundle: LearnerRuntimeAssetBundle, source: ActiveRuntimeAssetBundleSource): string | null { return loadTelemetry.bundleFallbackReason(bundle.scenarioId, source); }
 
 function isScenarioSpecificRuntimeFixtureForSelectedScenario(normalizedSource: string): boolean {
   if (encounterRuntimeAssetBundle.scenarioId !== "peds_asthma_parent_anxiety_v1") {
@@ -877,6 +851,7 @@ function requireEncounterRuntimeAsset(asset: EncounterRuntimeAsset | undefined, 
 }
 
 async function initializeLearnerRuntimeAssetBundle(client: StationApiClient | undefined): Promise<void> {
+  loadTelemetry.start({ assetId: "learner-runtime-bundle", tier: "runtime_bundle" });
   const pin = resolveAssembledExamPinnedBundleId({
     queryRuntimeAssetBundleId: new URLSearchParams(window.location.search).get("runtimeAssetBundleId"),
     storedRuntimeAssetBundleId: window.localStorage.getItem("openclinxr.runtimeAssetBundleId"),
@@ -964,7 +939,7 @@ async function initializeStaticGeneratedLearnerRuntimeAssetBundle(): Promise<boo
   try {
     const response = await fetch(staticGeneratedLearnerRuntimeAssetBundlePath(), { cache: "no-store" });
     if (!response.ok) {
-      recordBootPhase("learner_runtime_asset_bundle_static_generated_unavailable", `${response.status}`);
+      recordBootPhase("learner_runtime_asset_bundle_static_generated_unavailable", `${response.status}`); loadTelemetry.fallback({ assetId: "static_generated_bundle", tier: "static_generated_bundle", detail: "static_generated_unavailable" });
       return false;
     }
     const bundle = await response.json() as LearnerRuntimeAssetBundle;
@@ -1005,17 +980,8 @@ async function initializeStaticGeneratedLearnerRuntimeAssetBundle(): Promise<boo
   }
 }
 
-function shouldUseStaticGeneratedBundleForVisualReview(bundle: LearnerRuntimeAssetBundle): boolean {
-  return bundle.scenarioId === selectedScenarioId()
-    && bundle.identityScope === "learner_runtime_opaque_bundle"
-    && bundle.assetStoreKind !== "azure_blob";
-}
-
-function staticGeneratedLearnerRuntimeAssetBundlePath(): string {
-  const scenarioId = selectedScenarioId();
-  window.localStorage.setItem("openclinxr.scenarioId", scenarioId);
-  return `/xr-assets/generated/${scenarioId}/learner-runtime-bundle.v1.json`;
-}
+function shouldUseStaticGeneratedBundleForVisualReview(bundle: LearnerRuntimeAssetBundle): boolean { return loadTelemetry.shouldUseStaticGeneratedBundleForVisualReview(bundle); }
+function staticGeneratedLearnerRuntimeAssetBundlePath(): string { return loadTelemetry.staticGeneratedBundlePath(); }
 
 function selectedScenarioId(): string {
   return selectedScenarioIdFromLocation({
@@ -3475,13 +3441,13 @@ async function createStationScene(): Promise<StationSceneRuntime> {
         enterXrButton.textContent = "Exit Full VR";
         xrStatus.textContent = "In Full VR";
         requestAnimationFrame(() => updateManualEvidencePanel());
-        recordPackageXrEntryEvidence("started");
+        recordPackageXrEntryEvidence("started"); loadTelemetry.sessionReady({ tier: "xr_session", detail: "immersive_vr_started" });
       } catch (error) {
         activeXrSession = undefined; (window as unknown as Record<string, unknown>)["__openClinXrXrSession"] = undefined;
         enterXrButton.disabled = false;
         enterXrButton.textContent = "Enter Full VR";
         xrStatus.textContent = "WebXR entry blocked";
-        recordPackageXrEntryEvidence("failed", error);
+        recordPackageXrEntryEvidence("failed", error); loadTelemetry.error({ tier: "xr_session", error });
       }
     },
   };
