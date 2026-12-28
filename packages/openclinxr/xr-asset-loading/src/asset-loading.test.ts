@@ -1,7 +1,7 @@
 import { Bone, BoxGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readSelectedHumanoidSourceComparator, rebindHeadLockedTeeth } from "./generated-loaders.js";
-import { type AssetLoadingContext, addActorSpecificIdentityVariantCue, addRoleSpecificHumanoidVisuals, configureSemanticRolePoseOverlay, loadGeneratedEquipmentIntoSceneSlot, runtimeHumanoidVariantAssetPath, tintGeneratedSceneMaterials } from "./index.js";
+import { type AssetLoadingContext, addRoleSpecificHumanoidVisuals, loadGeneratedEquipmentIntoSceneSlot, runtimeHumanoidVariantAssetPath, tintGeneratedSceneMaterials } from "./index.js";
 import { tintGeneratedMaterial } from "./material-tint.js";import { addScenarioSpecificClinicalTeamCue, addScenarioSpecificFamilyCue, addScenarioSpecificPatientCue, shouldShowProceduralHumanoidDetailCues } from "./role-visuals.js";
 
 type LoadSceneSlotOptions = Parameters<typeof loadGeneratedEquipmentIntoSceneSlot>[2];
@@ -191,7 +191,7 @@ describe("xr-asset-loading", () => {
   it("attaches identity variant metadata without readiness claims", () => {
     const ctx = stubContext();
     const humanoid = new Group();
-    addActorSpecificIdentityVariantCue(ctx, humanoid, "patient");
+    addRoleSpecificHumanoidVisuals(ctx, humanoid, "patient");
     expect((humanoid.userData as Record<string, unknown>)["openClinXrActorSpecificIdentityVariantCue"]).toBeDefined();
   });
 
@@ -207,9 +207,13 @@ describe("xr-asset-loading", () => {
 
   it("hides semantic role overlays unless affordance markers show", () => {
     const ctx = stubContext();
-    const mesh = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), new MeshStandardMaterial({ color: 0xffffff }));
-    configureSemanticRolePoseOverlay(ctx, mesh, "cue");
-    expect(mesh.visible).toBe(false);
+    const humanoid = new Group();
+    addRoleSpecificHumanoidVisuals(ctx, humanoid, "patient", "primitive_fallback");
+    const cue = humanoid.children.find((child) =>
+      child.name.endsWith("pediatric-patient-left-arm-hunched-breathing-pose-cue"));
+    expect(cue, "patient arm cue attached").toBeDefined();
+    expect(cue?.userData["openClinXrRolePoseCueId"]).toBe("pediatric_patient_left_arm_hunched_breathing_pose_cue");
+    expect(cue?.visible).toBe(false);
   });
 
   it("tints cloned materials without mutating the source", () => {

@@ -20,7 +20,7 @@ import type { AssetLoadingContext, AssetLoadingScenarioTheme } from "./types.js"
 export type { AssetLoadingScenarioTheme };
 export type HumanoidCueMode = "generated_glb" | "primitive_fallback";
 
-export function configureSemanticRolePoseOverlay(ctx: AssetLoadingContext, mesh: Mesh, cueId: string): void {
+function configureSemanticRolePoseOverlay(ctx: AssetLoadingContext, mesh: Mesh, cueId: string): void {
   mesh.userData["openClinXrRolePoseCueId"] = cueId;
   mesh.userData["openClinXrRuntimeVisibilityPolicy"] = "semantic_role_pose_overlay_hidden_unless_affordance_or_debug_capture";
   if (!ctx.shouldShowAffordanceMarkers()) {
@@ -212,7 +212,7 @@ export function addScenarioSpecificFamilyCue(ctx: AssetLoadingContext, humanoid:
   }
 }
 
-export function addActorSpecificIdentityVariantCue(
+function addActorSpecificIdentityVariantCue(
   ctx: AssetLoadingContext,
   humanoid: Group,
   actorId: string,

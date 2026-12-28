@@ -51,11 +51,9 @@ export type {
   AssetLoadingScenarioTheme,
 } from "./role-visuals.js";
 export {
-  addActorSpecificIdentityVariantCue,
   addReusableExteriorPreEncounterRoom,
   addRoleSpecificHumanoidVisuals,
   addScenarioSpecificClinicalSetDressing,
-  configureSemanticRolePoseOverlay,
 } from "./role-visuals.js";
 export type {
   AssetLoadingContext,

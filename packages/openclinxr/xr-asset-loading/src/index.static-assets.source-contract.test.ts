@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest';
 describe('static-assets source contract: index', () => {
   it('contains required runtime wiring strings', () => {
     const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
-    expect(source).toContain("configureSemanticRolePoseOverlay");
-    expect(source).toContain("addActorSpecificIdentityVariantCue");
+    // ID3: configureSemanticRolePoseOverlay / addActorSpecificIdentityVariantCue
+    // unpublished from the entry; their behaviour is asserted through
+    // addRoleSpecificHumanoidVisuals in asset-loading.test.ts.
     expect(source).toContain("addReusableExteriorPreEncounterRoom");
   });
 });

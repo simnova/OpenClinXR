@@ -52,11 +52,6 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "addActorSpecificIdentityVariantCue",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "addRoleSpecificHumanoidVisuals",
         "kind": "runtime",
         "via": "own-test"
@@ -79,11 +74,6 @@
       {
         "name": "AssetLoadingContext",
         "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "configureSemanticRolePoseOverlay",
-        "kind": "runtime",
         "via": "own-test"
       },
       {

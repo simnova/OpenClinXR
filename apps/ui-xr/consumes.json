@@ -478,10 +478,6 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "addActorSpecificIdentityVariantCue",
-        "kind": "runtime"
-      },
-      {
         "name": "addHumanoidSourceComparatorFaceReviewCues",
         "kind": "runtime"
       },

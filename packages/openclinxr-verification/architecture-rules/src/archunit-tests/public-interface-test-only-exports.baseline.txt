@@ -63,8 +63,6 @@
 @openclinxr/ui-shared | assembledExamDerivedBlockers
 @openclinxr/ui-shared | getAssembledExamFacultyDisposition
 @openclinxr/ui-shared | parseAdminReplayFromEmissionV1
-@openclinxr/xr-asset-loading | addActorSpecificIdentityVariantCue
-@openclinxr/xr-asset-loading | configureSemanticRolePoseOverlay
 @openclinxr/xr-dialogue | ACTOR_TURN_PLAYBACK_SEAM
 @openclinxr/xr-dialogue | ACTOR_TURN_PLAYER_SEAM
 @openclinxr/xr-dialogue | ActorTurnPlaybackStartContext

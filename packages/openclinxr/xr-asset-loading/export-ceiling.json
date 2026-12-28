@@ -1,4 +1,4 @@
 {
-  "ceiling": 28,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 2026-12-28 (R2): 26 -> 28 — createLoadTelemetryRuntime + LoadTelemetryBootEvidence moved from apps/ui-xr/src into this package (load-telemetry-runtime.ts) and are consumed in production by apps/ui-xr/src/main.ts; no other load-telemetry names are published."
+  "ceiling": 26,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 2026-12-28 (R2): 26 -> 28 \u2014 createLoadTelemetryRuntime + LoadTelemetryBootEvidence moved from apps/ui-xr/src into this package (load-telemetry-runtime.ts) and are consumed in production by apps/ui-xr/src/main.ts; no other load-telemetry names are published."
 }
