@@ -84,8 +84,6 @@ export const ProviderAuditRecordSchema = Type.Object({
   ]),
 });
 
-export const ModelProviderAuditSchema = ProviderAuditRecordSchema;
-export const VoiceProviderAuditSchema = ProviderAuditRecordSchema;
 
 // ── Static types ─────────────────────────────────────────────────────────────
 

@@ -28,8 +28,6 @@
 @openclinxr/review-workflow | buildCounterfactualCheckpoint
 @openclinxr/review-workflow | buildCounterfactualDebrief
 @openclinxr/shared-schemas | CHILD_GARMENT_MARKS
-@openclinxr/shared-schemas | validateModelProviderAudit
-@openclinxr/shared-schemas | validateVoiceProviderAudit
 @openclinxr/station-render-parity | parseCaptureArgs
 @openclinxr/station-render-parity | runRuntimeCapture
 @openclinxr/ui-route-admin | authoredScenarioContentIdentity

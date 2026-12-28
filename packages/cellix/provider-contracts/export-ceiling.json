@@ -1,4 +1,4 @@
 {
-  "ceiling": 10,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 2026-12-27 IS85 final pilot correction: 11 -> 10 — validateProviderAuditRecord is unpublished again; the implementation remains internal in provider-audit-validation.ts, no production consumer uses it, and the package tests no longer import it (the public ProviderAuditRecordSchema structural constraints are tested instead). The pilot's deletions of the unexported, uncalled audit wrappers stay deleted."
+  "ceiling": 8,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 2026-12-27 IS85 final pilot correction: 11 -> 10 \u2014 validateProviderAuditRecord is unpublished again; the implementation remains internal in provider-audit-validation.ts, no production consumer uses it, and the package tests no longer import it (the public ProviderAuditRecordSchema structural constraints are tested instead). The pilot's deletions of the unexported, uncalled audit wrappers stay deleted."
 }

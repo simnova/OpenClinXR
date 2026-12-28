@@ -5,15 +5,12 @@ import { clinicalBlockSemanticErrors } from "./clinical-block.js";
 import {
   DynamicEncounterFactoryPlanningProjectionSchema,
   DynamicEncounterFactoryProjectionArtifactSchema,
-  ModelProviderAuditSchema,
   PatientNoteSchema,
-  ProviderAuditRecordSchema,
   ProviderHealthSchema,
   ReviewPacketExportSchema,
   SharedAssetLibraryReuseSchema,
   StationRunSchema,
   TraceEventSchema,
-  VoiceProviderAuditSchema,
 } from "./runtime-schemas.js";
 import {
   ActorCardSchema,
@@ -40,9 +37,6 @@ const patientNoteValidator = ajv.compile(PatientNoteSchema);
 const stationRunValidator = ajv.compile(StationRunSchema);
 const reviewPacketValidator = ajv.compile(ReviewPacketExportSchema);
 const providerHealthValidator = ajv.compile(ProviderHealthSchema);
-const providerAuditRecordValidator = ajv.compile(ProviderAuditRecordSchema);
-const modelProviderAuditValidator = ajv.compile(ModelProviderAuditSchema);
-const voiceProviderAuditValidator = ajv.compile(VoiceProviderAuditSchema);
 const sharedAssetLibraryReuseValidator = ajv.compile(SharedAssetLibraryReuseSchema);
 const dynamicEncounterFactoryPlanningProjectionValidator = ajv.compile(DynamicEncounterFactoryPlanningProjectionSchema);
 const dynamicEncounterFactoryProjectionArtifactValidator = ajv.compile(DynamicEncounterFactoryProjectionArtifactSchema);
@@ -550,43 +544,6 @@ export function validateProviderHealth(value: unknown): ValidationResult {
   }
 
   return { ok: true };
-}
-
-function validateProviderAuditRecord(value: unknown): ValidationResult {
-  const structural = validateWith(providerAuditRecordValidator, value);
-  if (!structural.ok) {
-    return structural;
-  }
-
-  const audit = value as Record<string, unknown>;
-  const blankFields = [
-    "requestId",
-    "providerId",
-    "modelId",
-    "modelVersion",
-    "modelRuntimeName",
-    "requestPolicyId",
-    "safetyPolicyVersion",
-  ].filter((field) => typeof audit[field] === "string" && audit[field].trim().length === 0);
-
-  if (blankFields.length > 0) {
-    return {
-      ok: false,
-      errors: [`provider audit fields must be nonblank: ${blankFields.join(", ")}`],
-    };
-  }
-
-  return { ok: true };
-}
-
-export function validateModelProviderAudit(value: unknown): ValidationResult {
-  const structural = validateWith(modelProviderAuditValidator, value);
-  return structural.ok ? validateProviderAuditRecord(value) : structural;
-}
-
-export function validateVoiceProviderAudit(value: unknown): ValidationResult {
-  const structural = validateWith(voiceProviderAuditValidator, value);
-  return structural.ok ? validateProviderAuditRecord(value) : structural;
 }
 
 export function validateCaseEmotionPolicy(value: unknown): ValidationResult {

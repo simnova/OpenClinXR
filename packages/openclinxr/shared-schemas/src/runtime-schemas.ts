@@ -1,18 +1,12 @@
 import {
-  ModelProviderAuditSchema,
-  ProviderAuditRecordSchema,
   ProviderHealthSchema,
   TraceEventSchema,
-  VoiceProviderAuditSchema,
 } from "@cellix/provider-contracts";
 
 /** Generic provider/trace contracts now live in the cellix seedwork tier; re-exported for back-compat. */
 export {
-  ModelProviderAuditSchema,
-  ProviderAuditRecordSchema,
   ProviderHealthSchema,
   TraceEventSchema,
-  VoiceProviderAuditSchema,
 } from "@cellix/provider-contracts";
 
 import { type Static, Type } from "@sinclair/typebox";

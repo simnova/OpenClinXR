@@ -50,9 +50,6 @@ import {
   ReviewTraceQualitySchema,
   type ReviewPacketSchema,
   type ProviderHealthSchema,
-  type ProviderAuditRecordSchema,
-  type ModelProviderAuditSchema,
-  type VoiceProviderAuditSchema,
 } from "./runtime-schemas.js";
 
 export type ActorCard = Static<typeof ActorCardSchema>;
@@ -92,7 +89,4 @@ export type StationPhase = Static<typeof StationPhaseSchema>;
 export type StationRun = Static<typeof StationRunSchema>;
 export type ReviewPacket = Static<typeof ReviewPacketSchema>;
 export type ProviderHealth = Static<typeof ProviderHealthSchema>;
-export type ProviderAuditRecord = Static<typeof ProviderAuditRecordSchema>;
-export type ModelProviderAudit = Static<typeof ModelProviderAuditSchema>;
-export type VoiceProviderAudit = Static<typeof VoiceProviderAuditSchema>;
 

@@ -70,7 +70,7 @@ describe("@cellix/provider-contracts", () => {
 
   // The provider-audit validator is unpublished (IS85, 2026-12-27): no production code
   // calls it, so its semantic nonblank rule is no longer tested here. The public
-  // `ProviderAuditRecordSchema` is production-consumed (shared-schemas compiles it), so its
+  // `ProviderAuditRecordSchema` is production-consumed (provider-audit-validation compiles it), so its
   // structural constraints are exercised directly through that schema below.
   describe("provider audit record schema", () => {
     const audit = {

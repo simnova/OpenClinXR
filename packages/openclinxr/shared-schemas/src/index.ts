@@ -70,11 +70,9 @@ export {
   validateAssetManifest,
   validateCaseEmotionPolicy,
   validateDynamicEncounterFactoryProjectionArtifact,
-  validateModelProviderAudit,
   validatePatientNote,
   validateProviderHealth,
   validateReviewPacket,
   validateScenario,
   validateTraceEvent,
-  validateVoiceProviderAudit,
 } from "./validators.js";

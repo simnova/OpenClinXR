@@ -103,11 +103,6 @@
         "via": "own-test"
       },
       {
-        "name": "validateModelProviderAudit",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "validatePatientNote",
         "kind": "runtime",
         "via": "own-test"
@@ -129,11 +124,6 @@
       },
       {
         "name": "validateTraceEvent",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "validateVoiceProviderAudit",
         "kind": "runtime",
         "via": "own-test"
       }

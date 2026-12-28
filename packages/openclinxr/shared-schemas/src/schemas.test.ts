@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validateModelProviderAudit, validatePatientNote, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent, validateVoiceProviderAudit } from "./index.js";
+import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validatePatientNote, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent } from "./index.js";
 import { validateActorCard, validateDynamicEncounterFactoryPlanningProjection, validateExamBlueprint, validateSharedAssetLibraryReuse, validateStationRun } from "./validators.js";
 
 describe("OpenClinXR shared schemas", () => {
@@ -1029,72 +1029,6 @@ describe("OpenClinXR shared schemas", () => {
         blockers: ["runtime_not_available"],
       }).ok,
     ).toBe(false);
-  });
-
-  it("accepts provider audit records with request identity, runtime, latency, and safety status", () => {
-    expect(
-      validateModelProviderAudit({
-        requestId: "model-request-001",
-        providerId: "mock-model",
-        modelId: "deterministic-mock",
-        modelVersion: "1.0.0",
-        modelRuntimeName: "deterministic-mock-runtime",
-        requestPolicyId: "actor-dialogue-offline-v1",
-        safetyPolicyVersion: "clinical-simulation-safety-v1",
-        latencyMs: 0,
-        costEstimateUsd: 0,
-        safetyStatus: "pass",
-      }).ok,
-    ).toBe(true);
-  });
-
-  it("rejects provider audit records without request identity or safety status", () => {
-    expect(
-      validateModelProviderAudit({
-        providerId: "mock-model",
-        modelId: "deterministic-mock",
-        modelVersion: "1.0.0",
-        modelRuntimeName: "deterministic-mock-runtime",
-        requestPolicyId: "actor-dialogue-offline-v1",
-        safetyPolicyVersion: "clinical-simulation-safety-v1",
-        latencyMs: 0,
-        costEstimateUsd: 0,
-      }).ok,
-    ).toBe(false);
-
-    expect(
-      validateModelProviderAudit({
-        requestId: "   ",
-        providerId: "mock-model",
-        modelId: "deterministic-mock",
-        modelVersion: "1.0.0",
-        modelRuntimeName: "deterministic-mock-runtime",
-        requestPolicyId: "actor-dialogue-offline-v1",
-        safetyPolicyVersion: "clinical-simulation-safety-v1",
-        latencyMs: 0,
-        costEstimateUsd: 0,
-        safetyStatus: "pass",
-      }).ok,
-    ).toBe(false);
-  });
-
-  it("validates named model and voice provider audits and rejects missing provider identity", () => {
-    const audit = {
-      requestId: "voice-synthesis-request-001",
-      providerId: "mock-voice",
-      modelId: "deterministic-voice-mock",
-      modelVersion: "1.0.0",
-      modelRuntimeName: "deterministic-voice-mock-runtime",
-      requestPolicyId: "voice-offline-v1",
-      safetyPolicyVersion: "clinical-simulation-safety-v1",
-      latencyMs: 0,
-      costEstimateUsd: 0,
-      safetyStatus: "not_exercised",
-    };
-
-    expect(validateModelProviderAudit({ ...audit, providerId: "mock-model" }).ok).toBe(true);
-    expect(validateVoiceProviderAudit(audit).ok).toBe(true);
-    expect(validateVoiceProviderAudit({ ...audit, providerId: "" }).ok).toBe(false);
   });
 
   it("accepts a valid CaseEmotionPolicy", () => {
