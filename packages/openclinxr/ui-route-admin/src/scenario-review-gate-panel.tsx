@@ -5,7 +5,7 @@
  * #176: four dimensions with caller-supplied rationale; unmade gates render as pending.
  */
 
-import { authoredContentIdentityFromEvidenceRefs as domainAuthoredContentIdentityFromEvidenceRefs } from "@openclinxr/domain";
+import { authoredContentIdentityEvidenceRef, authoredContentIdentityFromEvidenceRefs as domainAuthoredContentIdentityFromEvidenceRefs } from "@openclinxr/domain";
 import { REVIEWER_SPECIALTIES, type ReviewerSpecialty } from "@openclinxr/shared-schemas";
 import { Alert, Button, Collapse, Input, Space, Tag, Typography } from "antd";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
@@ -113,7 +113,6 @@ function gateDisplayState(stateName: string): string {
 }
 
 const SCENARIO_REVIEW_STALE_DECISION_DISPLAY = "stale" as const;
-const AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX = "authoredContentIdentity:";
 
 export function authoredContentIdentityFromEvidenceRefs(evidenceRefs: readonly string[]): string | undefined {
   return domainAuthoredContentIdentityFromEvidenceRefs(evidenceRefs);
@@ -326,7 +325,7 @@ export function ScenarioReviewGatePanel({
       // evidenceRefs required by API; optional for the human — supply a local procedural ref when empty.
       const evidenceRefs = [
         `evidence:local-admin:${scenario.scenarioId}:${dimension}`,
-        `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${identity}`,
+        authoredContentIdentityEvidenceRef(identity),
       ];
       const nextScenario = await submitScenarioReview({
         scenarioId: scenario.scenarioId,

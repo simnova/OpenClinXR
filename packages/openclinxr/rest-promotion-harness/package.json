@@ -18,6 +18,7 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
+    "@openclinxr/domain": "workspace:*",
     "@openclinxr/graphql": "workspace:*",
     "@openclinxr/rest": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",

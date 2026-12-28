@@ -1464,6 +1464,9 @@ importers:
 
   packages/openclinxr/rest-promotion-harness:
     dependencies:
+      '@openclinxr/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@openclinxr/graphql':
         specifier: workspace:*
         version: link:../graphql

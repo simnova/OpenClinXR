@@ -11,7 +11,6 @@
 @openclinxr/asset-registry | verifyCommittedScenePlanAgainstDisk
 @openclinxr/capability-gateway | evaluateCapabilityRoutingMatrix
 @openclinxr/capability-gateway | processEncounterAssetGenerationQueueMessage
-@openclinxr/domain | authoredContentIdentityEvidenceRef
 @openclinxr/domain | findUnsafeClaimLanguage
 @openclinxr/rest-promotion-harness | CONTROL_SCENARIO_ID
 @openclinxr/rest-promotion-harness | PRE_FIX_ARTIFACT_RELATIVE_PATH

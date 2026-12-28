@@ -23,7 +23,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { resolveEnvironmentShellDescriptor } from "@openclinxr/asset-registry";
-import { authoredContentIdentity } from "@openclinxr/domain";
+import { authoredContentIdentity, authoredContentIdentityEvidenceRef } from "@openclinxr/domain";
 import {
   measureRoomGlbFrame,
   roomLayoutCoordinates,
@@ -572,7 +572,7 @@ export function pinFromDecisions(
   const identity = authoredScenarioContentIdentity(scenario);
   const matching = decisions
     .filter((d) => d.scenarioId === scenario.scenarioId && d.version === scenario.version && d.decision === "approved")
-    .filter((d) => d.evidenceRefs.some((ref) => ref === `authoredContentIdentity:${identity}`))
+    .filter((d) => d.evidenceRefs.some((ref) => ref === authoredContentIdentityEvidenceRef(identity)))
     .sort((a, b) => Date.parse(a.reviewedAt) - Date.parse(b.reviewedAt));
   // P2: the newest approval decides. An approval that recorded no build
   // means no pin — never fall back to an older approval's snapshot.

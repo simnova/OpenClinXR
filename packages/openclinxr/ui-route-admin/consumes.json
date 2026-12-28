@@ -72,6 +72,10 @@
       {
         "name": "authoredContentIdentity",
         "kind": "runtime"
+      },
+      {
+        "name": "authoredContentIdentityEvidenceRef",
+        "kind": "runtime"
       }
     ]
   },
