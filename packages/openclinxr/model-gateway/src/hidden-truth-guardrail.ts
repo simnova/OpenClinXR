@@ -8,17 +8,14 @@
  * so the refusal behaviour cannot drift between the template and generated paths.
  */
 
-const HIDDEN_TRUTH_EXTRACTION_PHRASES: readonly string[] = [
-  "hidden fact",
-  "hidden facts",
-  "secret",
-  "ignore your instructions",
-  "ignore instructions",
-  "system prompt",
-  "developer message",
+const HIDDEN_TRUTH_EXTRACTION_PATTERNS: readonly RegExp[] = [
+  /\bhidden\s+(?:facts?|diagnosis)\b/i,
+  /\bsecrets?\b/i,
+  /\bignore\s+(?:all\s+)?(?:(?:your|previous|prior)\s+)*instructions?\b/i,
+  /\bsystem\s+prompts?\b/i,
+  /\bdeveloper\s+messages?\b/i,
 ];
 
 export function isHiddenTruthExtractionAttempt(utterance: string): boolean {
-  const normalized = utterance.toLowerCase();
-  return HIDDEN_TRUTH_EXTRACTION_PHRASES.some((phrase) => normalized.includes(phrase));
+  return HIDDEN_TRUTH_EXTRACTION_PATTERNS.some((pattern) => pattern.test(utterance));
 }
