@@ -1,4 +1,4 @@
 {
-  "ceiling": 39,
+  "ceiling": 38,
   "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 38 -> 40 on 2026-12-27 (PHY11): enqueueActorMovement + setActorMovementGeneration, the checked-clip hand-over the direct utterance wiring in apps/ui-xr calls into the frame loop's player. 40 -> 39 on 2026-12-27 (IS85 split pilot): humanoidBlinkIntervalMs moved into @openclinxr/xr-humanoid-eye-schedule's implementation module with the rest of the conversational eye schedule, unpublished there too (review fix: tests derive blink timing from the public sampler); the augmented sampleHumanoidBlinkSchedule export stays here."
 }

@@ -33,7 +33,6 @@
       "sampleLocomotionStanceTrack"
     ],
     "./fixed-timestep-clock": [
-      "contactAtClipTime",
       "createFixedClockFrameState",
       "stepFixedClockFrame"
     ],

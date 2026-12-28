@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  contactAtClipTime,
-} from "./fixed-timestep-clock.js";import {
   clampFrameDtSeconds,
   consumeFrameTime,
   createFixedTimestepClock,
   FIXED_SUBSTEP_SECONDS,
   interpolateSimScalar,
-  isSingleSupportContact,
   MAX_SUBSTEPS_PER_FRAME,
   substepsForSchedule,
 } from "./fixed-timestep-clock-mod.js";
@@ -17,8 +14,7 @@ import {
  *
  * The accumulator yields identical substep totals for frame schedules covering
  * the same wall time; interpolation between a frame's entry/exit sim states is
- * continuous (no reversal, bounded second difference); the contact read names
- * single-support windows including wrap-around.
+ * continuous (no reversal, bounded second difference).
  */
 
 type ConsumeDt = Parameters<typeof consumeFrameTime>[1];
@@ -46,12 +42,6 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-const LABELS = {
-  cycleSeconds: 1,
-  atMs: [0, 100, 200, 300, 400, 500, 600, 700, 800, 900],
-  left: [true, true, true, true, false, false, false, false, false, true],
-  right: [false, false, false, false, false, true, true, true, true, true],
-};
 
 describe("fixed-timestep clock", () => {
   it("yields identical substep totals for schedules covering the same wall time", () => {
@@ -137,17 +127,4 @@ describe("fixed-timestep clock", () => {
     expect(maxSecond).toBeLessThanOrEqual(4 * advance + 1e-9);
   });
 
-  it("reads single-support contact windows including wrap-around", () => {
-    expect(contactAtClipTime(LABELS, 0.05)).toEqual({ left: true, right: false });
-    expect(contactAtClipTime(LABELS, 0.65)).toEqual({ left: false, right: true });
-    expect(isSingleSupportContact(contactAtClipTime(LABELS, 0.05))).toBe(true);
-    expect(isSingleSupportContact(contactAtClipTime(LABELS, 0.65))).toBe(true);
-    // Negative and over-cycle times wrap to the same samples.
-    expect(contactAtClipTime(LABELS, -0.35)).toEqual(contactAtClipTime(LABELS, 0.65));
-    expect(contactAtClipTime(LABELS, 1.05)).toEqual(contactAtClipTime(LABELS, 0.05));
-    expect(contactAtClipTime({ cycleSeconds: 0, atMs: [], left: [], right: [] }, 0.1)).toEqual({
-      left: false,
-      right: false,
-    });
-  });
 });

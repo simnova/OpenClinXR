@@ -95,7 +95,6 @@
 @openclinxr/xr-dialogue | LiveVoiceTurnRequest
 @openclinxr/xr-dialogue | applyDialogueVisemeTimelineToRoot
 @openclinxr/xr-dialogue | buildPhonePlan
-@openclinxr/xr-humanoid-animation | contactAtClipTime
 @openclinxr/xr-humanoid-animation | playLocomotionClip
 @openclinxr/xr-humanoid-animation | sampleHumanoidBlinkSchedule
 @openclinxr/xr-locomotion | isLocomotionVectorActive
