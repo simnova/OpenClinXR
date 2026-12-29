@@ -1,4 +1,4 @@
-import { AUDIO_ROW_WIDTH } from "../../stage1/audio/recorder.js";
+import { AUDIO_ROW_WIDTH } from "@xr-capacity-lib/stage1-audio";
 import { WITNESSED_AUDIO_MEMORY } from "../audio/config.js";
 import type { WitnessCounters, WitnessedAudioRecord } from "../audio/types.js";
 import type { WitnessedStage1Release } from "./types.js";

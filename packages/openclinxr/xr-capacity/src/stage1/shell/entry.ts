@@ -1,6 +1,6 @@
 import { WebGLRenderer } from 'three';
 import { createRoom, previewCamera, RENDER_OPTIONS } from "@xr-capacity-lib/stage0";
-import { prepareDuplexAudio } from '../audio/index.js';
+import { prepareDuplexAudio } from "@xr-capacity-lib/stage1-audio";
 import { createStage1 } from './controller.js';
 import type { Stage1Metadata } from './types.js';
 const metadataNode = document.querySelector('#stage1-metadata'); if (!metadataNode?.textContent) throw new Error('Missing reviewed metadata');

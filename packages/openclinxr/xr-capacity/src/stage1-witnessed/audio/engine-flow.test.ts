@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto";
 import {afterEach,describe,expect,it,vi} from "vitest";
-import {DUPLEX_WORKLET_SOURCE} from "../../entrypoints/stage1.js";
-import { AUDIO_FIELDS as COUNTER_KEYS, WITNESS_FIELDS as WITNESS_COUNTER_KEYS } from "../../stage1/audio/worklet-wire.test-support.js";
+import {DUPLEX_WORKLET_SOURCE} from "@xr-capacity-lib/stage1-audio";
+import { AUDIO_FIELDS as COUNTER_KEYS, WITNESS_FIELDS as WITNESS_COUNTER_KEYS } from "./worklet-wire.test-support.js";
 import { WITNESS_WORKLET_SOURCE } from "../../entrypoints/stage1-witnessed.js";
 
 

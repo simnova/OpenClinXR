@@ -1,7 +1,7 @@
 import { gradeCohort, median, quantile } from "@xr-capacity-lib/stage0";
 import { parseWitnessedStage1Record } from "./parse.js";
 import { gradeWitnessedRun, witnessedReleaseReasons } from "./run.js";
-import type { Stage1Distribution, Stage1PairedDescription } from "../../stage1/grading/types.js";
+import type { Stage1Distribution, Stage1PairedDescription } from "@xr-capacity-lib/stage1-audio";
 import type { WitnessedStage1Record, WitnessedStage1Release } from "./types.js";
 
 function distribution(values: number[]): Stage1Distribution {

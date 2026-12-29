@@ -1,9 +1,9 @@
-import type { DuplexAudioOwnership } from "../../stage1/audio/types.js";
-import type { Stage1Mode, Stage1Slot, Stage1ScheduledSlot } from "../../stage1/grading/types.js";
+import type { DuplexAudioOwnership } from "@xr-capacity-lib/stage1-audio";
+import type { Stage1Mode, Stage1Slot, Stage1ScheduledSlot } from "@xr-capacity-lib/stage1-audio";
 import type { Stage0Record, Stage0Release } from "@xr-capacity-lib/stage0";
 import type { WitnessedAudioRecord } from "../audio/types.js";
 
-export type { Stage1Mode, Stage1Slot, Stage1ScheduledSlot } from "../../stage1/grading/types.js";
+export type { Stage1Mode, Stage1Slot, Stage1ScheduledSlot } from "@xr-capacity-lib/stage1-audio";
 
 /** A distinct release for the three-processor graph; old records cannot qualify. */
 export interface WitnessedStage1Release extends Stage0Release {

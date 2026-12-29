@@ -1,6 +1,6 @@
-import { DUPLEX_AUDIO_CONFIG, sha256AudioBytes } from "../../stage1/audio/config.js";
+import { DUPLEX_AUDIO_CONFIG, sha256AudioBytes } from "@xr-capacity-lib/stage1-audio";
 import type { WitnessedAudioConfiguration } from "./types.js";
-export { sha256AudioBytes } from "../../stage1/audio/config.js";
+export { sha256AudioBytes } from "@xr-capacity-lib/stage1-audio";
 export const WITNESSED_TARGET_WORKLET_SHA256="bcfdec6d19b9b794e7915e21b79601e3f03e4124308192ec774c03c0949aebf4";
 export const WITNESSED_AUDIO_CONFIG:Readonly<WitnessedAudioConfiguration>=Object.freeze({
  ...DUPLEX_AUDIO_CONFIG,construction:"muted-bootstrap-persistent-zero-witness-eight-ack-before-targets",

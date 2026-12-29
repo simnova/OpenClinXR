@@ -3,8 +3,8 @@ import { gradeWitnessedAudio } from "./audio.js";
 import { parseWitnessedStage1Record } from "./parse.js";
 import type { WitnessedStage1Release } from "./types.js";
 
-import { STAGE1_ORDER } from "../../stage1/grading/run.js";
-export { STAGE1_ORDER } from "../../stage1/grading/run.js";
+import { STAGE1_ORDER } from "@xr-capacity-lib/stage1-audio";
+export { STAGE1_ORDER } from "@xr-capacity-lib/stage1-audio";
 export const WITNESSED_PROTOCOL_SHA256 = "efc633be9fa8d8fb86e65951b7cd89be08498b7331d7c23eb2d8f37319a83245";
 export const IMMUTABLE_TARGET_WORKLET_SHA256 = "bcfdec6d19b9b794e7915e21b79601e3f03e4124308192ec774c03c0949aebf4";
 const hash = (v: string) => /^[a-f0-9]{64}$/.test(v);

@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
 import { WitnessRecorder } from "../../entrypoints/stage1-witnessed.js";
-import { WITNESS_FIELDS, collectedWitnessCounters } from "../../stage1/audio/worklet-wire.test-support.js";
+import { WITNESS_FIELDS, collectedWitnessCounters } from "./worklet-wire.test-support.js";
 const counters=(start=0,frames=24064)=>({frameStart:start,frameEnd:start+frames,sampleRate:48000,blocks:frames/128,frames,quantumMin:128,quantumMax:128,frameDiscontinuities:0,sampleRateChanges:0,nonfiniteOutputSamples:0,nonzeroOutputSamples:0});
 const row=(sequence=0,start=0,frames=24064)=>new Float64Array([sequence,...WITNESS_FIELDS.map(k=>counters(start,frames)[k])]);
 describe('witness scalar storage',()=>{

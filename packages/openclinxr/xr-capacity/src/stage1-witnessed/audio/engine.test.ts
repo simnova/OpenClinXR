@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { WITNESS_WORKLET_SOURCE } from "../../entrypoints/stage1-witnessed.js";
-import { DUPLEX_WORKLET_SOURCE } from "../../entrypoints/stage1.js";
+import { DUPLEX_WORKLET_SOURCE } from "@xr-capacity-lib/stage1-audio";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WitnessedAudioPreparationError } from "../../entrypoints/stage1-witnessed.js";
 import { prepareWitnessedDuplexAudio } from "../../entrypoints/stage1-witnessed.js";

@@ -1,5 +1,5 @@
-import type { AudioCounters, AudioMarkAck, AudioMarkLabel, DuplexAudioConfiguration, DuplexAudioRecord, PrepareDuplexAudioOptions } from "../../stage1/audio/types.js";
-export type { AudioCounters, AudioMarkAck, AudioMarkLabel, DuplexAudioOwnership, DuplexAudioResources } from "../../stage1/audio/types.js";
+import type { AudioCounters, AudioMarkAck, AudioMarkLabel, DuplexAudioConfiguration, DuplexAudioRecord, PrepareDuplexAudioOptions } from "@xr-capacity-lib/stage1-audio";
+export type { AudioCounters, AudioMarkAck, AudioMarkLabel, DuplexAudioOwnership, DuplexAudioResources } from "@xr-capacity-lib/stage1-audio";
 export interface WitnessCounters { frameStart:number; frameEnd:number; sampleRate:number; blocks:number; frames:number; quantumMin:number; quantumMax:number; frameDiscontinuities:number; sampleRateChanges:number; nonfiniteOutputSamples:number; nonzeroOutputSamples:number }
 export interface WitnessWindow extends WitnessCounters { sequence:number; partial:boolean }
 export interface WitnessGap { expected:number; actual:number; quantum:number; ordinal:number }

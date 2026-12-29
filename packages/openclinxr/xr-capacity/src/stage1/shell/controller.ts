@@ -1,9 +1,9 @@
 import { createRecord } from "@xr-capacity-lib/stage0";
 import type { Admission } from "@xr-capacity-lib/stage0";
-import type { DuplexAudioHandle, DuplexAudioOwnership, DuplexAudioRecord, PrepareDuplexAudioOptions } from '../audio/types.js';
-import { normalizeAudioSettings } from '../grading/audio.js';
-import { gradeStage1Run } from '../grading/run.js';
-import type { Stage1Record } from '../grading/types.js';
+import type { DuplexAudioHandle, DuplexAudioOwnership, DuplexAudioRecord, PrepareDuplexAudioOptions } from "@xr-capacity-lib/stage1-audio";
+import { normalizeAudioSettings } from "@xr-capacity-lib/stage1-audio";
+import { gradeStage1Run } from "@xr-capacity-lib/stage1-audio";
+import type { Stage1Record } from "@xr-capacity-lib/stage1-audio";
 import { attachBoundaries } from './boundary.js';
 import type { MediaAdmission, Stage1Configuration, Stage1Metadata } from './types.js';
 import { createXrLifecycle } from './xr.js';

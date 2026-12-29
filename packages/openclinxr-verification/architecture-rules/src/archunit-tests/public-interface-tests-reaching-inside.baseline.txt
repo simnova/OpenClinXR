@@ -242,9 +242,6 @@ packages/openclinxr/xr-capacity/src/stage1-witnessed/audio/witness-recorder.test
 packages/openclinxr/xr-capacity/src/stage1-witnessed/audio/witness-worklet.test.ts
 packages/openclinxr/xr-capacity/src/stage1-witnessed/grading/grading.test.ts
 packages/openclinxr/xr-capacity/src/stage1-witnessed/shell/controller.test.ts
-packages/openclinxr/xr-capacity/src/stage1/audio/engine.test.ts
-packages/openclinxr/xr-capacity/src/stage1/audio/worklet.test.ts
-packages/openclinxr/xr-capacity/src/stage1/grading/grading.test.ts
 packages/openclinxr/xr-capacity/src/stage1/shell/boundary.test.ts
 packages/openclinxr/xr-capacity/src/stage1/shell/controller.test.ts
 packages/openclinxr/xr-capacity/src/stage2/grading/contract.test.ts

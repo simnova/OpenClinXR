@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
-import { DUPLEX_WORKLET_SOURCE } from "../../entrypoints/stage1.js";
+import { DUPLEX_WORKLET_SOURCE } from "@xr-capacity-lib/stage1-audio";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AudioPreparationError, prepareDuplexAudio } from "../../entrypoints/stage1.js";
+import { prepareDuplexAudio } from "@xr-capacity-lib/stage1-audio";
+import type { DuplexAudioRecord } from "@xr-capacity-lib/stage1-audio";
+type AudioPreparationFailure = Error & { name: "AudioPreparationError"; record: DuplexAudioRecord };
 class FakeNode { connect = vi.fn(); disconnect = vi.fn(); }
 const fakeParam = () => ({ value: 0, cancelScheduledValues: vi.fn(), setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() });
 class Context extends EventTarget {
@@ -19,7 +21,7 @@ function setup(resumeHangs = false, constructed?: () => void) {
   vi.stubGlobal("navigator", { userActivation: { isActive: true }, mediaDevices: { getUserMedia: vi.fn(() => media) } });
   const doc = new EventTarget(); Object.assign(doc, { visibilityState: "visible" }); vi.stubGlobal("document", doc);
   const controller = new AbortController(); const onFault = vi.fn(); const pending = prepareDuplexAudio({ signal: controller.signal, onFault, runNonce: "test-late-grant", workletUrl: "https://local.test/worklet.js", expectedWorkletSha256: createHash("sha256").update(DUPLEX_WORKLET_SOURCE).digest("hex") });
-  const result = pending.catch((error: unknown) => error as AudioPreparationError);
+  const result = pending.catch((error: unknown) => error as AudioPreparationFailure);
   const track = Object.assign(new EventTarget(), { getSettings: () => ({ sampleRate: 48000, channelCount: 1 }), getConstraints: () => ({}), readyState: "live", enabled: true, muted: false, label: "microphone", stop: vi.fn(function (this: { readyState: string }) { this.readyState = "ended"; }) });
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream;
   return { controller, result, grant: () => grant!(stream), contexts, track, onFault };
@@ -46,19 +48,19 @@ describe("duplex preparation cancellation", () => {
   it("includes context construction time in the permission deadline", async () => {
     vi.useFakeTimers(); let clock = 0; vi.spyOn(performance, "now").mockImplementation(() => clock);
     const s = setup(false, () => { clock = 250; }); await vi.advanceTimersByTimeAsync(29751);
-    const error = await s.result as AudioPreparationError; expect(error.record.reason).toContain("permission deadline");
+    const error = await s.result as AudioPreparationFailure; expect(error.record.reason).toContain("permission deadline");
     expect(error.record.ownership.remaining.contexts).toBe(0); s.grant(); await Promise.resolve(); expect(s.track.readyState).toBe("ended");
   });
   it("rejects a late grant that wins timer dispatch ordering and stops its tracks", async () => {
     vi.useFakeTimers(); let clock = 0; vi.spyOn(performance, "now").mockImplementation(() => clock);
-    const s = setup(); clock = 30001; s.grant(); const error = await s.result as AudioPreparationError;
+    const s = setup(); clock = 30001; s.grant(); const error = await s.result as AudioPreparationFailure;
     expect(error.record.reason).toContain("resolved after preparation deadline"); expect(s.track.readyState).toBe("ended");
     expect(error.record.ownership.created.tracks).toBe(1); expect(error.record.ownership.remaining.tracks).toBe(0);
   });
 
   it("late addModule completion after cancellation cannot construct or restart a graph", async () => {
     vi.useFakeTimers(); const s = graphSetup(true); await vi.advanceTimersByTimeAsync(1000); s.controller.abort();
-    const error = await s.result as AudioPreparationError; s.resolveModule(); await Promise.resolve(); await Promise.resolve();
+    const error = await s.result as AudioPreparationFailure; s.resolveModule(); await Promise.resolve(); await Promise.resolve();
     expect(error.record.ownership.created.ports).toBe(0); expect(error.record.ownership.remaining.contexts).toBe(0);
     expect(s.contexts[0]!.state).toBe("closed"); expect(s.track.readyState).toBe("ended");
   });
@@ -66,18 +68,18 @@ describe("duplex preparation cancellation", () => {
   it("rejects an unexpected suspension after graph construction and cleans owned nodes", async () => {
     vi.useFakeTimers(); const s = graphSetup(); await vi.advanceTimersByTimeAsync(1000);
     s.contexts[0]!.state = "suspended"; s.contexts[0]!.dispatchEvent(new Event("statechange")); await vi.advanceTimersByTimeAsync(5000);
-    const error = await s.result as AudioPreparationError;
+    const error = await s.result as AudioPreparationFailure;
     expect(error.record.reason).toContain("Unexpected AudioContext suspension"); expect(error.record.ownership.created.nodes).toBe(5);
     expect(Object.values(error.record.ownership.remaining).every(n => n === 0)).toBe(true);
   });
 
   it("bounds hanging addModule and cleans the already acquired microphone", async () => {
-    vi.useFakeTimers(); const s = graphSetup(true); await vi.advanceTimersByTimeAsync(11000); const error = await s.result as AudioPreparationError;
+    vi.useFakeTimers(); const s = graphSetup(true); await vi.advanceTimersByTimeAsync(11000); const error = await s.result as AudioPreparationFailure;
     expect(error.record.outcome).toBe("failed"); expect(error.record.reason).toContain("deadline"); expect(s.track.readyState).toBe("ended");
     expect(error.record.cleanup.remaining.contexts).toBe(0); expect(error.record.ownership.created.ports).toBe(0);
   });
   it("bounds missing actual process readiness and a missing final drain without leaking", async () => {
-    vi.useFakeTimers(); const s = graphSetup(); await vi.advanceTimersByTimeAsync(16000); const error = await s.result as AudioPreparationError;
+    vi.useFakeTimers(); const s = graphSetup(); await vi.advanceTimersByTimeAsync(16000); const error = await s.result as AudioPreparationFailure;
     expect(error.record.reason).toContain("deadline"); expect(error.record.preparation.readyMs).toBeNull(); expect(error.record.cleanup.stopAckReceived).toBe(false);
     expect(error.record.ownership.created.ports).toBe(2); expect(Object.values(error.record.ownership.remaining).every(n => n === 0)).toBe(true);
     expect(error.record.cleanup.remaining.timers).toBe(0);
@@ -85,24 +87,24 @@ describe("duplex preparation cancellation", () => {
 
   it("event budget exhaustion fails once and closes owned context without recursion", async () => {
     const s = setup(); for (let i = 0; i < 130; i++) s.contexts[0]!.dispatchEvent(new Event("statechange"));
-    const error = await s.result as AudioPreparationError;
+    const error = await s.result as AudioPreparationFailure;
     expect(error.record.events).toHaveLength(128); expect(error.record.reason).toContain("event budget"); expect(s.onFault).toHaveBeenCalledOnce();
     expect(error.record.cleanup.remaining.contexts).toBe(0); expect(error.record.cleanup.remaining.listeners).toBe(0); s.grant(); await Promise.resolve(); expect(s.track.readyState).toBe("ended");
   });
 
   it("closes context and immediately stops tracks granted AFTER cancellation", async () => {
-    const s = setup(); s.controller.abort(); const error = await s.result as AudioPreparationError;
-    expect(error).toBeInstanceOf(AudioPreparationError); expect(error.record.cleanup.remaining.contexts).toBe(0);
+    const s = setup(); s.controller.abort(); const error = await s.result as AudioPreparationFailure;
+    expect(error.name).toBe("AudioPreparationError"); expect(error.record.cleanup.remaining.contexts).toBe(0);
     expect(error.record.ownership.created.contexts).toBe(1); s.grant(); await Promise.resolve(); await Promise.resolve();
     expect(s.track.stop).toHaveBeenCalledOnce(); expect(s.contexts[0]?.state).toBe("closed");
   });
   it("bounds permission wait and guards an even later grant", async () => {
-    vi.useFakeTimers(); const s = setup(); await vi.advanceTimersByTimeAsync(30001); const error = await s.result as AudioPreparationError;
+    vi.useFakeTimers(); const s = setup(); await vi.advanceTimersByTimeAsync(30001); const error = await s.result as AudioPreparationFailure;
     expect(error.record.reason).toContain("permission deadline"); expect(error.record.outcome).toBe("failed"); s.grant(); await Promise.resolve();
     expect(s.track.readyState).toBe("ended"); expect(error.record.cleanup.remaining.timers).toBe(0);
   });
   it("bounds a hanging resume and stops the already granted stream", async () => {
-    vi.useFakeTimers(); const s = setup(true); s.grant(); await vi.advanceTimersByTimeAsync(30001); const error = await s.result as AudioPreparationError;
+    vi.useFakeTimers(); const s = setup(true); s.grant(); await vi.advanceTimersByTimeAsync(30001); const error = await s.result as AudioPreparationFailure;
     expect(error.record.reason).toContain("resume deadline"); expect(s.track.stop).toHaveBeenCalledOnce(); expect(error.record.cleanup.remaining.tracks).toBe(0);
   });
 });

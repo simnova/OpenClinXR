@@ -1,9 +1,9 @@
 import { WITNESSED_AUDIO_CONFIG as CONFIG, WITNESSED_AUDIO_MEMORY, WITNESSED_TARGET_WORKLET_SHA256, witnessedAudioConfigHash, sha256AudioBytes } from "./config.js";
 import { WitnessRecorder, readWitnessCounters } from "./witness-recorder.js";
 import { WITNESS_WORKLET_PROCESSOR } from "./witness-worklet.js";
-import { AudioWindowRecorder, AUDIO_ROW_WIDTH, readAudioCounters } from "../../stage1/audio/recorder.js";
-import { DUPLEX_WORKLET_PROCESSOR } from "../../stage1/audio/worklet.js";
-import type { AudioMarkAck, AudioMarkLabel, AudioNodeLatch } from "../../stage1/audio/types.js";
+import { AudioWindowRecorder, AUDIO_ROW_WIDTH, readAudioCounters } from "@xr-capacity-lib/stage1-audio";
+import { DUPLEX_WORKLET_PROCESSOR } from "@xr-capacity-lib/stage1-audio";
+import type { AudioMarkAck, AudioMarkLabel, AudioNodeLatch } from "@xr-capacity-lib/stage1-audio";
 import type { WitnessedAudioHandle, WitnessedAudioRecord, PrepareWitnessedAudioOptions } from "./types.js";
 export class WitnessedAudioPreparationError extends Error {
   constructor(message: string, readonly record: WitnessedAudioRecord) { super(message); this.name = "WitnessedAudioPreparationError"; }

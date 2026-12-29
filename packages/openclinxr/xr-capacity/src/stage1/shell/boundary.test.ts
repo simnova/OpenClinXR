@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRecord } from "@xr-capacity-lib/stage0";
-import { attachBoundaries } from "../../entrypoints/stage1.js";
+import { attachBoundaries } from "./boundary.js";
 import type { Stage0Metadata } from "@xr-capacity-lib/stage0";
 const metadata: Stage0Metadata = { bundleSha256: 'a'.repeat(64), protocolSha256: 'b'.repeat(64), sceneManifestSha256: 'c'.repeat(64), nonce: 'test-stage1-boundary-0001', protocol: {}, rendererVersion: '0.184.0', foveationRequested: 1, sourceFiles: {} };
 const data = () => createRecord(metadata, 'cohort');

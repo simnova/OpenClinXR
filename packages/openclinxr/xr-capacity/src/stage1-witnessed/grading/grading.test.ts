@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordFixture as oldRecord } from "../../stage1/grading/fixtures.test-support.js";
+import { recordFixture as oldRecord } from "./fixtures.test-support.js";
 import { gradeWitnessedCohort } from "./cohort.js";
 import { witnessedRecordFixture, witnessedReleaseFixture } from "./fixtures.test-support.js";
 import { parseWitnessedStage1Record } from "./parse.js";

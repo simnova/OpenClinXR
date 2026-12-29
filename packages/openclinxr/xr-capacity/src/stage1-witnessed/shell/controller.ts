@@ -1,6 +1,6 @@
 import { createRecord } from "@xr-capacity-lib/stage0";
 import type { Admission } from "@xr-capacity-lib/stage0";
-import { normalizeAudioSettings } from '../../stage1/grading/audio.js';
+import { normalizeAudioSettings } from "@xr-capacity-lib/stage1-audio";
 import { attachBoundaries } from '../../stage1/shell/boundary.js';
 import { createXrLifecycle } from '../../stage1/shell/xr.js';
 import type { DuplexAudioOwnership, PrepareWitnessedAudioOptions, WitnessedAudioHandle, WitnessedAudioRecord } from '../audio/types.js';

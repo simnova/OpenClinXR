@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
-const root=resolve(import.meta.dirname,'../../..'), dist=join(root,'dist/stage1/audio');
+const root=resolve(import.meta.dirname,'../../..'), dist=join(root,'../xr-capacity-lib/stage1-audio/dist/stage1/audio');
 const {DUPLEX_WORKLET_SOURCE}=await import(join(dist,'worklet.js'));
 const sha=createHash('sha256').update(DUPLEX_WORKLET_SOURCE).digest('hex');
 const job=await mkdtemp(join(tmpdir(),'quest-stage1-audio-host-'));

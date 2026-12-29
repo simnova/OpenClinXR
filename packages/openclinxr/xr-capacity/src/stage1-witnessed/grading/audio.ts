@@ -1,12 +1,12 @@
 import { WITNESSED_AUDIO_CONFIG } from "../audio/config.js";
-import type { AudioCounters, AudioHealthWindow, AudioNodeRecord } from "../../stage1/audio/types.js";
+import type { AudioCounters, AudioHealthWindow, AudioNodeRecord } from "@xr-capacity-lib/stage1-audio";
 import type { WitnessedStage1Record, WitnessedStage1Release } from "./types.js";
 
 const sums = ["blocks", "frames", "channelFrames", "finiteSamples", "nonfiniteSamples", "nonzeroSamples", "sumSquares", "clipSamples", "missingInputBlocks", "frameDiscontinuities", "sampleRateChanges", "zeroOutputNonzeroSamples"] as const;
 const integers = ["frameStart", "frameEnd", "blocks", "frames", "channelFrames", "finiteSamples", "nonfiniteSamples", "nonzeroSamples", "clipSamples", "missingInputBlocks", "frameDiscontinuities", "quantumMin", "quantumMax", "sampleRateChanges", "zeroOutputNonzeroSamples"] as const;
 const close = (a: number, b: number) => Math.abs(a - b) <= 1e-8 * Math.max(1, Math.abs(a), Math.abs(b));
 const nonnegative = (n: number) => Number.isSafeInteger(n) && n >= 0;
-import { normalizeAudioSettings } from "../../stage1/grading/audio.js";
+import { normalizeAudioSettings } from "@xr-capacity-lib/stage1-audio";
 import { stable } from "./shared.js";
 import { gradeWitness } from "./witness.js";
 function countersValid(c: AudioCounters, rate: number) {

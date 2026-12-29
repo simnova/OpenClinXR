@@ -1,9 +1,17 @@
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { AudioWindowRecorder } from "../../entrypoints/stage1.js";
-import { AUDIO_FIELDS, collectedAudioCounters } from "./worklet-wire.test-support.js";
+import { AudioWindowRecorder } from "@xr-capacity-lib/stage1-audio";
+import type { AudioCounters } from "@xr-capacity-lib/stage1-audio";
+const AUDIO_FIELDS = ["frameStart", "frameEnd", "sampleRate", "blocks", "frames", "channelFrames", "finiteSamples", "nonfiniteSamples", "nonzeroSamples", "sumSquares", "peak", "clipSamples", "missingInputBlocks", "frameDiscontinuities", "quantumMin", "quantumMax", "sampleRateChanges", "zeroOutputNonzeroSamples"] as const;
+function collectedAudioCounters(value: unknown): AudioCounters | null {
+  const counters = value as Record<string, unknown> | null;
+  const store = new AudioWindowRecorder();
+  if (!store.acceptBatch(new Float64Array([0, 0, 0, ...AUDIO_FIELDS.map(key => Number(counters?.[key]))]))) return null;
+  const first = store.snapshot().windows[0];
+  return first ? Object.fromEntries(AUDIO_FIELDS.map(key => [key, first[key]])) as unknown as AudioCounters : null;
+}
 const AUDIO_ROW_WIDTH = 3 + AUDIO_FIELDS.length;
-import { DUPLEX_WORKLET_SOURCE } from "../../entrypoints/stage1.js";
+import { DUPLEX_WORKLET_SOURCE } from "@xr-capacity-lib/stage1-audio";
 interface Message { type: string; sequence?: number; counters?: unknown; rows?: Float64Array; frame?: number; [key: string]: unknown }
 function fixture(mode = "input", autoAck = true) {
   const messages: Message[] = []; let ctor: (new (options: unknown) => { port: { onmessage: (event: { data: unknown }) => void }; process(input: Float32Array[][], output: Float32Array[][]): boolean }) | undefined;
