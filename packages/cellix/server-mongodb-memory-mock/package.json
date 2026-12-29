@@ -19,6 +19,7 @@
     "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/index.test.ts"
   },
   "dependencies": {
+    "@server-mongodb-memory-mock-lib/port-retry": "workspace:*",
     "mongodb": "catalog:",
     "mongodb-memory-server": "catalog:"
   },

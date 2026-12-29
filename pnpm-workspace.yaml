@@ -4,6 +4,7 @@ packages:
   - "apps/ui-xr"
   - "apps/arena/*"
   - "packages/cellix/*"
+  - "packages/cellix/*-lib/*"
   - "packages/openclinxr/*"
   - "packages/openclinxr/*-lib/*"
   - "packages/openclinxr/stations/*"

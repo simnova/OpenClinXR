@@ -855,6 +855,9 @@ importers:
 
   packages/cellix/server-mongodb-memory-mock:
     dependencies:
+      '@server-mongodb-memory-mock-lib/port-retry':
+        specifier: workspace:*
+        version: link:../server-mongodb-memory-mock-lib/port-retry
       mongodb:
         specifier: 'catalog:'
         version: 7.8.0
@@ -868,6 +871,21 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/cellix/server-mongodb-memory-mock-lib/port-retry:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -11682,6 +11700,7 @@ packages:
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
     engines: {node: '>=14.17'}
+    hasBin: true
 
   typescript@6.0.3:
     resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}

@@ -1,6 +1,6 @@
 import { type Db, MongoClient } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
-import { createMongoMemoryServerWithPortRetry } from "./port-retry.js";
+import { createMongoMemoryServerWithPortRetry } from "@server-mongodb-memory-mock-lib/port-retry";
 
 // The MongoDB version is in the root package.json (`config.mongodbMemoryServer`), where the
 // install step reads it too. Naming it here again would make tests download a second one.
