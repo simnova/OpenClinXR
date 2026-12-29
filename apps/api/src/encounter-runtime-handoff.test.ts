@@ -1,4 +1,4 @@
-import { mkdir, rm, rmdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApiApp } from "./app.js";
@@ -43,7 +43,10 @@ const handoffFixture = {
 
 async function provisionHandoff(): Promise<void> {
   await mkdir(path.dirname(HANDOFF_ABS_PATH), { recursive: true });
-  await writeFile(HANDOFF_ABS_PATH, `${JSON.stringify(handoffFixture, null, 2)}\n`, "utf8");
+  // Other test files read this path through the API at the same time: the file must appear complete.
+  const partial = `${HANDOFF_ABS_PATH}.${process.pid}.tmp`;
+  await writeFile(partial, `${JSON.stringify(handoffFixture, null, 2)}\n`, "utf8");
+  await rename(partial, HANDOFF_ABS_PATH);
 }
 
 async function removeProvisionedHandoff(): Promise<void> {

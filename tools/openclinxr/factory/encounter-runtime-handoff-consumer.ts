@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { globFiles, readJson } from "../../agent-factory/lib.js";
 import {
@@ -64,7 +64,10 @@ export async function runEncounterRuntimeHandoffConsumerCli(args = process.argv.
   }
   const outputPath = path.resolve(options.outputPath ?? DEFAULT_OUTPUT_PATH);
   await mkdir(path.dirname(outputPath), { recursive: true });
-  await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  // The API reads this file while it runs: put it in place complete.
+  const partial = `${outputPath}.${process.pid}.tmp`;
+  await writeFile(partial, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  await rename(partial, outputPath);
   console.log(
     JSON.stringify(
       {
