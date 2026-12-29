@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 import type { ExamForm } from "@openclinxr/exam-assembly";
 import { createDefaultScenarioRuntime, type ScenarioRuntime } from "@openclinxr/scenario-runtime";
@@ -117,6 +118,27 @@ export type BunServerConfigOptions = {
 };
 
 /** Env bag for the scripted-replies setting (OPENCLINXR_SCRIPTED_REPLIES). */
+/** Path prefix the shared exam room lives under on the API host. */
+export const EXAM_ROOM_PATH_PREFIX = "/exam-room";
+
+/** Env bag for the shared exam-room hosting switches. */
+export type ExamRoomEnvironment = Readonly<{
+  [key: string]: string | undefined;
+  OPENCLINXR_EXAM_ROOM?: string;
+  OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR?: string;
+}>;
+
+/** The room runs only when OPENCLINXR_EXAM_ROOM is exactly "1". */
+export function examRoomEnabled(environment: ExamRoomEnvironment): boolean {
+  return environment["OPENCLINXR_EXAM_ROOM"]?.trim() === "1";
+}
+
+/** Exchange checkpoint folder: the setting when given, else exam-room-checkpoints under the working directory. */
+export function resolveExamRoomCheckpointDir(environment: ExamRoomEnvironment, cwd: string = process.cwd()): string {
+  const configured = environment["OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR"]?.trim();
+  return configured !== undefined && configured.length > 0 ? configured : join(cwd, "exam-room-checkpoints");
+}
+
 export type ScriptedRepliesEnvironment = Readonly<{
   [key: string]: string | undefined;
   OPENCLINXR_SCRIPTED_REPLIES?: string;

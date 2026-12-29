@@ -8,5 +8,5 @@
 
 export type { IntentKind } from "./room.js";
 export type { EncounterServer } from "./server.js";
-export { createEncounterServer } from "./server.js";
+export { createEncounterServer, isRoomMatchmakePath } from "./server.js";
 

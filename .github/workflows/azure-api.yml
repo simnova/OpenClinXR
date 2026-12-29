@@ -8,25 +8,12 @@
 #     smoke test scripts/smoke-azure-bundle.ts against deploy/dist/index.js
 # Artifact: name "azure-api-bundle", path apps/api/deploy (entry: deploy/dist/index.js)
 #
-# OPERATOR: to wire deployment, add a job after build-and-smoke and set secrets:
-#   AZURE_WEBAPP_PUBLISH_PROFILE  publish profile for azure/webapps-deploy@v3
-#                                 (or AZURE_CREDENTIALS for OIDC federated login)
-#   AZURE_WEBAPP_NAME             target Azure Web App / Function App name
-# Example deploy job (illustrative; adjust for Web App vs Functions):
-#   deploy:
-#     needs: build-and-smoke
-#     runs-on: ubuntu-latest
-#     environment: production
-#     steps:
-#       - uses: actions/download-artifact@v4
-#         with: { name: azure-api-bundle, path: deploy }
-#       - uses: azure/webapps-deploy@v3
-#         with:
-#           app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
-#           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-#           package: deploy
-# For OIDC instead of a publish profile, run azure/login@v2 with AZURE_CREDENTIALS
-# first, or use azure/functions-action if the target is Azure Functions.
+# HOST1: the build job also builds and smokes the Azure App Service bundle
+# (deploy-node, `node dist/server.js`, exam room on the same port) and uploads
+# it as azure-api-node-bundle. The deploy-app-service job runs only on manual
+# dispatch with the `deploy` input set; it signs in with OIDC using repository
+# variables AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and
+# AZURE_WEBAPP_NAME (no values are written in this file). It never runs on push.
 # ----------------------------------------------------------------------------
 name: Azure API Build
 
@@ -40,6 +27,12 @@ on:
       - 'pnpm-lock.yaml'
       - '.github/workflows/azure-api.yml'
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy the Azure App Service bundle (deploy-node) after the smokes pass"
+        type: boolean
+        required: true
+        default: false
 
 concurrency:
   group: azure-api-${{ github.ref }}
@@ -90,3 +83,42 @@ jobs:
           path: apps/api/deploy
           if-no-files-found: error
           retention-days: 7
+
+      - name: Build + smoke Azure App Service bundle (hosted Node server with the exam room)
+        run: pnpm --filter @openclinxr/api run smoke:azure-node
+
+      - name: Upload Azure App Service bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-api-node-bundle
+          path: apps/api/deploy-node
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy-app-service:
+    name: Deploy Azure App Service (manual only)
+    needs: build-and-smoke
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download Azure App Service bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: azure-api-node-bundle
+          path: deploy-node
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: deploy-node

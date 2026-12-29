@@ -208,6 +208,10 @@
       {
         "name": "EntraVerifierSettings",
         "kind": "type"
+      },
+      {
+        "name": "resolveClientAddressFromForwardedFor",
+        "kind": "runtime"
       }
     ]
   },

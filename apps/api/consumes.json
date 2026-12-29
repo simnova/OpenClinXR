@@ -428,6 +428,10 @@
       {
         "name": "toAdminGraphqlScenario",
         "kind": "runtime"
+      },
+      {
+        "name": "authorizeBearerToken",
+        "kind": "runtime"
       }
     ]
   },
@@ -577,6 +581,34 @@
     "names": [
       {
         "name": "scenarioBank",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-sync-client",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "connect",
+        "kind": "runtime"
+      },
+      {
+        "name": "EncounterSnapshot",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-sync-server",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "createEncounterServer",
+        "kind": "runtime"
+      },
+      {
+        "name": "isRoomMatchmakePath",
         "kind": "runtime"
       }
     ]

@@ -31,6 +31,7 @@ benchmarks/glb-optimization/input/
 benchmarks/glb-optimization/output/
 benchmarks/glb-optimization/reports/*.json
 apps/*/deploy/
+apps/api/deploy-node/
 # Build output at any nesting depth (arena packages sit 3 levels deep — a fixed-depth
 # glob silently missed them and build artifacts got committed).
 packages/**/dist/

@@ -500,7 +500,7 @@ function pathnameOf(url: string | undefined): string {
 }
 
 /** Matchmaking lives at `<prefix>/matchmake/<method>/<roomName>`; nothing else under the prefix is the room's. */
-function isRoomMatchmakePath(url: string | undefined, pathPrefix: string): boolean {
+export function isRoomMatchmakePath(url: string | undefined, pathPrefix: string): boolean {
   return pathnameOf(url).startsWith(`${pathPrefix}/matchmake/`);
 }
 

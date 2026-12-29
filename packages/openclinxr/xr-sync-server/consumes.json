@@ -22,6 +22,10 @@
         "kind": "runtime"
       },
       {
+        "name": "resolveClientAddressFromForwardedFor",
+        "kind": "runtime"
+      },
+      {
         "name": "signExamRoomTicket",
         "kind": "runtime"
       },

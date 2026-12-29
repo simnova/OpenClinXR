@@ -2,7 +2,14 @@ import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { createBunServerConfig } from "@openclinxr/rest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signAuthToken } from "../test/test-auth-token.js";
-import { createNodeServerConfig, createOpenClinXrApiStartup } from "./api-bootstrap.js";
+import { isRoomMatchmakePath } from "@openclinxr/xr-sync-server";
+import {
+  createNodeServerConfig,
+  createOpenClinXrApiStartup,
+  EXAM_ROOM_PATH_PREFIX,
+  examRoomEnabled,
+  resolveExamRoomCheckpointDir,
+} from "./api-bootstrap.js";
 
 const HOSTED_SECRET = "hosted-test-secret-0123456789abcdef";
 const LEARNER = { subject: "learner_a", role: "learner", learnerId: "learner_a" } as const;
@@ -125,5 +132,28 @@ describe("API start-up auth posture", () => {
 
     const afterWithdraw = await startup.fetch(new Request("http://localhost/providers/health", { headers: learnerHeaders }));
     expect(afterWithdraw.status).toBe(401);
+  });
+});
+
+describe("shared exam room hosting switches", () => {
+  it("runs the room only when OPENCLINXR_EXAM_ROOM is exactly 1", () => {
+    expect(examRoomEnabled({ OPENCLINXR_EXAM_ROOM: "1" })).toBe(true);
+    expect(examRoomEnabled({ OPENCLINXR_EXAM_ROOM: "0" })).toBe(false);
+    expect(examRoomEnabled({ OPENCLINXR_EXAM_ROOM: "true" })).toBe(false);
+    expect(examRoomEnabled({})).toBe(false);
+  });
+
+  it("takes only matchmaking under /exam-room for the room, never the ticket route", () => {
+    expect(isRoomMatchmakePath("/exam-room/matchmake/joinOrCreate/encounter", EXAM_ROOM_PATH_PREFIX)).toBe(true);
+    expect(isRoomMatchmakePath("/exam-room/matchmake/joinOrCreate/encounter?x=1", EXAM_ROOM_PATH_PREFIX)).toBe(true);
+    expect(isRoomMatchmakePath("/exam-room/tickets", EXAM_ROOM_PATH_PREFIX)).toBe(false);
+    expect(isRoomMatchmakePath("/health", EXAM_ROOM_PATH_PREFIX)).toBe(false);
+    expect(isRoomMatchmakePath(undefined, EXAM_ROOM_PATH_PREFIX)).toBe(false);
+  });
+
+  it("keeps the checkpoint folder from the setting, defaulting under the working directory", () => {
+    expect(resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "/var/checkpoints" }, "/work")).toBe("/var/checkpoints");
+    expect(resolveExamRoomCheckpointDir({}, "/work")).toBe("/work/exam-room-checkpoints");
+    expect(resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "" }, "/work")).toBe("/work/exam-room-checkpoints");
   });
 });

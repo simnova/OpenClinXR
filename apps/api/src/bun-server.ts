@@ -1,5 +1,6 @@
 import { parseBearerAuthorization } from "@openclinxr/auth";
 import {
+  authorizeBearerToken,
   createBunRealtimeVoiceGatewayPostureInputFromEnvironment,
   createBunServerConfig,
   parsePort,
@@ -46,7 +47,7 @@ const main = async (): Promise<void> => {
     port: parsePort(),
     ...(pythonBackendWebSocketUrl ? { pythonBackendWebSocketUrl } : {}),
   });
-  const { hosted, bearerVerifier } = startup.app.context.auth;
+  const { hosted } = startup.app.context.auth;
   const server = bun.serve({
     port: config.port,
     hostname: config.hostname,
@@ -54,12 +55,13 @@ const main = async (): Promise<void> => {
       if (config.canUpgradeWebSocketRequest(request)) {
         // The upgrade bypasses the HTTP auth middleware, so in hosted mode
         // it must check the bearer token itself before upgrading, through
-        // the same verifier (own tokens and Entra tokens alike).
+        // the same shared decision the middleware uses (own and Entra
+        // tokens alike, exam-code withdrawal included).
         if (hosted) {
           const bearer = parseBearerAuthorization(request.headers.get("authorization"));
-          const verified = bearer ? await bearerVerifier.verify(bearer) : undefined;
-          if (!verified?.ok) {
-            return verified?.error === "entra_role_required"
+          const authorized = bearer ? await authorizeBearerToken(startup.app.context, bearer) : undefined;
+          if (!authorized?.ok) {
+            return authorized?.error === "entra_role_required"
               ? new Response("This account does not have the Faculty or Admin role.", { status: 403 })
               : new Response("Unauthorized", { status: 401 });
           }
