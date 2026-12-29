@@ -18,6 +18,7 @@ import {
   parseModuleStatements,
   scanPublicInterfaces,
   stronglyConnectedComponents,
+  testReachesInsideOwnPackageInSource,
 } from "../checks/public-interfaces.js";
 
 /**
@@ -125,16 +126,29 @@ import {
  * augmented properties, and the HTML lab page is outside this AST scan).
  * New-package ceiling 4 (was 5 in the earlier draft, with the interval published).
 
- * CLAUSE C1, ADAPTED FOR PRE-EXISTING PACKAGES ONLY. IntentMeans also says tests must
- * not import internal files (`tests/` -> `../src/`). For packages that existed at the
- * baseline, OpenClinXR does not gate that shape: the colocated convention
- * (`foo.test.ts` -> `./foo.js`, measured 1,290 sites / 757 files in the analysis) is how
- * their tests avoid forcing test-only public exports, so banning it there would
- * *cause* clause-A violations. The intent is enforced through clause A instead:
- * however a test reaches a symbol, if only tests consume it, it must not be published;
- * and a fix must never consist of pointing a test at an internal file to unpublish a
- * symbol (the pilots above). For NEW packages there is no adaptation:
- * clause E(a) below bans internal-file test imports (relative or deep-bare) outright.
+ * CLAUSE C1 (tests reaching inside their own package), MEASURED 2026-12-28 (TI1).
+ * A test file of any package under `packages/` may import that package's non-test
+ * source files by relative path only if it is listed in the shrink-only baseline
+ * `public-interface-tests-reaching-inside.baseline.txt` (one repo-relative path per
+ * line, sorted; `parseBaselineRows` / `baselineDrift`): a new reaching-inside test
+ * fails with "import by package name, or move the logic into a smaller package", and
+ * a listed file that no longer reaches inside (or no longer exists) fails as stale,
+ * so the baseline only shrinks. Importing another test file, a `*.test-support.ts`
+ * file or a fixture (fixture in the target path) by relative path is not a
+ * violation. TI1 converted 243 test files whose every own-package import names only
+ * published symbols (checked against each package's `exports` map and
+ * `public-api.json`) to the package name / a published subpath, so those tests read
+ * the built package; no assertion changed. 445 test files remain in the baseline:
+ * files needing an unpublished name, mocking (`vi.mock`) or fixturing their own
+ * source, using namespace/default/dynamic access the public names do not cover, the
+ * 38 `ui-route-admin` + 48 `xr-scene` files TI1 skipped (other workers own those
+ * packages), and telemetry's 4 (the workspace-architecture telemetry rule forbids
+ * any `@openclinxr/` string under that package, so its two all-public tests stay
+ * relative; the other two need unpublished names). Clause A above is unchanged and
+ * still applies however a test reaches a symbol: a symbol only tests consume must
+ * not be published, and a fix must never point a test at an internal file to unpublish
+ * a symbol (the pilots above). For NEW/strict packages there is no baseline room:
+ * clause E(a) below bans internal-file test imports outright.
 
  * FUNCTIONAL DECOMPOSITION + AUTOMATIC STRICT RULE FOR NEW PACKAGES (Patrick,
  * 2026-12-27; automatic rule added in the PR #815 correction). When tests need real
@@ -213,9 +227,16 @@ import {
  * this file alone 3.87s vitest Duration in the final-correction run (3,190 files scanned,
  * 1,699 published rows); earlier correction-run and landing measurements were 3.58s,
  * 3.79s/3.86s, then 3.42s/3.17s standalone — see logs-is85 reports for tables.
+ * (5) Clause-C1 probe (TI1, 2026-12-28): changed the converted
+ * `packages/openclinxr/xr-sync-client/src/client-connect.test.ts` import back from
+ * `@openclinxr/xr-sync-client` to `./client-connect.js`: this file failed only the
+ * clause-C1 test, exit 1, naming that one added file. Restored byte-for-byte from
+ * HEAD (`git checkout`): green again (26 tests).
 
  * NOT TESTED: symbols reached only through inference; runtime string references and
- * runtime-built specifiers; `require()`; import-type queries; packages with no
+ * runtime-built specifiers (clause C1 likewise counts only literal relative
+ * specifiers in imports, dynamic imports and `vi.mock`/`vi.doMock` calls);
+ * `require()`; import-type queries; packages with no
  * `exports` map (they publish nothing to clause A); wildcard `exports` entries for
  * clause A (none exist today); and the relative half of clause B beyond the production
  * clause below (its shrink-only total ceiling stays in
@@ -231,6 +252,10 @@ const ARCH_TESTS_DIR = join(
 const TEST_ONLY_BASELINE = join(ARCH_TESTS_DIR, "public-interface-test-only-exports.baseline.txt");
 const UNUSED_BASELINE = join(ARCH_TESTS_DIR, "public-interface-unused-exports.baseline.txt");
 const FILE_CYCLES_BASELINE = join(ARCH_TESTS_DIR, "public-interface-file-cycles.baseline.json");
+const TESTS_REACHING_INSIDE_BASELINE = join(
+  ARCH_TESTS_DIR,
+  "public-interface-tests-reaching-inside.baseline.txt",
+);
 const EXTRACTED_PACKAGES_DECLARATION = join(ARCH_TESTS_DIR, "public-interface-extracted-packages.json");
 const EXISTING_PACKAGES_MANIFEST = join(ARCH_TESTS_DIR, "public-interface-existing-packages.json");
 /** Baseline count pinned in `public-interface-existing-packages.json` (4ea1071b5). */
@@ -240,7 +265,7 @@ function baselineText(path: string): string {
   return readFileSync(path, "utf8");
 }
 
-describe("public interfaces (clauses A / B-bare / C2 / E-strict-new-packages)", () => {
+describe("public interfaces (clauses A / B-bare / C1 / C2 / D / E-strict-new-packages)", () => {
   const scan = scanPublicInterfaces(REPO_ROOT);
 
   it("clause A: no published symbol is consumed only by tests, beyond the shrink-only baseline", () => {
@@ -352,6 +377,26 @@ describe("public interfaces (clauses A / B-bare / C2 / E-strict-new-packages)", 
         `invalidate Turbo per-package caching. Assert through the dependency's public\n` +
         `interface, move the source-text check into the owning package, or move a\n` +
         `genuinely repo-wide invariant into architecture-rules.\n  ${lines.join("\n  ")}`,
+    ).toEqual([]);
+  });
+
+  it("clause C1: tests import their own package's non-test source by relative path only from the shrink-only baseline", () => {
+    const { added, stale } = baselineDrift(
+      scan.testsReachingInsideOwnPackage,
+      parseBaselineRows(baselineText(TESTS_REACHING_INSIDE_BASELINE)),
+    );
+    expect(
+      added,
+      `Tests reaching inside their own package by relative path are not in the shrink-only\n` +
+        `baseline. Import by package name (or a published exports subpath) instead — tests\n` +
+        `read the built package — or move the logic into a smaller package with its own\n` +
+        `public interface. (Importing another test file, a *.test-support.ts file or a\n` +
+        `fixture by relative path is allowed and does not count.)\n  ${added.join("\n  ")}`,
+    ).toEqual([]);
+    expect(
+      stale,
+      `Baseline rows whose test no longer reaches inside its own package, or no longer\n` +
+        `exists — delete them in this change so the baseline only shrinks.\n  ${stale.join("\n  ")}`,
     ).toEqual([]);
   });
 
@@ -957,6 +1002,87 @@ describe("public-interface checker logic (temp fixtures)", () => {
       expect(violations.map((v) => `${v.file} -> ${v.targetPath}`)).toEqual([
         "packages/openclinxr/foo/src/foo.test.ts -> packages/openclinxr/bar/src/index.ts",
       ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("clause C1 helper: relative own-source imports count; package-name, test, test-support, fixture and asset imports do not", () => {
+    const owner = "packages/openclinxr/foo";
+    const file = "packages/openclinxr/foo/src/foo.test.ts";
+    const reaches = (text: string) => testReachesInsideOwnPackageInSource(file, text, owner);
+    expect(reaches(`import { helper } from "./helper.js";\n`)).toBe(true);
+    expect(reaches(`import { helper } from "../helper.js";\n`)).toBe(true);
+    expect(reaches(`import "./side-effect.js";\n`)).toBe(true);
+    expect(reaches(`const loaded = import("./dyn.js");\nvoid loaded;\n`)).toBe(true);
+    expect(reaches(`vi.mock("./helper.js", () => ({ helper: 1 }));\n`)).toBe(true);
+    expect(reaches(`import { helper } from "@openclinxr/foo";\n`)).toBe(false);
+    expect(reaches(`import { support } from "./foo.test-support.js";\n`)).toBe(false);
+    expect(reaches(`import { fixture } from "./__fixtures__/data.js";\n`)).toBe(false);
+    expect(reaches(`import { other } from "./other.test.js";\n`)).toBe(false);
+    expect(reaches(`import { bar } from "../../bar/src/index.js";\n`)).toBe(false);
+    expect(reaches(`import manifest from "../package.json" with { type: "json" };\nvoid manifest;\n`)).toBe(false);
+    // Not a test file, or owner unknown: never a clause-C1 reach.
+    expect(testReachesInsideOwnPackageInSource("packages/openclinxr/foo/src/helper.test-support.ts", `import { x } from "./index.js";\n`, owner)).toBe(false);
+    expect(testReachesInsideOwnPackageInSource(file, `import { helper } from "./helper.js";\n`, null)).toBe(false);
+  });
+
+  it("clause C1: the scan lists reaching-inside tests, so a new one drifts from the baseline and a stale row is reported (temp fixture)", () => {
+    const root = mkdtempSync(join(tmpdir(), `public-interfaces-c1-${process.pid}-`));
+    try {
+      const write = (rel: string, content: string): void => {
+        const abs = join(root, rel);
+        mkdirSync(join(abs, ".."), { recursive: true });
+        writeFileSync(abs, content);
+      };
+      write(
+        "packages/openclinxr/foo/package.json",
+        JSON.stringify({
+          name: "@openclinxr/foo",
+          exports: { ".": { "openclinxr-source": "./src/index.ts" } },
+        }),
+      );
+      write(
+        "packages/openclinxr/foo/src/index.ts",
+        [`export const usedOutside = 1;`, `export { helper } from "./helper.js";`, ``].join("\n"),
+      );
+      write("packages/openclinxr/foo/src/helper.ts", `export const helper = 4;\n`);
+      write("packages/openclinxr/foo/src/support.test-support.ts", `export const supportVal = 5;\n`);
+      // Listed in the fixture baseline below: reaches inside, so no `added` drift for it.
+      write(
+        "packages/openclinxr/foo/src/foo.test.ts",
+        `import { helper } from "./helper.js";\nexport const seen = helper;\n`,
+      );
+      // New violation: reaches inside and is not listed. Its test-support import is allowed.
+      write(
+        "packages/openclinxr/foo/src/bar.test.ts",
+        `import { helper } from "./helper.js";\nimport { supportVal } from "./support.test-support.js";\nexport const seen = [helper, supportVal];\n`,
+      );
+      // Allowed only: package-name import, a test-support import and another test file.
+      write(
+        "packages/openclinxr/foo/src/baz.test.ts",
+        [
+          `import { usedOutside } from "@openclinxr/foo";`,
+          `import { supportVal } from "./support.test-support.js";`,
+          `import { seen } from "./foo.test.js";`,
+          `export const seenBaz = [usedOutside, supportVal, seen];`,
+          ``,
+        ].join("\n"),
+      );
+
+      const scan = scanPublicInterfaces(root);
+      expect(scan.testsReachingInsideOwnPackage).toEqual([
+        "packages/openclinxr/foo/src/bar.test.ts",
+        "packages/openclinxr/foo/src/foo.test.ts",
+      ]);
+      // Fixture baseline: the listed foo.test.ts plus a stale row for a file that is gone.
+      const baseline = parseBaselineRows(
+        "packages/openclinxr/foo/src/foo.test.ts\npackages/openclinxr/foo/src/gone.test.ts\n",
+      );
+      expect(baselineDrift(scan.testsReachingInsideOwnPackage, baseline)).toEqual({
+        added: ["packages/openclinxr/foo/src/bar.test.ts"],
+        stale: ["packages/openclinxr/foo/src/gone.test.ts"],
+      });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

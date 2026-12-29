@@ -53,16 +53,23 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * its existing archunit test, which already enforces production = 0 and a shrink-only
  * total ceiling.
  *
- * CLAUSE C1 — ADAPTED, NOT BANNED, FOR PRE-EXISTING PACKAGES ONLY (documented in the
- * archunit test header). Colocated own-package tests importing their own package's
- * internals (`foo.test.ts` -> `./foo.js`; measured 1,290 sites / 757 files) are the repo
- * convention for packages that existed at the baseline and are allowed there. Banning
- * them would force every unit test through the public entry, which is exactly what
- * creates clause-A test-only exports. The IntentMeans intent ("tests must not depend on
- * internals that exist only for testing") is enforced through clause A instead for
- * those packages: a symbol exercised only by tests must not be published, however the
- * test reaches it. NEW packages (see STRICT below) get no such adaptation: their tests
- * may import them only through the public interface.
+ * CLAUSE C1 (tests reaching inside their own package). A test file of any package
+ * under `packages/` may import that package's non-test source files by relative path
+ * only if the test file is listed in the shrink-only baseline
+ * `public-interface-tests-reaching-inside.baseline.txt` (one repo-relative path per
+ * line, sorted, compared with `parseBaselineRows` / `baselineDrift` in the archunit
+ * test). Importing another test file, a `*.test-support.ts` file or a fixture
+ * (`fixture` in the target path) by relative path is not a violation: those are test
+ * infrastructure, not the package's public surface. A test file not in the baseline
+ * that reaches inside fails with the remedy (import by package name or a published
+ * subpath, or move the logic into a smaller package); a baseline row whose file no
+ * longer reaches inside, or no longer exists, fails as stale, so the baseline only
+ * shrinks. TI1 (2026-12-28) converted every test whose every own-package import
+ * names only published symbols to the package name / a published subpath, so tests
+ * read the built package (turbo builds a package before its `test:unit`); what
+ * remains baselined is measured in the archunit test header. Strict (new/declared)
+ * packages get no baseline room: clause E(a) below already fails their internal
+ * test imports with zero tolerance, baseline or not.
  *
  * CLAUSE D (cross-package filesystem source reads in tests, IS-91). A test file under
  * `packages/` or `apps/` (this archunit package excluded — repo-wide scans are its job)
@@ -107,8 +114,8 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * is strict both ways). Strict means: (a) its own tests and every other package's
  * tests may import it only through its public interface (package name or a published
  * `exports` subpath), never its internal files by relative path and never through a
- * deep/unpublished bare specifier — the colocated own-package-test adaptation above
- * does not apply, so relative-path test imports cannot dodge the rule; (b) every
+ * deep/unpublished bare specifier — the clause-C1 baseline above does not apply to
+ * strict packages, so relative-path test imports cannot dodge the rule; (b) every
  * symbol it publishes must be consumed by non-test code of another package, app or
  * `tools/` file — a symbol consumed only by tests, only inside the package itself,
  * or not at all fails, and it cannot be grandfathered into the clause-A shrink-only
@@ -1005,6 +1012,69 @@ export function crossPackageFsReadsInTests(
 }
 
 // ---------------------------------------------------------------------------
+// Clause C1: tests reaching inside their own package
+// ---------------------------------------------------------------------------
+
+const SOURCE_EXTENSIONS = new Set(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]);
+
+/**
+ * Does one test source text import its own package's non-test source by relative path?
+ * `fileRel` is the repo-relative test path and `ownerDirRel` the repo-relative directory
+ * of its owning workspace package (`null` when unknown, never a violation). A relative
+ * specifier counts when the path it names (as written, before extension probing) lands
+ * inside `ownerDirRel` and is not another test file, a `*.test-support` file or a fixture
+ * (`fixture` in the path), and names a source module (or an extensionless path, which
+ * probes to one) rather than a JSON/asset import. Bare specifiers — including the
+ * package's own name — never count. `vi.mock` / `vi.doMock` with a literal relative
+ * specifier counts exactly like an import. Pure, fixture-tested in the archunit test.
+ */
+export function testReachesInsideOwnPackageInSource(
+  fileRel: string,
+  text: string,
+  ownerDirRel: string | null,
+): boolean {
+  if (ownerDirRel === null) return false;
+  const filePosix = fileRel.split(sep).join("/");
+  if (!isTestFilePath(filePosix)) return false;
+  const ownerDir = ownerDirRel.split(sep).join("/");
+  const specReachesInside = (specifier: string): boolean => {
+    if (!specifier.startsWith(".")) return false;
+    const candidate = normalizeRelPath(
+      dirnameRel(filePosix) === "" ? specifier : `${dirnameRel(filePosix)}/${specifier}`,
+    );
+    if (candidate === "" || candidate === filePosix) return false;
+    if (candidate !== ownerDir && !candidate.startsWith(`${ownerDir}/`)) return false;
+    if (isTestFilePath(candidate)) return false;
+    if (candidate.includes(".test-support.") || /(?:^|\/)test-support\//u.test(candidate)) return false;
+    if (/fixture/iu.test(candidate)) return false;
+    const lastSegment = candidate.slice(candidate.lastIndexOf("/") + 1);
+    const ext = /\.([a-z]+)$/iu.exec(lastSegment)?.[1]?.toLowerCase();
+    if (ext !== undefined && !SOURCE_EXTENSIONS.has(ext)) return false;
+    return true;
+  };
+  for (const statement of parseModuleStatements(text, filePosix)) {
+    if (specReachesInside(statement.specifier)) return true;
+  }
+  const source = ts.createSourceFile(filePosix, text, ts.ScriptTarget.Latest, false, scriptKindFor(filePosix));
+  let found = false;
+  const visitMocks = (node: ts.Node): void => {
+    if (found) return;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      (node.expression.name.text === "mock" || node.expression.name.text === "doMock") &&
+      node.arguments.length >= 1
+    ) {
+      const specifier = stringLiteralText(node.arguments[0]);
+      if (specifier !== null && specReachesInside(specifier)) found = true;
+    }
+    ts.forEachChild(node, visitMocks);
+  };
+  visitMocks(source);
+  return found;
+}
+
+// ---------------------------------------------------------------------------
 // Baseline + graph helpers (pure, fixture-tested)
 // ---------------------------------------------------------------------------
 
@@ -1030,6 +1100,10 @@ export const EXTRACTED_PACKAGES_REL_PATH =
 /** Repo-relative path of the shrink-only existing-packages manifest the scan reads, when present. */
 export const EXISTING_PACKAGES_REL_PATH =
   "packages/openclinxr-verification/architecture-rules/src/archunit-tests/public-interface-existing-packages.json";
+
+/** Repo-relative path of the shrink-only clause-C1 baseline the archunit test diffs against. */
+export const TESTS_REACHING_INSIDE_BASELINE_REL_PATH =
+  "packages/openclinxr-verification/architecture-rules/src/archunit-tests/public-interface-tests-reaching-inside.baseline.txt";
 
 /**
  * Parse the extracted-packages declaration: `{ "extractedPackages": ["@scope/pkg", ...] }`
@@ -1479,6 +1553,13 @@ export type PublicInterfaceScan = {
   extractedViolations: ExtractedViolation[];
   /** Clause D: cross-package filesystem source reads in tests. Zero tolerance: no baseline. */
   crossPackageFsReadViolations: CrossPackageFsReadViolation[];
+  /**
+   * Clause C1: repo-relative test files under `packages/` that import their own
+   * package's non-test source by relative path (test-support/fixture/test targets
+   * exempt), sorted. The archunit test diffs this against the shrink-only
+   * `TESTS_REACHING_INSIDE_BASELINE_REL_PATH` baseline.
+   */
+  testsReachingInsideOwnPackage: string[];
 };
 
 function declaredDependencies(packageDir: string): Set<string> {
@@ -1916,6 +1997,24 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     files,
   );
 
+  // Clause C1: test files under `packages/` reaching into their own package's
+  // non-test source by relative path (see `testReachesInsideOwnPackageInSource`).
+  const testsReachingInsideOwnPackage: string[] = [];
+  for (const file of files) {
+    const rel = toPosix(repoRoot, file);
+    if (!rel.startsWith("packages/") || !isTestFilePath(rel)) continue;
+    const ownerDir = pkgDirsRel.find((c) => rel === c.dirRel || rel.startsWith(`${c.dirRel}/`))?.dirRel ?? null;
+    if (ownerDir === null) continue;
+    let text: string;
+    try {
+      text = readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    if (testReachesInsideOwnPackageInSource(rel, text, ownerDir)) testsReachingInsideOwnPackage.push(rel);
+  }
+  testsReachingInsideOwnPackage.sort();
+
   return {
     publishedCount: publishedRows.size,
     scannedFiles: files.length,
@@ -1932,5 +2031,6 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     strictPackages,
     extractedViolations,
     crossPackageFsReadViolations,
+    testsReachingInsideOwnPackage,
   };
 }
