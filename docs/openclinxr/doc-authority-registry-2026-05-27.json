@@ -7,7 +7,7 @@
     "agent-methodology": 118,
     "current-reference": 204,
     "archive-candidate": 161,
-    "evidence": 229,
+    "evidence": 230,
     "temporary": 54,
     "protected-policy": 10,
     "agent-memory": 34,
@@ -3977,6 +3977,13 @@
       "agentInstructionWeight": "low",
       "action": "treat-as-evidence",
       "rationale": "Evidence or gate artifact; use only when it verifies touched behavior or unlocks a named implementation decision."
+    },
+    {
+      "path": "docs/openclinxr/headset-streaming-findings-2026-11.md",
+      "authority": "evidence",
+      "agentInstructionWeight": "low",
+      "action": "treat-as-evidence",
+      "rationale": "Results of the November 2026 headset streaming and Aisha work; evidence to reuse, not instructions."
     },
     {
       "path": "docs/openclinxr/humanoid-clothing-tooling-research-2026-05-27.md",

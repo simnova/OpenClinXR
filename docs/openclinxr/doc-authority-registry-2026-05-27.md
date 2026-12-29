@@ -12,10 +12,10 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 
 - agent-memory: 34
 - agent-methodology: 118
-- archive-candidate: 160
+- archive-candidate: 161
 - current-reference: 204
 - decision-record: 55
-- evidence: 229
+- evidence: 230
 - generated-evidence: 11
 - historical-synthesis: 18
 - protected-policy: 10
@@ -347,6 +347,7 @@ These files should be summarized, archived, or explicitly marked historical befo
 - `docs/openclinxr/equipment-factory-15m-loop.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `docs/openclinxr/equipment-factory-loop-log.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `docs/openclinxr/equipment-oss-candidates.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
+- `docs/openclinxr/headset-streaming-findings-2026-11.md` - evidence; Results of the November 2026 headset streaming and Aisha work; evidence to reuse, not instructions.
 - `docs/openclinxr/humanoid-glb-bake-and-vetting-2026-09-10.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `docs/openclinxr/humanoid-motion-ENTRYPOINT.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `docs/openclinxr/humanoid-motion-architecture-brief-2026-09-02.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
