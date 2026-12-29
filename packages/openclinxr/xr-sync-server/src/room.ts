@@ -82,7 +82,7 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
   /** Per-actor completed turn counts driving the deterministic reply picker. */
   private actorTurnCounts = new Map<string, number>();
   /** The currently open actor turn, if any, with its server-clock completion timer. */
-  private openTurn: { turnId: number; actorId: string; timer: { clear(): void } } | null = null;
+  private openTurn: { turnId: number; actorId: string; timer: { clear(): void }; durationMs?: number } | null = null;
   /** C4 live conversation tracer: actor-agnostic events, no sessionId, no reply text. */
   private tracer = new ConversationTracer();
   /** Directory for the persisted conversation trace file; null disables persistence. */
@@ -587,6 +587,7 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
         utteranceFallbackLine: this.utteranceFallbackLine,
         utteranceFallbackMinConfidence: this.utteranceFallbackMinConfidence,
         onChanged: () => { this.queueCheckpoint(); },
+        onTurnInterrupted: (_actorId, turnId, line) => { this.state.lastTurnInterruption = line; this.state.lastInterruptedTurnId = turnId; },
       },
       client,
       learner,

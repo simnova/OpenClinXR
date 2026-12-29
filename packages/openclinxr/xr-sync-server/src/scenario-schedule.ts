@@ -42,8 +42,8 @@ export interface ScenarioScheduleBindings {
   tracer: ConversationTracer;
   turnLog: TurnRecord[];
   turnOpenedAtMs: Map<number, number>;
-  getOpenTurn(): { turnId: number; actorId: string; timer: { clear(): void } } | null;
-  setOpenTurn(turn: { turnId: number; actorId: string; timer: { clear(): void } } | null): void;
+  getOpenTurn(): { turnId: number; actorId: string; timer: { clear(): void }; durationMs?: number } | null;
+  setOpenTurn(turn: { turnId: number; actorId: string; timer: { clear(): void }; durationMs?: number } | null): void;
 }
 
 /** Delay between blocked-entry retries on the room clock (well under one phase tick). */
@@ -51,8 +51,8 @@ const SCHEDULE_RETRY_MS = 100;
 
 /** Open-turn accessors (the room owns the field; the driver only reads/writes it). */
 export interface ScheduleOpenTurn {
-  get(): { turnId: number; actorId: string; timer: { clear(): void } } | null;
-  set(turn: { turnId: number; actorId: string; timer: { clear(): void } } | null): void;
+  get(): { turnId: number; actorId: string; timer: { clear(): void }; durationMs?: number } | null;
+  set(turn: { turnId: number; actorId: string; timer: { clear(): void }; durationMs?: number } | null): void;
 }
 
 /**
@@ -202,6 +202,7 @@ export class ScenarioScheduleDriver {
     bindings.turnLog.push(record);
     bindings.turnOpenedAtMs.set(turnId, Date.now());
     bindings.state.lastScheduledEventId = entry.eventId;
+    const durationMs = pickC3Reply(1).durationMs;
     const timer = bindings.clock.setTimeout(() => {
       if (bindings.getOpenTurn()?.turnId !== turnId) {
         return;
@@ -212,7 +213,7 @@ export class ScenarioScheduleDriver {
       bindings.state.turnOwner = "none";
       record.end = "completed";
       bindings.tracer.push({ seq: null, kind: "turn-completed", actorId: entry.actorId, turnId });
-    }, pickC3Reply(1).durationMs);
-    bindings.setOpenTurn({ turnId, actorId: entry.actorId, timer });
+    }, durationMs);
+    bindings.setOpenTurn({ turnId, actorId: entry.actorId, timer, durationMs });
   }
 }

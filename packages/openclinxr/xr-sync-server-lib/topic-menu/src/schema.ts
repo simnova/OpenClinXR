@@ -127,6 +127,10 @@ export const EncounterState = schema(
     mode: t.string(),
     /** C10 last recorded turn end ("completed" | "interrupted" | "closed-by-phase"; "" before the first end). */
     lastTurnEnd: t.string(),
+    /** Plain faculty line for the last learner-cut turn ("" before any interruption). */
+    lastTurnInterruption: t.string(),
+    /** Turn id the learner last cut (0 before any interruption); headsets stop that turn's voice when it changes, even if patches coalesce. */
+    lastInterruptedTurnId: t.number(),
     /** C10 true after the last recorded event has played into state. */
     replayDone: t.boolean(),
     /** C11 patient-note status ("none" before the first accepted note, "submitted" after). */
@@ -203,6 +207,10 @@ export interface EncounterSnapshot {
   mode: string;
   /** C10 last recorded turn end ("" before the first end). */
   lastTurnEnd: string;
+  /** Plain faculty line for the last learner-cut turn ("" before any interruption). */
+  lastTurnInterruption: string;
+  /** Turn id the learner last cut (0 before any interruption). */
+  lastInterruptedTurnId: number;
   /** C10 true after the last recorded event has played into state. */
   replayDone: boolean;
   /** C11 patient-note status ("none" before the first accepted note, "submitted" after). */
@@ -256,5 +264,5 @@ export function snapshotState(state: EncounterStateInstance): EncounterSnapshot 
       speaking: learner.speaking,
     };
   }
-  return { serverTick: state.serverTick, phase: state.phase, phaseRemainingS: state.phaseRemainingS, stationStarted: state.stationStarted, turnId: state.turnId, turnOwner: state.turnOwner, actors, learners, observerCount: state.observerCount, stationId: state.stationId, stationIndex: state.stationIndex, stationCount: state.stationCount, mode: state.mode, lastTurnEnd: state.lastTurnEnd, replayDone: state.replayDone, noteStatus: state.noteStatus, noteChars: state.noteChars, noteSource: state.noteSource, sessionComplete: state.sessionComplete, lobbyStations: [...state.lobbyStations].map((entry) => ({ stationId: entry.stationId, stationIndex: entry.stationIndex, turnCount: entry.turnCount, notePresent: entry.notePresent, noteChars: entry.noteChars, noteSource: entry.noteSource, available: entry.available, unavailableReason: entry.unavailableReason })), scoreChecked: state.scoreChecked, lobbyScores: [...state.lobbyScores].map((entry) => ({ stationId: entry.stationId, checkedCount: entry.checkedCount, items: [...entry.items].map((item) => ({ id: item.id, checked: item.checked })) })), reviewFinalized: state.reviewFinalized, blueprintId: state.blueprintId, stationLabel: state.stationLabel, scenarioId: state.scenarioId, scenarioTitle: state.scenarioTitle, lastScheduledEventId: state.lastScheduledEventId, replayRubric: [...state.replayRubric].map((entry) => ({ id: entry.id, label: entry.label })), replayRubricCoverage: [...state.replayRubricCoverage].map((entry) => ({ id: entry.id, observedCount: entry.observedCount, requiredCount: entry.requiredCount })), topicMenu: [...state.topicMenu].map((entry) => ({ tag: entry.tag, label: entry.label, labelSource: entry.labelSource, note: entry.note, asked: entry.asked })), speechAvailable: state.speechAvailable };
+  return { serverTick: state.serverTick, phase: state.phase, phaseRemainingS: state.phaseRemainingS, stationStarted: state.stationStarted, turnId: state.turnId, turnOwner: state.turnOwner, actors, learners, observerCount: state.observerCount, stationId: state.stationId, stationIndex: state.stationIndex, stationCount: state.stationCount, mode: state.mode, lastTurnEnd: state.lastTurnEnd, lastTurnInterruption: state.lastTurnInterruption, lastInterruptedTurnId: state.lastInterruptedTurnId, replayDone: state.replayDone, noteStatus: state.noteStatus, noteChars: state.noteChars, noteSource: state.noteSource, sessionComplete: state.sessionComplete, lobbyStations: [...state.lobbyStations].map((entry) => ({ stationId: entry.stationId, stationIndex: entry.stationIndex, turnCount: entry.turnCount, notePresent: entry.notePresent, noteChars: entry.noteChars, noteSource: entry.noteSource, available: entry.available, unavailableReason: entry.unavailableReason })), scoreChecked: state.scoreChecked, lobbyScores: [...state.lobbyScores].map((entry) => ({ stationId: entry.stationId, checkedCount: entry.checkedCount, items: [...entry.items].map((item) => ({ id: item.id, checked: item.checked })) })), reviewFinalized: state.reviewFinalized, blueprintId: state.blueprintId, stationLabel: state.stationLabel, scenarioId: state.scenarioId, scenarioTitle: state.scenarioTitle, lastScheduledEventId: state.lastScheduledEventId, replayRubric: [...state.replayRubric].map((entry) => ({ id: entry.id, label: entry.label })), replayRubricCoverage: [...state.replayRubricCoverage].map((entry) => ({ id: entry.id, observedCount: entry.observedCount, requiredCount: entry.requiredCount })), topicMenu: [...state.topicMenu].map((entry) => ({ tag: entry.tag, label: entry.label, labelSource: entry.labelSource, note: entry.note, asked: entry.asked })), speechAvailable: state.speechAvailable };
 }

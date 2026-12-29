@@ -15,6 +15,14 @@ export interface TurnRecord {
   end: "open" | "completed" | "interrupted" | "closed-by-phase";
   /** Seq of the interrupting utterance-start, or null when completed/open/closed-by-phase. */
   endSeq: number | null;
+  /** Server-clock ms when the learner cut this turn (interrupted turns only). */
+  interruptedAtMs?: number;
+  /** How long the patient had been speaking when cut, server clock (interrupted turns only). */
+  speakingMs?: number;
+  /** Words estimated spoken before the cut: elapsed fraction of the turn's known duration over its caption words. An estimate, never the sound position. */
+  spokenTextEstimate?: string;
+  /** True when spokenTextEstimate is present: the server cannot hear the headset sound position. */
+  spokenTextIsEstimate?: boolean;
 }
 
 /** One applied select-actor intent, in application order. Server-side only, never synced. */

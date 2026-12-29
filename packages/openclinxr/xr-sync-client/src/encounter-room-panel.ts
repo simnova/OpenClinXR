@@ -24,6 +24,9 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   countdown.textContent = "";
   const refusal: UtteranceBoxElement = box.doc.createElement("div");
   refusal.id = "room-refusal";
+  const interruption: UtteranceBoxElement = box.doc.createElement("div");
+  interruption.id = "room-turn-interruption";
+  interruption.textContent = "";
   refusal.textContent = "";
   let phase: string = "";
   let remaining: number = 0;
@@ -97,6 +100,7 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   panel.appendChild(cast);
   panel.appendChild(topics);
   panel.appendChild(countdown);
+  panel.appendChild(interruption);
   if (noteBoxElement !== undefined) panel.appendChild(noteBoxElement);
   panel.appendChild(refusal);
   if (!readOnly) box.parent.appendChild(panel);
@@ -178,6 +182,7 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
     } else {
       countdown.textContent = "";
     }
+    interruption.textContent = snapshot.lastTurnInterruption ?? "";
     if (phase === "encounter") {
       refusal.textContent = "";
     }

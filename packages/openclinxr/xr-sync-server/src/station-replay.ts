@@ -42,6 +42,7 @@ import {
   readValidLobbyScores,
   rejectReplayGuardedIntent,
 } from "./review-packet.js";
+import { formatTurnInterruptionLine } from "./actor-turns.js";
 import { ENCOUNTER_ROOM_NAME, EncounterRoom } from "./room.js";
 import { ActorState, type ActorStateInstance, EncounterState, LearnerState, type LearnerStateInstance } from "@xr-sync-server-lib/topic-menu";
 import type { LoadedReplayStation, LoadedStationReplay } from "./station-replay-loading.js";
@@ -185,6 +186,8 @@ export function createStationReplayRoomClass(binding: StationReplayBinding): typ
       this.state.stationCount = station.stationCount;
       this.state.mode = "replay";
       this.state.lastTurnEnd = "";
+      this.state.lastTurnInterruption = "";
+      this.state.lastInterruptedTurnId = 0;
       this.state.replayDone = false;
       this.state.noteStatus = "none";
       this.state.noteChars = 0;
@@ -441,6 +444,8 @@ export function createStationReplayRoomClass(binding: StationReplayBinding): typ
               actor.emotion = this.consumeReplayEmotion();
             }
             this.state.lastTurnEnd = entry?.end ?? "interrupted";
+            this.state.lastTurnInterruption = event.interruptedAfterMs === undefined ? "" : formatTurnInterruptionLine(event.interruptedAfterMs);
+            this.state.lastInterruptedTurnId = this.replayOpenTurn?.turnId ?? event.turnId ?? 0;
             this.state.turnOwner = "learner";
             this.replayOpenTurn = null;
           }

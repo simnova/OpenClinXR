@@ -88,6 +88,8 @@ export function setupLobbyState(state: EncounterStateInstance, replay: LoadedSta
   state.stationCount = replay.lobbyStations.length;
   state.mode = "lobby";
   state.lastTurnEnd = "";
+  state.lastTurnInterruption = "";
+  state.lastInterruptedTurnId = 0;
   state.replayDone = false;
   state.noteStatus = "none";
   state.noteChars = 0;

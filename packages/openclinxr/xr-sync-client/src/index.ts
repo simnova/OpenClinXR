@@ -103,6 +103,10 @@ export interface EncounterSnapshot {
   mode?: string;
   /** C10 last recorded turn end ("" before the first end; absent on old servers). */
   lastTurnEnd?: string;
+  /** Plain faculty line for the last learner-cut turn ("" before any interruption; absent on old servers). */
+  lastTurnInterruption?: string;
+  /** Turn id the learner last cut (0 before any interruption; absent on old servers). */
+  lastInterruptedTurnId?: number;
   /** C10 true after the last recorded event played (absent on old servers). */
   replayDone?: boolean;
   /** C11 patient-note status ("none" | "submitted"; absent on old servers). */

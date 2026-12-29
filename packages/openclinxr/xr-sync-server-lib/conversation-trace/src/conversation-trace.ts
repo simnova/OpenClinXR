@@ -158,6 +158,8 @@ export interface ConversationTraceEvent {
   retry?: number;
   /** C39, utterance-end only; every on-menu tag of the matched answer (deduped, authored order); first equals tag; only set when length > 1. */
   coveredTags?: string[];
+  /** Interrupting utterance-start only; server-clock ms the patient had been speaking when the learner cut the turn. A duration, never a clock time or text. */
+  interruptedAfterMs?: number;
 }
 
 /** One server-driven actor turn, recomputed from events alone. */
@@ -171,6 +173,8 @@ export interface ConversationTraceTurn {
   end: "open" | "completed" | "interrupted" | "closed-by-phase";
   /** Seq of the interrupting utterance-start, or null when completed/open. */
   endSeq: number | null;
+  /** Server-clock ms the patient had been speaking when cut; only on interrupted turns recorded with it. */
+  interruptedAfterMs?: number;
 }
 
 /** Review-safe persisted conversation: schema tag, raw events, and the
@@ -250,6 +254,7 @@ export function reduceConversationEvents(
           if (record && record.end === "open") {
             record.end = "interrupted";
             record.endSeq = event.seq;
+            if (event.interruptedAfterMs !== undefined) record.interruptedAfterMs = event.interruptedAfterMs;
           }
           if (record) {
             emotions.push(transitionFor(record.actorId, LEARNER_INTERRUPTION, openTurnId));
@@ -368,6 +373,7 @@ export interface ReplayableConversationTrace {
     eventId?: unknown;
     tag?: unknown;
     retry?: unknown;
+    interruptedAfterMs?: unknown;
   }[];
 }
 
@@ -427,6 +433,13 @@ export function replayConversationTrace(trace: ReplayableConversationTrace): Con
     const confidence = (event as { confidence?: unknown }).confidence;
     if (typeof confidence === "number" && Number.isFinite(confidence) && confidence >= 0 && confidence <= 1) {
       out.confidence = confidence;
+    }
+    const interruptedAfterMs = (event as { interruptedAfterMs?: unknown }).interruptedAfterMs;
+    if (interruptedAfterMs !== undefined) {
+      if (event.kind !== "utterance-start" || typeof interruptedAfterMs !== "number" || !Number.isInteger(interruptedAfterMs) || interruptedAfterMs < 0) {
+        throw new Error("replay-bad-trace: malformed interruptedAfterMs");
+      }
+      out.interruptedAfterMs = interruptedAfterMs;
     }
     const retry = event.retry;
     if (retry !== undefined) {

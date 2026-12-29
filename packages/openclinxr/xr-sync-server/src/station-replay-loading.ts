@@ -183,6 +183,7 @@ interface RawReplayEvent {
   tag?: unknown;
   coveredTags?: unknown;
   match?: unknown;
+  interruptedAfterMs?: unknown;
 }
 
 interface RawReplayTurn {
@@ -321,6 +322,12 @@ export function loadReplayStationTrace(
     // C31: the recorded free-text match kind (never text) lets a replay recompute a fallback caption.
     if (item.match === "exact" || item.match === "phrase" || item.match === "fallback") {
       event.match = item.match;
+    }
+    if (item.interruptedAfterMs !== undefined) {
+      if (item.kind !== "utterance-start" || typeof item.interruptedAfterMs !== "number" || !Number.isInteger(item.interruptedAfterMs) || item.interruptedAfterMs < 0) {
+        throw new Error(`replay-bad-trace: ${entry.traceFile} holds a malformed interruptedAfterMs`);
+      }
+      event.interruptedAfterMs = item.interruptedAfterMs;
     }
     events.push(event);
   }

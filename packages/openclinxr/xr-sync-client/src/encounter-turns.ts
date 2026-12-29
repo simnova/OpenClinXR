@@ -409,6 +409,7 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
   let lastSpokeActorId: string | undefined;
   let lastAddressedActorId: string | undefined;
   const speakingTurns = new Map<string, number>();
+  const interruptedTurns = new Set<number>();
   let speakingStation: string | undefined;
   let repeatPrompt: UtteranceBoxElement | undefined;
   let speechEvidence: SpeechEvidence | undefined;
@@ -423,12 +424,25 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
       reviewLobby: isLobby,
       onSnapshot: (snapshot) => {
         lastSnapshot = snapshot;
-        if (snapshot.stationId !== speakingStation) { speakingStation = snapshot.stationId; speakingTurns.clear(); }
+        if (snapshot.stationId !== speakingStation) { speakingStation = snapshot.stationId; speakingTurns.clear(); interruptedTurns.clear(); }
+        const fireInterrupted = (actorId: string, turnId: number): void => {
+          if (interruptedTurns.has(turnId)) return;
+          interruptedTurns.add(turnId);
+          voice?.stop();
+          deps.onActorTurnInterrupted?.(actorId);
+        };
+        const cutTurnId = snapshot.lastInterruptedTurnId ?? 0;
+        if (cutTurnId > 0 && !interruptedTurns.has(cutTurnId)) {
+          let cutActor = lastSpokeActorId;
+          for (const [actorId, turnId] of speakingTurns) if (turnId === cutTurnId) cutActor = actorId;
+          if (cutActor !== undefined) fireInterrupted(cutActor, cutTurnId);
+        }
         for (const [actorId, actor] of Object.entries(snapshot.actors ?? {})) {
           if (actor.speaking) speakingTurns.set(actorId, snapshot.turnId);
-          else if (speakingTurns.delete(actorId) && snapshot.turnOwner === "learner") {
-            voice?.stop();
-            deps.onActorTurnInterrupted?.(actorId);
+          else {
+            const wasTurnId = speakingTurns.get(actorId);
+            speakingTurns.delete(actorId);
+            if (wasTurnId !== undefined && snapshot.turnOwner === "learner") fireInterrupted(actorId, wasTurnId);
           }
         }
         announceStation?.(snapshot); announceBreak?.(snapshot); announcePhase?.(snapshot); announceTopicMenu?.(snapshot); roomPanel?.render(snapshot); picker?.render(snapshot); serverSpeechSeen = snapshot.speechAvailable; speechEvidence?.setServerSpeech(serverSpeechSeen);

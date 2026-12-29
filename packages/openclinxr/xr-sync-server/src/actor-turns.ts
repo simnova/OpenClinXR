@@ -72,10 +72,26 @@ export interface ActorTurnBindings {
   /** C29 authored minimum speech confidence gating the fallback (0 when unauthored). */
   utteranceFallbackMinConfidence?: number;
   turnOpenedAtMs: Map<number, number>;
-  getOpenTurn(): { turnId: number; actorId: string; timer: { clear(): void } } | null;
-  setOpenTurn(turn: { turnId: number; actorId: string; timer: { clear(): void } } | null): void;
+  getOpenTurn(): { turnId: number; actorId: string; timer: { clear(): void }; durationMs?: number } | null;
+  setOpenTurn(turn: { turnId: number; actorId: string; timer: { clear(): void }; durationMs?: number } | null): void;
   reject(client: Client, seq: number, reason: string): void;
   onChanged?(): void;
+  /** Room state for a cut turn: the plain faculty line plus the cut turn id other headsets watch. */
+  onTurnInterrupted?(actorId: string, turnId: number, line: string): void;
+}
+
+/** Plain line faculty read for a cut turn, in the replay/review panel. */
+export function formatTurnInterruptionLine(speakingMs: number): string {
+  return `Interrupted by the learner after ${Math.round(speakingMs / 1000)} s`;
+}
+
+/** Words the patient plausibly said before the cut: the caption's words at the elapsed fraction of the turn's known duration, uniform word timing. An estimate named as one in the record. */
+function estimateSpokenText(caption: string, speakingMs: number, durationMs: number): string {
+  const text = caption.trim().replace(/^[^:]{1,60}:\s*/u, "").trim();
+  if (text === "" || durationMs <= 0 || speakingMs <= 0) return "";
+  const words = text.split(/\s+/u).filter((word) => word !== "");
+  const count = Math.min(words.length, Math.floor((words.length * speakingMs) / durationMs));
+  return words.slice(0, count).join(" ");
 }
 
 /**
@@ -85,14 +101,18 @@ export interface ActorTurnBindings {
 function interruptOpenTurn(
   bindings: ActorTurnBindings,
   endSeq: number,
-): void {
+): { speakingMs: number } | undefined {
   const open = bindings.getOpenTurn();
   if (!open) {
-    return;
+    return undefined;
   }
   open.timer.clear();
   bindings.setOpenTurn(null);
   const actor = bindings.actors.get(open.actorId);
+  const interruptedAtMs = Date.now();
+  const openedAtMs = bindings.turnOpenedAtMs.get(open.turnId);
+  const speakingMs = openedAtMs === undefined ? 0 : Math.max(0, interruptedAtMs - openedAtMs);
+  const caption = actor?.caption ?? "";
   if (actor) {
     actor.speaking = false;
     // C17: the caption belongs to the reply; an interrupted reply shows none.
@@ -102,7 +122,13 @@ function interruptOpenTurn(
   if (record && record.end === "open") {
     record.end = "interrupted";
     record.endSeq = endSeq;
+    record.interruptedAtMs = interruptedAtMs;
+    record.speakingMs = speakingMs;
+    record.spokenTextEstimate = estimateSpokenText(caption, speakingMs, open.durationMs ?? 0);
+    record.spokenTextIsEstimate = true;
   }
+  bindings.onTurnInterrupted?.(open.actorId, open.turnId, formatTurnInterruptionLine(speakingMs));
+  return { speakingMs };
 }
 
 /** Apply a validated utterance-start/utterance-end intent (C3/C4 turn engine). */
@@ -159,11 +185,11 @@ export function applyUtteranceIntent(
       if (spokenActor) {
         spokenActor.emotion = bindings.tracer.transition(interrupted.actorId, interruption, interrupted.turnId).to;
       }
-      bindings.tracer.push({ seq, kind: "utterance-start", actorId: "", turnId: interrupted.turnId });
+      const cut = interruptOpenTurn(bindings, seq);
+      bindings.tracer.push({ seq, kind: "utterance-start", actorId: "", turnId: interrupted.turnId, ...(cut === undefined ? {} : { interruptedAfterMs: cut.speakingMs }) });
     } else {
       bindings.tracer.push({ seq, kind: "utterance-start", actorId: "", turnId: null });
     }
-    interruptOpenTurn(bindings, seq);
     learner.speaking = true;
     bindings.setTurnOwner("learner");
     return true;
@@ -281,6 +307,6 @@ export function applyUtteranceIntent(
     bindings.tracer.push({ seq: null, kind: "turn-completed", actorId, turnId });
     bindings.onChanged?.();
   }, durationMs);
-  bindings.setOpenTurn({ turnId, actorId, timer });
+  bindings.setOpenTurn({ turnId, actorId, timer, durationMs });
   return true;
 }

@@ -5,10 +5,11 @@ import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclin
 // Contract (names are the spec):
 //   A topic label is the tag with "_" replaced by " " (shipped scenario tag text, no hard-coded table).
 //   The panel module is internal: tests reach it through startEncounterSyncFromUrl (a snapshot renders it; a room-rejected intent refuses).
-//   The panel is a div#room-panel appended to the typed-box parent holding four child elements:
+//   The panel is a div#room-panel appended to the typed-box parent holding five child elements:
 //     #room-cast       "Cast: <displayName> (<role>); ..." in snapshot actor order, actors with empty displayName skipped; "" when none.
 //     #room-topics     one <button> per topicMenu entry {tag, label, labelSource, note, asked} in snapshot order; button text is the server label with data-asked from the snapshot; no buttons when topicMenu is empty or absent.
 //     #room-countdown  phase doorway "Encounter opens in <n> s"; encounter "Encounter: <n> s left"; note "Note: <n> s left"; closed "Station closed"; "" when phase is "".
+//     #room-turn-interruption  the snapshot's lastTurnInterruption line ("" before any learner-cut turn).
 //     #room-refusal    "" until refuse(reason); refuse("outside-encounter-phase") during the doorway -> "Not open yet: the encounter opens in <n> s.";
 //                      the same reason in any other phase -> "Not accepted: the station is in the <phase> phase."; any other reason -> "Not accepted: <reason>".
 //                      The next snapshot with phase "encounter" clears it. Before any snapshot the phase is "" and the doorway text is not used (-> "Not accepted: outside-encounter-phase").
@@ -111,13 +112,16 @@ describe("room panel (C36)", () => {
     expect(text(parent, "room-refusal")).toBe("");
   });
 
-  it("the panel holds exactly #room-cast, #room-topics, #room-countdown, #room-refusal in that order; no topicMenu and a blank phase render empty text", async () => {
+  it("the panel holds exactly #room-cast, #room-topics, #room-countdown, #room-turn-interruption, #room-refusal in that order; no topicMenu and a blank phase render empty text", async () => {
     const { parent, snapshot } = await joined(new Set());
     const panel = parent.find("room-panel") as FakeElement;
-    expect(panel.children.map((child) => child.id)).toEqual(["room-cast", "room-topics", "room-countdown", "room-refusal"]);
+    expect(panel.children.map((child) => child.id)).toEqual(["room-cast", "room-topics", "room-countdown", "room-turn-interruption", "room-refusal"]);
     snapshot({ serverTick: 1, phase: "", turnId: 0, turnOwner: "none", learners: {}, actors: {} });
     expect(text(parent, "room-topics")).toBe("");
     expect(text(parent, "room-countdown")).toBe("");
+    expect(text(parent, "room-turn-interruption")).toBe("");
+    snapshot({ serverTick: 2, phase: "encounter", turnId: 1, turnOwner: "learner", learners: {}, actors: {}, lastTurnInterruption: "Interrupted by the learner after 3 s" });
+    expect(text(parent, "room-turn-interruption")).toBe("Interrupted by the learner after 3 s");
   });
 
   it("replay mounts exactly one read-only panel and no note box (C37 a86e35131 narrowed by C46)", async () => {
