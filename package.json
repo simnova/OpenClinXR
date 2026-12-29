@@ -119,6 +119,8 @@
     "assets:check": "tsx tools/openclinxr/asset-store/runtime-assets.ts check",
     "assets:publish-ci": "tsx tools/openclinxr/asset-store/runtime-assets.ts publish-ci",
     "assets:prefetch-history": "tsx tools/openclinxr/asset-store/runtime-assets.ts prefetch-history",
+    "assets:stage-store": "tsx tools/openclinxr/asset-store/runtime-assets.ts stage-store",
+    "assets:stage-history": "tsx tools/openclinxr/asset-store/runtime-assets.ts stage-history",
     "assets:licence-record-truthful": "vitest run --root . tools/openclinxr/evidence/licence/",
     "assets:shipped-notice": "tsx tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts --check",
     "assets:client-entry-node-free": "vitest run --root . packages/openclinxr-verification/architecture-rules/src/archunit-tests/the-client-entry-does-not-reach-node-builtins.test.ts",

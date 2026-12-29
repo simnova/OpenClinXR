@@ -12,13 +12,16 @@
 # merge-base, resolved in each job below; a missing/unusable base runs the
 # FULL spine in that shard). Pushes to main never set affected mode and
 # always run the full spine across the two jobs.
-# The Turbo cache is restored on every run and saved only on push to main,
-# so a pull request (including an untrusted fork PR) can never write a cache
-# entry that a later run restores. The two jobs save under per-shard key
-# suffixes so their saves cannot collide; the restore-keys prefix is shared,
-# so either job can restore the other's entries. Cache contents never change
-# which checks run: selection is decided by the diff in tools/spine, not by
-# cache hits.
+# Every cache below is restored on every run (exact key first, then progressively
+# shorter restore-key prefixes, so a lockfile or manifest change still finds the
+# previous entry and Turbo/materialize decide by content hash whether it is usable)
+# and saved only on push to main, so a pull request (including an untrusted fork PR)
+# can never write a cache entry that a later run restores. Each job has its own
+# Turbo entry, because the two run different tests; the other caches are the same
+# for both and the unit job saves them. The ui-xr build is not cached at all (turbo.json):
+# its dist is mostly copies of its public files, which made each entry gigabytes.
+# Cache contents never change which checks run: selection is decided by the diff
+# in tools/spine, not by cache hits.
 # Full `pnpm verify` additionally runs local model/voice/godot/asset artifact
 # validations that need local caches unavailable on GitHub-hosted runners.
 # Run the full gate locally or on a self-hosted runner when those caches exist.
@@ -43,6 +46,12 @@ jobs:
     timeout-minutes: 30
     env:
       TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo/cache
+      # Bound the snapshot carried into the next landing: Turbo itself evicts
+      # entries past this size/age (the turbo.json 60GB/14d defaults suit a local
+      # disk, not the repository cache quota). The ui-xr build that used to fill
+      # the snapshot is uncached in turbo.json.
+      TURBO_CACHE_MAX_SIZE: "1GB"
+      TURBO_CACHE_MAX_AGE: "7d"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -83,29 +92,77 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
-          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-unit
+          key: turbo-${{ runner.os }}-unit-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
-            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-unit-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-unit-
 
-      - name: Cache MongoDB binary for in-memory tests
+      - name: Restore MongoDB binary cache
+        id: mongodb-cache
         # Same cache azure-api.yml uses for its bundle smoke: without it the
         # mongodb-memory-server postinstall downloads the binary on every run,
-        # and a failed download turned main red twice in one week.
-        uses: actions/cache@v4
+        # and a failed download turned main red twice in one week. Restore-only
+        # here; the save at the end of the job is push-to-main only, like every
+        # other cache save in this workflow.
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-binaries-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json') }}
           restore-keys: |
             mongodb-binaries-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: Restore runtime-assets cache
+        id: runtime-assets-cache
+        # Large store-held assets staged in store-CAS layout, keyed by the manifest
+        # hash so the entry changes only when the manifest does. Materialize below
+        # (OPENCLINXR_ASSET_STORE=.ci-asset-store, --from any) re-hashes every file
+        # it takes from here against the manifest sha256 and falls back to the git
+        # blob on any mismatch, so a partly wrong cache is repaired, never used.
+        # Staging into a side directory keeps tracked files that share these
+        # folders (provenance sidecars) out of the restore path.
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-asset-store
+          key: runtime-assets-${{ runner.os }}-${{ hashFiles('tools/openclinxr/asset-store/runtime-assets.json') }}
+          restore-keys: |
+            runtime-assets-${{ runner.os }}-
+
+      - name: Restore history-blobs cache
+        id: history-blobs-cache
+        # Historical test blobs as plain files named by git blob id, keyed by the
+        # history manifest hash. Prefetch below seeds the object store from them
+        # only after sha256 verification and falls back to fetching from origin.
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-history-blobs
+          key: history-blobs-${{ runner.os }}-${{ hashFiles('tools/openclinxr/asset-store/test-history-blobs.json') }}
+          restore-keys: |
+            history-blobs-${{ runner.os }}-
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
+
+      - name: Resolve pnpm store path for cache
+        id: pnpm-store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore pnpm store cache
+        id: pnpm-store-cache
+        # actions/setup-node's cache:pnpm has no restore-key fallback: a lockfile
+        # change found no store at all. Explicit restore/save over the same store
+        # path keeps the fallback prefix and the push-to-main-only save.
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+            pnpm-store-${{ runner.os }}-
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -114,8 +171,14 @@ jobs:
         # Files over 5 MiB live in the local asset store, not the tree
         # (tools/openclinxr/asset-store/runtime-assets.json). The runner has no store, so it
         # fetches each one from origin by the git blob id the manifest records, and verifies
-        # it against the manifest sha256. Fails if any is unavailable.
-        run: pnpm assets:materialize --from git --strict
+        # it against the manifest sha256. Fails if any is unavailable. The restored
+        # runtime-assets cache in .ci-asset-store is tried first (--from any with
+        # OPENCLINXR_ASSET_STORE pointing at it); the store reader re-hashes every
+        # byte it returns, and a mismatch falls back to the git blob, so a partly
+        # wrong cache repairs itself instead of being used.
+        env:
+          OPENCLINXR_ASSET_STORE: ${{ github.workspace }}/.ci-asset-store
+        run: pnpm assets:materialize --from any --strict
 
       - name: Prefetch historical test blobs
         # IS-83: tests read historical GLBs via `git show <ref>:<path>`. In this
@@ -125,6 +188,10 @@ jobs:
         # intermittently blew the 30 s testTimeout. One batched fetch here
         # (tools/openclinxr/asset-store/test-history-blobs.json) makes every
         # later git show a local object read; each blob is sha256-verified.
+        # Blobs already in the restored history cache are seeded from there
+        # first (verified again before use); only the still-missing ones fetch.
+        env:
+          OPENCLINXR_HISTORY_CACHE_DIR: ${{ github.workspace }}/.ci-history-blobs
         run: pnpm assets:prefetch-history
 
       # No zsh or Playwright in this job: build, typecheck and unit need
@@ -149,26 +216,79 @@ jobs:
           SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
         run: pnpm spine --shard unit
 
+      - name: Stage materialized assets for cache
+        # Push to main only, like every save below. Staging copies the verified
+        # materialized files into store-CAS layout; a failure (a test rewrote a
+        # file, so it no longer hashes to the manifest) skips this landing's
+        # save instead of reddening the job: caches are an optimisation, and a
+        # partly staged cache is still safe because the next run verifies
+        # every file it takes from it and repairs the rest from git.
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.runtime-assets-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: pnpm assets:stage-store .ci-asset-store
+
+      - name: Save runtime-assets cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.runtime-assets-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-asset-store
+          key: runtime-assets-${{ runner.os }}-${{ hashFiles('tools/openclinxr/asset-store/runtime-assets.json') }}
+
+      - name: Stage history blobs for cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.history-blobs-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: pnpm assets:stage-history .ci-history-blobs
+
+      - name: Save history-blobs cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.history-blobs-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-history-blobs
+          key: history-blobs-${{ runner.os }}-${{ hashFiles('tools/openclinxr/asset-store/test-history-blobs.json') }}
+
+      - name: Save pnpm store cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.pnpm-store-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Save MongoDB binary cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.mongodb-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json') }}
+
       - name: Save Turbo cache
         # Push to main only: pull requests (including untrusted fork PRs)
         # restore but never save, so PR code cannot poison the cache that
         # later runs restore. !cancelled() keeps the save available after a
-        # failed gate; Turbo only caches successful task outputs. The exact
-        # key already existing on a re-run is expected, not a job failure.
-        # The -unit suffix keeps this job's save from colliding with the
-        # spine-suite job saving the same key in parallel.
+        # failed gate; Turbo only caches successful task outputs. Each job
+        # keeps its own entry: they run different tests, so under one shared
+        # key the first to finish would leave the other without its results.
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
-          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-unit
+          key: turbo-${{ runner.os }}-unit-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
   spine-suite:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo/cache
+      # Bound the snapshot carried into the next landing: Turbo itself evicts
+      # entries past this size/age (the turbo.json 60GB/14d defaults suit a local
+      # disk, not the repository cache quota). The ui-xr build that used to fill
+      # the snapshot is uncached in turbo.json.
+      TURBO_CACHE_MAX_SIZE: "1GB"
+      TURBO_CACHE_MAX_AGE: "7d"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -209,29 +329,73 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
-          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-suite
+          key: turbo-${{ runner.os }}-suite-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
-            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-suite-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-suite-
 
-      - name: Cache MongoDB binary for in-memory tests
+      - name: Restore MongoDB binary cache
         # Same cache azure-api.yml uses for its bundle smoke: without it the
         # mongodb-memory-server postinstall downloads the binary on every run,
-        # and a failed download turned main red twice in one week.
-        uses: actions/cache@v4
+        # and a failed download turned main red twice in one week. Restore-only
+        # here; the save at the end of the job is push-to-main only, like every
+        # other cache save in this workflow.
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-binaries-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json') }}
           restore-keys: |
             mongodb-binaries-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: Restore runtime-assets cache
+        # Large store-held assets staged in store-CAS layout, keyed by the manifest
+        # hash so the entry changes only when the manifest does. Materialize below
+        # (OPENCLINXR_ASSET_STORE=.ci-asset-store, --from any) re-hashes every file
+        # it takes from here against the manifest sha256 and falls back to the git
+        # blob on any mismatch, so a partly wrong cache is repaired, never used.
+        # Staging into a side directory keeps tracked files that share these
+        # folders (provenance sidecars) out of the restore path.
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-asset-store
+          key: runtime-assets-${{ runner.os }}-${{ hashFiles('tools/openclinxr/asset-store/runtime-assets.json') }}
+          restore-keys: |
+            runtime-assets-${{ runner.os }}-
+
+      - name: Restore history-blobs cache
+        # Historical test blobs as plain files named by git blob id, keyed by the
+        # history manifest hash. Prefetch below seeds the object store from them
+        # only after sha256 verification and falls back to fetching from origin.
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-history-blobs
+          key: history-blobs-${{ runner.os }}-${{ hashFiles('tools/openclinxr/asset-store/test-history-blobs.json') }}
+          restore-keys: |
+            history-blobs-${{ runner.os }}-
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
+
+      - name: Resolve pnpm store path for cache
+        id: pnpm-store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore pnpm store cache
+        # actions/setup-node's cache:pnpm has no restore-key fallback: a lockfile
+        # change found no store at all. Explicit restore/save over the same store
+        # path keeps the fallback prefix and the push-to-main-only save.
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+            pnpm-store-${{ runner.os }}-
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -240,8 +404,22 @@ jobs:
         # Files over 5 MiB live in the local asset store, not the tree
         # (tools/openclinxr/asset-store/runtime-assets.json). The runner has no store, so it
         # fetches each one from origin by the git blob id the manifest records, and verifies
-        # it against the manifest sha256. Fails if any is unavailable.
-        run: pnpm assets:materialize --from git --strict
+        # it against the manifest sha256. Fails if any is unavailable. The restored
+        # runtime-assets cache in .ci-asset-store is tried first (--from any with
+        # OPENCLINXR_ASSET_STORE pointing at it); the store reader re-hashes every
+        # byte it returns, and a mismatch falls back to the git blob, so a partly
+        # wrong cache repairs itself instead of being used.
+        env:
+          OPENCLINXR_ASSET_STORE: ${{ github.workspace }}/.ci-asset-store
+        run: pnpm assets:materialize --from any --strict
+
+      - name: Prefetch historical test blobs
+        # Same history seed as the unit job: blobs restored from the history
+        # cache are verified and seeded locally, the rest fetch in one batch,
+        # so no timed test ever lazily fetches one.
+        env:
+          OPENCLINXR_HISTORY_CACHE_DIR: ${{ github.workspace }}/.ci-history-blobs
+        run: pnpm assets:prefetch-history
 
       - name: Thinning policy
         # Push to main: checkout moves origin/main to the pushed sha, so a bare
@@ -298,20 +476,21 @@ jobs:
       # The audit policy used to be a shell step here; it is the spine audit
       # check in the suite shard above now, so a push runs it too.
 
+      # The unit job saves the asset, history, pnpm and MongoDB caches for both jobs.
+
       - name: Save Turbo cache
         # Push to main only: pull requests (including untrusted fork PRs)
         # restore but never save, so PR code cannot poison the cache that
         # later runs restore. !cancelled() keeps the save available after a
-        # failed gate; Turbo only caches successful task outputs. The exact
-        # key already existing on a re-run is expected, not a job failure.
-        # The -suite suffix keeps this job's save from colliding with the
-        # spine-unit job saving the same key in parallel.
+        # failed gate; Turbo only caches successful task outputs. Each job
+        # keeps its own entry: they run different tests, so under one shared
+        # key the first to finish would leave the other without its results.
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
-          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-suite
+          key: turbo-${{ runner.os }}-suite-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
   fast-ci:
     name: fast-ci

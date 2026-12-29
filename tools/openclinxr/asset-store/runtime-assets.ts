@@ -21,6 +21,14 @@
  *   ingest <path>... [--provenance <tracked file>] [--recipe <tracked file>]...
  *   check
  *   publish-ci <path>...
+ *   stage-store <dir>
+ *     Copy every manifest file into <dir> in store CAS layout, sha256-verified, so CI can
+ *     cache that one directory and a later run materializes from it with --from any: a
+ *     file whose bytes do not hash to its CAS name is refused by the store reader and
+ *     the git copy is fetched instead, so a partly wrong cache is repaired, never used.
+ *   stage-history <dir>
+ *     Write each historical blob to <dir>/<gitBlob>, sha256-verified, for the CI cache.
+ *     prefetch-history seeds missing blobs from OPENCLINXR_HISTORY_CACHE_DIR the same way.
  *   prefetch-history
  *     Batch-fetch (one git fetch, into the object store only) the historical
  *     blobs listed in test-history-blobs.json and verify each against its
@@ -29,7 +37,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { readStoreRefBytes } from "../evidence/asset-store/resolve-store-ref.js";
@@ -184,7 +192,7 @@ function envOutsideHook(): NodeJS.ProcessEnv {
   return rest;
 }
 
-function git(repo: string, args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string; timeoutMs?: number } = {}): Buffer {
+function git(repo: string, args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string | Buffer; timeoutMs?: number } = {}): Buffer {
   return execFileSync("git", args, {
     cwd: repo,
     maxBuffer: 1 << 30,
@@ -364,6 +372,33 @@ export function prefetchBlobs(repo: string, oids: string[], opts: { timeoutMs?: 
 }
 
 /**
+ * Seed missing historical blobs from plain cached files (`<cacheDir>/<gitBlob>`), CI's
+ * history cache. Bytes are used only when they hash to the manifest sha256 and
+ * `hash-object -w` returns the manifest gitBlob; anything else is ignored here and
+ * the origin fetch below repairs it. Never writes unverified bytes.
+ */
+function seedHistoryBlobs(repo: string, manifest: HistoryManifest, cacheDir: string): void {
+  const local = localObjects(repo);
+  for (const entry of manifest.entries) {
+    if (local.has(entry.gitBlob)) continue;
+    const file = path.join(cacheDir, entry.gitBlob);
+    if (!existsSync(file)) continue;
+    const bytes = readFileSync(file);
+    if (bytes.length !== entry.bytes || sha256Of(bytes) !== entry.sha256) {
+      process.stderr.write(`history cache file ${file} does not hash to the manifest sha256; ignoring it\n`);
+      continue;
+    }
+    let oid: string;
+    try {
+      oid = git(repo, ["hash-object", "-w", "--stdin"], { input: bytes }).toString("utf8").trim();
+    } catch {
+      continue;
+    }
+    if (oid !== entry.gitBlob) process.stderr.write(`history cache file ${file} hashes to git blob ${oid}, manifest says ${entry.gitBlob}; ignoring it\n`);
+  }
+}
+
+/**
  * IS-83: make every historical test blob a local object before any timed test
  * runs. In CI's blob:none clone none of these blobs is present (checkout
  * fetches trees/commits only; materialize fetches current manifest blobs
@@ -375,8 +410,11 @@ export function prefetchBlobs(repo: string, oids: string[], opts: { timeoutMs?: 
  * (trees are local in a blob:none clone), so a missing or stripped blob
  * fails this step fast instead of timing out or silently reading earlier
  * bytes. Writes no working-tree file: the consumer reads by ref:path.
+ * Blob bytes already seeded from the CI history cache are verified the same
+ * way; only still-missing blobs fetch.
  */
-export function prefetchHistoryBlobs(repo: string, manifest: HistoryManifest, opts: { offline?: boolean } = {}): HistoryBlobEntry[] {
+export function prefetchHistoryBlobs(repo: string, manifest: HistoryManifest, opts: { offline?: boolean; cacheDir?: string } = {}): HistoryBlobEntry[] {
+  if (opts.cacheDir) seedHistoryBlobs(repo, manifest, opts.cacheDir);
   if (!opts.offline) prefetchBlobs(repo, manifest.entries.map((e) => e.gitBlob));
   for (const entry of manifest.entries) {
     let resolved: string;
@@ -397,6 +435,24 @@ export function prefetchHistoryBlobs(repo: string, manifest: HistoryManifest, op
     }
   }
   return manifest.entries;
+}
+
+/** Write each historical blob to `<cacheDir>/<gitBlob>` for the CI cache; refuses unverified bytes. */
+export function stageHistoryBlobs(repo: string, manifest: HistoryManifest, cacheDir: string): number {
+  mkdirSync(cacheDir, { recursive: true });
+  for (const entry of manifest.entries) {
+    let bytes: Buffer;
+    try {
+      bytes = git(repo, ["cat-file", "blob", entry.gitBlob]);
+    } catch {
+      return refuse(`history blob ${entry.gitBlob} (${entry.ref}:${entry.path}) is not local; run prefetch-history first`);
+    }
+    if (bytes.length !== entry.bytes || sha256Of(bytes) !== entry.sha256) {
+      return refuse(`history blob ${entry.gitBlob} (${entry.ref}:${entry.path}) does not hash to the history manifest sha256 ${entry.sha256}`);
+    }
+    placeFile(path.join(cacheDir, entry.gitBlob), bytes, null);
+  }
+  return manifest.entries.length;
 }
 
 export async function materialize(repo: string, manifest: AssetManifest, opts: MaterializeOptions): Promise<MaterializeResult[]> {
@@ -426,6 +482,26 @@ export function putInStore(file: string, sha256: string, env: NodeJS.ProcessEnv 
   chmodSync(tmp, 0o444);
   renameSync(tmp, dest);
   return dest;
+}
+
+/**
+ * Copy every manifest file into a staging store under `storeDir` (CAS layout) for the
+ * CI cache. Each file must already match its manifest sha256; anything else is refused,
+ * so the cache never holds bytes the next run would have to guess at.
+ */
+export function stageStore(repo: string, manifest: AssetManifest, storeDir: string): number {
+  const env: NodeJS.ProcessEnv = { ...process.env, OPENCLINXR_ASSET_STORE: storeDir };
+  for (const entry of manifest.entries) {
+    const file = path.join(repo, entry.path);
+    if (!existsSync(file)) refuse(`cannot stage ${entry.path}: missing; run materialize first`);
+    if (sha256Of(readFileSync(file)) !== entry.sha256) refuse(`cannot stage ${entry.path}: bytes do not hash to the manifest sha256`);
+    // A restored CI cache may hold a corrupt copy under this name; drop it so the
+    // verified file below replaces it instead of the store reader refusing forever.
+    const staged = path.join(casRoot(env), entry.sha256, path.basename(entry.path));
+    if (existsSync(staged) && sha256Of(readFileSync(staged)) !== entry.sha256) unlinkSync(staged);
+    putInStore(file, entry.sha256, env);
+  }
+  return manifest.entries.length;
 }
 
 export interface IngestOptions {
@@ -582,12 +658,27 @@ async function main(argv: string[]): Promise<number> {
     console.log(`assets:publish-ci pushed ${refs.length} blob refs`);
     return 0;
   }
+  if (cmd === "stage-store") {
+    const dir = positional(args, [])[0];
+    if (!dir) refuse("usage: stage-store <dir>");
+    const n = stageStore(repo, manifest, path.resolve(repo, dir));
+    console.log(`assets:stage-store ${n} entries staged under ${path.resolve(repo, dir)}`);
+    return 0;
+  }
+  if (cmd === "stage-history") {
+    const dir = positional(args, [])[0];
+    if (!dir) refuse("usage: stage-history <dir>");
+    const n = stageHistoryBlobs(repo, loadHistoryManifest(repo), path.resolve(repo, dir));
+    console.log(`assets:stage-history ${n} entries staged under ${path.resolve(repo, dir)}`);
+    return 0;
+  }
   if (cmd === "prefetch-history") {
-    const verified = prefetchHistoryBlobs(repo, loadHistoryManifest(repo));
+    const cacheDir = process.env["OPENCLINXR_HISTORY_CACHE_DIR"]?.trim();
+    const verified = prefetchHistoryBlobs(repo, loadHistoryManifest(repo), cacheDir ? { cacheDir: path.resolve(repo, cacheDir) } : {});
     console.log(`assets:prefetch-history ${verified.length} entries: all historical blobs present and sha256-verified`);
     return 0;
   }
-  console.error("usage: runtime-assets.ts materialize|ingest|check|publish-ci|prefetch-history");
+  console.error("usage: runtime-assets.ts materialize|ingest|check|publish-ci|prefetch-history|stage-store|stage-history");
   return 2;
 }
 

@@ -71,6 +71,33 @@
         "*.tsbuildinfo"
       ]
     },
+    "@openclinxr/ui-xr#build": {
+      "cache": false,
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "tsconfig.json",
+        "package.json",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.test.mjs",
+        "!**/*.spec.ts",
+        "!**/__tests__/**",
+        "!tests/**",
+        "!vitest.config.ts",
+        "!vitest.*.config.ts",
+        "!tsconfig.vitest.json",
+        "!export-ceiling.json",
+        "!consumes.json"
+      ],
+      "outputs": [
+        "dist/**",
+        "deploy/**",
+        "*.tsbuildinfo"
+      ]
+    },
     "typecheck": {
       "dependsOn": [
         "^build"
