@@ -1,5 +1,5 @@
-import { WITNESSED_AUDIO_CONFIG, WITNESSED_AUDIO_MEMORY } from "../audio/config.js";
-import type { WitnessCounters, WitnessRecord, WitnessedAudioRecord } from "../audio/types.js";
+import { WITNESSED_AUDIO_CONFIG, WITNESSED_AUDIO_MEMORY } from "@xr-capacity-lib/witnessed-audio";
+import type { WitnessCounters, WitnessRecord, WitnessedAudioRecord } from "@xr-capacity-lib/witnessed-audio";
 import { IMMUTABLE_TARGET_WORKLET_SHA256, WITNESSED_PROTOCOL_SHA256 } from "./run.js";
 import type { WitnessedStage1Record, WitnessedStage1Release } from "./types.js";
 import { DUPLEX_AUDIO_CONFIG } from "@xr-capacity-lib/stage1-audio";

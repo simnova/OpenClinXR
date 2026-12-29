@@ -1,8 +1,8 @@
 import {runInNewContext} from "node:vm";
 import {describe,it,expect} from "vitest";
-import {WITNESS_WORKLET_SOURCE} from "../../entrypoints/stage1-witnessed.js";
-import type { WitnessCounters } from "../../entrypoints/stage1-witnessed.js";
-import { prepareWitnessedDuplexAudio, WitnessedAudioPreparationError } from "../../entrypoints/stage1-witnessed.js";
+import {WITNESS_WORKLET_SOURCE} from "@xr-capacity-lib/witnessed-audio";
+import type { WitnessCounters } from "@xr-capacity-lib/witnessed-audio";
+import { prepareWitnessedDuplexAudio, WitnessedAudioPreparationError } from "@xr-capacity-lib/witnessed-audio";
 interface Message {type:string;sequence?:number;rows?:Float64Array;firstEight?:Float64Array;attachSeen?:unknown;reason?:unknown}
 interface Processor {process(inputs:unknown,outputs:unknown):boolean;port:{onmessage:(event:{data:unknown})=>void};total:WitnessCounters;bin:WitnessCounters;rows:Float64Array;count:number;coalesced:number;overflow:number;gapCount:number}
 function harness(){const messages:Message[]=[];let Type:(new()=>Processor)|undefined;const clock={frame:12037,rate:48000};

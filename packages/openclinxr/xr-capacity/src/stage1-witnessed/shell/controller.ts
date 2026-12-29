@@ -4,7 +4,7 @@ import { normalizeAudioSettings } from "@xr-capacity-lib/stage1-audio";
 import { attachBoundaries } from "@xr-capacity-lib/stage1-shell";
 import type { BoundaryObservation } from "@xr-capacity-lib/stage1-shell";
 import { createXrLifecycle } from "@xr-capacity-lib/stage1-shell";
-import type { DuplexAudioOwnership, PrepareWitnessedAudioOptions, WitnessedAudioHandle, WitnessedAudioRecord } from '../audio/types.js';
+import type { DuplexAudioOwnership, PrepareWitnessedAudioOptions, WitnessedAudioHandle, WitnessedAudioRecord } from "@xr-capacity-lib/witnessed-audio";
 import { gradeWitnessedRun } from '../grading/run.js';
 import type { WitnessedStage1Record } from '../grading/types.js';
 import type { MediaAdmission, WitnessedStage1Configuration, WitnessedStage1Metadata } from './types.js';

@@ -1,4 +1,4 @@
-import { WITNESSED_AUDIO_CONFIG } from "../audio/config.js";
+import { WITNESSED_AUDIO_CONFIG } from "@xr-capacity-lib/witnessed-audio";
 import type { AudioCounters, AudioHealthWindow, AudioNodeRecord } from "@xr-capacity-lib/stage1-audio";
 import type { WitnessedStage1Record, WitnessedStage1Release } from "./types.js";
 

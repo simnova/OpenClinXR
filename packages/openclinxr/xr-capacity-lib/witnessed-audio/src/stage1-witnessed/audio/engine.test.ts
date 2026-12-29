@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { WITNESS_WORKLET_SOURCE } from "../../entrypoints/stage1-witnessed.js";
+import { WITNESS_WORKLET_SOURCE } from "@xr-capacity-lib/witnessed-audio";
 import { DUPLEX_WORKLET_SOURCE } from "@xr-capacity-lib/stage1-audio";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WitnessedAudioPreparationError } from "../../entrypoints/stage1-witnessed.js";
-import { prepareWitnessedDuplexAudio } from "../../entrypoints/stage1-witnessed.js";
+import { WitnessedAudioPreparationError } from "@xr-capacity-lib/witnessed-audio";
+import { prepareWitnessedDuplexAudio } from "@xr-capacity-lib/witnessed-audio";
 class FakeNode { connect = vi.fn(); disconnect = vi.fn(); }
 const fakeParam = () => ({ value: 0, cancelScheduledValues: vi.fn(), setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() });
 class Context extends EventTarget {

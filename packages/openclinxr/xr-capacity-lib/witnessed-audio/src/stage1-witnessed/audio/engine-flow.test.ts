@@ -1,13 +1,12 @@
 import {createHash} from "node:crypto";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {DUPLEX_WORKLET_SOURCE} from "@xr-capacity-lib/stage1-audio";
-import { AUDIO_FIELDS as COUNTER_KEYS, WITNESS_FIELDS as WITNESS_COUNTER_KEYS } from "./worklet-wire.test-support.js";
-import { WITNESS_WORKLET_SOURCE } from "../../entrypoints/stage1-witnessed.js";
-
-
-import { prepareWitnessedDuplexAudio } from "../../entrypoints/stage1-witnessed.js";
-import { WitnessedAudioPreparationError } from "../../entrypoints/stage1-witnessed.js";
-import type { AudioCounters, WitnessCounters } from "../../entrypoints/stage1-witnessed.js";
+import { WITNESS_WORKLET_SOURCE } from "@xr-capacity-lib/witnessed-audio";
+import { prepareWitnessedDuplexAudio } from "@xr-capacity-lib/witnessed-audio";
+import { WitnessedAudioPreparationError } from "@xr-capacity-lib/witnessed-audio";
+import type { AudioCounters, WitnessCounters } from "@xr-capacity-lib/witnessed-audio";
+const COUNTER_KEYS = ["frameStart", "frameEnd", "sampleRate", "blocks", "frames", "channelFrames", "finiteSamples", "nonfiniteSamples", "nonzeroSamples", "sumSquares", "peak", "clipSamples", "missingInputBlocks", "frameDiscontinuities", "quantumMin", "quantumMax", "sampleRateChanges", "zeroOutputNonzeroSamples"] as const;
+const WITNESS_COUNTER_KEYS = ["frameStart", "frameEnd", "sampleRate", "blocks", "frames", "quantumMin", "quantumMax", "frameDiscontinuities", "sampleRateChanges", "nonfiniteOutputSamples", "nonzeroOutputSamples"] as const;
 const sha=(s:string)=>createHash("sha256").update(s).digest("hex");
 function counters(frameStart=1024,frames=24064):AudioCounters{return {frameStart,frameEnd:frameStart+frames,sampleRate:48000,blocks:frames/128,frames,channelFrames:frames,finiteSamples:frames,nonfiniteSamples:0,nonzeroSamples:frames,sumSquares:frames*.000001,peak:.002,clipSamples:0,missingInputBlocks:0,frameDiscontinuities:0,quantumMin:128,quantumMax:128,sampleRateChanges:0,zeroOutputNonzeroSamples:0};}
 function wc(frameStart=0,frames=1024):WitnessCounters{return {frameStart,frameEnd:frameStart+frames,sampleRate:48000,blocks:frames/128,frames,quantumMin:128,quantumMax:128,frameDiscontinuities:0,sampleRateChanges:0,nonfiniteOutputSamples:0,nonzeroOutputSamples:0};}

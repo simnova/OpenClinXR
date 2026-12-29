@@ -1,6 +1,14 @@
 import {describe,it,expect} from "vitest";
-import { WitnessRecorder } from "../../entrypoints/stage1-witnessed.js";
-import { WITNESS_FIELDS, collectedWitnessCounters } from "./worklet-wire.test-support.js";
+import { WitnessRecorder } from "@xr-capacity-lib/witnessed-audio";
+import type { WitnessCounters } from "@xr-capacity-lib/witnessed-audio";
+const WITNESS_FIELDS = ["frameStart", "frameEnd", "sampleRate", "blocks", "frames", "quantumMin", "quantumMax", "frameDiscontinuities", "sampleRateChanges", "nonfiniteOutputSamples", "nonzeroOutputSamples"] as const;
+function collectedWitnessCounters(value: unknown): WitnessCounters | null {
+  const counters = value as Record<string, unknown> | null;
+  const store = new WitnessRecorder();
+  if (!store.acceptBatch(new Float64Array([0, ...WITNESS_FIELDS.map(key => Number(counters?.[key]))]))) return null;
+  const first = store.snapshot().windows[0];
+  return first ? Object.fromEntries(WITNESS_FIELDS.map(key => [key, first[key]])) as unknown as WitnessCounters : null;
+}
 const counters=(start=0,frames=24064)=>({frameStart:start,frameEnd:start+frames,sampleRate:48000,blocks:frames/128,frames,quantumMin:128,quantumMax:128,frameDiscontinuities:0,sampleRateChanges:0,nonfiniteOutputSamples:0,nonzeroOutputSamples:0});
 const row=(sequence=0,start=0,frames=24064)=>new Float64Array([sequence,...WITNESS_FIELDS.map(k=>counters(start,frames)[k])]);
 describe('witness scalar storage',()=>{
