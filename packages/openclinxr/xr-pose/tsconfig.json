@@ -27,6 +27,15 @@
     },
     {
       "path": "../xr-station"
+    },
+    {
+      "path": "../xr-pose-lib/ward-garment"
+    },
+    {
+      "path": "../xr-pose-lib/shared-rows"
+    },
+    {
+      "path": "../xr-pose-lib/supine-support"
     }
   ]
 }

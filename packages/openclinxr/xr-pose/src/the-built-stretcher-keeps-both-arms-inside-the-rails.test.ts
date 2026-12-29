@@ -23,9 +23,9 @@ import { readFileSync } from "node:fs";
 import { Group, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
-import { findSupineBone } from "./hob-extremity-flex.js";
-import { applyAndPlantSupineOnDeck } from "./index.js";
-import { BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS } from "./supine-support-contact.js";
+import { findSupineBone } from "@xr-pose-lib/supine-support";
+import { applyAndPlantSupineOnDeck } from "@openclinxr/xr-pose";
+import { BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS } from "@xr-pose-lib/supine-support";
 
 const SLOT_X = -2.05;
 const SLOT_Z = -0.75;

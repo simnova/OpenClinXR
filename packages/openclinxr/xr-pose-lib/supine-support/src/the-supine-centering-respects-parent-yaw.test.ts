@@ -1,6 +1,6 @@
 import { Bone, BufferGeometry, Float32BufferAttribute, Group, MeshBasicMaterial, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { centerSupineBodyOnDeck } from "./hob-body-align.js";
+import { centerSupineBodyOnDeck } from "@xr-pose-lib/supine-support";
 
 /**
  * U7c — centerSupineBodyOnDeck computes its delta in WORLD XZ from the

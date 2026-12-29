@@ -134,8 +134,8 @@
     "packages/openclinxr/xr-humanoid-animation/src/two-bone-blend-guard-mod.ts"
   ],
   [
-    "packages/openclinxr/xr-pose/src/supine-support-contact.ts",
-    "packages/openclinxr/xr-pose/src/supine-support-skin-cache.ts"
+    "packages/openclinxr/xr-pose-lib/supine-support/src/supine-support-contact.ts",
+    "packages/openclinxr/xr-pose-lib/supine-support/src/supine-support-skin-cache.ts"
   ],
   [
     "packages/openclinxr/xr-runtime-state/src/bedside-approach-execution-mod.ts",

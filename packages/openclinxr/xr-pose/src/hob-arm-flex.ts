@@ -20,8 +20,8 @@
  */
 
 import type { Object3D } from "three";
-import { findSupineBone } from "./hob-extremity-flex.js";
-import { rigIndex } from "./rig-index.js";
+import { findSupineBone } from "@xr-pose-lib/supine-support";
+import { rigIndex } from "@xr-pose-lib/supine-support";
 
 /** Register target: stop sweeping once the wrist sits at or below deck + 0.24. */
 const WRIST_TARGET_ABOVE_DECK = 0.24;

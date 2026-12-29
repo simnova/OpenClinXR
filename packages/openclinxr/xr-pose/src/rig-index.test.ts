@@ -5,9 +5,8 @@
 import { resolvePoseBone } from "@openclinxr/asset-registry";
 import { Bone, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Object3D, Skeleton, SkinnedMesh } from "three";
 import { describe, expect, it } from "vitest";
-import { findSupineBone } from "./hob-extremity-flex.js";
-import { collectJointNames, findBonesBySanitisedName } from "./index.js";
-import { rigIndex, withRigIndex } from "./rig-index.js";
+import { findSupineBone } from "@xr-pose-lib/supine-support";
+import { collectJointNames, findBonesBySanitisedName, rigIndex, withRigIndex } from "@openclinxr/xr-pose";
 
 function clean(name: string): string {
   return name.replaceAll(".", "");

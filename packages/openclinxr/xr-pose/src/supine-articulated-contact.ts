@@ -1,7 +1,7 @@
 /** Bounded deterministic joint/contact solve; each support region keeps its own surface error. */
 import { type Object3D, Vector3 } from "three";
-import { findSupineBone } from "./hob-extremity-flex.js";
-import { makeSupineSupportPlanes, measureSupineSupportGaps, measureSupineSupportRegions, type SupineSupportPlane, type SupineSupportRegion } from "./supine-support-contact.js";
+import { findSupineBone } from "@xr-pose-lib/supine-support";
+import { makeSupineSupportPlanes, measureSupineSupportGaps, measureSupineSupportRegions, type SupineSupportPlane, type SupineSupportRegion } from "@xr-pose-lib/supine-support";
 
 const solvedRotations = new WeakMap<Object3D, Array<{ bone: Object3D; rotation: [number, number, number] }>>();
 const baselineRotations = new WeakMap<Object3D, Array<{ bone: Object3D; rotation: [number, number, number] }>>();

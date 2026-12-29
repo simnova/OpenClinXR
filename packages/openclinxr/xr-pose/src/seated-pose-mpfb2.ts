@@ -29,7 +29,7 @@
 
 import { SEATED_CLIP_NAME } from "@openclinxr/asset-registry/actor-posture";
 import { type Object3D, Quaternion, Vector3 } from "three";
-import { rigIndex } from "./rig-index.js";
+import { rigIndex } from "@xr-pose-lib/supine-support";
 
 /** Seated shin tuck (radians) behind straight down; 0 keeps the knee at ~94° flexion. */
 const MPFB2_SHIN_TUCK_RAD = 0;

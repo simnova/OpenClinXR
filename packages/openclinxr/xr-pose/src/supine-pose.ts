@@ -24,8 +24,8 @@ import {
   SUPINE_CLIP_NAME,
 } from "@openclinxr/asset-registry/actor-posture";
 import { Euler, type Object3D, Quaternion } from "three";
-import { resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
-import { rigIndex } from "./rig-index.js";
+import { resolveRotationMap, sanitiseBoneName } from "@xr-pose-lib/supine-support";
+import { rigIndex } from "@xr-pose-lib/supine-support";
 import { isMpfb2Rig } from "./seated-pose-mpfb2.js";
 
 const d2r = (deg: number) => (deg * Math.PI) / 180;

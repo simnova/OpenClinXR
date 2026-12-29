@@ -24,27 +24,27 @@ import {
   liftSupineBodyAboveDeck,
   lowerSupineBodyOntoDeck,
   reapplySupineRestHeadToStoredPillow,
-} from "./hob-body-align.js";
+} from "@xr-pose-lib/supine-support";
 import {
   measureBackToDeckGap,
   measureHeadPillowGapMeters,
   measurePelvisOnSeat,
   measureSeatClearanceMeters,
-} from "./hob-contact-metrics.js";
+} from "@xr-pose-lib/supine-support";
 import {
   raiseSupineFeetOntoSeat,
   reapplyStoredSupineFootFlex,
-} from "./hob-extremity-flex.js";
-import { collectJointNames } from "./pose-bone-runtime.js";
+} from "@xr-pose-lib/supine-support";
+import { collectJointNames } from "@xr-pose-lib/supine-support";
 import { isMpfb2Rig } from "./seated-pose-mpfb2.js";
 import { reapplySupineArticulatedContact, resetSupineArticulatedContact, solveSupineArticulatedContact } from "./supine-articulated-contact.js";
 import { applyContactAwareSupineArms } from "./supine-hand-rest.js";
 import { plantLegacySupineIncline } from "./supine-legacy-incline.js";
 import { captureOwnedBoneRotations, composeOwnedBoneDeltas } from "./supine-overlay-compose.js";
 import { type ApplySupinePoseResult, applySupinePose } from "./supine-pose.js";
-import { makeSupineSupportPlanes, settleSupineSupportRegions } from "./supine-support-contact.js";
+import { makeSupineSupportPlanes, settleSupineSupportRegions } from "@xr-pose-lib/supine-support";
 import { finishPlantClock, plantLap, recordPlantPhase, restartPlantClock, startPlantClock } from "./supine-plant-timing.js";
-import { reapplyStoredGarmentSupport } from "./ward-garment-support.js";
+import { reapplyStoredGarmentSupport } from "@xr-pose-lib/ward-garment";
 
 export type PlantStepMetrics = {
   step: string;
@@ -496,4 +496,4 @@ export {
   centerSupineBodyOnDeck,
   holdSupinePlantFrame,
   liftSupineBodyAboveDeck,
-} from "./hob-body-align.js";
+} from "@xr-pose-lib/supine-support";

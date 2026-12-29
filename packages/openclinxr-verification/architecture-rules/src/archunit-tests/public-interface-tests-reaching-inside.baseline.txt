@@ -280,16 +280,6 @@ packages/openclinxr/xr-humanoid-animation/src/the-standing-foot-stays-above-the-
 packages/openclinxr/xr-humanoid-animation/src/the-stop-action-follows-distance.test.ts
 packages/openclinxr/xr-humanoid-animation/src/the-walking-foot-stays-above-the-floor.test.ts
 packages/openclinxr/xr-locomotion/src/locomotion.test.ts
-packages/openclinxr/xr-pose/src/a-body-lod-approach-tier-solves-the-full-supine-pose.test.ts
-packages/openclinxr/xr-pose/src/actor-floor-composition.test.ts
-packages/openclinxr/xr-pose/src/resting-pose.test.ts
-packages/openclinxr/xr-pose/src/rig-index.test.ts
-packages/openclinxr/xr-pose/src/shared-accessor-consumers-sample-referenced-rows.test.ts
-packages/openclinxr/xr-pose/src/shared-attribute-index-union.test.ts
-packages/openclinxr/xr-pose/src/supine-support-contact.test.ts
-packages/openclinxr/xr-pose/src/the-built-stretcher-keeps-both-arms-inside-the-rails.test.ts
-packages/openclinxr/xr-pose/src/the-supine-centering-respects-parent-yaw.test.ts
-packages/openclinxr/xr-pose/src/ward-garment-support.test.ts
 packages/openclinxr/xr-runtime-state/src/runtime-actor-slots.test.ts
 packages/openclinxr/xr-runtime-state/src/runtime-state.test.ts
 packages/openclinxr/xr-runtime-state/src/session-recovery-diagnostics.test.ts

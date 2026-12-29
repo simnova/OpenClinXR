@@ -14,7 +14,7 @@
  */
 import { resolvePoseBone } from "@openclinxr/asset-registry";
 import { Matrix4, type Object3D, Quaternion, Vector3 } from "three";
-import { collectJointNames, findBonesBySanitisedName, sanitiseBoneName } from "./pose-bone-runtime.js";
+import { collectJointNames, findBonesBySanitisedName, sanitiseBoneName } from "@xr-pose-lib/supine-support";
 
 export const RESTING_POSE_USER_DATA_KEY = "openClinXrRestingPose";
 

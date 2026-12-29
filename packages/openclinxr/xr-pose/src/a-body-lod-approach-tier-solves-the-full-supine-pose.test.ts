@@ -10,8 +10,8 @@ import { buildPatientStretcher } from "@openclinxr/xr-station";
 import { Group, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
-import { applyAndPlantSupineOnDeck } from "./index.js";
-import { measureSupineSupportRegions, type SupineSupportPlane } from "./supine-support-contact.js";
+import { applyAndPlantSupineOnDeck } from "@openclinxr/xr-pose";
+import { measureSupineSupportRegions, type SupineSupportPlane } from "@xr-pose-lib/supine-support";
 
 const HUMANOIDS = new URL("../../../../apps/ui-xr/public/generated-humanoids/", import.meta.url);
 const STEMS = readdirSync(new URL("lod/", HUMANOIDS), { withFileTypes: true })

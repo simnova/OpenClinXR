@@ -6,7 +6,7 @@
 
 import type { Object3D } from "three";
 import { Quaternion, Vector3 } from "three";
-import { sanitiseBoneName } from "./pose-bone-runtime.js";
+import { sanitiseBoneName } from "@xr-pose-lib/supine-support";
 
 export type EulerPartial = { x?: number; y?: number; z?: number; absolute?: boolean };
 

@@ -18,7 +18,7 @@ export {
 } from "./clinical-idle-posture.js";
 export {
   holdSupinePlantFrame,
-} from "./hob-body-align.js";
+} from "@xr-pose-lib/supine-support";
 export {
   measureBackToDeckGap,
   measureHeadPillowGapMeters,
@@ -27,17 +27,17 @@ export {
   readBackSectionPlane,
   settleSupineOntoBackSection,
   settleSupineOntoBackSectionPreservingSeat,
-} from "./hob-contact-metrics.js";
+} from "@xr-pose-lib/supine-support";
 export {
   collectJointNames,
   findBonesBySanitisedName,
   sanitiseBoneName,
-} from "./pose-bone-runtime.js";
-export type { RigIndex } from "./rig-index.js";
+} from "@xr-pose-lib/supine-support";
+export type { RigIndex } from "@xr-pose-lib/supine-support";
 export {
   rigIndex,
   withRigIndex,
-} from "./rig-index.js";
+} from "@xr-pose-lib/supine-support";
 
 export {
   applyRestingPoseFrame,

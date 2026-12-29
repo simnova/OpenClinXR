@@ -22,8 +22,8 @@ import {
   STANDING_CLIP_NAME,
 } from "@openclinxr/asset-registry/actor-posture";
 import type { Object3D } from "three";
-import { resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
-import { rigIndex } from "./rig-index.js";
+import { resolveRotationMap, sanitiseBoneName } from "@xr-pose-lib/supine-support";
+import { rigIndex } from "@xr-pose-lib/supine-support";
 // #447: the MPFB2 rail's baked rest is not Anny-frame — the leg fold lives in its own module.
 import { applyMpfb2SeatedFold, isMpfb2Rig } from "./seated-pose-mpfb2.js";
 

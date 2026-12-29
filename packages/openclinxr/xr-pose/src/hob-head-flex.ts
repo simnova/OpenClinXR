@@ -4,8 +4,8 @@
  */
 
 import type { Object3D } from "three";
-import { findSupineBone } from "./hob-extremity-flex.js";
-import { rigIndex } from "./rig-index.js";
+import { findSupineBone } from "@xr-pose-lib/supine-support";
+import { rigIndex } from "@xr-pose-lib/supine-support";
 
 /** World position of the head bone (base of skull) — same discriminator the plant contract reads. */
 export function readSupineHeadWorld(humanoidRoot: Object3D): { x: number; y: number; z: number } | null {

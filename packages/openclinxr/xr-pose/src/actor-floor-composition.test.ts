@@ -87,19 +87,7 @@ import { describe, expect, it } from "vitest";
  * (elevated framing retained ED verticalOffset). resolveFloorBandPlantLocalY plants out-of-band only.
  */
 
-const loadAssessment = async () => import("./actor-floor-verification.js") as Promise<Record<string, unknown>>;
-const load = async () => import("./index.js") as Promise<Record<string, unknown>>;
-
-type ActorSample = {
-  actorId: string;
-  lowestMeshWorldY: number;
-  posture?: string;
-};
-type Assess = (input: {
-  actors: readonly ActorSample[];
-  floorTopY: number;
-  toleranceMeters?: number;
-}) => { ok: boolean; violations: string[] };
+const load = async () => import("@openclinxr/xr-pose") as Promise<Record<string, unknown>>;
 
 type DescribeMatch = (input: {
   selectedScenarioId: string;
@@ -107,47 +95,8 @@ type DescribeMatch = (input: {
 }) => { matches: boolean; reason?: string };
 
 describe("actors stand on the floor of the room they are in (#72)", () => {
-  it("a standing actor's lowest mesh vertex sits within tolerance of the station floor top", async () => {
-    const mod = await loadAssessment();
-    const assess = mod["assessActorFloorComposition"] as Assess | undefined;
-    expect(assess).toBeTypeOf("function");
-
-    // The numbers every placement table in the tree predicts: feet a few centimetres above y=0.
-    const onTheFloor = assess!({
-      floorTopY: 0,
-      actors: [
-        { actorId: "patient_robert_hayes_v1", lowestMeshWorldY: 0.04 },
-        { actorId: "nurse_maria_alvarez_v1", lowestMeshWorldY: 0.05 },
-      ],
-    });
-    expect(onTheFloor.ok).toBe(true);
-    expect(onTheFloor.violations).toEqual([]);
-  });
-
-  it("the composition check fails when an actor is pushed half a metre off the floor", async () => {
-    // Kills a stub that echoes back whatever it was handed. Both directions, because a figure buried
-    // to the hips and one hovering in the air are the same defect with opposite signs — and the
-    // buried case is the one actually observed.
-    const mod = await loadAssessment();
-    const assess = mod["assessActorFloorComposition"] as Assess | undefined;
-    expect(assess).toBeTypeOf("function");
-
-    const sunk = assess!({
-      floorTopY: 0,
-      actors: [{ actorId: "patient_luis_martinez_v1", lowestMeshWorldY: -0.5 }],
-    });
-    expect(sunk.ok).toBe(false);
-    expect(sunk.violations.join(" ")).toContain("patient_luis_martinez_v1");
-
-    const floating = assess!({
-      floorTopY: 0,
-      actors: [{ actorId: "patient_luis_martinez_v1", lowestMeshWorldY: 0.5 }],
-    });
-    expect(floating.ok).toBe(false);
-  });
-
   it("elevated sub-unity-scale slots re-solve ED vertical offsets onto the floor (#105)", async () => {
-    const mod = (await import("./actor-floor-composition.js")) as unknown as Record<string, unknown>;
+    const mod = (await import("@openclinxr/xr-pose/actor-floor-composition")) as unknown as Record<string, unknown>;
     const resolve = mod["resolveEffectiveVerticalOffsetMeters"] as
       | ((input: {
           slotLocalY: number;

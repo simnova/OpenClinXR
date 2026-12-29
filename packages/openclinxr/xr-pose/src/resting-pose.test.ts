@@ -1,9 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import {
-  applyRestingPoseFrame,
-  parseRestingPose,
-} from "./resting-pose.js";
+import { applyRestingPoseFrame } from "@openclinxr/xr-pose";
 
 /**
  * PHY9 C/D: a saved (settled) pose is the rest pose, and one movement adds on
@@ -70,15 +67,20 @@ function expectQuatExactly(actual: THREE.Quaternion, expected: readonly [number,
   expect(actual.w).toBe(want.w);
 }
 
-describe("parseRestingPose", () => {
+describe("resting pose acceptance through applyRestingPoseFrame", () => {
   it("accepts a settled pose and refuses malformed ones", () => {
-    const pose = parseRestingPose(poseJson());
+    const appliedPose = (value: unknown) => {
+      const { humanoid } = buildHumanoid();
+      humanoid.userData["openClinXrRestingPose"] = value;
+      return applyRestingPoseFrame(humanoid);
+    };
+    const pose = appliedPose(poseJson());
     expect(pose?.posture).toBe("supine");
     expect(pose?.supportKind).toBe("bed");
-    expect(parseRestingPose(poseJson({ bones: { root: [0, 0, 0] } }))).toBeUndefined();
-    expect(parseRestingPose(poseJson({ root_position_support_frame: [0, 1] }))).toBeUndefined();
-    expect(parseRestingPose(poseJson({ posture: "standing" }))).toBeUndefined();
-    expect(parseRestingPose(null)).toBeUndefined();
+    expect(appliedPose(poseJson({ bones: { root: [0, 0, 0] } }))).toBeUndefined();
+    expect(appliedPose(poseJson({ root_position_support_frame: [0, 1] }))).toBeUndefined();
+    expect(appliedPose(poseJson({ posture: "standing" }))).toBeUndefined();
+    expect(appliedPose(null)).toBeUndefined();
   });
 });
 

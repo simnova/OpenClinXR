@@ -105,15 +105,6 @@ function correctionFinite(v: Vector3): boolean {
   return Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z) && v.length() < 10;
 }
 
-/** Independent oracle: actual Three skinned world position. */
-export function skinnedWorldOracle(mesh: SkinnedMesh, index: number, out: Vector3): Vector3 {
-  const m = mesh as SkinnedMesh & { getVertexPosition?: (i: number, t: Vector3) => Vector3 };
-  if (typeof m.getVertexPosition !== "function") throw new Error("getVertexPosition unavailable");
-  const local = new Vector3();
-  m.getVertexPosition(index, local);
-  return out.copy(local).applyMatrix4(mesh.matrixWorld);
-}
-
 /** Refuse any active position morph influence: the true field is mesh.morphTargetInfluences. */
 function activeMorphRefusal(mesh: SkinnedMesh): string | null {
   const geo = mesh.geometry as unknown as {

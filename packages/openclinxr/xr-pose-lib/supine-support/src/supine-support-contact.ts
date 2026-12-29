@@ -21,7 +21,7 @@ import {
 import {
   claimSharedSampleRow,
   createCrossMeshRowSeen,
-} from "./supine-shared-position-rows.js";
+} from "@xr-pose-lib/shared-rows";
 
 export type SupineSupportRegion = "pelvis" | "lumbar" | "thorax" | "heelL" | "heelR" | "occiput";
 

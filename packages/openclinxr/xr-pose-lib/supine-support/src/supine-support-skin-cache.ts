@@ -15,7 +15,7 @@ import {
   type CrossMeshRowSeen,
   type SharedAttributeCacheEntry,
   type SkinnedLike,
-} from "./supine-shared-position-rows.js";
+} from "@xr-pose-lib/shared-rows";
 
 export { isMaterialRendered };
 export type { SkinnedLike };

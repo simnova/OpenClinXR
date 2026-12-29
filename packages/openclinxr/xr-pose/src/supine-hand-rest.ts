@@ -1,17 +1,17 @@
 /** Private MPFB supine hand contact: shared relaxed fingers and geometry-bounded arm staging. */
 import { type Object3D, Quaternion, Vector3 } from "three";
-import { findSupineBone } from "./hob-extremity-flex.js";
+import { findSupineBone } from "@xr-pose-lib/supine-support";
 import {
   claimSharedSampleRow,
   createCrossMeshRowSeen,
-} from "./supine-shared-position-rows.js";
+} from "@xr-pose-lib/shared-rows";
 import { type GarmentLane, measureGarmentLane } from "./supine-garment-lane.js";
 import {
   BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS,
   makeSupineSupportPlanes,
   type SupineSupportPlane,
-} from "./supine-support-contact.js";
-import { correctGarmentAgainstSupport, type GarmentSupportPlane, isGarmentMesh, registerGarmentSupport } from "./ward-garment-support.js";
+} from "@xr-pose-lib/supine-support";
+import { correctGarmentAgainstSupport, type GarmentSupportPlane, isGarmentMesh, registerGarmentSupport } from "@xr-pose-lib/ward-garment";
 
 const pristineHands = new WeakMap<Object3D, Map<Object3D, Quaternion>>();
 const handBones = (root: Object3D): Object3D[] => {

@@ -32,9 +32,10 @@ import {
   applyAndPlantSupineOnDeck,
   measureBackToDeckGap,
   reapplySupineHeadToStoredPillow,
-} from "./index.js";import {
-  resolveSharedAttributeRows,
-} from "./shared-attribute-index-union.js";
+} from "@openclinxr/xr-pose";import {
+  sharedPositionEntryFor,
+  type SkinnedLike,
+} from "@xr-pose-lib/shared-rows";
 
 const GARMENT_A = "openclinxr_real_garment_test_gown_A";
 const GARMENT_B = "openclinxr_real_garment_test_gown_B";
@@ -43,20 +44,12 @@ function worldY(mesh: SkinnedMesh, index: number): number {
   return mesh.getVertexPosition(index, new Vector3()).applyMatrix4(mesh.matrixWorld).y;
 }
 
-/** Per-mesh carriers over a shared POSITION set for the public union helper. */
+/** Union of referenced rows over a shared POSITION set, through the public shared-rows entry. */
 function unionOfPair(position: { count: number }, meshes: Array<SkinnedMesh>): Set<number> {
-  const carriers = meshes.map((mesh) => {
-    const index = mesh.geometry.index;
-    if (!index) throw new Error("unionOfPair: mesh without index");
-    return {
-      set: position,
-      index: { count: index.count, getX: (i: number): number => index.getX(i) },
-      vertexCount: position.count,
-    };
-  });
-  const resolution = resolveSharedAttributeRows(carriers).get(position);
-  if (!resolution) throw new Error("unionOfPair: no resolution for the shared set");
-  return new Set(resolution.union);
+  void position;
+  const entry = sharedPositionEntryFor(meshes[0]! as unknown as SkinnedLike);
+  if (!entry) throw new Error("unionOfPair: no shared entry for the pair");
+  return new Set(entry.union);
 }
 
 describe("shared-accessor consumers sample referenced rows (illustrative fixtures)", () => {

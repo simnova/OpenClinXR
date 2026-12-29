@@ -1,9 +1,9 @@
 /** Preserve the established incline path on rigs outside the MPFB contact solver. */
 import type { Object3D } from "three";
 import { readStretcherPillowWorld } from "@openclinxr/xr-station";
-import { settleSupineFloatOntoDeck } from "./hob-body-align.js";
-import { measureBackToDeckGap, measureSeatClearanceMeters, readBackSectionPlane, settleSupineOntoBackSectionPreservingSeat } from "./hob-contact-metrics.js";
-import { raiseSupineFeetOntoSeat } from "./hob-extremity-flex.js";
+import { settleSupineFloatOntoDeck } from "@xr-pose-lib/supine-support";
+import { measureBackToDeckGap, measureSeatClearanceMeters, readBackSectionPlane, settleSupineOntoBackSectionPreservingSeat } from "@xr-pose-lib/supine-support";
+import { raiseSupineFeetOntoSeat } from "@xr-pose-lib/supine-support";
 import { flexSupineHeadOntoPillow } from "./hob-head-flex.js";
 export function plantLegacySupineIncline(
   humanoidRoot: Object3D,

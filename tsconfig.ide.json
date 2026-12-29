@@ -2,6 +2,15 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-pose-lib/supine-support"
+    },
+    {
+      "path": "./packages/openclinxr/xr-pose-lib/shared-rows"
+    },
+    {
+      "path": "./packages/openclinxr/xr-pose-lib/ward-garment"
+    },
+    {
       "path": "./packages/openclinxr/xr-scene-lib/hair-build"
     },
     {

@@ -34,8 +34,8 @@ import {
   mpfbUpperArmIdleTarget,
   type MpfbUpperArmBind,
 } from "./clinical-idle-posture-maps.js";
-import { collectJointNames, resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
-import { rigIndex } from "./rig-index.js";
+import { collectJointNames, resolveRotationMap, sanitiseBoneName } from "@xr-pose-lib/supine-support";
+import { rigIndex } from "@xr-pose-lib/supine-support";
 import { isMpfb2Rig } from "./seated-pose-mpfb2.js";
 
 export {

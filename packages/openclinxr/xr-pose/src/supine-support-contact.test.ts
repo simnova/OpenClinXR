@@ -5,8 +5,8 @@ import { buildPatientStretcher } from "@openclinxr/xr-station";
 import { AnimationClip, AnimationMixer, Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { loadGlbWithoutTextures } from "./__fixtures__/load-glb-without-textures.js";
-import { applyAndPlantSupineOnDeck, applySupinePoseHoldingIncline, holdSupinePlantFrame, reapplySupineHeadToStoredPillow } from "./index.js";
-import { makeSupineSupportPlanes, measureSupineSupportRegions, type SupineSupportPlane, settleSupineSupportRegions } from "./supine-support-contact.js";
+import { applyAndPlantSupineOnDeck, applySupinePoseHoldingIncline, holdSupinePlantFrame, reapplySupineHeadToStoredPillow } from "@openclinxr/xr-pose";
+import { makeSupineSupportPlanes, measureSupineSupportRegions, type SupineSupportPlane, settleSupineSupportRegions } from "@xr-pose-lib/supine-support";
 
 function rig(rows: Array<{ bone: "pelvis" | "spine03" | "spine01" | "head"; y: number; posterior?: boolean }>): SkinnedMesh {
   const bones = ["pelvis", "spine03", "spine01", "head"].map((name) => {

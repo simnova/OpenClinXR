@@ -135,9 +135,9 @@
         "packages/openclinxr/xr-pose/src/clinical-idle-posture-maps.ts",
         "packages/openclinxr/xr-pose/src/clinical-idle-posture.ts",
         "packages/openclinxr/xr-pose/src/hob-arm-flex.ts",
-        "packages/openclinxr/xr-pose/src/hob-body-align.ts",
-        "packages/openclinxr/xr-pose/src/hob-contact-metrics.ts",
-        "packages/openclinxr/xr-pose/src/hob-extremity-flex.ts",
+        "packages/openclinxr/xr-pose-lib/supine-support/src/hob-body-align.ts",
+        "packages/openclinxr/xr-pose-lib/supine-support/src/hob-contact-metrics.ts",
+        "packages/openclinxr/xr-pose-lib/supine-support/src/hob-extremity-flex.ts",
         "packages/openclinxr/xr-pose/src/hob-head-flex.ts",
         "packages/openclinxr/xr-pose/src/no-arm-clamp-in-the-pose-path.test.ts",
         "packages/openclinxr/xr-pose/src/seated-pose-mpfb2.ts",
@@ -151,7 +151,7 @@
         "packages/openclinxr/xr-pose/src/supine-plant-timing.ts",
         "packages/openclinxr/xr-pose/src/supine-pose.ts",
         "packages/openclinxr/xr-pose/src/supine-support-contact.test.ts",
-        "packages/openclinxr/xr-pose/src/supine-support-contact.ts",
+        "packages/openclinxr/xr-pose-lib/supine-support/src/supine-support-contact.ts",
         "packages/openclinxr/xr-pose/src/the-posture-pass-applies-an-owned-bone-once.test.ts"
       ],
       "linter": {

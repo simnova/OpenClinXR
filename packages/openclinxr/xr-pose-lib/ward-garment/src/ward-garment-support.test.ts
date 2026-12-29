@@ -1,6 +1,16 @@
 import { Bone, BufferGeometry, Float32BufferAttribute, Matrix4, MeshBasicMaterial, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { correctGarmentAgainstSupport, type GarmentSupportPlane, skinnedWorldOracle } from "./ward-garment-support.js";
+import { correctGarmentAgainstSupport, type GarmentSupportPlane } from "@xr-pose-lib/ward-garment";
+
+// Independent oracle: actual Three skinned world position (inlined here; the
+// production module no longer publishes a test-only copy of it).
+function skinnedWorld(mesh: SkinnedMesh, index: number, out: Vector3): Vector3 {
+  const m = mesh as SkinnedMesh & { getVertexPosition?: (i: number, t: Vector3) => Vector3 };
+  if (typeof m.getVertexPosition !== "function") throw new Error("getVertexPosition unavailable");
+  const local = new Vector3();
+  m.getVertexPosition(index, local);
+  return out.copy(local).applyMatrix4(mesh.matrixWorld);
+}
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -63,7 +73,7 @@ function copyPose(from: SkinnedMesh, to: SkinnedMesh): void {
   to.skeleton.update();
 }
 
-// Old algorithm written inline from skinnedWorldOracle (pre-optimization behaviour).
+// Old algorithm written inline from the skinned-world oracle (pre-optimization behaviour).
 const legacyBaseline = new WeakMap<object, Float32Array>();
 const legacyCloned = new WeakSet<object>();
 function legacyRest(mesh: SkinnedMesh): Float32Array | null {
@@ -132,7 +142,7 @@ function legacyCorrect(mesh: SkinnedMesh, planes: GarmentSupportPlane[], options
   const world = new Vector3();
   const pending: Array<{ index: number; lift: number; plane: GarmentSupportPlane }> = [];
   for (let i = 0; i < position.count; i += 1) {
-    try { skinnedWorldOracle(mesh, i, world); } catch { return { ...base, status: "infeasible", refusal: "getVertexPosition unavailable; rest restored" }; }
+    try { skinnedWorld(mesh, i, world); } catch { return { ...base, status: "infeasible", refusal: "getVertexPosition unavailable; rest restored" }; }
     let matched = false;
     for (const plane of planes) {
       if (plane.contains && !plane.contains(world)) continue;
@@ -167,7 +177,7 @@ function legacyCorrect(mesh: SkinnedMesh, planes: GarmentSupportPlane[], options
       mesh.updateMatrixWorld(true);
       return { ...base, status: "infeasible", refusal: `singular skin transform at vertex ${row.index}; rest restored` };
     }
-    skinnedWorldOracle(mesh, row.index, tmp);
+    skinnedWorld(mesh, row.index, tmp);
     const target = tmp.addScaledVector(row.plane.normal, row.lift);
     total.invert();
     const local = target.applyMatrix4(total);
