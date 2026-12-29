@@ -1,9 +1,11 @@
 import { GraphQLObjectType } from "graphql";
 import { describe, expect, it } from "vitest";
-import { adminGraphqlDocumentByOperationName } from "./documents.js";
-import type { ReviewPacket } from "./generated/resolvers.generated.js";
-import { buildAdminGraphqlSchema, executeAdminGraphql } from "./index.js";
-import { REVIEW_PACKET_ACTOR_TURN_CLAIM_SCOPE } from "./schema.js";
+import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
+import { buildAdminGraphqlSchema, executeAdminGraphql } from "@openclinxr/graphql";
+
+// Not published by the entrypoint; asserted literally against the claimScope production
+// (schema.ts actor-turn projection) stamps onto every projected plan.
+const REVIEW_PACKET_ACTOR_TURN_CLAIM_SCOPE = "simulated_actor_behavior";
 
 const STATION = "station_run_review_packet_actor_turn_layers";
 const HIDDEN = "HIDDEN_DIAGNOSIS_MODERATE_PERSISTENT_ASTHMA";
@@ -36,7 +38,7 @@ describe("review packet replay includes actor-turn layers", () => {
         variables: { stationRunId: STATION },
       },
       {
-        reviewPacket: () => fixturePacket() as ReviewPacket,
+        reviewPacket: () => fixturePacket(),
         clinicalEventReviewSummary: () => stubClinicalSummary(),
         reviewReplayReadinessSummary: () => stubReadiness(),
         traceEvents: () => [],

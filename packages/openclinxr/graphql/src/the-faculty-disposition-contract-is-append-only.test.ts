@@ -1,11 +1,20 @@
 import { readFileSync } from "node:fs";
 import { GraphQLObjectType, GraphQLUnionType, parse, validate } from "graphql";
 import { describe, expect, it } from "vitest";
-import { type AdminGraphqlRootValue, buildAdminGraphqlSchema, executeAdminGraphql } from "./index.js";
-import {
-  FACULTY_DISPOSITION_CLAIM_BOUNDARY,
-  FACULTY_DISPOSITION_NOT_EVIDENCE_FOR,
-} from "./schema.js";
+import { type AdminGraphqlRootValue, buildAdminGraphqlSchema, executeAdminGraphql } from "@openclinxr/graphql";
+
+// The claim boundary / not-evidence-for values are not published by the package entrypoint;
+// they are asserted literally through the GraphQL responses below, which production
+// (faculty-disposition.ts projections) stamps onto every trail and refusal.
+const FACULTY_DISPOSITION_CLAIM_BOUNDARY = "assembled_exam_faculty_disposition_not_score_use";
+const FACULTY_DISPOSITION_NOT_EVIDENCE_FOR = [
+  "exam_equivalence",
+  "clinical_validity",
+  "scoring_validity",
+  "automated_scoring",
+  "credentialing",
+  "production_deployment",
+];
 
 const EXAM_RUN_ID = "exam_run_faculty_disposition_graphql_001";
 const LEARNER_ID = "learner_phase_001";
