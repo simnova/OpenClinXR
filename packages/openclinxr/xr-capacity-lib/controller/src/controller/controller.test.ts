@@ -1,5 +1,5 @@
-import {describe,it,expect} from 'vitest';import {Matrix4,Scene} from 'three';import { createControllerStore } from "./recorder.js";import { createControllerInput, validControllerPose } from "./input.js";import { INVENTORY } from "../entrypoints/controller.js";
-import type { ControllerDescriptor } from "../entrypoints/controller.js";
+import {describe,it,expect} from 'vitest';import {Matrix4,Scene} from 'three';import { createControllerStore } from "@xr-capacity-lib/controller";import { createControllerInput, validControllerPose } from "@xr-capacity-lib/controller";import { INVENTORY } from "@xr-capacity-lib/controller";
+import type { ControllerDescriptor } from "@xr-capacity-lib/controller";
 function pose(emulated=false):XRPose{return {emulatedPosition:emulated,transform:{position:{x:0,y:1,z:-1,w:1},orientation:{x:0,y:0,z:0,w:1},matrix:new Float32Array(new Matrix4().elements)}}as XRPose;}
 describe('controller primitive and bounded telemetry (synthetic unit data only)',()=>{
  it('publishes conditional draw/triangle/line coefficients independently of allocated resources',()=>{expect(INVENTORY.stereo).toEqual({callsBase:16,callsPerValidHand:4,trianglesBase:92,trianglesPerValidHand:24,linesPerValidHand:2});expect(INVENTORY.controller).toMatchObject({geometries:2,materials:3,objects:4,programDelta:2});});
