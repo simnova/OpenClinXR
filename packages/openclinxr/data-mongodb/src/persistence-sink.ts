@@ -12,14 +12,14 @@ import type { PromoteReviewedFactoryOutputsInput } from "@openclinxr/asset-regis
 import type { LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import type { InteractionEmotion, ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-schemas";
 import { emotionalStateForPersistedActorTurn } from "@data-mongodb-lib/actor-turn-emotion";
-import { MongoExamFormRepository, MongoRuntimeAssetBundleRepository, MongoStationRunQueueRepository } from "./exam-repositories.js";
+import { MongoAssembledExamRunRepository, MongoExamFormRepository, MongoRuntimeAssetBundleRepository, MongoStationRunQueueRepository } from "./exam-repositories.js";
 import { MongoExamCodeRepository } from "./exam-code-repository.js";
 import { MongoPromotedEncounterBundleRepository } from "./promoted-encounter-bundle-repository.js";
 import { MongoExamFormEncounterBundlePinRepository } from "./exam-form-encounter-bundle-pin-repository.js";
 import { MongoCounterfactualAlternativeRepository, MongoFacultyReviewDecisionRepository, MongoFacultyScoreDraftRepository } from "./faculty-repositories.js";
 import { MongoDurableMultiActorSessionStore } from "./conversation-repositories.js";
 import { MongoReviewPacketRepository, MongoScenarioRepository, MongoScenarioReviewDecisionRepository, MongoTraceRepository } from "./scenario-repositories.js";
-import type { CounterfactualAlternativeRecord, ExamCodeRecord, ExamStationRunQueueSnapshot, FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
+import type { AssembledExamRunRecord, CounterfactualAlternativeRecord, ExamCodeRecord, ExamStationRunQueueSnapshot, FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
 
 export class MongoApiPersistenceSink {
   private readonly examForms: MongoExamFormRepository;
@@ -36,6 +36,7 @@ export class MongoApiPersistenceSink {
   private readonly examFormEncounterBundlePins: MongoExamFormEncounterBundlePinRepository;
   private readonly scenarios: MongoScenarioRepository;
   private readonly examCodes: MongoExamCodeRepository;
+  private readonly assembledExamRuns: MongoAssembledExamRunRepository;
 
   constructor(db: Db) {
     this.examForms = new MongoExamFormRepository(db);
@@ -52,6 +53,7 @@ export class MongoApiPersistenceSink {
     this.examFormEncounterBundlePins = new MongoExamFormEncounterBundlePinRepository(db);
     this.scenarios = new MongoScenarioRepository(db);
     this.examCodes = new MongoExamCodeRepository(db);
+    this.assembledExamRuns = new MongoAssembledExamRunRepository(db);
   }
 
   async ensureIndexes(): Promise<void> {
@@ -70,6 +72,7 @@ export class MongoApiPersistenceSink {
       this.examFormEncounterBundlePins.ensureIndexes(),
       this.scenarios.ensureIndexes(),
       this.examCodes.ensureIndexes(),
+      this.assembledExamRuns.ensureIndexes(),
     ]);
   }
 
@@ -256,6 +259,17 @@ export class MongoApiPersistenceSink {
 
   async listFacultyReviewDecisions(stationRunId: string): Promise<FacultyReviewDecisionRecord[]> {
     return this.facultyReviewDecisions.listByStationRunId(stationRunId);
+  }
+
+  async saveAssembledExamRun(examRunId: string, record: AssembledExamRunRecord): Promise<void> {
+    if (record.examRunId !== examRunId) {
+      throw new Error("Assembled exam run record examRunId must match sink examRunId");
+    }
+    await this.assembledExamRuns.save(record);
+  }
+
+  async getAssembledExamRun(examRunId: string): Promise<AssembledExamRunRecord | undefined> {
+    return this.assembledExamRuns.findByExamRunId(examRunId);
   }
 
   async saveCounterfactualAlternative(record: CounterfactualAlternativeRecord): Promise<void> {

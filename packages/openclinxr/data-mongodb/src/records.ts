@@ -1,5 +1,7 @@
-import type { ExamStationRunQueue } from "@openclinxr/exam-assembly";
+import type { ExamForm, ExamStationRunQueue, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import type {
+  AssembledExamPhase,
+  AssembledExamPhaseTransitionType,
   COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
   COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
   FACULTY_SCORE_DRAFT_CLAIM_SCOPE,
@@ -7,6 +9,7 @@ import type {
   ReviewedAlternative,
   ReviewDecisionDraft,
 } from "@openclinxr/review-workflow";
+import type { ReplayableAttemptManifest } from "@openclinxr/session-state";
 import type { ReviewerSpecialty } from "@openclinxr/shared-schemas";
 
 /** Mirrors apps/api ApiFacultyScoreDraftRecord without importing apps/api. */
@@ -73,6 +76,22 @@ export type ExamStationRunQueueSnapshot = {
   createdAt: string;
   reviewerId?: string;
   queue: ExamStationRunQueue;
+};
+
+/** Mirrors the rest ApiAssembledExamRunRecord without importing rest. One whole exam run, sealed record included. */
+export type AssembledExamRunRecord = {
+  examRunId: string; learnerId: string; examFormId: string; blueprintId: string;
+  form: ExamForm; timingPlan: ExamTimingPlan;
+  orderedStations: Array<{ stationOrder: number; slotId: string; stationRunId: string; scenarioId: string; scenarioVersion: number }>;
+  admittedPhaseEvents: Array<{
+    examRunId: string; stationRunId: string; sequence: number; eventType: AssembledExamPhaseTransitionType;
+    atSecond: number; formAtSecond: number; scenarioId: string; stationOrder: number; durableEventRef: string;
+    phase: AssembledExamPhase; source: string; recordedAtIso?: string; advanceReason?: string;
+  }>;
+  claimBoundary: "assembled_exam_run_not_exam_equivalence";
+  notEvidenceFor: readonly ["exam_equivalence", "clinical_validity", "scoring_validity", "quest_readiness", "learner_readiness", "production_deployment"];
+  examEquivalenceGate: false;
+  sealedRecord?: ReplayableAttemptManifest;
 };
 
 export type ScenarioReviewDecisionRecord = {

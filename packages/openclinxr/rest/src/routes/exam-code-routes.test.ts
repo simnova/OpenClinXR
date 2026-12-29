@@ -380,7 +380,18 @@ describe("withdrawal and exam scope where the token is used", () => {
 
   it("opens only its own exam: another form, another learner's run, a faculty route and a mismatched session are refused", async () => {
     stubLocalEnv();
-    const { app } = compose();
+    type Run = Parameters<NonNullable<ApiPersistenceSink["saveAssembledExamRun"]>>[1];
+    type Code = Parameters<NonNullable<ApiPersistenceSink["saveExamCode"]>>[0];
+    const runs = new Map<string, Run>();
+    const codes = new Map<string, Code>();
+    const stored: ApiPersistenceSink = {
+      saveAssembledExamRun: (id, run) => { runs.set(id, run); },
+      getAssembledExamRun: (id) => runs.get(id),
+      saveExamCode: (code) => { codes.set(code.codeId, code); },
+      getExamCodeById: (id) => codes.get(id),
+      getExamCodeByHash: (hash) => [...codes.values()].find((code) => code.codeHash === hash),
+    };
+    const { app } = compose(stored);
     const created = await makeCode(app);
     const { token, learnerId } = await signInToken(app, created["code"] as string);
     const headers = { authorization: `Bearer ${token}` };
@@ -441,6 +452,21 @@ describe("withdrawal and exam scope where the token is used", () => {
     }, { authorization: `Bearer ${otherToken}` });
     expect(mismatchedSession.status).toBe(403);
     await expect(mismatchedSession.json()).resolves.toMatchObject({ reason: "exam_mismatch" });
+
+    // A restarted server knows the run only from storage and refuses it too.
+    const restarted = compose(stored).app;
+    const afterRestart = await postJson(restarted, "/sessions", {
+      consentAccepted: true,
+      scenarioId: SCENARIO_A,
+      assembledStation: {
+        examRunId: "exam_run_code_own",
+        scenarioId: SCENARIO_A,
+        stationOrder: 1,
+        formTiming: { encounter: windowAt(60, 900), note: windowAt(960, 300) },
+      },
+    }, { authorization: `Bearer ${otherToken}` });
+    expect(afterRestart.status).toBe(403);
+    await expect(afterRestart.json()).resolves.toMatchObject({ reason: "exam_mismatch" });
   });
 
   it("stores only the keyed hash through the persistence sink, never the plain code", async () => {

@@ -89,9 +89,11 @@ export async function handleStartStationSession(
   }
 
   // An exam-code learner token opens only its own exam (SIGN3): when the
-  // assembled run is known here, its form must be the token's form.
+  // assembled run is known here or in storage (a run started before a server
+  // restart), its form must be the token's form.
   if (assembledStation && identity.examFormId !== undefined) {
-    const knownRun = ctx.assembledExamRuns.get(assembledStation.examRunId);
+    const knownRun = ctx.assembledExamRuns.get(assembledStation.examRunId)
+      ?? await persistence.getAssembledExamRun?.(assembledStation.examRunId);
     if (knownRun && knownRun.examFormId !== identity.examFormId) {
       asRealTelemetryRecorder(telemetry)?.incrementRun("failed");
       return context.json({ error: "forbidden", reason: "exam_mismatch" }, 403);
