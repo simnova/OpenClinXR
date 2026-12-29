@@ -18,6 +18,10 @@
     "./case-authoring-workbench": [
       "CaseAuthoringWorkbench"
     ],
+    "./entra-sign-in": [
+      "MicrosoftSignInControl",
+      "createEntraSignIn"
+    ],
     "./environment-generation-queue-panel": [
       "EnvironmentGenerationQueuePanel"
     ],
