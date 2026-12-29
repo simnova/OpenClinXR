@@ -1,3 +1,4 @@
+import { assembleExamForm, type ExamForm } from "@openclinxr/exam-assembly";
 import {
   type BuildSamplingPlanInput,
   type SamplingPlan,
@@ -18,7 +19,28 @@ import {
   samplingPlanNotEvidenceFor,
 } from "./sampling-plan-types.js";
 
-export * from "./sampling-plan-types.js";
+export type {
+  BuildSamplingPlanInput,
+  SamplingPlan,
+  SamplingPlanActivationPersistFailure,
+  SamplingPlanActivationPersistResult,
+  SamplingPlanActivationRecord,
+  SamplingPlanActivationReview,
+  SamplingPlanActivationSink,
+  SamplingPlanCoverage,
+  SamplingPlanCoverageDimension,
+  SamplingPlanCoverageMatrixRow,
+  SamplingPlanCoverageRequirement,
+  SamplingPlanCoverageResult,
+  SamplingPlanScenarioRevision,
+  SamplingPlanScenarioRevisionRef,
+  SamplingPlanStationRevisionPin,
+  SamplingPlanStationSelection,
+  SamplingPlanSubstitution,
+  SamplingPlanSubstitutionResult,
+  SamplingPlanSubstitutionReview,
+} from "./sampling-plan-types.js";
+export { samplingPlanCoverageDimensions, samplingPlanNotEvidenceFor } from "./sampling-plan-types.js";
 export { persistSamplingPlanActivation } from "./persist.js";
 
 export function buildSamplingPlan(input: BuildSamplingPlanInput): SamplingPlan {
@@ -143,6 +165,11 @@ export function buildSamplingPlan(input: BuildSamplingPlanInput): SamplingPlan {
         `coverage_gap:${gap.dimension}:${gap.value}:need_${gap.minimumStations}:have_${gap.actualStations}`,
     ),
   );
+
+  const assembledForm = resolveAssembledForm(input, blockers);
+  if (assembledForm) {
+    pinAssembledForm(assembledForm, coverageMatrix, blockers);
+  }
 
   const activationBlockers = unique(blockers);
   const blueprintRevision = {
@@ -413,6 +440,54 @@ function sameScenarioRevisions(
           `${revision.stationOrder}:${revision.slotId}:${revision.scenarioId}:${revision.scenarioVersion}`,
       );
   return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+}
+
+function resolveAssembledForm(
+  input: BuildSamplingPlanInput,
+  blockers: string[],
+): ExamForm | undefined {
+  if (input.assembledForm) {
+    if (input.assembledForm.examFormId !== input.examFormId) {
+      blockers.push("assembly_exam_form_id_mismatch");
+    }
+    if (input.assembledForm.blueprintId !== input.blueprintRevision.blueprint.blueprintId) {
+      blockers.push("assembly_blueprint_id_mismatch");
+    }
+    return input.assembledForm;
+  }
+  if (!input.stationScenarios) {
+    return undefined;
+  }
+  try {
+    return assembleExamForm({
+      examFormId: input.examFormId,
+      blueprint: input.blueprintRevision.blueprint,
+      scenarios: [...input.stationScenarios],
+    });
+  } catch (error) {
+    blockers.push(
+      error instanceof Error ? `assembly_refused:${error.message}` : "assembly_refused",
+    );
+    return undefined;
+  }
+}
+
+function pinAssembledForm(
+  form: ExamForm,
+  coverageMatrix: readonly SamplingPlanCoverageMatrixRow[],
+  blockers: string[],
+): void {
+  for (const issue of form.assemblyIssues) {
+    blockers.push(`assembly:${issue}`);
+  }
+  if (form.status !== "ready_for_review") {
+    blockers.push(`assembly_status:${form.status}`);
+  }
+  const pins = coverageMatrix.map((row) => `${row.scenarioId}@${row.scenarioVersion}`);
+  const refs = form.stationRefs.map((ref) => `${ref.scenarioId}@${ref.scenarioVersion}`);
+  if (JSON.stringify(pins) !== JSON.stringify(refs)) {
+    blockers.push("assembly_station_revision_mismatch");
+  }
 }
 
 function requireIdentity(value: string, blocker: string, blockers: string[]): void {

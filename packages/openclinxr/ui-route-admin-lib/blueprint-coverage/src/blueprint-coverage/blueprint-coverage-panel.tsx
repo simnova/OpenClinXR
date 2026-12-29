@@ -2,10 +2,13 @@ import type { TableProps } from "antd";
 import { Alert, Button, Space, Table, Tag, Typography } from "antd";
 import { type ReactElement, useMemo, useState } from "react";
 import {
-  type BuildSamplingPlanInput,
   buildSamplingPlan,
   createSamplingPlanActivationReview,
   decideSamplingPlanActivation,
+  persistSamplingPlanActivation,
+} from "@ui-route-admin-lib/sampling-plan";
+import {
+  type BuildSamplingPlanInput,
   type SamplingPlan,
   type SamplingPlanActivationPersistFailure,
   type SamplingPlanActivationRecord,
@@ -13,9 +16,8 @@ import {
   type SamplingPlanCoverageDimension,
   type SamplingPlanCoverageMatrixRow,
   type SamplingPlanSubstitution,
-  persistSamplingPlanActivation,
   samplingPlanCoverageDimensions,
-} from "./evaluate.js";
+} from "@ui-route-admin-lib/sampling-plan";
 import { assemblePlanForm } from "./assemble-plan-form.js";
 
 export type BlueprintCoverageWorkflowProps = {

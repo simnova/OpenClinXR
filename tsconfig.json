@@ -470,6 +470,12 @@
       "path": "./packages/openclinxr/ui-route-admin-lib/env-queue"
     },
     {
+      "path": "./packages/openclinxr/ui-route-admin-lib/sampling-plan"
+    },
+    {
+      "path": "./packages/openclinxr/ui-route-admin-lib/blueprint-coverage"
+    },
+    {
       "path": "./packages/openclinxr/ui-route-admin"
     },
     {

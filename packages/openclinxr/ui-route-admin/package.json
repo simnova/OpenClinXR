@@ -61,13 +61,12 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 60000 --hookTimeout 60000 src/admin-routes.test.ts src/blueprint-coverage/blueprint-coverage-panel.test.tsx src/case-authoring-workbench.test.tsx src/exam-codes-panel.test.tsx src/new-case-flow.test.tsx src/scenario-authoring-preview/the-authoring-form-updates-preview-delta.test.tsx src/scenario-detail-workbench.test.tsx src/the-admin-shell-mounts-factory-run-progress-panel.test.ts src/the-authoring-form-lists-shell-fixture-slots.test.tsx src/the-authoring-form-lists-shell-lighting.test.tsx src/the-authoring-form-writes-asset-needs.test.tsx src/the-authoring-form-writes-emotion-policy.test.tsx src/the-authoring-form-writes-environment-id.test.tsx src/the-authoring-form-writes-equipment.test.tsx src/the-dialogue-authoring-workflow-rejects-unsafe-seeds.test.tsx src/the-faculty-console-shows-the-acked-finalize-time.test.tsx src/the-overview-shows-one-card-per-workbench-route.test.tsx src/the-worldview-authors-communication-profile.test.tsx src/the-worldview-authors-environment-name-description-and-seed.test.tsx src/the-worldview-authors-opening-utterance-and-event-schedule.test.tsx src/the-worldview-edits-emotion-policy-transitions.test.tsx src/the-worldview-lighting-node-writes-compile-overrides.test.tsx src/the-worldview-room-node-edits-infinigen-prompt.test.tsx src/scenario-authoring-preview/the-authoring-preview-shows-runtime-delta-and-refuses-stale-promotion.test.tsx"
+    "test:unit": "vitest run --root . --testTimeout 60000 --hookTimeout 60000 src/admin-routes.test.ts src/case-authoring-workbench.test.tsx src/exam-codes-panel.test.tsx src/new-case-flow.test.tsx src/scenario-authoring-preview/the-authoring-form-updates-preview-delta.test.tsx src/scenario-detail-workbench.test.tsx src/the-admin-shell-mounts-factory-run-progress-panel.test.ts src/the-authoring-form-lists-shell-fixture-slots.test.tsx src/the-authoring-form-lists-shell-lighting.test.tsx src/the-authoring-form-writes-asset-needs.test.tsx src/the-authoring-form-writes-emotion-policy.test.tsx src/the-authoring-form-writes-environment-id.test.tsx src/the-authoring-form-writes-equipment.test.tsx src/the-dialogue-authoring-workflow-rejects-unsafe-seeds.test.tsx src/the-faculty-console-shows-the-acked-finalize-time.test.tsx src/the-overview-shows-one-card-per-workbench-route.test.tsx src/the-worldview-authors-communication-profile.test.tsx src/the-worldview-authors-environment-name-description-and-seed.test.tsx src/the-worldview-authors-opening-utterance-and-event-schedule.test.tsx src/the-worldview-edits-emotion-policy-transitions.test.tsx src/the-worldview-lighting-node-writes-compile-overrides.test.tsx src/the-worldview-room-node-edits-infinigen-prompt.test.tsx src/scenario-authoring-preview/the-authoring-preview-shows-runtime-delta-and-refuses-stale-promotion.test.tsx"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/case-authoring": "workspace:*",
     "@openclinxr/domain": "workspace:*",
-    "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/review-workflow": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",
@@ -75,11 +74,13 @@
     "@openclinxr/ui-shared": "workspace:*",
     "@openclinxr/xr-sync-client": "workspace:*",
     "@ui-route-admin-lib/authoring": "workspace:*",
+    "@ui-route-admin-lib/blueprint-coverage": "workspace:*",
     "@ui-route-admin-lib/dialogue-preview": "workspace:*",
     "@ui-route-admin-lib/env-queue": "workspace:*",
     "@ui-route-admin-lib/faculty-adjudication": "workspace:*",
     "@ui-route-admin-lib/new-case": "workspace:*",
     "@ui-route-admin-lib/review-promotion": "workspace:*",
+    "@ui-route-admin-lib/sampling-plan": "workspace:*",
     "@ui-route-admin-lib/scenario-preview": "workspace:*",
     "antd": "catalog:",
     "react": "catalog:",
@@ -87,6 +88,8 @@
     "react-router": "catalog:"
   },
   "devDependencies": {
+    "@cellix/config-typescript": "workspace:*",
+    "@cellix/config-vitest": "workspace:*",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
@@ -94,9 +97,7 @@
     "@types/react-dom": "catalog:",
     "jsdom": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "@cellix/config-vitest": "workspace:*",
-    "@cellix/config-typescript": "workspace:*"
+    "vitest": "catalog:"
   },
   "files": [
     "dist"

@@ -4,7 +4,7 @@ import type {
   BuildSamplingPlanInput,
   SamplingPlanScenarioRevision,
   SamplingPlanSubstitution,
-} from "./sampling-plan-types.js";
+} from "@ui-route-admin-lib/sampling-plan";
 
 type ExamStationSlot = ExamBlueprint["stationSlots"][number];
 

@@ -31,6 +31,8 @@ import { SeedExamReadinessBoundaryPanel } from "@ui-route-admin-lib/review-promo
 import { RuntimeSelectionReviewPacketPanel } from "@ui-route-admin-lib/review-promotion";
 import { FacultyEncounterBundlePromotionHost } from "./encounter-bundle-promotion/index.js";
 import { ExamFormRehearsalPanel } from "./exam-form-rehearsal-panel.js";
+import { BlueprintCoveragePanel } from "@ui-route-admin-lib/blueprint-coverage";
+import { buildSeedBlueprintCoverageInput } from "./seed-blueprint-coverage-input.js";
 
 /** Compile payload the worldview queue hands to compileEncounter (F2b-1d: restored pre-F2 wiring). */
 export type SeedBlueprintCompileGraph = {
@@ -433,6 +435,7 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
     );
   }
 
+  const blueprintCoverageInput = buildSeedBlueprintCoverageInput(state.blueprint, state.stationRunQueue);
   const productionReadyScenes = state.assetReadiness.filter((readiness) => readiness.productionReady).length;
   const devReadyScenes = state.assetReadiness.filter((readiness) => readiness.devReady).length;
   const firstBlockedScenario = state.readiness.blockedScenarioIds[0];
@@ -478,6 +481,14 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
       </div>
 
       <ExamFormRehearsalPanel stationRunQueue={state.stationRunQueue} />
+
+      {blueprintCoverageInput ? (
+        <BlueprintCoveragePanel
+          input={blueprintCoverageInput}
+          reviewerId="admin_seed_reviewer"
+          onPersistActivation={() => ({ ok: false, reason: "sampling_plan_activation_not_persisted_on_seed_page" })}
+        />
+      ) : null}
 
       {snapshotState.status === "saved" ? <Alert type="success" title="Review snapshot saved" description={snapshotState.snapshotId} showIcon /> : null}
       {snapshotState.status === "error" ? <Alert type="error" title="Review snapshot failed" description={snapshotState.message} showIcon /> : null}

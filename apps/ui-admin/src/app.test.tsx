@@ -186,7 +186,7 @@ describe("AdminApp", () => {
     expect(screen.getByText("Clinical-skills seed form")).toBeInTheDocument();
     expect(screen.getByText("Formative local practice.")).toBeInTheDocument();
     expect(screen.getByText("Dialogue replay seeds not ready")).toBeInTheDocument();
-    expect(screen.getByText("Station 9")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Station Run Queue" })).getByText("Station 9")).toBeInTheDocument();
     expect(screen.getAllByText("draft_blocked").length).toBe(10);
     expect(screen.getByText("governance_blocked")).toBeInTheDocument();
     expect(screen.getByText("Blocker IDs: dialogue_seed_replay_not_ready")).toBeInTheDocument();
@@ -668,6 +668,45 @@ describe("AdminApp", () => {
     } finally {
       request.mockRestore();
     }
+  });
+
+  it("shows blueprint coverage gaps for the picked seed cases on the exam forms page", async () => {
+    render(<AdminApp initialPath="/exam-forms" controlPlaneClient={fakeControlPlaneClient()} />);
+
+    const panel = await screen.findByLabelText("Blueprint sampling-plan activation");
+    expect(within(panel).getByText("Activation blocked")).toBeInTheDocument();
+    expect(within(panel).getByLabelText("Pinned sampling-plan revisions")).toHaveTextContent(
+      "ed_chest_pain_priority_v1@1",
+    );
+    expect(within(panel).getByLabelText("Coverage requirements and gaps")).toHaveTextContent(
+      "13 blueprint coverage gaps block activation",
+    );
+    expect(within(panel).getByLabelText("Coverage requirements and gaps")).toHaveTextContent(
+      "Safety-critical event: stroke_team_activation",
+    );
+    expect(within(panel).getByText("Unconfigured blueprint dimensions block activation")).toBeInTheDocument();
+    expect(within(panel).getByLabelText("Sampling-plan activation blockers")).toHaveTextContent(
+      "scenario_revision_not_approved:station_3:draft_scenario_3",
+    );
+  });
+
+  it("shows no blueprint coverage panel when no station has a picked case", async () => {
+    const client = fakeControlPlaneClient();
+    const baseQueue = await client.getStep2CsSeedStationRunQueue();
+    client.getStep2CsSeedStationRunQueue = async () => ({
+      ...baseQueue,
+      stationQueue: baseQueue.stationQueue.map((station) => ({
+        ...station,
+        scenarioId: null,
+        scenarioVersion: null,
+        status: "missing_scenario" as const,
+      })),
+    });
+
+    render(<AdminApp initialPath="/exam-forms" controlPlaneClient={client} />);
+
+    expect(await screen.findByText("12 stations")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Blueprint sampling-plan activation")).not.toBeInTheDocument();
   });
 
   it("creates a review snapshot from the station run queue", async () => {

@@ -7,8 +7,8 @@ import type {
   SamplingPlanCoverage,
   SamplingPlanCoverageRequirement,
   SamplingPlanScenarioRevision,
-} from "./sampling-plan-types.js";
-import { BlueprintCoveragePanel } from "./blueprint-coverage-panel.js";
+} from "@ui-route-admin-lib/sampling-plan";
+import { BlueprintCoveragePanel } from "@ui-route-admin-lib/blueprint-coverage";
 
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {

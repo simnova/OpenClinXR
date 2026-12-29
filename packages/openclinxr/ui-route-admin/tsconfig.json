@@ -91,6 +91,12 @@
     },
     {
       "path": "../ui-route-admin-lib/env-queue"
+    },
+    {
+      "path": "../ui-route-admin-lib/sampling-plan"
+    },
+    {
+      "path": "../ui-route-admin-lib/blueprint-coverage"
     }
   ]
 }

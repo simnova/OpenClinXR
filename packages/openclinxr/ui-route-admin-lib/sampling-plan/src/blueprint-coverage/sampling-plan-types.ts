@@ -1,4 +1,5 @@
-import type { ExamBlueprint } from "@openclinxr/exam-assembly";
+import type { ExamBlueprint, ExamForm } from "@openclinxr/exam-assembly";
+import type { Scenario } from "@openclinxr/shared-schemas";
 
 export const samplingPlanCoverageDimensions = [
   "specialty",
@@ -74,6 +75,13 @@ export type BuildSamplingPlanInput = {
   };
   selections: readonly SamplingPlanStationSelection[];
   substitutions?: readonly SamplingPlanSubstitution[];
+  /**
+   * Optional station bodies for `assembleExamForm`. When present, activation also
+   * fails closed on assembly coverage/status and station-revision mismatch.
+   */
+  stationScenarios?: readonly Scenario[];
+  /** Optional already-assembled form; must match `examFormId` / blueprint / station pins. */
+  assembledForm?: ExamForm;
 };
 
 export type SamplingPlanCoverageMatrixRow = {
