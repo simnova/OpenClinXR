@@ -52,6 +52,8 @@ describe("the faculty adjudication workspace preserves assembled evidence", () =
     expect(loadPacket).toHaveBeenCalledWith(EXAM_RUN_ID);
 
     const workspace = await screen.findByLabelText("Faculty adjudication workspace");
+    // The section is there while the packet still loads: wait for the loaded content.
+    await within(workspace).findByLabelText("Ordered station status");
     expect(workspace).toHaveTextContent(EXAM_RUN_ID);
     expect(workspace).toHaveTextContent("assembled_exam_review_packet_not_exam_equivalence");
     expect(workspace).toHaveTextContent("faculty_adjudication_workspace_not_score_use_or_clinical_validity");

@@ -27,7 +27,7 @@ describe("assembled station faculty review decision handoff", () => {
     const packet = buildPacket();
     render(<FacultyAdjudicationWorkspace examRunId={EXAM_RUN_ID} loadPacket={async () => packet} />);
     const workspace = await screen.findByLabelText("Faculty adjudication workspace");
-    const section = within(workspace).getByLabelText("Per-station faculty review decisions");
+    const section = await within(workspace).findByLabelText("Per-station faculty review decisions");
 
     const station1 = within(section).getByLabelText("Faculty review decision for station 1");
     expect(station1).toHaveTextContent("Ready for faculty debrief");
@@ -59,7 +59,7 @@ describe("assembled station faculty review decision handoff", () => {
     render(<FacultyAdjudicationWorkspace examRunId={EXAM_RUN_ID} loadPacket={async () => packet} />);
 
     const workspace = await screen.findByLabelText("Faculty adjudication workspace");
-    const section = within(workspace).getByLabelText("Per-station faculty review decisions");
+    const section = await within(workspace).findByLabelText("Per-station faculty review decisions");
     expect(section).toHaveTextContent("Deterministic review handoff computed from assembled-packet evidence only");
     expect(section).toHaveTextContent("Durable clinical-event summary status is not embedded in this packet");
 

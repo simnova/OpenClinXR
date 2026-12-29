@@ -57,6 +57,8 @@ describe("the adjudication workspace persists dispositions through graphql", () 
     );
 
     const workspace = await screen.findByLabelText("Faculty adjudication workspace");
+    // The section is there while the packet still loads: wait for the loaded content.
+    await within(workspace).findByLabelText("Ordered station status");
     expect(workspace).toHaveTextContent(EXAM_RUN_ID);
     expect(workspace).toHaveTextContent("assembled_exam_review_packet_not_exam_equivalence");
     expect(await screen.findByLabelText("Visible packet digest")).toHaveTextContent(DIGEST);
