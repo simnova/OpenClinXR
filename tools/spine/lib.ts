@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { checkCaptureStorage, parseTurboCacheStats, recordCaptureOutput } from "./report.js";
 
 export const REPO = process.cwd();
 
@@ -77,6 +78,21 @@ export function runCmd(
     child.stdout?.on("data", keep);
     child.stderr?.on("data", keep);
     let settled = false;
+    // Full output capture for the CI failure report/log artifact (CIDENSE):
+    // the runner's AsyncLocalStorage store, when one is active for this check.
+    const capture = checkCaptureStorage.getStore();
+    const recordCapture = () => {
+      if (capture === undefined) return;
+      recordCaptureOutput(capture, out);
+      if (args.includes("turbo") || cmd === "turbo") {
+        const stats = parseTurboCacheStats(out);
+        if (stats !== undefined) {
+          capture.turboCached += stats.cached;
+          capture.turboTotal += stats.total;
+          capture.hasTurbo = true;
+        }
+      }
+    };
     const cleanup = () => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
@@ -84,6 +100,7 @@ export function runCmd(
     const settleReject = (error: Error) => {
       if (settled) return;
       settled = true;
+      recordCapture();
       cleanup();
       reject(error);
     };
@@ -99,6 +116,7 @@ export function runCmd(
     child.once("close", (code) => {
       if (settled) return;
       settled = true;
+      recordCapture();
       cleanup();
       resolve({ code: code ?? 1, output: out });
     });

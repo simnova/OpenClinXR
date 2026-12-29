@@ -180,3 +180,5 @@ tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-head.glb
 # CI cache staging folders
 .ci-asset-store/
 .ci-history-blobs/
+# Full spine logs written for the CI failure artifact (CIDENSE)
+.ci-logs/

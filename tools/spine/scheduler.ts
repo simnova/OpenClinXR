@@ -36,6 +36,7 @@
  */
 
 import { availableParallelism } from "node:os";
+import { checkCaptureStorage, formatPassLine, newCheckCapture } from "./report.js";
 
 export const DEFAULT_CONCURRENCY = 2;
 export const MAX_CONCURRENCY = 3;
@@ -83,6 +84,11 @@ export type ScheduledResult = {
   durationMs: number;
   /** String(error) of the failure; present only when `ok` is false. */
   error?: string;
+  /** Turbo cache reuse accrued by the check's commands (see report capture). */
+  turboCached?: number;
+  turboTotal?: number;
+  /** Full captured command output for the failure log; absent when nothing ran through runCmd. */
+  fullOutput?: string;
 };
 
 export type ConcurrencyParse = { concurrency: number; warning: string | undefined };
@@ -289,17 +295,27 @@ export async function runScheduledChecks(checks: readonly RunnableCheck[], opts:
   const runOne = async (check: RunnableCheck): Promise<void> => {
     const index = indexByCheck.get(check) as number;
     log(`spine: start ${check.name}`);
+    const capture = newCheckCapture();
     const start = now();
+    const captured = () =>
+      capture.hasTurbo
+        ? { turboCached: capture.turboCached, turboTotal: capture.turboTotal, fullOutput: capture.outputs.join("\n") }
+        : capture.outputs.length > 0
+          ? { fullOutput: capture.outputs.join("\n") }
+          : {};
     try {
-      await check.run();
+      await checkCaptureStorage.run(capture, async () => {
+        await check.run();
+      });
       const durationMs = now() - start;
-      results[index] = { name: check.name, ok: true, durationMs };
-      log(`${check.name} PASS ${formatSeconds(durationMs)}`);
+      results[index] = { name: check.name, ok: true, durationMs, ...captured() };
+      log(formatPassLine({ name: check.name, ok: true, durationMs, ...captured() }));
     } catch (error) {
       const durationMs = now() - start;
       const message = String(error);
-      results[index] = { name: check.name, ok: false, durationMs, error: message };
-      log(`${check.name} FAIL ${formatSeconds(durationMs)} :: ${message}`);
+      results[index] = { name: check.name, ok: false, durationMs, error: message, ...captured() };
+      // One FAIL line only: the short report at the end of the run carries the detail.
+      log(`${check.name} FAIL ${formatSeconds(durationMs)} :: ${message.split("\n")[0] ?? message}`);
     }
   };
 
