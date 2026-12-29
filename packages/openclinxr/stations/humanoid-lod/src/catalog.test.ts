@@ -2,14 +2,11 @@ import { Group, Mesh, MeshStandardMaterial } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it, vi } from "vitest";
 import {
-  parseHumanoidLodCatalog,
-} from "./catalog.js";
-import {
   type HumanoidLodCatalog,
   type HumanoidLodTier,
   loadHumanoidLodCatalog,
   resolveHumanoidLodSelection,
-} from "./index.js";import {
+} from "@openclinxr/station-humanoid-lod";import {
   applyRegionalUpgrade,
   type RegionalPreparation,
 } from "./upgrade.js";
@@ -32,9 +29,18 @@ const catalog: HumanoidLodCatalog = {
   inspectionFallbackTier: "full",
 };
 
+async function loadCatalog(value: unknown): Promise<HumanoidLodCatalog> {
+  const response = new Response(JSON.stringify(value));
+  Object.defineProperty(response, "url", { value: url });
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+  try {
+    return (await loadHumanoidLodCatalog(url)).catalog;
+  } finally { fetchSpy.mockRestore(); }
+}
+
 describe("humanoid LOD catalog", () => {
-  it("resolves room entry and the requested regional file without eagerly selecting a full asset", () => {
-    const parsed = parseHumanoidLodCatalog(catalog);
+  it("resolves room entry and the requested regional file without eagerly selecting a full asset", async () => {
+    const parsed = await loadCatalog(catalog);
     const initial = resolveHumanoidLodSelection(parsed, url);
     expect(initial.asset.url.href).toBe("https://example.test/actors/an-actor/tiers/room.glb");
     expect(initial.regional).toBeUndefined();
@@ -43,8 +49,8 @@ describe("humanoid LOD catalog", () => {
     expect(face.regional?.url.href).toBe("https://example.test/actors/an-actor/regions/face.bin");
   });
 
-  it("distinguishes a room-satisfied region from an inspection that needs native detail", () => {
-    const parsed = parseHumanoidLodCatalog(catalog);
+  it("distinguishes a room-satisfied region from an inspection that needs native detail", async () => {
+    const parsed = await loadCatalog(catalog);
     expect(resolveHumanoidLodSelection(parsed, url, { region: "hand" })).toMatchObject({
       tier: "room", regional: undefined, usedInspectionFallback: false,
     });
@@ -55,15 +61,15 @@ describe("humanoid LOD catalog", () => {
     }
   });
 
-  it("rejects an escaped region URL, a duplicate region and a full tier with a different digest", () => {
+  it("rejects an escaped region URL, a duplicate region and a full tier with a different digest", async () => {
     const eye = catalog.regions["face"]!;
-    expect(() => parseHumanoidLodCatalog({
+    await expect(loadCatalog({
       ...catalog, regions: { face: { ...eye, url: "../face.bin" } },
-    })).toThrow("Invalid humanoid LOD region");
-    expect(() => parseHumanoidLodCatalog({ ...catalog, roomSatisfiedRegions: ["face"] })).toThrow("Invalid room-satisfied");
-    expect(() => parseHumanoidLodCatalog({
+    })).rejects.toThrow("Invalid humanoid LOD region");
+    await expect(loadCatalog({ ...catalog, roomSatisfiedRegions: ["face"] })).rejects.toThrow("Invalid room-satisfied");
+    await expect(loadCatalog({
       ...catalog, tiers: { ...catalog.tiers, full: { ...catalog.tiers.full, sha256: "a".repeat(64) } },
-    })).toThrow("does not match");
+    })).rejects.toThrow("does not match");
   });
 });
 
