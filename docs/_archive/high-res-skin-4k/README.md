@@ -279,7 +279,7 @@ spouse r4 chain.
 
 - The parent t25 start skin `redit/skins/t10/` stays on the M4. Its material file records
   `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`.
-- Robert's bake candidates are on this branch, but their grok imagine licence terms were not checked.
+- Robert's bake candidates are on this branch. Their suggested label is **CC0 base; AI-generated, Created with Grok**. See [IMAGE-TERMS.md](IMAGE-TERMS.md).
 - The family partner albedo cannot be regenerated from the spouse chain alone; it is the upscaled
   2048 map from the shipped GLB.
 
