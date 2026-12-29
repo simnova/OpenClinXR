@@ -147,9 +147,10 @@ describe("compareReviewed", () => {
 
 describe("formatUnreviewed", () => {
   it("prints rule, file, line, message and fingerprint", () => {
-    const text = formatUnreviewed(finding());
+    const sample = finding();
+    const text = formatUnreviewed(sample);
     expect(text).toContain("javascript/PT");
-    expect(text).toContain("src/server.ts:42");
+    expect(text).toContain(`${sample.file}:${sample.line}`);
     expect(text).toContain("Path traversal");
     expect(text).toContain("fp-1");
   });
