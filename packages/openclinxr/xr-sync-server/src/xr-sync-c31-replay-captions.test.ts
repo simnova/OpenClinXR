@@ -6,7 +6,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C31 RED (lane manager, 2026-11-06): a replay server booted with scenarios + dialogueSeeds recomputes each replayed
 // actor turn's caption from the cast + shipped seed bank by replyId. The trace stays review-safe (no caption text).

@@ -3,7 +3,7 @@ import { createServer, type Server as NetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // Root RED (2026-10-30): createEncounterServer bound the wildcard address while its url dials 127.0.0.1.
 // On macOS a second process could then bind 127.0.0.1:<same port> and take every client connection,

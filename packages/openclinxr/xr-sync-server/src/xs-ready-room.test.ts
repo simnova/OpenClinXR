@@ -1,6 +1,6 @@
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 const servers: EncounterServer[] = [];
 const clients: SyncConnection[] = [];

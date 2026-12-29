@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C2SRV RED: after `await handle.close()` resolves, the server's port must
 // accept no TCP connection and the process must hold no handle from it, for

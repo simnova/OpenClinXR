@@ -6,7 +6,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C23b grade fixes (RED planted by root, 2026-10-31):
 //   1 A trace whose cast carries topicAnswers that is present but not an array refuses that station's replay join

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 import { afterEach, describe, expect, it } from "vitest";
 
 // C56 RED: the synced server calls the shared last-station rule; its other behaviour is unchanged.

@@ -6,7 +6,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C28 RED (lane manager, 2026-11-05): the SHIPPED seed bank (no test overlay) carries utterancePhrases per answerable
 // seed and an utteranceFallback for ed-chest and knee; the reserved tag utterance_unmatched is refused at boot and

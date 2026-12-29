@@ -5,7 +5,7 @@ import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C16 RED (planted by root, 2026-10-30): each blueprint station is cast from its scenario.
 // Contract (names are the spec):

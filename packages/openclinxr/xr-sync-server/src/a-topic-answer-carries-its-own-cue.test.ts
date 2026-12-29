@@ -7,7 +7,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // FOLLOWUP-2 (card tsk_01ffa76a77357230): the cue-author rule end to end.
 // Only the public entrypoint ./index.js is imported relatively: live actor

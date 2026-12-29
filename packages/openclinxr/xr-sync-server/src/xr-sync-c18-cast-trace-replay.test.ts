@@ -5,7 +5,7 @@ import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterAll, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C18 RED (planted by root, 2026-10-31): the saved trace and the faculty replay of a cast station say what the
 // live station said.

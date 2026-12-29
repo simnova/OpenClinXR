@@ -5,7 +5,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type EncounterSnapshot, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C32 RED (lane manager, 2026-11-06): the review lobby lists each recorded station with its availability.
 //   lobbyStations[i].available: boolean, lobbyStations[i].unavailableReason: string ("" when available).

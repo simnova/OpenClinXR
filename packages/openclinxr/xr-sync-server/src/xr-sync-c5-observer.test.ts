@@ -1,6 +1,6 @@
 import { connect, type EncounterSnapshot, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C5 RED (planted by root, 2026-10-30): a faculty observer joins the same
 // encounter read-only and sees the learner's conversation live.

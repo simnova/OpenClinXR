@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // LIBRARY-LIMITATION GUARD (tsk_66a51553fc1d28b8, super-ceo-cap20 ruling
 // 2026-11-11): two servers OPEN at once in one process share @colyseus/core

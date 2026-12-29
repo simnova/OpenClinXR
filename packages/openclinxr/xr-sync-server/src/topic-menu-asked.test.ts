@@ -5,7 +5,7 @@ import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C37 asked (clauses 2, 4). Each topicMenu entry carries asked: boolean in room state.
 //   Source rule: asked is true exactly for the menu tags in the REVIEW's observed set (the station's observedTraceTags in

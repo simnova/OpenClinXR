@@ -5,7 +5,7 @@ import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C22 RED (planted by root, 2026-10-31): on a cast station the learner names what they are asking about, and the
 // C21 review coverage counts it.

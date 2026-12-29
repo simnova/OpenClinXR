@@ -5,7 +5,7 @@ import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C39 (C37 F1): a matched free-text or speech turn traces EVERY tag of the matched answer that is on the menu
 // (deduped, authored order). Counterweights: (a) a single-tag answer traces one tag, (b) an off-menu tag is never

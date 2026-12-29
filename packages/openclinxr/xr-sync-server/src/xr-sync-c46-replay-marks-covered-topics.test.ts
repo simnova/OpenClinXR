@@ -6,7 +6,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C46 RED (lane manager, 2026-11-08): a replayed station marks every topic its recorded answers covered, as the live run did.
 // Fixture: a real C40 emulated trace (see provenance in the fixture file) whose nurse utterance-end carries

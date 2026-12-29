@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 const FIXTURE_PATH = new URL("./xr-sync-c47-explicit-note.fixture.json", import.meta.url);
 const fixture = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as { trace: { stationId: string; scenarioId: string; events: Record<string, unknown>[]; turns: unknown[]; emotions: unknown[]; cast?: unknown } };

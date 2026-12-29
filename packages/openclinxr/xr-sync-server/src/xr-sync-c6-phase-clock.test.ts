@@ -1,6 +1,6 @@
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C6 RED (planted by root, 2026-10-30): the server runs the Step 2 CS station
 // phase clock. Timing shape is shared-schemas ExamBlueprintTimingSchema's

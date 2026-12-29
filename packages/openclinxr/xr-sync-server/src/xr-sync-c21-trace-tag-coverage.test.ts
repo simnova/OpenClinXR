@@ -5,7 +5,7 @@ import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterAll, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C21 RED (planted by root, 2026-10-31): the review index says which of each cast station's required trace tags
 // the session produced, per scenario rubric item, and the replay headset shows it beside the C20 checklist.

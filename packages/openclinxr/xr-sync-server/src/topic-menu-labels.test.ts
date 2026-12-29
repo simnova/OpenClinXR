@@ -5,7 +5,7 @@ import { connect } from "@openclinxr/xr-sync-client";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C37 labels (clauses 1, 3). Room state topicMenu is a list of entries {tag, label, labelSource, note, asked}:
 //   same tags and order as C22 (requiredTraceTags deduped, minus patient_note_submitted); [] off a cast station.

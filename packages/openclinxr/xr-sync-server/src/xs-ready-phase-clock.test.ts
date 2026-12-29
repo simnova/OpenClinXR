@@ -1,6 +1,6 @@
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 const timing = { doorwaySeconds: 4, encounterSeconds: 20, noteSeconds: 3 };
 
