@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type RealTelemetryRecorder, summarizeTelemetrySpans, type TelemetryRecorder, type TelemetryRunCounters, type TelemetrySnapshot, type TelemetrySpanRecord } from "@openclinxr/telemetry";
 import type { RealtimeVoiceGatewayPostureInput, RealtimeVoiceProtocolLaneId } from "@openclinxr/voice-gateway";
@@ -8,18 +8,24 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Null when the file is absent, including when it is removed between two reads. */
+function readJsonIfPresent(absolutePath: string): unknown | null {
+  let text: string;
+  try {
+    text = readFileSync(absolutePath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+  return JSON.parse(text) as unknown;
+}
+
 export function readGeneratedJsonIfExists(relativePath: string): unknown | null {
-  const absolutePath = path.resolve(process.cwd(), relativePath);
-  if (!existsSync(absolutePath)) return null;
-  return JSON.parse(readFileSync(absolutePath, "utf8")) as unknown;
+  return readJsonIfPresent(path.resolve(process.cwd(), relativePath));
 }
 
 export function readRepoGeneratedJsonIfExists(relativePath: string): unknown | null {
-  const direct = readGeneratedJsonIfExists(relativePath);
-  if (direct) return direct;
-  const repoRootPath = path.resolve(process.cwd(), "../..", relativePath);
-  if (!existsSync(repoRootPath)) return null;
-  return JSON.parse(readFileSync(repoRootPath, "utf8")) as unknown;
+  return readGeneratedJsonIfExists(relativePath) ?? readJsonIfPresent(path.resolve(process.cwd(), "../..", relativePath));
 }
 
 export function readMaterializationInputManifestSummaryForScenario(scenarioId: string): unknown | undefined {
