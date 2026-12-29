@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createStage1 } from "./controller.js";
-import type { Stage1Metadata } from "./types.js";
+import { createStage1 } from "@xr-capacity-lib/stage1-shell";
+import type { Stage1Metadata } from "@xr-capacity-lib/stage1-shell";
 import type { DuplexAudioHandle, DuplexAudioRecord, PrepareDuplexAudioOptions } from "@xr-capacity-lib/stage1-audio";
 const metadata: Stage1Metadata = { bundleSha256: 'a'.repeat(64), protocolSha256: 'b'.repeat(64), sceneManifestSha256: 'c'.repeat(64), workletSha256: 'd'.repeat(64), audioConfigSha256: 'e'.repeat(64), nonce: 'host-controller-nonce-0001', protocol: {}, foveationRequested: 1, rendererVersion: '0.184.0', sourceFiles: {}, workletFile: './duplex-worklet.js', inputClass: 'synthetic-host' };
 const slot = { pair: 1 as const, position: 1 as const, nonce: metadata.nonce };

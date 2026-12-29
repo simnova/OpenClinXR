@@ -1,8 +1,8 @@
 import { WebGLRenderer } from 'three';
 import { createRoom, previewCamera, RENDER_OPTIONS } from "@xr-capacity-lib/stage0";
 import { prepareDuplexAudio } from "@xr-capacity-lib/stage1-audio";
-import { createStage1 } from './controller.js';
-import type { Stage1Metadata } from './types.js';
+import { createStage1 } from "@xr-capacity-lib/stage1-shell";
+import type { Stage1Metadata } from "@xr-capacity-lib/stage1-shell";
 const metadataNode = document.querySelector('#stage1-metadata'); if (!metadataNode?.textContent) throw new Error('Missing reviewed metadata');
 const metadata = JSON.parse(metadataNode.textContent) as Stage1Metadata; const query = new URLSearchParams(location.search); const purpose = query.get('purpose'); const nonce = query.get('nonce');
 if ((purpose !== 'readiness' && purpose !== 'cohort') || !nonce || !/^[a-zA-Z0-9-]{16,128}$/.test(nonce)) throw new Error('Explicit purpose and externally bound nonce required'); metadata.nonce = nonce;

@@ -1,8 +1,9 @@
 import { createRecord } from "@xr-capacity-lib/stage0";
 import type { Admission } from "@xr-capacity-lib/stage0";
 import { normalizeAudioSettings } from "@xr-capacity-lib/stage1-audio";
-import { attachBoundaries } from '../../stage1/shell/boundary.js';
-import { createXrLifecycle } from '../../stage1/shell/xr.js';
+import { attachBoundaries } from "@xr-capacity-lib/stage1-shell";
+import type { BoundaryObservation } from "@xr-capacity-lib/stage1-shell";
+import { createXrLifecycle } from "@xr-capacity-lib/stage1-shell";
 import type { DuplexAudioOwnership, PrepareWitnessedAudioOptions, WitnessedAudioHandle, WitnessedAudioRecord } from '../audio/types.js';
 import { gradeWitnessedRun } from '../grading/run.js';
 import type { WitnessedStage1Record } from '../grading/types.js';
@@ -61,7 +62,7 @@ export function createWitnessedStage1(metadata: WitnessedStage1Metadata, purpose
     start() { if (xrRequested) return api.admission; xrRequested = true; if (!configuration || !mediaReady || stopping) { fail('XR requires completed explicit media preparation'); return api.admission; } boundary = attachBoundaries(data, audio, fail); api.admission = xr.start(configuration.release); return api.admission; },
     stop: (reason = 'Explicit Stage1 stop') => halt(reason, false),
     snapshot() { if (!final) throw new Error('Final snapshot only after stage1.closed'); return structuredClone(final); },
-    boundarySnapshot: () => { if (!final) throw new Error('Boundary harvest only after closure'); return boundary?.snapshot() ?? []; },
+    boundarySnapshot: (): BoundaryObservation[] => { if (!final) throw new Error('Boundary harvest only after closure'); return boundary?.snapshot() ?? []; },
   };
   return api;
 }
