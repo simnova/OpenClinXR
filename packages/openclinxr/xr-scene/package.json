@@ -43,7 +43,6 @@
     "@openclinxr/xr-station": "workspace:*",
     "@openclinxr/xr-strand-hair": "workspace:*",
     "@xr-scene-lib/compiled-room": "workspace:*",
-    "@xr-scene-lib/lod": "workspace:*",
     "three": "catalog:"
   },
   "devDependencies": {

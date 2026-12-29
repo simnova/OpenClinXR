@@ -51,7 +51,7 @@ import { createApiApp } from "./index.js";
  *
  * NOT TESTED / RESIDUAL, stated rather than implied:
  *   - `apps/ui-xr/src/main.ts:924` reaches this route through
- *     `getLearnerRuntimeAssetBundle(bundleId)` (`packages/openclinxr/xr-station-lib/station-api/src/api-client.ts:194`),
+ *     `getLearnerRuntimeAssetBundle(bundleId)` (`packages/openclinxr/xr-station-lib/station-api/src/api-client.ts`),
  *     which takes no scenario argument, so the query parameter this slice adds has NO production
  *     caller yet. That client file is outside this card's frozen write roots and is owned by the
  *     linked repair card. This proves the persisted case reaches the shared constructor through the
