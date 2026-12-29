@@ -73,13 +73,17 @@ export function deepFreezeAuthoredContent<T>(value: T): T {
 }
 
 const CATALOG_SOURCE_MARKER_PREFIX = "catalog_source:";
+/** Who submitted a draft for review, and when: a record about the case, not part of it. */
+const SUBMITTED_FOR_REVIEW_MARKER_PREFIX = "lifecycle_submit_for_review:";
+const NON_AUTHORED_SOURCE_ID_PREFIXES = [CATALOG_SOURCE_MARKER_PREFIX, SUBMITTED_FOR_REVIEW_MARKER_PREFIX];
 
 /**
  * Remove non-authored dressing before hashing: the derived
  * `authoredContentIdentity` field itself, and the admin listing's
  * `catalog_source:*` governance source-id markers. Neither is authored
  * content, so the persisted document and its dressed listing copy must hash
- * identically. Everything else — hidden facts, rubric, schedule, and every
+ * identically. The same holds for `lifecycle_submit_for_review:*`: submitting a
+ * draft must not cancel sign-offs already given on it. Everything else — hidden facts, rubric, schedule, and every
  * other persisted field — is hashed.
  *
  * U8: the server's own promotion writes are also not authored content. When
@@ -109,7 +113,7 @@ function withoutNonAuthoredDressing(content: unknown): unknown {
     const sourceIds = governanceRecord["sourceIds"];
     if (Array.isArray(sourceIds)) {
       nextGovernance["sourceIds"] = sourceIds.filter(
-        (id) => !(typeof id === "string" && id.startsWith(CATALOG_SOURCE_MARKER_PREFIX)),
+        (id) => !(typeof id === "string" && NON_AUTHORED_SOURCE_ID_PREFIXES.some((prefix) => id.startsWith(prefix))),
       );
     }
     record["governance"] = nextGovernance;
