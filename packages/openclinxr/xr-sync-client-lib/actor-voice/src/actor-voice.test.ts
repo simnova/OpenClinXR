@@ -346,4 +346,63 @@ describe("actor voice turn", () => {
     expect(slot.mediaPositionSeconds).toBeUndefined();
     expect(slot.activeSpeech).toBeUndefined();
   });
+  it("stop during synthesis cancels once, drops late chunks, and the next turn plays normally", async () => {
+    const slot = slotWithSpeech();
+    const pushed: Float32Array[] = [];
+    let resets = 0;
+    let cancels = 0;
+    let lateChunk: ((samples: Float32Array) => void) | undefined;
+    let releaseFirst: ((value: { audioSeconds: number; computeMs: number }) => void) | undefined;
+    let first = true;
+    const engine: VoiceEngine = {
+      cancel: () => { cancels += 1; releaseFirst?.({ audioSeconds: 0, computeMs: 0 }); },
+      synthesize: (_text, _voice, onChunk) => {
+        if (first) {
+          first = false;
+          lateChunk = onChunk;
+          onChunk(tone(200, 0.1, 0.4));
+          return new Promise((resolve) => { releaseFirst = resolve; });
+        }
+        onChunk(tone(200, 0.1, 0.4));
+        return Promise.resolve({ audioSeconds: 0.1, computeMs: 1 });
+      },
+    };
+    const sink: VoiceSink = { reset: () => { resets += 1; }, push: (samples) => { pushed.push(samples.slice()); }, end: () => undefined, onStart: () => undefined, onFinish: () => undefined, positionSeconds: () => 0, peakAmplitude: () => 0.4 };
+    const voice = createActorVoice({ engine, sink, slotFor: () => slot, voiceFor: () => undefined, nowMs: () => 1 });
+    const pending = voice.speakTurn({ actorId: "p", caption: "A: One.", turnKey: "1" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(pushed).toHaveLength(1);
+    expect(voice.stop()).toBe(true);
+    expect(voice.stop()).toBe(false);
+    expect(cancels).toBe(1);
+    expect(resets).toBe(2);
+    expect(slot.activeSpeech).toBeUndefined();
+    expect(slot.mediaPositionSeconds).toBeUndefined();
+    lateChunk?.(tone(200, 0.1, 0.4));
+    expect(pushed).toHaveLength(1);
+    const record = await pending;
+    expect(record.chunks).toBe(1);
+    slot.activeSpeech = { text: "next", startedAtMs: 5, durationMs: 100, phonemeSequence: ["E"] };
+    const next = await voice.speakTurn({ actorId: "p", caption: "A: Two.", turnKey: "2" });
+    expect(next.chunks).toBe(1);
+    expect(pushed).toHaveLength(2);
+    expect(voice.records.map((r) => r.turnKey)).toEqual(["1", "2"]);
+  });
+  it("stop during playback releases the slot at once and unblocks the next turn without a sink finish", async () => {
+    const f = fakes();
+    const slot = slotWithSpeech();
+    const voice = createActorVoice({ engine: f.engine, sink: f.sink, slotFor: () => slot, voiceFor: () => undefined, nowMs: () => 1 });
+    await voice.speakTurn({ actorId: "p", caption: "A: One.", turnKey: "1" });
+    expect(slot.activeSpeech).toBeDefined();
+    expect(voice.stop()).toBe(true);
+    expect(slot.activeSpeech).toBeUndefined();
+    expect(slot.mediaPositionSeconds).toBeUndefined();
+    expect(f.calls.filter((c) => c === "sink.reset")).toHaveLength(2);
+    slot.activeSpeech = { text: "next", startedAtMs: 5, durationMs: 100, phonemeSequence: ["E"] };
+    const second = voice.speakTurn({ actorId: "p", caption: "A: Two.", turnKey: "2" });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(f.engine.requests).toEqual([["One.", "heart"], ["Two.", "heart"]]);
+    await second;
+  });
 });

@@ -6,6 +6,8 @@ export interface MouthCue {
 
 export interface VoiceEngine {
   synthesize(text: string, voice: string, onChunk: (samples: Float32Array) => void): Promise<{ audioSeconds: number; computeMs: number }>;
+  /** Drop synthesis in flight: the pending promise resolves and no further chunks arrive. Optional for engines that cannot be stopped. */
+  cancel?(): void;
 }
 
 export interface VoiceSink {
@@ -60,6 +62,8 @@ export interface SpokenTurnRecord {
 
 export interface ActorVoice {
   speakTurn(input: { actorId: string; caption: string; turnKey: string }): Promise<SpokenTurnRecord>;
+  /** Stop the turn in flight at once (learner started speaking): synthesis is cancelled, queued audio is reset, the slot speech releases, and any turn queued behind it that arrived before the stop is dropped. True when a turn was in flight; a second stop is a no-op. */
+  stop(): boolean;
   readonly records: SpokenTurnRecord[];
   /** Sum of the actor's live speech morph influences: visemes except silence plus the mouth-opening targets (largest per name across meshes). Movement is read against the actor's own rest value. 0 without a slot root. Evidence only. */
   mouth(actorId: string): number;
@@ -229,6 +233,8 @@ export function createActorVoice(deps: {
 }): ActorVoice {
   const records: SpokenTurnRecord[] = [];
   let queue: Promise<unknown> = Promise.resolve();
+  let generation = 0;
+  let active: { stopped: boolean; finishPlayback(): void } | undefined;
 
   /** One turn. `slot` and `speech` were captured when the turn arrived (the shell's play() had just made this turn's speech). */
   const execute = async (
@@ -237,6 +243,7 @@ export function createActorVoice(deps: {
     slot: VoiceSlot | undefined,
     speech: VoiceSlot["activeSpeech"],
     turn: { ended: Promise<void> },
+    turnGeneration: number,
   ): Promise<SpokenTurnRecord> => {
     const text = speechTextFromCaption(input.caption);
     const voice = resolveActorVoice(deps.voiceFor(input.actorId));
@@ -247,7 +254,8 @@ export function createActorVoice(deps: {
       rtf: 0, xRealtime: 0, chunks: 0, cueCount: 0, nonSilentCues: 0,
       peak: 0, error: "", audioClock: "audio", attached: false,
     };
-    if (text === "") {
+    if (text === "" || turnGeneration !== generation) {
+      // A turn queued behind a stopped turn never starts late; an empty caption makes no engine call either way.
       records.push(record);
       return record;
     }
@@ -267,11 +275,16 @@ export function createActorVoice(deps: {
       if (slot !== undefined && slot.mediaPositionSeconds === mediaClock) delete slot.mediaPositionSeconds;
       if (slot !== undefined && attached && owns()) slot.activeSpeech = undefined;
     };
+    const handle = { stopped: false, finishPlayback: (): void => undefined };
     const finishPlayback = (): void => {
       if (endTimer !== undefined) clearTimeout(endTimer);
       endSpeech();
+      if (active === handle) active = undefined;
       resolveEnded();
     };
+    handle.finishPlayback = finishPlayback;
+    active = handle;
+    const wasStopped = (): boolean => handle.stopped || turnGeneration !== generation;
     function mediaClock(): number | null {
       // A newer speech took the slot: this clock must not drive it with this turn's audio position.
       if (attached && !owns()) {
@@ -308,6 +321,7 @@ export function createActorVoice(deps: {
 
     try {
       const result = await deps.engine.synthesize(text, voice.used, (samples) => {
+        if (wasStopped()) return;
         record.firstChunkMs ??= deps.nowMs() - t0;
         firstChunkAtMs ??= deps.nowMs();
         builder.push(samples);
@@ -317,6 +331,10 @@ export function createActorVoice(deps: {
           speech.durationMs = Math.max(speech.durationMs, builder.seconds * 1000 + 250);
         }
       });
+      if (wasStopped()) {
+        records.push(record);
+        return record;
+      }
       builder.finish();
       deps.sink.end();
       record.audioSeconds = result.audioSeconds;
@@ -329,11 +347,13 @@ export function createActorVoice(deps: {
       // A sink that never reports the end (stalled output) must not hold the next turn or the slot forever.
       endTimer = setTimeout(finishPlayback, result.audioSeconds * 1000 + WALL_FALLBACK_MS + PLAYBACK_GRACE_MS);
     } catch (error) {
-      record.error = errorCategory(error);
-      deps.sink.end();
-      if (slot !== undefined && attached && owns() && speech !== undefined) {
-        delete speech.bakedCues;
-        if (slot.mediaPositionSeconds === mediaClock) delete slot.mediaPositionSeconds;
+      if (!wasStopped()) {
+        record.error = errorCategory(error);
+        deps.sink.end();
+        if (slot !== undefined && attached && owns() && speech !== undefined) {
+          delete speech.bakedCues;
+          if (slot.mediaPositionSeconds === mediaClock) delete slot.mediaPositionSeconds;
+        }
       }
       resolveEnded();
     }
@@ -362,12 +382,23 @@ export function createActorVoice(deps: {
       }
       return total;
     },
+    stop() {
+      generation += 1;
+      const handle = active;
+      if (handle === undefined || handle.stopped) return false;
+      handle.stopped = true;
+      deps.engine.cancel?.();
+      deps.sink.reset();
+      handle.finishPlayback();
+      return true;
+    },
     speakTurn(input) {
       const arrivedMs = deps.nowMs();
       const slot = deps.slotFor(input.actorId);
       const speech = slot?.activeSpeech;
       const turn = { ended: Promise.resolve() };
-      const run = queue.then(() => execute(input, arrivedMs, slot, speech, turn));
+      const turnGeneration = generation;
+      const run = queue.then(() => execute(input, arrivedMs, slot, speech, turn, turnGeneration));
       // The next turn starts after this one's audio ended (or its end timer fired): one sink serves every actor.
       queue = run.then(() => turn.ended, () => undefined);
       return run;

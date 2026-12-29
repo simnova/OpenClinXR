@@ -114,6 +114,13 @@ export function createBrowserVoiceParts(opts: { assetBase: string }): { engine: 
   };
 
   const engine: VoiceEngine = {
+    cancel() {
+      if (active === undefined) return;
+      worker?.postMessage({ op: "stop" });
+      const current = active;
+      active = undefined;
+      current.resolve({ audioSeconds: 0, computeMs: 0 });
+    },
     async synthesize(text, voice, onChunk) {
       await ensureWorker();
       if (active !== undefined) {

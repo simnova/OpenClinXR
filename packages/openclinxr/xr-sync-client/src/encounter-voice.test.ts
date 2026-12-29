@@ -127,3 +127,104 @@ describe("the shell speaks the server's actor turn (C30)", () => {
     }
   });
 });
+
+type Handler = (event: { preventDefault?: () => void }) => void;
+class FakeElement {
+  id = ""; value = ""; textContent: string | null = ""; type = ""; placeholder = ""; disabled = false; hidden = false;
+  children: FakeElement[] = [];
+  handlers = new Map<string, Handler[]>();
+  constructor(readonly tag: string) {}
+  appendChild(child: FakeElement): FakeElement { this.children.push(child); return child; }
+  addEventListener(type: string, fn: Handler): void { this.handlers.set(type, [...(this.handlers.get(type) ?? []), fn]); }
+  fire(type: string): void { for (const fn of this.handlers.get(type) ?? []) fn({ preventDefault: () => undefined }); }
+  find(id: string): FakeElement | undefined { return this.id === id ? this : this.children.map((child) => child.find(id)).find((found) => found !== undefined); }
+}
+
+async function stopRig(withSpeech: boolean) {
+  const slot: VoiceSlot = {};
+  let listener: (s: unknown) => void = () => undefined;
+  const published: EncounterSyncEvidence[] = [];
+  const interrupted: string[] = [];
+  let shellPresses = 0;
+  let cancels = 0;
+  let resets = 0;
+  let synths = 0;
+  let releaseFirst: ((value: { audioSeconds: number; computeMs: number }) => void) | undefined;
+  const engine: VoiceEngine = {
+    cancel: () => { cancels += 1; releaseFirst?.({ audioSeconds: 0, computeMs: 0 }); },
+    synthesize: (_text, _voice, onChunk) => {
+      synths += 1;
+      if (synths === 1) {
+        onChunk(Float32Array.from({ length: 4800 }, (_, i) => 0.3 * Math.sin(i / 8)));
+        return new Promise((resolve) => { releaseFirst = resolve; });
+      }
+      onChunk(Float32Array.from({ length: 4800 }, (_, i) => 0.3 * Math.sin(i / 8)));
+      return Promise.resolve({ audioSeconds: 0.2, computeMs: 4 });
+    },
+  };
+  const sink: VoiceSink = { reset: () => { resets += 1; }, push: () => undefined, end: () => undefined, onStart: () => undefined, onFinish: () => undefined, positionSeconds: () => null, peakAmplitude: () => 0.3 };
+  const parent = new FakeElement("div");
+  const recorder = { start: async () => undefined, stop: async () => ({ chunks: [new Float32Array(48000)], sampleRate: 48000 }) };
+  const handle = await startEncounterSyncFromUrl({
+    search: "?encounterSync=ws://127.0.0.1:9",
+    actorIds: () => ["p"],
+    register: (payload: Record<string, unknown>) => { const plan = payload["actorTurnPlan"] as { spokenText: string; dialogueEmotionTo: string }; return { caption: plan.spokenText, faceEmotion: plan.dialogueEmotionTo }; },
+    play: () => { slot.activeSpeech = { text: "x", startedAtMs: 0, durationMs: 100, phonemeSequence: ["AA"] }; },
+    onLearnerSpeechStart: () => { shellPresses += 1; },
+    onActorTurnInterrupted: (actorId: string) => { interrupted.push(actorId); },
+    publish: (e: EncounterSyncEvidence) => { published.push(e); },
+    nowMs: () => 5,
+    voice: { assetBase: "/mesm-tts/", slotFor: () => slot, voiceFor: () => undefined, engine, sink },
+    utteranceBox: { doc: { createElement: (tag: string) => new FakeElement(tag) }, parent },
+    ...(withSpeech ? { speech: { recorder } } : {}),
+    connectFn: async () => ({ sessionId: "s", sendIntent: async () => ({ status: "ack", seq: 1, serverTs: 0, rttMs: 1 }), onState: (cb: (s: unknown) => void) => { listener = cb; return () => undefined; }, leave: async () => undefined }) as never,
+  } as never);
+  return { slot, emit: (s: unknown) => listener(s), parent, interrupted, presses: () => shellPresses, cancels: () => cancels, resets: () => resets, handle, published };
+}
+const speakingSnap = (turnId: number) => snap(turnId, { p: actor({ id: "p", speaking: true, replyId: "p:opening", caption: "Robert Hayes: It feels heavy and tight." }) });
+const stoppedSnap = (turnId: number, turnOwner: string) => ({ ...snap(turnId, { p: actor({ id: "p", speaking: false, replyId: "p:opening", caption: "" }) }), turnOwner });
+
+describe("learner press and remote interruption stop the synced voice", () => {
+  it("a remote interrupted end stops the voice once and tells the shell; a completed end does not", async () => {
+    const r = await stopRig(false);
+    r.emit(speakingSnap(1));
+    await settle();
+    expect(r.slot.activeSpeech).toBeDefined();
+    const resetsBefore = r.resets();
+    r.emit(stoppedSnap(1, "learner"));
+    await settle();
+    expect(r.cancels()).toBe(1);
+    expect(r.resets()).toBe(resetsBefore + 1);
+    expect(r.slot.activeSpeech).toBeUndefined();
+    expect(r.interrupted).toEqual(["p"]);
+    r.emit(stoppedSnap(1, "learner"));
+    await settle();
+    expect(r.cancels()).toBe(1);
+    r.emit(speakingSnap(2));
+    await settle();
+    expect(r.slot.activeSpeech).toBeDefined();
+    r.emit(stoppedSnap(2, "none"));
+    await settle();
+    expect(r.cancels()).toBe(1);
+    expect(r.slot.activeSpeech).toBeDefined();
+    expect(r.interrupted).toEqual(["p"]);
+  });
+  it("pressing hold-to-speak stops this headset's voice at once, before any snapshot", async () => {
+    const r = await stopRig(true);
+    r.emit(speakingSnap(1));
+    await settle();
+    expect(r.slot.activeSpeech).toBeDefined();
+    const resetsBefore = r.resets();
+    r.parent.find("speak-button")?.fire("pointerdown");
+    await settle();
+    expect(r.cancels()).toBe(1);
+    expect(r.resets()).toBe(resetsBefore + 1);
+    expect(r.slot.activeSpeech).toBeUndefined();
+    expect(r.presses()).toBe(1);
+    r.emit(stoppedSnap(1, "learner"));
+    await settle();
+    expect(r.cancels()).toBe(1);
+    expect(r.resets()).toBe(resetsBefore + 1);
+    expect(r.interrupted).toEqual(["p"]);
+  });
+});

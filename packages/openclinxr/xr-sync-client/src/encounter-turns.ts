@@ -287,7 +287,7 @@ export interface EncounterSyncEvidence {
   /** C31: the replayed station id when joined from ?encounterReplayStation= (a replay room rejects every intent). */
   replayStation?: string;
   /** C30 on-device actor-voice evidence and user-gesture audio unlock. */
-  voice?: { records: readonly SpokenTurnRecord[]; unlock(): Promise<void>; mouth(actorId: string): number; mouthTargets(actorId: string): Record<string, number>; audioState(): string; error?: string };
+  voice?: { records: readonly SpokenTurnRecord[]; unlock(): Promise<void>; stop(): boolean; mouth(actorId: string): number; mouthTargets(actorId: string): Record<string, number>; audioState(): string; error?: string };
   /** C30 low-confidence actor turns that asked the learner to repeat. */
   repeatPrompts?: Array<{ actorId: string; turnId: number; retries: number }>;
   /** C32 review-lobby station list and select-station outcomes. */
@@ -329,6 +329,8 @@ export interface StartEncounterSyncDeps {
   play(actorId: string, caption: string, faceEmotion: string): void;
   /** Learner speech started (hold-to-speak squeeze/press): the shell stops the patient's turn audio/mouth/gaze at once. */
   onLearnerSpeechStart?(): void;
+  /** The server ended this actor's turn as interrupted (another headset's learner spoke): the shell ends the speech exactly as a normal turn end (mouth rest, gaze released). */
+  onActorTurnInterrupted?(actorId: string): void;
   register(payload: Record<string, unknown>, tag: string): { caption: string; faceEmotion: string } | undefined;
   publish(evidence: EncounterSyncEvidence): void;
   nowMs(): number;
@@ -388,9 +390,9 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
         voiceFor: deps.voice.voiceFor,
         nowMs: deps.nowMs,
       });
-      evidence.voice = { records: voice.records, unlock: parts?.unlock ?? (async () => undefined), mouth: (actorId) => voice?.mouth(actorId) ?? 0, mouthTargets: (actorId) => voice?.mouthTargets(actorId) ?? {}, audioState: parts?.audioState ?? (() => "injected") };
+      evidence.voice = { records: voice.records, unlock: parts?.unlock ?? (async () => undefined), stop: () => voice?.stop() ?? false, mouth: (actorId) => voice?.mouth(actorId) ?? 0, mouthTargets: (actorId) => voice?.mouthTargets(actorId) ?? {}, audioState: parts?.audioState ?? (() => "injected") };
     } catch (error) {
-      evidence.voice = { records: [], unlock: async () => undefined, mouth: () => 0, mouthTargets: () => ({}), audioState: () => "none", error: error instanceof Error ? error.message : String(error) };
+      evidence.voice = { records: [], unlock: async () => undefined, stop: () => false, mouth: () => 0, mouthTargets: () => ({}), audioState: () => "none", error: error instanceof Error ? error.message : String(error) };
     }
   }
   if (deps.utteranceBox !== undefined && !isReplayRoom && !isLobby) evidence.repeatPrompts = [];
@@ -406,6 +408,8 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
   };
   let lastSpokeActorId: string | undefined;
   let lastAddressedActorId: string | undefined;
+  const speakingTurns = new Map<string, number>();
+  let speakingStation: string | undefined;
   let repeatPrompt: UtteranceBoxElement | undefined;
   let speechEvidence: SpeechEvidence | undefined;
   let serverSpeechSeen: boolean | undefined;
@@ -417,7 +421,18 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
       actorIds: deps.actorIds(),
       ...(flag.replayStation === undefined ? {} : { replayStation: flag.replayStation }),
       reviewLobby: isLobby,
-      onSnapshot: (snapshot) => { lastSnapshot = snapshot; announceStation?.(snapshot); announceBreak?.(snapshot); announcePhase?.(snapshot); announceTopicMenu?.(snapshot); roomPanel?.render(snapshot); picker?.render(snapshot); serverSpeechSeen = snapshot.speechAvailable; speechEvidence?.setServerSpeech(serverSpeechSeen); },
+      onSnapshot: (snapshot) => {
+        lastSnapshot = snapshot;
+        if (snapshot.stationId !== speakingStation) { speakingStation = snapshot.stationId; speakingTurns.clear(); }
+        for (const [actorId, actor] of Object.entries(snapshot.actors ?? {})) {
+          if (actor.speaking) speakingTurns.set(actorId, snapshot.turnId);
+          else if (speakingTurns.delete(actorId) && snapshot.turnOwner === "learner") {
+            voice?.stop();
+            deps.onActorTurnInterrupted?.(actorId);
+          }
+        }
+        announceStation?.(snapshot); announceBreak?.(snapshot); announcePhase?.(snapshot); announceTopicMenu?.(snapshot); roomPanel?.render(snapshot); picker?.render(snapshot); serverSpeechSeen = snapshot.speechAvailable; speechEvidence?.setServerSpeech(serverSpeechSeen);
+      },
       ...(deps.connectFn === undefined ? {} : { connectFn: deps.connectFn }),
       ...(deps.onConnectionState === undefined ? {} : { onConnectionState: deps.onConnectionState }),
       onRefusal: (kind, reason) => roomPanel?.refuse(reason, kind),
@@ -503,7 +518,8 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
       if (deps.speech !== undefined) {
         const recorder = deps.speech.recorder ?? createBrowserSpeechRecorder();
         const xr = deps.speech.xrSession === undefined ? {} : { xrSession: deps.speech.xrSession };
-        const onStart = deps.onLearnerSpeechStart === undefined ? {} : { onSpeechStart: deps.onLearnerSpeechStart };
+        const shellOnSpeechStart = deps.onLearnerSpeechStart;
+        const onStart = voice === undefined && shellOnSpeechStart === undefined ? {} : { onSpeechStart: () => { voice?.stop(); shellOnSpeechStart?.(); } };
         speechEvidence = mountSpeechCapture({ box: deps.utteranceBox, speech: { recorder, ...xr }, ...onStart, nowMs: deps.nowMs,
           sendAudio: (pcm): Promise<{ status: string; reason?: string; transcript?: { text: string; confidence: number } }> => handle.sendIntent("speech-audio", { pcm, sampleRate: 16000 }).then((r): { status: string; reason?: string; transcript?: { text: string; confidence: number } } => (r.status === "ack" ? (r.transcript === undefined ? { status: r.status } : { status: r.status, transcript: r.transcript }) : { status: r.status, reason: r.reason })),
           pickActor: () => { const actor = pickAddressedActor({ actorIds: deps.actorIds(), gazedActorId: gazedNow(), lastSpokeActorId, lastAddressedActorId }); if (actor !== undefined) lastAddressedActorId = actor; return actor; },
