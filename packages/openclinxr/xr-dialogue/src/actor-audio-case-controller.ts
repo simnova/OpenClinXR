@@ -2,8 +2,8 @@ import type { ActorTurnPlan, ActorTurnExecution } from "@openclinxr/shared-schem
 import type { CaseAudioController, CaseAudioOptions, CaseAudioEvidence, CaseAudioOutcome } from "./actor-audio-case-types.js";
 import { prepareCaseBytes, type VerifiedCaseBytes } from "./actor-audio-case-preparation.js";
 import { caseEvidenceMatches } from "./actor-audio-case-admission.js";
-import { playIdentityBoundActorTurn } from "@xr-dialogue-lib/actor-turn-playback";
-import { registerOwnedLiveActorTurn, unregisterOwnedLiveActorTurn } from "@xr-dialogue-lib/actor-turn-playback";
+import { registerOwnedLiveActorTurn, unregisterOwnedLiveActorTurn, type ActorTurnLiveSlot } from "@xr-dialogue-lib/actor-turn-playback";
+import { coordinateActorTurnPlayback, type ActorTurnPlaybackCoordinator } from "@xr-dialogue-lib/actor-turn-coordination";
 export type CaseAudioOwner = {
   activate(): Promise<void>;
   install(evidence: CaseAudioEvidence, bytes: VerifiedCaseBytes): object | null;
@@ -11,8 +11,9 @@ export type CaseAudioOwner = {
   begin(evidence: CaseAudioEvidence, entryHandle: object, context: Parameters<CaseAudioController["start"]>[2]): { kind: "audio_started"; handle: object } | { kind: "refused"; reason: string };
   inspect(handle: object, evidence: CaseAudioEvidence): boolean;
   compensate(handle: object): boolean;
+  slotFor(actorId: string): (ActorTurnLiveSlot & { mediaPositionSeconds?: (() => number | null | undefined) | undefined }) | undefined;
 };
-type Entry = { token: object; evidence: CaseAudioEvidence; bytes: VerifiedCaseBytes; epoch: number; registeredPlan: ActorTurnPlan; registration: object | undefined; handle?: object | undefined };
+type Entry = { token: object; evidence: CaseAudioEvidence; bytes: VerifiedCaseBytes; epoch: number; registeredPlan: ActorTurnPlan; registration: object | undefined; handle?: object | undefined; coordinator?: ActorTurnPlaybackCoordinator | undefined; playbackHandle?: object | undefined; audioSeconds?: number | undefined; audioPaused?: boolean | undefined };
 export function createCaseAudioController(options: CaseAudioOptions | undefined, owner: CaseAudioOwner): CaseAudioController {
   let selected: Parameters<CaseAudioController["select"]>[0] | undefined;
   let epoch = 0;
@@ -57,7 +58,7 @@ export function createCaseAudioController(options: CaseAudioOptions | undefined,
   }
   return Object.freeze({
     select: bundle => {
-      for (const entry of entries.values()) { if (entry.handle) { if (!owner.remove(entry.handle)) { reason = "owned_stop_refusal"; throw Error(reason); } delete entry.handle; } }
+      for (const entry of entries.values()) { entry.coordinator?.cleanup(); delete entry.coordinator; if (entry.handle) { if (!owner.remove(entry.handle)) { reason = "owned_stop_refusal"; throw Error(reason); } delete entry.handle; } }
       for (const registration of registrations) unregisterOwnedLiveActorTurn(registration.plan, registration.traceTag, registration.handle);
       registrations.length = 0;
       epoch++; selected = bundle; entries.clear(); pending.clear(); bindings.clear(); reason = null;
@@ -93,17 +94,74 @@ export function createCaseAudioController(options: CaseAudioOptions | undefined,
       if (!entry || !entry.handle || descriptor(plan)!.actorId !== plan.actorId || descriptor(plan)!.text !== plan.spokenText || !caseEvidenceMatches(entry.evidence, plan, selected.scenarioId, descriptor(plan)!.traceTag)) return { kind: "refused", reason: "not_ready" };
       let handle: object | undefined;
       let refusal = "adapter_failed";
-      const player = playIdentityBoundActorTurn(plan, entry.evidence.artifacts, { nowMs: performance.now(), adapters: {
-        startAudio: () => { const result = owner.begin(entry.evidence, entry.handle!, context); if (result.kind === "refused") { refusal = result.reason; return false; } handle = result.handle; return true; },
-        startViseme: () => Boolean(handle && owner.inspect(handle, entry.evidence)),
-        startGaze: () => Boolean(handle && owner.inspect(handle, entry.evidence)),
-        startEmotion: () => Boolean(handle && owner.inspect(handle, entry.evidence)),
-      } });
-      if (player.status !== "playing") { if (handle && !owner.compensate(handle)) refusal = "owned_stop_refusal"; return { kind: "refused", reason: refusal, player }; }
+      const liveSlot = owner.slotFor(entry.evidence.actorId);
+      // A refused re-start must preserve the old owner speech: creating the new
+      // coordinator cleans the previous one (rest face) before begin can refuse.
+      const priorSpeech = entry.coordinator === undefined ? undefined : liveSlot?.activeSpeech;
+      const priorEmotion = entry.coordinator === undefined ? undefined : liveSlot?.emotionExpression.targetEmotion;
+      const coordinator = coordinateActorTurnPlayback(plan, execution, entry.evidence.artifacts, {
+        audioClock: {
+          clockKind: "synthetic_audio_time",
+          headsetAudioLatencyUnmeasured: true,
+          currentTimeSeconds: () => entry.audioSeconds ?? 0,
+          pause: () => { entry.audioPaused = true; },
+          resume: () => { entry.audioPaused = false; },
+        },
+        ...(liveSlot === undefined ? {} : { liveSlot }),
+        adapters: {
+          startAudio: () => { const result = owner.begin(entry.evidence, entry.handle!, context); if (result.kind === "refused") { refusal = result.reason; return false; } handle = result.handle; return true; },
+          startViseme: () => Boolean(handle && owner.inspect(handle, entry.evidence)),
+          startGaze: () => Boolean(handle && owner.inspect(handle, entry.evidence)),
+          startEmotion: () => Boolean(handle && owner.inspect(handle, entry.evidence)),
+        },
+      });
+      const player = coordinator.player;
+      if (player.status !== "playing") {
+        if (handle && !owner.compensate(handle)) refusal = "owned_stop_refusal";
+        if (liveSlot !== undefined && priorSpeech !== undefined && liveSlot.activeSpeech !== priorSpeech) {
+          liveSlot.activeSpeech = priorSpeech;
+          if (priorEmotion !== undefined) liveSlot.emotionExpression.targetEmotion = priorEmotion;
+        }
+        return { kind: "refused", reason: refusal, player };
+      }
+      entry.coordinator = coordinator;
+      entry.playbackHandle = handle;
+      entry.audioSeconds = 0;
+      entry.audioPaused = false;
       return { kind: "audio_started", player };
+    },
+    tick: () => {
+      for (const entry of entries.values()) {
+        const coordinator = entry.coordinator;
+        if (!coordinator) continue;
+        if (!entry.audioPaused) {
+          const position = owner.slotFor(entry.evidence.actorId)?.mediaPositionSeconds?.();
+          if (typeof position === "number") entry.audioSeconds = position;
+        }
+        coordinator.tick();
+        if (coordinator.status === "completed" || coordinator.status === "interrupted") {
+          delete entry.coordinator;
+          entry.playbackHandle = undefined;
+        }
+      }
+    },
+    interrupt: () => {
+      let interrupted = false;
+      for (const entry of entries.values()) {
+        const coordinator = entry.coordinator;
+        if (!coordinator) continue;
+        coordinator.interrupt("truncated");
+        let stopped = true;
+        if (entry.playbackHandle && !owner.compensate(entry.playbackHandle)) stopped = false;
+        delete entry.coordinator;
+        entry.playbackHandle = undefined;
+        interrupted = interrupted || stopped;
+      }
+      return interrupted;
     },
     dispose: selection => {
       for (const [id, entry] of entries) if (entry.token === selection && entry.epoch === epoch) {
+        entry.coordinator?.cleanup();
         if (entry.handle && !owner.remove(entry.handle)) return { kind: "refused", reason: "owned_stop_refusal" };
         unregisterOwnedLiveActorTurn(entry.registeredPlan, entry.evidence.traceTag, entry.registration);
         entries.delete(id); return { kind: "disposed" };

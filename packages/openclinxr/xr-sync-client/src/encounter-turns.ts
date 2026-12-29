@@ -327,6 +327,8 @@ export interface StartEncounterSyncDeps {
   actorIds(): string[];
   /** Plays one registered turn: the shell's triggerHumanoidDialogue with plan-sourced emotion. */
   play(actorId: string, caption: string, faceEmotion: string): void;
+  /** Learner speech started (hold-to-speak squeeze/press): the shell stops the patient's turn audio/mouth/gaze at once. */
+  onLearnerSpeechStart?(): void;
   register(payload: Record<string, unknown>, tag: string): { caption: string; faceEmotion: string } | undefined;
   publish(evidence: EncounterSyncEvidence): void;
   nowMs(): number;
@@ -501,7 +503,8 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
       if (deps.speech !== undefined) {
         const recorder = deps.speech.recorder ?? createBrowserSpeechRecorder();
         const xr = deps.speech.xrSession === undefined ? {} : { xrSession: deps.speech.xrSession };
-        speechEvidence = mountSpeechCapture({ box: deps.utteranceBox, speech: { recorder, ...xr }, nowMs: deps.nowMs,
+        const onStart = deps.onLearnerSpeechStart === undefined ? {} : { onSpeechStart: deps.onLearnerSpeechStart };
+        speechEvidence = mountSpeechCapture({ box: deps.utteranceBox, speech: { recorder, ...xr }, ...onStart, nowMs: deps.nowMs,
           sendAudio: (pcm): Promise<{ status: string; reason?: string; transcript?: { text: string; confidence: number } }> => handle.sendIntent("speech-audio", { pcm, sampleRate: 16000 }).then((r): { status: string; reason?: string; transcript?: { text: string; confidence: number } } => (r.status === "ack" ? (r.transcript === undefined ? { status: r.status } : { status: r.status, transcript: r.transcript }) : { status: r.status, reason: r.reason })),
           pickActor: () => { const actor = pickAddressedActor({ actorIds: deps.actorIds(), gazedActorId: gazedNow(), lastSpokeActorId, lastAddressedActorId }); if (actor !== undefined) lastAddressedActorId = actor; return actor; },
           vocativeActor: (text) => { const actor = vocativeNow(text); if (actor !== undefined) lastAddressedActorId = actor; return actor; },

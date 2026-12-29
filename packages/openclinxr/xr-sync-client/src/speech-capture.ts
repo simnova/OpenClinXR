@@ -47,6 +47,8 @@ export function mountSpeechCapture(deps: {
   /** The actor the transcript addresses by role word ("Nurse, ..."); outranks the actor faced at press. */
   vocativeActor?(text: string): string | undefined;
   sendSpeech(actorId: string | undefined, text: string, confidence: number): Promise<void>;
+  /** Fires the moment learner speech starts (press), before recognition: stop the patient turn now. */
+  onSpeechStart?: (() => void) | undefined;
   setLearnerCaption?: never;
 }): SpeechEvidence {
   const captures: SpeechCaptureRecord[] = [];
@@ -106,6 +108,7 @@ export function mountSpeechCapture(deps: {
     addressedAtPress = deps.pickActor();
     recording = true;
     startFailed = false;
+    deps.onSpeechStart?.();
     statusEl.textContent = "Listening...";
     try {
       starting = recorder.start();

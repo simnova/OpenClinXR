@@ -21,6 +21,7 @@ export type {
   ActorTurnPlaybackAdapters,
 } from "@xr-dialogue-lib/actor-turn-playback";
 export {
+  cleanupActorTurnLiveSlot,
   playFrozenActorTurn,
 } from "@xr-dialogue-lib/actor-turn-playback";
 export type {

@@ -32,7 +32,7 @@ class FakeElement {
 const fakeDoc = { createElement: (tag: string) => new FakeElement(tag) };
 const tone = (n: number, rate: number, amp = 0.5): Float32Array => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * 440 * i) / rate));
 
-async function joined(opts: { transcript?: { text: string; confidence: number } | "reject"; seconds?: number; mic?: "ok" | Error; gazeView?: () => GazeView | undefined; addressTerms?: Array<{ actorId: string; terms: string[] }> } = {}) {
+async function joined(opts: { transcript?: { text: string; confidence: number } | "reject"; seconds?: number; mic?: "ok" | Error; gazeView?: () => GazeView | undefined; addressTerms?: Array<{ actorId: string; terms: string[] }>; onLearnerSpeechStart?: () => void } = {}) {
   const sent: Sent[] = [];
   const published: EncounterSyncEvidence[] = [];
   const parent = new FakeElement("div");
@@ -53,6 +53,7 @@ async function joined(opts: { transcript?: { text: string; confidence: number } 
     nowMs: () => now,
     utteranceBox: { doc: fakeDoc, parent },
     speech: { recorder, xrSession: () => session },
+    ...(opts.onLearnerSpeechStart === undefined ? {} : { onLearnerSpeechStart: opts.onLearnerSpeechStart }),
     ...(opts.gazeView === undefined ? {} : { gazeView: opts.gazeView }),
     ...(opts.addressTerms === undefined ? {} : { actorAddressTerms: () => opts.addressTerms }),
     connectFn: async () => ({
@@ -93,6 +94,13 @@ describe("pcm helpers (C33)", () => {
 });
 
 describe("learner speech capture over the room (C33)", () => {
+  it("fires onLearnerSpeechStart at press, before recognition sends anything", async () => {
+    const order: string[] = [];
+    const { sent, press } = await joined({ onLearnerSpeechStart: () => { order.push("speech-start"); } });
+    await press();
+    expect(order).toEqual(["speech-start"]);
+    expect(sent.map((entry) => entry[0])).toEqual([]);
+  });
   it("mounts a hold-to-speak button and status", async () => {
     const { parent } = await joined();
     expect(parent.find("speak-button")?.textContent).toBe("Hold to speak");

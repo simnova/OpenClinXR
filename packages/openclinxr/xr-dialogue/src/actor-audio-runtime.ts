@@ -4,6 +4,7 @@ import { createAudioSpeechClock, createPlayback } from "./actor-audio-playback-c
 import type { DiagnosticMouthCue, PlaybackContext } from "@xr-dialogue-lib/cue-prep";
 import { cuesAdmissible, decodePcm16MonoWav as decodePcm16MonoWavPure, hasPreparedEntry } from "@xr-dialogue-lib/cue-prep";
 import type { Host, LiveSlot, OwnedSession, PreparedActorStartContext, PreparedEntry, PreparedIdentity } from "./actor-audio-types.js";
+import type { ActorTurnLiveSlot } from "@xr-dialogue-lib/actor-turn-playback";
 import { mapRhubarbTrack } from "@xr-dialogue-lib/cue-prep";
 import { applyNamedSpeechVisemes } from "@xr-dialogue-lib/viseme-runtime";
 
@@ -437,6 +438,9 @@ const caseAudio = createCaseAudioController(options.caseAudio, {
     if (sessions.get(session.actorId) !== session) return true;
     if (!retireOwnedActorSession(session.actorId)) return false;
     caseOwners.delete(handle); return true;
+  },
+  slotFor(actorId) {
+    return host.getSlot?.(actorId) as ActorTurnLiveSlot | undefined;
   },
 });
 return Object.freeze({ caseAudio, initPreparedActorAudioBridge, startPreparedActorTurnAudio, startPreparedActorTurnAudioOutcome,

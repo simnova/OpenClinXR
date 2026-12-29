@@ -78,7 +78,7 @@ import {
   shouldSuppressGeneratedEquipmentModel as shouldPackageSuppressGeneratedEquipmentModel,
   shouldUseLearnerRuntimeAssetBundle,
 } from "@openclinxr/xr-capture-evidence";
-import { consumeLiveActorTurn,
+import { cleanupActorTurnLiveSlot, consumeLiveActorTurn,
   formatActiveActorRealismRequirementLines,
   formatHumanoidSpeechAffectEvidence, initSpeakFixtureBridge,
   liveActorTurnFromPayload, loadBakedMouthCuesForUtterance,
@@ -3335,7 +3335,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       updateGeneratedHumanoidAnimations(deltaSeconds, now, camera, genDriveForHumanoid, bundleLocomotionOrders()); updateBodyLodRuntime(generatedHumanoidAnimationSlots, camera, renderer);
       applyStationBedsideStanceLock(caseOwnedBedsideApproach, deltaSeconds); // AFTER the pose: a lock reading last frame's pose cancels nothing.
     };
-    syncPreparedActorAudio(frameNowMs); if (!fixedClockDisabled) {
+    syncPreparedActorAudio(frameNowMs); caseAudio.tick(); if (!fixedClockDisabled) {
       stepFixedClockFrame(fixedClockFrame, { frameDtSeconds: frameDtSeconds, nowMs: frameNowMs, deterministic: isDeterministicCaptureClock(), walkingSlot: generatedHumanoidActorSlotsByActorId.get(runtimeWalkingActorId()) ?? null, simulate: stepActorSimulation });
     } else { stepActorSimulation(frameDtSeconds, frameNowMs); }
     window.__openClinXrSelectedCaseAudio = caseAudio.snapshot();
@@ -4383,7 +4383,7 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
   },
   voice: { assetBase: "/mesm-tts/", slotFor: (id) => generatedHumanoidAnimationSlotsByActorId.get(id) as never, voiceFor: ((voices) => (id: string) => voices.get(id))(new Map([edChestPainScenario, ...scenarioBank].flatMap((scenario) => scenario.actors).reverse().map((actor) => [actor.actorId, actor.ttsVoice] as const))) },
   register: (payload, tag) => { const parsed = liveActorTurnFromPayload(payload); return parsed ? registerLiveActorTurn(parsed.plan, parsed.execution, tag) : undefined; },
-  play: (actorId, caption, emotion) => { dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }, emotion as HumanoidExpressionEmotion, undefined, "plan.dialogueEmotionTo"); }, onConnectionState: createEncounterConnectionStatusHandler(syncConnectionStatus),
+  play: (actorId, caption, emotion) => { dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }, emotion as HumanoidExpressionEmotion, undefined, "plan.dialogueEmotionTo"); }, onLearnerSpeechStart: () => { caseAudio.interrupt(); for (const slot of generatedHumanoidAnimationSlots) if (slot.activeSpeech) cleanupActorTurnLiveSlot(slot); }, onConnectionState: createEncounterConnectionStatusHandler(syncConnectionStatus),
 }));
 async function bootStationScene(): Promise<void> {
   await explicitLearnerCase.whenResolved();

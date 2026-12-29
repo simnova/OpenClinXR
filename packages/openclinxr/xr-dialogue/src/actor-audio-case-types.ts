@@ -24,6 +24,10 @@ export type CaseAudioController = {
   preload(plan: ActorTurnPlan): Promise<CaseAudioPreparation>;
   markGesture(traceTag?: string): Promise<void>;
   start(plan: ActorTurnPlan, execution: ActorTurnExecution | null, context: Pick<PreparedActorStartContext, "gazeTarget" | "req">): CaseAudioOutcome | null;
+  /** Advance every playing coordinator from its audio position; called once per rendered frame. */
+  tick(): void;
+  /** Learner started speaking: stop the playing turn (audio, mouth, gaze) at once. */
+  interrupt(): boolean;
   dispose(selection: object): { kind: "disposed" | "stale" } | { kind: "refused"; reason: string };
   snapshot(): { selected: boolean; verifiedCount: number; readyCount: number; reason: string | null };
 };

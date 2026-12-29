@@ -51,13 +51,14 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-turn-playback-coordinator.test.ts src/failure-distinction.test.ts src/gaze-drives-eyes.test.ts src/gnm-expression-runtime.test.ts src/lip-sync-tier-select.test.ts src/live-stt-rate-independence.test.ts src/pp-seal.test.ts src/rhubarb-shapes-reach-baked-visemes.test.ts src/speech-hud-formatting.source-contract.test.ts src/the-unhidden-neckline-follows-the-viseme-drive.test.ts src/viseme-cue-track.test.ts src/viseme-runtime-index-parity.test.ts src/viseme-runtime-wire.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/failure-distinction.test.ts src/gaze-drives-eyes.test.ts src/gnm-expression-runtime.test.ts src/lip-sync-tier-select.test.ts src/live-stt-rate-independence.test.ts src/pp-seal.test.ts src/rhubarb-shapes-reach-baked-visemes.test.ts src/speech-hud-formatting.source-contract.test.ts src/the-unhidden-neckline-follows-the-viseme-drive.test.ts src/viseme-cue-track.test.ts src/viseme-runtime-index-parity.test.ts src/viseme-runtime-wire.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",
     "@openclinxr/xr-pose": "workspace:*",
+    "@xr-dialogue-lib/actor-turn-coordination": "workspace:*",
     "@xr-dialogue-lib/actor-turn-playback": "workspace:*",
     "@xr-dialogue-lib/cue-prep": "workspace:*",
     "@xr-dialogue-lib/gnm-expression": "workspace:*",

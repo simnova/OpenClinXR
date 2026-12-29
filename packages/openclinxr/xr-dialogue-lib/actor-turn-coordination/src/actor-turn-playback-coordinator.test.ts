@@ -7,25 +7,17 @@ import {
   ACTOR_TURN_PLAYBACK_CLOCK_KIND,
   ACTOR_TURN_PLAYBACK_DRIFT_TOLERANCE_MS,
   cleanupActorTurnLiveSlot,
+  digestActorTurnPlan,
+  expressionWeightsForEmotion,
+  playIdentityBoundActorTurn,
+  type ActorTurnExecutionArtifacts,
   type ActorTurnLiveSlot,
 } from "@xr-dialogue-lib/actor-turn-playback";
 import {
-  ACTOR_TURN_PLAYBACK_COORDINATOR_SEAM,
-  COORDINATOR_CLOCK_KIND,
-  SYNTHETIC_AUDIO_CLOCK_DRIFT_TOLERANCE_MS,
   coordinateActorTurnPlayback,
-  resetActorTurnPlaybackCoordinator,
-  type CoordinatorAudioClockSource,
-  type CoordinatorModalityAdapters,
-} from "./actor-turn-playback-coordinator.js";
-import {
-  digestActorTurnPlan,
-  playIdentityBoundActorTurn,
-  type ActorTurnExecutionArtifacts,
-} from "./index.js";
+} from "@xr-dialogue-lib/actor-turn-coordination";
 
 type IdentityBoundRef = { actorId: string; turnId: string; planDigest: string };
-import { expressionWeightsForEmotion } from "./package-viseme.js";
 type GazeTargetKind = "learner_camera" | "actor" | "environment";
 
 /**
@@ -128,15 +120,12 @@ function liveSlot(): ActorTurnLiveSlot {
 }
 
 /** Synthetic HTMLMediaElement.currentTime stand-in. Not headset-measured. */
-function syntheticAudioClock(initialSeconds = 0): CoordinatorAudioClockSource & {
-  setCurrentTimeSeconds: (seconds: number) => void;
-  paused: boolean;
-} {
+function syntheticAudioClock(initialSeconds = 0) {
   let currentTimeSeconds = initialSeconds;
   let paused = false;
   return {
-    clockKind: COORDINATOR_CLOCK_KIND,
-    headsetAudioLatencyUnmeasured: true,
+    clockKind: "synthetic_audio_time" as const,
+    headsetAudioLatencyUnmeasured: true as const,
     currentTimeSeconds: () => currentTimeSeconds,
     pause(): void {
       paused = true;
@@ -155,12 +144,7 @@ function syntheticAudioClock(initialSeconds = 0): CoordinatorAudioClockSource & 
   };
 }
 
-function recordingAdapters(): CoordinatorModalityAdapters & {
-  visemes: string[];
-  gazes: Array<GazeTargetKind | null>;
-  postures: string[];
-  emotions: DialogueEmotion[];
-} {
+function recordingAdapters() {
   const visemes: string[] = [];
   const gazes: Array<GazeTargetKind | null> = [];
   const postures: string[] = [];
@@ -170,16 +154,16 @@ function recordingAdapters(): CoordinatorModalityAdapters & {
     gazes,
     postures,
     emotions,
-    applyViseme: (phoneme) => {
+    applyViseme: (phoneme: string) => {
       visemes.push(phoneme);
     },
-    applyGaze: (gaze) => {
+    applyGaze: (gaze: GazeTargetKind | null) => {
       gazes.push(gaze);
     },
-    applyPosture: (pose) => {
+    applyPosture: (pose: string) => {
       postures.push(pose);
     },
-    applyEmotion: (emotion) => {
+    applyEmotion: (emotion: DialogueEmotion) => {
       emotions.push(emotion);
     },
   };
@@ -189,7 +173,6 @@ describe("actor turn playback coordinator", () => {
   beforeEach(() => {
     stationRunCounter += 1;
     currentStationRunId = `run_peds_${stationRunCounter}`;
-    resetActorTurnPlaybackCoordinator();
   });
 
   it("(0) COUNTERWEIGHT: player still blocks missing audio; anxious brow stays 0.62", () => {
@@ -197,8 +180,8 @@ describe("actor turn playback coordinator", () => {
     const blocked = playIdentityBoundActorTurn(plan, matchingArtifacts(plan, { audio: null }));
     expect(blocked).toMatchObject({ status: "blocked", reason: "missing_audio", fallbackToPerLetterVisemes: false });
     expect(expressionWeightsForEmotion("anxious").browConcern).toBe(0.62);
-    expect(SYNTHETIC_AUDIO_CLOCK_DRIFT_TOLERANCE_MS).toBe(ACTOR_TURN_PLAYBACK_DRIFT_TOLERANCE_MS);
-    expect(COORDINATOR_CLOCK_KIND).toBe(ACTOR_TURN_PLAYBACK_CLOCK_KIND);
+    expect(ACTOR_TURN_PLAYBACK_DRIFT_TOLERANCE_MS).toBe(1000 / 60);
+    expect(ACTOR_TURN_PLAYBACK_CLOCK_KIND).toBe("synthetic_audio_time");
   });
 
   it("(1) viseme cues follow audio currentTime; gaze/posture/emotion apply to adapters and slot", () => {
@@ -212,7 +195,7 @@ describe("actor turn playback coordinator", () => {
       liveSlot: slot,
       modalityAdapters: adapters,
     });
-    expect(coordinator.seam).toBe(ACTOR_TURN_PLAYBACK_COORDINATOR_SEAM);
+    expect(coordinator.seam).toBe("coordinateActorTurnPlayback");
     expect(coordinator.status).toBe("playing");
     expect(coordinator.fallbackVisible).toBe(false);
     expect(coordinator.clockKind).toBe("synthetic_audio_time");

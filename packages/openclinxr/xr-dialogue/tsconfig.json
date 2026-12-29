@@ -56,6 +56,9 @@
     },
     {
       "path": "../xr-dialogue-lib/gnm-expression"
+    },
+    {
+      "path": "../xr-dialogue-lib/actor-turn-coordination"
     }
   ]
 }

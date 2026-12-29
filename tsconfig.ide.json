@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-dialogue-lib/actor-turn-coordination"
+    },
+    {
       "path": "./packages/openclinxr/stations/face-realism-lib/stage-failures"
     },
     {

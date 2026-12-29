@@ -34,4 +34,3 @@ packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts
 packages/openclinxr/stations/humanoid-lod/src/catalog.test.ts
 packages/openclinxr/ui-route-admin/src/blueprint-coverage/blueprint-coverage-panel.test.tsx
 packages/openclinxr/ui-route-admin/src/the-dialogue-authoring-workflow-rejects-unsafe-seeds.test.tsx
-packages/openclinxr/xr-dialogue/src/actor-turn-playback-coordinator.test.ts
