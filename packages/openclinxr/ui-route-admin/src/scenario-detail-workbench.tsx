@@ -93,6 +93,29 @@ function formatAtSecond(atSecond: number): string {
 const FACULTY_ONLY_MESSAGE = "Only faculty reviewers can read the full case.";
 const FACULTY_UNREADABLE_REASON = "The full case could not be read, so decisions cannot be recorded.";
 
+/** MVP8B: an API error code never reaches the person as-is; each known code
+ * maps to one plain sentence, and anything unknown gets a plain fallback. */
+const LIFECYCLE_ERROR_MESSAGES: readonly (readonly [string, string])[] = [
+  ["scenario_version_already_exists", "That version number already exists. Start again and the next free number will be used."],
+  ["scenario_version_retired", "This version is retired. Start a new version to change it."],
+  ["invalid_lifecycle_transition", "This version cannot be changed in that way."],
+  ["confirmation_required", "Confirm the action first, then try again."],
+  ["authored_scenario_not_found", "This case version was not found."],
+  ["invalid_version", "That version number is not valid."],
+  ["authored_scenario_persistence_unavailable", "Saving is not available right now. Try again later."],
+  ["invalid_scenario", "The case could not be saved as written."],
+  ["faculty_role_required", "Only faculty can do this."],
+];
+
+function lifecycleErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/\b403\b/u.test(message)) return "Only faculty can do this.";
+  for (const [code, sentence] of LIFECYCLE_ERROR_MESSAGES) {
+    if (message.includes(code)) return sentence;
+  }
+  return "That did not work. Try again.";
+}
+
 function isFacultyForbidden(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /403|forbidden|faculty_role_required/i.test(message);
@@ -580,20 +603,22 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
         }}
       />
 
-      {scenario.status === "APPROVED" ? (
-        <section className="workbench-panel" aria-label="Approved case actions">
-          <Typography.Title level={4}>Approved case</Typography.Title>
+      {scenario.status === "APPROVED" || scenario.status === "ARCHIVED" ? (
+        <section className="workbench-panel" aria-label={scenario.status === "ARCHIVED" ? "Retired case actions" : "Approved case actions"}>
+          <Typography.Title level={4}>{scenario.status === "ARCHIVED" ? "Retired case" : "Approved case"}</Typography.Title>
           <Typography.Paragraph>
-            This version is approved. Starting a new version makes the next version a draft you can edit;
-            this approved version stays as it is and stays playable. Retiring takes this version out of the
-            lists for new exams; exams already taken and their records still open.
+            {scenario.status === "ARCHIVED"
+              ? "This version is retired, so it is out of the lists for new exams; exams already taken and their records still open. Starting a new version makes the next free version a draft you can edit; this retired version stays as it is."
+              : "This version is approved. Starting a new version makes the next version a draft you can edit; this approved version stays as it is and stays playable. Retiring takes this version and every earlier version out of the lists for new exams; exams already taken and their records still open."}
           </Typography.Paragraph>
           {pendingLifecycleAction !== null ? (
             <Space wrap>
               <Typography.Text>
                 {pendingLifecycleAction === "start_new_version"
-                  ? `Start version ${scenario.version + 1} as a new draft from this approved version?`
-                  : `Retire version ${scenario.version}? It will no longer be offered for new exams.`}
+                  ? scenario.status === "ARCHIVED"
+                    ? `Start version ${scenario.version + 1} as a new draft from this retired version?`
+                    : `Start version ${scenario.version + 1} as a new draft from this approved version?`
+                  : `Retire version ${scenario.version} and every earlier version? The case will no longer be offered for new exams.`}
               </Typography.Text>
               <Button
                 type="primary"
@@ -621,12 +646,17 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
                         const started = result as { version: number; parentVersion: number; recordedBy: string; recordedAt: string };
                         setLifecycleNotice(
                           `Started version ${started.version} as a new draft from version ${started.parentVersion}. ` +
-                            `This approved version stays as it is. Recorded by ${started.recordedBy} at ${started.recordedAt}.`,
+                            (scenario.status === "ARCHIVED"
+                              ? `This retired version stays as it is. Recorded by ${started.recordedBy} at ${started.recordedAt}.`
+                              : `This approved version stays as it is. Recorded by ${started.recordedBy} at ${started.recordedAt}.`),
                         );
                       } else {
-                        const retired = result as { recordedBy: string; recordedAt: string };
+                        const retired = result as { alsoRetired?: number[]; recordedBy: string; recordedAt: string };
+                        const alsoRetired = Array.isArray(retired.alsoRetired) ? retired.alsoRetired : [];
                         setLifecycleNotice(
-                          `Retired version ${scenario.version}. It is out of the lists for new exams; ` +
+                          (alsoRetired.length > 0
+                            ? `Retired version ${scenario.version} and every earlier version (version ${alsoRetired.join(", ")}). The case will no longer be offered for new exams. `
+                            : `Retired version ${scenario.version}. It is out of the lists for new exams; `) +
                             `exams already taken and their records still open. Recorded by ${retired.recordedBy} at ${retired.recordedAt}.`,
                         );
                         setState((currentState) =>
@@ -638,7 +668,7 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
                       setPendingLifecycleAction(null);
                     })
                     .catch((error: unknown) => {
-                      setLifecycleError(error instanceof Error ? error.message : "The lifecycle action failed.");
+                      setLifecycleError(lifecycleErrorMessage(error));
                     })
                     .finally(() => setLifecycleBusy(false));
                 }}
@@ -657,15 +687,17 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
               >
                 Start a new version
               </Button>
-              <Button
-                danger
-                onClick={() => {
-                  setLifecycleError(null);
-                  setPendingLifecycleAction("retire_version");
-                }}
-              >
-                Retire this version
-              </Button>
+              {scenario.status === "APPROVED" ? (
+                <Button
+                  danger
+                  onClick={() => {
+                    setLifecycleError(null);
+                    setPendingLifecycleAction("retire_version");
+                  }}
+                >
+                  Retire this version
+                </Button>
+              ) : null}
             </Space>
           )}
         </section>

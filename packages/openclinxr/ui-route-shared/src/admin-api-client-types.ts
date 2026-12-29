@@ -190,6 +190,8 @@ export type AdminControlPlaneClient = {
     action: "retire_version";
     scenarioId: string;
     version: number;
+    /** Earlier approved versions retired along with this one (MVP8B). */
+    alsoRetired: number[];
     status: string;
     recordedBy: string;
     recordedAt: string;

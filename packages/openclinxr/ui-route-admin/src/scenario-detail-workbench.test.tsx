@@ -630,6 +630,7 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
       action: "retire_version" as const,
       scenarioId: FRESH_ID,
       version: 1,
+      alsoRetired: [],
       status: "retired",
       recordedBy: "faculty_1",
       recordedAt: "2026-12-29T11:00:00.000Z",
@@ -646,7 +647,7 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
 
     await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
     fireEvent.click(screen.getByRole("button", { name: "Retire this version" }));
-    expect(screen.getByText("Retire version 1? It will no longer be offered for new exams.")).toBeInTheDocument();
+    expect(screen.getByText("Retire version 1 and every earlier version? The case will no longer be offered for new exams.")).toBeInTheDocument();
     expect(retireScenarioVersion).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm retire" }));
@@ -654,5 +655,120 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(screen.getByText(/Recorded by faculty_1 at 2026-12-29T11:00:00.000Z/)).toBeInTheDocument();
     expect(retireScenarioVersion).toHaveBeenCalledWith({ scenarioId: FRESH_ID, version: 1 });
     expect(screen.queryByRole("button", { name: "Retire this version" })).not.toBeInTheDocument();
+  });
+
+  it("approved case: the retire notice names every earlier version that was also retired", async () => {
+    const approvedDetail = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        scenario: {
+          ...base.scenario,
+          version: 2,
+          status: "APPROVED",
+          review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+        },
+      };
+    };
+    const retireScenarioVersion = vi.fn(async () => ({
+      retired: true,
+      action: "retire_version" as const,
+      scenarioId: FRESH_ID,
+      version: 2,
+      alsoRetired: [1],
+      status: "retired",
+      recordedBy: "faculty_1",
+      recordedAt: "2026-12-29T11:00:00.000Z",
+    }));
+    const client = {
+      getScenarioDetail: vi.fn(async () => approvedDetail()),
+      getFacultyScenarioCase: vi.fn(async () => ({ ...facultyCase(), version: 2 })),
+      listScenarioReviewDecisions: vi.fn(async () => []),
+      submitScenarioReview: vi.fn(async () => approvedDetail().scenario),
+      getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+      retireScenarioVersion,
+    } as unknown as AdminControlPlaneClient;
+    renderDetail(client);
+
+    await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
+    fireEvent.click(screen.getByRole("button", { name: "Retire this version" }));
+    expect(screen.getByText("Retire version 2 and every earlier version? The case will no longer be offered for new exams.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm retire" }));
+    expect(await screen.findByText(/Retired version 2 and every earlier version \(version 1\)/)).toBeInTheDocument();
+    expect(screen.getByText(/no longer be offered for new exams/)).toBeInTheDocument();
+  });
+
+  it("retired case: Start a new version is offered without the Retire button, and the notice names the started number", async () => {
+    const archivedDetail = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        scenario: {
+          ...base.scenario,
+          status: "ARCHIVED",
+          review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+        },
+      };
+    };
+    const startNewScenarioVersion = vi.fn(async () => ({
+      started: true,
+      action: "start_new_version" as const,
+      scenarioId: FRESH_ID,
+      version: 4,
+      parentVersion: 1,
+      status: "draft",
+      recordedBy: "faculty_1",
+      recordedAt: "2026-12-29T12:00:00.000Z",
+    }));
+    const client = {
+      getScenarioDetail: vi.fn(async () => archivedDetail()),
+      getFacultyScenarioCase: vi.fn(async () => facultyCase()),
+      listScenarioReviewDecisions: vi.fn(async () => []),
+      submitScenarioReview: vi.fn(async () => archivedDetail().scenario),
+      getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+      startNewScenarioVersion,
+      retireScenarioVersion: vi.fn(async () => ({})),
+    } as unknown as AdminControlPlaneClient;
+    renderDetail(client);
+
+    await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
+    expect(screen.queryByRole("button", { name: "Retire this version" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start a new version" }));
+    expect(screen.getByText("Start version 2 as a new draft from this retired version?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm start new version" }));
+    expect(await screen.findByText(/Started version 4 as a new draft from version 1/)).toBeInTheDocument();
+    expect(startNewScenarioVersion).toHaveBeenCalledWith({ scenarioId: FRESH_ID, version: 1 });
+  });
+
+  it("lifecycle errors reach the person as one plain sentence, never as an error code", async () => {
+    const approvedDetail = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        scenario: {
+          ...base.scenario,
+          status: "APPROVED",
+          review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+        },
+      };
+    };
+    const startNewScenarioVersion = vi.fn(async () => {
+      throw new Error("OpenClinXR admin API request failed: POST http://x/admin/authored-scenarios/fresh_wheeze_review_v1/versions/1/start-new-version 409 scenario_version_already_exists");
+    });
+    const client = {
+      getScenarioDetail: vi.fn(async () => approvedDetail()),
+      getFacultyScenarioCase: vi.fn(async () => facultyCase()),
+      listScenarioReviewDecisions: vi.fn(async () => []),
+      submitScenarioReview: vi.fn(async () => approvedDetail().scenario),
+      getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+      startNewScenarioVersion,
+    } as unknown as AdminControlPlaneClient;
+    renderDetail(client);
+
+    await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
+    fireEvent.click(screen.getByRole("button", { name: "Start a new version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm start new version" }));
+    expect(await screen.findByText("That version number already exists. Start again and the next free number will be used.")).toBeInTheDocument();
+    expect(screen.queryByText(/scenario_version_already_exists/)).not.toBeInTheDocument();
   });
 });
