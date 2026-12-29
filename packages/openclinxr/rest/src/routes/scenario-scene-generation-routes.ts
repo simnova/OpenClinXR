@@ -1,4 +1,4 @@
-import { buildEncounterDynamicBehaviorCoverageSummary, buildEncounterFactorySummaryContracts, buildEncounterRuntimeBundlePublicationMetadata, createEdChestPainLocalLearnerRuntimeAssetBundle, ENCOUNTER_HUMANOID_RUNTIME_REQUIRED_SIGNAL_IDS, evaluateEncounterRuntimeLearnerUseGate } from "@openclinxr/asset-registry/runtime-bundles";
+import { buildEncounterDynamicBehaviorCoverageSummary, buildEncounterFactorySummaryContracts, buildEncounterRuntimeBundlePublicationMetadata, createEdChestPainLocalEncounterRuntimeAssetBundle, ENCOUNTER_HUMANOID_RUNTIME_REQUIRED_SIGNAL_IDS, evaluateEncounterRuntimeLearnerUseGate, toLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import { buildScenarioBankExamSequenceProjection, createLearnerScenarioView, evaluateScenarioBankMaturity } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
@@ -134,7 +134,8 @@ export function registerScenarioSceneGenerationRoutes(app: Hono<{ Variables: Api
       && !scenarioReviewGate.learnerUseBlocked;
     const approvedRuntimeAssetReviewEvidenceRefs = approvedRuntimeAssetReviewEvidence(record.runtimeAssetReviewDecisions);
     const notEvidenceFor = ["provider_availability", "runtime_readiness", "production_asset_readiness", "quest_readiness", "clinical_validity", "scoring_validity", "learner_launch_readiness"] as const;
-    const learnerRuntimeBundle = createEdChestPainLocalLearnerRuntimeAssetBundle();
+    const facultyRuntimeBundle = createEdChestPainLocalEncounterRuntimeAssetBundle();
+    const learnerRuntimeBundle = toLearnerRuntimeAssetBundle(facultyRuntimeBundle);
     const learnerUseGate = evaluateEncounterRuntimeLearnerUseGate(learnerRuntimeBundle);
     const runtimeRealismRequiredSignalIds = [...ENCOUNTER_HUMANOID_RUNTIME_REQUIRED_SIGNAL_IDS];
     const publicationMetadata = buildEncounterRuntimeBundlePublicationMetadata(learnerRuntimeBundle, {
@@ -158,6 +159,7 @@ export function registerScenarioSceneGenerationRoutes(app: Hono<{ Variables: Api
       requestId: record.requestId,
       scenarioId: record.scenarioId,
       learnerRuntimeBundle,
+      warningIds: facultyRuntimeBundle.warnings ?? [],
       actorRoles: humanoidRoles,
       reviewAttached: canRunGeneratedBundlePublisher,
     });

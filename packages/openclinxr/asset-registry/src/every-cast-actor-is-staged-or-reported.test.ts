@@ -80,7 +80,7 @@ describe("every cast actor is staged or reported", () => {
     expect(bundledIds).not.toContain("spouse_anna_hayes_v1");
   });
 
-  it("(5) a cast actor with no slot is named as a warning on the compiled bundle and its factory dry-run summary", () => {
+  it("(5) a cast actor with no slot is named on the faculty bundle and dry-run summary, never in the learner bundle", () => {
     const ward = scenarioBank.find((bankScenario) => bankScenario.scenarioId === "ward_delirium_med_rec_v1");
     if (!ward) throw new Error("ward_delirium_med_rec_v1 missing from the shipped scenario bank");
     const scenario = {
@@ -103,12 +103,14 @@ describe("every cast actor is staged or reported", () => {
       scenarioId: scenario.scenarioId,
       scenario: scenario as never,
     });
-    expect(learner.warnings).toEqual(["cast_actor_not_staged:ward_interpreter_v1:interpreter"]);
+    expect(learner.warnings ?? []).not.toContain("cast_actor_not_staged:ward_interpreter_v1:interpreter");
+    expect(JSON.stringify(learner)).not.toContain("cast_actor_not_staged");
 
     const dryRun = buildEncounterFactoryDryRunSummary({
       requestId: "ri19_unstaged_warning_test",
       scenarioId: scenario.scenarioId,
       learnerRuntimeBundle: learner,
+      warningIds: bundle.warnings ?? [],
     });
     expect(dryRun.warningIds).toContain("cast_actor_not_staged:ward_interpreter_v1:interpreter");
   });

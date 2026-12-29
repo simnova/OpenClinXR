@@ -124,6 +124,10 @@
         "kind": "runtime"
       },
       {
+        "name": "createEdChestPainLocalEncounterRuntimeAssetBundle",
+        "kind": "runtime"
+      },
+      {
         "name": "createEdChestPainLocalLearnerRuntimeAssetBundle",
         "kind": "runtime"
       },
@@ -158,6 +162,10 @@
       {
         "name": "RuntimeAssetStoreKind",
         "kind": "type"
+      },
+      {
+        "name": "toLearnerRuntimeAssetBundle",
+        "kind": "runtime"
       }
     ]
   },

@@ -483,7 +483,7 @@ export type EncounterFactorySummaryContracts = {
 };
 
 export type BuildEncounterDynamicBehaviorCoverageSummaryInput = {
-  learnerRuntimeBundle?: Pick<LearnerRuntimeAssetBundle, "actors" | "sceneManifest" | "scenarioId" | "warnings"> | null | undefined;
+  learnerRuntimeBundle?: Pick<LearnerRuntimeAssetBundle, "actors" | "sceneManifest" | "scenarioId"> | null | undefined;
   requiredActorRoles?: readonly string[] | undefined;
   scenarioId?: string | undefined;
 };
@@ -492,7 +492,7 @@ export type BuildEncounterFactoryDryRunSummaryInput = {
   requestId: string;
   scenarioId: string;
   encounterFactoryInputSummary?: EncounterFactoryInputSummary | undefined;
-  learnerRuntimeBundle?: Pick<LearnerRuntimeAssetBundle, "actors" | "sceneManifest" | "scenarioId" | "warnings"> | null | undefined;
+  learnerRuntimeBundle?: Pick<LearnerRuntimeAssetBundle, "actors" | "sceneManifest" | "scenarioId"> | null | undefined;
   dynamicBehaviorCoverage?: EncounterDynamicBehaviorCoverageSummary | undefined;
   requiredActorRoles?: readonly string[] | undefined;
   actorRoles?: readonly string[] | undefined;
@@ -910,6 +910,9 @@ export function createEdChestPainLocalLearnerRuntimeAssetBundle(
 }
 
 export function toLearnerRuntimeAssetBundle(bundle: EncounterRuntimeAssetBundle): LearnerRuntimeAssetBundle {
+  // Cast actors the case left out are a faculty-side note, never learner-facing:
+  // a learner's browser must not receive warnings naming people the case omitted.
+  const learnerWarnings = (bundle.warnings ?? []).filter((warning) => !warning.startsWith("cast_actor_not_staged:"));
   return {
     bundleId: bundle.bundleId,
     stationId: bundle.stationId,
@@ -932,7 +935,7 @@ export function toLearnerRuntimeAssetBundle(bundle: EncounterRuntimeAssetBundle)
     frozenForEncounter: bundle.frozenForEncounter,
     assemblyAuditMetadata: cloneEncounterRuntimeBundleAssemblyAuditMetadata(bundle.assemblyAuditMetadata),
     notEvidenceFor: bundle.notEvidenceFor,
-    ...(bundle.warnings && bundle.warnings.length > 0 ? { warnings: [...bundle.warnings] } : {}),
+    ...(learnerWarnings.length > 0 ? { warnings: learnerWarnings } : {}),
     ...(bundle.pedsHumanoidMaterializationHandoff ? { pedsHumanoidMaterializationHandoff: bundle.pedsHumanoidMaterializationHandoff } : {}),
     identityScope: "learner_runtime_opaque_bundle",
   };
@@ -1284,9 +1287,10 @@ export function buildEncounterFactoryDryRunSummary(
       ...(!reviewAttached ? ["runtime_asset_review_decisions_missing"] : []),
       ...(input.blockerIds ?? []),
     ]),
+    // Faculty-side bundle warnings (including unstaged cast actors) arrive via
+    // the explicit warningIds input: the learner bundle carries none of them.
     warningIds: uniqueRuntimeStrings([
       ...coverageWarningIds,
-      ...(input.learnerRuntimeBundle?.warnings ?? []),
       ...(input.warningIds ?? []),
     ]),
     recommendedNextAction: blockedPendingRuntimeBundle

@@ -521,6 +521,7 @@ export async function buildEncounterPublicationPayloadReport(input: {
     requestId: input.queueReport.request.requestId,
     scenarioId: input.queueReport.request.scenarioId,
     learnerRuntimeBundle: learnerBundle,
+    warningIds: input.bundleReport.bundle?.warnings ?? [],
     actorRoles: humanoidRealismRequirements.requirements.map((requirement) => requirement.actorRole),
     requiredActorRoles: humanoidRealismRequirements.requirements.map((requirement) => requirement.actorRole),
     dynamicBehaviorCoverage: buildEncounterDynamicBehaviorCoverageSummary({

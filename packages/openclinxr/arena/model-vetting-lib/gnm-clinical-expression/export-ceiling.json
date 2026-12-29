@@ -1,4 +1,4 @@
 {
-  "ceiling": 26,
-  "notes": "Extracted from @openclinxr/model-vetting in RI19. Published names are consumed in production by the model-vetting studio expression-map panel (through the owner index) and by the part tests. Shrink only."
+  "ceiling": 8,
+  "notes": "26 -> 8 on 2026-12-29 (RI19 review): only the catalog, safety validator, compact budget, tongue-clearance estimator/limit and their types stay published for the studio panel; the preset list/builder, compact constants and tongue anchors are unpublished (tests read the catalog, budget and safety reports). Shrink only."
 }

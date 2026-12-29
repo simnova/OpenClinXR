@@ -3,13 +3,7 @@ import {
   ALL_MEASURED_MESH_BASELINES,
   CLOUDXR_RUNTIME_BUDGET,
   evaluateMeshAgainstRuntimeBudget,
-  estimateMorphEvaluationMs,
-  estimateMorphPositionBufferBytes,
-  GNM_HEAD_MEASURED_SAMPLES,
-  GNM_HEAD_V4_REFERENCE,
-  OPENXR_FACIAL_EXPRESSION_COUNT,
   QUEST3_WEBXR_RUNTIME_BUDGET,
-  SHIPPED_MPFB_MEASURED_SAMPLES,
   type MeasuredMeshBaseline,
   type MeshRuntimeBudget,
   type MeshRuntimeInput,
@@ -29,7 +23,9 @@ function inputFromBaseline(b: MeasuredMeshBaseline, morphTargetCount = b.morphTa
   };
 }
 
-const gnmNeutral = GNM_HEAD_MEASURED_SAMPLES[0] as MeasuredMeshBaseline;
+const GNM_SAMPLES = ALL_MEASURED_MESH_BASELINES.filter((sample) => sample.source === "gnm-head-v4-sample");
+const SHIPPED_SAMPLES = ALL_MEASURED_MESH_BASELINES.filter((sample) => sample.source === "shipped-mpfb");
+const gnmNeutral = GNM_SAMPLES[0] as MeasuredMeshBaseline;
 function gnmWithMorphs(morphTargetCount: number): MeshRuntimeInput {
   return inputFromBaseline(gnmNeutral, morphTargetCount);
 }
@@ -42,23 +38,24 @@ function checkById(result: ReturnType<typeof evaluateMeshAgainstRuntimeBudget>, 
 
 describe("GNM Head V4 reference (head only; complements Anny + MPFB2, excludes Body)", () => {
   it("encodes the given reference dimensions", () => {
-    expect(GNM_HEAD_V4_REFERENCE.vertexCount).toBe(17821);
-    expect(GNM_HEAD_V4_REFERENCE.triangleCount).toBe(35324);
-    expect(GNM_HEAD_V4_REFERENCE.identityDimension).toBe(253);
-    expect(GNM_HEAD_V4_REFERENCE.expressionDimension).toBe(383);
-    expect(GNM_HEAD_V4_REFERENCE.jointCount).toBe(4);
-    expect(GNM_HEAD_V4_REFERENCE.jointNames).toEqual(["neck", "head", "left_eye", "right_eye"]);
-    expect(GNM_HEAD_V4_REFERENCE.numpyEval50AvgMs).toBe(6.449);
-    expect(GNM_HEAD_V4_REFERENCE.complements).toEqual(["Anny phenotype truth", "MPFB2 body"]);
-    expect(GNM_HEAD_V4_REFERENCE.excludes).toBe("body");
-    expect(OPENXR_FACIAL_EXPRESSION_COUNT).toBe(52);
+    for (const sample of GNM_SAMPLES) {
+      expect(sample.vertexCount).toBe(17821);
+      expect(sample.triangleCount).toBe(35324);
+    }
+    const at383 = evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(383), QUEST3_WEBXR_RUNTIME_BUDGET, {
+      morphEvaluationDeviceFactor: 1,
+    });
+    expect(at383.estimatedMorphEvalMsPerFrame).toBeCloseTo(6.449, 9);
+    expect(at383.morphPositionBufferBytesPerActor).toBe(81905316);
+    const at52 = evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(52), QUEST3_WEBXR_RUNTIME_BUDGET);
+    expect(at52.morphPositionBufferBytesPerActor).toBe(11120304);
   });
 });
 
 describe("measured GLB baselines (pygltflib/trimesh, 2026-12-27)", () => {
   it("GNM samples: 17821 verts, 35324 tris, 1 primitive, 0 baked morphs, 638508 raw bytes", () => {
-    expect(GNM_HEAD_MEASURED_SAMPLES).toHaveLength(3);
-    for (const s of GNM_HEAD_MEASURED_SAMPLES) {
+    expect(GNM_SAMPLES).toHaveLength(3);
+    for (const s of GNM_SAMPLES) {
       expect(s.vertexCount).toBe(17821);
       expect(s.triangleCount).toBe(35324);
       expect(s.primitiveCount).toBe(1);
@@ -68,18 +65,18 @@ describe("measured GLB baselines (pygltflib/trimesh, 2026-12-27)", () => {
       expect(s.rawBytes).toBe(638508);
       expect(Object.isFrozen(s)).toBe(true);
     }
-    expect(GNM_HEAD_MEASURED_SAMPLES.map((s) => s.fileName)).toEqual([
+    expect(GNM_SAMPLES.map((s) => s.fileName)).toEqual([
       "gnm_head_neutral.glb",
       "gnm_head_happy.glb",
       "gnm_head_surprise.glb",
     ]);
-    expect(GNM_HEAD_MEASURED_SAMPLES.map((s) => s.gzipBytes)).toEqual([366286, 366299, 366437]);
-    expect(GNM_HEAD_MEASURED_SAMPLES.map((s) => s.manifestEvalMs)).toEqual([9.446, 6.787, 6.941]);
+    expect(GNM_SAMPLES.map((s) => s.gzipBytes)).toEqual([366286, 366299, 366437]);
+    expect(GNM_SAMPLES.map((s) => s.manifestEvalMs)).toEqual([9.446, 6.787, 6.941]);
   });
 
   it("shipped MPFB bodies: exact vert/tri/primitive/morph/raw/gzip counts", () => {
-    expect(SHIPPED_MPFB_MEASURED_SAMPLES).toHaveLength(3);
-    const byId = new Map(SHIPPED_MPFB_MEASURED_SAMPLES.map((s) => [s.id, s]));
+    expect(SHIPPED_SAMPLES).toHaveLength(3);
+    const byId = new Map(SHIPPED_SAMPLES.map((s) => [s.id, s]));
     const gown = byId.get("mpfb-gown-adult-patient") as MeasuredMeshBaseline;
     expect([gown.vertexCount, gown.triangleCount, gown.primitiveCount]).toEqual([29121, 40277, 17]);
     expect([gown.rawBytes, gown.gzipBytes, gown.jointCountInGlb]).toEqual([20660044, 13040913, 138]);
@@ -95,7 +92,7 @@ describe("measured GLB baselines (pygltflib/trimesh, 2026-12-27)", () => {
     expect([viseme.rawBytes, viseme.gzipBytes, viseme.jointCountInGlb]).toEqual([13933096, 11152667, 137]);
     expect(viseme.morphAffectedVertexCount).toBe(7006);
 
-    for (const s of SHIPPED_MPFB_MEASURED_SAMPLES) {
+    for (const s of SHIPPED_SAMPLES) {
       // 47 distinct targets on each of 8 body primitives: summed != distinct.
       expect(s.morphTargetCount).toBe(47);
       expect(s.morphTargetCountSummedAcrossPrimitives).toBe(376);
@@ -113,52 +110,39 @@ describe("measured GLB baselines (pygltflib/trimesh, 2026-12-27)", () => {
 describe("morph position buffer arithmetic (float32 xyz = 12 bytes/vertex/morph)", () => {
   it("GNM head: 52 OpenXR morphs vs 383 PCA morphs", () => {
     expect(
-      estimateMorphPositionBufferBytes({ morphAffectedVertexCount: 17821, morphTargetCount: 52 }),
+      evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(52), QUEST3_WEBXR_RUNTIME_BUDGET).morphPositionBufferBytesPerActor,
     ).toBe(11120304);
     expect(
-      estimateMorphPositionBufferBytes({ morphAffectedVertexCount: 17821, morphTargetCount: 383 }),
+      evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(383), QUEST3_WEBXR_RUNTIME_BUDGET).morphPositionBufferBytesPerActor,
     ).toBe(81905316);
     expect(
-      estimateMorphPositionBufferBytes({ morphAffectedVertexCount: 17821, morphTargetCount: 0 }),
+      evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(0), QUEST3_WEBXR_RUNTIME_BUDGET).morphPositionBufferBytesPerActor,
     ).toBe(0);
   });
 
   it("honours a custom bytes-per-vertex (e.g. position+normal) and MPFB affected subsets", () => {
+    const mpfbSubset = { ...gnmWithMorphs(47), morphAffectedVertexCount: 9791 };
     expect(
-      estimateMorphPositionBufferBytes({
-        morphAffectedVertexCount: 9791,
-        morphTargetCount: 47,
-      }),
+      evaluateMeshAgainstRuntimeBudget(mpfbSubset, QUEST3_WEBXR_RUNTIME_BUDGET).morphPositionBufferBytesPerActor,
     ).toBe(5522124);
+    const wideBudget: MeshRuntimeBudget = { ...QUEST3_WEBXR_RUNTIME_BUDGET, morphTargetBytesPerVertex: 24 };
     expect(
-      estimateMorphPositionBufferBytes({
-        morphAffectedVertexCount: 17821,
-        morphTargetCount: 52,
-        bytesPerVertex: 24,
-      }),
+      evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(52), wideBudget).morphPositionBufferBytesPerActor,
     ).toBe(22240608);
   });
 });
 
 describe("morph eval model scaled from the 6.449 ms offline numpy baseline", () => {
   it("is exact at the baseline point and linear in morphs, vertices, actors and factor", () => {
-    expect(estimateMorphEvaluationMs({ morphAffectedVertexCount: 17821, morphTargetCount: 383 })).toBeCloseTo(
-      6.449,
-      9,
-    );
-    expect(estimateMorphEvaluationMs({ morphAffectedVertexCount: 17821, morphTargetCount: 52 })).toBeCloseTo(
-      (6.449 * 52) / 383,
-      9,
-    );
-    expect(estimateMorphEvaluationMs({ morphAffectedVertexCount: 17821, morphTargetCount: 0 })).toBe(0);
-    expect(
-      estimateMorphEvaluationMs({
-        morphAffectedVertexCount: 17821,
-        morphTargetCount: 52,
-        actorCount: 4,
-        deviceFactor: 2,
-      }),
-    ).toBeCloseTo(((6.449 * 52) / 383) * 8, 9);
+    const evalAt = (morphTargetCount: number, actorCount?: number, morphEvaluationDeviceFactor?: number) =>
+      evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(morphTargetCount), QUEST3_WEBXR_RUNTIME_BUDGET, {
+        morphEvaluationDeviceFactor: morphEvaluationDeviceFactor ?? 1,
+        ...(actorCount === undefined ? {} : { actorCount }),
+      }).estimatedMorphEvalMsPerFrame;
+    expect(evalAt(383)).toBeCloseTo(6.449, 9);
+    expect(evalAt(52)).toBeCloseTo((6.449 * 52) / 383, 9);
+    expect(evalAt(0)).toBe(0);
+    expect(evalAt(52, 4, 2)).toBeCloseTo(((6.449 * 52) / 383) * 8, 9);
   });
 });
 
@@ -170,7 +154,7 @@ describe("Quest3/WebXR evaluator", () => {
     expect(baked.estimatedMorphEvalMsPerFrame).toBe(0);
 
     const openxr = evaluateMeshAgainstRuntimeBudget(
-      gnmWithMorphs(OPENXR_FACIAL_EXPRESSION_COUNT),
+      gnmWithMorphs(52),
       QUEST3_WEBXR_RUNTIME_BUDGET,
     );
     expect(openxr.withinBudget).toBe(true);
@@ -206,14 +190,14 @@ describe("Quest3/WebXR evaluator", () => {
   });
 
   it("passes every shipped MPFB baseline (with body-only morph-affected vertices)", () => {
-    for (const s of SHIPPED_MPFB_MEASURED_SAMPLES) {
+    for (const s of SHIPPED_SAMPLES) {
       const result = evaluateMeshAgainstRuntimeBudget(inputFromBaseline(s), QUEST3_WEBXR_RUNTIME_BUDGET);
       expect(result.withinBudget, s.id).toBe(true);
     }
   });
 
   it("without morphAffectedVertexCount the nurse fails the morph buffer (conservative default)", () => {
-    const nurse = SHIPPED_MPFB_MEASURED_SAMPLES[1] as MeasuredMeshBaseline;
+    const nurse = SHIPPED_SAMPLES[1] as MeasuredMeshBaseline;
     const { morphAffectedVertexCount: _dropped, ...rest } = inputFromBaseline(nurse);
     const result = evaluateMeshAgainstRuntimeBudget(rest, QUEST3_WEBXR_RUNTIME_BUDGET);
     expect(result.morphAffectedVertexCount).toBe(46999);
@@ -228,7 +212,7 @@ describe("CloudXR evaluator", () => {
     expect(gnm383.withinBudget).toBe(true);
     expect(gnm383.estimatedMorphEvalMsPerFrame).toBeCloseTo(6.449 * 0.25, 6);
     expect(checkById(gnm383, "morph-targets-per-actor").actual).toBe(383);
-    for (const s of [...GNM_HEAD_MEASURED_SAMPLES, ...SHIPPED_MPFB_MEASURED_SAMPLES]) {
+    for (const s of ALL_MEASURED_MESH_BASELINES) {
       expect(evaluateMeshAgainstRuntimeBudget(inputFromBaseline(s), CLOUDXR_RUNTIME_BUDGET).withinBudget, s.id).toBe(
         true,
       );
@@ -374,21 +358,21 @@ describe("invalid inputs are rejected", () => {
     ).toThrow(TypeError);
   });
 
-  it("rejects invalid helper arguments", () => {
+  it("rejects invalid morph sizing arguments through the evaluator", () => {
     expect(() =>
-      estimateMorphPositionBufferBytes({ morphAffectedVertexCount: 0, morphTargetCount: 1 }),
+      evaluateMeshAgainstRuntimeBudget({ ...gnmWithMorphs(1), morphAffectedVertexCount: 0 }, QUEST3_WEBXR_RUNTIME_BUDGET),
     ).toThrow(RangeError);
     expect(() =>
-      estimateMorphPositionBufferBytes({ morphAffectedVertexCount: 10, morphTargetCount: 1, bytesPerVertex: 0 }),
+      evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(1), { ...QUEST3_WEBXR_RUNTIME_BUDGET, morphTargetBytesPerVertex: 0 }),
     ).toThrow(RangeError);
     expect(() =>
-      estimateMorphPositionBufferBytes({ morphAffectedVertexCount: 10.5, morphTargetCount: 1 }),
+      evaluateMeshAgainstRuntimeBudget({ ...gnmWithMorphs(1), morphAffectedVertexCount: 10.5 }, QUEST3_WEBXR_RUNTIME_BUDGET),
     ).toThrow(TypeError);
     expect(() =>
-      estimateMorphEvaluationMs({ morphAffectedVertexCount: 10, morphTargetCount: 1, deviceFactor: Number.NaN }),
+      evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(52), QUEST3_WEBXR_RUNTIME_BUDGET, { morphEvaluationDeviceFactor: Number.NaN }),
     ).toThrow(RangeError);
     expect(() =>
-      estimateMorphEvaluationMs({ morphAffectedVertexCount: 10, morphTargetCount: 1, actorCount: 0 }),
+      evaluateMeshAgainstRuntimeBudget(gnmWithMorphs(52), QUEST3_WEBXR_RUNTIME_BUDGET, { actorCount: 0 }),
     ).toThrow(RangeError);
   });
 });

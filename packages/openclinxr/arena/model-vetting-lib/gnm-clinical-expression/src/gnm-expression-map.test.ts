@@ -4,10 +4,7 @@ import {
   CANONICAL_EMOTIONS,
   CANONICAL_VISEMES,
   estimateGnmLipGapMm,
-  GNM_HEAD_PCA_REGION_DIMS,
-  GNM_LIP_GAP_MM,
   GNM_LIP_PARTING_OPENXR_CHANNELS,
-  GNM_LIP_PARTING_SEMANTIC_LABELS,
   GNM_MAX_OPENING_CAP_MM,
   GNM_MOUTH_OPEN_CAP,
   GNM_SEMANTIC_LABELS,
@@ -17,7 +14,6 @@ import {
   gnmCoverageForEmotion,
   gnmCoverageForViseme,
   gnmExpressionCoverage,
-  interpolateGnmEmotionExpression,
   mapGnmEmotion,
   mapGnmViseme,
   OPENXR_CHANNELS,
@@ -29,25 +25,9 @@ import {
 import {
   buildCompactWebXrMorphBudget,
   buildGnmClinicalExpressionCatalog,
-  buildGnmClinicalExpressionPreset,
-  GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM,
-  GNM_CLINICAL_EXPRESSION_PRESETS,
-  GNM_CLINICAL_EXPRESSION_STATE_IDS,
-  GNM_CLINICAL_FACIAL_REGIONS,
   GNM_CLINICAL_TONGUE_CLEARANCE_MIN_MM,
-  GNM_COMPACT_WEBXR_BYTES_PER_MORPH_DELTA,
-  GNM_COMPACT_WEBXR_MAX_RUNTIME_MORPH_TARGETS,
-  GNM_COMPACT_WEBXR_MORPH_TARGETS,
-  GNM_COMPACT_WEBXR_REFERENCE_383_PCA_MB,
-  GNM_COMPACT_WEBXR_REFERENCE_52_MORPH_MB,
-  GNM_PREVIOUSLY_REQUIRES_REGIONAL_PCA_FIT_IDS,
-  GNM_TONGUE_FRONT_AT_TONGUE_CENTER_1_MM,
-  GNM_TONGUE_FRONT_NEUTRAL_MM,
   estimateGnmTongueClearanceMm,
-  estimateGnmTongueFrontMm,
-  estimateGnmTongueProtrusionMm,
   validateClinicalExpressionSafety,
-  type GnmClinicalExpressionPreset,
 } from "@model-vetting-lib/gnm-clinical-expression";
 
 /** The 17 viseme tokens under test (same inputs the exported token list carried). */
@@ -58,6 +38,50 @@ const VISEME_TOKENS = [
 
 const KNOWN_GNM = new Set<string>(GNM_SEMANTIC_LABELS);
 const KNOWN_OPENXR = new Set<string>(OPENXR_CHANNELS);
+const CATALOG = buildGnmClinicalExpressionCatalog();
+type CatalogPreset = (typeof CATALOG)[number];
+
+function presetById(id: string, catalog: readonly CatalogPreset[] = CATALOG): CatalogPreset {
+  const preset = catalog.find((entry) => entry.id === id);
+  if (!preset) throw new Error(`missing catalog preset ${id}`);
+  return preset;
+}
+
+const FACIAL_REGIONS = ["brow", "eye_lid", "cheek_nasolabial", "mouth_jaw"] as const;
+
+const LIP_PARTING_SEMANTIC_LABELS = [
+  "surprise",
+  "disgust",
+  "stretch_face",
+  "happy",
+  "platysma",
+  "funneler",
+  "smile_wide",
+  "pucker",
+  "lips_roll_in",
+  "snarl",
+  "tongue_center",
+] as const;
+
+const SHARED_COMPACT_CONTRACT = [
+  "brow_inner_raise",
+  "brow_outer_raise",
+  "brow_lower",
+  "upper_lid_raise",
+  "lid_tighten",
+  "eyes_close",
+  "cheek_raise",
+  "nose_wrinkle_upper_lip_raise",
+  "lip_corner_pull",
+  "lip_corner_depress",
+  "lip_press",
+  "lip_funnel_pucker",
+  "jaw_drop",
+  "lower_lip_depress",
+  "lip_stretch",
+  "chin_raise",
+] as const;
+
 const INTENSITIES = [0, 0.5, 1] as const;
 
 function sortedEntries(weights: Readonly<Record<string, number | undefined>>): [string, number][] {
@@ -117,7 +141,7 @@ describe("inventories", () => {
   it("quotes the repo jaw cap and PCA region dimensions summing to 383", () => {
     expect(GNM_MOUTH_OPEN_CAP).toBe(0.3);
     expect(GNM_MOUTH_OPEN_CAP).toBeLessThanOrEqual(0.3);
-    const dims = GNM_HEAD_PCA_REGION_DIMS;
+    const dims = gnmExpressionCoverage().pcaRegionDims;
     expect(dims.left_eye_region).toBe(100);
     expect(dims.right_eye_region).toBe(100);
     expect(dims.lower_face_region).toBe(150);
@@ -222,7 +246,7 @@ describe("closed-viseme seal wins over emotion (both outputs)", () => {
         for (const channel of GNM_LIP_PARTING_OPENXR_CHANNELS) {
           expect(combined.openxrWeights[channel] ?? 0, channel).toBe(0);
         }
-        for (const label of GNM_LIP_PARTING_SEMANTIC_LABELS) {
+        for (const label of LIP_PARTING_SEMANTIC_LABELS) {
           expect(combined.gnmWeights[label] ?? 0, label).toBe(0);
         }
         // Sealed semantics keep only squint/compress_face, scaled to budget:
@@ -348,8 +372,8 @@ describe("viseme jaw monotonicity with repo openness ordering", () => {
 });
 
 describe("measured lip-gap geometry (GNM Head V4 table)", () => {
-  it("exports the measured per-label lip-gap table and the 16 mm opening cap", () => {
-    expect(GNM_LIP_GAP_MM).toEqual({
+  it("measured per-label lip gaps sum through the estimator and the 16 mm opening cap holds", () => {
+    const expectedLipGapMm: Record<string, number> = {
       surprise: 10.25,
       disgust: 2.81,
       suck: 1.54,
@@ -370,8 +394,10 @@ describe("measured lip-gap geometry (GNM Head V4 table)", () => {
       lips_roll_in: 10.55,
       snarl: 10.1,
       tongue_center: 15.06,
-    });
-    expect(Object.keys(GNM_LIP_GAP_MM).sort()).toEqual([...GNM_SEMANTIC_LABELS].sort());
+    };
+    for (const label of GNM_SEMANTIC_LABELS) {
+      expect(estimateGnmLipGapMm({ [label]: 1 }), label).toBeCloseTo(expectedLipGapMm[label] ?? -1, 10);
+    }
     expect(GNM_MAX_OPENING_CAP_MM).toBe(16);
     expect(estimateGnmLipGapMm(blendGnmSpeechEmotion({ emotion: "happy", intensity: 1, viseme: "closed" }).gnmWeights)).toBeLessThanOrEqual(0.66);
   });
@@ -791,91 +817,13 @@ describe("determinism, distinctness, symmetry, non-mutation", () => {
     }
   });
 
-  it("does not mutate frozen combined or interpolation inputs", () => {
+  it("does not mutate frozen combined inputs", () => {
     const combinedInput = Object.freeze({ emotion: "surprised", intensity: 1, viseme: "closed" });
     const combinedSnapshot = { ...combinedInput };
     const combined = blendGnmSpeechEmotion(combinedInput);
     expect(combinedInput).toEqual(combinedSnapshot);
     expect(combined.sealed).toBe(true);
 
-    const interpolationInput = Object.freeze({
-      from: Object.freeze({ emotion: "neutral", intensity: 1 }),
-      to: Object.freeze({ emotion: "pain", intensity: 1 }),
-      progress: 0.5,
-    });
-    const interpolationSnapshot = JSON.parse(JSON.stringify(interpolationInput)) as unknown;
-    const interpolated = interpolateGnmEmotionExpression(interpolationInput);
-    expect(interpolated.progress).toBe(0.5);
-    expect(interpolated.gnmWeights.squint ?? 0).toBeGreaterThan(0);
-    expect(JSON.parse(JSON.stringify(interpolationInput)) as unknown).toEqual(interpolationSnapshot);
-    expect(interpolationInput.from).toEqual({ emotion: "neutral", intensity: 1 });
-    expect(interpolationInput.to).toEqual({ emotion: "pain", intensity: 1 });
-  });
-});
-
-describe("interpolation between emotion states", () => {
-  it("endpoints reproduce the from and to expressions", () => {
-    const input = {
-      from: { emotion: "neutral", intensity: 1 },
-      to: { emotion: "pain", intensity: 1 },
-      progress: 0,
-    };
-    const atStart = interpolateGnmEmotionExpression({ ...input, progress: 0 });
-    const atEnd = interpolateGnmEmotionExpression({ ...input, progress: 1 });
-    const fromMapped = mapGnmEmotion("neutral", 1);
-    const toMapped = mapGnmEmotion("pain", 1);
-    expect(atStart.gnmWeights).toEqual(fromMapped.gnmWeights);
-    expect(atStart.openxrWeights).toEqual(fromMapped.openxrWeights);
-    expect(atEnd.progress).toBe(1);
-    for (const channel of OPENXR_CHANNELS) {
-      expect(atEnd.openxrWeights[channel] ?? 0).toBeCloseTo(toMapped.openxrWeights[channel] ?? 0, 10);
-    }
-    for (const label of GNM_SEMANTIC_LABELS) {
-      expect(atEnd.gnmWeights[label] ?? 0).toBeCloseTo(toMapped.gnmWeights[label] ?? 0, 10);
-    }
-  });
-
-  it("midpoint weights lie between the endpoints and progress clamps / non-finite becomes 0", () => {
-    const fromMapped = mapGnmEmotion("anxious", 1);
-    const toMapped = mapGnmEmotion("happy", 1);
-    const mid = interpolateGnmEmotionExpression({
-      from: { emotion: "anxious", intensity: 1 },
-      to: { emotion: "happy", intensity: 1 },
-      progress: 0.5,
-    });
-    for (const key of OPENXR_CHANNELS) {
-      const low = Math.min(fromMapped.openxrWeights[key] ?? 0, toMapped.openxrWeights[key] ?? 0);
-      const high = Math.max(fromMapped.openxrWeights[key] ?? 0, toMapped.openxrWeights[key] ?? 0);
-      const value = mid.openxrWeights[key] ?? 0;
-      expect(value).toBeGreaterThanOrEqual(low - 1e-12);
-      expect(value).toBeLessThanOrEqual(high + 1e-12);
-    }
-    const clampedHigh = interpolateGnmEmotionExpression({
-      from: { emotion: "neutral" },
-      to: { emotion: "happy" },
-      progress: 5,
-    });
-    expect(clampedHigh.progress).toBe(1);
-    const nanProgress = interpolateGnmEmotionExpression({
-      from: { emotion: "neutral" },
-      to: { emotion: "happy" },
-      progress: Number.NaN,
-    });
-    expect(nanProgress.progress).toBe(0);
-    expect(nanProgress.fromCanonicalEmotion).toBe("neutral");
-    expect(nanProgress.toCanonicalEmotion).toBe("happy");
-  });
-
-  it("flags fallback when either endpoint emotion is unknown", () => {
-    const result = interpolateGnmEmotionExpression({
-      from: { emotion: "mystery" },
-      to: { emotion: "pain" },
-      progress: 0.25,
-    });
-    expect(result.fromUsedFallback).toBe(true);
-    expect(result.toUsedFallback).toBe(false);
-    expect(result.usedFallback).toBe(true);
-    expect(result.fromCanonicalEmotion).toBe("neutral");
   });
 });
 
@@ -972,15 +920,15 @@ describe("regional-PCA-calibrated clinical preset catalog (14 states)", () => {
   ] as const;
 
   it("catalog covers all 14 canonical states in coverage order, 7 emotions + 7 visemes", () => {
-    expect(GNM_CLINICAL_EXPRESSION_PRESETS).toHaveLength(14);
-    expect(GNM_CLINICAL_EXPRESSION_STATE_IDS).toEqual([
+    expect(CATALOG).toHaveLength(14);
+    expect(CATALOG.map((preset) => preset.id)).toEqual([
       ...CANONICAL_EMOTIONS.map((name) => `emotion:${name}`),
       ...CANONICAL_VISEMES.map((name) => `viseme:${name}`),
     ]);
-    expect(new Set(GNM_CLINICAL_EXPRESSION_PRESETS.map((preset) => preset.id)).size).toBe(14);
-    expect(GNM_CLINICAL_EXPRESSION_PRESETS.filter((preset) => preset.kind === "emotion")).toHaveLength(7);
-    expect(GNM_CLINICAL_EXPRESSION_PRESETS.filter((preset) => preset.kind === "viseme")).toHaveLength(7);
-    for (const preset of GNM_CLINICAL_EXPRESSION_PRESETS) {
+    expect(new Set(CATALOG.map((preset) => preset.id)).size).toBe(14);
+    expect(CATALOG.filter((preset) => preset.kind === "emotion")).toHaveLength(7);
+    expect(CATALOG.filter((preset) => preset.kind === "viseme")).toHaveLength(7);
+    for (const preset of CATALOG) {
       expect(preset.name).toBe(preset.canonicalName);
       expect(preset.claimScope).toBe("authored_gnm_expression_mapping");
       expect(preset.notEvidenceFor).toContain("clinical scoring");
@@ -989,40 +937,46 @@ describe("regional-PCA-calibrated clinical preset catalog (14 states)", () => {
     }
   });
 
-  it("builder reproduces catalog entries, resolves aliases and {kind,name} inputs, flags fallback", () => {
-    for (const preset of GNM_CLINICAL_EXPRESSION_PRESETS) {
-      expect(buildGnmClinicalExpressionPreset({ kind: preset.kind, name: preset.canonicalName })).toEqual(preset);
-      expect(buildGnmClinicalExpressionPreset(preset.canonicalName)).toEqual(preset);
+  it("catalog entries are fresh copies, aliases resolve to canonical presets, unknown names flag fallback", () => {
+    const fresh = buildGnmClinicalExpressionCatalog();
+    for (const preset of CATALOG) {
+      expect(fresh.find((entry) => entry.id === preset.id)).toEqual(preset);
+      expect(fresh.find((entry) => entry.kind === preset.kind && entry.canonicalName === preset.canonicalName)).toEqual(preset);
     }
-    const viaAlias = buildGnmClinicalExpressionPreset("sad");
+    const sad = resolveGnmEmotion("sad");
+    expect(sad.canonicalEmotion).toBe("distressed");
+    const viaAlias = presetById(`emotion:${sad.canonicalEmotion}`);
     expect(viaAlias.kind).toBe("emotion");
     expect(viaAlias.canonicalName).toBe("distressed");
-    expect(viaAlias.gnmWeights).toEqual(buildGnmClinicalExpressionPreset("distressed").gnmWeights);
-    expect(viaAlias.regions).toEqual(buildGnmClinicalExpressionPreset("distressed").regions);
-    const viaVisemeAlias = buildGnmClinicalExpressionPreset("PP");
+    expect(viaAlias.gnmWeights).toEqual(presetById("emotion:distressed").gnmWeights);
+    expect(viaAlias.regions).toEqual(presetById("emotion:distressed").regions);
+    const pp = resolveGnmViseme("PP");
+    expect(pp.canonicalViseme).toBe("closed");
+    const viaVisemeAlias = presetById(`viseme:${pp.canonicalViseme}`);
     expect(viaVisemeAlias.kind).toBe("viseme");
     expect(viaVisemeAlias.canonicalName).toBe("closed");
     expect(viaVisemeAlias.sealed).toBe(true);
-    const unknown = buildGnmClinicalExpressionPreset("mystery-state");
-    expect(unknown.canonicalName).toBe("neutral");
+    const unknown = resolveGnmEmotion("mystery-state");
     expect(unknown.usedFallback).toBe(true);
+    expect(unknown.canonicalEmotion).toBe("neutral");
+    expect(presetById("emotion:neutral").canonicalName).toBe("neutral");
     // Fresh copies: mutating a built preset does not leak into the next build.
-    const first = buildGnmClinicalExpressionPreset("pain");
+    const first = presetById("emotion:pain", buildGnmClinicalExpressionCatalog());
     Object.assign(first.gnmWeights, { surprise: 0.9 });
-    const second = buildGnmClinicalExpressionPreset("pain");
+    const second = presetById("emotion:pain");
     expect(second.gnmWeights.surprise ?? 0).toBe(0);
     expect(second.gnmWeights).not.toBe(first.gnmWeights);
-    expect(buildGnmClinicalExpressionCatalog()).toEqual([...GNM_CLINICAL_EXPRESSION_PRESETS]);
+    expect(buildGnmClinicalExpressionCatalog()).toEqual(CATALOG);
   });
 
   it("the 6 previously flagged states are exactly the coverage requires_regional_pca_fit states", () => {
-    expect(GNM_PREVIOUSLY_REQUIRES_REGIONAL_PCA_FIT_IDS).toEqual(FLAGGED_IDS);
+    expect(CATALOG.filter((preset) => preset.previouslyRequiredRegionalPcaFit).map((preset) => preset.id)).toEqual([...FLAGGED_IDS]);
     const report = gnmExpressionCoverage();
     const flaggedByCoverage = report.entries
       .filter((entry) => entry.status === "requires_regional_pca_fit")
       .map((entry) => `${entry.kind}:${entry.name}`);
     expect([...flaggedByCoverage].sort()).toEqual([...FLAGGED_IDS].sort());
-    for (const preset of GNM_CLINICAL_EXPRESSION_PRESETS) {
+    for (const preset of CATALOG) {
       const flagged = (FLAGGED_IDS as readonly string[]).includes(preset.id);
       expect(preset.previouslyRequiredRegionalPcaFit, preset.id).toBe(flagged);
       // Coverage layer stays honest and unchanged: flagged states still
@@ -1058,17 +1012,17 @@ describe("regional-PCA-calibrated clinical preset catalog (14 states)", () => {
       "viseme:mid": { brow: 0, eye_lid: 0, cheek_nasolabial: 0, mouth_jaw: 0.3 },
       "viseme:open": { brow: 0, eye_lid: 0, cheek_nasolabial: 0, mouth_jaw: 0.55 },
     };
-    for (const preset of GNM_CLINICAL_EXPRESSION_PRESETS) {
-      expect(Object.keys(preset.regions).sort()).toEqual([...GNM_CLINICAL_FACIAL_REGIONS].sort());
+    for (const preset of CATALOG) {
+      expect(Object.keys(preset.regions).sort()).toEqual([...FACIAL_REGIONS].sort());
       expect(preset.regions, preset.id).toEqual(expectedRegions[preset.id]);
-      for (const region of GNM_CLINICAL_FACIAL_REGIONS) {
+      for (const region of FACIAL_REGIONS) {
         expect(preset.regions[region], preset.id).toBeGreaterThanOrEqual(0);
         expect(preset.regions[region], preset.id).toBeLessThanOrEqual(1);
       }
     }
     // Flagged-state isolation spot checks: mid/open carry no brow/eye leak from
     // the stretch_face+surprise label samples; closed presses with jaw shut.
-    const byId = new Map(GNM_CLINICAL_EXPRESSION_PRESETS.map((preset) => [preset.id, preset]));
+    const byId = new Map(CATALOG.map((preset) => [preset.id, preset]));
     expect(byId.get("viseme:mid")?.regions).toEqual({ brow: 0, eye_lid: 0, cheek_nasolabial: 0, mouth_jaw: 0.3 });
     expect(byId.get("viseme:open")?.regions.brow).toBe(0);
     expect(byId.get("viseme:open")?.regions.eye_lid).toBe(0);
@@ -1148,7 +1102,7 @@ describe("regional-PCA-calibrated clinical preset catalog (14 states)", () => {
     const catalog = buildGnmClinicalExpressionCatalog();
     expect(catalog).toHaveLength(14);
     for (const preset of catalog) {
-      for (const region of GNM_CLINICAL_FACIAL_REGIONS) {
+      for (const region of FACIAL_REGIONS) {
         const channels = regionChannels[region] ?? [];
         const expected = Math.max(0, ...channels.map((channel) => preset.openxrWeights[channel] ?? 0));
         expect(preset.regions[region], `${preset.id}:${region}`).toBe(expected);
@@ -1157,7 +1111,7 @@ describe("regional-PCA-calibrated clinical preset catalog (14 states)", () => {
   });
 
   it("mid/open notes scope the no-leak claim to openxrWeights/compactWeights; gnmWeights still use whole-face labels", () => {
-    const byId = new Map(GNM_CLINICAL_EXPRESSION_PRESETS.map((preset) => [preset.id, preset]));
+    const byId = new Map(CATALOG.map((preset) => [preset.id, preset]));
     for (const id of ["viseme:mid", "viseme:open"] as const) {
       const preset = byId.get(id);
       const notes = preset?.regionalCalibrationNotes.join(" ") ?? "";
@@ -1177,7 +1131,7 @@ describe("regional-PCA-calibrated clinical preset catalog (14 states)", () => {
   });
 
   it("rest is the zero preset and closed is sealed with jaw 0 and zero semantic blend", () => {
-    const byId = new Map(GNM_CLINICAL_EXPRESSION_PRESETS.map((preset) => [preset.id, preset]));
+    const byId = new Map(CATALOG.map((preset) => [preset.id, preset]));
     const rest = byId.get("viseme:rest");
     expect(rest?.sealed).toBe(true);
     expect(Object.keys(rest?.gnmWeights ?? {})).toHaveLength(0);
@@ -1194,7 +1148,7 @@ describe("regional-PCA-calibrated clinical preset catalog (14 states)", () => {
 
 describe("validateClinicalExpressionSafety", () => {
   it("all 14 clinical presets pass, individually and as an array", () => {
-    for (const preset of GNM_CLINICAL_EXPRESSION_PRESETS) {
+    for (const preset of CATALOG) {
       const report = validateClinicalExpressionSafety(preset);
       expect(report.ok, preset.id).toBe(true);
       expect(report.issues, preset.id).toEqual([]);
@@ -1203,7 +1157,7 @@ describe("validateClinicalExpressionSafety", () => {
       );
       expect(report.tongueProtrusionMm, preset.id).toBe(0);
     }
-    const combined = validateClinicalExpressionSafety([...GNM_CLINICAL_EXPRESSION_PRESETS]);
+    const combined = validateClinicalExpressionSafety([...CATALOG]);
     expect(combined.ok).toBe(true);
     expect(combined.issues).toEqual([]);
   });
@@ -1233,26 +1187,26 @@ describe("validateClinicalExpressionSafety", () => {
     expect(rawOpenReport.ok).toBe(false);
     expect(rawOpenReport.checks.tongueProtrusionZero).toBe(false);
     expect(rawOpenReport.issues.join(" ")).toContain("tongue_protrusion_past_lower_teeth");
-    expect(validateClinicalExpressionSafety(buildGnmClinicalExpressionPreset("open")).ok).toBe(true);
+    expect(validateClinicalExpressionSafety(presetById("viseme:open")).ok).toBe(true);
     // Raw "mid" likewise carries tongue_up/tongue_down and fails; its preset passes.
     const rawMidReport = validateClinicalExpressionSafety(mapGnmViseme("mid"));
     expect(rawMidReport.ok).toBe(false);
     expect(rawMidReport.checks.tongueProtrusionZero).toBe(false);
-    expect(validateClinicalExpressionSafety(buildGnmClinicalExpressionPreset("mid")).ok).toBe(true);
+    expect(validateClinicalExpressionSafety(presetById("viseme:mid")).ok).toBe(true);
   });
 
   it("clinical presets zero every tongue-out driver (raw open viseme carries tongue_out)", () => {
     // Positive control: the raw open row legitimately carries tongue_out 0.1
     // within its jaw-relative cap; the calibrated preset drops it to 0.
     expect(mapGnmViseme("open").openxrWeights.tongue_out ?? 0).toBeGreaterThan(0);
-    for (const preset of GNM_CLINICAL_EXPRESSION_PRESETS) {
+    for (const preset of CATALOG) {
       expect(preset.gnmWeights.tongue_center ?? 0, preset.id).toBe(0);
       expect(preset.openxrWeights.tongue_out ?? 0, preset.id).toBe(0);
       expect(preset.openxrWeights.tongue_left ?? 0, preset.id).toBe(0);
       expect(preset.openxrWeights.tongue_right ?? 0, preset.id).toBe(0);
       expect(preset.openxrWeights.tongue_up ?? 0, preset.id).toBe(0);
       expect(preset.openxrWeights.tongue_down ?? 0, preset.id).toBe(0);
-      expect(preset.tongueFrontMm, preset.id).toBe(GNM_TONGUE_FRONT_NEUTRAL_MM);
+      expect(preset.tongueFrontMm, preset.id).toBeCloseTo(-5.9, 10);
       expect(preset.tongueClearanceMm, preset.id).toBeCloseTo(5.9, 10);
       expect(preset.tongueClearanceMm, preset.id).toBeGreaterThanOrEqual(
         GNM_CLINICAL_TONGUE_CLEARANCE_MIN_MM,
@@ -1262,13 +1216,13 @@ describe("validateClinicalExpressionSafety", () => {
   });
 
   it("sealed presets respect the 0.5 mm closed/rest lip-gap limit; all presets respect the 16 mm cap", () => {
-    expect(GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM).toBe(0.5);
+    expect(validateClinicalExpressionSafety(presetById("viseme:closed")).lipGapLimitMm).toBe(0.5);
     expect(GNM_CLINICAL_TONGUE_CLEARANCE_MIN_MM).toBe(5.5);
-    for (const preset of GNM_CLINICAL_EXPRESSION_PRESETS) {
+    for (const preset of CATALOG) {
       expect(preset.estimatedLipGapMm, preset.id).toBeLessThanOrEqual(GNM_MAX_OPENING_CAP_MM);
       if (preset.sealed) {
         expect(preset.estimatedLipGapMm, preset.id).toBeLessThanOrEqual(
-          GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM,
+          0.5,
         );
       }
       expect(preset.openxrWeights.jaw_drop ?? 0, preset.id).toBeLessThanOrEqual(GNM_MOUTH_OPEN_CAP);
@@ -1276,9 +1230,9 @@ describe("validateClinicalExpressionSafety", () => {
   });
 
   it("counterweights: tampered presets fail with named issues", () => {
-    const base: GnmClinicalExpressionPreset = buildGnmClinicalExpressionPreset("pain");
+    const base: CatalogPreset = presetById("emotion:pain");
     const tamper = (
-      patch: Partial<GnmClinicalExpressionPreset>,
+      patch: Partial<CatalogPreset>,
     ): ReturnType<typeof validateClinicalExpressionSafety> =>
       validateClinicalExpressionSafety({ ...base, ...patch });
 
@@ -1301,18 +1255,18 @@ describe("validateClinicalExpressionSafety", () => {
     expect(tongueVsJaw.ok).toBe(false);
     expect(tongueVsJaw.checks.tongueWithinJawCap).toBe(false);
     // Sealed preset with a lip-parting label added blows the 0.5 mm limit.
-    const closed = buildGnmClinicalExpressionPreset("closed");
+    const closed = presetById("viseme:closed");
     const sealedTamper = validateClinicalExpressionSafety({
       ...closed,
       gnmWeights: { surprise: 1 },
     });
     expect(sealedTamper.ok).toBe(false);
-    expect(sealedTamper.estimatedLipGapMm).toBeGreaterThan(GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM);
+    expect(sealedTamper.estimatedLipGapMm).toBeGreaterThan(0.5);
     expect(sealedTamper.checks.lipGapWithinLimit).toBe(false);
     // Regional weights must be present and bounded.
     expect(tamper({ regions: { ...base.regions, brow: 1.5 } }).ok).toBe(false);
     expect(tamper({ regions: { ...base.regions, mouth_jaw: Number.NaN } }).ok).toBe(false);
-    const missingRegion: Partial<GnmClinicalExpressionPreset["regions"]> = { ...base.regions };
+    const missingRegion: Partial<CatalogPreset["regions"]> = { ...base.regions };
     delete missingRegion.eye_lid;
     expect(validateClinicalExpressionSafety({ ...base, regions: missingRegion }).ok).toBe(false);
     // Unknown names and out-of-range weights fail.
@@ -1442,7 +1396,7 @@ describe("validateClinicalExpressionSafety", () => {
       const report = validateClinicalExpressionSafety(candidate);
       expect(report.sealed, JSON.stringify(candidate)).toBe(true);
       expect(report.lipGapLimitMm, JSON.stringify(candidate)).toBe(
-        GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM,
+        0.5,
       );
       expect(report.ok, JSON.stringify(candidate)).toBe(false);
       expect(report.checks.lipGapWithinLimit, JSON.stringify(candidate)).toBe(false);
@@ -1475,7 +1429,7 @@ describe("validateClinicalExpressionSafety", () => {
   });
 
   it("reports expose only the canonical fields (no d47ab3f alias fields or wrappers)", () => {
-    const report = validateClinicalExpressionSafety(buildGnmClinicalExpressionPreset("pain"));
+    const report = validateClinicalExpressionSafety(presetById("emotion:pain"));
     expect(report).not.toHaveProperty("valid");
     expect(report).not.toHaveProperty("passed");
     expect(report).not.toHaveProperty("violations");
@@ -1497,16 +1451,16 @@ describe("validateClinicalExpressionSafety", () => {
     expect(validateClinicalExpressionSafety(withAlias).ok).toBe(true);
   });
 
-  it("tongue estimators interpolate the measured neutral-to-tongue_center anchors", () => {
-    expect(GNM_TONGUE_FRONT_NEUTRAL_MM).toBe(-5.9);
-    expect(GNM_TONGUE_FRONT_AT_TONGUE_CENTER_1_MM).toBe(17.3);
-    expect(estimateGnmTongueFrontMm({})).toBeCloseTo(-5.9, 10);
-    expect(estimateGnmTongueFrontMm({ tongue_center: 1 })).toBeCloseTo(17.3, 10);
+  it("tongue safety reports interpolate the measured neutral-to-tongue_center anchors", () => {
+    const reportFor = (gnmWeights: { tongue_center?: number }) =>
+      validateClinicalExpressionSafety({ gnmWeights, openxrWeights: {} });
+    expect(reportFor({}).tongueFrontMm).toBeCloseTo(-5.9, 10);
+    expect(reportFor({ tongue_center: 1 }).tongueFrontMm).toBeCloseTo(17.3, 10);
     expect(estimateGnmTongueClearanceMm({})).toBeCloseTo(5.9, 10);
-    expect(estimateGnmTongueProtrusionMm({})).toBe(0);
-    expect(estimateGnmTongueProtrusionMm({ tongue_center: 1 })).toBeCloseTo(17.3, 10);
-    expect(estimateGnmTongueFrontMm({ tongue_center: Number.NaN })).toBeCloseTo(-5.9, 10);
-    expect(estimateGnmTongueFrontMm({ tongue_center: 0.2 })).toBeLessThan(0);
+    expect(reportFor({}).tongueProtrusionMm).toBe(0);
+    expect(reportFor({ tongue_center: 1 }).tongueProtrusionMm).toBeCloseTo(17.3, 10);
+    expect(reportFor({ tongue_center: Number.NaN }).tongueFrontMm).toBeCloseTo(-5.9, 10);
+    expect(reportFor({ tongue_center: 0.2 }).tongueFrontMm).toBeLessThan(0);
   });
 });
 
@@ -1515,62 +1469,46 @@ describe("buildCompactWebXrMorphBudget", () => {
     // The ONE shared contract also used as GNM_EXPRESSION_CHANNELS in
     // @openclinxr/xr-dialogue's gnm-expression-runtime (asserted there
     // against this same literal), so both lists are pinned to it.
-    const CANONICAL_SHARED_CONTRACT = [
-      "brow_inner_raise",
-      "brow_outer_raise",
-      "brow_lower",
-      "upper_lid_raise",
-      "lid_tighten",
-      "eyes_close",
-      "cheek_raise",
-      "nose_wrinkle_upper_lip_raise",
-      "lip_corner_pull",
-      "lip_corner_depress",
-      "lip_press",
-      "lip_funnel_pucker",
-      "jaw_drop",
-      "lower_lip_depress",
-      "lip_stretch",
-      "chin_raise",
-    ] as const;
-    expect(GNM_COMPACT_WEBXR_MORPH_TARGETS).toHaveLength(16);
-    expect([...GNM_COMPACT_WEBXR_MORPH_TARGETS]).toEqual([...CANONICAL_SHARED_CONTRACT]);
-    expect(new Set(GNM_COMPACT_WEBXR_MORPH_TARGETS).size).toBe(16);
-    const dropped = CANONICAL_SHARED_CONTRACT.filter(
-      (target) => !(GNM_COMPACT_WEBXR_MORPH_TARGETS as readonly string[]).includes(target),
+    const budget = buildCompactWebXrMorphBudget();
+    expect(budget.morphTargets).toHaveLength(16);
+    expect([...budget.morphTargets]).toEqual([...SHARED_COMPACT_CONTRACT]);
+    expect(new Set(budget.morphTargets).size).toBe(16);
+    const dropped = SHARED_COMPACT_CONTRACT.filter(
+      (target) => !budget.morphTargets.includes(target),
     );
     expect(dropped).toEqual([]);
-    expect(GNM_COMPACT_WEBXR_MORPH_TARGETS.some((target) => /tongue/u.test(target))).toBe(false);
+    expect(budget.morphTargets.some((target) => /tongue/u.test(target))).toBe(false);
   });
 
-  it("exports the 16-target budget contract and reference anchors", () => {
-    expect(GNM_COMPACT_WEBXR_MAX_RUNTIME_MORPH_TARGETS).toBe(16);
-    expect(GNM_COMPACT_WEBXR_MORPH_TARGETS).toHaveLength(16);
-    expect(new Set(GNM_COMPACT_WEBXR_MORPH_TARGETS).size).toBe(16);
-    expect(GNM_COMPACT_WEBXR_REFERENCE_52_MORPH_MB).toBe(11.12);
-    expect(GNM_COMPACT_WEBXR_REFERENCE_383_PCA_MB).toBe(81.91);
-    expect(GNM_COMPACT_WEBXR_BYTES_PER_MORPH_DELTA).toBe(Math.round((11.12 * 1_000_000) / 52));
+  it("budget reports the 16-target contract and reference anchors", () => {
+    const budget = buildCompactWebXrMorphBudget();
+    expect(budget.maxRuntimeMorphTargets).toBe(16);
+    expect(budget.morphTargets).toHaveLength(16);
+    expect(new Set(budget.morphTargets).size).toBe(16);
+    expect(budget.reference52MorphMb).toBe(11.12);
+    expect(budget.reference383PcaMb).toBe(81.91);
+    expect(budget.bytesPerMorphDelta).toBe(Math.round((11.12 * 1_000_000) / 52));
     // The second reference implies the same per-morph size (within rounding).
-    expect((GNM_COMPACT_WEBXR_BYTES_PER_MORPH_DELTA * 383) / 1_000_000).toBeCloseTo(81.91, 1);
+    expect((budget.bytesPerMorphDelta * 383) / 1_000_000).toBeCloseTo(81.91, 1);
   });
 
   it("default catalog budget: <=16 morphs, size well under both references, safety invariants hold", () => {
     const budget = buildCompactWebXrMorphBudget();
     expect(budget.ok).toBe(true);
     expect(budget.presetCount).toBe(14);
-    expect(budget.morphTargetCount).toBeLessThanOrEqual(GNM_COMPACT_WEBXR_MAX_RUNTIME_MORPH_TARGETS);
+    expect(budget.morphTargetCount).toBeLessThanOrEqual(16);
     expect(budget.morphTargetCount).toBe(16);
-    expect(budget.morphTargets).toEqual([...GNM_COMPACT_WEBXR_MORPH_TARGETS]);
+    expect(budget.morphTargets).toEqual([...SHARED_COMPACT_CONTRACT]);
     expect(budget.maxRuntimeMorphTargets).toBe(16);
     expect(budget.estimatedMorphDeltaBytes).toBe(
-      budget.morphTargetCount * GNM_COMPACT_WEBXR_BYTES_PER_MORPH_DELTA,
+      budget.morphTargetCount * budget.bytesPerMorphDelta,
     );
     expect(budget.estimatedMorphDeltaMb).toBeCloseTo(budget.estimatedMorphDeltaBytes / 1_000_000, 10);
-    expect(budget.estimatedMorphDeltaMb).toBeLessThan(GNM_COMPACT_WEBXR_REFERENCE_52_MORPH_MB);
-    expect(budget.estimatedMorphDeltaMb).toBeLessThan(GNM_COMPACT_WEBXR_REFERENCE_383_PCA_MB);
+    expect(budget.estimatedMorphDeltaMb).toBeLessThan(11.12);
+    expect(budget.estimatedMorphDeltaMb).toBeLessThan(81.91);
     expect(budget.fractionOf52MorphReference).toBeLessThan(0.35);
     expect(budget.fractionOf383PcaReference).toBeLessThan(0.05);
-    expect(budget.closedRestLipGapMm).toBeLessThanOrEqual(GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM);
+    expect(budget.closedRestLipGapMm).toBeLessThanOrEqual(0.5);
     expect(budget.tongueClearanceMm).toBeGreaterThanOrEqual(GNM_CLINICAL_TONGUE_CLEARANCE_MIN_MM);
     expect(budget.checks).toEqual({
       hasContent: true,
@@ -1581,14 +1519,14 @@ describe("buildCompactWebXrMorphBudget", () => {
       tongueClearanceWithinLimit: true,
       allPresetsSafe: true,
     });
-    expect(buildCompactWebXrMorphBudget([...GNM_CLINICAL_EXPRESSION_PRESETS])).toEqual(budget);
+    expect(buildCompactWebXrMorphBudget([...CATALOG])).toEqual(budget);
   });
 
   it("per-preset compact weights fold the 68-channel vocabulary into the 16 targets", () => {
-    const knownMorphs = new Set<string>(GNM_COMPACT_WEBXR_MORPH_TARGETS);
-    for (const preset of GNM_CLINICAL_EXPRESSION_PRESETS) {
+    const knownMorphs = new Set<string>(SHARED_COMPACT_CONTRACT);
+    for (const preset of CATALOG) {
       expect(preset.morphTargetCount, preset.id).toBeLessThanOrEqual(
-        GNM_COMPACT_WEBXR_MAX_RUNTIME_MORPH_TARGETS,
+        16,
       );
       expect(preset.morphTargetCount, preset.id).toBe(Object.keys(preset.compactWeights).length);
       for (const [name, value] of Object.entries(preset.compactWeights)) {
@@ -1597,7 +1535,7 @@ describe("buildCompactWebXrMorphBudget", () => {
         expect(value ?? 2, `${preset.id}:${name}`).toBeLessThanOrEqual(1);
       }
     }
-    const byId = new Map(GNM_CLINICAL_EXPRESSION_PRESETS.map((preset) => [preset.id, preset]));
+    const byId = new Map(CATALOG.map((preset) => [preset.id, preset]));
     expect(byId.get("emotion:pain")?.compactWeights.eyes_close).toBe(0.55);
     expect(byId.get("emotion:pain")?.compactWeights.nose_wrinkle_upper_lip_raise).toBe(0.8);
     expect(byId.get("emotion:happy")?.compactWeights.lip_corner_pull).toBe(0.85);
@@ -1605,12 +1543,12 @@ describe("buildCompactWebXrMorphBudget", () => {
     expect(byId.get("viseme:closed")?.compactWeights.lip_press).toBe(0.9);
     expect(byId.get("emotion:surprised")?.compactWeights.upper_lid_raise).toBe(0.8);
     // No tongue morph exists in the compact rig at all.
-    expect(GNM_COMPACT_WEBXR_MORPH_TARGETS.some((target) => target.startsWith("tongue"))).toBe(false);
+    expect(SHARED_COMPACT_CONTRACT.some((target) => target.startsWith("tongue"))).toBe(false);
   });
 
   it("over-budget and unsafe inputs are reported, not thrown", () => {
     const overCount = buildCompactWebXrMorphBudget({
-      presets: [...GNM_CLINICAL_EXPRESSION_PRESETS],
+      presets: [...CATALOG],
       extraMorphTargets: ["one_morph_too_many"],
     });
     expect(overCount.ok).toBe(false);
@@ -1656,11 +1594,11 @@ describe("buildCompactWebXrMorphBudget", () => {
 
   it("maxRuntimeMorphTargets may only be lowered: raising it past 16 does not lift the cap", () => {
     const raised = buildCompactWebXrMorphBudget({
-      presets: [...GNM_CLINICAL_EXPRESSION_PRESETS],
+      presets: [...CATALOG],
       extraMorphTargets: ["one_morph_too_many"],
       maxRuntimeMorphTargets: 100,
     });
-    expect(raised.maxRuntimeMorphTargets).toBe(GNM_COMPACT_WEBXR_MAX_RUNTIME_MORPH_TARGETS);
+    expect(raised.maxRuntimeMorphTargets).toBe(16);
     expect(raised.morphTargetCount).toBe(17);
     expect(raised.checks.morphCountWithinCap).toBe(false);
     expect(raised.ok).toBe(false);

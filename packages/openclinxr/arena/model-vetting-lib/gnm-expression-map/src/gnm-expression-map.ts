@@ -426,34 +426,6 @@ export type GnmSpeechEmotionExpression = {
   notEvidenceFor: readonly string[];
 };
 
-export type GnmEmotionStateInput = {
-  emotion: string;
-  intensity?: number;
-};
-
-export type GnmEmotionInterpolationInput = {
-  from: GnmEmotionStateInput;
-  to: GnmEmotionStateInput;
-  progress: number;
-};
-
-export type GnmEmotionInterpolation = {
-  fromRequestedEmotion: string;
-  toRequestedEmotion: string;
-  fromCanonicalEmotion: GnmCanonicalEmotion;
-  toCanonicalEmotion: GnmCanonicalEmotion;
-  fromUsedFallback: boolean;
-  toUsedFallback: boolean;
-  usedFallback: boolean;
-  fromIntensity: number;
-  toIntensity: number;
-  progress: number;
-  gnmWeights: GnmSemanticWeights;
-  openxrWeights: OpenXrWeights;
-  claimScope: typeof GNM_EXPRESSION_CLAIM_SCOPE;
-  notEvidenceFor: readonly string[];
-};
-
 export type GnmCoverageEntry = {
   kind: "emotion" | "viseme";
   name: string;
@@ -1080,25 +1052,6 @@ function unionWeights<K extends string>(
   return out;
 }
 
-function lerpValue(from: number, to: number, progress: number): number {
-  return from + (to - from) * progress;
-}
-
-function lerpWeights<K extends string>(
-  first: Partial<Record<K, number>>,
-  second: Partial<Record<K, number>>,
-  progress: number,
-): Partial<Record<K, number>> {
-  const out: Partial<Record<K, number>> = {};
-  const keys = new Set<K>([...(Object.keys(first) as K[]), ...(Object.keys(second) as K[])]);
-  for (const key of keys) {
-    const blended = lerpValue(first[key] ?? 0, second[key] ?? 0, progress);
-    const clamped = clamp01(blended);
-    if (clamped > 0) out[key] = clamped;
-  }
-  return out;
-}
-
 function pruneZeros<K extends string>(record: Partial<Record<K, number>>): Partial<Record<K, number>> {
   const out: Partial<Record<K, number>> = {};
   for (const key of Object.keys(record) as K[]) {
@@ -1357,38 +1310,6 @@ export function blendGnmSpeechEmotion(input: GnmSpeechEmotionInput): GnmSpeechEm
     aliasScale: emotion.aliasScale,
     appliedScale: emotion.appliedScale,
     openness: viseme.openness,
-    gnmWeights,
-    openxrWeights,
-    ...evidenceFields(),
-  };
-}
-
-/** Linear interpolation between two emotion states at progress t in [0, 1]. */
-export function interpolateGnmEmotionExpression(
-  input: GnmEmotionInterpolationInput,
-): GnmEmotionInterpolation {
-  const progress = clamp01(input.progress);
-  const fromExpression = mapGnmEmotion(input.from.emotion, input.from.intensity ?? 1);
-  const toExpression = mapGnmEmotion(input.to.emotion, input.to.intensity ?? 1);
-  const gnmWeights = applyGnmAnatomicalCaps(
-    lerpWeights(fromExpression.gnmWeights, toExpression.gnmWeights, progress),
-    false,
-  );
-  const openxrWeights = applyOpenXrAnatomicalCaps(
-    lerpWeights(fromExpression.openxrWeights, toExpression.openxrWeights, progress),
-    false,
-  );
-  return {
-    fromRequestedEmotion: fromExpression.requestedEmotion,
-    toRequestedEmotion: toExpression.requestedEmotion,
-    fromCanonicalEmotion: fromExpression.canonicalEmotion,
-    toCanonicalEmotion: toExpression.canonicalEmotion,
-    fromUsedFallback: fromExpression.usedFallback,
-    toUsedFallback: toExpression.usedFallback,
-    usedFallback: fromExpression.usedFallback || toExpression.usedFallback,
-    fromIntensity: fromExpression.intensity,
-    toIntensity: toExpression.intensity,
-    progress,
     gnmWeights,
     openxrWeights,
     ...evidenceFields(),

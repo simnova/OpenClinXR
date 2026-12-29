@@ -1,4 +1,4 @@
 {
-  "ceiling": 86,
-  "notes": "32 -> 86 on 2026-12-29 (RI19): the owner index now re-exports the GNM expression-map, clinical-expression and head-benchmark part names the model-vetting studio consumes in production (expression-map check + runtime benchmark panels), plus buildModelVettingReportFromAnnyPreflight and its types which the studio uses to build its report from the Anny preflight file. Measured by package-export-surface test; every added name has that production consumer. Shrink only."
+  "ceiling": 55,
+  "notes": "86 -> 55 on 2026-12-29 (RI19 review): the studio GNM panels now show only safety, coverage, compact-budget, anxious-open limits and benchmark verdicts, so the bare-constant names they alone consumed (PCA dims, lip-gap table, tongue anchors, compact references, sample lists, morph estimators, preset builder) are no longer re-exported. Shrink only."
 }

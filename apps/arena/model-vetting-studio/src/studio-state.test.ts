@@ -108,12 +108,17 @@ describe("model vetting studio state", () => {
 
     expect(evidence.reportSchemaVersion).toBe("openclinxr.model-vetting-report.v1");
     expect(evidence.candidateCount).toBe(3);
-    expect(evidence.gnmExpressionMapCheck.candidateId).toBe(evidence.candidates[0]?.candidateId);
+    expect(evidence.gnmExpressionMapCheck).not.toHaveProperty("candidateId");
     expect(evidence.gnmExpressionMapCheck.safetyOk).toBe(true);
-    expect(evidence.gnmExpressionMapCheck.coverageTotals.total).toBe(14);
-    expect(evidence.gnmExpressionMapCheck.compactBudgetOk).toBe(true);
-    expect(evidence.gnmExpressionMapCheck.clinicalStateIds).toHaveLength(14);
-    expect(evidence.gnmHeadBenchmarkCheck.reference.vertexCount).toBe(17821);
+    expect(evidence.gnmExpressionMapCheck.safetyIssues).toEqual([]);
+    expect(evidence.gnmExpressionMapCheck.coverage).toEqual({ total: 14, covered: 8, notCovered: 6 });
+    expect(evidence.gnmExpressionMapCheck.compact).toMatchObject({ morphCount: 16, morphCap: 16, ok: true });
+    expect(evidence.gnmExpressionMapCheck.anxiousOpen.estimatedLipGapMm).toBeLessThanOrEqual(
+      evidence.gnmExpressionMapCheck.anxiousOpen.lipGapLimitMm,
+    );
+    expect(evidence.gnmExpressionMapCheck.anxiousOpen.tongueClearanceMm).toBeGreaterThanOrEqual(
+      evidence.gnmExpressionMapCheck.anxiousOpen.tongueClearanceMinimumMm,
+    );
     expect(evidence.gnmHeadBenchmarkCheck.verdicts.length).toBeGreaterThan(0);
     expect(evidence.gnmHeadBenchmarkCheck.verdicts.every((verdict) => verdict.verdicts.length === 2)).toBe(true);
   });

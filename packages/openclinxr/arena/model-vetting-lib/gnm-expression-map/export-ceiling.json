@@ -1,4 +1,4 @@
 {
-  "ceiling": 39,
-  "notes": "Split from @openclinxr/model-vetting in RI19 with the names the clinical-expression part, the studio expression panel and the part tests use. Shrink only."
+  "ceiling": 30,
+  "notes": "34 -> 30 on 2026-12-29 (RI19 review): GNM_HEAD_PCA_REGION_DIMS, GNM_LIP_GAP_MM and GNM_LIP_PARTING_SEMANTIC_LABELS lose their only external production consumer (the studio panel dump) and are unpublished; interpolateGnmEmotionExpression is deleted with its only caller. Shrink only."
 }
