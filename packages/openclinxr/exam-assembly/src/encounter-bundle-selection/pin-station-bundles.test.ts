@@ -1,12 +1,12 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { assembleExamFormWithPinnedEncounterBundles } from "./assemble-exam-form-with-pinned-bundles.js";
-import { pinExamStationEncounterBundles } from "./pin-station-bundles.js";
-import type { ExamBlueprint } from "../types.js";
+import { assembleExamFormWithPinnedEncounterBundles } from "@openclinxr/exam-assembly";
+import { pinExamStationEncounterBundles } from "@exam-assembly-lib/encounter-bundle-pins";
+import type { ExamBlueprint } from "@openclinxr/exam-assembly";
 import type {
   ExamStationBundlePinTarget,
   PromotedEncounterBundleCatalogEntry,
-} from "./types.js";
+} from "@exam-assembly-lib/encounter-bundle-pins";
 
 const ED_SCENARIO = "ed_chest_pain_priority_v1";
 const PEDS_SCENARIO = "peds_asthma_parent_anxiety_v1";

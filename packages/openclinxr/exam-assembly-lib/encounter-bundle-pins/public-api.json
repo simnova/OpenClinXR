@@ -1,0 +1,18 @@
+{
+  "entrypoints": {
+    ".": [
+      "ExamStationBundlePinTarget",
+      "ExamStationEncounterBundlePin",
+      "ExamStationEncounterBundlePinNotEvidenceFor",
+      "PinExamStationEncounterBundlesInput",
+      "PinExamStationEncounterBundlesRefusal",
+      "PinExamStationEncounterBundlesResult",
+      "PinExamStationEncounterBundlesSuccess",
+      "PromotedEncounterBundleCatalogEntry",
+      "PromotedEncounterBundleRuntimeEligibility",
+      "examStationEncounterBundlePinClaimScope",
+      "examStationEncounterBundlePinNotEvidenceFor",
+      "pinExamStationEncounterBundles"
+    ]
+  }
+}

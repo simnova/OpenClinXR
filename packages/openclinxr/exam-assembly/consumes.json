@@ -159,5 +159,59 @@
         "kind": "runtime"
       }
     ]
+  },
+  {
+    "provider": "@exam-assembly-lib/encounter-bundle-pins",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "pinExamStationEncounterBundles",
+        "kind": "runtime"
+      },
+      {
+        "name": "examStationEncounterBundlePinClaimScope",
+        "kind": "runtime"
+      },
+      {
+        "name": "examStationEncounterBundlePinNotEvidenceFor",
+        "kind": "runtime"
+      },
+      {
+        "name": "ExamStationBundlePinTarget",
+        "kind": "type"
+      },
+      {
+        "name": "PromotedEncounterBundleCatalogEntry",
+        "kind": "type"
+      },
+      {
+        "name": "PinExamStationEncounterBundlesInput",
+        "kind": "type"
+      },
+      {
+        "name": "PinExamStationEncounterBundlesRefusal",
+        "kind": "type"
+      },
+      {
+        "name": "PinExamStationEncounterBundlesResult",
+        "kind": "type"
+      },
+      {
+        "name": "PinExamStationEncounterBundlesSuccess",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationEncounterBundlePin",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationEncounterBundlePinNotEvidenceFor",
+        "kind": "type"
+      },
+      {
+        "name": "PromotedEncounterBundleRuntimeEligibility",
+        "kind": "type"
+      }
+    ]
   }
 ]

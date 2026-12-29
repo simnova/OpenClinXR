@@ -69,10 +69,7 @@ packages/openclinxr/domain/src/authored-content-identity.test.ts
 packages/openclinxr/domain/src/context-channel/context-channels-fail-closed.test.ts
 packages/openclinxr/domain/src/scenario-bank-lifecycle.test.ts
 packages/openclinxr/domain/src/world-affordance/world-affordances-bind-and-refuse.test.ts
-packages/openclinxr/exam-assembly/src/attempt-manifest/exam-completion-seals-a-replayable-manifest.test.ts
-packages/openclinxr/exam-assembly/src/encounter-bundle-selection/pin-station-bundles.test.ts
 packages/openclinxr/exam-assembly/src/exam-form-breaks.test.ts
-packages/openclinxr/exam-assembly/src/sampling-plan/blueprint-coverage-blocks-activation-until-constraints-are-met.test.ts
 packages/openclinxr/factory-station-core/src/post-export-stage-accessor-digest-reader-guard.test.ts
 packages/openclinxr/factory-stations/src/clothing_consume/the-clothing-consume-station-builds-per-actor-bodies.test.ts
 packages/openclinxr/factory-stations/src/clothing_consume/the-clothing-consume-station-carries-the-refit-contract.test.ts

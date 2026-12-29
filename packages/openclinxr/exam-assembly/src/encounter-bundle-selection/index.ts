@@ -1,7 +1,7 @@
 export {
   examStationEncounterBundlePinClaimScope,
   examStationEncounterBundlePinNotEvidenceFor,
-} from "./types.js";
+} from "@exam-assembly-lib/encounter-bundle-pins";
 export type {
   ExamStationBundlePinTarget,
   ExamStationEncounterBundlePin,
@@ -12,8 +12,8 @@ export type {
   PinExamStationEncounterBundlesSuccess,
   PromotedEncounterBundleCatalogEntry,
   PromotedEncounterBundleRuntimeEligibility,
-} from "./types.js";
-export { pinExamStationEncounterBundles } from "./pin-station-bundles.js";
+} from "@exam-assembly-lib/encounter-bundle-pins";
+export { pinExamStationEncounterBundles } from "@exam-assembly-lib/encounter-bundle-pins";
 export {
   assembleExamFormWithPinnedEncounterBundles,
   pinTargetsFromAssembledForm,

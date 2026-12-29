@@ -1,16 +1,16 @@
 import { assembleExamForm } from "../assembly.js";
 import type { AssembleExamFormInput, ExamForm } from "../types.js";
-import { pinExamStationEncounterBundles } from "./pin-station-bundles.js";
+import { pinExamStationEncounterBundles } from "@exam-assembly-lib/encounter-bundle-pins";
 import type {
   ExamStationBundlePinTarget,
   PinExamStationEncounterBundlesRefusal,
   PinExamStationEncounterBundlesSuccess,
   PromotedEncounterBundleCatalogEntry,
-} from "./types.js";
+} from "@exam-assembly-lib/encounter-bundle-pins";
 import {
   examStationEncounterBundlePinClaimScope,
   examStationEncounterBundlePinNotEvidenceFor,
-} from "./types.js";
+} from "@exam-assembly-lib/encounter-bundle-pins";
 
 export type AssembleExamFormWithPinnedEncounterBundlesInput = AssembleExamFormInput & {
   catalog: readonly PromotedEncounterBundleCatalogEntry[];

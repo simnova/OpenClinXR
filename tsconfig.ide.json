@@ -233,6 +233,9 @@
       "path": "./packages/openclinxr/domain"
     },
     {
+      "path": "./packages/openclinxr/exam-assembly-lib/encounter-bundle-pins"
+    },
+    {
       "path": "./packages/openclinxr/exam-assembly"
     },
     {
