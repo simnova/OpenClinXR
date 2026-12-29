@@ -72,7 +72,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Builds the packages, then runs Vitest with v8 lcov per selected package
-      # (affected packages only on pull requests, all packages otherwise) and
+      # (changed packages only on pull requests, all packages otherwise) and
       # combines the reports into coverage/lcov.info. A failed package run
       # fails the check. Root tools tests are not measured: that suite is slow
       # and asset-dependent, and tools/** is excluded in sonar-project.properties.

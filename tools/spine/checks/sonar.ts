@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
   affectedContext,
-  affectedPackageNames,
   type Check,
   fail,
   logMode,
@@ -10,7 +9,6 @@ import {
   runCmd,
   runPackagesBuild,
   tailOf,
-  workspacePackagesOrEmpty,
 } from "../lib.js";
 
 /**
@@ -20,8 +18,8 @@ import {
  * ALL list (like mac): a full local spine must not re-run every package test
  * under coverage. Only sonar.yml runs it, via `pnpm spine --only
  * sonar-coverage`. On a pull request it measures coverage only for the
- * packages the diff touches (the same affected calculation the unit check
- * uses), so the quality gate judges new code; on main it measures all.
+ * packages holding a changed file: a package's coverage comes from its own
+ * tests, and the quality gate judges new code only. On main it measures all.
  */
 
 export type CoveragePackage = { name: string; dir: string; testScript: string };
@@ -43,6 +41,17 @@ export function selectCoveragePackages(
     .filter((pkg) => hasVitestTest(pkg))
     .filter((pkg) => affectedNames === undefined || affectedNames.has(pkg.name))
     .sort((a, b) => a.dir.localeCompare(b.dir));
+}
+
+/** Names of the packages that hold a changed file (the innermost one, for nested packages). */
+export function changedPackageNames(changed: readonly string[], packages: readonly CoveragePackage[]): Set<string> {
+  const deepestFirst = [...packages].sort((a, b) => b.dir.length - a.dir.length);
+  const names = new Set<string>();
+  for (const file of changed) {
+    const owner = deepestFirst.find((pkg) => file.startsWith(`${pkg.dir}/`));
+    if (owner !== undefined) names.add(owner.name);
+  }
+  return names;
 }
 
 /** Vitest writes SF paths relative to the package; prefix them repo-relative for SonarQube Cloud. */
@@ -151,18 +160,13 @@ export const sonarCoverageCheck: Check = {
     const ctx = affectedContext();
     const packages = await coveragePackages();
     let affectedNames: Set<string> | undefined;
-    // Affected mode whenever a base resolves, even for a global-category change
-    // (workflows, tools/spine): coverage selection is the changed-packages-plus-
-    // dependents calculation, and a change outside every package touches no
-    // package's coverage. (The unit check falls back to a full run for global
-    // changes because it executes tests; this check only selects packages to
-    // measure, and the quality gate judges new code only.)
+    // A change outside every package (workflows, tools) touches no package's coverage.
     if (ctx.base !== undefined) {
-      affectedNames = affectedPackageNames(ctx.changed, workspacePackagesOrEmpty());
+      affectedNames = changedPackageNames(ctx.changed, packages);
       logMode(
         "sonar-coverage",
         "affected",
-        `base=${ctx.base} changed=${ctx.changed.length} affectedPackages=${affectedNames.size}${ctx.globalReason ? ` globalChange=${ctx.globalReason} (selection unchanged)` : ""}`,
+        `base=${ctx.base} changed=${ctx.changed.length} changedPackages=${affectedNames.size}${ctx.globalReason ? ` globalChange=${ctx.globalReason} (selection unchanged)` : ""}`,
       );
     } else {
       logMode("sonar-coverage", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}; all packages` : "no affected base; all packages");
@@ -208,7 +212,8 @@ export const sonarCoverageCheck: Check = {
     writeFileSync(join(REPO, "coverage", "lcov.info"), merged.endsWith("\n") || merged === "" ? merged : `${merged}\n`);
     const records = merged.split("\n").filter((line) => line.startsWith("SF:")).length;
     console.log(`sonar-coverage: combined lcov SF records=${records} failedPackages=${failed.length}`);
-    if (records === 0) fail("sonar-coverage: no lcov coverage was generated for the selected packages");
+    // A changed package may have no tests; a full run without a single record means the measuring broke.
+    if (records === 0 && affectedNames === undefined) fail("sonar-coverage: no lcov coverage was generated for the selected packages");
     if (failed.length > 0) fail(`sonar-coverage: coverage test run failed in: ${failed.join(", ")}`);
   },
   plant: async () => {

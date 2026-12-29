@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   coverageVitestArgs,
   rewriteLcovPaths,
+  changedPackageNames,
   selectCoveragePackages,
   sonarEventSkipsScan,
   workspacePackageDirsFromPnpmOutput,
@@ -45,9 +46,25 @@ describe("selectCoveragePackages", () => {
     ]);
   });
 
-  it("affected mode keeps only affected names (the unit check's affected calculation feeds this set)", () => {
+  it("affected mode keeps only affected names", () => {
     expect(selectCoveragePackages(pkgs, new Set(["@openclinxr/lib-nested"])).map((p) => p.name)).toEqual(["@openclinxr/lib-nested"]);
     expect(selectCoveragePackages(pkgs, new Set())).toEqual([]);
+  });
+});
+
+describe("changedPackageNames", () => {
+  const pkg = (dir: string) => ({ name: dir, dir, testScript: "vitest run" });
+  const packages = [pkg("packages/openclinxr/rest"), pkg("packages/openclinxr/rest-lib/routes"), pkg("packages/openclinxr/stations"), pkg("packages/openclinxr/stations/room")];
+
+  it("names the innermost package of each changed file and nothing that merely depends on it", () => {
+    expect([...changedPackageNames(["packages/openclinxr/rest-lib/routes/src/a.ts", "packages/openclinxr/stations/room/src/b.ts"], packages)]).toEqual([
+      "packages/openclinxr/rest-lib/routes",
+      "packages/openclinxr/stations/room",
+    ]);
+  });
+
+  it("names no package for files outside every package", () => {
+    expect(changedPackageNames([".github/workflows/ci.yml", "tools/spine/run.ts", "packages/openclinxr/rest.md"], packages).size).toBe(0);
   });
 });
 
