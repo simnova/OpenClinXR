@@ -52,6 +52,11 @@
         "name": "verifyAuthToken",
         "kind": "runtime",
         "via": "own-test"
+      },
+      {
+        "name": "verifyExamRoomTicket",
+        "kind": "runtime",
+        "via": "own-test"
       }
     ]
   }

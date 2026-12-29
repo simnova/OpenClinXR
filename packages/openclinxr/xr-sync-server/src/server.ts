@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { ExamBlueprint, Scenario } from "@openclinxr/shared-schemas";
-import { Server } from "@colyseus/core";
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { type AuthContext, Server } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { ENCOUNTER_ROOM_NAME, EncounterRoom, getLatestRoom } from "./room.js";
 import {
@@ -28,11 +29,33 @@ import { snapshotState } from "@xr-sync-server-lib/topic-menu";
 import type { ConversationTrace } from "@xr-sync-server-lib/conversation-trace";
 import { applyDialogueSeeds } from "@xr-sync-server-lib/topic-menu";
 import type { EncounterCheckpointStore } from "./encounter-checkpoint.js";
+import { authenticateRoomTicket, createRoomTicketAuth } from "./room-auth.js";
 
 /** Options for booting an in-process encounter server. */
 export interface EncounterServerOptions {
   /** Port to bind. Defaults to 0 (ephemeral, read back from `port`). */
   port?: number;
+  /**
+   * Address to bind. Defaults to 127.0.0.1 (loopback). A non-loopback host
+   * requires a real ticket secret (see authSecret): without one the server
+   * refuses to start, because ticket-less entry is local development only.
+   */
+  host?: string;
+  /**
+   * Exam-room ticket secret (server config only, never client roomOptions).
+   * With it, every join needs a fresh ticket signed with the same secret
+   * (see @openclinxr/auth). Falls back to OPENCLINXR_AUTH_SECRET. Without
+   * any secret the server keeps working without tickets on loopback only.
+   */
+  authSecret?: string;
+  /**
+   * Room name tickets must carry for this server. Every station, replay and
+   * lobby room shares the Colyseus room name, so the default is that name
+   * and a station move needs no new sign-in. A plain 1-64 char room name.
+   */
+  examRoomName?: string;
+  /** SIGN2 test seam: ticket-verifier clock in unix seconds (defaults to the wall clock). */
+  ticketNow?: () => number;
   /** Directory for the review-safe conversation trace file (<roomId>.conversation-trace.json), written on room dispose and again on close (same content). Omit to disable. */
   traceDir?: string;
   /**
@@ -117,6 +140,8 @@ export interface EncounterServerOptions {
 /** Handle to a running encounter server with its bound address. */
 export interface EncounterServer {
   port: number;
+  /** Bound host (127.0.0.1 unless configured otherwise). */
+  host: string;
   url: string;
   /** Stable-serialized authoritative state of the latest live room. */
   getStateJSON(): string;
@@ -135,6 +160,34 @@ export interface EncounterServer {
 export async function createEncounterServer(
   options: EncounterServerOptions = {},
 ): Promise<EncounterServer> {
+  // SIGN2 host gate: ticket-less entry is loopback local development only.
+  // Any other address needs a real secret: OPENCLINXR_AUTH_SECRET (or the
+  // authSecret option) of at least 32 characters that is not the repo's
+  // local-development constant. The refusal never names a secret value.
+  const host = options.host ?? "127.0.0.1";
+  if (typeof host !== "string" || host.trim().length === 0) {
+    throw new Error("bad-host: host must be a non-empty string");
+  }
+  // biome-ignore lint/complexity/useLiteralKeys: tsc noPropertyAccessFromIndexSignature mandates bracket access on process.env.
+  const envSecret = process.env["OPENCLINXR_AUTH_SECRET"];
+  const suppliedSecret = options.authSecret ?? envSecret;
+  const ticketSecret = typeof suppliedSecret === "string" && suppliedSecret.trim().length > 0 ? suppliedSecret : null;
+  const loopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
+  const realSecret = ticketSecret !== null && ticketSecret.length >= 32 && ticketSecret !== DEFAULT_DEV_AUTH_SECRET;
+  if (!loopbackHost && !realSecret) {
+    throw new Error(
+      "refusing to start: a non-loopback xr-sync server needs OPENCLINXR_AUTH_SECRET (at least 32 characters, not the local development default)",
+    );
+  }
+  const examRoomName = options.examRoomName ?? ENCOUNTER_ROOM_NAME;
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u.test(examRoomName)) {
+    throw new Error("bad-examRoomName: examRoomName must be a short plain room name");
+  }
+  const ticketAuth = createRoomTicketAuth({
+    secret: ticketSecret,
+    examRoomName,
+    ...(options.ticketNow === undefined ? {} : { nowSeconds: options.ticketNow }),
+  });
   const httpServer = createServer();
   // C15: the session boots from the factory blueprint when given (stations,
   // timing, and labels all derive from it); inline stations/timing keep the
@@ -203,6 +256,17 @@ export async function createEncounterServer(
     protected override stationNoteMaxChars = noteMaxChars;
     protected override stationBinding: StationBinding = binding;
     protected override encounterCheckpointStore = options.checkpointStore ?? null;
+
+    // SIGN2: the ticket-mode static gate (runs at matchmaking, before a seat
+    // is reserved). Ticket-less servers return true here so the instance
+    // onAuth keeps the local path. The verified claims ride the seat
+    // reservation as the client's auth data; rotations carry them onward.
+    static override async onAuth(token: string, joinOptions: unknown, context: AuthContext): Promise<unknown> {
+      if (ticketAuth.secret === null) {
+        return true;
+      }
+      return authenticateRoomTicket(ticketAuth, token, joinOptions, "live", context.ip);
+    }
   }
   const server = new Server({
     // dev-server.ts owns SIGTERM/SIGINT. Prevent each in-process server
@@ -254,15 +318,18 @@ export async function createEncounterServer(
       }
     }
     const replayBinding: StationReplayBinding = { replay, loadError, stepMs, replayDir, stationFailures: replay?.failures ?? new Map(), score: scenarioRubrics !== null ? { scoreDir, rubric: null, scenarioRubrics } : { scoreDir, rubric: parseReviewRubric(options.reviewRubric) }, captions };
-    server.define(ENCOUNTER_ROOM_NAME, createStationReplayRoomClass(replayBinding));
+    server.define(ENCOUNTER_ROOM_NAME, createStationReplayRoomClass(replayBinding, ticketAuth));
   } else {
     server.define(ENCOUNTER_ROOM_NAME, ConfiguredEncounterRoom);
   }
-  // Loopback only: the url dials 127.0.0.1, and a wildcard bind lets another
-  // process take 127.0.0.1:<port> on macOS and answer this server's clients.
-  await server.listen(options.port ?? 0, "127.0.0.1");
+  // Loopback by default: a wildcard bind lets another process take
+  // 127.0.0.1:<port> on macOS and answer this server's clients. A configured
+  // host is bound as given (the SIGN2 gate above refuses a non-loopback
+  // host without a real ticket secret).
+  await server.listen(options.port ?? 0, host);
   const address = httpServer.address() as AddressInfo | null;
   const port = address?.port ?? options.port ?? 0;
+  const urlHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
 
   // C11: on a replay-only server there is no live room by construction (the
   // replay rooms hold no live state). Name the replay server in the error so
@@ -273,7 +340,8 @@ export async function createEncounterServer(
     const replayError = "no live encounter room: this is a replay server (join a replayStationId room to review)";
     return {
       port,
-      url: `ws://127.0.0.1:${port}`,
+      host,
+      url: `ws://${urlHost}:${port}`,
       getStateJSON(): string {
         throw new Error(replayError);
       },
@@ -297,7 +365,8 @@ export async function createEncounterServer(
 
   return {
     port,
-    url: `ws://127.0.0.1:${port}`,
+    host,
+    url: `ws://${urlHost}:${port}`,
     getStateJSON(): string {
       const room = getLatestRoom();
       if (!room?.state) {

@@ -30,6 +30,7 @@ import {
 } from "./faculty-score.js";
 import { REVIEW_PACKET_SCHEMA, type ReviewPacketFile, readPacketNoteText } from "./review-packet-file.js";
 import type { LoadedStationReplay } from "./station-replay-loading.js";
+import { ticketClaimsOf } from "./room-auth.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -188,6 +189,7 @@ export function buildScenarioReviewPacket(
   replay: LoadedStationReplay,
   scoreDir: string,
   resolveRubric: (stationId: string) => { scenarioId: string; rubric: ReviewRubricItem[] } | null,
+  signedOffBy?: string,
 ): { ok: true; packet: ReviewPacketFile } | { ok: false; reason: string } {
   const stations: ReviewPacketFile["stations"] = [];
   let totalChecked = 0;
@@ -210,7 +212,7 @@ export function buildScenarioReviewPacket(
       turnEnds: station.turns.map((turn) => turn.end),
       notePresent: station.entry.notePresent === true,
       noteText: station.entry.notePresent === true ? readPacketNoteText(replayDir, lobby.stationId, noteFile) : null,
-      score: { items: file.items, checkedCount: file.checkedCount, rubricSize: file.rubricSize },
+      score: { items: file.items, checkedCount: file.checkedCount, rubricSize: file.rubricSize, ...(typeof file.scoredBy === "string" ? { scoredBy: file.scoredBy } : {}) },
     });
     totalChecked += file.checkedCount;
     totalPossible += resolved.rubric.length;
@@ -224,6 +226,7 @@ export function buildScenarioReviewPacket(
       stations,
       totalChecked,
       totalPossible,
+      ...(typeof signedOffBy === "string" && signedOffBy !== "" ? { signedOffBy } : {}),
     },
   };
 }
@@ -259,7 +262,7 @@ export function handleScenarioScoreIntent(
   stationId: string,
   scenarioId: string,
   rubric: ReviewRubricItem[] | null,
-  client: { sessionId: string; send(type: string, message: unknown): void },
+  client: { sessionId: string; auth?: unknown; send(type: string, message: unknown): void },
   message: unknown,
 ): void {
   if (!isRecord(message)) {
@@ -278,7 +281,7 @@ export function handleScenarioScoreIntent(
     client.send("reject", { seq, reason: verdict.reason });
     return;
   }
-  const file = buildFacultyScore(stationId, rubric, verdict.checked, scenarioId);
+  const file = buildFacultyScore(stationId, rubric, verdict.checked, scenarioId, ticketClaimsOf(client.auth)?.subject);
   if (!writeFacultyScore(scoreDir, stationId, file)) {
     client.send("reject", { seq, reason: SCORE_WRITE_FAILED_REASON });
     return;

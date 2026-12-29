@@ -10,6 +10,28 @@
     ]
   },
   {
+    "provider": "@openclinxr/auth",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AuthIdentity",
+        "kind": "type"
+      },
+      {
+        "name": "DEFAULT_DEV_AUTH_SECRET",
+        "kind": "runtime"
+      },
+      {
+        "name": "signExamRoomTicket",
+        "kind": "runtime"
+      },
+      {
+        "name": "verifyExamRoomTicket",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/conversation-policy",
     "entrypoint": ".",
     "names": [

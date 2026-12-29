@@ -243,6 +243,8 @@ export interface RotationLearner {
   sessionId: string;
   /** "learner" (default) or "observer": observers rotate on the same path with role preserved. */
   role?: "learner" | "observer";
+  /** Verified ticket claims from the first join, carried onto the next seat so the move needs no new sign-in. */
+  auth?: unknown;
   send(type: string, message: unknown): void;
 }
 
@@ -340,7 +342,7 @@ export async function driveStationRotation(step: RotationStep): Promise<boolean>
         faults.failNext -= 1;
         throw new Error("rotation-fault");
       }
-      return mm.reserveSeatFor(room, options);
+      return mm.reserveSeatFor(room, options, participant.auth);
     };
     if (faults.bogusRotate) {
       // C8 fault seam: a bogus rotate payload exercises the client
@@ -442,6 +444,7 @@ export async function driveRoomRotation(host: RoomRotationHost, roomName: string
       .map((client) => ({
         sessionId: client.sessionId,
         role: "observer" as const,
+        auth: client.auth,
         send: (type: string, message: unknown): void => {
           client.send(type, message);
         },

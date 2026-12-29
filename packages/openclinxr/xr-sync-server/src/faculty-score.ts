@@ -16,6 +16,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ticketClaimsOf } from "./room-auth.js";
 
 /** Schema tag written into every persisted faculty-score file. */
 export const FACULTY_SCORE_SCHEMA = "openclinxr.xr-sync.faculty-score.v1";
@@ -67,6 +68,12 @@ export interface LobbyScore {
 export interface FacultyScoreFile {
   schema: string;
   stationId: string;
+  /**
+   * SIGN2: the ticket subject that scored, present only on ticket-mode
+   * scores (ticket-less local scores stay byte-identical to before). Always
+   * read from the verified ticket, never from the intent payload.
+   */
+  scoredBy?: string;
   /**
    * C20 the station's own scenario id (present only on scores written against
    * a scenarios bank; absent on C13 single-rubric scores so their exact JSON
@@ -175,6 +182,7 @@ export function buildFacultyScore(
   rubric: ReviewRubricItem[],
   checked: boolean[],
   scenarioId?: string,
+  scoredBy?: string,
 ): FacultyScoreFile {
   return {
     schema: FACULTY_SCORE_SCHEMA,
@@ -183,6 +191,7 @@ export function buildFacultyScore(
     items: rubric.map((entry, index) => ({ id: entry.id, checked: checked[index] === true })),
     checkedCount: checked.filter((value) => value).length,
     rubricSize: rubric.length,
+    ...(typeof scoredBy === "string" && scoredBy !== "" ? { scoredBy } : {}),
   };
 }
 
@@ -314,7 +323,7 @@ export function handleReplayReviewIntent(
   state: ReplayReviewState,
   score: FacultyScoreBinding,
   stationId: string,
-  client: { sessionId: string; send(type: string, message: unknown): void },
+  client: { sessionId: string; auth?: unknown; send(type: string, message: unknown): void },
   message: unknown,
   launchLobby: (onFailed: () => void) => void,
 ): void {
@@ -347,7 +356,7 @@ export function handleReplayReviewIntent(
       client.send("reject", { seq, reason: verdict.reason });
       return;
     }
-    const file = buildFacultyScore(stationId, score.rubric, verdict.checked);
+    const file = buildFacultyScore(stationId, score.rubric, verdict.checked, undefined, ticketClaimsOf(client.auth)?.subject);
     if (!writeFacultyScore(score.scoreDir, stationId, file)) {
       client.send("reject", { seq, reason: SCORE_WRITE_FAILED_REASON });
       return;

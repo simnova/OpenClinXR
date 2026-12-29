@@ -96,12 +96,15 @@ if (speech.recognizer !== null) {
   console.log(`xr-sync speech unavailable: ${speech.reason}`);
 }
 
+// biome-ignore lint/complexity/useLiteralKeys: tsc noPropertyAccessFromIndexSignature mandates bracket access on process.env.
+const devHost = process.env["HOST"];
+const hostOption = devHost !== undefined && devHost !== "" ? { host: devHost } : {};
 server = await createEncounterServer(
   speech.recognizer !== null
-    ? { port, examBlueprint: stack.examBlueprint, scenarios: stack.scenarios, dialogueSeeds: stack.dialogueSeeds, speechRecognizer: speech.recognizer, ...(traceDir === undefined ? {} : { traceDir, checkpointStore: checkpointStore! }) }
-    : { port, examBlueprint: stack.examBlueprint, scenarios: stack.scenarios, dialogueSeeds: stack.dialogueSeeds, ...(traceDir === undefined ? {} : { traceDir, checkpointStore: checkpointStore! }) },
+    ? { port, ...hostOption, examBlueprint: stack.examBlueprint, scenarios: stack.scenarios, dialogueSeeds: stack.dialogueSeeds, speechRecognizer: speech.recognizer, ...(traceDir === undefined ? {} : { traceDir, checkpointStore: checkpointStore! }) }
+    : { port, ...hostOption, examBlueprint: stack.examBlueprint, scenarios: stack.scenarios, dialogueSeeds: stack.dialogueSeeds, ...(traceDir === undefined ? {} : { traceDir, checkpointStore: checkpointStore! }) },
 );
-console.log(`xr-sync listening ws://127.0.0.1:${server.port} instance=${instance}`);
+console.log(`xr-sync listening ${server.url} instance=${instance}`);
 if (closing) {
   await server.close().catch(() => undefined);
 }

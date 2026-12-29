@@ -29,9 +29,8 @@ export type SignExamRoomTicketResult = {
 
 /**
  * Sign a short-lived exam-room ticket (HS256, same construction the API token
- * verifier accepts). The verifier for tickets is deliberately not published
- * here yet; the room side adds it with its real consumer. Error messages are
- * fixed codes and never include the secret or the ticket.
+ * verifier accepts). Error messages are fixed codes and never include the
+ * secret or the ticket.
  */
 export function signExamRoomTicket(input: SignExamRoomTicketInput): SignExamRoomTicketResult {
   const secret = requireNonEmptySecret(input.secret);
@@ -82,6 +81,117 @@ export function signExamRoomTicket(input: SignExamRoomTicketInput): SignExamRoom
 
 function isExamRoomTicketPurpose(value: unknown): value is ExamRoomTicketPurpose {
   return value === "learner" || value === "observer" || value === "review";
+}
+
+export type VerifyExamRoomTicketInput = {
+  token: string;
+  secret: string;
+  /** Clock skew tolerance in seconds for expiry (default 0: tickets live 60 seconds). */
+  clockToleranceSeconds?: number;
+  /** Optional now override (unix seconds). */
+  now?: number;
+};
+
+/** Claims carried by a verified exam-room ticket. Never includes the ticket itself. */
+export type ExamRoomTicketClaims = {
+  subject: string;
+  role: AuthRole;
+  learnerId: string;
+  purpose: ExamRoomTicketPurpose;
+  room: string;
+  jti: string;
+  issuedAt: number;
+  expiresAt: number;
+};
+
+export type VerifyExamRoomTicketResult =
+  | { ok: true; ticket: ExamRoomTicketClaims }
+  | { ok: false; error: "invalid_token" | "token_expired" | "invalid_claims" };
+
+/**
+ * Verify an exam-room ticket: HS256 signature with the shared secret, the
+ * exam-room audience, every claim the signer writes, and expiry. A plain API
+ * token (no audience) is refused here just as a ticket is refused as an API
+ * token. Error codes are fixed and never include the secret or the ticket.
+ */
+export function verifyExamRoomTicket(input: VerifyExamRoomTicketInput): VerifyExamRoomTicketResult {
+  const secret = requireNonEmptySecret(input.secret);
+  if (typeof input.token !== "string" || input.token.length === 0) {
+    return { ok: false, error: "invalid_token" };
+  }
+  const parts = input.token.split(".");
+  if (parts.length !== 3) {
+    return { ok: false, error: "invalid_token" };
+  }
+  const [encodedHeader, encodedPayload, encodedSignature] = parts as [string, string, string];
+  if (!encodedHeader || !encodedPayload || !encodedSignature) {
+    return { ok: false, error: "invalid_token" };
+  }
+  const signingInput = `${encodedHeader}.${encodedPayload}`;
+  if (!safeEqualBase64Url(encodedSignature, hmacSha256Base64Url(signingInput, secret))) {
+    return { ok: false, error: "invalid_token" };
+  }
+  let header: unknown;
+  let payload: unknown;
+  try {
+    header = JSON.parse(base64UrlDecodeToString(encodedHeader));
+    payload = JSON.parse(base64UrlDecodeToString(encodedPayload));
+  } catch {
+    return { ok: false, error: "invalid_token" };
+  }
+  if (!isRecord(header) || header["alg"] !== "HS256" || header["typ"] !== "JWT") {
+    return { ok: false, error: "invalid_token" };
+  }
+  if (!isRecord(payload)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (payload["aud"] !== EXAM_ROOM_TICKET_AUDIENCE) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  const sub = payload["sub"];
+  const role = payload["role"];
+  const learnerId = payload["learnerId"];
+  const purpose = payload["purpose"];
+  const room = payload["room"];
+  const jti = payload["jti"];
+  const iat = payload["iat"];
+  const exp = payload["exp"];
+  if (typeof sub !== "string" || sub.trim().length === 0) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (!isAuthRole(role)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (typeof learnerId !== "string" || learnerId.trim().length === 0) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (!isExamRoomTicketPurpose(purpose)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if ((purpose === "observer" || purpose === "review") && role === "learner") {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (typeof room !== "string" || room.trim().length === 0) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (typeof jti !== "string" || jti.trim().length === 0) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (typeof iat !== "number" || !Number.isFinite(iat)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (typeof exp !== "number" || !Number.isFinite(exp)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  const now = input.now ?? Math.floor(Date.now() / 1000);
+  const tolerance = input.clockToleranceSeconds ?? 0;
+  if (now > exp + tolerance) {
+    return { ok: false, error: "token_expired" };
+  }
+  return {
+    ok: true,
+    ticket: { subject: sub, role, learnerId, purpose, room, jti, issuedAt: iat, expiresAt: exp },
+  };
 }
 
 /**

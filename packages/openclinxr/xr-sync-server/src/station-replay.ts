@@ -20,7 +20,7 @@
  * Unknown or missing replayStationId refuses the join with a named error.
  */
 
-import type { Client } from "@colyseus/core";
+import type { AuthContext, Client } from "@colyseus/core";
 import { MapSchema } from "@colyseus/schema";
 import type { ConversationTraceEvent } from "@xr-sync-server-lib/conversation-trace";
 import { replayBaselineForCast } from "@xr-sync-server-lib/conversation-trace";
@@ -55,6 +55,7 @@ export { REPLAY_READ_ONLY_REASON } from "./faculty-score.js";
 
 import { parseEncounterRole } from "./observer.js";
 import type { EncounterRoomOptions } from "./room-types.js";
+import { authenticateRoomTicket, type RoomTicketAuthState } from "./room-auth.js";
 import {
   handleScenarioScoreIntent,
   readScenarioLobbyScores,
@@ -110,7 +111,7 @@ function isScoreStationIntent(message: unknown): boolean {
  * null, so flush/dispose never touch the replay directory); onCreate, auth,
  * join, intents, and dispose are all replay-owned here, never the live path.
  */
-export function createStationReplayRoomClass(binding: StationReplayBinding): typeof EncounterRoom {
+export function createStationReplayRoomClass(binding: StationReplayBinding, ticketAuth: RoomTicketAuthState): typeof EncounterRoom {
   class StationReplayRoom extends EncounterRoom {
     private replayStation: LoadedReplayStation | null = null;
     private replayTurnsById = new Map<number, LoadedReplayStation["turns"][number]>();
@@ -123,6 +124,16 @@ export function createStationReplayRoomClass(binding: StationReplayBinding): typ
     private lobbyLaunchPending = false;
     /** C14 per-replay-room return guard: a lobby launches back at most once. */
     private replayReturnGuard = { returnPending: false };
+
+    // SIGN2: ticket-mode static gate for replay and lobby joins (a review
+    // ticket only). Lobby launches and return-to-lobby seats are server
+    // reservations carrying the verified claims, so no new ticket is asked.
+    static override async onAuth(token: string, options: unknown, context: AuthContext): Promise<unknown> {
+      if (ticketAuth.secret === null) {
+        return true;
+      }
+      return authenticateRoomTicket(ticketAuth, token, options, "replay", context.ip);
+    }
 
     override async onCreate(options?: EncounterRoomOptions): Promise<void> {
       if (binding.loadError !== null || binding.replay === null) {

@@ -9,7 +9,8 @@
       "parseBearerAuthorization",
       "resolveSessionLearnerId",
       "signExamRoomTicket",
-      "verifyAuthToken"
+      "verifyAuthToken",
+      "verifyExamRoomTicket"
     ]
   }
 }

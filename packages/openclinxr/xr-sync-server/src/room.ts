@@ -48,6 +48,7 @@ import {
 import type { TopicAnswer } from "@xr-sync-server-lib/topic-menu";
 import { setTopicMenuState, topicMenuForCast, topicMenuTags, trackAskedTopics } from "@xr-sync-server-lib/topic-menu";
 import { parseResumeKey, type EncounterCheckpoint, type EncounterCheckpointStore } from "./encounter-checkpoint.js";
+import { ticketClaimsOf } from "./room-auth.js";
 
 /** Matchmaking name clients join to reach the authoritative encounter room. */
 export const ENCOUNTER_ROOM_NAME = "encounter";
@@ -315,7 +316,9 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
       resume: checkpoint?.state ?? null,
       onCheckpoint: () => { this.queueCheckpoint(); },
       // C1b: one registration serves every client; membership is checked at receipt.
-      onReady: (handler) => this.onMessage("ready", handler),
+      // SIGN2: learners are keyed by learnerId in ticket mode (and by the resumed
+      // seat in ticket-less resume), so translate through the session mapping.
+      onReady: (handler) => this.onMessage("ready", (client) => handler({ sessionId: this.learnerIdByClientSession.get(client.sessionId) ?? client.sessionId })),
     });
     // C7 isolation: non-first stations are server-created rooms for rotated learners only.
     if (station.stationIndex > 0) {
@@ -357,9 +360,14 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
   }
 
   override onJoin(client: Client, options?: EncounterRoomOptions): void {
+    // SIGN2: a ticket-mode join carries its verified claims as client.auth
+    // (from the matchmaking static gate, or a server reservation carrying
+    // them on rotation). Role and learner then come from the ticket only.
+    // Ticket-less joins keep the option-based role below exactly as before.
+    const ticketClaims = ticketClaimsOf(client.auth);
     // Role re-parsed at join (onAuth already refused unknown roles; this
     // throw is the backstop when onAuth is bypassed).
-    const role = parseEncounterRole(options);
+    const role = ticketClaims === null ? parseEncounterRole(options) : ticketClaims.purpose === "observer" ? "observer" : "learner";
     // C7 isolation backstop: consume the rotation nonce for non-first rooms.
     if (!consumeRotateTokenForJoin(this.state.stationIndex, this.stationBinding.joinNonces, options)) {
       throw new Error("c7-no-rotation-token");
@@ -372,7 +380,13 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
       return;
     }
     const requested = isRecord(options) ? options["resumeLearnerId"] : undefined;
-    const learnerId = typeof requested === "string" && this.state.learners.has(requested) ? requested : client.sessionId;
+    // Ticket mode seats the learner under the ticket's learnerId (the static
+    // gate already refused a resume id naming anyone else), so a fresh
+    // ticket after a restart resumes the same entry. Ticket-less joins keep
+    // the session-id seat and its resumeLearnerId reclaim exactly as before.
+    const learnerId = ticketClaims !== null
+      ? ticketClaims.learnerId
+      : typeof requested === "string" && this.state.learners.has(requested) ? requested : client.sessionId;
     this.learnerIdByClientSession.set(client.sessionId, learnerId);
     const selected = this.selectedActor.get(learnerId);
     if (selected !== undefined) this.selectedActor.set(client.sessionId, selected);

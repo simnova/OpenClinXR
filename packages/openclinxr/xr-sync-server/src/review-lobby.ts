@@ -146,9 +146,11 @@ export async function launchLobbyStationReplay(roomName: string, stationId: stri
   const next = await matchMaker.createRoom(roomName, { replayStationId: stationId });
   let reservation: unknown;
   try {
-    reservation = await matchMaker.reserveSeatFor(next, { replayStationId: stationId });
+    // SIGN2: the lobby client's verified ticket claims ride the seat, so the
+    // replay join needs no new sign-in and scoring keeps the ticket subject.
+    reservation = await matchMaker.reserveSeatFor(next, { replayStationId: stationId }, client.auth);
   } catch {
-    reservation = await matchMaker.reserveSeatFor(next, { replayStationId: stationId });
+    reservation = await matchMaker.reserveSeatFor(next, { replayStationId: stationId }, client.auth);
   }
   client.send("rotate", reservation);
 }
@@ -163,9 +165,9 @@ export async function launchReplayReturnToLobby(roomName: string, client: Client
   const next = await matchMaker.createRoom(roomName, { reviewLobby: true });
   let reservation: unknown;
   try {
-    reservation = await matchMaker.reserveSeatFor(next, { reviewLobby: true });
+    reservation = await matchMaker.reserveSeatFor(next, { reviewLobby: true }, client.auth);
   } catch {
-    reservation = await matchMaker.reserveSeatFor(next, { reviewLobby: true });
+    reservation = await matchMaker.reserveSeatFor(next, { reviewLobby: true }, client.auth);
   }
   client.send("rotate", reservation);
 }

@@ -43,6 +43,7 @@ import { REVIEW_PACKET_SCHEMA, type ReviewPacketFile, type ReviewPacketStation, 
 import type { EncounterStateInstance } from "@xr-sync-server-lib/topic-menu";
 import type { LoadedStationReplay } from "./station-replay-loading.js";
 import { buildScenarioReviewPacket, writeScenarioReviewPacket } from "./scenario-rubric.js";
+import { ticketClaimsOf } from "./room-auth.js";
 
 export { REVIEW_PACKET_SCHEMA, type ReviewPacketFile, type ReviewPacketStation, readPacketNoteText } from "./review-packet-file.js";
 
@@ -122,6 +123,7 @@ export function buildReviewPacket(
   replayDir: string,
   replay: LoadedStationReplay,
   score: FacultyScoreBinding,
+  signedOffBy?: string,
 ): { ok: true; packet: ReviewPacketFile } | { ok: false; reason: string } {
   if (score.scoreDir === null || score.rubric === null) {
     return { ok: false, reason: SCORING_DISABLED_REASON };
@@ -142,7 +144,7 @@ export function buildReviewPacket(
       turnEnds: station.turns.map((turn) => turn.end),
       notePresent: station.entry.notePresent === true,
       noteText: station.entry.notePresent === true ? readPacketNoteText(replayDir, lobby.stationId, noteFile) : null,
-      score: { items: file.items, checkedCount: file.checkedCount, rubricSize: file.rubricSize },
+      score: { items: file.items, checkedCount: file.checkedCount, rubricSize: file.rubricSize, ...(typeof file.scoredBy === "string" ? { scoredBy: file.scoredBy } : {}) },
     });
     totalChecked += file.checkedCount;
   }
@@ -155,6 +157,7 @@ export function buildReviewPacket(
       stations,
       totalChecked,
       totalPossible: replay.lobbyStations.length * score.rubric.length,
+      ...(typeof signedOffBy === "string" && signedOffBy !== "" ? { signedOffBy } : {}),
     },
   };
 }
@@ -226,7 +229,7 @@ export function handleLobbyFinalizeIntent(
     return;
   }
   if (resolveScenarioRubric !== undefined) {
-    const built = buildScenarioReviewPacket(replayDir, replay, score.scoreDir, resolveScenarioRubric);
+    const built = buildScenarioReviewPacket(replayDir, replay, score.scoreDir, resolveScenarioRubric, ticketClaimsOf(client.auth)?.subject);
     if (!built.ok) {
       client.send("reject", { seq, reason: built.reason });
       return;
@@ -244,7 +247,7 @@ export function handleLobbyFinalizeIntent(
     client.send("ack", { seq, serverTs: Date.now() });
     return;
   }
-  const built = buildReviewPacket(replayDir, replay, score);
+  const built = buildReviewPacket(replayDir, replay, score, ticketClaimsOf(client.auth)?.subject);
   if (!built.ok) {
     client.send("reject", { seq, reason: built.reason });
     return;

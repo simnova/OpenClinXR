@@ -13,10 +13,10 @@ export interface ReviewPacketStation {
   turnEnds: string[];
   notePresent: boolean;
   noteText: string | null;
-  score: { items: { id: string; checked: boolean }[]; checkedCount: number; rubricSize: number };
+  score: { items: { id: string; checked: boolean }[]; checkedCount: number; rubricSize: number; scoredBy?: string };
 }
 
-/** Persisted faculty review packet (review-safe: no identity, no labels, no timestamps). */
+/** Persisted faculty review packet (review-safe: no labels, no timestamps; SIGN2 adds the signing ticket subject only in ticket mode). */
 export interface ReviewPacketFile {
   schema: string;
   sessionComplete: boolean;
@@ -24,6 +24,7 @@ export interface ReviewPacketFile {
   stations: ReviewPacketStation[];
   totalChecked: number;
   totalPossible: number;
+  signedOffBy?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
