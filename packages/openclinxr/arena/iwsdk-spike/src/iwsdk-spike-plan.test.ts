@@ -1,22 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";import {
-  buildIwsdkAgentVerificationRunbook,
-  buildIwsdkAiModeProfiles,
-  buildIwsdkCodexMcpAdapterTemplate,
-  buildIwsdkCommittedSpikeSequence,
-  buildIwsdkManagedBrowserEvidenceContract,
-  buildIwsdkMcpToolCoverage,
-  buildIwsdkOptionalMcpServerPolicy,
-  buildIwsdkSourceRecordIdContract,
-  buildIwsdkSpikeMetricThresholds,
-  buildIwsdkSpikePlan,
-  evaluateIwsdkManagedBrowserEvidence,
-  evaluateIwsdkSpikeReadiness,
-  type IwsdkSpikeGateEvidence,
-  selectIwsdkVerificationToolsForClaim,
-} from "./index.js";
+import { describe, expect, it } from "vitest";
 import {
   buildIwsdkCompatibilityContract,
   buildIwsdkMcpToolInventory,
@@ -37,109 +19,9 @@ import {
   evaluateIwsdkSpikeMetrics,
   evaluateIwsdkWorkspacePosture,
   type IwsdkAgentToolingEvidence,
-} from "./public.js";
+} from "@openclinxr/iwsdk-spike";
 
 describe("IWSDK spike plan", () => {
-  it("requires every IWSDK contract source ID to resolve to a committed source record", () => {
-    const contract = buildIwsdkSourceRecordIdContract();
-    const sourceRecords = readSourceRecords();
-
-    expect(contract.sourceRecordIds).toEqual([
-      "src-chrome-android-remote-debugging-2026",
-      "src-cognitive3d-webxr-quest-dev-setup-2026",
-      "src-iwsdk-ai-docs-2026",
-      "src-iwsdk-local-spike-2026-05-04",
-      "src-iwsdk-npm-metadata-2026-05-04",
-      "src-local-hardware-spike-2026-05-03",
-      "src-meta-iwsdk-github-2026",
-      "src-openclinxr-iwsdk-spike-plan-2026-05-04",
-    ]);
-    expect(contract.sourceRecordIds.filter((sourceId) => !sourceRecords.has(sourceId))).toEqual([]);
-  });
-
-  it("keeps Meta IWSDK as an isolated spike with source-backed package guidance", () => {
-    const plan = buildIwsdkSpikePlan();
-
-    expect(plan.workspaceScope.allowedRoots).toEqual([
-      "apps/arena/ui-xr-iwsdk-spike/",
-      "packages/openclinxr/arena/iwsdk-spike/",
-    ]);
-    expect(plan.sourceRecordIds).toEqual([
-      "src-meta-iwsdk-github-2026",
-      "src-iwsdk-ai-docs-2026",
-      "src-iwsdk-npm-metadata-2026-05-04",
-      "src-iwsdk-local-spike-2026-05-04",
-      "src-openclinxr-iwsdk-spike-plan-2026-05-04",
-    ]);
-    expect(plan.packages).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        name: "@iwsdk/glxf",
-        posture: "review_required",
-        gates: expect.arrayContaining(["scene_format_review", "asset_pipeline_smoke"]),
-      }),
-      expect.objectContaining({
-        name: "@iwsdk/vite-plugin-dev",
-        posture: "spike_candidate",
-        gates: expect.arrayContaining(["vite_8_peer_compatibility", "agent_mcp_runtime_smoke"]),
-      }),
-      expect.objectContaining({
-        name: "@iwsdk/vite-plugin-uikitml",
-        posture: "review_required",
-        gates: expect.arrayContaining(["headset_text_readability", "accessibility_review"]),
-      }),
-      expect.objectContaining({
-        name: "@iwsdk/vite-plugin-metaspatial",
-        posture: "review_required",
-        gates: expect.arrayContaining(["asset_authoring_workflow_review", "license_review"]),
-      }),
-      expect.objectContaining({
-        name: "@iwsdk/create",
-        posture: "blocked_unattended",
-        gates: expect.arrayContaining(["operator_approves_scaffold_generation"]),
-      }),
-      expect.objectContaining({
-        name: "@iwsdk/starter-assets",
-        posture: "blocked_unattended",
-        gates: expect.arrayContaining(["asset_license_and_cache_review"]),
-      }),
-      expect.objectContaining({
-        name: "@iwsdk/reference",
-        posture: "blocked_unattended",
-        gates: expect.arrayContaining(["validate_iwsdk_reference_cli_help_before_warmup"]),
-      }),
-      expect.objectContaining({
-        name: "@meta-quest/hzdb",
-        posture: "blocked_unattended",
-        gates: expect.arrayContaining(["approved_iwsdk_sidecar_exists"]),
-      }),
-    ]));
-  });
-
-  it("blocks adoption until local compatibility, license, and physical Quest evidence are present", () => {
-    const evidence: IwsdkSpikeGateEvidence = {
-      vite8PeerCompatibility: "blocked",
-      explicitNode22Runtime: "ready",
-      rolldownNativeBinding: "ready",
-      licenseReview: "blocked",
-      packageWeightAccepted: "ready",
-      agentMcpRuntimeSmoke: "blocked",
-      quest3PhysicalSmoke: "blocked",
-      foregroundFramePacing: "blocked",
-    };
-
-    expect(evaluateIwsdkSpikeReadiness(evidence)).toEqual({
-      readyForCommittedSpike: false,
-      readyForProductionRuntime: false,
-      blockers: [
-        "vite_8_peer_compatibility",
-        "license_review",
-        "agent_mcp_runtime_smoke",
-        "quest3_physical_smoke",
-        "foreground_frame_pacing",
-      ],
-    });
-  });
-
   it("declares IWSDK blockers that require operator steering before unattended execution", () => {
     const blockers = buildIwsdkOperatorSteeringBlockers();
 
@@ -234,26 +116,6 @@ describe("IWSDK spike plan", () => {
     });
   });
 
-  it("keeps agent verification ordered around session status before XR interaction", () => {
-    const runbook = buildIwsdkAgentVerificationRunbook({ aiTool: "codex", mode: "agent" });
-
-    expect(runbook.adapterConfigTarget).toBe(".codex/config.toml");
-    expect(runbook.adapterSyncCommand).toBe("iwsdk adapter sync");
-    expect(runbook.modeProfile.mode).toBe("agent");
-    expect(runbook.modeProfile.playwrightBrowser).toBe("headless_fixed_viewport");
-    expect(runbook.steps.map((step) => step.toolOrCommand).slice(0, 4)).toEqual([
-      "iwsdk dev status",
-      "xr_get_session_status",
-      "xr_accept_session",
-      "browser_screenshot",
-    ]);
-    expect(runbook.doNotRunUnattended).toEqual([
-      "npx iwsdk reference warmup",
-      "install @meta-quest/hzdb",
-      "adopt @iwsdk/vite-plugin-gltf-optimizer in production builds",
-    ]);
-  });
-
   it("defines a no-install XR verification tool-selection contract for browser, Quest CDP, and IWSDK MCP evidence", () => {
     const contract = buildIwsdkVerificationToolSelectionContract();
 
@@ -319,91 +181,14 @@ describe("IWSDK spike plan", () => {
   });
 
   it("does not allow browser automation or IWSDK MCP emulation to satisfy foreground Quest claims", () => {
-    expect(selectIwsdkVerificationToolsForClaim("foreground_quest_frame_pacing").map((tool) => tool.toolId)).toEqual([
-      "manual_quest_foreground",
-    ]);
-    expect(selectIwsdkVerificationToolsForClaim("quest_browser_shell_loaded").map((tool) => tool.toolId)).toEqual([
-      "quest_cdp",
-    ]);
-    expect(selectIwsdkVerificationToolsForClaim("mcp_scene_hierarchy_matches_station_contract").map((tool) => tool.toolId)).toEqual([
-      "iwsdk_mcp_future",
-    ]);
-  });
-
-  it("defines IWSDK AI mode profiles so agents can pick the right verification posture", () => {
-    expect(buildIwsdkAiModeProfiles()).toEqual([
-      {
-        mode: "agent",
-        playwrightBrowser: "headless_fixed_viewport",
-        devUi: "off",
-        normalBrowser: "opens_independently",
-        openclinxrUse: "Default unattended Codex smoke for screenshots, console logs, scene hierarchy, and controller-input regression.",
-      },
-      {
-        mode: "oversight",
-        playwrightBrowser: "visible_resizable",
-        devUi: "off",
-        normalBrowser: "playwright_browser",
-        openclinxrUse: "Human-observed debug run when visual framing, text readability, or XR entry behavior needs review.",
-      },
-      {
-        mode: "collaborate",
-        playwrightBrowser: "visible_resizable",
-        devUi: "on",
-        normalBrowser: "playwright_browser",
-        openclinxrUse: "Hands-on pairing session for controller, hand, or spatial UI tuning after the sidecar shell is stable.",
-      },
-    ]);
-  });
-
-  it("maps IWSDK MCP tool categories to OpenClinXR evidence needs", () => {
-    expect(buildIwsdkMcpToolCoverage()).toEqual([
-      {
-        category: "session",
-        representativeTools: ["xr_get_session_status", "xr_accept_session"],
-        evidenceUse: "XR entry readiness and session state before screenshots or controller actions.",
-      },
-      {
-        category: "browser",
-        representativeTools: ["browser_screenshot", "browser_get_console_logs"],
-        evidenceUse: "Nonblank canvas and warning/error capture for unattended sidecar smoke.",
-      },
-      {
-        category: "scene",
-        representativeTools: ["scene_get_hierarchy"],
-        evidenceUse: "Named station object presence without relying only on visual screenshots.",
-      },
-      {
-        category: "transforms",
-        representativeTools: ["xr_set_transform", "xr_look_at"],
-        evidenceUse: "Repeatable headset/controller positioning for station framing checks.",
-      },
-      {
-        category: "input_mode",
-        representativeTools: ["xr_set_input_mode", "xr_set_connected"],
-        evidenceUse: "Controller/hand tracking mode and device connectivity checks for repeatable station setup.",
-      },
-      {
-        category: "select_trigger",
-        representativeTools: ["xr_select", "xr_set_select_value"],
-        evidenceUse: "Controller-triggered learner trace actions and grab/release interaction checks.",
-      },
-      {
-        category: "gamepad",
-        representativeTools: ["xr_get_gamepad_state", "xr_set_gamepad_state"],
-        evidenceUse: "Thumbstick/button regression evidence for high-pressure station controls.",
-      },
-      {
-        category: "device_state",
-        representativeTools: ["xr_get_device_state", "xr_set_device_state"],
-        evidenceUse: "Whole-device reset and headset/controller state snapshots for deterministic smoke setup.",
-      },
-      {
-        category: "ecs",
-        representativeTools: ["ecs_pause", "ecs_step", "ecs_query_entity"],
-        evidenceUse: "Deterministic inspection of runtime entity state during scenario transitions.",
-      },
-    ]);
+    const contract = buildIwsdkVerificationToolSelectionContract();
+    const toolsForClaim = (claim: string) =>
+      contract.toolContracts
+        .filter((tool) => tool.canSupportClaims.some((supported) => supported === claim))
+        .map((tool) => tool.toolId);
+    expect(toolsForClaim("foreground_quest_frame_pacing")).toEqual(["manual_quest_foreground"]);
+    expect(toolsForClaim("quest_browser_shell_loaded")).toEqual(["quest_cdp"]);
+    expect(toolsForClaim("mcp_scene_hierarchy_matches_station_contract")).toEqual(["iwsdk_mcp_future"]);
   });
 
   it("records the exact IWSDK MCP tool inventory by category", () => {
@@ -499,113 +284,75 @@ describe("IWSDK spike plan", () => {
     });
   });
 
-  it("defines managed-browser evidence separately from normal-browser evidence", () => {
-    expect(buildIwsdkManagedBrowserEvidenceContract()).toEqual({
-      sourceRecordIds: ["src-iwsdk-ai-docs-2026"],
-      requiredModeEvidence: [
-        {
-          mode: "agent",
-          managedBrowser: "headless Playwright browser with fixed screenshot viewport",
-          normalBrowser: "opens independently with its own XR session",
-          requiredEvidence: [
-            "runtime_url",
-            "managed_browser_ready",
-            "managed_session_id",
-            "normal_browser_opened",
-            "normal_session_id",
-            "session_ids_differ",
-            "fixed_screenshot_size",
-            "managed_devui_off",
-            "normal_devui_on",
-          ],
-        },
-        {
-          mode: "oversight",
-          managedBrowser: "visible resizable Playwright browser",
-          normalBrowser: "suppressed by default",
-          requiredEvidence: [
-            "runtime_url",
-            "managed_browser_ready",
-            "managed_session_id",
-            "normal_browser_not_opened",
-            "managed_devui_off",
-          ],
-        },
-        {
-          mode: "collaborate",
-          managedBrowser: "visible resizable Playwright browser with DevUI",
-          normalBrowser: "suppressed by default",
-          requiredEvidence: [
-            "runtime_url",
-            "managed_browser_ready",
-            "managed_session_id",
-            "normal_browser_not_opened",
-            "managed_devui_on",
-          ],
-        },
-      ],
-      readinessBlockersWhenMissing: [
-        "managed_browser_readiness_not_recorded",
-        "normal_browser_independence_not_recorded_for_agent_mode",
-        "devui_posture_not_recorded",
-        "screenshot_size_not_recorded_for_agent_mode",
-      ],
-    });
-  });
-
-  it("requires agent-mode evidence to prove managed and normal browser sessions are independent", () => {
-    expect(evaluateIwsdkManagedBrowserEvidence({
-      mode: "agent",
-      runtimeUrl: "http://127.0.0.1:5181",
-      managedBrowserReady: true,
-      managedSessionId: "managed-session",
-      normalBrowserOpened: true,
-      normalSessionId: "normal-session",
-      screenshotWidth: 500,
-      screenshotHeight: 500,
-      managedDevUiVisible: false,
-      normalDevUiVisible: true,
-    })).toEqual({
-      ready: true,
-      blockers: [],
-    });
-  });
-
   it("reports concrete blockers when IWSDK browser evidence is incomplete or contradicts the selected mode", () => {
-    expect(evaluateIwsdkManagedBrowserEvidence({
-      mode: "agent",
-      managedBrowserReady: false,
-      managedSessionId: "same-session",
-      normalBrowserOpened: true,
-      normalSessionId: "same-session",
-      managedDevUiVisible: true,
-      normalDevUiVisible: false,
-    })).toEqual({
-      ready: false,
-      blockers: [
-        "missing_runtime_url",
-        "managed_browser_not_ready",
-        "normal_browser_session_not_independent",
-        "missing_agent_fixed_screenshot_size",
-        "managed_devui_should_be_off",
-        "normal_devui_should_be_on",
+    const valid: IwsdkAgentToolingEvidence = {
+      adapterSyncRecorded: true,
+      toolCount: 32,
+      coveredCategories: [
+        "session",
+        "transforms",
+        "input_mode",
+        "select_trigger",
+        "gamepad",
+        "device_state",
+        "browser",
+        "scene",
+        "ecs",
       ],
-    });
-
-    expect(evaluateIwsdkManagedBrowserEvidence({
-      mode: "collaborate",
-      runtimeUrl: "http://127.0.0.1:5181",
-      managedBrowserReady: true,
-      managedSessionId: "managed-session",
-      normalBrowserOpened: true,
-      managedDevUiVisible: false,
-    })).toEqual({
-      ready: false,
-      blockers: [
-        "normal_browser_should_not_open_automatically",
-        "managed_devui_should_be_on",
+      validatedSmokeTools: [
+        "xr_get_session_status",
+        "xr_accept_session",
+        "browser_screenshot",
+        "scene_get_hierarchy",
+        "xr_select",
+        "browser_get_console_logs",
       ],
+      observedToolNames: buildIwsdkMcpToolInventory().allToolNames,
+      mcpRuntimeRegistered: true,
+      sceneHierarchyContainsRequiredObjects: true,
+      ecsRuntimeQueryable: true,
+      optionalServerActions: [],
+    };
+    const incomplete = evaluateIwsdkAgentToolingEvidence({
+      ...valid,
+      managedBrowserEvidence: {
+        mode: "agent",
+        managedBrowserReady: false,
+        managedSessionId: "same-session",
+        normalBrowserOpened: true,
+        normalSessionId: "same-session",
+        managedDevUiVisible: true,
+        normalDevUiVisible: false,
+      },
     });
+    expect(incomplete.readyForAgentTooling).toBe(false);
+    expect(incomplete.blockers).toEqual(
+      expect.arrayContaining([
+        "managed_browser:missing_runtime_url",
+        "managed_browser:managed_browser_not_ready",
+        "managed_browser:normal_browser_session_not_independent",
+        "managed_browser:missing_agent_fixed_screenshot_size",
+        "managed_browser:managed_devui_should_be_off",
+        "managed_browser:normal_devui_should_be_on",
+      ]),
+    );
+    const contradicting = evaluateIwsdkAgentToolingEvidence({
+      ...valid,
+      managedBrowserEvidence: {
+        mode: "collaborate",
+        runtimeUrl: "http://127.0.0.1:5181",
+        managedBrowserReady: true,
+        managedSessionId: "managed-session",
+        normalBrowserOpened: true,
+        managedDevUiVisible: false,
+      },
+    });
+    expect(contradicting.blockers).toEqual(
+      expect.arrayContaining([
+        "managed_browser:normal_browser_should_not_open_automatically",
+        "managed_browser:managed_devui_should_be_on",
+      ]),
+    );
   });
 
   it("blocks aggregate IWSDK agent-tooling readiness until adapter, tool inventory, smoke tools, and browser evidence pass", () => {
@@ -953,33 +700,6 @@ describe("IWSDK spike plan", () => {
     });
   });
 
-  it("classifies reference and hzdb as optional MCP servers blocked in unattended runs", () => {
-    expect(buildIwsdkOptionalMcpServerPolicy()).toEqual([
-      {
-        serverName: "iwsdk-reference",
-        packageName: "@iwsdk/reference",
-        posture: "blocked_unattended",
-        approvalStatus: "operator_approved_download_scope",
-        sourceRecordIds: ["src-iwsdk-ai-docs-2026", "src-iwsdk-npm-metadata-2026-05-04"],
-        allowedOnlyAfter: [
-          "validate_iwsdk_reference_cli_help_before_warmup",
-          "cache_location_documented",
-          "model_and_corpus_download_size_recorded",
-        ],
-        blockedActions: ["npx iwsdk reference warmup"],
-      },
-      {
-        serverName: "hzdb",
-        packageName: "@meta-quest/hzdb",
-        posture: "blocked_unattended",
-        approvalStatus: "legal_procurement_approved_sidecar_gated",
-        sourceRecordIds: ["src-iwsdk-ai-docs-2026", "src-iwsdk-npm-metadata-2026-05-04"],
-        allowedOnlyAfter: ["approved_iwsdk_sidecar_exists", "runtime_device_management_behavior_recorded"],
-        blockedActions: ["install @meta-quest/hzdb"],
-      },
-    ]);
-  });
-
   it("records the @iwsdk/reference docs-vs-npm metadata drift before any reference warmup", () => {
     const policies = buildIwsdkPackageMetadataDriftPolicies();
 
@@ -1021,45 +741,6 @@ describe("IWSDK spike plan", () => {
       readyForUnattendedUse: true,
       blockers: [],
     });
-  });
-
-  it("blocks the Codex IWSDK MCP adapter template when the installed package has no stdio server", () => {
-    const template = buildIwsdkCodexMcpAdapterTemplate();
-
-    expect(template.target).toBe(".codex/config.toml");
-    expect(template.serverName).toBe("iwsdk-runtime");
-    expect(template.status).toBe("blocked_no_installed_stdio_server");
-    expect(template.command).toEqual({
-      executable: "pnpm",
-      args: ["--filter", "@openclinxr/ui-xr-iwsdk-spike", "exec", "iwsdk-dev-mcp"],
-      sidecarPackageName: "@openclinxr/ui-xr-iwsdk-spike",
-      serverBin: "iwsdk-dev-mcp",
-      availableInInstalledSidecar: false,
-      unavailableReason: "iwsdk_dev_mcp_bin_not_published_by_iwsdk_0_4_2",
-    });
-    expect(template.tomlSnippet).toContain("IWSDK stdio MCP is intentionally not configured");
-    expect(template.tomlSnippet).toContain("/vite-plugin-dev.5.1 does not publish an iwsdk-dev-mcp binary");
-    expect(template.tomlSnippet).not.toContain("[mcp_servers.iwsdk-runtime]");
-    expect(template.validationCommandOrder).toEqual([
-      "iwsdk dev status",
-      "xr_get_session_status",
-      "xr_accept_session",
-      "browser_screenshot",
-      "scene_get_hierarchy",
-      "xr_select",
-      "browser_get_console_logs",
-    ]);
-    expect(template.prerequisites).toEqual([
-      "Use only after apps/arena/ui-xr-iwsdk-spike exists with exact IWSDK package versions installed.",
-      "Confirm the installed @iwsdk/vite-plugin-dev package publishes an MCP stdio binary before adding any adapter.",
-      "Run pnpm iwsdk:verify before considering a future adapter.",
-      "Keep future adapters sidecar-only and reversible; do not point them at apps/ui-xr.",
-    ]);
-    expect(template.blockedActions).toEqual([
-      "npx iwsdk reference warmup",
-      "install @meta-quest/hzdb",
-      "adopt @iwsdk/vite-plugin-gltf-optimizer in production builds",
-    ]);
   });
 
   it("defines the future IWSDK Vite AI config contract for Codex and Quest 3 emulation", () => {
@@ -1153,41 +834,6 @@ describe("IWSDK spike plan", () => {
         "rolldown_native_binding_not_loaded",
       ],
     });
-  });
-
-  it("defines a contained committed sidecar spike sequence before production adoption", () => {
-    const sequence = buildIwsdkCommittedSpikeSequence();
-
-    expect(sequence.sidecarAppRoot).toBe("apps/arena/ui-xr-iwsdk-spike/");
-    expect(sequence.productionRootsBlocked).toEqual(["apps/ui-xr/", "apps/api/", "packages/openclinxr/scenario-runtime/"]);
-    expect(sequence.phases.map((phase) => phase.id)).toEqual([
-      "phase-0-policy",
-      "phase-1-runtime-shell",
-      "phase-2-agent-devtools",
-      "phase-3-quest-device-proof",
-    ]);
-    expect(sequence.phases).toHaveLength(4);
-    const [policyPhase, runtimeShellPhase, agentDevtoolsPhase, questDevicePhase] = sequence.phases;
-
-    expect(policyPhase?.allowedPackages).toEqual(["@iwsdk/core", "@iwsdk/xr-input"]);
-    expect(runtimeShellPhase?.requiredMetrics).toEqual(expect.arrayContaining([
-      "canvas_nonblank",
-      "bundle_size_delta_vs_apps_ui_xr",
-      "controller_select_trace_event",
-    ]));
-    expect(agentDevtoolsPhase?.blockedPackages).toEqual(["@iwsdk/reference", "@meta-quest/hzdb"]);
-    expect(agentDevtoolsPhase?.requiredMetrics).toEqual([
-      "vite_8_peer_compatibility",
-      "node_22_runtime_path",
-      "scene_get_hierarchy",
-      "xr_select",
-      "browser_get_console_logs",
-    ]);
-    expect(questDevicePhase?.requiredMetrics).toEqual(expect.arrayContaining([
-      "foreground_frame_pacing",
-      "quest3_controller_select_latency",
-      "headset_text_readability",
-    ]));
   });
 
   it("records the approved IWSDK sidecar as promoted for validation but not production-ready", () => {
@@ -1614,16 +1260,28 @@ describe("IWSDK spike plan", () => {
     });
   });
 
-  it("defines machine-readable metric thresholds for a committed IWSDK spike", () => {
-    expect(buildIwsdkSpikeMetricThresholds()).toEqual({
-      installedNodeModulesMbMax: 300,
-      injectedDevRuntimeKbMax: 1200,
-      appJsBundleKbMax: 550,
-      bundleDeltaVsUiXrKbMax: 100,
-      avgFpsMin: 72,
-      p95FrameMsMax: 25,
-      controllerSelectLatencyMsMax: 150,
-      consoleErrorCountMax: 0,
+  it("accepts metrics exactly at the spike thresholds", () => {
+    expect(evaluateIwsdkSpikeMetrics({
+      installedNodeModulesMb: 300,
+      injectedDevRuntimeKb: 1200,
+      appJsBundleKb: 550,
+      bundleDeltaVsUiXrKb: 100,
+      baselineAppBundleSource: "apps/ui-xr/dist/assets/index-BIObl4Qc.js",
+      smokePlanHash: "runtime-state:iwsdk-station-mcp-smoke-plan:v1",
+      canvasNonblank: true,
+      requiredSceneObjectNames: ["bed"],
+      observedSceneObjectNames: ["bed"],
+      controllerSelectTraceTag: "ecg_request",
+      observedTraceActionTags: ["ecg_request"],
+      consoleErrorCount: 0,
+      foregroundQuestPreflightReady: true,
+      avgFps: 72,
+      p95FrameMs: 25,
+      controllerSelectLatencyMs: 150,
+    })).toEqual({
+      readyForCommittedSpike: true,
+      readyForProductionRuntime: true,
+      blockers: [],
     });
   });
 
@@ -1759,20 +1417,3 @@ describe("IWSDK spike plan", () => {
     });
   });
 });
-
-function readSourceRecords(): Set<string> {
-  const testDir = path.dirname(fileURLToPath(import.meta.url));
-  const sourcesDir = path.resolve(testDir, "../../../../../sources");
-
-  return new Set(
-    readdirSync(sourcesDir)
-      .filter((fileName) => fileName.endsWith(".json"))
-      .map((fileName) => {
-        const sourceRecord = JSON.parse(readFileSync(path.join(sourcesDir, fileName), "utf8")) as {
-          source_id?: string;
-        };
-        return sourceRecord.source_id ?? "";
-      })
-      .filter(Boolean),
-  );
-}

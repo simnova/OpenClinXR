@@ -1,4 +1,3 @@
-packages/openclinxr/arena/iwsdk-spike/src/iwsdk-spike-plan.test.ts
 packages/openclinxr/arena/model-vetting/src/gnm-head-candidate.test.ts
 packages/openclinxr/data-mongodb/src/actor-turn-execution-ledger.test.ts
 packages/openclinxr/data-mongodb/src/exam-run-ledger.test.ts
