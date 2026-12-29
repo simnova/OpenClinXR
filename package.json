@@ -8,21 +8,27 @@
     "pnpm": ">=11.18.0"
   },
   "packageManager": "pnpm@11.18.0",
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "7.0.24",
+      "preferGlobalPath": "true"
+    }
+  },
   "scripts": {
     "agent:alignment": "tsx tools/agent-factory/check-coordination-alignment.ts",
     "docs:authority": "tsx tools/agent-factory/build-doc-authority-registry.ts",
     "agent:verify": "pnpm agent:alignment && pnpm pages:validate",
-    "packages:typecheck": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run typecheck --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
-    "packages:test": "tsx tools/openclinxr/openclaw/heavy-slot.ts packages-test -- env TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run test --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
-    "packages:build": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run build --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
-    "packages:typecheck:affected": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_SCM_BASE=\"${TURBO_SCM_BASE:-origin/main}\" TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run typecheck --affected --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
-    "packages:test:affected": "tsx tools/openclinxr/openclaw/heavy-slot.ts packages-test-affected -- env TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_SCM_BASE=\"${TURBO_SCM_BASE:-origin/main}\" TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run test --affected --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
-    "packages:lint:affected": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_SCM_BASE=\"${TURBO_SCM_BASE:-origin/main}\" TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run lint --affected --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
+    "packages:typecheck": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" node tools/agent-run.mjs turbo run typecheck --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
+    "packages:test": "tsx tools/openclinxr/openclaw/heavy-slot.ts packages-test -- env TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" node tools/agent-run.mjs turbo run test --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
+    "packages:build": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" node tools/agent-run.mjs turbo run build --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
+    "packages:typecheck:affected": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_SCM_BASE=\"${TURBO_SCM_BASE:-origin/main}\" TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" node tools/agent-run.mjs turbo run typecheck --affected --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
+    "packages:test:affected": "tsx tools/openclinxr/openclaw/heavy-slot.ts packages-test-affected -- env TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_SCM_BASE=\"${TURBO_SCM_BASE:-origin/main}\" TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" node tools/agent-run.mjs turbo run test --affected --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
+    "packages:lint:affected": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_SCM_BASE=\"${TURBO_SCM_BASE:-origin/main}\" TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" node tools/agent-run.mjs turbo run lint --affected --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
     "packages:typecheck:agent": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run typecheck --ui=stream --output-logs=errors-only --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
     "packages:test:agent": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run test --ui=stream --output-logs=errors-only --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'",
     "playwright:install": "playwright install --with-deps",
     "recipe:server": "tsx tools/openclinxr/recipe-graph/server-cli.ts",
-    "architecture": "tsx tools/openclinxr/openclaw/heavy-slot.ts architecture -- env TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run architecture --filter '@openclinxr/architecture-rules'",
+    "architecture": "tsx tools/openclinxr/openclaw/heavy-slot.ts architecture -- env TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" node tools/agent-run.mjs turbo run architecture --filter '@openclinxr/architecture-rules'",
     "boundaries": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo boundaries",
     "typecheck": "pnpm typecheck:strict && pnpm typecheck:relaxed && pnpm typecheck:guardrails && pnpm packages:typecheck",
     "typecheck:strict": "cellix-tsc --noEmit -p tsconfig.root-tools.json",
@@ -147,7 +153,7 @@
     "openclaw:ready": "tsx tools/agent-factory/check-openclaw-readiness.ts",
     "docs:evidence-index": "tsx tools/agent-factory/build-evidence-index.ts",
     "docs:worktree-cleanup": "tsx tools/agent-factory/build-worktree-cleanup-report.ts",
-    "packages:build:affected": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_SCM_BASE=\"${TURBO_SCM_BASE:-origin/main}\" TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" turbo run build --affected --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'"
+    "packages:build:affected": "TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 TURBO_SCM_BASE=\"${TURBO_SCM_BASE:-origin/main}\" TURBO_CACHE_DIR=\"${TURBO_CACHE_DIR:-$HOME/.cache/openclinxr/turbo}\" node tools/agent-run.mjs turbo run build --affected --filter '@openclinxr/*' --filter '@*-lib/*' --filter '@cellix/*'"
   },
   "devDependencies": {
     "@openclinxr/xr-capacity": "link:packages/openclinxr/xr-capacity",
@@ -211,6 +217,7 @@
     "three": "catalog:",
     "three-mesh-bvh": "0.9.14",
     "tinyglobby": "0.2.16",
+    "std-env": "4.3.0",
     "tsx": "catalog:",
     "turbo": "2.11.17",
     "typescript": "catalog:",

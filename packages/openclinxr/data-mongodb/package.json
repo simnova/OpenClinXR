@@ -38,11 +38,6 @@
     "vitest": "catalog:",
     "@openclinxr/scenario-fixtures": "workspace:*"
   },
-  "config": {
-    "mongodbMemoryServer": {
-      "version": "7.0.24"
-    }
-  },
   "files": [
     "dist"
   ]

@@ -10,6 +10,7 @@ const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
 /** Self-contained tools tests admitted to unit: temp-dir git/store fixtures, offline, no local asset store. */
 const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/openclinxr/asset-store/runtime-assets.test.ts",
+  "tools/agent-run.test.ts",
   "tools/spine/checks/unit.test.ts",
   "tools/spine/lib.test.ts",
   "tools/spine/scheduler.test.ts",
@@ -141,11 +142,12 @@ export const unitCheck: Check = {
     const laneB = laneBTestFiles(files);
     if (laneB.length === 0) fail("unit: Lane B selected 0 files; refusing to skip architecture-rules/tools tests");
 
+    // Failed suites only: runCmd keeps the last 60,000 characters, and passing suites pushed the error out.
     let mode = "full";
-    let turboArgs: string[] = ["exec", "turbo", "run", "test:unit", "--concurrency", String(workers)];
+    let turboArgs: string[] = ["exec", "turbo", "run", "test:unit", "--output-logs=errors-only", "--concurrency", String(workers)];
     const turboEnv: Record<string, string> = { TURBO_CACHE_DIR: turboCacheDir() };
     if (ctx.base !== undefined && ctx.globalReason === undefined) {
-      turboArgs = ["exec", "turbo", "run", "test:unit", "--affected", "--concurrency", String(workers)];
+      turboArgs = ["exec", "turbo", "run", "test:unit", "--output-logs=errors-only", "--affected", "--concurrency", String(workers)];
       turboEnv["TURBO_SCM_BASE"] = ctx.base;
       mode = `affected base=${ctx.base} changedFiles=${ctx.changed.length}`;
       logMode("unit", "affected", `base=${ctx.base} changed=${ctx.changed.length}; turbo --affected selects per-package test:unit tasks (file-set parity pre-checked)`);

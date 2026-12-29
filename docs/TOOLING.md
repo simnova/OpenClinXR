@@ -164,6 +164,7 @@ OpenClinXR keeps **boundaries**, package tags, and `--affected` scripts. From AT
 |--------|----------|--------|
 | `packages:typecheck` / `test` / `lint` / `build` | Human / CI full logs | Existing filters `@openclinxr/*` + `@cellix/*` |
 | `packages:*:affected` | Incremental | Unchanged |
+| `packages:build`, `:test`, `:typecheck`, their `:affected` forms, `architecture` | Everyone | An AI agent gets failed tasks and the summary only, through `tools/agent-run.mjs`; add `--output-logs=full` for everything |
 | `packages:typecheck:agent` (and test/lint/build `:agent`) | **Agents** | `--ui=stream --output-logs=errors-only` — less token noise |
 | `verify:packages` | Packages graph gate | typecheck + test + lint + **boundaries** |
 | `verify:packages:agent` | Agents | Quiet variants + boundaries |

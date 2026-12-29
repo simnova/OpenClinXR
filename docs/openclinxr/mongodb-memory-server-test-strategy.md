@@ -86,7 +86,7 @@ Implemented on 2026-05-03:
 - `packages/openclinxr/data-mongodb` added.
 - `mongodb-memory-server@11.1.0` added.
 - `mongodb@7.2.0` added.
-- MongoDB binary version pinned to `7.0.24`.
+- MongoDB binary version pinned to `7.0.24` in the root `package.json` (`config.mongodbMemoryServer`), read by both the install step and the tests.
 - Local tests passed using cached binary `mongod-arm64-darwin-7.0.24`.
 
 Current repositories:
