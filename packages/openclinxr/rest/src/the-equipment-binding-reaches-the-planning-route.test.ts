@@ -87,6 +87,7 @@ describe("equipment binding on the factory planning route", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
     });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET, HEAD");
   });
 });

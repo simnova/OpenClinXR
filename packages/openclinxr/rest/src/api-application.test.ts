@@ -53,6 +53,42 @@ describe("ApiApplication fluent phases", () => {
     expect(composed.context.sessionOwners.size).toBe(0);
   });
 
+  it("answers a known path called with the wrong method with 405 and the allowed methods", async () => {
+    const { app } = ApiApplication.create()
+      .withContext()
+      .withCoreMiddleware()
+      .withRoutes((routes) => {
+        routes.get("/thing/:id", (context) => context.json({ id: context.req.param("id") }));
+        routes.get("/gone", (context) => context.json({ error: "no_such_record" }, 404));
+      })
+      .build();
+
+    const wrongMethod = await app.request("/thing/1", { method: "POST" });
+    expect(wrongMethod.status).toBe(405);
+    expect(wrongMethod.headers.get("allow")).toBe("GET, HEAD");
+    expect(wrongMethod.headers.get("access-control-allow-origin")).toBe("*");
+    expect(await wrongMethod.json()).toEqual({ error: "method_not_allowed" });
+
+    expect((await app.request("/thing/1")).status).toBe(200);
+    expect((await app.request("/unknown", { method: "POST" })).status).toBe(404);
+    const missingRecord = await app.request("/gone");
+    expect(missingRecord.status).toBe(404);
+    expect(await missingRecord.json()).toEqual({ error: "no_such_record" });
+  });
+
+  it("does not tell a caller without a valid token which methods a path has", async () => {
+    const { app } = ApiApplication.create()
+      .withContext()
+      .withCoreMiddleware()
+      .withRoutes((routes) => {
+        routes.get("/thing", (context) => context.text("ok"));
+      })
+      .build();
+    const refused = await app.request("/thing", { method: "POST", headers: { authorization: "Bearer not-a-token" } });
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("allow")).toBeNull();
+  });
+
   // ── Lifecycle ────────────────────────────────────────────────────────────────
 
   const trackingService = (name: string, log: string[], failStart = false): ApiLifecycleService => ({
