@@ -8,6 +8,8 @@ const DEFAULT_CLOCK_TOLERANCE_SECONDS = 30;
 const DEFAULT_CACHE_SECONDS = 600;
 const DEFAULT_REFRESH_COOLDOWN_SECONDS = 60;
 const DEFAULT_FETCH_TIMEOUT_MS = 5_000;
+/** Known keys stay usable this long when Microsoft cannot be reached for a routine reload. */
+const MAX_STALE_KEYS_MS = 24 * 60 * 60 * 1000;
 const TENANT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** Settings for accepting Microsoft Entra access tokens beside the API's own tokens. */
@@ -176,6 +178,10 @@ function createEntraVerifier(settings: EntraVerifierSettings): BearerTokenVerifi
     if (inflight !== undefined) {
       return inflight;
     }
+    if (force) {
+      // Counted when it starts, so a failing key server is not asked again for every bad token.
+      lastForcedRefreshAtMs = atMs;
+    }
     inflight = (async (): Promise<CachedKeys> => {
       try {
         const discovery = await fetchJson(discoveryUrl);
@@ -218,10 +224,12 @@ function createEntraVerifier(settings: EntraVerifierSettings): BearerTokenVerifi
         }
         const loaded: CachedKeys = { issuer, fetchedAtMs: Date.now(), keysById };
         cached = loaded;
-        if (force) {
-          lastForcedRefreshAtMs = loaded.fetchedAtMs;
-        }
         return loaded;
+      } catch (error) {
+        if (cached !== undefined && Date.now() - cached.fetchedAtMs < MAX_STALE_KEYS_MS) {
+          return cached;
+        }
+        throw error;
       } finally {
         inflight = undefined;
       }

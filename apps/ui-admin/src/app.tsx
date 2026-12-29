@@ -11,7 +11,7 @@ import { compileEncounterWorld } from "@openclinxr/ui-route-shared/compile-encou
 import { ConfigProvider, Layout, Typography } from "antd";
 import { lazy, Suspense, useMemo } from "react";
 import { ExamCodesPanel } from "@openclinxr/ui-route-admin/exam-codes-panel";
-import { createEntraSignIn, MicrosoftSignInControl } from "@openclinxr/ui-route-admin/entra-sign-in";
+import { createEntraSignIn, MicrosoftSignInControl, MicrosoftSignInGate } from "@openclinxr/ui-route-admin/entra-sign-in";
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 const { Content, Sider } = Layout;
 
@@ -72,7 +72,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
               </nav>
             </Sider>
             <Content className="admin-content">
-              <Routes>
+              <MicrosoftSignInGate signIn={entraSignIn}><Routes>
                 <Route path="/" element={<WorkbenchOverview routes={adminWorkbenchRoutes} gates={adminPublicationGates} />} />
                 <Route path="/authoring/new" element={<NewCaseFlow apiClient={client} xrBaseUrl={xrBaseUrl} />} />
                 <Route path="/authoring" element={<AdvancedAuthoringRoute apiClient={client} />} />
@@ -112,7 +112,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                     <SeedBlueprintWorkbenchUI />
                   </SeedBlueprintWorkbenchProvider>
                 } />
-              </Routes>
+              </Routes></MicrosoftSignInGate>
             </Content>
           </Layout>
         </AdminRouter>

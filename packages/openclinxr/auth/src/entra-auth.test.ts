@@ -146,6 +146,30 @@ describe("createBearerTokenVerifier with Entra RS256 tokens", () => {
     expect(fake.counts.jwks).toBe(before.jwks + 2);
   });
 
+  it("keeps known keys while the key server is down and does not ask it again for every bad token", async () => {
+    let down = false;
+    let refused = 0;
+    const fetchFn: typeof fetch = async (input, init) => {
+      if (down) {
+        refused += 1;
+        throw new Error("key server down");
+      }
+      return fetch(input, init);
+    };
+    const routine = verifier({ fetchFn, cacheSeconds: 0 });
+    const steady = verifier({ fetchFn });
+    expect((await routine.verify(fake.sign())).ok).toBe(true);
+    expect((await steady.verify(fake.sign())).ok).toBe(true);
+    down = true;
+    expect((await routine.verify(fake.sign())).ok).toBe(true);
+    refused = 0;
+    const unknownKid = fake.signWith({ kid: "no-such-key", privateKey: fake.otherKey().privateKey });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await expect(steady.verify(unknownKid)).resolves.toEqual({ ok: false, error: "invalid_token" });
+    }
+    expect(refused).toBe(1);
+  });
+
   it("picks up rotated keys on a refresh when the cooldown allows it", async () => {
     const verify = verifier({ refreshCooldownSeconds: 0 });
     expect((await verify.verify(fake.sign())).ok).toBe(true);

@@ -20,6 +20,7 @@
     ],
     "./entra-sign-in": [
       "MicrosoftSignInControl",
+      "MicrosoftSignInGate",
       "createEntraSignIn"
     ],
     "./environment-generation-queue-panel": [

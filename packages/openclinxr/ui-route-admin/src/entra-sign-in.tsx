@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 /**
  * Microsoft Entra sign-in for the admin app (SIGN4): the authorization code
@@ -66,7 +66,9 @@ function decodeJwtPayload(token: string): Record<string, unknown> | undefined {
   }
   try {
     const padded = segment.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(segment.length / 4) * 4, "=");
-    const parsed: unknown = JSON.parse(atob(padded));
+    // The payload is UTF-8: names carry accents.
+    const bytes = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed as Record<string, unknown> : undefined;
   } catch {
     return undefined;
@@ -217,7 +219,14 @@ export function createEntraSignIn(config: EntraSignInConfig, deps: EntraSignInDe
     navigate(url.toString());
   }
 
-  async function completeCallbackIfPresent(): Promise<EntraSession | undefined> {
+  /** One exchange per page load: a code works once, and React may ask twice. */
+  let callbackResult: Promise<EntraSession | undefined> | undefined;
+  function completeCallbackIfPresent(): Promise<EntraSession | undefined> {
+    callbackResult ??= completeCallback();
+    return callbackResult;
+  }
+
+  async function completeCallback(): Promise<EntraSession | undefined> {
     const href = deps.href ?? globalThis.location?.href ?? "";
     let callback: URL;
     try {
@@ -231,6 +240,8 @@ export function createEntraSignIn(config: EntraSignInConfig, deps: EntraSignInDe
     if (code === null && state === null && error === null) {
       return undefined;
     }
+    // Out of the address at once, also when sign-in fails or is cancelled.
+    stripCallback(callback);
     let pending: { verifier: string; state: string; nonce: string } | undefined;
     try {
       const raw = storage.getItem(PENDING_KEY);
@@ -300,22 +311,24 @@ export function createEntraSignIn(config: EntraSignInConfig, deps: EntraSignInDe
     } catch {
       // Memory still holds the session for this page.
     }
-    callback.searchParams.delete("code");
-    callback.searchParams.delete("state");
-    callback.searchParams.delete("error");
-    callback.searchParams.delete("error_description");
+    notify();
+    return session;
+  }
+
+  function stripCallback(callback: URL): void {
+    for (const name of ["code", "state", "error", "error_description", "session_state"]) {
+      callback.searchParams.delete(name);
+    }
     const stripped = callback.toString();
     if (deps.replaceUrl !== undefined) {
       deps.replaceUrl(stripped);
-    } else {
-      try {
-        globalThis.history?.replaceState(null, "", stripped);
-      } catch {
-        // The code has been exchanged; a failed URL tidy changes nothing.
-      }
+      return;
     }
-    notify();
-    return session;
+    try {
+      globalThis.history?.replaceState(null, "", stripped);
+    } catch {
+      // A failed URL tidy changes nothing about the sign-in.
+    }
   }
 
   function signOut(): void {
@@ -333,6 +346,8 @@ export function createEntraSignIn(config: EntraSignInConfig, deps: EntraSignInDe
     completeCallbackIfPresent,
     getSession,
     getAccessToken: (): string | undefined => getSession()?.accessToken,
+    /** Milliseconds until this sign-in runs out; 0 when there is none. */
+    getRemainingMs: (): number => Math.max(0, (getSession()?.expiresAt ?? 0) * 1000 - nowMs()),
     signOut,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
@@ -346,10 +361,24 @@ export function createEntraSignIn(config: EntraSignInConfig, deps: EntraSignInDe
 export function MicrosoftSignInControl({ signIn }: { signIn: ReturnType<typeof createEntraSignIn> }): ReactElement {
   const [session, setSession] = useState(() => signIn.getSession());
   const [failed, setFailed] = useState(false);
+  const [ended, setEnded] = useState(false);
 
   useEffect(() => signIn.subscribe(() => {
     setSession(signIn.getSession());
   }), [signIn]);
+
+  // Microsoft tokens last about an hour: say so when it is over instead of letting calls fail unexplained.
+  const expiresAt = session?.expiresAt;
+  useEffect(() => {
+    if (expiresAt === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setSession(undefined);
+      setEnded(true);
+    }, Math.min(signIn.getRemainingMs(), 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [expiresAt, signIn]);
 
   useEffect(() => {
     let cancelled = false;
@@ -358,6 +387,7 @@ export function MicrosoftSignInControl({ signIn }: { signIn: ReturnType<typeof c
         if (!cancelled && completed !== undefined) {
           setSession(completed);
           setFailed(false);
+          setEnded(false);
         }
       })
       .catch(() => {
@@ -389,6 +419,7 @@ export function MicrosoftSignInControl({ signIn }: { signIn: ReturnType<typeof c
   return (
     <span>
       {failed ? <span role="alert">Sign-in did not finish. Try again.</span> : null}
+      {ended && !failed ? <span role="alert">Your sign-in has ended. Sign in again.</span> : null}
       <button
         type="button"
         onClick={() => {
@@ -400,4 +431,17 @@ export function MicrosoftSignInControl({ signIn }: { signIn: ReturnType<typeof c
       </button>
     </span>
   );
+}
+
+/**
+ * Holds the pages back until someone is signed in, so they do not load without
+ * a token and stay empty. When a sign-in runs out the open page stays, with its
+ * unsaved work; signing out hides it. Without sign-in settings it changes nothing.
+ */
+export function MicrosoftSignInGate({ signIn, children }: { signIn: ReturnType<typeof createEntraSignIn> | undefined; children: ReactNode }): ReactElement {
+  const [open, setOpen] = useState(() => signIn === undefined || signIn.getSession() !== undefined);
+  useEffect(() => signIn?.subscribe(() => {
+    setOpen(signIn.getSession() !== undefined);
+  }), [signIn]);
+  return open ? <>{children}</> : <p>Sign in to work with cases, exams and reviews.</p>;
 }

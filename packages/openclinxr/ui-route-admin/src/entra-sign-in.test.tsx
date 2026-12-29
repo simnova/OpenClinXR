@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
-import { createEntraSignIn, MicrosoftSignInControl } from "@openclinxr/ui-route-admin/entra-sign-in";
+import { StrictMode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createEntraSignIn, MicrosoftSignInControl, MicrosoftSignInGate } from "@openclinxr/ui-route-admin/entra-sign-in";
 
 // SIGN4: the admin app signs in with the authorization code flow and PKCE.
 // Every case renders the public control; the token endpoint, storage and
@@ -242,6 +243,48 @@ describe("MicrosoftSignInControl", () => {
 });
 
 describe("createEntraSignIn settings", () => {
+  it("exchanges the code once under React strict mode and shows a name with accents", async () => {
+    const { calls, fetchFn } = fakeTokenEndpoint({
+      body: {
+        access_token: fakeJwt({ exp: NOW_SECONDS + 3600 }),
+        id_token: fakeJwt({ nonce: "nonce-1", name: "Zoë Müller-Peña" }),
+      },
+    });
+    const storage = fakeStorage({ "openclinxr.entra.pending": JSON.stringify({ verifier: "verifier-1", state: "state-1", nonce: "nonce-1" }) });
+    const signIn = makeSignIn({ storage, fetchFn, href: "http://localhost:5173/?code=code-1&state=state-1", replaceUrl: () => undefined });
+    render(<StrictMode><MicrosoftSignInControl signIn={signIn} /></StrictMode>);
+    expect(await screen.findByText("Zoë Müller-Peña")).toBeTruthy();
+    expect(calls).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("takes a cancelled sign-in out of the address", async () => {
+    const replaced: string[] = [];
+    const signIn = makeSignIn({ href: "http://localhost:5173/?error=access_denied&error_description=cancelled&state=state-1", replaceUrl: (url) => replaced.push(url) });
+    render(<MicrosoftSignInControl signIn={signIn} />);
+    expect((await screen.findByRole("alert")).textContent).toBe("Sign-in did not finish. Try again.");
+    expect(replaced).toEqual(["http://localhost:5173/"]);
+  });
+
+  it("says when a sign-in has run out, and the gate keeps the open page until sign-out", async () => {
+    vi.useFakeTimers();
+    try {
+      const session = JSON.stringify({ accessToken: "token-1", displayName: "Ada Faculty", expiresAt: NOW_SECONDS + 5 });
+      const signIn = makeSignIn({ storage: fakeStorage({ "openclinxr.entra.session": session }) });
+      render(<><MicrosoftSignInControl signIn={signIn} /><MicrosoftSignInGate signIn={signIn}>unsaved case</MicrosoftSignInGate></>);
+      expect(screen.queryByRole("alert")).toBeNull();
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(screen.getByRole("alert").textContent).toBe("Your sign-in has ended. Sign in again.");
+      expect(screen.getByRole("button", { name: "Sign in with Microsoft" })).toBeTruthy();
+      expect(screen.getByText("unsaved case")).toBeTruthy();
+      act(() => { signIn.signOut(); });
+      expect(screen.queryByText("unsaved case")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("requires tenant, SPA client and API client ids", () => {
     const base = { tenantId: "tenant-1", spaClientId: "spa-1", apiClientId: "api-1" };
     expect(() => createEntraSignIn({ ...base, tenantId: " " })).toThrow("entra_tenant_id_required");

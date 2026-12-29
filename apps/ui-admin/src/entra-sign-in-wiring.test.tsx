@@ -93,6 +93,9 @@ describe("AdminApp Entra wiring", () => {
     const navigated: string[] = [];
     render(<AdminApp entraSignIn={signedOutSignIn((target) => navigated.push(target))} />);
 
+    // The pages wait, so none of them loads without a token.
+    expect(screen.getByText("Sign in to work with cases, exams and reviews.")).toBeTruthy();
+    expect(document.querySelector(".admin-heading")).toBeNull();
     const button = screen.getByRole("button", { name: "Sign in with Microsoft" });
     fireEvent.click(button);
     await waitFor(() => {
