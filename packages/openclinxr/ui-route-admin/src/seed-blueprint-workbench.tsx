@@ -30,6 +30,7 @@ import { ReadinessMetric } from "@ui-route-admin-lib/env-queue";
 import { SeedExamReadinessBoundaryPanel } from "@ui-route-admin-lib/review-promotion";
 import { RuntimeSelectionReviewPacketPanel } from "@ui-route-admin-lib/review-promotion";
 import { FacultyEncounterBundlePromotionHost } from "./encounter-bundle-promotion/index.js";
+import { ExamFormRehearsalPanel } from "./exam-form-rehearsal-panel.js";
 
 /** Compile payload the worldview queue hands to compileEncounter (F2b-1d: restored pre-F2 wiring). */
 export type SeedBlueprintCompileGraph = {
@@ -475,6 +476,8 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
           detail={`${state.stationRunQueue.summary.draftBlocked} draft, ${state.stationRunQueue.summary.governanceBlocked} governance blocked`}
         />
       </div>
+
+      <ExamFormRehearsalPanel stationRunQueue={state.stationRunQueue} />
 
       {snapshotState.status === "saved" ? <Alert type="success" title="Review snapshot saved" description={snapshotState.snapshotId} showIcon /> : null}
       {snapshotState.status === "error" ? <Alert type="error" title="Review snapshot failed" description={snapshotState.message} showIcon /> : null}

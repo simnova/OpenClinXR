@@ -43,3 +43,9 @@ export {
 export {
   ScenarioRuntime,
 } from "./scenario-runtime.js";
+export {
+  runAssembledExam,
+} from "./exam-run-bridge.js";
+export {
+  durableEventRef,
+} from "./trace.js";

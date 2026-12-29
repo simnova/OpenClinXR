@@ -47,6 +47,7 @@ describe("OpenClinXR REST route contract", () => {
       "get-assembled-exam-sealed-record",
       "create-exam-form",
       "exam-form-version-drift",
+      "exam-form-rehearsal",
       "submit-internal-capability-job",
       "read-internal-capability-job",
       "start-session",

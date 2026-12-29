@@ -17,8 +17,10 @@
       "createDefaultScenarioRuntime",
       "createDurableStoreFromPersistenceHooks",
       "createScenarioRuntimeWithPersistenceHooks",
+      "durableEventRef",
       "resolveScenarioById",
-      "resumeAssembledExam"
+      "resumeAssembledExam",
+      "runAssembledExam"
     ]
   }
 }

@@ -10,6 +10,10 @@ import {
   selectExamStationScenarios,
 } from "@openclinxr/exam-assembly";
 import { routeById } from "@openclinxr/rest/route-catalog";
+import {
+  runAssembledExam,
+  type ScenarioCatalogPort,
+} from "@openclinxr/scenario-runtime";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
@@ -97,6 +101,55 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     });
     await persistence.saveExamForm?.(form);
     return context.json(form, 201);
+  });
+
+  app.post(routeById("exam-form-rehearsal").path, async (context) => {
+    const body = (await readJsonBody(context)) as { scenarioIds?: unknown };
+    const scenarioIds = Array.isArray(body.scenarioIds)
+      ? body.scenarioIds.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+      : [];
+    if (scenarioIds.length === 0 || scenarioIds.length !== (body.scenarioIds as unknown[])?.length) {
+      return context.json({ error: "invalid_scenario_ids", reason: "scenarioIds_required" }, 400);
+    }
+    const port: ScenarioCatalogPort = {};
+    if (persistence.getAuthoredScenario) {
+      port.getAuthoredScenario = persistence.getAuthoredScenario.bind(persistence);
+    }
+    try {
+      const result = await runAssembledExam({
+        learnerId: "rehearsal",
+        scenarioIds,
+        catalog: port,
+        dryRun: true,
+      });
+      return context.json({
+        rehearsal: true,
+        isExamResult: false,
+        note: "Rehearsal only — not an exam result. Stations were sequenced and their phase transitions planned; no learner session was created and nothing was stored.",
+        examRunId: result.examRunId,
+        formRunStatus: result.formRunStatus,
+        stations: result.stations.map((station) => ({
+          scenarioId: station.scenarioId,
+          stationOrder: station.stationOrder,
+          stationRunId: station.stationRunId,
+          advanceReason: station.advanceReason,
+          phaseTransitions: station.phaseTransitions,
+        })),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "exam_rehearsal_failed";
+      if (message.startsWith("Unknown scenario id:")) {
+        return context.json({
+          error: "unknown_scenario",
+          scenarioId: message.slice("Unknown scenario id:".length).trim(),
+          reason: message,
+        }, 400);
+      }
+      if (message.includes("blocked")) {
+        return context.json({ error: "exam_rehearsal_blocked", reason: message }, 400);
+      }
+      return context.json({ error: "exam_rehearsal_failed", reason: message }, 400);
+    }
   });
 
   app.post(routeById("exam-form-version-drift").path, async (context) => {

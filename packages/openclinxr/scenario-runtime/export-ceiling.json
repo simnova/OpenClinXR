@@ -1,4 +1,4 @@
 {
-  "ceiling": 19,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 21,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. MVP1 feature 2: 19 -> 21 \u2014 runAssembledExam and durableEventRef published through the owner entrypoint (REST exam-forms rehearsal is the production consumer; the bridge stays in the owner because it drives the default runtime factory)."
 }

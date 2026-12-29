@@ -93,6 +93,7 @@ export const openClinXrRestRoutes = Object.freeze([
   route("get-assembled-exam-sealed-record", "GET", "/assembled-exam-runs/:examRunId/sealed-record", "control-plane"),
   route("create-exam-form", "POST", "/exam-forms", "control-plane"),
   route("exam-form-version-drift", "POST", "/exam-forms/version-drift", "control-plane"),
+  route("exam-form-rehearsal", "POST", "/exam-forms/rehearsal", "control-plane"),
   route("submit-internal-capability-job", "POST", "/internal/capabilities/:capabilityId/jobs", "control-plane"),
   route("read-internal-capability-job", "GET", "/internal/capabilities/:capabilityId/jobs/:jobId", "control-plane"),
   route("start-session", "POST", "/sessions", "xr-runtime"),

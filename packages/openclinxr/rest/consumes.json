@@ -812,6 +812,10 @@
       {
         "name": "ScenarioRuntimeDurableStore",
         "kind": "type"
+      },
+      {
+        "name": "runAssembledExam",
+        "kind": "runtime"
       }
     ]
   },
