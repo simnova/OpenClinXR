@@ -1185,10 +1185,32 @@ describe("workspace architecture rules", () => {
   });
 
   it("keeps telemetry contracts independent from application and runtime packages", () => {
-    const forbiddenImports = /@openclinxr\//;
-    const violations = filesWithContentMatching("packages/openclinxr/telemetry", forbiddenImports);
-
+    // A telemetry TEST may import telemetry itself by package name (its public
+    // interface); every other @openclinxr/ reference, in tests included, is a
+    // dependency of the contracts package and stays refused.
+    const violations = findTelemetryIndependenceViolations(telemetrySourceFiles());
     expect(violations).toEqual([]);
+  });
+
+  it("refuses another package in a telemetry test while allowing telemetry itself by name", () => {
+    const violations = findTelemetryIndependenceViolations([
+      {
+        filePath: "packages/openclinxr/telemetry/src/telemetry.test.ts",
+        sourceText: `import { createTelemetryRecorder } from "@openclinxr/telemetry";`,
+      },
+      {
+        filePath: "packages/openclinxr/telemetry/src/other-package.test.ts",
+        sourceText: `import { evaluateBranchScheduler } from "@openclinxr/scenario-runtime";`,
+      },
+      {
+        filePath: "packages/openclinxr/telemetry/src/index.ts",
+        sourceText: `import { createTelemetryRecorder } from "@openclinxr/telemetry";`,
+      },
+    ]);
+    expect(violations).toEqual([
+      `packages/openclinxr/telemetry/src/other-package.test.ts: import { evaluateBranchScheduler } from "@openclinxr/scenario-runtime";`,
+      `packages/openclinxr/telemetry/src/index.ts: import { createTelemetryRecorder } from "@openclinxr/telemetry";`,
+    ]);
   });
 
   it("reports route telemetry attributes that include station-run identity", () => {
@@ -1653,6 +1675,30 @@ function sourceFilesUnder(root: string): string[] {
 
 function filesWithContentMatching(root: string, pattern: RegExp): string[] {
   return sourceFilesUnder(root).filter((filePath) => pattern.test(readFileSync(join(workspaceRoot, filePath), "utf8")));
+}
+
+function telemetrySourceFiles(): SourceTextReference[] {
+  return sourceFilesUnder("packages/openclinxr/telemetry").map((filePath) => ({
+    filePath,
+    sourceText: readFileSync(join(workspaceRoot, filePath), "utf8"),
+  }));
+}
+
+function findTelemetryIndependenceViolations(files: SourceTextReference[]): string[] {
+  const violations: string[] = [];
+  for (const { filePath, sourceText } of files) {
+    const isTestFile = /\.test\.tsx?$/.test(filePath);
+    for (const line of sourceText.split("\n")) {
+      if (!line.includes("@openclinxr/")) {
+        continue;
+      }
+      if (isTestFile && /\bfrom\s+["']@openclinxr\/telemetry["']/.test(line)) {
+        continue;
+      }
+      violations.push(`${filePath}: ${line.trim()}`);
+    }
+  }
+  return violations;
 }
 
 function routeTelemetryPolicySourceFiles(): SourceTextReference[] {

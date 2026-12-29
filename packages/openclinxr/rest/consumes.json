@@ -668,6 +668,10 @@
         "kind": "runtime"
       },
       {
+        "name": "facultyBranchReplayFromTraceEvents",
+        "kind": "runtime"
+      },
+      {
         "name": "FACULTY_SCORE_DRAFT_CLAIM_SCOPE",
         "kind": "runtime"
       },

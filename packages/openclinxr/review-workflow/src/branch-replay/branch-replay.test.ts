@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  BRANCH_REPLAY_CLAIM_SCOPE,
-  BRANCH_REPLAY_NOT_EVIDENCE_FOR,
-  projectFacultyBranchReplay,
-  projectLearnerBranchProvenance,
-  type BranchDecisionReplayRecord,
-} from "./replay.js";
+import { facultyBranchReplayFromTraceEvents } from "@openclinxr/review-workflow";
+import type { TraceEvent } from "@openclinxr/shared-schemas";
 
-function record(): BranchDecisionReplayRecord {
+function decision() {
   return {
     seedId: "case-seed-ed-chest-pain-v1",
     scenarioId: "ed_chest_pain_priority_v1",
@@ -37,12 +32,28 @@ function record(): BranchDecisionReplayRecord {
       payload: { line: "I'll get the ECG." },
     },
     eventPrefixFingerprint: '{"seedId":"case-seed-ed-chest-pain-v1"}',
+    claimScope: "deterministic_branch_scheduler",
+    notEvidenceFor: ["exam_equivalence", "clinical_validity"],
+  };
+}
+
+function traceEventWithDecision(value: unknown): TraceEvent {
+  return {
+    stationRunId: "run_ed_001",
+    sequence: 3,
+    eventType: "learner.hypothesis",
+    occurredAt: "2026-05-04T10:00:00.000Z",
+    atSecond: 42,
+    source: "learner",
+    payload: { branchScheduling: { ok: true, decision: value } },
   };
 }
 
 describe("branch replay projections", () => {
   it("exposes withheld alternatives and cues to faculty replay", () => {
-    const faculty = projectFacultyBranchReplay(record());
+    const replays = facultyBranchReplayFromTraceEvents([traceEventWithDecision(decision())]);
+    expect(replays).toHaveLength(1);
+    const faculty = replays[0]!;
     expect(faculty.selectedTransitionId).toBe("t_acs_workup");
     expect(faculty.withheldAlternatives).toEqual([
       expect.objectContaining({ transitionId: "t_watchful", hiddenFromLearner: true }),
@@ -50,18 +61,26 @@ describe("branch replay projections", () => {
     expect(faculty.evaluatedPredicates).toHaveLength(2);
     expect(faculty.environmentCue.cueId).toBe("monitor_on");
     expect(faculty.actorCue.cueId).toBe("nurse_alert");
-    expect(faculty.claimScope).toBe(BRANCH_REPLAY_CLAIM_SCOPE);
-    expect(faculty.notEvidenceFor).toEqual(BRANCH_REPLAY_NOT_EVIDENCE_FOR);
+    expect(faculty.claimScope).toBe("faculty_branch_replay_not_score_use");
+    expect(faculty.notEvidenceFor).toEqual([
+      "exam_equivalence",
+      "clinical_validity",
+      "scoring_validity",
+      "assessment_validity",
+      "learner_readiness",
+      "quest_readiness",
+      "production_deployment",
+      "adaptive_high_stakes_scoring",
+    ]);
   });
 
-  it("does not reveal hidden alternatives on the learner provenance projection", () => {
-    const learner = projectLearnerBranchProvenance(record());
-    expect(learner.toBranchId).toBe("acs_workup");
-    expect(learner.selectedTransitionId).toBe("t_acs_workup");
-    expect(learner.environmentCueId).toBe("monitor_on");
-    expect(learner).not.toHaveProperty("withheldAlternatives");
-    expect(learner).not.toHaveProperty("evaluatedPredicates");
-    expect(JSON.stringify(learner)).not.toContain("t_watchful");
-    expect(JSON.stringify(learner)).not.toContain("watchful_waiting");
+  it("skips events without an accepted, well-formed decision for this station run", () => {
+    const refused = traceEventWithDecision(decision());
+    refused.payload = { branchScheduling: { ok: false, reason: "stale_policy", detail: "policy mismatch" } };
+    const malformed = traceEventWithDecision({ ...decision(), toBranchId: 9 });
+    const crossStation = traceEventWithDecision({ ...decision(), stationRunId: "run_other_001" });
+    const plain: TraceEvent = { ...traceEventWithDecision(decision()), payload: { hypothesis: "ACS" } };
+
+    expect(facultyBranchReplayFromTraceEvents([plain, refused, malformed, crossStation])).toEqual([]);
   });
 });

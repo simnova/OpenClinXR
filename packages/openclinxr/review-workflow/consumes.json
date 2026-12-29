@@ -87,6 +87,11 @@
         "via": "own-test"
       },
       {
+        "name": "facultyBranchReplayFromTraceEvents",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
         "name": "ReviewerAttestationVerifier",
         "kind": "type",
         "via": "own-test"

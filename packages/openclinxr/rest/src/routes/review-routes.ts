@@ -1,6 +1,6 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
-import { buildFacultyScoreDraft, buildReviewDecisionDraft, FACULTY_SCORE_DRAFT_NOT_EVIDENCE_FOR } from "@openclinxr/review-workflow";
+import { buildFacultyScoreDraft, buildReviewDecisionDraft, FACULTY_SCORE_DRAFT_NOT_EVIDENCE_FOR, facultyBranchReplayFromTraceEvents } from "@openclinxr/review-workflow";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
@@ -21,6 +21,9 @@ async function reviewPacketFor(
     throw error;
   }
 }
+
+/** Faculty-only branch replay for one station run, read from stored trace events. */
+const BRANCH_REPLAY_PATH = "/sessions/:stationRunId/branch-replay";
 
 async function traceEventsFor(
   sessionRuntime: ApiAppContext["runtime"],
@@ -67,6 +70,26 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     try {
       const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
       return context.json(await traceEventsFor(sessionRuntime, persistence, stationRunId));
+    } catch (error) {
+      return sessionErrorResponse(context, error);
+    }
+  });
+
+  app.get(BRANCH_REPLAY_PATH, async (context) => {
+    if (!hasFacultyAccess(context.get("identity"))) {
+      return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
+    }
+
+    const stationRunId = context.req.param("stationRunId");
+    const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
+    if (ownershipDenied) {
+      return context.json(ownershipDenied.body, ownershipDenied.status);
+    }
+
+    try {
+      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+      const events = await traceEventsFor(sessionRuntime, persistence, stationRunId);
+      return context.json({ stationRunId, branchReplays: facultyBranchReplayFromTraceEvents(events) });
     } catch (error) {
       return sessionErrorResponse(context, error);
     }

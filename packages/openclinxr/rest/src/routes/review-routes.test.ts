@@ -1,9 +1,12 @@
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
+import type { TraceEvent } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { ApiApplication } from "@openclinxr/rest";
 import type { ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "@openclinxr/rest";
 import { registerReviewRoutes } from "@openclinxr/rest";
 import { registerSessionRoutes } from "@openclinxr/rest";
+import { signAuthToken } from "../../test/test-auth-token.js";
 
 function compose(persistence: ApiPersistenceSink = {}) {
   return ApiApplication.create()
@@ -24,6 +27,54 @@ async function startSession(app: ReturnType<typeof compose>, scenarioId?: string
   });
   expect(response.status).toBe(201);
   return ((await response.json()) as { stationRunId: string }).stationRunId;
+}
+
+function authHeader(identity: { subject: string; role: "learner" | "faculty" | "admin"; learnerId?: string }): Record<string, string> {
+  return {
+    authorization: `Bearer ${signAuthToken({ identity, secret: DEFAULT_DEV_AUTH_SECRET })}`,
+  };
+}
+
+function branchDecisionTraceEvent(): TraceEvent {
+  return {
+    stationRunId: "run_branch_001",
+    sequence: 3,
+    eventType: "learner.hypothesis",
+    occurredAt: "2026-05-04T10:00:00.000Z",
+    atSecond: 42,
+    source: "learner",
+    payload: {
+      branchScheduling: {
+        ok: true,
+        decision: {
+          seedId: "case-seed-ed-chest-pain-v1",
+          scenarioId: "ed_chest_pain_priority_v1",
+          stationRunId: "run_branch_001",
+          policyVersion: "branch-policy-v1",
+          fromBranchId: "stem",
+          toBranchId: "acs_workup",
+          selectedTransitionId: "t_acs_workup",
+          evaluatedPredicates: [
+            { transitionId: "t_acs_workup", predicateId: "p_ecg", kind: "tag_admitted", result: true },
+          ],
+          withheldAlternatives: [
+            {
+              transitionId: "t_watchful",
+              toBranchId: "watchful_waiting",
+              hiddenFromLearner: true,
+              matched: false,
+              reason: "predicates_unsatisfied",
+            },
+          ],
+          environmentCue: { cueId: "monitor_on", kind: "environment", payload: { prop: "cardiac_monitor" } },
+          actorCue: { cueId: "hold_actor", kind: "actor", payload: {} },
+          eventPrefixFingerprint: '{"seedId":"case-seed-ed-chest-pain-v1"}',
+          claimScope: "deterministic_branch_scheduler",
+          notEvidenceFor: ["exam_equivalence"],
+        },
+      },
+    },
+  };
 }
 
 describe("review routes", () => {
@@ -68,5 +119,44 @@ describe("review routes", () => {
     expect(await restartedPacketResponse.json()).toEqual(livePacket);
     expect(restartedTraceResponse.status).toBe(200);
     expect(await restartedTraceResponse.json()).toEqual(liveTrace);
+  });
+
+  it("serves stored branch decisions to faculty only, with withheld alternatives hidden from learners", async () => {
+    const traces = new Map<string, RuntimeTraceEvents>([
+      ["run_branch_001", [branchDecisionTraceEvent()]],
+    ]);
+    const sink: ApiPersistenceSink = {
+      loadTraceEvents: (sinkRunId) => traces.get(sinkRunId),
+    };
+    const app = compose(sink);
+
+    const faculty = await app.request("/sessions/run_branch_001/branch-replay");
+    expect(faculty.status).toBe(200);
+    const facultyBody = await faculty.json() as {
+      stationRunId: string;
+      branchReplays: Array<{
+        toBranchId: string;
+        selectedTransitionId: string | null;
+        withheldAlternatives: Array<{ transitionId: string; toBranchId: string; hiddenFromLearner: boolean }>;
+        claimScope: string;
+      }>;
+    };
+    expect(facultyBody.stationRunId).toBe("run_branch_001");
+    expect(facultyBody.branchReplays).toHaveLength(1);
+    expect(facultyBody.branchReplays[0]?.toBranchId).toBe("acs_workup");
+    expect(facultyBody.branchReplays[0]?.selectedTransitionId).toBe("t_acs_workup");
+    expect(facultyBody.branchReplays[0]?.withheldAlternatives).toEqual([
+      expect.objectContaining({ transitionId: "t_watchful", toBranchId: "watchful_waiting", hiddenFromLearner: true }),
+    ]);
+    expect(facultyBody.branchReplays[0]?.claimScope).toBe("faculty_branch_replay_not_score_use");
+
+    const learner = await app.request("/sessions/run_branch_001/branch-replay", {
+      headers: authHeader({ subject: "learner_branch_001", role: "learner", learnerId: "learner_branch_001" }),
+    });
+    expect(learner.status).toBe(403);
+    const learnerBody = await learner.json();
+    expect(learnerBody).toMatchObject({ error: "forbidden", reason: "faculty_role_required" });
+    expect(JSON.stringify(learnerBody)).not.toContain("t_watchful");
+    expect(JSON.stringify(learnerBody)).not.toContain("watchful_waiting");
   });
 });

@@ -6,7 +6,7 @@ import {
   summarizeTelemetrySpans,
   type TelemetrySpanRecord,
   telemetryRouteAttributes,
-} from "./index.js";
+} from "@openclinxr/telemetry";
 
 describe("OpenClinXR telemetry contract", () => {
   it("names spans for API, GraphQL, Mongo, model, voice, and XR timings", () => {

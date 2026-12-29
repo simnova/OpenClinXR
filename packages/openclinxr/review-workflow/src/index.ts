@@ -50,6 +50,9 @@ export {
 export {
   buildReviewPacket,
 } from "./review-packet.js";
+export {
+  facultyBranchReplayFromTraceEvents,
+} from "./branch-replay/index.js";
 export type {
   PublicationTargetUse,
   ReviewerAttestationVerifier,

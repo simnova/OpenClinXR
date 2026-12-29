@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createTelemetryRecorder, telemetryRouteAttributes } from "./index.js";
+import { createTelemetryRecorder, telemetryRouteAttributes } from "@openclinxr/telemetry";
 
 describe("the clinical block stays out of telemetry (U6 secrecy)", () => {
   it("route attributes carry only the allowlisted ids, never clinical content", async () => {
