@@ -108,15 +108,15 @@ personal path; each sidecar names the route "RE-imagine" and "grok imagine image
 |------|----------|------|
 | `apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/` | Robert's 4K pack and manifest, not in index; normal map in the asset store | about 18 MB |
 | `docs/_archive/high-res-skin-4k/staging-4k/{robert,physician,parent}/` | the 4096 PNG inputs to the packer, copied from the M4 staging folder | about 78 MB |
-| `docs/_archive/high-res-skin-4k/minimax-h3/` | station pipeline from `f784bfd3b`: 264 files, each verified identical to its blob in that commit | about 1.5 MB |
+| `docs/_archive/high-res-skin-4k/minimax-h3/` | station pipeline from `f784bfd3b`: 263 files, each verified identical to its blob in that commit | about 1.5 MB |
 | `docs/_archive/high-res-skin-4k/chains/` | five chain recipes and `replays.json` | 36 KB |
 | `docs/_archive/high-res-skin-4k/robert-a39-bake-inputs/` | three bake candidate PNGs and `src-render.json` | about 3 MB |
 | `docs/_archive/high-res-skin-4k/m4-local-scripts/skin-high-more/` | uncommitted Dec 27 comparison and portrait scripts from the M4 |  small |
 | `docs/_archive/high-res-skin-4k/m4-local-scripts/station-untracked/` | untracked station scripts `p18z51/iris_width.py`, `p18z87/collar.py`, `p18z91/flip.py` | small |
 | `docs/_archive/high-res-skin-4k/portrait-harness/__tmp_portrait_harness.ts` | the uncommitted portrait capture harness | 8 KB |
 
-From the `f784bfd3b` pipeline, 50 tracked files were left out: 18 `.log` files and 32 PNG crops under
-`redit/`. The pipeline is restored under `docs/_archive/` rather than its original path, because
+From the `f784bfd3b` pipeline, 51 tracked files were left out: 18 `.log` files, 32 PNG crops under
+`redit/`, and `redit/p18z57/interim-shas.json`. The last one records SHA-256 pins of GLB files, which the repository thinning gate refuses in newly added JSON files; it remains available in `f784bfd3b`. The pipeline is restored under `docs/_archive/` rather than its original path, because
 `biome.json` lints `tools/**` TypeScript and JavaScript and the archived files were never checked
 against current rules.
 
