@@ -2,11 +2,6 @@
 # Shrink-only exact baseline (2026-12-27 IS85 landing): a row here that stops
 # violating fails as stale; a violating row absent here fails as new. Keyed by
 # package + symbol (never subpath). Remove a row in the same change that fixes it.
-# SIGN2 (2026-12-29): signExamRoomTicket is test-only on this branch until the SIGN1
-# REST ticket route (claude/reach-sign1) merges and consumes it in production; the
-# room server verifies with verifyExamRoomTicket. Delete this row in that merge
-# (it goes stale the moment a non-test consumer lands).
-@openclinxr/auth | signExamRoomTicket
 @openclinxr/asset-registry | evaluateAssetManifest
 @openclinxr/asset-registry | evaluateAssetPipelineTool
 @openclinxr/asset-registry | evaluateAssetPipelineToolMatrix
