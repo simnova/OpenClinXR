@@ -4,10 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "dev:portless": "vite --host 127.0.0.1 --port ${PORT:-0} --strictPort=false",
+    "build": "vite build",
+    "lint": "biome lint --no-errors-on-unmatched .",
     "start": "npx tsx src/main.ts",
     "cagematch": "npx tsx src/main.ts",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --root . --passWithNoTests"
+    "test": "vitest run --root .",
+    "test:unit": "vitest run --root . src/run-file.test.ts"
   },
   "dependencies": {
     "@openclinxr/physics-touch-contract": "workspace:*"
@@ -15,6 +20,7 @@
   "devDependencies": {
     "typescript": "catalog:",
     "tsx": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",
     "@cellix/config-typescript": "workspace:*"

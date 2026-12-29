@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Physics Clinical Touch — arena palpation page</title>
+  </head>
+  <body>
+    <main>
+      <h1>Physics clinical touch — arena palpation</h1>
+      <p class="note">
+        Live Rapier physics in the arena only (MADR 0030/0031). The side view draws the
+        hand-joint points from the input log against the fixed abdomen collider and the
+        exam table; there is no person model. Physics output here is never scoring evidence.
+      </p>
+
+      <section class="layout">
+        <div class="stage">
+          <canvas id="view" data-testid="view" width="720" height="420"></canvas>
+          <p id="run-status" data-testid="run-status">loading engine…</p>
+          <p>
+            tick <span id="tick-value" data-testid="tick-value">–</span> · recorded
+            <span id="recorded-value" data-testid="recorded-value">0</span> ticks ·
+            <span id="checkpoint-value" data-testid="checkpoint-value">0</span> checkpoints
+          </p>
+          <p id="engine-status" data-testid="engine-status">engine: starting…</p>
+        </div>
+
+        <div class="controls">
+          <div class="row">
+            <button id="play-btn" data-testid="play-btn" type="button">Play</button>
+            <button id="pause-btn" data-testid="pause-btn" type="button">Pause</button>
+            <button id="step-btn" data-testid="step-btn" type="button">Step</button>
+            <button id="restart-btn" data-testid="restart-btn" type="button">Restart</button>
+          </div>
+
+          <label for="pressure">Pressure
+            <input id="pressure" data-testid="pressure" type="range" min="0.2" max="1.5" step="0.05" value="1" />
+            <output id="pressure-value" data-testid="pressure-value">1.00×</output>
+          </label>
+
+          <label for="seed">Seed
+            <input id="seed" data-testid="seed" type="number" value="42" />
+          </label>
+          <p class="hint">Seed and pressure apply on Restart (pressure rescales each site's force).</p>
+
+          <div class="row">
+            <button id="replay-btn" data-testid="replay-btn" type="button">Replay</button>
+            <button id="download-btn" data-testid="download-btn" type="button">Download the run</button>
+          </div>
+          <p id="replay-verdict" data-testid="replay-verdict"></p>
+
+          <label for="restore-tick">Go back to step
+            <input id="restore-tick" data-testid="restore-tick" type="number" value="60" />
+          </label>
+          <button id="restore-btn" data-testid="restore-btn" type="button">Go back</button>
+          <p id="restore-result" data-testid="restore-result"></p>
+
+          <label for="open-run">Open a run file
+            <input id="open-run" data-testid="open-run" type="file" accept="application/json,.json" />
+          </label>
+          <p id="load-verdict" data-testid="load-verdict"></p>
+
+          <h2>Checkpoints</h2>
+          <ol id="checkpoints" data-testid="checkpoints"></ol>
+        </div>
+      </section>
+
+      <section>
+        <h2>What this may be used for</h2>
+        <dl id="gate-panel" data-testid="gate-panel"></dl>
+      </section>
+    </main>
+    <script type="module" src="/src/page.ts"></script>
+  </body>
+</html>
