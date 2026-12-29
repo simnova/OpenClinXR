@@ -13,6 +13,8 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/agent-run.test.ts",
   "tools/spine/checks/unit.test.ts",
   "tools/spine/lib.test.ts",
+  "tools/spine/report.test.ts",
+  "tools/spine/ci-why.test.ts",
   "tools/spine/scheduler.test.ts",
   "tools/spine/checks/python.test.ts",
   "tools/spine/checks/audit.test.ts",

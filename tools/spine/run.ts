@@ -15,7 +15,9 @@ import { siteCheck } from "./checks/site.js";
 import { typecheckCheck } from "./checks/typecheck.js";
 import { unitCheck } from "./checks/unit.js";
 import { workflowsCheck } from "./checks/workflows.js";
-import { affectedContext, type Check } from "./lib.js";
+import { join } from "node:path";
+import { affectedContext, type Check, REPO, workspacePackagesOrEmpty } from "./lib.js";
+import { checkCaptureStorage, emitReport, formatPassLine, newCheckCapture, type CheckOutcome } from "./report.js";
 import {
   checksForList,
   checksForShard,
@@ -150,6 +152,16 @@ async function main(): Promise<void> {
   const subsetRun = shardName !== undefined || checksArgUsed;
   const effectiveConcurrency = subsetRun ? 1 : parsedConcurrency.concurrency;
   if (subsetRun) console.log("spine: subset run sequential (SPINE_CONCURRENCY=1 semantics)");
+  // Short failure report (CIDENSE): printed at the end of the run on both
+  // paths, with the full log written beside it for the CI artifact upload.
+  const reportIfFailed = (checkOutcomes: readonly CheckOutcome[]) => {
+    if (checkOutcomes.every((outcome) => outcome.ok)) return;
+    emitReport(checkOutcomes, {
+      packages: workspacePackagesOrEmpty(),
+      logDir: process.env["CI_LOG_DIR"] ?? join(REPO, ".ci-logs"),
+      fullLogLabel: process.env["CI_ARTIFACT_NAME"] ?? join(".ci-logs", "spine.log"),
+    });
+  };
   if (useParallelScheduler(selected.length, effectiveConcurrency)) {
     console.log(
       `spine: ${describeSpineSchedule(cpuCount, effectiveConcurrency, selected.length)} concurrency=${effectiveConcurrency} (SPINE_CONCURRENCY=1 restores the sequential loop)`,
@@ -157,6 +169,7 @@ async function main(): Promise<void> {
     const spineStart = Date.now();
     const results = await runScheduledChecks(selected, { concurrency: effectiveConcurrency, cpuCount });
     console.log(formatSummary(results, Date.now() - spineStart));
+    reportIfFailed(results);
     // Fall through to a natural exit 0 on success (process.exit can truncate
     // piped stdout); exit 1 only when a check failed. Either way the
     // scheduled run is complete: return instead of falling into the
@@ -165,18 +178,33 @@ async function main(): Promise<void> {
     return;
   }
   console.log(`spine: ${describeSpineSchedule(cpuCount, effectiveConcurrency, selected.length)}`);
-  let failed = 0;
+  const outcomes: CheckOutcome[] = [];
   for (const check of selected) {
+    const capture = newCheckCapture();
     const start = Date.now();
+    const captured = () =>
+      capture.hasTurbo
+        ? { turboCached: capture.turboCached, turboTotal: capture.turboTotal, fullOutput: capture.outputs.join("\n") }
+        : capture.outputs.length > 0
+          ? { fullOutput: capture.outputs.join("\n") }
+          : {};
     try {
-      await check.run();
-      console.log(`${check.name} PASS ${((Date.now() - start) / 1000).toFixed(1)}s`);
+      await checkCaptureStorage.run(capture, async () => {
+        await check.run();
+      });
+      const outcome: CheckOutcome = { name: check.name, ok: true, durationMs: Date.now() - start, ...captured() };
+      outcomes.push(outcome);
+      console.log(formatPassLine(outcome));
     } catch (error) {
-      failed += 1;
-      console.log(`${check.name} FAIL ${((Date.now() - start) / 1000).toFixed(1)}s :: ${String(error)}`);
+      const message = String(error);
+      const failureOutcome: CheckOutcome = { name: check.name, ok: false, durationMs: Date.now() - start, error: message, ...captured() };
+      outcomes.push(failureOutcome);
+      // One FAIL line only: the short report at the end carries the detail.
+      console.log(`${check.name} FAIL ${(failureOutcome.durationMs / 1000).toFixed(1)}s :: ${message.split("\n")[0] ?? message}`);
     }
   }
-  if (failed > 0) process.exit(1);
+  reportIfFailed(outcomes);
+  if (outcomes.some((outcome) => !outcome.ok)) process.exit(1);
 }
 
 await main();
