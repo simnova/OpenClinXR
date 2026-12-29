@@ -13,7 +13,7 @@ export function centreOf(bounds: WorldAabb): Vector3 {
 /**
  * The screen's outward normal: the axis the box is THINNEST along, pointed away from the wall.
  *
- * The shipped monitor is `BoxGeometry(0.8, 0.55, 0.08)` (xr-station-room/src/index.ts:346), so its
+ * The shipped monitor is `BoxGeometry(0.8, 0.55, 0.08)` (xr-station-room/src/index.ts), so its
  * thin axis is Z and the screen faces along ±Z. `roomCentre` disambiguates the sign — a screen
  * faces into the room it is mounted in, not through the wall behind it.
  */

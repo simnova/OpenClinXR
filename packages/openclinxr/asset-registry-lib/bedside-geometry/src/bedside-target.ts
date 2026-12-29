@@ -10,7 +10,7 @@
  * claimed here.
  *
  * WHY IT IS COMPUTED RATHER THAN AUTHORED AS A CONSTANT. Every heading in the scene today is a
- * hardcoded literal: `-0.26` appears at actor-staging.ts:210,216 and encounter-actor-framing.ts:137
+ * hardcoded literal: `-0.26` appears at actor-staging.ts,216 and encounter-actor-framing.ts
  * for three different actors in three different rooms. A constant cannot face a patient whose
  * position comes from the case, which is the whole point of step 2 having landed first.
  */
@@ -51,7 +51,7 @@ export type SupportBounds = { min: Vector3; max: Vector3 };
 /**
  * The shipped ED bay's stretcher deck, MEASURED not assumed.
  *
- * `xr-station-room/src/index.ts:325` builds it as `BoxGeometry(2.35, 0.24, 0.92)` positioned at
+ * `xr-station-room/src/index.ts` builds it as `BoxGeometry(2.35, 0.24, 0.92)` positioned at
  * `(-0.42, 0.42, -0.08)`. The patient therefore lies along X and the bedside is along ±Z.
  *
  * This corrects an assumption I wrote into the first version of this file — "every shipped station
