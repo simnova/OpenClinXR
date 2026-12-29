@@ -256,9 +256,9 @@ describe("NewCaseFlow", () => {
 
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     const equipmentList = screen.getByLabelText("Equipment in the room");
-    expect(equipmentList.textContent).toContain("12-lead ECG machine — found (ecg_cart_equipment)");
+    expect(equipmentList.textContent).toContain("12-lead ECG machine — found (ecg cart)");
     expect(equipmentList.textContent).toContain(
-      "monitor — more than one possible item (bedside_monitor_equipment, vital_signs_monitor_equipment)",
+      "monitor — more than one possible item (bedside monitor, vital signs monitor)",
     );
     expect(equipmentList.textContent).toContain("wall clock — deliberately left out");
     expect(equipmentList.textContent).toContain("defibrillator — not available");

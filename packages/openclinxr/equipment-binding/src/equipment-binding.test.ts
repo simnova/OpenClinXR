@@ -133,4 +133,17 @@ describe("scenario equipment phrases bind through a reviewed table, or refuse", 
       "vital_signs_monitor_equipment",
     ]);
   });
+
+  it("(8) capitals and spacing do not hide an item, and the author's own words are kept", () => {
+    const [row] = bindScenarioEquipment({ equipment: ["  Hospital  Bed "] });
+    expect(row).toMatchObject({ authoredPhrase: "  Hospital  Bed ", status: "found", boundEquipmentId: "hospital_bed_equipment" });
+  });
+
+  it("(9) a case that needs both monitors has not said which one \"monitor\" means", () => {
+    const [row] = bindScenarioEquipment({
+      equipment: ["monitor"],
+      assetNeeds: [{ assetId: "bedside_monitor_equipment" }, { assetId: "vital_signs_monitor_equipment" }],
+    });
+    expect(row).toMatchObject({ status: "ambiguous", boundEquipmentId: null });
+  });
 });

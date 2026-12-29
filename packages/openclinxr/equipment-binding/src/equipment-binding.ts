@@ -176,6 +176,10 @@ const REVIEWED_PHRASE_CANDIDATES: Readonly<Record<string, readonly string[]>> = 
   whiteboard: [],
 };
 
+/** Capitals and spacing do not change what an author asked for: "Hospital bed" is "hospital bed". */
+const phraseKey = (phrase: string): string => phrase.trim().replace(/\s+/gu, " ").toLowerCase();
+const REVIEWED_BY_KEY = new Map(Object.entries(REVIEWED_PHRASE_CANDIDATES).map(([phrase, ids]) => [phraseKey(phrase), ids]));
+
 /** The catalogue id an authored id names: its alias target, or itself. */
 function catalogueIdForAuthoredId(authoredId: string): string {
   return AUTHORED_ALIAS_TO_CATALOGUE_ID[authoredId] ?? authoredId;
@@ -183,7 +187,7 @@ function catalogueIdForAuthoredId(authoredId: string): string {
 
 /** Candidate catalogue ids for one authored phrase. Exact table or exact id only. */
 function candidatesForPhrase(phrase: string): string[] {
-  const reviewed = REVIEWED_PHRASE_CANDIDATES[phrase];
+  const reviewed = REVIEWED_BY_KEY.get(phraseKey(phrase));
   if (reviewed) return [...reviewed];
   const asCatalogueId = catalogueIdForAuthoredId(phrase);
   return CATALOGUE_IDS.has(asCatalogueId) ? [asCatalogueId] : [];
@@ -207,7 +211,9 @@ export function bindScenarioEquipment(
 
   return (input.equipment ?? []).map((phrase) => {
     const candidateEquipmentIds = candidatesForPhrase(phrase);
-    const direct = candidateEquipmentIds.find((id) => directIds.has(id)) ?? null;
+    const directCandidates = candidateEquipmentIds.filter((id) => directIds.has(id));
+    // A case that needs both candidates has not said which one this phrase means.
+    const direct = directCandidates.length === 1 ? directCandidates[0]! : null;
 
     if (candidateEquipmentIds.some((id) => absentIds.has(id))) {
       return {

@@ -1821,6 +1821,11 @@ function SummaryListRow({ label, items }: { label: string; items: readonly strin
   );
 }
 
+/** "bedside_monitor_equipment" as a person reads it: "bedside monitor". */
+function equipmentItemName(id: string): string {
+  return id.replace(/_equipment$/u, "").replaceAll("_", " ");
+}
+
 function SavedCaseView({
   scenario,
   reopenedScenario,
@@ -1943,9 +1948,9 @@ function SavedCaseView({
                     {row.authoredPhrase}
                     {" — "}
                     {row.status === "found"
-                      ? `found (${row.boundEquipmentId})`
+                      ? `found (${equipmentItemName(row.boundEquipmentId ?? "")})`
                       : row.status === "ambiguous"
-                        ? `more than one possible item (${row.candidateEquipmentIds.join(", ")})`
+                        ? `more than one possible item (${row.candidateEquipmentIds.map(equipmentItemName).join(", ")})`
                         : row.status === "intentionally_absent"
                           ? "deliberately left out"
                           : "not available"}
