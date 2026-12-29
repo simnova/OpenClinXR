@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { adminPublicationGates, adminWorkbenchRoutes, WorkbenchOverview } from "./index.js";
+import { adminPublicationGates, adminWorkbenchRoutes, WorkbenchOverview } from "@openclinxr/ui-route-admin";
 
 describe("WorkbenchOverview", () => {
   beforeAll(() => {

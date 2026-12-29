@@ -12,7 +12,7 @@ import {
   Vector3,
 } from "three";
 import { describe, expect, it } from "vitest";
-import { deriveInteriorPreviewCamera } from "./index.js";
+import { deriveInteriorPreviewCamera } from "@openclinxr/xr-scene";
 
 /**
  * w0-cam-p-latch-on-full-cast: the interior preview camera latches once, when every

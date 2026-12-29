@@ -9,7 +9,7 @@
  */
 import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Ray, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { deriveInteriorPreviewCamera } from "./index.js";
+import { deriveInteriorPreviewCamera } from "@openclinxr/xr-scene";
 
 function fixture() {
   const station = new Group();

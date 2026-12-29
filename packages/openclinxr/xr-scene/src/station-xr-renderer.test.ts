@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { WebGLRenderer } from "three";
-import { enableStationXrAtFullQuality } from "./station-xr-renderer.js";
+import { enableStationXrAtFullQuality } from "@openclinxr/xr-scene";
 
 describe("enableStationXrAtFullQuality", () => {
   it("enables XR with no fixed foveation (three defaults to 1, maximum)", () => {

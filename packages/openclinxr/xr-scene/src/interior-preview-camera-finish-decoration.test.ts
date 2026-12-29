@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from "three";
 import { describe, expect, it } from "vitest";
-import { deriveInteriorPreviewCamera } from "./index.js";
+import { deriveInteriorPreviewCamera } from "@openclinxr/xr-scene";
 
 /**
  * A full-span finish ceiling (edges exactly on the shell outer span) must not

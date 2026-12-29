@@ -1,7 +1,7 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { stationContextForScenario } from "@openclinxr/xr-station";
 import { describe, expect, it } from "vitest";
-import { resolveLearnerExamScenarios, scenariosFromFixtureSequence } from "./learner-exam-scenario-source.js";
+import { resolveLearnerExamScenarios, scenariosFromFixtureSequence } from "@openclinxr/xr-scene";
 
 const MARKERS = [
   "CANARY-U6-HISTORY-11",

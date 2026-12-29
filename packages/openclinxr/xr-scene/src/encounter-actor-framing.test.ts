@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Group } from "three";
-import { applyCleanEncounterVisualReviewActorFraming } from "./index.js";
+import { applyCleanEncounterVisualReviewActorFraming } from "@openclinxr/xr-scene";
 
 /**
  * OBSERVABLE: when the visual-review framing pass overrides a placement another source resolved,

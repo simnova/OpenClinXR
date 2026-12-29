@@ -10,7 +10,7 @@ import {
   Mesh,
   MeshStandardMaterial,
 } from "three";
-import { applyMaterialOverrides } from "../index.js";
+import { applyMaterialOverrides } from "@openclinxr/xr-scene";
 
 type MaterialOverride = NonNullable<Parameters<typeof applyMaterialOverrides>[1]>[number];
 

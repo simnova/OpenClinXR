@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminPublicationGates, adminWorkbenchRoutes } from "./index.js";
+import { adminPublicationGates, adminWorkbenchRoutes } from "@openclinxr/ui-route-admin";
 
 describe("admin route manifest", () => {
   it("keeps the admin workbench routes outside the SPA app shell", () => {

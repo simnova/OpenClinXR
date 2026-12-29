@@ -135,16 +135,12 @@ import {
  * a listed file that no longer reaches inside (or no longer exists) fails as stale,
  * so the baseline only shrinks. Importing another test file, a `*.test-support.ts`
  * file or a fixture (fixture in the target path) by relative path is not a
- * violation. TI1 converted 243 test files whose every own-package import names only
- * published symbols (checked against each package's `exports` map and
- * `public-api.json`) to the package name / a published subpath, so those tests read
- * the built package; no assertion changed. 445 test files remain in the baseline:
- * files needing an unpublished name, mocking (`vi.mock`) or fixturing their own
- * source, using namespace/default/dynamic access the public names do not cover, the
- * 38 `ui-route-admin` + 48 `xr-scene` files TI1 skipped (other workers own those
- * packages), and telemetry's 4 (the workspace-architecture telemetry rule forbids
- * any `@openclinxr/` string under that package, so its two all-public tests stay
- * relative; the other two need unpublished names). Clause A above is unchanged and
+ * violation. The tests whose own-package imports are all published symbols were
+ * converted in the same change, so they read the built package. What stays listed
+ * needs an unpublished name, mocks (`vi.mock`) or fixtures its own source, uses
+ * namespace/default/dynamic access the public names do not cover, or belongs to
+ * telemetry (the workspace-architecture telemetry rule forbids any `@openclinxr/`
+ * string under that package). Clause A above is unchanged and
  * still applies however a test reaches a symbol: a symbol only tests consume must
  * not be published, and a fix must never point a test at an internal file to unpublish
  * a symbol (the pilots above). For NEW/strict packages there is no baseline room:

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { applyCleanEncounterVisualReviewActorFraming, type EncounterActorFramingInput } from "./index.js";
+import { applyCleanEncounterVisualReviewActorFraming, type EncounterActorFramingInput } from "@openclinxr/xr-scene";
 // ensureActorPlacementsForStagedSlots and ActorPlacementSsotEvidence are NOT exported from
 // @openclinxr/xr-runtime-state's entrypoint. That absence is part of clause 4's defect and is the
 // second entry in the entrypoint-import ratchet
