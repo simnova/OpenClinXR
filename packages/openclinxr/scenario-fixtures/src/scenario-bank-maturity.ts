@@ -678,13 +678,22 @@ export function createLearnerScenarioView(scenario: Scenario): LearnerScenarioVi
   // cases only) may ride along, so a forged field on a draft leaks nothing.
   // F1: factoryRecipe is authoring record (station picks, who set them,
   // locks). It never reaches a learner, on any route that serves this view.
-  const { clinical, factoryRecipe: _factoryRecipe, actors, reviewRubric, ...rest } = scenario as Scenario & {
+  const { clinical, factoryRecipe: _factoryRecipe, actors, reviewRubric, governance, ...rest } = scenario as Scenario & {
     chartInitialVitalsText?: string;
   };
   delete rest.chartInitialVitalsText;
+  // MVP8B: lifecycle_ markers record who retired or forked a version (the
+  // faculty subject id rides in them). They are faculty audit record on the
+  // stored document, never learner content, so the learner copy drops them
+  // while keeping every other source id. The authored scenario is untouched.
+  const learnerGovernance = {
+    ...governance,
+    sourceIds: governance.sourceIds.filter((sourceId) => !sourceId.startsWith("lifecycle_")),
+  };
   const chartInitialVitalsText = approvedClinicalInitialVitalsText({ status: scenario.status, clinical });
   return JSON.parse(JSON.stringify({
     ...rest,
+    governance: learnerGovernance,
     ...(chartInitialVitalsText !== undefined ? { chartInitialVitalsText } : {}),
     reviewRubric: reviewRubric.filter((row) => row.requiredTraceTags.length > 0),
     // U9: random-once selection provenance (seed + note) is authoring

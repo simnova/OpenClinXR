@@ -187,14 +187,17 @@ export function retireScenarioBankVersion<TAuthored>(
 export function forkDraftFromImmutableVersion<TAuthored>(
   revision: ScenarioBankRevision<TAuthored>,
   authoredContent: TAuthored,
-  input: ActorClock,
+  input: ActorClock & { nextVersion?: number },
 ): ScenarioBankRevision<TAuthored> {
   if (!isSealedLifecycle(revision.lifecycle)) {
     throw new Error(SCENARIO_BANK_INVALID_TRANSITION_ERROR);
   }
   const actorId = requireNonEmpty(input.actorId, "actorId");
   const identity = authoredContentIdentity(authoredContent);
-  const version = revision.version + 1;
+  const version = input.nextVersion ?? revision.version + 1;
+  if (!Number.isInteger(version) || version <= revision.version) {
+    throw new Error(SCENARIO_BANK_INVALID_TRANSITION_ERROR);
+  }
   const at = atIso(input.now);
   return freezeRevision({
     scenarioId: revision.scenarioId,

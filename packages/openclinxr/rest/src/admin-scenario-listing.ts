@@ -207,20 +207,34 @@ export async function listAdminGraphqlScenarios(
   scenarioOverrides: Map<string, AdminGraphqlScenario>,
 ): Promise<AdminGraphqlScenario[]> {
   const reviewDecisions = await listScenarioReviewDecisionRecords(persistence);
+  const authoredScenarios = (await persistence.listAuthoredScenarios?.()) ?? [];
 
-  // Build fixture entries with catalog_source:fixture marker.
-  const fixtureEntries = scenarioBank.map((scenario) => {
+  // MVP8B: a stored retired version wins over the review-record derivation
+  // below (four recorded approvals would otherwise read APPROVED again after
+  // a reload) and over an in-memory override. It lists ARCHIVED, in the list
+  // and in the detail query alike.
+  const withStoredRetirement = (listed: AdminGraphqlScenario, stored: Scenario): AdminGraphqlScenario =>
+    stored.status === "retired" && listed.status !== AdminGraphqlScenarioStatus.Archived
+      ? { ...listed, status: AdminGraphqlScenarioStatus.Archived }
+      : listed;
+
+  // Build fixture entries with catalog_source:fixture marker. A built-in case
+  // with a stored retired version at or above its own version is left out:
+  // the stored (archived) entry represents the case now.
+  const fixtureEntries = scenarioBank.flatMap((scenario) => {
+    const retiredByStoredDocument = authoredScenarios.some(
+      (candidate) => candidate.scenarioId === scenario.scenarioId && candidate.status === "retired" && candidate.version >= scenario.version,
+    );
+    if (retiredByStoredDocument) return [];
     const scenarioKey = scenarioVersionKey(scenario.scenarioId, scenario.version);
     const baseScenario = scenarioOverrides.get(scenarioKey) ?? toAdminGraphqlScenario(scenario);
     const recordsForScenario = reviewDecisions
       .filter((d) => d.scenarioId === baseScenario.scenarioId && d.version === baseScenario.version)
       .sort(compareScenarioReviewDecisions);
     const withReviews = recordsForScenario.reduce(applyScenarioReviewDecision, baseScenario);
-    return withCatalogSourceMarker(withoutNonCountingClinicalApproval(withReviews, recordsForScenario), "fixture");
+    return [withCatalogSourceMarker(withoutNonCountingClinicalApproval(withReviews, recordsForScenario), "fixture")];
   });
 
-  // Build authored entries from persistence.
-  const authoredScenarios = (await persistence.listAuthoredScenarios?.()) ?? [];
   const fixtureKeySet = new Set(scenarioBank.map((s) => scenarioVersionKey(s.scenarioId, s.version)));
 
   const authoredEntries = authoredScenarios.map((scenario) => {
@@ -240,7 +254,7 @@ export async function listAdminGraphqlScenarios(
       .filter((d) => d.scenarioId === baseScenario.scenarioId && d.version === baseScenario.version)
       .sort(compareScenarioReviewDecisions);
     const withReviews = recordsForScenario.reduce(applyScenarioReviewDecision, baseScenario);
-    return withCatalogSourceMarker(withoutNonCountingClinicalApproval(withReviews, recordsForScenario), "authored");
+    return withCatalogSourceMarker(withStoredRetirement(withoutNonCountingClinicalApproval(withReviews, recordsForScenario), scenario), "authored");
   });
 
   return [...fixtureEntries, ...authoredEntries];

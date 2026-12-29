@@ -81,6 +81,7 @@ import {
   readAssembledExamFacultyDisposition,
 } from "./routes/faculty-disposition-service/index.js";
 import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, childSafetyApprovalProblems, pediatricianSignoffProblemForScenario, persistAuthoredScenarioReviewPromotion } from "@openclinxr/case-approval";
+import { buildExamAssemblyScenarioPool } from "@rest-lib/exam-assembly";
 
 /** Route-level helpers shared by the per-domain route modules (composition-root migration). */
 
@@ -951,6 +952,14 @@ export function createAdminGraphqlRoot(
         throw new Error(`Scenario not found: ${input.scenarioId} v${input.version}`);
       }
 
+      // MVP8B: signing off a retired version is refused before anything is
+      // recorded or promoted, so the stored document is left exactly as it
+      // was. A new version started from it is a different document.
+      const storedForReview = (await findCompleteScenarioForFacultyCase(persistence, String(input.scenarioId), input.version));
+      if (storedForReview?.status === "retired") {
+        throw new Error("This version is retired. Start a new version to change it.");
+      }
+
       const reviewGate = parseScenarioReviewGate(input.reviewerRole);
       validateScenarioReviewDecisionInput(input);
 
@@ -991,7 +1000,9 @@ export function createAdminGraphqlRoot(
     },
     stationRunQueueSnapshots: async ({ blueprintId }) => Promise.resolve(persistence.listStationRunQueueSnapshots?.(blueprintId) ?? []),
     createStationRunQueueSnapshot: async ({ input }) => {
-      const snapshot = createSeedStationRunQueueSnapshot(input);
+      // MVP8B: the queue is built from the assembly pool (never the raw
+      // fixture bank), so a retired built-in case is not offered here either.
+      const snapshot = createSeedStationRunQueueSnapshot(input, await buildExamAssemblyScenarioPool(persistence));
       await persistence.saveStationRunQueueSnapshot?.(snapshot);
       return snapshot;
     },

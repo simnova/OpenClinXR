@@ -1,4 +1,4 @@
-import { validateScenario } from "@openclinxr/shared-schemas";
+import { validateScenario, type Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { buildDynamicEncounterFactoryPlanningProjection, buildScenarioBankExamSequenceProjection, createLearnerScenarioView, evaluateScenarioBankMaturity } from "./index.js";
 import { edChestPainScenario, edChestPainScenarioV2 } from "./ed-chest-pain.js";
@@ -416,6 +416,24 @@ describe("scenario bank maturity", () => {
     view.actors[0]?.communicationProfile?.baselineMood.push("mutated learner mood");
 
     expect(edChestPainScenario.actors[0]?.communicationProfile?.baselineMood).not.toContain("mutated learner mood");
+  });
+
+  it("keeps lifecycle markers naming a person out of the learner view's sourceIds", () => {
+    const marked: Scenario = {
+      ...edChestPainScenario,
+      governance: {
+        ...edChestPainScenario.governance,
+        sourceIds: [
+          "keep-this-source",
+          "lifecycle_fork_draft:faculty_1@2026-12-29T10:00:00.000Z",
+          "lifecycle_retire_version:faculty_1@2026-12-29T11:00:00.000Z",
+        ],
+      },
+    };
+    const view = createLearnerScenarioView(marked);
+    expect(view.governance.sourceIds).toEqual(["keep-this-source"]);
+    expect(JSON.stringify(view)).not.toContain("lifecycle_");
+    expect(marked.governance.sourceIds).toHaveLength(3);
   });
 
   it("adds deterministic pediatric asthma dialogue and hidden-fact guardrail seeds", () => {

@@ -15,6 +15,7 @@
       "coerceAuthoredScenarioWrite",
       "coerceAuthoredScenarioWriteAgainstStore",
       "completeBundleIdentityForScenario",
+      "findBankFixtureScenario",
       "pediatricianClinicalApprovalCounts",
       "pediatricianSignoffProblemForScenario",
       "persistAuthoredScenarioReviewPromotion",

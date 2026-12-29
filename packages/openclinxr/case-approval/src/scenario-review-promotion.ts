@@ -411,7 +411,7 @@ async function nextGovernanceForPromotion(
  * authored" click before any gate can land (extra step with no safety benefit once a reviewer has
  * already decided).
  */
-function findBankFixtureScenario(scenarioId: string, version: number): Scenario | undefined {
+export function findBankFixtureScenario(scenarioId: string, version: number): Scenario | undefined {
   return scenarioBank.find(
     (candidate) => candidate.scenarioId === scenarioId && candidate.version === version,
   );

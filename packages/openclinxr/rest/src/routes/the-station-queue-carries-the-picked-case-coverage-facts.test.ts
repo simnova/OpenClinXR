@@ -46,6 +46,12 @@ describe("GET station run queue coverage facts", () => {
     });
   });
 
+  it("does not offer a retired built-in case in the station queue", async () => {
+    const retiredBuiltIn: Scenario = { ...edChestPainScenario, status: "retired" };
+    const stations = await stationQueue({ listAuthoredScenarios: () => [retiredBuiltIn] });
+    expect(stations.map((station) => station.scenarioId)).not.toContain(edChestPainScenario.scenarioId);
+  });
+
   it("refuses facts for a draft authored case and invents no setting for an approved case without one", async () => {
     const draftCase: Scenario = {
       ...edChestPainScenario,

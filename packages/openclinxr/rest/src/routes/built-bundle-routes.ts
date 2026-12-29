@@ -74,8 +74,13 @@ export function registerBuiltBundleRoutes(
       // does not play as approved until its clinical step states
       // pediatrician again.
       const decisions = (await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? [])) as ApiScenarioReviewDecisionRecord[];
+      // MVP8B: an approved version at or below a retired version of the same
+      // case does not play (a newer approved version above the retirement
+      // still does); the shipped fallback below is reached only when nothing
+      // is stored for the case at all.
       const approved = pool
-        .filter((s) => s.status === "approved" && pediatricianClinicalApprovalCounts(s, decisions))
+        .filter((s) => s.status === "approved" && pediatricianClinicalApprovalCounts(s, decisions)
+          && !pool.some((other) => other.status === "retired" && other.version >= s.version))
         .sort((a, b) => b.version - a.version)[0];
       return approved !== undefined ? { kind: "authored", scenario: approved } : { kind: "not_approved" };
     }

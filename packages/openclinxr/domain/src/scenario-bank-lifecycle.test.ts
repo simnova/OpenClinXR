@@ -77,6 +77,20 @@ describe("scenario-bank lifecycle", () => {
     expect(approved.authoredContent).toEqual(CONTENT);
   });
 
+  it("forks into an explicit next version above the copied one when that number is given", () => {
+    const approved = makeApproved(CONTENT);
+    const forked = forkDraftFromImmutableVersion(
+      approved,
+      { ...CONTENT, title: "Edited after approval", version: 5 },
+      { actorId: "author_001", now: NOW, nextVersion: 5 },
+    );
+    expect(forked.version).toBe(5);
+    expect(forked.parentRevisionId).toBe(approved.revisionId);
+    expect(() =>
+      forkDraftFromImmutableVersion(approved, { ...CONTENT, version: 1 }, { actorId: "author_001", now: NOW, nextVersion: 1 }),
+    ).toThrow(SCENARIO_BANK_INVALID_TRANSITION_ERROR);
+  });
+
   it("refuses stale identity on review-ready and forking from an unsealed version", () => {
     const draft = makeDraft(CONTENT);
     const stale = { ...draft, authoredContentIdentity: "stale-identity" };

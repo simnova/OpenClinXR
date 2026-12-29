@@ -307,6 +307,167 @@ describe("authoring routes", () => {
     expect(persistence.stored.get("retire_refused_v1::1")?.status).toBe("approved");
   });
 
+  it("retire: retiring version 2 also retires every earlier approved version and returns them", async () => {
+    const persistence = memoryAuthored();
+    const v1: Scenario = { ...edChestPainScenario, scenarioId: "retire_cascade_v1" };
+    const v2: Scenario = { ...edChestPainScenario, scenarioId: "retire_cascade_v1", version: 2, status: "approved" };
+    persistence.stored.set("retire_cascade_v1::1", v1);
+    persistence.stored.set("retire_cascade_v1::2", v2);
+    const app = createApp(persistence);
+    const path = routeById("retire-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(v2.scenarioId))
+      .replace(":version", "2");
+
+    const before = await app.request(`/scenarios/${v2.scenarioId}`);
+    expect(before.status).toBe(200);
+
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = (await response.json()) as { retired: boolean; version: number; alsoRetired: number[] };
+    expect(body).toMatchObject({ retired: true, version: 2, alsoRetired: [1] });
+    expect(persistence.stored.get("retire_cascade_v1::1")?.status).toBe("retired");
+    expect(persistence.stored.get("retire_cascade_v1::2")?.status).toBe("retired");
+    expect(persistence.stored.get("retire_cascade_v1::1")?.governance.sourceIds.some((id) => id.startsWith("lifecycle_retire_version:dev_admin@"))).toBe(true);
+
+    const after = await app.request(`/scenarios/${v2.scenarioId}`);
+    expect(after.status).toBe(404);
+    await expect(after.json()).resolves.toMatchObject({ reason: "not_approved" });
+  });
+
+  it("retire and start-new-version: a built-in approved case that was never stored answers both buttons", async () => {
+    const persistence = memoryAuthored();
+    const app = createApp(persistence);
+    const retirePath = routeById("retire-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(edChestPainScenario.scenarioId))
+      .replace(":version", String(edChestPainScenario.version));
+    const retiredResponse = await app.request(retirePath, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(retiredResponse.status, await retiredResponse.clone().text()).toBe(200);
+    await expect(retiredResponse.json()).resolves.toMatchObject({ retired: true, alsoRetired: [] });
+    expect(persistence.stored.get(`${edChestPainScenario.scenarioId}::1`)?.status).toBe("retired");
+
+    const builtBundle = await app.request(`/scenarios/${edChestPainScenario.scenarioId}/built-bundle`);
+    expect(builtBundle.status).toBe(404);
+    await expect(builtBundle.json()).resolves.toMatchObject({ reason: "not_approved" });
+
+    const forkPersistence = memoryAuthored();
+    const forkApp = createApp(forkPersistence);
+    const forkPath = routeById("start-new-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(edChestPainScenario.scenarioId))
+      .replace(":version", String(edChestPainScenario.version));
+    const forkResponse = await forkApp.request(forkPath, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(forkResponse.status, await forkResponse.clone().text()).toBe(201);
+    await expect(forkResponse.json()).resolves.toMatchObject({ started: true, version: 2, parentVersion: 1, status: "draft" });
+    expect(forkPersistence.stored.get(`${edChestPainScenario.scenarioId}::2`)?.status).toBe("draft");
+    expect(forkPersistence.stored.has(`${edChestPainScenario.scenarioId}::1`)).toBe(false);
+  });
+
+  it("start-new-version: the next number is the highest stored version plus one, not the copied version plus one", async () => {
+    const persistence = memoryAuthored();
+    const v1: Scenario = { ...edChestPainScenario, scenarioId: "fork_highest_v1" };
+    persistence.stored.set("fork_highest_v1::1", v1);
+    persistence.stored.set("fork_highest_v1::2", { ...v1, version: 2, status: "draft" });
+    persistence.stored.set("fork_highest_v1::3", { ...v1, version: 3, status: "draft" });
+    const app = createApp(persistence);
+    const path = routeById("start-new-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(v1.scenarioId))
+      .replace(":version", "1");
+
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(response.status, await response.clone().text()).toBe(201);
+    await expect(response.json()).resolves.toMatchObject({ started: true, version: 4, parentVersion: 1 });
+    expect(persistence.stored.get("fork_highest_v1::4")?.status).toBe("draft");
+    expect(persistence.stored.get("fork_highest_v1::1")?.status).toBe("approved");
+  });
+
+  it("start-new-version from a retired version: the new draft carries no retire marker from the old version", async () => {
+    const persistence = memoryAuthored();
+    const retired: Scenario = {
+      ...edChestPainScenario,
+      scenarioId: "fork_from_retired_v1",
+      status: "retired",
+      governance: {
+        ...edChestPainScenario.governance,
+        sourceIds: [...edChestPainScenario.governance.sourceIds, "lifecycle_retire_version:faculty_9@2026-12-29T09:00:00.000Z"],
+      },
+    };
+    persistence.stored.set("fork_from_retired_v1::1", retired);
+    const app = createApp(persistence);
+    const path = routeById("start-new-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(retired.scenarioId))
+      .replace(":version", "1");
+
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(response.status, await response.clone().text()).toBe(201);
+    const draft = persistence.stored.get("fork_from_retired_v1::2");
+    expect(draft?.status).toBe("draft");
+    expect(draft?.governance.sourceIds.some((id) => id.startsWith("lifecycle_retire_version:"))).toBe(false);
+    expect(draft?.governance.sourceIds.some((id) => id.startsWith("lifecycle_fork_draft:dev_admin@"))).toBe(true);
+    expect(persistence.stored.get("fork_from_retired_v1::1")?.status).toBe("retired");
+  });
+
+  it("saving over a retired version is refused with scenario_version_retired; other statuses save as before", async () => {
+    const persistence = memoryAuthored();
+    const retired: Scenario = { ...edChestPainScenario, scenarioId: "save_over_retired_v1", status: "retired" };
+    persistence.stored.set("save_over_retired_v1::1", retired);
+    const app = createApp(persistence);
+
+    const refused = await app.request(routeById("save-authored-scenario").path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: { ...retired, title: "Written over a retired case" } }),
+    });
+    expect(refused.status).toBe(409);
+    await expect(refused.json()).resolves.toMatchObject({ error: "scenario_version_retired" });
+    expect(persistence.stored.get("save_over_retired_v1::1")?.title).toBe(retired.title);
+    expect(persistence.stored.get("save_over_retired_v1::1")?.status).toBe("retired");
+
+    const draftOverwrite = await app.request(routeById("save-authored-scenario").path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: { ...edChestPainScenario, scenarioId: "save_over_draft_v1", status: "draft", title: "Draft v1" } }),
+    });
+    expect(draftOverwrite.status).toBe(201);
+    const draftAgain = await app.request(routeById("save-authored-scenario").path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: { ...edChestPainScenario, scenarioId: "save_over_draft_v1", status: "draft", title: "Draft v1 edited" } }),
+    });
+    expect(draftAgain.status).toBe(201);
+    expect(persistence.stored.get("save_over_draft_v1::1")?.title).toBe("Draft v1 edited");
+  });
+
+  it("built-bundle: a stored retired built-in case is not_approved, never shipped play", async () => {
+    const persistence = memoryAuthored();
+    persistence.stored.set(
+      `${edChestPainScenario.scenarioId}::1`,
+      { ...edChestPainScenario, status: "retired" },
+    );
+    const app = createApp(persistence);
+    const response = await app.request(`/scenarios/${edChestPainScenario.scenarioId}/built-bundle`);
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ reason: "not_approved" });
+  });
+
   it("CH1: saving a child case succeeds with child-safety warnings; an adult case warns nothing", async () => {
     const persistence = memoryAuthored();
     const app = createApp(persistence);

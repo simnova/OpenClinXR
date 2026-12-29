@@ -577,6 +577,27 @@ describe("Mongo-backed API persistence sink", () => {
     expect(otherSealed.status).toBe(403);
   });
 
+  it("reads a retired document back as retired beside a newer draft after sink recreation", async () => {
+    const sink = createMongoApiPersistenceSink(context.db);
+    await sink.ensureIndexes();
+    const caseId = "mongo_retired_case_v1";
+    const retired = { ...adultDraftScenario, scenarioId: caseId, version: 1, status: "retired" as const };
+    const newerDraft = { ...adultDraftScenario, scenarioId: caseId, version: 2, status: "draft" as const };
+    await sink.saveAuthoredScenario(retired);
+    await sink.saveAuthoredScenario(newerDraft);
+
+    const restartedSink = createMongoApiPersistenceSink(context.db);
+    await restartedSink.ensureIndexes();
+    const readBack = (await restartedSink.listAuthoredScenarios())
+      .filter((scenario) => scenario.scenarioId === caseId)
+      .sort((a, b) => a.version - b.version)
+      .map((scenario) => ({ version: scenario.version, status: scenario.status }));
+    expect(readBack).toEqual([
+      { version: 1, status: "retired" },
+      { version: 2, status: "draft" },
+    ]);
+  });
+
   it("merges concurrent assembled-exam-run saves from two sinks without losing an event", async () => {
     const sinkA = createMongoApiPersistenceSink(context.db);
     const sinkB = createMongoApiPersistenceSink(context.db);

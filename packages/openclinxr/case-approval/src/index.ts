@@ -35,6 +35,7 @@ export {
   childSafetyApprovalProblems,
   coerceAuthoredScenarioWrite,
   coerceAuthoredScenarioWriteAgainstStore,
+  findBankFixtureScenario,
   pediatricianClinicalApprovalCounts,
   pediatricianSignoffProblemForScenario,
   persistAuthoredScenarioReviewPromotion,

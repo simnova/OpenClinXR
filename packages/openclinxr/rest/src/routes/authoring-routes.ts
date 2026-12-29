@@ -6,7 +6,8 @@ import type { Context, Hono } from "hono";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { readJsonBody } from "../json-body.js";
-import { coerceAuthoredScenarioWriteAgainstStore, pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
+import { coerceAuthoredScenarioWriteAgainstStore, findBankFixtureScenario, pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   authoredContentIdentity,
   forkDraftFromImmutableVersion,
@@ -32,6 +33,16 @@ const legacyGetAuthoredScenarioPath = "/scenarios/:scenarioId";
 export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
   const { persistence } = ctx;
   registerScenarioProposalRoutes(app, ctx);
+
+  // The exact stored document for one case version: the version-aware list
+  // first, then a sink's latest-only read when it is exactly this version.
+  async function findStoredAuthoredScenario(scenarioId: string, version: number): Promise<Scenario | undefined> {
+    const listed = (await persistence.listAuthoredScenarios?.()) ?? [];
+    const exact = listed.find((candidate) => candidate.scenarioId === scenarioId && candidate.version === version);
+    if (exact) return exact;
+    const fetched = await persistence.getAuthoredScenario?.(scenarioId);
+    return fetched !== undefined && fetched.scenarioId === scenarioId && fetched.version === version ? fetched : undefined;
+  }
   // P1: built-bundle play routes ride the authoring registration so the
   // composition root gains no new export for them.
   registerBuiltBundleRoutes(app, ctx);
@@ -45,6 +56,14 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
     const validation = validateScenario(body.scenario);
     if (!validation.ok) {
       return context.json({ error: "invalid_scenario", details: validation.errors }, 400);
+    }
+    // MVP8B: saving over a retired version is refused — a retired case stays
+    // retired until a NEWER version is started from it. Other statuses keep
+    // today's behaviour (see coerce below).
+    const incoming = body.scenario as Scenario;
+    const storedExact = await findStoredAuthoredScenario(incoming.scenarioId, incoming.version);
+    if (storedExact?.status === "retired") {
+      return context.json({ error: "scenario_version_retired" }, 409);
     }
     // #39: client cannot self-assert exam-pool approval; review submit path alone promotes.
     // U8: the validation-stage basis is server-owned — a client-sent basis or
@@ -169,13 +188,13 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
     return { ...scenario, governance: { ...scenario.governance, sourceIds: [...scenario.governance.sourceIds, marker] } };
   };
 
-  const findExactAuthoredScenario = async (scenarioId: string, version: number): Promise<Scenario | undefined> => {
-    const listed = (await persistence.listAuthoredScenarios?.()) ?? [];
-    const exact = listed.find((candidate) => candidate.scenarioId === scenarioId && candidate.version === version);
-    if (exact) return exact;
-    const fetched = await persistence.getAuthoredScenario?.(scenarioId);
-    return fetched !== undefined && fetched.scenarioId === scenarioId && fetched.version === version ? fetched : undefined;
-  };
+  // MVP8B: an approved built-in case may never have been stored. Both
+  // lifecycle buttons then act on the built-in document — the same lookup
+  // review promotion clones from (findBankFixtureScenario) — and retiring it
+  // saves the retired document, which is what keeps the built-in out of the
+  // exam pool afterwards.
+  const findExactAuthoredScenario = async (scenarioId: string, version: number): Promise<Scenario | undefined> =>
+    (await findStoredAuthoredScenario(scenarioId, version)) ?? findBankFixtureScenario(scenarioId, version);
 
   // Start a new version of a sealed (approved or retired) case: the stored
   // version stays exactly as it is and stays playable; the fork is a new
@@ -204,12 +223,22 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
     }
     const actorId = context.get("identity").subject;
     const now = new Date().toISOString();
+    // MVP8B: the next number is the highest version of this case — stored or
+    // built-in — plus one, never merely the copied version plus one (that
+    // number may already exist, and the person only saw an error code).
+    const listed = (await persistence.listAuthoredScenarios?.()) ?? [];
+    const highestVersion = Math.max(
+      scenario.version,
+      ...listed.filter((candidate) => candidate.scenarioId === scenarioId).map((candidate) => candidate.version),
+      ...scenarioBank.filter((candidate) => candidate.scenarioId === scenarioId).map((candidate) => candidate.version),
+    );
+    const nextVersion = highestVersion + 1;
     let forked: ScenarioBankRevision<Scenario>;
     try {
       forked = forkDraftFromImmutableVersion(
         revisionFromScenario(scenario),
-        { ...scenario, version: scenario.version + 1 },
-        { actorId, now },
+        { ...scenario, version: nextVersion },
+        { actorId, now, nextVersion },
       );
     } catch (error) {
       if (error instanceof Error && error.message === SCENARIO_BANK_INVALID_TRANSITION_ERROR) {
@@ -220,13 +249,16 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
       }
       throw error;
     }
-    const listed = (await persistence.listAuthoredScenarios?.()) ?? [];
     if (listed.some((candidate) => candidate.scenarioId === scenarioId && candidate.version === forked.version)) {
       return context.json({ error: "scenario_version_already_exists" }, 409);
     }
     const governance: Scenario["governance"] & { validationStageBasis?: unknown } = { ...forked.authoredContent.governance };
     delete governance.validationStageBasis;
     governance.validationStage = "stage_0_synthetic_draft";
+    // MVP8B: a draft forked from a retired version must not carry the old
+    // version's retire marker (it would read as retired-by-person record on
+    // a live draft); the fork marker below is this draft's own record.
+    governance.sourceIds = governance.sourceIds.filter((sourceId) => !sourceId.startsWith("lifecycle_retire_version:"));
     const draft = withLifecycleMarker(
       {
         ...forked.authoredContent,
@@ -262,6 +294,9 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
   // already taken and their records still open) but its status leaves every
   // approved-only list — exam assembly and the learner address both read
   // status === "approved" — so it is out of the lists for new exams.
+  // MVP8B: retiring version N also retires every older approved version of
+  // the case (returned as alsoRetired); otherwise the learner address and
+  // the pool would serve the next older approved version straight back.
   const retireScenarioVersion = async (context: Context<{ Variables: ApiAppVariables }>) => {
     if (!hasFacultyAccess(context.get("identity"))) {
       return forbidden(context);
@@ -300,17 +335,42 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
       { ...scenario, status: scenarioStatusForLifecycle(retired.lifecycle) },
       `lifecycle_retire_version:${actorId}@${now}`,
     );
-    const validation = validateScenario(stored);
-    if (!validation.ok) {
-      return context.json({ error: "invalid_scenario", details: validation.errors }, 400);
+    const listed = (await persistence.listAuthoredScenarios?.()) ?? [];
+    const olderApproved = listed
+      .filter((candidate) => candidate.scenarioId === scenarioId && candidate.version < scenario.version && candidate.status === "approved")
+      .sort((a, b) => a.version - b.version);
+    const retiredOlder: Scenario[] = [];
+    for (const older of olderApproved) {
+      let olderRetired: ScenarioBankRevision<Scenario>;
+      try {
+        olderRetired = retireScenarioBankVersion(revisionFromScenario(older), { actorId, now });
+      } catch (error) {
+        if (error instanceof Error && error.message === SCENARIO_BANK_INVALID_TRANSITION_ERROR) continue;
+        throw error;
+      }
+      retiredOlder.push(withLifecycleMarker(
+        { ...older, status: scenarioStatusForLifecycle(olderRetired.lifecycle) },
+        `lifecycle_retire_version:${actorId}@${now}`,
+      ));
+    }
+    for (const candidate of [stored, ...retiredOlder]) {
+      const validation = validateScenario(candidate);
+      if (!validation.ok) {
+        return context.json({ error: "invalid_scenario", details: validation.errors }, 400);
+      }
     }
     await persistence.saveAuthoredScenario(stored);
     ctx.adminScenarioOverrides?.delete(`${stored.scenarioId}:${stored.version}`);
+    for (const olderStored of retiredOlder) {
+      await persistence.saveAuthoredScenario(olderStored);
+      ctx.adminScenarioOverrides?.delete(`${olderStored.scenarioId}:${olderStored.version}`);
+    }
     return context.json({
       retired: true,
       action: "retire_version",
       scenarioId: stored.scenarioId,
       version: stored.version,
+      alsoRetired: retiredOlder.map((candidate) => candidate.version),
       status: stored.status,
       recordedBy: actorId,
       recordedAt: now,

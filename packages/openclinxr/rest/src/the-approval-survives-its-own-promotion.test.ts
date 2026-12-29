@@ -347,6 +347,93 @@ describe("an approval must not cancel itself", () => {
     expect((await detail(app, CASE_ID)).authoredContentIdentity).toBe(identity);
   });
 
+  it("a retired case reads ARCHIVED in the detail and the list after a fresh app, with all four approvals recorded", async () => {
+    const sink = memorySink();
+    const app = compose(sink);
+    await saveCase(app, baseCase());
+    const identity = (await detail(app, CASE_ID)).authoredContentIdentity as string;
+    await approveFour(app, CASE_ID, identity);
+    expect(sink.stored.get(`${CASE_ID}::1`)?.status).toBe("approved");
+
+    const retirePath = routeById("retire-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(CASE_ID))
+      .replace(":version", "1");
+    const retireResponse = await app.request(retirePath, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(retireResponse.status).toBe(200);
+    expect(sink.stored.get(`${CASE_ID}::1`)?.status).toBe("retired");
+    expect(sink.decisions).toHaveLength(4);
+
+    const reopened = await detail(compose(sink), CASE_ID);
+    expect(reopened.status).toBe("ARCHIVED");
+
+    const listBody = await graphql<{ scenarios: Array<{ scenarioId: string; version: number; status: string }> }>(
+      compose(sink),
+      "Scenarios",
+      `query Scenarios { scenarios { scenarioId version status } }`,
+      {},
+    );
+    expect(listBody.errors).toBeUndefined();
+    expect(listBody.data?.scenarios.filter((scenario) => scenario.scenarioId === CASE_ID)).toEqual([
+      expect.objectContaining({ version: 1, status: "ARCHIVED" }),
+    ]);
+  });
+
+  it("submitScenarioReview on a retired version is refused in plain words and leaves the stored document unchanged", async () => {
+    const sink = memorySink();
+    const app = compose(sink);
+    await saveCase(app, baseCase());
+    const identity = (await detail(app, CASE_ID)).authoredContentIdentity as string;
+    await approveFour(app, CASE_ID, identity);
+
+    const retirePath = routeById("retire-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(CASE_ID))
+      .replace(":version", "1");
+    const retireResponse = await app.request(retirePath, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(retireResponse.status).toBe(200);
+    const before = structuredClone(sink.stored.get(`${CASE_ID}::1`));
+    const retiredIdentity = (await detail(app, CASE_ID)).authoredContentIdentity as string;
+
+    const refused = await graphql(app, "SubmitScenarioReview", SUBMIT_MUTATION, {
+      input: {
+        scenarioId: CASE_ID,
+        version: 1,
+        reviewerRole: "clinical",
+        reviewerId: "reviewer_clinical_again",
+        decision: "APPROVED",
+        comments: "Trying to sign off a retired version again.",
+        evidenceRefs: [`authoredContentIdentity:${retiredIdentity}`],
+      },
+    });
+    expect(refused.errors?.[0]?.message).toBe("This version is retired. Start a new version to change it.");
+    expect(sink.stored.get(`${CASE_ID}::1`)).toEqual(before);
+    expect(sink.decisions).toHaveLength(4);
+  });
+
+  it("the GraphQL station queue snapshot does not offer a retired built-in case", async () => {
+    const sink = memorySink();
+    sink.saveAuthoredScenario?.({ ...edChestPainScenario, status: "retired" });
+    const app = compose(sink);
+    const body = await graphql<{ createStationRunQueueSnapshot: { queue: { stationQueue: Array<{ scenarioId: string | null }> } } }>(
+      app,
+      "CreateStationRunQueueSnapshot",
+      `mutation CreateStationRunQueueSnapshot($input: CreateStationRunQueueSnapshotInput!) {
+        createStationRunQueueSnapshot(input: $input) { queue { stationQueue { scenarioId } } }
+      }`,
+      { input: {} },
+    );
+    expect(body.errors).toBeUndefined();
+    const scenarioIds = (body.data?.createStationRunQueueSnapshot.queue.stationQueue ?? []).map((station) => station.scenarioId);
+    expect(scenarioIds).not.toContain(edChestPainScenario.scenarioId);
+  });
+
   it("strips a client-asserted basis and above-stage_0 stage from a brand-new case", async () => {
     const sink = memorySink();
     const app = compose(sink);
