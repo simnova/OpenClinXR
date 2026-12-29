@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validatePatientNote, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent } from "@openclinxr/shared-schemas";
+import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent } from "@openclinxr/shared-schemas";
 
 /**
  * Actor-card shape is judged by the published scenario validator: the same
@@ -462,11 +462,6 @@ describe("OpenClinXR shared schemas", () => {
     expect(validateActorCardAsScenario({ actorId: "remote_interpreter_tablet_v1", role: "interpreter", displayName: "Remote Interpreter" }).ok).toBe(true);
     expect(validateActorCardAsScenario({ actorId: "medical_assistant_jones_v1", role: "medical_assistant", displayName: "Medical Assistant Jones" }).ok).toBe(true);
     expect(validateActorCardAsScenario({ actorId: "respiratory_therapist_ng_v1", role: "respiratory_therapist", displayName: "Respiratory Therapist Ng" }).ok).toBe(true);
-    expect(validatePatientNote({ stationRunId: "run_001", submittedAtSecond: 1260, text: "Concern for ACS. ECG requested." }).ok).toBe(true);
-    expect(validatePatientNote({ stationRunId: " ", submittedAtSecond: 1260, text: " " })).toEqual({
-      ok: false,
-      errors: ["patient note stationRunId is required", "patient note text is required"],
-    });
     expect(
       validateReviewPacket({
         stationRunId: "run_001",

@@ -4,7 +4,6 @@ import { childSafetyProblems } from "./child-safety.js";
 import { clinicalBlockSemanticErrors } from "./clinical-block.js";
 import {
   DynamicEncounterFactoryProjectionArtifactSchema,
-  PatientNoteSchema,
   ProviderHealthSchema,
   ReviewPacketExportSchema,
   TraceEventSchema,
@@ -26,7 +25,6 @@ addFormats(ajv);
 const assetManifestValidator = ajv.compile(AssetManifestSchema);
 const scenarioValidator = ajv.compile(ScenarioSchema);
 const traceEventValidator = ajv.compile(TraceEventSchema);
-const patientNoteValidator = ajv.compile(PatientNoteSchema);
 const reviewPacketValidator = ajv.compile(ReviewPacketExportSchema);
 const providerHealthValidator = ajv.compile(ProviderHealthSchema);
 const dynamicEncounterFactoryProjectionArtifactValidator = ajv.compile(DynamicEncounterFactoryProjectionArtifactSchema);
@@ -336,18 +334,6 @@ export function validateTraceEvent(value: unknown): ValidationResult {
 function expectedDurableEventRef(stationRunId: string, sequence: number): string {
   return `durable://station-runs/${stationRunId}/events/${sequence}`;
 }
-
-export function validatePatientNote(value: unknown): ValidationResult {
-  const structural = validateWith(patientNoteValidator, value);
-  if (!structural.ok) {
-    return structural;
-  }
-
-  const errors = patientNoteSemanticErrors(value as { stationRunId: string; text: string });
-  return errors.length > 0 ? { ok: false, errors } : { ok: true };
-}
-
-
 
 
 export function validateDynamicEncounterFactoryProjectionArtifact(value: unknown): ValidationResult {

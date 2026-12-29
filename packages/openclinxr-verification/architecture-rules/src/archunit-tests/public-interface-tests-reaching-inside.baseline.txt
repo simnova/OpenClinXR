@@ -1,6 +1,5 @@
 packages/openclinxr/arena/model-vetting/src/gnm-head-candidate.test.ts
 packages/openclinxr/data-mongodb/src/actor-turn-execution-ledger.test.ts
-packages/openclinxr/data-mongodb/src/exam-run-ledger.test.ts
 packages/openclinxr/data-mongodb/src/mongodb-repositories.integration.test.ts
 packages/openclinxr/data-sources-mongoose-models/src/encounter-asset-generation-job-repository.test.ts
 packages/openclinxr/data-sources-mongoose-models/src/mongoose-memory-context.test.ts
