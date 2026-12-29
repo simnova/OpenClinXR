@@ -1,6 +1,7 @@
 import { parseBearerAuthorization } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import type { Hono } from "hono";
+import { methodNotAllowed } from "hono/method-not-allowed";
 import type { ApiAppContext } from "./api-app-context.js";
 import { recordApiRouteSpan } from "@rest-lib/telemetry-spans";
 import type { ApiAppVariables } from "./api-types.js";
@@ -101,4 +102,14 @@ export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>
       });
     }
   });
+
+  // Last, so a caller without a valid token still gets 401 and learns nothing about the routes.
+  app.use(
+    "*",
+    methodNotAllowed({
+      app,
+      onMethodNotAllowed: (context, methods) =>
+        context.json({ error: "method_not_allowed" }, 405, { allow: methods.join(", ") }),
+    }),
+  );
 }

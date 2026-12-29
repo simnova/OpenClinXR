@@ -9,7 +9,7 @@ import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync
 
 // LIBRARY-LIMITATION GUARD (tsk_66a51553fc1d28b8, super-ceo-cap20 ruling
 // 2026-11-11): two servers OPEN at once in one process share @colyseus/core
-// 0.18.10's module-global matchMaker. The first close() sets
+// 0.18.30's module-global matchMaker. The first close() sets
 // matchMaker.state = SHUTTING_DOWN (MatchMaker.mjs:388), so the second
 // close() returns early (Server.mjs:175-177) and never reaches
 // transport.shutdown() (Server.mjs:181): the second listener stays open.
@@ -145,7 +145,7 @@ socket.once("error", (error) => { console.log(error.code === "ECONNREFUSED" ? "V
   });
 }
 
-describe("@colyseus/core 0.18.10 limitation: concurrent servers in one process", () => {
+describe("@colyseus/core 0.18.30 limitation: concurrent servers in one process", () => {
   it("A and B open at once, both closed: B's port still accepts TCP (current library behaviour)", async () => {
     const { verdict, childClosed } = await concurrentCloseVerdict();
     expect(

@@ -1,7 +1,7 @@
 {
   "schema": "openclinxr.licence-bom.v1",
   "generatedFrom": "tools/openclinxr/evidence/check-license-policy.ts",
-  "packageCount": 942,
+  "packageCount": 946,
   "packages": [
     {
       "name": "@adobe/css-tools",
@@ -173,25 +173,25 @@
     },
     {
       "name": "@babel/code-frame",
-      "version": "7.29.0",
+      "version": "7.29.20",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/compat-data",
-      "version": "7.29.3",
+      "version": "7.29.17",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/core",
-      "version": "7.29.0",
+      "version": "7.29.21",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/generator",
-      "version": "7.29.1",
+      "version": "7.29.21",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -203,7 +203,7 @@
     },
     {
       "name": "@babel/helper-compilation-targets",
-      "version": "7.28.6",
+      "version": "7.29.17",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -215,7 +215,7 @@
     },
     {
       "name": "@babel/helper-globals",
-      "version": "7.28.0",
+      "version": "7.29.17",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -227,13 +227,13 @@
     },
     {
       "name": "@babel/helper-module-imports",
-      "version": "7.28.6",
+      "version": "7.29.17",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/helper-module-transforms",
-      "version": "7.28.6",
+      "version": "7.29.20",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -263,31 +263,31 @@
     },
     {
       "name": "@babel/helper-string-parser",
-      "version": "7.27.1,7.29.20",
+      "version": "7.29.20",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/helper-validator-identifier",
-      "version": "7.28.5,7.29.20",
+      "version": "7.29.20",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/helper-validator-option",
-      "version": "7.27.1",
+      "version": "7.29.17",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/helpers",
-      "version": "7.29.2",
+      "version": "7.29.20",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/parser",
-      "version": "7.29.3,7.29.20",
+      "version": "7.29.21",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -383,19 +383,19 @@
     },
     {
       "name": "@babel/template",
-      "version": "7.28.6",
+      "version": "7.29.17",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/traverse",
-      "version": "7.29.0",
+      "version": "7.29.20",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@babel/types",
-      "version": "7.29.0,7.29.20",
+      "version": "7.29.20",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -413,7 +413,7 @@
     },
     {
       "name": "@better-auth/utils",
-      "version": "0.3.1",
+      "version": "0.5.3",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -479,7 +479,7 @@
     },
     {
       "name": "@colyseus/better-call",
-      "version": "1.3.3",
+      "version": "1.3.5",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -491,7 +491,7 @@
     },
     {
       "name": "@colyseus/core",
-      "version": "0.18.10",
+      "version": "0.18.30",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -503,13 +503,13 @@
     },
     {
       "name": "@colyseus/schema",
-      "version": "5.0.43",
+      "version": "5.0.53",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@colyseus/sdk",
-      "version": "0.18.8",
+      "version": "0.18.11",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -527,7 +527,7 @@
     },
     {
       "name": "@colyseus/ws-transport",
-      "version": "0.18.4",
+      "version": "0.18.6",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -653,7 +653,7 @@
     },
     {
       "name": "@fastify/busboy",
-      "version": "3.2.1",
+      "version": "3.2.7",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -815,7 +815,7 @@
     },
     {
       "name": "@graphql-tools/executor-legacy-ws",
-      "version": "1.1.35",
+      "version": "1.1.36",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -911,7 +911,7 @@
     },
     {
       "name": "@hono/node-server",
-      "version": "2.0.1",
+      "version": "2.1.13",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -1115,19 +1115,25 @@
     },
     {
       "name": "@mongodb-js/saslprep",
-      "version": "1.4.10",
+      "version": "1.6.6",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@msgpackr-extract/msgpackr-extract-darwin-arm64",
-      "version": "3.0.4",
+      "version": "3.0.7",
+      "license": "MIT",
+      "scope": "dependency"
+    },
+    {
+      "name": "@noble/hashes",
+      "version": "2.5.1",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@nodable/entities",
-      "version": "2.1.0",
+      "version": "3.1.0",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -1205,13 +1211,13 @@
     },
     {
       "name": "@oxc-project/types",
-      "version": "0.128.0,0.142.0,0.163.0",
+      "version": "0.128.0,0.142.0,0.163.0,0.164.0",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "@oxc-resolver/binding-darwin-arm64",
-      "version": "11.19.1,11.24.2",
+      "version": "11.24.2",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -1235,7 +1241,7 @@
     },
     {
       "name": "@pmndrs/msdfonts",
-      "version": "1.0.74,1.0.78",
+      "version": "1.0.78",
       "license": "SIL OPEN FONT LICENSE Version 1.1 OR OFL",
       "scope": "dependency"
     },
@@ -1265,7 +1271,7 @@
     },
     {
       "name": "@pmndrs/uikit-pub-sub",
-      "version": "1.0.74,1.0.78",
+      "version": "1.0.78",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -1277,7 +1283,7 @@
     },
     {
       "name": "@preact/signals-core",
-      "version": "1.14.1,1.14.4",
+      "version": "1.14.4",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -1552,6 +1558,12 @@
       "scope": "dependency"
     },
     {
+      "name": "@remix-run/route-pattern",
+      "version": "0.22.1",
+      "license": "MIT",
+      "scope": "dependency"
+    },
+    {
       "name": "@repeaterjs/repeater",
       "version": "3.0.6",
       "license": "MIT",
@@ -1559,7 +1571,7 @@
     },
     {
       "name": "@rolldown/binding-darwin-arm64",
-      "version": "1.5.1",
+      "version": "1.5.1,1.6.0",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -2050,6 +2062,12 @@
       "scope": "dependency"
     },
     {
+      "name": "anynum",
+      "version": "1.0.1",
+      "license": "MIT",
+      "scope": "dependency"
+    },
+    {
       "name": "archunit",
       "version": "2.3.0",
       "license": "MIT",
@@ -2225,7 +2243,7 @@
     },
     {
       "name": "bson",
-      "version": "7.2.0",
+      "version": "7.4.0",
       "license": "Apache-2.0",
       "scope": "dependency"
     },
@@ -2519,7 +2537,7 @@
     },
     {
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.1",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -2735,7 +2753,7 @@
     },
     {
       "name": "dompurify",
-      "version": "3.4.17",
+      "version": "3.5.2",
       "license": "(MPL-2.0 OR Apache-2.0)",
       "scope": "dependency"
     },
@@ -2819,7 +2837,7 @@
     },
     {
       "name": "entities",
-      "version": "6.0.1,8.0.0",
+      "version": "6.0.1,9.0.0",
       "license": "BSD-2-Clause",
       "scope": "dependency"
     },
@@ -2981,7 +2999,7 @@
     },
     {
       "name": "fast-uri",
-      "version": "3.1.8",
+      "version": "3.1.9",
       "license": "BSD-3-Clause",
       "scope": "dependency"
     },
@@ -2993,13 +3011,13 @@
     },
     {
       "name": "fast-xml-builder",
-      "version": "1.2.0",
+      "version": "1.3.4",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "fast-xml-parser",
-      "version": "5.8.0",
+      "version": "5.12.2",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3035,7 +3053,7 @@
     },
     {
       "name": "fflate",
-      "version": "0.8.3",
+      "version": "0.8.4",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3077,7 +3095,7 @@
     },
     {
       "name": "follow-redirects",
-      "version": "1.16.1",
+      "version": "1.16.2",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3089,7 +3107,7 @@
     },
     {
       "name": "form-data",
-      "version": "4.0.6",
+      "version": "4.0.7",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3293,13 +3311,13 @@
     },
     {
       "name": "hasown",
-      "version": "2.0.3,2.0.4",
+      "version": "2.0.4",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "hono",
-      "version": "4.12.33",
+      "version": "4.13.28",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3335,7 +3353,7 @@
     },
     {
       "name": "iconv-lite",
-      "version": "0.7.2,0.7.3",
+      "version": "0.7.3",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3347,7 +3365,7 @@
     },
     {
       "name": "immutable",
-      "version": "5.1.8",
+      "version": "5.2.1",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3532,6 +3550,12 @@
       "scope": "dependency"
     },
     {
+      "name": "is-unsafe",
+      "version": "2.0.4",
+      "license": "MIT",
+      "scope": "dependency"
+    },
+    {
       "name": "is-windows",
       "version": "1.0.2",
       "license": "MIT",
@@ -3587,7 +3611,7 @@
     },
     {
       "name": "jiti",
-      "version": "2.6.1,2.7.0",
+      "version": "2.7.0",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3599,7 +3623,7 @@
     },
     {
       "name": "js-yaml",
-      "version": "4.3.2",
+      "version": "4.3.3",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -3671,7 +3695,7 @@
     },
     {
       "name": "kareem",
-      "version": "3.3.0",
+      "version": "3.4.1",
       "license": "Apache-2.0",
       "scope": "dependency"
     },
@@ -4025,13 +4049,13 @@
     },
     {
       "name": "mongodb",
-      "version": "7.2.0",
+      "version": "7.9.1,7.10.1",
       "license": "Apache-2.0",
       "scope": "dependency"
     },
     {
       "name": "mongodb-connection-string-url",
-      "version": "7.0.1",
+      "version": "7.0.3",
       "license": "Apache-2.0",
       "scope": "dependency"
     },
@@ -4049,7 +4073,7 @@
     },
     {
       "name": "mongoose",
-      "version": "9.6.1",
+      "version": "9.13.6",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4067,7 +4091,7 @@
     },
     {
       "name": "mquery",
-      "version": "6.0.0",
+      "version": "6.0.1",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4085,13 +4109,13 @@
     },
     {
       "name": "msgpackr",
-      "version": "2.1.3",
+      "version": "2.1.6",
       "license": "MIT",
       "scope": "dependency"
     },
     {
       "name": "msgpackr-extract",
-      "version": "3.0.4",
+      "version": "3.0.7",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4265,7 +4289,7 @@
     },
     {
       "name": "oxc-resolver",
-      "version": "11.19.1,11.24.2",
+      "version": "11.24.2",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4325,7 +4349,7 @@
     },
     {
       "name": "parse5",
-      "version": "7.3.0,8.0.1",
+      "version": "8.1.1",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4343,7 +4367,7 @@
     },
     {
       "name": "path-expression-matcher",
-      "version": "1.5.0",
+      "version": "1.6.2",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4421,7 +4445,7 @@
     },
     {
       "name": "picomatch",
-      "version": "2.3.2,4.0.4,4.0.5,4.0.7",
+      "version": "2.3.2,4.0.7",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4499,7 +4523,7 @@
     },
     {
       "name": "protobufjs",
-      "version": "8.4.1",
+      "version": "8.8.1",
       "license": "BSD-3-Clause",
       "scope": "dependency"
     },
@@ -4529,7 +4553,7 @@
     },
     {
       "name": "qs",
-      "version": "6.15.2",
+      "version": "6.17.2",
       "license": "BSD-3-Clause",
       "scope": "dependency"
     },
@@ -4601,7 +4625,7 @@
     },
     {
       "name": "react-router",
-      "version": "8.3.0",
+      "version": "8.5.5",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4727,7 +4751,7 @@
     },
     {
       "name": "rolldown",
-      "version": "1.5.1",
+      "version": "1.5.1,1.6.0",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4811,7 +4835,7 @@
     },
     {
       "name": "semver",
-      "version": "5.7.2,6.3.1,7.7.4,7.8.5",
+      "version": "5.7.3,6.3.2,7.8.6",
       "license": "ISC",
       "scope": "dependency"
     },
@@ -4901,7 +4925,7 @@
     },
     {
       "name": "sift",
-      "version": "17.1.3",
+      "version": "17.1.4",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -4931,7 +4955,7 @@
     },
     {
       "name": "smol-toml",
-      "version": "1.7.1",
+      "version": "1.9.1",
       "license": "BSD-3-Clause",
       "scope": "dependency"
     },
@@ -5045,7 +5069,7 @@
     },
     {
       "name": "strnum",
-      "version": "2.3.0",
+      "version": "2.5.1",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -5249,7 +5273,7 @@
     },
     {
       "name": "tr46",
-      "version": "5.1.1,6.0.0",
+      "version": "6.0.0",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -5333,7 +5357,7 @@
     },
     {
       "name": "undici",
-      "version": "7.30.1",
+      "version": "7.30.5",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -5417,7 +5441,7 @@
     },
     {
       "name": "vite",
-      "version": "8.4.4",
+      "version": "8.4.6",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -5483,7 +5507,7 @@
     },
     {
       "name": "webidl-conversions",
-      "version": "7.0.0,8.0.1",
+      "version": "8.0.1",
       "license": "BSD-2-Clause",
       "scope": "dependency"
     },
@@ -5501,7 +5525,7 @@
     },
     {
       "name": "whatwg-url",
-      "version": "14.2.0,16.0.1",
+      "version": "15.1.0,16.0.1",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -5549,7 +5573,7 @@
     },
     {
       "name": "ws",
-      "version": "8.21.1",
+      "version": "8.23.4",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -5567,7 +5591,7 @@
     },
     {
       "name": "xml-naming",
-      "version": "0.1.0",
+      "version": "0.3.1",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -5597,7 +5621,7 @@
     },
     {
       "name": "yaml",
-      "version": "2.8.4,2.9.0",
+      "version": "2.9.0",
       "license": "ISC",
       "scope": "dependency"
     },
