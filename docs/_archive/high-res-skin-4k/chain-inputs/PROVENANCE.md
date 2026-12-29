@@ -38,11 +38,11 @@ Not included, because the chains do not read them: region `*-alt.png`, `*-crop.p
 - `data/base-skins.json` in the archived pipeline names MakeHuman skins01, skins02, system assets and the Vitruvian light/African skins as CC0.
 - `provider-cache/skin-base/vitruvian/PROVENANCE.json` records CC0-1.0 for WithinAmnesia/Vitruvian-Project and the Antonia mesh.
 - Robert's `redit/src` renders are Blender renders (`render.json`, stage `render`). The recorded render command used skin `run1/skins/recipe-vh`, whose chain starts from `control` with `"source": "cc0"` and has no bake step. Robert's run1 provenance says the run made no provider calls.
-- Robert's three bake candidates are grok imagine image edits. No licence record for them was found, so they were not added again here. They were already committed earlier under `../robert-a39-bake-inputs/candidates/`.
+- Robert's three bake candidates are grok imagine image edits. The suggested label is **CC0 base; AI-generated, Created with Grok**. See [IMAGE-TERMS.md](../IMAGE-TERMS.md). They were not added again here. They were already committed earlier under `../robert-a39-bake-inputs/candidates/`.
 
 ## Withheld
 
-- Parent `redit/skins/t10/`, the start skin of the t25 chain. Its `.mhmat` records `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`. Redistribution is not recorded as allowed, so t10 and the rest of the parent's H3-derived skins stay on the M4.
+- Parent `redit/skins/t10/`, the start skin of the t25 chain. Its `.mhmat` records `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`. t10 stays on the M4 pending MiniMax's answer on the hosted-service terms. The suggested label for Aisha's output is **CC0 base, modified with MiniMax H3 Image, AI-generated**. See [IMAGE-TERMS.md](../IMAGE-TERMS.md).
 - The original MakeHuman source skin PNGs, because the chains do not read them.
 
 ## Restore

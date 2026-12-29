@@ -7,6 +7,8 @@ archived pipeline sits under `docs/_archive/`, outside the build and test globs.
 
 Every statement below was checked on the M4 on 2026-12-29 unless it is marked **unknown**.
 
+Image provenance and terms for Aisha and Robert are in [IMAGE-TERMS.md](IMAGE-TERMS.md).
+
 ## What the 4K tier is
 
 The shipped humanoid GLBs embed 2048x2048 skin maps. The high tier adds a second, 4096x4096 set per
@@ -212,11 +214,14 @@ is better was **not assessed**. Neither version is copied to this branch.
 - The station's base skin table names MakeHuman skins01, skins02, system assets and Vitruvian
   light/African as CC0.
 - Robert's run1 provenance says the run made no provider calls. Robert's bake candidates are
-  recorded as grok imagine image edits; their licence terms were **not checked**. They were already
-  on this branch before the from-scratch inputs were added, and they were not published again.
+  recorded as grok imagine image edits. The suggested label is **CC0 base; AI-generated, Created with Grok**.
+  See [IMAGE-TERMS.md](IMAGE-TERMS.md). They were already on this branch before the from-scratch
+  inputs were added, and they were not published again.
 - The parent t25 chain starts from `redit/skins/t10` with `"source": "h3"`, unlike the other four,
   which start from `control` with `"source": "cc0"`. The t10 `.mhmat` records
   `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`, so t10 was not uploaded.
+  The suggested label for Aisha's output is **CC0 base, modified with MiniMax H3 Image, AI-generated**.
+  The manifests still say `CC0-1.0`. See [IMAGE-TERMS.md](IMAGE-TERMS.md).
 
 ## From-scratch inputs
 
