@@ -58,4 +58,15 @@ const graph = await compileRecipeGraph(
     ...(scenario !== undefined ? { scenario } : {}),
   },
 );
+// Name every equipment line with no single item, on stderr so the JSON on
+// stdout stays parseable for the server that spawns this CLI.
+for (const row of graph.equipmentBinding ?? []) {
+  if (row.status === "not_available") {
+    process.stderr.write(`equipment binding: "${row.authoredPhrase}" — not available\n`);
+  } else if (row.status === "ambiguous") {
+    process.stderr.write(
+      `equipment binding: "${row.authoredPhrase}" — more than one possible item (${row.candidateEquipmentIds.join(", ")})\n`,
+    );
+  }
+}
 process.stdout.write(`${JSON.stringify(graph, null, 2)}\n`);

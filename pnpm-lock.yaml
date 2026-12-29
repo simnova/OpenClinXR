@@ -199,6 +199,9 @@ importers:
       '@openclinxr/data-sources-mongoose-models':
         specifier: link:packages/openclinxr/data-sources-mongoose-models
         version: link:packages/openclinxr/data-sources-mongoose-models
+      '@openclinxr/equipment-binding':
+        specifier: link:packages/openclinxr/equipment-binding
+        version: link:packages/openclinxr/equipment-binding
       '@openclinxr/factory-station-core':
         specifier: link:packages/openclinxr/factory-station-core
         version: link:packages/openclinxr/factory-station-core

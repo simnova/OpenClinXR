@@ -34,6 +34,7 @@ import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-woul
 import { describeTool, REPO } from "./describe.js";
 import { findFactoryPick, overrideObject, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
 import { actorAgeYears, caseAgeClassification, childSafetyProblems, isChildActor } from "@openclinxr/shared-schemas";
+import { bindScenarioEquipment } from "@openclinxr/equipment-binding";
 
 import { garmentChildOfferable, garmentRowForToken, HOSPITAL_GOWN_TOKEN, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
 import type { FactoryRecipePick } from "@openclinxr/shared-schemas";
@@ -1924,7 +1925,8 @@ function buildRestingPoseNodes(ctx: Ctx, layoutNode: RecipeNode, planRaw: string
  * The scenario-to-equipment link rule: an equipment string attaches an
  * equipment_generate node only on an exact known-subject match — the same
  * rule the factory's own equipmentGeneratePayloadFromSpec applies. Anything
- * else is reported unmatched (no fuzzy mapping invents a bake).
+ * else is reported unmatched (no fuzzy mapping invents a bake) and is named
+ * in the graph's equipmentBinding by the reviewed phrase table.
  */
 export function resolveScenarioEquipment(scenario: Record<string, unknown>): {
   matched: Array<{ index: number; subjectId: string }>;
@@ -2250,12 +2252,29 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     buildCatalogNode(ctx, equipmentGenerateStep, { kind: "equipment", subjectId: m.subjectId, equipmentIndex: m.index });
   }
 
+  // The reviewed phrase binding, printed with the graph so an equipment
+  // line with no item (or more than one possible item) is named in the
+  // build output instead of vanishing. Node attachment above keeps the
+  // factory's exact-subject rule unchanged.
+  const equipmentBinding = bindScenarioEquipment({
+    equipment: Array.isArray(scenario["equipment"])
+      ? (scenario["equipment"] as string[])
+      : undefined,
+    assetNeeds: Array.isArray(scenario["assetNeeds"])
+      ? (scenario["assetNeeds"] as Array<{ assetId: string }>)
+      : undefined,
+    equipmentDecisions: scenario["equipmentDecisions"] as
+      | { intentionallyAbsentEquipmentIds?: readonly string[] | undefined }
+      | undefined,
+  });
+
   const graph: RecipeGraph = {
     schema: "openclinxr.recipe-graph.v1",
     scenarioId,
     runDir,
     nodes: ctx.nodes,
     edges: ctx.edges,
+    equipmentBinding,
     ...(savedMode
       ? {
           savedCase: true,

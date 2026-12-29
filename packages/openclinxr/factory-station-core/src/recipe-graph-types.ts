@@ -315,6 +315,19 @@ export type RecipeGraph = {
   savedCase?: boolean;
   scenarioVersion?: number;
   scenarioIdentity?: string;
+  /**
+   * Per-phrase equipment binding for this case (from
+   * @openclinxr/equipment-binding): every authored equipment phrase with its
+   * status — found with its item, ambiguous with candidates kept, not
+   * available, or deliberately left out. Unmatched lines are named here
+   * instead of being dropped silently.
+   */
+  equipmentBinding?: Array<{
+    authoredPhrase: string;
+    status: "found" | "ambiguous" | "not_available" | "intentionally_absent";
+    boundEquipmentId: string | null;
+    candidateEquipmentIds: string[];
+  }>;
 };
 
 export type RecipeScenarioSummary = {
