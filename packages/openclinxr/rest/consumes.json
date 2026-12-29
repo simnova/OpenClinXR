@@ -200,6 +200,14 @@
       {
         "name": "verifyAuthToken",
         "kind": "runtime"
+      },
+      {
+        "name": "createBearerTokenVerifier",
+        "kind": "runtime"
+      },
+      {
+        "name": "EntraVerifierSettings",
+        "kind": "type"
       }
     ]
   },

@@ -1,13 +1,28 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import type { EntraVerifierSettings } from "@openclinxr/auth";
 
 /** Environment bag consulted for the hosted/local auth decision. */
 export type ApiAuthPostureEnvironment = Readonly<Record<string, string | undefined>>;
+
+/** Entra options a composition root may supply; the environment supplies tenant and API client id. */
+export type ApiEntraAuthOptions = {
+  tenantId?: string;
+  apiClientId?: string;
+  authorityBaseUrl?: string;
+  fetchFn?: typeof fetch;
+  clockToleranceSeconds?: number;
+  refreshCooldownSeconds?: number;
+};
 
 export type ApiAuthPosture = {
   readonly hosted: boolean;
   readonly secret: string;
   readonly allowDevDefaultIdentity: boolean;
+  readonly entra: EntraVerifierSettings | undefined;
 };
+
+const ENTRA_HALF_CONFIGURED_MESSAGE =
+  "Entra sign-in requires both OPENCLINXR_ENTRA_TENANT_ID and OPENCLINXR_ENTRA_API_CLIENT_ID to be set.";
 
 const HOSTED_SECRET_MESSAGE =
   "Hosted mode requires OPENCLINXR_AUTH_SECRET to be set to a secret of at least 32 characters that is not the local development default.";
@@ -46,7 +61,11 @@ export function apiServerHostname(environment: ApiAuthPostureEnvironment): strin
  */
 export function resolveApiAuthPosture(
   environment: ApiAuthPostureEnvironment,
-  options: { readonly secret?: string; readonly allowDevDefaultIdentity?: boolean } = {},
+  options: {
+    readonly secret?: string;
+    readonly allowDevDefaultIdentity?: boolean;
+    readonly entra?: ApiEntraAuthOptions;
+  } = {},
 ): ApiAuthPosture {
   const hosted = isHostedAuthEnvironment(environment);
   const environmentSecret = environment["OPENCLINXR_AUTH_SECRET"];
@@ -62,5 +81,36 @@ export function resolveApiAuthPosture(
     hosted,
     secret,
     allowDevDefaultIdentity: hosted ? false : options.allowDevDefaultIdentity !== false,
+    entra: resolveEntraSettings(environment, options.entra),
+  };
+}
+
+/**
+ * Entra is on only when both settings are present; the composition option
+ * wins per field over the environment, so server code can supply the
+ * authority base (sovereign cloud or a test server) beside the env tenant
+ * and client id. Exactly one of tenant/client id is a start-up error with a
+ * plain message that names the variables and never prints their values.
+ * Without Entra settings only the API's own tokens work.
+ */
+function resolveEntraSettings(
+  environment: ApiAuthPostureEnvironment,
+  options: ApiEntraAuthOptions | undefined,
+): EntraVerifierSettings | undefined {
+  const tenantId = options?.tenantId?.trim() || environment["OPENCLINXR_ENTRA_TENANT_ID"]?.trim() || undefined;
+  const apiClientId = options?.apiClientId?.trim() || environment["OPENCLINXR_ENTRA_API_CLIENT_ID"]?.trim() || undefined;
+  if ((tenantId === undefined) !== (apiClientId === undefined)) {
+    throw new Error(ENTRA_HALF_CONFIGURED_MESSAGE);
+  }
+  if (tenantId === undefined || apiClientId === undefined) {
+    return undefined;
+  }
+  return {
+    tenantId,
+    apiClientId,
+    ...(options?.authorityBaseUrl !== undefined ? { authorityBaseUrl: options.authorityBaseUrl } : {}),
+    ...(options?.fetchFn !== undefined ? { fetchFn: options.fetchFn } : {}),
+    ...(options?.clockToleranceSeconds !== undefined ? { clockToleranceSeconds: options.clockToleranceSeconds } : {}),
+    ...(options?.refreshCooldownSeconds !== undefined ? { refreshCooldownSeconds: options.refreshCooldownSeconds } : {}),
   };
 }

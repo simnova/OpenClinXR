@@ -1,4 +1,4 @@
-import { parseBearerAuthorization, verifyAuthToken } from "@openclinxr/auth";
+import { parseBearerAuthorization } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import type { Hono } from "hono";
 import type { ApiAppContext } from "./api-app-context.js";
@@ -14,7 +14,7 @@ import { getExamCodeById } from "./exam-code-store.js";
  */
 export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
   const { telemetry } = ctx;
-  const { allowDevDefaultIdentity, hosted, secret: authSecret, defaultIdentity } = ctx.auth;
+  const { allowDevDefaultIdentity, hosted, bearerVerifier, defaultIdentity } = ctx.auth;
   const healthPath = routeById("health").path;
   const examCodeSignInPath = routeById("sign-in-exam-code").path;
 
@@ -41,8 +41,14 @@ export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>
 
     const bearer = parseBearerAuthorization(context.req.header("authorization"));
     if (bearer) {
-      const verified = verifyAuthToken({ token: bearer, secret: authSecret });
+      const verified = await bearerVerifier.verify(bearer);
       if (!verified.ok) {
+        // A valid Entra token without the Faculty or Admin app role is the
+        // one refusal answered in plain words; every other refusal keeps
+        // the JSON shape. Neither answer carries the token.
+        if (verified.error === "entra_role_required") {
+          return context.text("This account does not have the Faculty or Admin role.", 403);
+        }
         return context.json({ error: "unauthorized", reason: verified.error }, 401);
       }
       // A token issued by an exam code stays valid only while its code does:

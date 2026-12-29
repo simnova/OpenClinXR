@@ -1,4 +1,4 @@
-import { DEFAULT_DEV_AUTH_IDENTITY } from "@openclinxr/auth";
+import { createBearerTokenVerifier, DEFAULT_DEV_AUTH_IDENTITY } from "@openclinxr/auth";
 import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 import type { AdminGraphqlScenario } from "@openclinxr/graphql";
 import type { AssembledExamReviewPacket } from "@openclinxr/review-workflow";
@@ -51,6 +51,8 @@ export type ApiAppContext = {
     readonly hosted: boolean;
     readonly secret: string;
     readonly defaultIdentity: typeof DEFAULT_DEV_AUTH_IDENTITY;
+    /** Bearer verifier for this app instance (own HS256 tokens, plus Entra RS256 when configured). */
+    readonly bearerVerifier: ReturnType<typeof createBearerTokenVerifier>;
   };
   /** stationRunId → owner learnerId (attached at session-create). */
   readonly sessionOwners: Map<string, string>;
@@ -120,15 +122,25 @@ export function createApiAppContext(
     realtimeVoiceGatewayPosture:
       options.realtimeVoiceGatewayPosture ?? createDefaultRealtimeVoiceGatewayPostureInput(),
     apiProtocolPosture: options.apiProtocolPosture ?? createOpenClinXrApiProtocolPosture(),
-    auth: {
-      ...resolveApiAuthPosture(process.env, {
+    auth: (() => {
+      const posture = resolveApiAuthPosture(process.env, {
         ...(options.auth?.secret !== undefined ? { secret: options.auth.secret } : {}),
         ...(options.auth?.allowDevDefaultIdentity !== undefined
           ? { allowDevDefaultIdentity: options.auth.allowDevDefaultIdentity }
           : {}),
-      }),
-      defaultIdentity: options.auth?.defaultIdentity ?? DEFAULT_DEV_AUTH_IDENTITY,
-    },
+        ...(options.auth?.entra !== undefined ? { entra: options.auth.entra } : {}),
+      });
+      return {
+        allowDevDefaultIdentity: posture.allowDevDefaultIdentity,
+        hosted: posture.hosted,
+        secret: posture.secret,
+        defaultIdentity: options.auth?.defaultIdentity ?? DEFAULT_DEV_AUTH_IDENTITY,
+        bearerVerifier: createBearerTokenVerifier({
+          secret: posture.secret,
+          ...(posture.entra !== undefined ? { entra: posture.entra } : {}),
+        }),
+      };
+    })(),
     sessionOwners: new Map<string, string>(),
     examRunOwners: new Map<string, string>(),
     assembledExamReviewPackets: new Map<string, AssembledExamReviewPacket>(),

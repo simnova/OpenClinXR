@@ -20,6 +20,7 @@ import type { ScenarioRuntime, ScenarioRuntimeActorTurn } from "@openclinxr/scen
 import type { ReviewerSpecialty, Scenario } from "@openclinxr/shared-schemas";
 import type { TelemetryRecorder } from "@openclinxr/telemetry";
 import type { RealtimeVoiceGatewayPostureInput, } from "@openclinxr/voice-gateway";
+import type { ApiEntraAuthOptions } from "./api-auth-posture.js";
 import type { OpenClinXrApiProtocolPosture, OpenClinXrApiProtocolSupport } from "./protocol-support.js";
 
 export type AzureFunctionHttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE" | "OPTIONS" | "HEAD";
@@ -742,6 +743,14 @@ export type ApiAuthOptions = {
   secret?: string;
   /** Override default identity used when Authorization is absent and allowDevDefaultIdentity. */
   defaultIdentity?: AuthIdentity;
+  /**
+   * Microsoft Entra sign-in beside the API's own tokens. Tenant and API
+   * client id normally come from `OPENCLINXR_ENTRA_TENANT_ID` /
+   * `OPENCLINXR_ENTRA_API_CLIENT_ID`; this option wins per field and may
+   * also carry the authority base, fetch and timeout knobs. Server-side
+   * composition code only — never from a request.
+   */
+  entra?: ApiEntraAuthOptions;
 };
 
 
