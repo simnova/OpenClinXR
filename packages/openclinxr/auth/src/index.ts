@@ -3,6 +3,7 @@ export {
   hasFacultyAccess,
   parseBearerAuthorization,
   resolveSessionLearnerId,
+  signExamCodeLearnerToken,
   signExamRoomTicket,
   verifyAuthToken,
   verifyExamRoomTicket,

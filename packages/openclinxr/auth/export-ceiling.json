@@ -1,4 +1,4 @@
 {
-  "ceiling": 10,
-  "notes": "10 (SIGN2, 2026-12-29): +verifyExamRoomTicket, consumed in production by @openclinxr/xr-sync-server (the room side of the SIGN1 ticket). Previously 9, itself +signExamRoomTicket in SIGN1 (consumed by @openclinxr/rest). Shrink only."
+  "ceiling": 11,
+  "notes": "11 (SIGN3, 2026-12-29): +signExamCodeLearnerToken, consumed in production by @openclinxr/rest (exam-code sign-in). Previously 10 (SIGN2): +verifyExamRoomTicket; 9 (SIGN1): +signExamRoomTicket. Shrink only."
 }

@@ -79,6 +79,74 @@ export function signExamRoomTicket(input: SignExamRoomTicketInput): SignExamRoom
   return { ticket: `${signingInput}.${hmacSha256Base64Url(signingInput, secret)}`, expiresAt: exp };
 }
 
+/** Longest lifetime of a learner token issued by an exam code: 12 hours. */
+const EXAM_CODE_LEARNER_TOKEN_MAX_TTL_SECONDS = 12 * 60 * 60;
+
+export type SignExamCodeLearnerTokenInput = {
+  secret: string;
+  /** Random learner id stored on the exam-code record (never the faculty label). */
+  learnerId: string;
+  /** Exam form the code was made for. */
+  examFormId: string;
+  /** Public id of the exam code record, so use of the token can re-check withdrawal. */
+  examCodeId: string;
+  /** Lifetime in seconds; the caller caps it at the code window end and 12 hours. */
+  ttlSeconds: number;
+  /** Optional issued-at override (unix seconds), for tests. */
+  now?: number;
+};
+
+export type SignExamCodeLearnerTokenResult = {
+  token: string;
+  /** Expiry as unix seconds (the `exp` claim). */
+  expiresAt: number;
+};
+
+/**
+ * Sign the API bearer token handed to a learner who signed in with an exam
+ * code. It is an ordinary API token (no audience, so the verifier accepts it)
+ * plus the exam scope claims; the code and its hash never enter the token.
+ * Error messages are fixed codes and never include the secret or the token.
+ */
+export function signExamCodeLearnerToken(input: SignExamCodeLearnerTokenInput): SignExamCodeLearnerTokenResult {
+  const secret = requireNonEmptySecret(input.secret);
+  const learnerId = typeof input.learnerId === "string" ? input.learnerId.trim() : "";
+  if (learnerId.length === 0) {
+    throw new Error("exam_code_token_learner_id_required");
+  }
+  const examFormId = typeof input.examFormId === "string" ? input.examFormId.trim() : "";
+  if (examFormId.length === 0) {
+    throw new Error("exam_code_token_exam_form_id_required");
+  }
+  const examCodeId = typeof input.examCodeId === "string" ? input.examCodeId.trim() : "";
+  if (examCodeId.length === 0) {
+    throw new Error("exam_code_token_exam_code_id_required");
+  }
+  if (!Number.isInteger(input.ttlSeconds) || input.ttlSeconds < 1 || input.ttlSeconds > EXAM_CODE_LEARNER_TOKEN_MAX_TTL_SECONDS) {
+    throw new Error("exam_code_token_ttl_invalid");
+  }
+  const iat = input.now ?? Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(iat)) {
+    throw new Error("exam_code_token_now_invalid");
+  }
+  const exp = iat + input.ttlSeconds;
+  const encodedHeader = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" }), "utf8").toString("base64url");
+  const encodedPayload = Buffer.from(
+    JSON.stringify({
+      sub: learnerId,
+      role: "learner",
+      learnerId,
+      examFormId,
+      examCodeId,
+      iat,
+      exp,
+    }),
+    "utf8",
+  ).toString("base64url");
+  const signingInput = `${encodedHeader}.${encodedPayload}`;
+  return { token: `${signingInput}.${hmacSha256Base64Url(signingInput, secret)}`, expiresAt: exp };
+}
+
 function isExamRoomTicketPurpose(value: unknown): value is ExamRoomTicketPurpose {
   return value === "learner" || value === "observer" || value === "review";
 }
@@ -260,6 +328,23 @@ export function verifyAuthToken(input: VerifyTokenInput): VerifyTokenResult {
   if (role === "learner" && (typeof learnerId !== "string" || learnerId.trim().length === 0)) {
     return { ok: false, error: "invalid_claims" };
   }
+  // Exam-code scope claims travel as a pair on learner tokens only: a token
+  // carrying just one of them (or either on a faculty token) is not a token
+  // the exam-code signer would have written.
+  const examFormId = payload["examFormId"];
+  const examCodeId = payload["examCodeId"];
+  if (examFormId !== undefined && (typeof examFormId !== "string" || examFormId.trim().length === 0)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (examCodeId !== undefined && (typeof examCodeId !== "string" || examCodeId.trim().length === 0)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if ((examFormId === undefined) !== (examCodeId === undefined)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  if (examCodeId !== undefined && role !== "learner") {
+    return { ok: false, error: "invalid_claims" };
+  }
 
   const now = input.now ?? Math.floor(Date.now() / 1000);
   const skew = input.clockToleranceSeconds ?? DEFAULT_CLOCK_TOLERANCE_SECONDS;
@@ -271,6 +356,7 @@ export function verifyAuthToken(input: VerifyTokenInput): VerifyTokenResult {
     subject: sub,
     role,
     ...(typeof learnerId === "string" ? { learnerId } : role === "learner" ? { learnerId: sub } : {}),
+    ...(typeof examFormId === "string" && typeof examCodeId === "string" ? { examFormId, examCodeId } : {}),
   };
 
   return { ok: true, identity, expiresAt: exp };

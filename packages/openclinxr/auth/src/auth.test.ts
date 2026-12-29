@@ -7,6 +7,7 @@ import {
   hasFacultyAccess,
   parseBearerAuthorization,
   resolveSessionLearnerId,
+  signExamCodeLearnerToken,
   signExamRoomTicket,
   verifyAuthToken,
   verifyExamRoomTicket,
@@ -324,5 +325,89 @@ describe("@openclinxr/auth exam-room tickets", () => {
         learnerId: "learner_a",
       }),
     ).toThrow("auth_secret_required");
+  });
+});
+
+describe("signExamCodeLearnerToken (SIGN3)", () => {
+  const SECRET = "exam-code-token-test-secret-0123456789";
+
+  function craftApiToken(payload: Record<string, unknown>, secret: string = SECRET): string {
+    const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" }), "utf8").toString("base64url");
+    const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+    const signingInput = `${header}.${body}`;
+    const signature = createHmac("sha256", secret).update(signingInput, "utf8").digest("base64url");
+    return `${signingInput}.${signature}`;
+  }
+
+  it("signs a learner token carrying the exam scope and verifies it back", () => {
+    const issued = signExamCodeLearnerToken({
+      secret: SECRET,
+      learnerId: "learner_random_1",
+      examFormId: "form_openclinxr_pilot_001",
+      examCodeId: "code_public_1",
+      ttlSeconds: 3600,
+      now: 1_700_000_000,
+    });
+    expect(issued.expiresAt).toBe(1_700_003_600);
+    const payload = JSON.parse(Buffer.from(issued.token.split(".")[1] ?? "", "base64url").toString("utf8")) as Record<string, unknown>;
+    expect(payload).toMatchObject({
+      sub: "learner_random_1",
+      role: "learner",
+      learnerId: "learner_random_1",
+      examFormId: "form_openclinxr_pilot_001",
+      examCodeId: "code_public_1",
+      iat: 1_700_000_000,
+      exp: 1_700_003_600,
+    });
+    expect(payload["aud"]).toBeUndefined();
+    expect(verifyAuthToken({ token: issued.token, secret: SECRET, now: 1_700_000_100 })).toEqual({
+      ok: true,
+      identity: {
+        subject: "learner_random_1",
+        role: "learner",
+        learnerId: "learner_random_1",
+        examFormId: "form_openclinxr_pilot_001",
+        examCodeId: "code_public_1",
+      },
+      expiresAt: 1_700_003_600,
+    });
+  });
+
+  it("refuses a lifetime over 12 hours or under one second", () => {
+    const base = { secret: SECRET, learnerId: "l1", examFormId: "form_1", examCodeId: "code_1" };
+    expect(() => signExamCodeLearnerToken({ ...base, ttlSeconds: 12 * 3600 + 1 })).toThrow("exam_code_token_ttl_invalid");
+    expect(() => signExamCodeLearnerToken({ ...base, ttlSeconds: 0 })).toThrow("exam_code_token_ttl_invalid");
+    expect(() => signExamCodeLearnerToken({ ...base, ttlSeconds: 1.5 })).toThrow("exam_code_token_ttl_invalid");
+    expect(signExamCodeLearnerToken({ ...base, ttlSeconds: 12 * 3600, now: 100 }).expiresAt).toBe(100 + 12 * 3600);
+  });
+
+  it("requires learner, exam form and code id", () => {
+    const base = { secret: SECRET, learnerId: "l1", examFormId: "form_1", examCodeId: "code_1", ttlSeconds: 60 };
+    expect(() => signExamCodeLearnerToken({ ...base, learnerId: "  " })).toThrow("exam_code_token_learner_id_required");
+    expect(() => signExamCodeLearnerToken({ ...base, examFormId: "" })).toThrow("exam_code_token_exam_form_id_required");
+    expect(() => signExamCodeLearnerToken({ ...base, examCodeId: " " })).toThrow("exam_code_token_exam_code_id_required");
+  });
+
+  it("refuses half a scope, a faculty token carrying a scope, and unknown claim shapes", () => {
+    const now = 1_700_000_010;
+    const base = { sub: "l1", role: "learner", learnerId: "l1", iat: 1_700_000_000, exp: 1_700_003_600 };
+    expect(verifyAuthToken({ token: craftApiToken({ ...base, examFormId: "form_1" }), secret: SECRET, now })).toEqual({ ok: false, error: "invalid_claims" });
+    expect(verifyAuthToken({ token: craftApiToken({ ...base, examCodeId: "code_1" }), secret: SECRET, now })).toEqual({ ok: false, error: "invalid_claims" });
+    expect(verifyAuthToken({ token: craftApiToken({ ...base, role: "faculty", examFormId: "form_1", examCodeId: "code_1" }), secret: SECRET, now })).toEqual({ ok: false, error: "invalid_claims" });
+    expect(verifyAuthToken({ token: craftApiToken({ ...base, examFormId: " ", examCodeId: "code_1" }), secret: SECRET, now })).toEqual({ ok: false, error: "invalid_claims" });
+    expect(verifyAuthToken({ token: craftApiToken({ ...base, examFormId: "form_1", examCodeId: "code_1" }), secret: SECRET, now: 1_700_004_000 })).toEqual({ ok: false, error: "token_expired" });
+  });
+
+  it("keeps ordinary tokens unchanged: no scope claims, no scope on the identity", () => {
+    const verified = verifyAuthToken({
+      token: signAuthToken({ secret: SECRET, identity: { subject: "faculty_1", role: "faculty" }, issuedAt: 1_700_000_000 }),
+      secret: SECRET,
+      now: 1_700_000_010,
+    });
+    expect(verified.ok).toBe(true);
+    if (verified.ok) {
+      expect(verified.identity.examFormId).toBeUndefined();
+      expect(verified.identity.examCodeId).toBeUndefined();
+    }
   });
 });

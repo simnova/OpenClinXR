@@ -10,6 +10,17 @@ export type AuthIdentity = {
    * Required for `learner`; optional for faculty/admin (may act on behalf).
    */
   learnerId?: string;
+  /**
+   * Exam form this learner token is scoped to (exam-code sign-in only).
+   * Absent on ordinary tokens; when present the API refuses other exams.
+   */
+  examFormId?: string;
+  /**
+   * Public id of the exam code that issued this token (exam-code sign-in only).
+   * Lets token use re-check the code record, so withdrawal stops a learner
+   * who is already signed in. Never the code itself.
+   */
+  examCodeId?: string;
 };
 
 export type VerifyTokenInput = {
