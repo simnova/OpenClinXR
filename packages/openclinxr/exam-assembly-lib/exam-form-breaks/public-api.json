@@ -1,0 +1,15 @@
+{
+  "entrypoints": {
+    ".": [
+      "advanceExamFormRunBreak",
+      "appendBreakPhaseTransition",
+      "buildExamTimingPlan",
+      "createExamFormRunClockFromQueue",
+      "defaultExamFormRunPhase",
+      "occupiedBreakAfterStation",
+      "parseExamFormRunState",
+      "resumeExamFormRun",
+      "tickExamFormRunClock"
+    ]
+  }
+}

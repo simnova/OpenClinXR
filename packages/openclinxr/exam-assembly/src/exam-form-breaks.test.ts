@@ -1,8 +1,6 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { advanceExamFormRunStation, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, nextExamFormRunStation, startExamFormRun, tickExamFormRunClock } from "./index.js";
-import { parseExamFormRunState, serializeExamFormRunState } from "./exam-form-breaks.js";
-import { advanceExamFormRunBreak, currentExamFormRunPhase, resumeExamFormRun } from "./exam-run.js";
+import { advanceExamFormRunBreak, advanceExamFormRunStation, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, nextExamFormRunStation, parseExamFormRunState, resumeExamFormRun, startExamFormRun, tickExamFormRunClock } from "@openclinxr/exam-assembly";
 
 /** Step 2 CS-style occupied break: 10 minutes. */
 const STEP2CS_BREAK_SECONDS = 600;
@@ -113,7 +111,7 @@ describe("exam-form break phases", () => {
     });
     run = startExamFormRun(run);
     run = completeStation(run, STATION_SECONDS);
-    expect(currentExamFormRunPhase(run)).toEqual({ kind: "station" });
+    expect(run.currentPhase).toEqual({ kind: "station" });
     expect(run.breakPhaseTransitions).toEqual([]);
     expect(currentExamFormRunStation(run)?.stationOrder).toBe(2);
 
@@ -128,7 +126,7 @@ describe("exam-form break phases", () => {
     checkpointRun = completeStation(checkpointRun, STATION_SECONDS);
     checkpointRun = completeStation(checkpointRun, 2 * STATION_SECONDS);
     checkpointRun = completeStation(checkpointRun, 3 * STATION_SECONDS);
-    expect(currentExamFormRunPhase(checkpointRun)).toEqual({ kind: "station" });
+    expect(checkpointRun.currentPhase).toEqual({ kind: "station" });
     expect(checkpointRun.breakPhaseTransitions).toEqual([]);
     expect(currentExamFormRunStation(checkpointRun)?.stationOrder).toBe(4);
   });
@@ -152,7 +150,7 @@ describe("exam-form break phases", () => {
       run = completeStation(run, station!.timing.note.endsAtSecond, `2026-09-04T12:${String(stationOrder).padStart(2, "0")}:00.000Z`);
 
       if (breakAfter.includes(stationOrder)) {
-        expect(currentExamFormRunPhase(run)).toEqual({ kind: "break", afterStationOrder: stationOrder });
+        expect(run.currentPhase).toEqual({ kind: "break", afterStationOrder: stationOrder });
         expect(currentExamFormRunStation(run)).toBeNull();
         expect(nextExamFormRunStation(run)?.stationOrder).toBe(stationOrder + 1);
 
@@ -206,13 +204,13 @@ describe("exam-form break phases", () => {
     run = completeStation(run, STATION_SECONDS);
     const station2 = currentExamFormRunStation(run);
     run = completeStation(run, station2!.timing.note.endsAtSecond);
-    expect(currentExamFormRunPhase(run).kind).toBe("break");
+    expect(run.currentPhase.kind).toBe("break");
 
-    const serialized = serializeExamFormRunState(run);
+    const serialized = JSON.stringify(run);
     const resumed = resumeExamFormRun(serialized, station2!.timing.note.endsAtSecond + 10);
     expect(resumed.examRunId).toBe("exam_run_resume_break");
     expect(resumed.examEquivalenceGate).toBe(false);
-    expect(currentExamFormRunPhase(resumed)).toEqual({ kind: "break", afterStationOrder: 2 });
+    expect(resumed.currentPhase).toEqual({ kind: "break", afterStationOrder: 2 });
     expect(resumed.breakPhaseTransitions).toHaveLength(1);
     expect(resumed.breakPhaseTransitions[0]?.phase).toBe("break");
     expect(resumed.clock.breakElapsedSecond).toBe(10);
@@ -251,7 +249,7 @@ describe("exam-form break phases", () => {
     run = completeStation(run, station3!.timing.note.endsAtSecond);
     const breakWindow = run.queue.breakWindows.find((window) => window.afterStationOrder === 3);
     expect(breakWindow?.endsAtSecond).toBe(station3!.timing.note.endsAtSecond + 40);
-    expect(currentExamFormRunPhase(run)).toEqual({ kind: "break", afterStationOrder: 3 });
+    expect(run.currentPhase).toEqual({ kind: "break", afterStationOrder: 3 });
     expect(run.clock.formElapsedSecond).toBe(station3!.timing.note.endsAtSecond);
 
     const earlyDefault = advanceExamFormRunBreak(run);
@@ -268,7 +266,7 @@ describe("exam-form break phases", () => {
 
     run = tickExamFormRunClock(run, breakWindow!.endsAtSecond);
     run = advanceExamFormRunBreak(run);
-    expect(currentExamFormRunPhase(run)).toEqual({ kind: "station" });
+    expect(run.currentPhase).toEqual({ kind: "station" });
     expect(currentExamFormRunStation(run)?.stationOrder).toBe(4);
     expect(run.breakPhaseTransitions.filter((event) => event.eventType === "break.ended")).toHaveLength(1);
 
@@ -294,7 +292,7 @@ describe("exam-form break phases", () => {
     run = completeStation(run, last!.timing.note.endsAtSecond);
 
     expect(run.status).toBe("complete");
-    expect(currentExamFormRunPhase(run)).toEqual({ kind: "station" });
+    expect(run.currentPhase).toEqual({ kind: "station" });
     expect(run.breakPhaseTransitions).toEqual([]);
     expect(run.stationOutcomes).toHaveLength(3);
     expect(nextExamFormRunStation(run)).toBeNull();

@@ -26,6 +26,12 @@
     },
     {
       "path": "../exam-assembly-lib/encounter-bundle-pins"
+    },
+    {
+      "path": "../exam-assembly-lib/exam-form-types"
+    },
+    {
+      "path": "../exam-assembly-lib/exam-form-breaks"
     }
   ]
 }

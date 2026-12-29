@@ -16,6 +16,7 @@
       "ExamStationRunQueueStationBodySource",
       "ExamTimingPlan",
       "STEP2CS_STATION_COUNT",
+      "advanceExamFormRunBreak",
       "advanceExamFormRunStation",
       "assembleExamForm",
       "assembleExamFormWithPinnedEncounterBundles",
@@ -30,8 +31,10 @@
       "evaluateScenarioVersionDrift",
       "examFormRunNotEvidenceFor",
       "nextExamFormRunStation",
+      "parseExamFormRunState",
       "parseExamStationRunQueueScenarioIds",
       "persistExamStationRunQueueSnapshot",
+      "resumeExamFormRun",
       "selectExamStationScenarios",
       "startExamFormRun",
       "tickExamFormRunClock"

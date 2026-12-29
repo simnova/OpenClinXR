@@ -32,9 +32,9 @@ import type {
   ExamStationRunQueueSnapshot,
   ExamAssemblyPersistenceSink,
   CreateExamStationRunQueueSnapshotInput,
-} from "./types.js";
+} from "@exam-assembly-lib/exam-form-types";
 import { selectExamStationScenarios, STEP2CS_STATION_COUNT } from "./station-selection.js";
-import { buildExamTimingPlan } from "./exam-form-breaks.js";
+import { buildExamTimingPlan } from "@exam-assembly-lib/exam-form-breaks";
 
 const step2CsStyleTiming: ExamBlueprintTiming = {
   doorwaySeconds: 60,

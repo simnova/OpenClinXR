@@ -213,5 +213,193 @@
         "kind": "type"
       }
     ]
+  },
+  {
+    "provider": "@exam-assembly-lib/exam-form-types",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AdvanceExamFormRunBreakInput",
+        "kind": "type"
+      },
+      {
+        "name": "AdvanceExamFormRunStationInput",
+        "kind": "type"
+      },
+      {
+        "name": "AssembleExamFormInput",
+        "kind": "type"
+      },
+      {
+        "name": "BlueprintScenarioReadiness",
+        "kind": "type"
+      },
+      {
+        "name": "CreateExamFormRunInput",
+        "kind": "type"
+      },
+      {
+        "name": "CreateExamStationRunQueueSnapshotInput",
+        "kind": "type"
+      },
+      {
+        "name": "ExamAssemblyPersistenceSink",
+        "kind": "type"
+      },
+      {
+        "name": "ExamBlueprint",
+        "kind": "type"
+      },
+      {
+        "name": "ExamBlueprintTiming",
+        "kind": "type"
+      },
+      {
+        "name": "ExamBreakWindow",
+        "kind": "type"
+      },
+      {
+        "name": "ExamCoverage",
+        "kind": "type"
+      },
+      {
+        "name": "ExamForm",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormBreakPhaseTransition",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormBreakPhaseTransitionType",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormRunActivePhase",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormRunClock",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormRunState",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormRunStatus",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormStatus",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormTimingOptions",
+        "kind": "type"
+      },
+      {
+        "name": "ExamRunStationOutcome",
+        "kind": "type"
+      },
+      {
+        "name": "ExamRunStationPhase",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationRef",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationRunQueue",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationRunQueueItem",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationRunQueueScenarioSource",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationRunQueueSnapshot",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationRunQueueStationBodySource",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationRunQueueStatus",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationSlot",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationTimingWindow",
+        "kind": "type"
+      },
+      {
+        "name": "ExamTimingPlan",
+        "kind": "type"
+      },
+      {
+        "name": "ExamTimingWindow",
+        "kind": "type"
+      },
+      {
+        "name": "ScenarioVersionDrift",
+        "kind": "type"
+      },
+      {
+        "name": "examFormRunNotEvidenceFor",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@exam-assembly-lib/exam-form-breaks",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "advanceExamFormRunBreak",
+        "kind": "runtime"
+      },
+      {
+        "name": "appendBreakPhaseTransition",
+        "kind": "runtime"
+      },
+      {
+        "name": "buildExamTimingPlan",
+        "kind": "runtime"
+      },
+      {
+        "name": "createExamFormRunClockFromQueue",
+        "kind": "runtime"
+      },
+      {
+        "name": "defaultExamFormRunPhase",
+        "kind": "runtime"
+      },
+      {
+        "name": "occupiedBreakAfterStation",
+        "kind": "runtime"
+      },
+      {
+        "name": "parseExamFormRunState",
+        "kind": "runtime"
+      },
+      {
+        "name": "resumeExamFormRun",
+        "kind": "runtime"
+      },
+      {
+        "name": "tickExamFormRunClock",
+        "kind": "runtime"
+      }
+    ]
   }
 ]

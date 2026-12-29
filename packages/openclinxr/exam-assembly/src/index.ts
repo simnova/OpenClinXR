@@ -27,8 +27,13 @@ export {
   nextExamFormRunStation,
   persistExamStationRunQueueSnapshot,
   startExamFormRun,
-  tickExamFormRunClock,
 } from "./exam-run.js";
+export {
+  advanceExamFormRunBreak,
+  parseExamFormRunState,
+  resumeExamFormRun,
+  tickExamFormRunClock,
+} from "@exam-assembly-lib/exam-form-breaks";
 export {
   STEP2CS_STATION_COUNT,
   selectExamStationScenarios,
@@ -48,7 +53,7 @@ export type {
   ExamStationRunQueueSnapshot,
   ExamStationRunQueueStationBodySource,
   ExamTimingPlan,
-} from "./types.js";
+} from "@exam-assembly-lib/exam-form-types";
 export {
   examFormRunNotEvidenceFor,
-} from "./types.js";
+} from "@exam-assembly-lib/exam-form-types";

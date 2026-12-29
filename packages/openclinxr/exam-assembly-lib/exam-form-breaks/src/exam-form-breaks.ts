@@ -9,12 +9,13 @@ import type {
   ExamFormRunClock,
   ExamFormRunState,
   ExamFormTimingOptions,
+  AdvanceExamFormRunBreakInput,
   ExamStationRunQueue,
   ExamStationTimingWindow,
   ExamTimingPlan,
   ExamTimingWindow,
-} from "./types.js";
-import { examFormRunNotEvidenceFor } from "./types.js";
+} from "@exam-assembly-lib/exam-form-types";
+import { examFormRunNotEvidenceFor } from "@exam-assembly-lib/exam-form-types";
 
 export function buildExamTimingPlan(
   blueprint: ExamBlueprint,
@@ -164,9 +165,6 @@ export function defaultExamFormRunPhase(): ExamFormRunActivePhase {
   return { kind: "station" };
 }
 
-export function serializeExamFormRunState(run: ExamFormRunState): string {
-  return JSON.stringify(run);
-}
 
 export function parseExamFormRunState(serialized: string): ExamFormRunState {
   let parsed: unknown;
@@ -272,4 +270,67 @@ function finiteNonNegative(value: number): number {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function tickExamFormRunClock(run: ExamFormRunState, formElapsedSecond: number): ExamFormRunState {
+  const clamped = Number.isFinite(formElapsedSecond) ? Math.max(0, formElapsedSecond) : 0;
+  return {
+    ...run,
+    clock: createExamFormRunClockFromQueue(run.queue, clamped),
+    examEquivalenceGate: false,
+  };
+}
+
+/**
+ * End the current occupied break exactly once and resume the next station (or complete the form).
+ */
+export function advanceExamFormRunBreak(
+  run: ExamFormRunState,
+  input: AdvanceExamFormRunBreakInput = {},
+): ExamFormRunState {
+  if (run.status === "blocked" || run.status === "complete") {
+    return run;
+  }
+  if (run.currentPhase.kind !== "break") {
+    return run;
+  }
+
+  const afterStationOrder = run.currentPhase.afterStationOrder;
+  const pendingBreak = occupiedBreakAfterStation(run.queue.breakWindows, afterStationOrder);
+  if (!pendingBreak) {
+    return run;
+  }
+
+  const endedAtFormSecond = input.endedAtFormSecond ?? run.clock.formElapsedSecond;
+  if (!canCompleteOccupiedBreak(pendingBreak, endedAtFormSecond)) {
+    return run;
+  }
+  const breakPhaseTransitions = appendBreakPhaseTransition(run, {
+    eventType: "break.ended",
+    afterStationOrder,
+    formAtSecond: endedAtFormSecond,
+    durationSeconds: pendingBreak.durationSeconds,
+    ...(input.recordedAtIso !== undefined ? { recordedAtIso: input.recordedAtIso } : {}),
+  });
+
+  const nextIndex = run.currentStationIndex + 1;
+  const hasNext = nextIndex < run.queue.stationQueue.length;
+
+  return {
+    ...run,
+    status: hasNext ? "in_progress" : "complete",
+    currentStationIndex: hasNext ? nextIndex : run.currentStationIndex,
+    currentPhase: defaultExamFormRunPhase(),
+    breakPhaseTransitions,
+    clock: createExamFormRunClockFromQueue(run.queue, endedAtFormSecond),
+    examEquivalenceGate: false,
+  };
+}
+
+export function resumeExamFormRun(serialized: string, atFormSecond?: number): ExamFormRunState {
+  const run = parseExamFormRunState(serialized);
+  if (atFormSecond === undefined) {
+    return run;
+  }
+  return tickExamFormRunClock(run, atFormSecond);
 }

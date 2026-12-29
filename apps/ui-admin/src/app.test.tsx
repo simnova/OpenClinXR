@@ -668,7 +668,7 @@ describe("AdminApp", () => {
    * This comment is THE RECORD, not scratch — flip it and append a `## FIXED (#57)` note; do not
    * delete the measurement.
    *
-   * MEASURED: `ExamStationRunQueueSnapshot` (`packages/openclinxr/exam-assembly/src/types.ts:191-196`)
+   * MEASURED: `ExamStationRunQueueSnapshot` (`packages/openclinxr/exam-assembly-lib/exam-form-types/src/types.ts:191-196`)
    * carries `snapshotId`, `createdAt`, optional `reviewerId` and `queue` — and nothing about how the
    * run acquired its scenarios. The ui-xr side persists a boot snapshot at `main.ts:2075-2076`, so
    * the record exists; it just cannot say that the exam ran on fixtures because the API was down.

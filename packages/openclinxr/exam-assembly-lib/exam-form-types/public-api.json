@@ -1,0 +1,41 @@
+{
+  "entrypoints": {
+    ".": [
+      "AdvanceExamFormRunBreakInput",
+      "AdvanceExamFormRunStationInput",
+      "AssembleExamFormInput",
+      "BlueprintScenarioReadiness",
+      "CreateExamFormRunInput",
+      "CreateExamStationRunQueueSnapshotInput",
+      "ExamAssemblyPersistenceSink",
+      "ExamBlueprint",
+      "ExamBlueprintTiming",
+      "ExamBreakWindow",
+      "ExamCoverage",
+      "ExamForm",
+      "ExamFormBreakPhaseTransition",
+      "ExamFormBreakPhaseTransitionType",
+      "ExamFormRunActivePhase",
+      "ExamFormRunClock",
+      "ExamFormRunState",
+      "ExamFormRunStatus",
+      "ExamFormStatus",
+      "ExamFormTimingOptions",
+      "ExamRunStationOutcome",
+      "ExamRunStationPhase",
+      "ExamStationRef",
+      "ExamStationRunQueue",
+      "ExamStationRunQueueItem",
+      "ExamStationRunQueueScenarioSource",
+      "ExamStationRunQueueSnapshot",
+      "ExamStationRunQueueStationBodySource",
+      "ExamStationRunQueueStatus",
+      "ExamStationSlot",
+      "ExamStationTimingWindow",
+      "ExamTimingPlan",
+      "ExamTimingWindow",
+      "ScenarioVersionDrift",
+      "examFormRunNotEvidenceFor"
+    ]
+  }
+}

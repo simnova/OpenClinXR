@@ -1,5 +1,5 @@
 import { assembleExamForm } from "../assembly.js";
-import type { AssembleExamFormInput, ExamForm } from "../types.js";
+import type { AssembleExamFormInput, ExamForm } from "@exam-assembly-lib/exam-form-types";
 import { pinExamStationEncounterBundles } from "@exam-assembly-lib/encounter-bundle-pins";
 import type {
   ExamStationBundlePinTarget,

@@ -1,0 +1,88 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@exam-assembly-lib/exam-form-types",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AdvanceExamFormRunBreakInput",
+        "kind": "type"
+      },
+      {
+        "name": "ExamBlueprint",
+        "kind": "type"
+      },
+      {
+        "name": "ExamBlueprintTiming",
+        "kind": "type"
+      },
+      {
+        "name": "ExamBreakWindow",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormBreakPhaseTransition",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormBreakPhaseTransitionType",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormRunActivePhase",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormRunClock",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormRunState",
+        "kind": "type"
+      },
+      {
+        "name": "ExamFormTimingOptions",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationRunQueue",
+        "kind": "type"
+      },
+      {
+        "name": "ExamStationTimingWindow",
+        "kind": "type"
+      },
+      {
+        "name": "ExamTimingPlan",
+        "kind": "type"
+      },
+      {
+        "name": "ExamTimingWindow",
+        "kind": "type"
+      },
+      {
+        "name": "examFormRunNotEvidenceFor",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/shared-schemas",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "effectiveBreakAfterStationOrders",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

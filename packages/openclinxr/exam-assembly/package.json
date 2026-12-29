@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "@exam-assembly-lib/encounter-bundle-pins": "workspace:*",
+    "@exam-assembly-lib/exam-form-breaks": "workspace:*",
+    "@exam-assembly-lib/exam-form-types": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*"
   },
