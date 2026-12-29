@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { runBrowserProbe } from "./probes.js";
+import { runBrowserProbe } from "@xr-capacity-lib/browser-probes";
 
 afterEach(() => vi.unstubAllGlobals());
 async function observe(value: string | null) {

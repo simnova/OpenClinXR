@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { startCampaignScene } from "../entrypoints/browser-probes.js";
+import { startCampaignScene } from "@xr-capacity-lib/browser-probes";
 
 function graphics() {
   const noop = vi.fn(); const dispose = vi.fn(); const draw = vi.fn();

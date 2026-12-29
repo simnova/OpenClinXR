@@ -1,4 +1,4 @@
-import { makeMetric } from "../index.js";
+import { makeMetric } from "@xr-capacity-lib/core";
 import type { CapacityMetric, MetricSample } from "@xr-capacity-lib/core";
 import type { AudioWorkletWindow } from "./audio-worklet.js";
 

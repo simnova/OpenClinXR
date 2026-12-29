@@ -1,4 +1,4 @@
-import { makeMetric, makeRun } from "../index.js";
+import { makeMetric, makeRun } from "@xr-capacity-lib/core";
 import type { CapacityMetric, CapacityRun, MetricSample } from "@xr-capacity-lib/core";
 import { createGraphicsFixture } from "./graphics.js";
 import { createMovementFixture, createThreeFixture, runGlbFixture } from "./scene-fixtures.js";

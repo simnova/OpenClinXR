@@ -1,10 +1,10 @@
 import { makeMetric } from "@xr-capacity-lib/core";
 import type { CapacityMetric, CapacityRun } from "@xr-capacity-lib/core";
-import { createDesktopRun, checkAbort } from "./probes.js";
-import { startCampaignScene } from "./campaign-scene.js";
-import { startAudioStress, type AudioStressHandle } from "./audio-stress.js";
-import { startTransportProbe, type ActiveTransportProbe, type TransportEndpoints, type TransportProtocol } from "./transport-probes.js";
-import { localEndpoint } from "./transport-probes-state.js";
+import { createDesktopRun, checkAbort } from "@xr-capacity-lib/browser-probes";
+import { startCampaignScene } from "@xr-capacity-lib/browser-probes";
+import { startAudioStress, type AudioStressHandle } from "@xr-capacity-lib/browser-probes";
+import { startTransportProbe, type ActiveTransportProbe, type TransportEndpoints, type TransportProtocol } from "@xr-capacity-lib/browser-probes";
+import { localEndpoint } from "@xr-capacity-lib/browser-probes";
 import { CAMPAIGN_PROTOCOLS, importCampaignJson, type CampaignPhase, type SecureCampaign } from "./campaign-record.js";
 
 export interface CampaignServices extends TransportEndpoints { schema: "quest-capacity-services.v1"; imageAssetUrl?: string; peerStatsUrl?: string }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startAudioStress } from "../entrypoints/browser-probes.js";
-import { runBrowserProbe } from "./probes.js";
+import { startAudioStress } from "@xr-capacity-lib/browser-probes";
+import { runBrowserProbe } from "@xr-capacity-lib/browser-probes";
 
 function report(overrides: Record<string, unknown> = {}) {
   return { type: "window", blocks: 32, frames: 4096, windowBlocks: 32, windowFrames: 4096, sampleRate: 48000, renderFrame: 3968, renderTime: 3968 / 48000, discontinuities: 0, maxGapFrames: 0, minQuantum: 128, maxQuantum: 128, energy: 1, ...overrides };

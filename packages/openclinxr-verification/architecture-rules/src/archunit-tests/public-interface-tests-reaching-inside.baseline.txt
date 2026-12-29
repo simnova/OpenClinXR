@@ -231,13 +231,7 @@ packages/openclinxr/xr-asset-loading/src/keep-posed-person-drawn.test.ts
 packages/openclinxr/xr-asset-loading/src/load-telemetry-runtime.test.ts
 packages/openclinxr/xr-asset-loading/src/skin-high-tier.test.ts
 packages/openclinxr/xr-capacity/src/audio-frame-tags/model.test.ts
-packages/openclinxr/xr-capacity/src/browser/audio-stress.test.ts
 packages/openclinxr/xr-capacity/src/browser/browser.test.ts
-packages/openclinxr/xr-capacity/src/browser/build-identity.test.ts
-packages/openclinxr/xr-capacity/src/browser/campaign-asset.test.ts
-packages/openclinxr/xr-capacity/src/browser/campaign-scene.test.ts
-packages/openclinxr/xr-capacity/src/browser/campaign.test.ts
-packages/openclinxr/xr-capacity/src/browser/transport-probes.test.ts
 packages/openclinxr/xr-capacity/src/controller/controller.test.ts
 packages/openclinxr/xr-capacity/src/controller/grade.test.ts
 packages/openclinxr/xr-capacity/src/controller/loop.test.ts

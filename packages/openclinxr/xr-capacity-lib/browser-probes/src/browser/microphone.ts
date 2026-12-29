@@ -1,4 +1,4 @@
-import { makeMetric } from "../index.js";
+import { makeMetric } from "@xr-capacity-lib/core";
 import type { AxisValue, CapacityMetric } from "@xr-capacity-lib/core";
 const source = { tool: "getUserMedia-and-WebAudio", version: "1", processId: "browser-page" };
 function unavailable(reason: string): CapacityMetric { return makeMetric({ id: "microphone.capture", semantic: "audio-software", unit: "ms", kind: "unavailable", samples: [], source, clockDomain: "browser-monotonic", unavailableReason: reason }); }

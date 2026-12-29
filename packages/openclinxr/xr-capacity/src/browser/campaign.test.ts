@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { evaluateRun, makeMetric, makeRun, parseRunRecord } from "../index.js";
-import { runBrowserProbe } from "./probes.js";
+import { evaluateRun, makeMetric, makeRun, parseRunRecord } from "@openclinxr/xr-capacity";
+import { runBrowserProbe } from "@xr-capacity-lib/browser-probes";
 
 afterEach(() => vi.unstubAllGlobals());
 

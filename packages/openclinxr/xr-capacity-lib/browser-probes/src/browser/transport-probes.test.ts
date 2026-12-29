@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startTransportProbe, type TransportProbeOptions } from "../entrypoints/browser-probes.js";
+import { startTransportProbe } from "@xr-capacity-lib/browser-probes";
+type TransportProbeOptions = Parameters<typeof startTransportProbe>[0];
 
 function options(overrides: Partial<TransportProbeOptions> = {}): TransportProbeOptions {
   return { protocol: "wss", endpoints: { wssUrl: "wss://localhost:49999/capacity/ws?token=fixture" }, level: 1, durationMs: 1000, signal: new AbortController().signal, ackDeadlineMs: 100, ...overrides };
