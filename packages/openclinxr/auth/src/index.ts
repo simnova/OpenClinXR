@@ -13,3 +13,4 @@ export {
   DEFAULT_DEV_AUTH_SECRET,
   type AuthIdentity,
 } from "./types.js";
+export { createBearerTokenVerifier, type EntraVerifierSettings } from "./entra.js";

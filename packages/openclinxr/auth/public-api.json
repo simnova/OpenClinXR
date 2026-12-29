@@ -4,10 +4,13 @@
       "AuthIdentity",
       "DEFAULT_DEV_AUTH_IDENTITY",
       "DEFAULT_DEV_AUTH_SECRET",
+      "EntraVerifierSettings",
       "canReadStationRun",
       "hasFacultyAccess",
       "parseBearerAuthorization",
+      "createBearerTokenVerifier",
       "resolveSessionLearnerId",
+      "signExamCodeLearnerToken",
       "signExamRoomTicket",
       "verifyAuthToken",
       "verifyExamRoomTicket"

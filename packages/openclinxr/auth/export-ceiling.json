@@ -1,4 +1,4 @@
 {
-  "ceiling": 11,
-  "notes": "11 (SIGN3, 2026-12-29): +signExamCodeLearnerToken, consumed in production by @openclinxr/rest (exam-code sign-in). Previously 10 (SIGN2): +verifyExamRoomTicket; 9 (SIGN1): +signExamRoomTicket. Shrink only."
+  "ceiling": 13,
+  "notes": "13 (SIGN4, 2026-12-29): +EntraVerifierSettings type, consumed in production by @openclinxr/rest (hosted Entra posture). 12 (SIGN4, 2026-12-29): +createBearerTokenVerifier, consumed in production by @openclinxr/rest (hosted bearer verification beside the API's own tokens). 11 (SIGN3, 2026-12-29): +signExamCodeLearnerToken, consumed in production by @openclinxr/rest (exam-code sign-in). Previously 10 (SIGN2): +verifyExamRoomTicket; 9 (SIGN1): +signExamRoomTicket. Shrink only."
 }

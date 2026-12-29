@@ -57,6 +57,16 @@
         "name": "verifyExamRoomTicket",
         "kind": "runtime",
         "via": "own-test"
+      },
+      {
+        "name": "createBearerTokenVerifier",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "EntraVerifierSettings",
+        "kind": "type",
+        "via": "own-test"
       }
     ]
   }
