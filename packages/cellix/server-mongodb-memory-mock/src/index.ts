@@ -4,7 +4,7 @@ import { createMongoMemoryServerWithPortRetry } from "@server-mongodb-memory-moc
 
 // The MongoDB version is in the root package.json (`config.mongodbMemoryServer`), where the
 // install step reads it too. Naming it here again would make tests download a second one.
-export const mongoMemoryServerTestOptions = {
+const mongoMemoryServerTestOptions = {
   instance: {
     launchTimeout: 60_000,
   },

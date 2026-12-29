@@ -98,7 +98,7 @@
     "gh:status": "gh auth status",
     "browser:agent": "agent-browser",
     "test:perf": "vitest run --config vitest.perf.config.ts",
-    "test:integration": "pnpm --filter @openclinxr/data-mongodb test:integration",
+    "test:integration": "pnpm --filter @openclinxr/data-mongodb test:integration && pnpm --filter @openclinxr/data-sources-mongoose-models test:integration && pnpm --filter @cellix/server-mongodb-memory-mock test:integration",
     "spine": "tsx tools/spine/run.ts",
     "spine:mac": "tsx tools/spine/run.ts --only mac",
     "skill:slice:check": "node --experimental-strip-types .agents/skills/openclinxr-slice/evaluator/check-slice.ts",
