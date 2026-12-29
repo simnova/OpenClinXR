@@ -30,15 +30,16 @@ import {
   type ApiAssembledExamRunRecord,
   type ApiAssembledExamStationBinding,
   type ApiRuntimeDurableStore,
-  assembledExamRunClaimBoundary,
-  assembledExamRunNotEvidenceFor,
   createScenarioRuntimeDurableStoreFromApiPersistence,
 } from "../runtime-durable-store.js";
-
-export const ASSEMBLED_EXAM_RUNS_PATH = "/exam-runs";
-export const ASSEMBLED_EXAM_RUN_PATH = "/exam-runs/:examRunId";
-export const ASSEMBLED_EXAM_RUN_PHASE_EVENTS_PATH = "/exam-runs/:examRunId/phase-events";
-export const ASSEMBLED_EXAM_SEALED_RECORD_PATH = "/assembled-exam-runs/:examRunId/sealed-record";
+import {
+  ASSEMBLED_EXAM_RUNS_PATH,
+  ASSEMBLED_EXAM_RUN_PATH,
+  ASSEMBLED_EXAM_RUN_PHASE_EVENTS_PATH,
+  ASSEMBLED_EXAM_SEALED_RECORD_PATH,
+  assembledExamRunClaimBoundary,
+  assembledExamRunNotEvidenceFor,
+} from "@rest-lib/exam-assembly";
 
 const PHASE_RANK = new Map<string, number>(
   ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES.map((eventType, index) => [eventType, index]),

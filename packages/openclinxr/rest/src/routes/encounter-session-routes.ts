@@ -15,7 +15,7 @@ import type { ApiAppContext } from "../api-app-context.js";
 import { parseActorInteractionSource, persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
 import { asRealTelemetryRecorder, parseStringArray } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
-import { detectExamRequest, type ExamMovementId } from "../exam-request-detection.js";
+import { detectExamRequest, type ExamMovementId } from "@rest-lib/exam-request-detection";
 import { readJsonBody } from "../json-body.js";
 import {
   createBuiltActorResolver,
@@ -28,7 +28,7 @@ import {
   motionServiceUrlFromEnv,
   type ResolvedActorMovement,
   resolveActorMovement,
-} from "../motion-service-port.js";
+} from "@rest-lib/motion-service";
 import { resolveSessionRuntime } from "./session-routes.js";
 
 function postureFromSupportSurface(surface: string | undefined): MotionPosture | null {

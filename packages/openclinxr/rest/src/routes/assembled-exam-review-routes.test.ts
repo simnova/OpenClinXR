@@ -8,12 +8,10 @@ import {
   assembledExamReviewNotEvidenceFor,
 } from "@openclinxr/review-workflow";
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "../api-application.js";
-import type { ApiPersistenceSink } from "../api-types.js";
-import {
-  ASSEMBLED_EXAM_REVIEW_PACKET_PATH,
-  registerAssembledExamReviewRoutes,
-} from "./assembled-exam-review-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import type { ApiPersistenceSink } from "@openclinxr/rest";
+import { ASSEMBLED_EXAM_REVIEW_PACKET_PATH } from "@rest-lib/exam-assembly";
+import { registerAssembledExamReviewRoutes } from "@openclinxr/rest";
 
 const EXAM_RUN_ID = "exam_run_learner_phase_001_ed_chest_pain_priority_v1__peds_asthma_parent_anxiety_v1";
 const ED_STATION_RUN_ID = "run_ed_001";

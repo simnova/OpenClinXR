@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   detectExamRequest,
   type ExamMovementId,
-  type ExamRequestDetectionContext,
-} from "./exam-request-detection.js";
+} from "@rest-lib/exam-request-detection";
 
 type Case = {
   text: string;
   expected: ExamMovementId | null;
-  context?: ExamRequestDetectionContext;
+  context?: Parameters<typeof detectExamRequest>[1];
 };
 
 const REQUESTS: Case[] = [

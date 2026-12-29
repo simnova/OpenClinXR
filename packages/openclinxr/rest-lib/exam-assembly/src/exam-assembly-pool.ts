@@ -1,4 +1,3 @@
-import type { ApiPersistenceSink } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
@@ -11,8 +10,14 @@ import { pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
  * default). Only approved authored scenarios enter the pool — draft authored work can be listed
  * and started individually, but must not become exam stations until approved.
  */
+type ExamAssemblyPoolPersistence = {
+  listAuthoredScenarios?: () => Promise<Scenario[]> | Scenario[];
+  listScenarioReviewDecisions?:
+    | (() => Promise<Parameters<typeof pediatricianClinicalApprovalCounts>[1]> | Parameters<typeof pediatricianClinicalApprovalCounts>[1]);
+};
+
 export async function buildExamAssemblyScenarioPool(
-  persistence: Pick<ApiPersistenceSink, "listAuthoredScenarios" | "listScenarioReviewDecisions">,
+  persistence: ExamAssemblyPoolPersistence,
 ): Promise<Scenario[]> {
   const authored = (await Promise.resolve(persistence.listAuthoredScenarios?.() ?? [])) as Scenario[];
   const reviewDecisions = await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? []);

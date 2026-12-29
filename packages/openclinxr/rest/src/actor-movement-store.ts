@@ -4,8 +4,8 @@
  * (which own end-encounter) can drop a session's finished movements when
  * the session ends; finished entries also expire after ACTOR_MOVEMENT_TTL_MS.
  */
-import type { ExamMovementId } from "./exam-request-detection.js";
-import type { ResolvedActorMovement } from "./motion-service-port.js";
+import type { ExamMovementId } from "@rest-lib/exam-request-detection";
+import type { ResolvedActorMovement } from "@rest-lib/motion-service";
 
 export const ACTOR_MOVEMENT_TTL_MS = 120_000;
 

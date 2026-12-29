@@ -13,7 +13,7 @@ import {
 import { registerFeedbackReleaseRoutes } from "./feedback-release/index.js";
 
 /** Faculty disposition trail — decisions sit beside, not inside, the evidence packet. */
-export const ASSEMBLED_EXAM_DISPOSITION_PATH = "/exam-runs/:examRunId/assembled-review-disposition";
+import { ASSEMBLED_EXAM_DISPOSITION_PATH } from "@rest-lib/exam-assembly";
 
 export function registerAssembledExamDispositionRoutes(
   app: Hono<{ Variables: ApiAppVariables }>,

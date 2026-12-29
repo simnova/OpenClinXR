@@ -49,7 +49,6 @@
   [
     "packages/openclinxr/rest/src/admin-scenario-listing.ts",
     "packages/openclinxr/rest/src/api-route-support.ts",
-    "packages/openclinxr/rest/src/exam-assembly-pool.ts",
     "packages/openclinxr/rest/src/index.ts",
     "packages/openclinxr/rest/src/routes/admin-graphql-routes.ts",
     "packages/openclinxr/rest/src/routes/assembled-exam-review-routes.ts",

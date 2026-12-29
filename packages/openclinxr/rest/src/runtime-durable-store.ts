@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import type {
   AssembledExamPhase,
@@ -8,17 +7,13 @@ import type {
 import type { ScenarioRuntimeDurableStore } from "@openclinxr/scenario-runtime";
 import type { ReplayableAttemptManifest } from "@openclinxr/session-state";
 import type { ApiPersistenceSink } from "./api-types.js";
-
-export const assembledExamRunClaimBoundary = "assembled_exam_run_not_exam_equivalence" as const;
-
-export const assembledExamRunNotEvidenceFor = [
-  "exam_equivalence",
-  "clinical_validity",
-  "scoring_validity",
-  "quest_readiness",
-  "learner_readiness",
-  "production_deployment",
-] as const;
+import type {
+  ASSEMBLED_EXAM_DISPOSITION_VALUES,
+  assembledExamDispositionClaimBoundary,
+  assembledExamDispositionNotEvidenceFor,
+  assembledExamRunClaimBoundary,
+  assembledExamRunNotEvidenceFor,
+} from "@rest-lib/exam-assembly";
 
 export type ApiAssembledExamStationBinding = {
   stationOrder: number;
@@ -87,24 +82,6 @@ export type AssembledExamRunDurableStore = {
     examRunId: string,
   ): Promise<ApiAssembledExamRunRecord | undefined> | ApiAssembledExamRunRecord | undefined;
 };
-
-export const assembledExamDispositionClaimBoundary =
-  "assembled_exam_faculty_disposition_not_score_use" as const;
-
-export const assembledExamDispositionNotEvidenceFor = [
-  "exam_equivalence",
-  "clinical_validity",
-  "scoring_validity",
-  "automated_scoring",
-  "credentialing",
-  "production_deployment",
-] as const;
-
-export const ASSEMBLED_EXAM_DISPOSITION_VALUES = [
-  "hold",
-  "needs_revision",
-  "local_debrief_ready",
-] as const;
 
 export type AssembledExamDispositionValue = (typeof ASSEMBLED_EXAM_DISPOSITION_VALUES)[number];
 export type AssembledExamDispositionStatus = "draft" | "final";
@@ -300,11 +277,6 @@ export type ApiRuntimeDurableStore =
   & AssembledExamReviewDurableStore
   & AssembledExamRunDurableStore
   & AssembledExamDispositionDurableStore;
-
-/** SHA-256 hex of the stored assembled evidence packet. Stale-digest checks use this. */
-export function assembledExamPacketDigest(packet: AssembledExamReviewPacket): string {
-  return createHash("sha256").update(JSON.stringify(packet)).digest("hex");
-}
 
 /**
  * Adapts API persistence sink methods into ScenarioRuntime's optional durableStore

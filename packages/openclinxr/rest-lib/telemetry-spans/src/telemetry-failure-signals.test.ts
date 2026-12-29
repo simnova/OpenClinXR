@@ -1,7 +1,6 @@
 import type { TelemetryRecorder } from "@openclinxr/telemetry";
 import { describe, expect, it, vi } from "vitest";
-import { recordGraphqlOperationSpan } from "./api-route-support.js";
-import { recordApiRouteSpan } from "./api-support.js";
+import { recordApiRouteSpan, recordGraphqlOperationSpan } from "@rest-lib/telemetry-spans";
 
 const rejectingTelemetry = (message: string): TelemetryRecorder => ({
   recordSpan: async () => {

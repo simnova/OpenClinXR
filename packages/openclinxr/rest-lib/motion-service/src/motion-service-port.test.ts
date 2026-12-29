@@ -5,14 +5,13 @@ import {
   createHttpMotionServicePort,
   createRestingPosePort,
   isLoopbackMotionServiceUrl,
-  monitorDirectionInPersonFrame,
-  MOTION_CLIP_MAX_BYTES,
   motionServiceUrlFromEnv,
-  type MotionServicePort,
-  type RestingPosePort,
   resolveActorMovement,
-  validateMotionClip,
-} from "./motion-service-port.js";
+} from "@rest-lib/motion-service";
+import { monitorDirectionInPersonFrame, validateMotionClip } from "@rest-lib/motion-clip";
+
+type MotionServicePort = ReturnType<typeof createHttpMotionServicePort>;
+type RestingPosePort = ReturnType<typeof createRestingPosePort>;
 
 const frames = 90;
 function tracks(bones = ["upperarm01.R", "wrist.R"]) {
@@ -138,7 +137,7 @@ describe("validateMotionClip", () => {
       ok: false,
       reason: "bones_out_of_limits",
     });
-    const big = liveClip({ pad: "x".repeat(MOTION_CLIP_MAX_BYTES) });
+    const big = liveClip({ pad: "x".repeat(1_000_000) });
     expect(validateMotionClip(big, "raise-right-arm")).toMatchObject({ ok: false, reason: "clip_too_large" });
   });
   it("accepts a saved fallback clip without a checks field, but never one with failing checks", () => {

@@ -22,7 +22,7 @@ import {
 } from "./station-quality-review/index.js";
 
 /** Faculty assembled-exam review packet — one exam-run artifact, not a flattened station list. */
-export const ASSEMBLED_EXAM_REVIEW_PACKET_PATH = "/exam-runs/:examRunId/assembled-review-packet";
+import { ASSEMBLED_EXAM_REVIEW_PACKET_PATH } from "@rest-lib/exam-assembly";
 
 type StaleIdentityReason = "exam_run_mismatch" | "learner_mismatch" | "station_run_mismatch";
 

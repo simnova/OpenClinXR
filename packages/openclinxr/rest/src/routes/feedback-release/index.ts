@@ -10,9 +10,9 @@ import {
   type ApiRuntimeDurableStore,
   assembledExamFeedbackReleaseClaimBoundary,
   assembledExamFeedbackReleaseNotEvidenceFor,
-  assembledExamPacketDigest,
   createScenarioRuntimeDurableStoreFromApiPersistence,
 } from "../../runtime-durable-store.js";
+import { assembledExamPacketDigest } from "@rest-lib/exam-assembly";
 import { projectLearnerSafeFeedbackRelease } from "./learner-projection.js";
 import { feedbackReleaseCompleteness, feedbackReleasePolicyBlockers } from "./policy.js";
 

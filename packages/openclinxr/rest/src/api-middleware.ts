@@ -1,7 +1,7 @@
 import { parseBearerAuthorization, verifyAuthToken } from "@openclinxr/auth";
 import type { Hono } from "hono";
 import type { ApiAppContext } from "./api-app-context.js";
-import { recordApiRouteSpan } from "./api-support.js";
+import { recordApiRouteSpan } from "@rest-lib/telemetry-spans";
 import type { ApiAppVariables } from "./api-types.js";
 
 /**

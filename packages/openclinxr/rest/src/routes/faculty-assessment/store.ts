@@ -5,12 +5,14 @@ import type {
   ApiRuntimeDurableStore,
 } from "../../runtime-durable-store.js";
 import {
-  assembledExamDispositionClaimBoundary,
-  assembledExamDispositionNotEvidenceFor,
   assembledExamFacultyAssessmentClaimBoundary,
   assembledExamFacultyAssessmentNotEvidenceFor,
-  assembledExamPacketDigest,
 } from "../../runtime-durable-store.js";
+import {
+  assembledExamDispositionClaimBoundary,
+  assembledExamDispositionNotEvidenceFor,
+  assembledExamPacketDigest,
+} from "@rest-lib/exam-assembly";
 
 export class FacultyAssessmentSaveError extends Error {
   readonly code = "durable_save_failed" as const;

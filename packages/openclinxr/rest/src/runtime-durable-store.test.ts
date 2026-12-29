@@ -1,16 +1,18 @@
 import { type AssembledExamReviewPacket, assembledExamReviewNotEvidenceFor } from "@openclinxr/review-workflow";
 import type { ScenarioRuntimeActorTurn } from "@openclinxr/scenario-runtime";
 import { describe, expect, it, vi } from "vitest";
-import type { ApiPersistenceSink } from "./api-types.js";
+import type { ApiPersistenceSink } from "@openclinxr/rest";
 import {
   type ApiAssembledExamDispositionRecord,
   type ApiAssembledExamRunRecord,
+  createScenarioRuntimeDurableStoreFromApiPersistence,
+} from "@openclinxr/rest";
+import {
   assembledExamDispositionClaimBoundary,
   assembledExamDispositionNotEvidenceFor,
   assembledExamRunClaimBoundary,
   assembledExamRunNotEvidenceFor,
-  createScenarioRuntimeDurableStoreFromApiPersistence,
-} from "./runtime-durable-store.js";
+} from "@rest-lib/exam-assembly";
 
 describe("createScenarioRuntimeDurableStoreFromApiPersistence", () => {
   it("forwards saveReviewPacket and saveActorTurn to the API persistence sink", async () => {

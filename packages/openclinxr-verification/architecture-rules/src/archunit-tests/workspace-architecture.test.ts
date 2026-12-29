@@ -1077,7 +1077,10 @@ describe("workspace architecture rules", () => {
   });
 
   it("keeps internal capability job route ids present in the REST route catalog", () => {
-    const restRouteCatalog = readFileSync(join(workspaceRoot, "packages/openclinxr/rest/src/route-catalog.ts"), "utf8");
+    const restRouteCatalog = readFileSync(
+      join(workspaceRoot, "packages/openclinxr/rest-lib/route-catalog/src/route-catalog-data.ts"),
+      "utf8",
+    );
 
     expect(restRouteCatalog).toContain(
       'route("submit-internal-capability-job", "POST", "/internal/capabilities/:capabilityId/jobs", "control-plane")',

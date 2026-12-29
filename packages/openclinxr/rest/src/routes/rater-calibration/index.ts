@@ -10,10 +10,10 @@ import type {
   AssembledExamCalibrationResolution,
 } from "../../runtime-durable-store.js";
 import {
-  assembledExamPacketDigest,
   assembledExamRaterCalibrationNotEvidenceFor,
   createScenarioRuntimeDurableStoreFromApiPersistence,
 } from "../../runtime-durable-store.js";
+import { assembledExamPacketDigest } from "@rest-lib/exam-assembly";
 import {
   FacultyAssessmentSaveError,
   conflict,

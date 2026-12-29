@@ -3,8 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BunRealtimeVoiceWebSocket } from "./api-types.js";
-import { serveGrokVoiceReplayTurn } from "./bun-realtime-voice-replay.js";
+import { createBunServerConfig } from "@openclinxr/rest";
 
 const VOICE = "ara";
 
@@ -27,7 +26,7 @@ const sttKey = (audioSha256: string): string =>
 type CollectedFrame = { json: Record<string, unknown> } | { binary: Uint8Array };
 
 /** Socket whose first binary (audio bytes) send throws: an unexpected mid-stream failure. */
-function flakyBinarySocket(): { frames: CollectedFrame[]; socket: BunRealtimeVoiceWebSocket } {
+function flakyBinarySocket() {
   const frames: CollectedFrame[] = [];
   let binaryFailed = false;
   return {
@@ -87,10 +86,13 @@ describe("voice replay unexpected mid-stream failure", () => {
     seedReplayCache(dir, text);
 
     const { frames, socket } = flakyBinarySocket();
-    serveGrokVoiceReplayTurn(
+    const config = createBunServerConfig(undefined, {
+      grokVoiceReplay: { cacheDir: dir, voice: VOICE, emulateLatency: false },
+    });
+    config.websocket.open(socket);
+    config.websocket.message(
       socket,
-      { text, stationRunId: "run_001", actorId: "patient_maya_johnson_v1", voiceId: VOICE },
-      { cacheDir: dir, voice: VOICE, emulateLatency: false },
+      JSON.stringify({ type: "actor.turn.request", text, stationRunId: "run_001", actorId: "patient_maya_johnson_v1", voiceId: VOICE }),
     );
 
     const start = Date.now();

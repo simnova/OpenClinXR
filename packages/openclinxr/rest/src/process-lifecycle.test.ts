@@ -1,8 +1,6 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-import type { ComposedApiApp } from "./api-application.js";
-import { parsePort } from "./port.js";
-import { registerApiSignalHandlers } from "./process-lifecycle.js";
+import { type ComposedApiApp, parsePort, registerApiSignalHandlers } from "@openclinxr/rest";
 
 describe("API process configuration", () => {
   it.each([

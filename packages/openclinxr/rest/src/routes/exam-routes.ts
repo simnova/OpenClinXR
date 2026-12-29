@@ -20,7 +20,7 @@ import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { createSeedStationRunQueueSnapshot, isExamForm } from "../api-route-support.js";
 import type { ApiAppVariables } from "../api-types.js";
-import { buildExamAssemblyScenarioPool } from "../exam-assembly-pool.js";
+import { buildExamAssemblyScenarioPool } from "@rest-lib/exam-assembly";
 
 /** Exam domain routes (composition-root migration). */
 export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {

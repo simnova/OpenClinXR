@@ -5,14 +5,16 @@ import {
   type ApiAssembledExamDispositionDecision,
   type ApiAssembledExamDispositionRecord,
   type ApiRuntimeDurableStore,
-  ASSEMBLED_EXAM_DISPOSITION_VALUES,
   type AssembledExamDispositionStatus,
   type AssembledExamDispositionValue,
+  createScenarioRuntimeDurableStoreFromApiPersistence,
+} from "../../runtime-durable-store.js";
+import {
+  ASSEMBLED_EXAM_DISPOSITION_VALUES,
   assembledExamDispositionClaimBoundary,
   assembledExamDispositionNotEvidenceFor,
   assembledExamPacketDigest,
-  createScenarioRuntimeDurableStoreFromApiPersistence,
-} from "../../runtime-durable-store.js";
+} from "@rest-lib/exam-assembly";
 
 export class AssembledExamDispositionSaveError extends Error {
   readonly code = "durable_save_failed" as const;

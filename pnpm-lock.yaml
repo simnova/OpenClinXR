@@ -1841,9 +1841,27 @@ importers:
       '@openclinxr/voice-gateway':
         specifier: workspace:*
         version: link:../voice-gateway
+      '@rest-lib/exam-assembly':
+        specifier: workspace:*
+        version: link:../rest-lib/exam-assembly
+      '@rest-lib/exam-request-detection':
+        specifier: workspace:*
+        version: link:../rest-lib/exam-request-detection
       '@rest-lib/measured-geometry':
         specifier: workspace:*
         version: link:../rest-lib/measured-geometry
+      '@rest-lib/motion-service':
+        specifier: workspace:*
+        version: link:../rest-lib/motion-service
+      '@rest-lib/route-catalog':
+        specifier: workspace:*
+        version: link:../rest-lib/route-catalog
+      '@rest-lib/route-lookup':
+        specifier: workspace:*
+        version: link:../rest-lib/route-lookup
+      '@rest-lib/telemetry-spans':
+        specifier: workspace:*
+        version: link:../rest-lib/telemetry-spans
       hono:
         specifier: 4.12.33
         version: 4.12.33
@@ -1864,11 +1882,167 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
+  packages/openclinxr/rest-lib/exam-assembly:
+    dependencies:
+      '@openclinxr/case-approval':
+        specifier: workspace:*
+        version: link:../../case-approval
+      '@openclinxr/review-workflow':
+        specifier: workspace:*
+        version: link:../../review-workflow
+      '@openclinxr/scenario-fixtures':
+        specifier: workspace:*
+        version: link:../../scenario-fixtures
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:../../shared-schemas
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/rest-lib/exam-request-detection:
+    dependencies:
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:../../shared-schemas
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
   packages/openclinxr/rest-lib/measured-geometry:
     dependencies:
       '@openclinxr/factory-station-core':
         specifier: workspace:*
         version: link:../../factory-station-core
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/rest-lib/motion-clip:
+    dependencies:
+      '@openclinxr/case-approval':
+        specifier: workspace:*
+        version: link:../../case-approval
+      '@rest-lib/exam-request-detection':
+        specifier: workspace:*
+        version: link:../exam-request-detection
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/rest-lib/motion-service:
+    dependencies:
+      '@openclinxr/case-approval':
+        specifier: workspace:*
+        version: link:../../case-approval
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:../../shared-schemas
+      '@rest-lib/exam-request-detection':
+        specifier: workspace:*
+        version: link:../exam-request-detection
+      '@rest-lib/motion-clip':
+        specifier: workspace:*
+        version: link:../motion-clip
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@openclinxr/scenario-fixtures':
+        specifier: workspace:*
+        version: link:../../scenario-fixtures
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/rest-lib/route-catalog:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/rest-lib/route-lookup:
+    dependencies:
+      '@rest-lib/route-catalog':
+        specifier: workspace:*
+        version: link:../route-catalog
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/rest-lib/telemetry-spans:
+    dependencies:
+      '@openclinxr/telemetry':
+        specifier: workspace:*
+        version: link:../../telemetry
+      '@rest-lib/route-lookup':
+        specifier: workspace:*
+        version: link:../route-lookup
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*

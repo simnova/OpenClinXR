@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import * as root from "./index.js";
-import * as entry from "./route-catalog-entry.js";
+import * as root from "@openclinxr/rest";
+import * as entry from "@openclinxr/rest/route-catalog";
 import {
   buildSessionRoutePath as originBuild,
   FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH as originPromo,
   FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH as originPromoPreview,
   routeById as originById,
-} from "./route-catalog.js";
+} from "@rest-lib/route-lookup";
 
 describe("REST route-catalog public subpath", () => {
   it("exposes exactly the four externally bound names with origin identities, and root publishes none of them (S8)", () => {

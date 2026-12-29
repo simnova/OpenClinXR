@@ -12,9 +12,9 @@ import type {
 import {
   assembledExamFacultyAssessmentClaimBoundary,
   assembledExamFacultyAssessmentNotEvidenceFor,
-  assembledExamPacketDigest,
   createScenarioRuntimeDurableStoreFromApiPersistence,
 } from "../../runtime-durable-store.js";
+import { assembledExamPacketDigest } from "@rest-lib/exam-assembly";
 import {
   type FacultyObservationInput,
   type GroundingFailure,

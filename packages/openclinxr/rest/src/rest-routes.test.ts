@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildSessionRoutePath, routeById } from "./route-catalog-entry.js";import { matchOpenClinXrRestRoute, openClinXrRestRouteIds, openClinXrRestRoutes } from "./route-catalog.js";
+import { buildSessionRoutePath, routeById } from "@openclinxr/rest/route-catalog";
+import { openClinXrRestRoutes } from "@rest-lib/route-catalog";
+import { matchOpenClinXrRestRoute } from "@rest-lib/route-lookup";
 
 describe("OpenClinXR REST route contract", () => {
   it("captures the API route catalog with stable route ids and methods", () => {
-    expect(openClinXrRestRouteIds).toEqual([
+    expect(openClinXrRestRoutes.map((route) => route.id)).toEqual([
       "health",
       "telemetry-metrics",
       "providers-health",

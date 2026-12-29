@@ -1,6 +1,12 @@
 import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { describe, expect, it } from "vitest";
-import { ApiApplication, type ApiLifecycleService, shutdownApiApp } from "./api-application.js";
+import { ApiApplication } from "@openclinxr/rest";
+
+type ApiLifecycleService = {
+  readonly name: string;
+  startUp(): Promise<void>;
+  shutDown(): Promise<void>;
+};
 
 /**
  * The composition chain is order-sensitive: middleware must wrap every route, so routes
@@ -150,7 +156,7 @@ describe("process shutdown actually runs the lifecycle (issue #29)", () => {
       .build();
 
     await app.start();
-    await shutdownApiApp(app);
+    await app.stop();
 
     expect(closed).toEqual(["telemetry", "mongo"]);
   });
@@ -165,8 +171,8 @@ describe("process shutdown actually runs the lifecycle (issue #29)", () => {
       .build();
 
     await app.start();
-    await shutdownApiApp(app);
-    await shutdownApiApp(app);
+    await app.stop();
+    await app.stop();
 
     expect(closes).toBe(1);
   });

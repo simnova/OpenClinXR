@@ -51,11 +51,6 @@ import type {
   ScenarioRuntime,
 } from "@openclinxr/scenario-runtime";
 import { isReviewerSpecialty, type ReviewerSpecialty, type Scenario, } from "@openclinxr/shared-schemas";
-import {
-  openClinXrSpanNames,
-  type TelemetryRecorder,
-  telemetryRouteAttributes,
-} from "@openclinxr/telemetry";
 import { listAdminGraphqlScenarios, toAdminGraphqlScenario } from "./admin-scenario-listing.js";
 import { isRecord, parseStringArray, } from "./api-support.js";
 import type {
@@ -1134,31 +1129,6 @@ export function parseReviewerEvidence(value: unknown): ReviewerEvidence[] {
   }
 
   return value.filter(isReviewerEvidence);
-}
-
-export async function recordGraphqlOperationSpan(
-  telemetry: TelemetryRecorder,
-  input: {
-    operationName: string;
-    statusCode: number;
-    durationMs: number;
-    hasErrors: boolean;
-  },
-): Promise<void> {
-  await Promise.resolve(telemetry.recordSpan({
-    name: openClinXrSpanNames.graphqlOperation,
-    attributes: telemetryRouteAttributes({
-      graphqlOperationName: input.operationName,
-    }),
-    durationMs: input.durationMs,
-    statusCode: input.statusCode,
-    ...(input.hasErrors ? { errorType: "graphql_errors" } : {}),
-  })).catch((error: unknown) => {
-    console.warn(
-      "[openclinxr:rest] GraphQL operation telemetry failed:",
-      error instanceof Error ? error.message : String(error),
-    );
-  });
 }
 
 export const FACULTY_ONLY_GRAPHQL_OPERATIONS = new Set([

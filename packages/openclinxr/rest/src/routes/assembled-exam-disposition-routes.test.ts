@@ -8,18 +8,12 @@ import {
   buildAssembledExamReviewPacket,
 } from "@openclinxr/review-workflow";
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "../api-application.js";
-import type { ApiPersistenceSink } from "../api-types.js";
-import {
-  type ApiAssembledExamDispositionRecord,
-  assembledExamDispositionNotEvidenceFor,
-  assembledExamPacketDigest,
-} from "../runtime-durable-store.js";
-import {
-  ASSEMBLED_EXAM_DISPOSITION_PATH,
-  registerAssembledExamDispositionRoutes,
-} from "./assembled-exam-disposition-routes.js";
-import { registerAssembledExamReviewRoutes } from "./assembled-exam-review-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import type { ApiPersistenceSink } from "@openclinxr/rest";
+import type { ApiAssembledExamDispositionRecord } from "@openclinxr/rest";
+import { assembledExamDispositionNotEvidenceFor, assembledExamPacketDigest } from "@rest-lib/exam-assembly";
+import { ASSEMBLED_EXAM_DISPOSITION_PATH } from "@rest-lib/exam-assembly";
+import { registerAssembledExamDispositionRoutes, registerAssembledExamReviewRoutes } from "@openclinxr/rest";
 
 const EXAM_RUN_ID = "exam_run_learner_phase_001_ed_chest_pain_priority_v1__peds_asthma_parent_anxiety_v1";
 const ED_STATION_RUN_ID = "run_ed_001";

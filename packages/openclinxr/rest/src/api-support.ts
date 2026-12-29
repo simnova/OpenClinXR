@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { openClinXrSpanNames, type RealTelemetryRecorder, summarizeTelemetrySpans, type TelemetryRecorder, type TelemetryRunCounters, type TelemetrySnapshot, type TelemetrySpanRecord, telemetryRouteAttributes } from "@openclinxr/telemetry";
+import { type RealTelemetryRecorder, summarizeTelemetrySpans, type TelemetryRecorder, type TelemetryRunCounters, type TelemetrySnapshot, type TelemetrySpanRecord } from "@openclinxr/telemetry";
 import type { RealtimeVoiceGatewayPostureInput, RealtimeVoiceProtocolLaneId } from "@openclinxr/voice-gateway";
 import type { ApiMaterializationInputReviewDecision, ApiMaterializationInputReviewDecisionRecord, ApiRuntimeRealismEvidenceAttachmentSummary, ApiRuntimeRealismEvidenceInputReviewDecision, ApiRuntimeRealismEvidenceInputReviewDecisionRecord, ApiRuntimeVisualEvidenceAttachment, ApiRuntimeVisualEvidenceAttachmentActionPacket, ApiRuntimeVisualEvidenceAttachmentRecord } from "./api-types.js";
-import { matchOpenClinXrRestRoute } from "./route-catalog.js";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -495,36 +494,3 @@ export const EMPTY_RUN_COUNTERS: TelemetryRunCounters = {
   encountersCompleted: 0,
   encountersFailed: 0,
 };
-
-export async function recordApiRouteSpan(
-  telemetry: TelemetryRecorder,
-  input: {
-    method: string;
-    url: string;
-    statusCode: number;
-    durationMs: number;
-    errorType?: string;
-  },
-): Promise<void> {
-  const routeMatch = matchOpenClinXrRestRoute(input.method, new URL(input.url).pathname);
-  const span: TelemetrySpanRecord = {
-    name: openClinXrSpanNames.apiRoute,
-    attributes: telemetryRouteAttributes({
-      routeId: routeMatch?.route.id ?? "unmatched",
-      ...(routeMatch ? {
-        routeSurface: routeMatch.route.surface,
-        stationRunScoped: routeMatch.route.stationRunScoped,
-      } : {}),
-    }),
-    durationMs: input.durationMs,
-    statusCode: input.statusCode,
-    ...(input.errorType ? { errorType: input.errorType } : {}),
-  };
-
-  await Promise.resolve(telemetry.recordSpan(span)).catch((error: unknown) => {
-    console.warn(
-      "[openclinxr:rest] API route telemetry failed:",
-      error instanceof Error ? error.message : String(error),
-    );
-  });
-}

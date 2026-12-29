@@ -13,13 +13,12 @@ import {
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { signAuthToken } from "../../../test/test-auth-token.js";
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "../../api-application.js";
+import { ApiApplication } from "@openclinxr/rest";
 import {
   FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH,
   FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH,
-  registerEncounterBundlePromotionRoutes,
-} from "./encounter-bundle-promotion-routes.js";
-import type { FacultyEncounterBundlePromotionRequest } from "./faculty-encounter-bundle-promotion.js";
+} from "@openclinxr/rest/route-catalog";
+import { registerEncounterBundlePromotionRoutes } from "@openclinxr/rest";
 
 const STORE = resolveRuntimeAssetStoreConfig({
   storeKind: "azurite_blob",
@@ -159,7 +158,7 @@ describe("faculty encounter bundle promotion routes", () => {
   });
 });
 
-function reviewedRequest(): FacultyEncounterBundlePromotionRequest {
+function reviewedRequest() {
   const members = reviewedMembers();
   return {
     scenarioId: "ed_chest_pain_priority_v1",

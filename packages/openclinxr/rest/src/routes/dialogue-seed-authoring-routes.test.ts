@@ -7,10 +7,8 @@ import {
   type FrozenActorTurnPlan,
 } from "@openclinxr/capability-gateway";
 import { describe, expect, it } from "vitest";
-import { ApiApplication } from "../api-application.js";
-import { 
-  DIALOGUE_SEED_AUTHORING_CLAIM_BOUNDARY,
-  DIALOGUE_SEED_AUTHORING_PREVIEW_PATH,registerDialogueSeedAuthoringRoutes, } from "./dialogue-seed-authoring-routes.js";
+import { ApiApplication } from "@openclinxr/rest";
+import { registerDialogueSeedAuthoringRoutes } from "@openclinxr/rest";
 
 const HIDDEN_CANARY = "Father died of myocardial infarction at 54";
 
@@ -98,7 +96,7 @@ async function postPreview(
     .withCoreMiddleware()
     .withRoutes(registerDialogueSeedAuthoringRoutes)
     .build().app;
-  return app.request(DIALOGUE_SEED_AUTHORING_PREVIEW_PATH, {
+  return app.request("/internal/authored-dialogue-catalogs/preview", {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(payload),
@@ -146,7 +144,7 @@ describe("dialogue-seed authoring preview route", () => {
     expect(json.preview.languageProvenance.providerId).toBe("authored-local-fixture");
     expect(json.liveProviderEnabled).toBe(false);
     expect(json.providerExecutionAllowed).toBe(false);
-    expect(json.claimBoundary).toBe(DIALOGUE_SEED_AUTHORING_CLAIM_BOUNDARY);
+    expect(json.claimBoundary).toBe("authored_dialogue_catalog_preview_not_live_provider");
     expect(json.catalog).toEqual({
       scenarioId: "ed_chest_pain_priority_v1",
       version: 1,

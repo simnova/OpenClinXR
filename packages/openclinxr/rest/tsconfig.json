@@ -69,6 +69,27 @@
     },
     {
       "path": "../rest-lib/measured-geometry"
+    },
+    {
+      "path": "../rest-lib/exam-request-detection"
+    },
+    {
+      "path": "../rest-lib/route-catalog"
+    },
+    {
+      "path": "../rest-lib/route-lookup"
+    },
+    {
+      "path": "../rest-lib/motion-clip"
+    },
+    {
+      "path": "../rest-lib/motion-service"
+    },
+    {
+      "path": "../rest-lib/telemetry-spans"
+    },
+    {
+      "path": "../rest-lib/exam-assembly"
     }
   ]
 }

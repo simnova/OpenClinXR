@@ -5,7 +5,8 @@ import { routeById } from "@openclinxr/rest/route-catalog";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
-import { createAdminGraphqlRoot, isFacultyOnlyGraphqlOperation, recordGraphqlOperationSpan } from "../api-route-support.js";
+import { createAdminGraphqlRoot, isFacultyOnlyGraphqlOperation } from "../api-route-support.js";
+import { recordGraphqlOperationSpan } from "@rest-lib/telemetry-spans";
 import { isRecord } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 

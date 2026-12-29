@@ -314,6 +314,27 @@
       "path": "./packages/openclinxr/motion-compiler"
     },
     {
+      "path": "./packages/openclinxr/rest-lib/exam-request-detection"
+    },
+    {
+      "path": "./packages/openclinxr/rest-lib/route-catalog"
+    },
+    {
+      "path": "./packages/openclinxr/rest-lib/route-lookup"
+    },
+    {
+      "path": "./packages/openclinxr/rest-lib/motion-clip"
+    },
+    {
+      "path": "./packages/openclinxr/rest-lib/motion-service"
+    },
+    {
+      "path": "./packages/openclinxr/rest-lib/telemetry-spans"
+    },
+    {
+      "path": "./packages/openclinxr/rest-lib/exam-assembly"
+    },
+    {
       "path": "./packages/openclinxr/rest"
     },
     {

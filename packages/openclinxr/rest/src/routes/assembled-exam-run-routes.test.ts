@@ -2,18 +2,13 @@ import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { signAuthToken } from "../../test/test-auth-token.js";
 import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import { describe, expect, it } from "vitest";
-import type { ApiAppContext } from "../api-app-context.js";
-import { ApiApplication } from "../api-application.js";
-import type { ApiPersistenceSink } from "../api-types.js";
-import {
-  type ApiAssembledExamRunRecord,
-  assembledExamRunNotEvidenceFor,
-} from "../runtime-durable-store.js";
-import {
-  ASSEMBLED_EXAM_RUNS_PATH,
-  registerAssembledExamRunRoutes,
-} from "./assembled-exam-run-routes.js";
-import { registerSessionRoutes } from "./session-routes.js";
+import type { ApiAppContext } from "@openclinxr/rest";
+import { ApiApplication } from "@openclinxr/rest";
+import type { ApiPersistenceSink } from "@openclinxr/rest";
+import type { ApiAssembledExamRunRecord } from "@openclinxr/rest";
+import { assembledExamRunNotEvidenceFor } from "@rest-lib/exam-assembly";
+import { ASSEMBLED_EXAM_RUNS_PATH } from "@rest-lib/exam-assembly";
+import { registerAssembledExamRunRoutes, registerSessionRoutes } from "@openclinxr/rest";
 
 const EXAM_RUN_ID = "exam_run_learner_phase_001";
 const LEARNER_ID = "learner_phase_001";

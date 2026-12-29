@@ -1,8 +1,13 @@
-type OpenClinXrRestSurface = "control-plane" | "xr-runtime" | "admin-graphql";
+/**
+ * REST route catalog data: every OpenClinXR REST route id, method, and path.
+ * Split from route-catalog.ts; lookup helpers live in route-catalog-lookup.ts.
+ */
 
-type OpenClinXrRestMethod = "GET" | "POST";
+export type OpenClinXrRestSurface = "control-plane" | "xr-runtime" | "admin-graphql";
 
-type OpenClinXrRestRoute = {
+export type OpenClinXrRestMethod = "GET" | "POST";
+
+export type OpenClinXrRestRoute = {
   id: string;
   method: OpenClinXrRestMethod;
   path: `/${string}`;
@@ -16,21 +21,6 @@ type OpenClinXrRestRoute = {
     questEvidenceRefreshAllowed: false;
   };
 };
-
-type OpenClinXrRestRouteMatch = {
-  route: (typeof openClinXrRestRoutes)[number];
-  params: {
-    stationRunId?: string;
-    capabilityId?: string;
-    jobId?: string;
-    bundleId?: string;
-    scenarioId?: string;
-    examRunId?: string;
-  };
-};
-
-export const FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH = "/faculty/encounter-bundle-promotion";
-export const FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH = "/faculty/encounter-bundle-promotion/preview";
 
 export const openClinXrRestRoutes = Object.freeze([
   route("health", "GET", "/health", "control-plane"),
@@ -115,50 +105,6 @@ export const openClinXrRestRoutes = Object.freeze([
   route("save-faculty-compile-lock", "POST", "/internal/faculty-compile-locks", "control-plane"),
 ] as const);
 
-type OpenClinXrRestRouteId = (typeof openClinXrRestRoutes)[number]["id"];
-
-export const openClinXrRestRouteIds = Object.freeze(openClinXrRestRoutes.map((entry) => entry.id));
-
-export function routeById(routeId: OpenClinXrRestRouteId): Extract<(typeof openClinXrRestRoutes)[number], { id: typeof routeId }> {
-  const found = openClinXrRestRoutes.find((candidate) => candidate.id === routeId);
-  if (!found) {
-    throw new Error(`Unknown REST route: ${routeId}`);
-  }
-
-  return found as Extract<(typeof openClinXrRestRoutes)[number], { id: typeof routeId }>;
-}
-
-export function buildSessionRoutePath(routeId: OpenClinXrRestRouteId, stationRunId: string): string {
-  if (stationRunId.trim().length === 0) {
-    throw new Error("stationRunId is required");
-  }
-
-  const found = routeById(routeId);
-  if (!found.stationRunScoped) {
-    throw new Error(`Route ${routeId} is not station-run scoped`);
-  }
-
-  return found.path.replace(":stationRunId", encodeURIComponent(stationRunId));
-}
-
-export function matchOpenClinXrRestRoute(method: string, pathname: string): OpenClinXrRestRouteMatch | undefined {
-  const normalizedMethod = method.toUpperCase();
-  const pathSegments = splitPath(pathname);
-
-  for (const candidate of openClinXrRestRoutes) {
-    if (candidate.method !== normalizedMethod) {
-      continue;
-    }
-
-    const params = matchRouteSegments(candidate.path, pathSegments);
-    if (params) {
-      return { route: candidate, params };
-    }
-  }
-
-  return undefined;
-}
-
 function route<const TId extends string, const TMethod extends OpenClinXrRestMethod, const TPath extends `/${string}`>(
   id: TId,
   method: TMethod,
@@ -184,58 +130,7 @@ function route<const TId extends string, const TMethod extends OpenClinXrRestMet
   });
 }
 
-function matchRouteSegments(routePath: string, pathSegments: string[]): OpenClinXrRestRouteMatch["params"] | undefined {
-  const routeSegments = splitPath(routePath);
-  if (routeSegments.length !== pathSegments.length) {
-    return undefined;
-  }
 
-  const params: OpenClinXrRestRouteMatch["params"] = {};
-  for (let index = 0; index < routeSegments.length; index += 1) {
-    const routeSegment = routeSegments[index];
-    const pathSegment = pathSegments[index];
+export type OpenClinXrRestRouteId = (typeof openClinXrRestRoutes)[number]["id"];
 
-    if (routeSegment === ":stationRunId") {
-      params.stationRunId = decodePathSegment(pathSegment ?? "");
-      continue;
-    }
-    if (routeSegment === ":capabilityId") {
-      params.capabilityId = decodePathSegment(pathSegment ?? "");
-      continue;
-    }
-    if (routeSegment === ":jobId") {
-      params.jobId = decodePathSegment(pathSegment ?? "");
-      continue;
-    }
-    if (routeSegment === ":bundleId") {
-      params.bundleId = decodePathSegment(pathSegment ?? "");
-      continue;
-    }
-    if (routeSegment === ":scenarioId") {
-      params.scenarioId = decodePathSegment(pathSegment ?? "");
-      continue;
-    }
-    if (routeSegment === ":examRunId") {
-      params.examRunId = decodePathSegment(pathSegment ?? "");
-      continue;
-    }
-
-    if (routeSegment !== pathSegment) {
-      return undefined;
-    }
-  }
-
-  return params;
-}
-
-function splitPath(pathname: string): string[] {
-  return pathname.split(/[?#]/, 1)[0]?.split("/").filter(Boolean) ?? [];
-}
-
-function decodePathSegment(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
+export const openClinXrRestRouteIds = Object.freeze(openClinXrRestRoutes.map((entry) => entry.id));
