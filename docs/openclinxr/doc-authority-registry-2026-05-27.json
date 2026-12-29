@@ -12,7 +12,7 @@
     "protected-policy": 10,
     "agent-memory": 34,
     "generated-evidence": 11,
-    "historical-synthesis": 18,
+    "historical-synthesis": 19,
     "decision-record": 55
   },
   "entries": [
@@ -2990,6 +2990,13 @@
       "agentInstructionWeight": "none",
       "action": "summarize-before-use",
       "rationale": "Docs warehouse cold tier (docs/_archive); open only for archivist/historical tasks — see DOC-WAREHOUSE.md."
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/README.md",
+      "authority": "historical-synthesis",
+      "agentInstructionWeight": "none",
+      "action": "summarize-before-use",
+      "rationale": "Docs warehouse cold tier (docs/_archive); archive of the 4K high-resolution skin tier, its pipeline and M4-only inputs on branch archive/high-res-skin-4k."
     },
     {
       "path": "docs/_archive/iterations/0009/07-final-synthesis.md",

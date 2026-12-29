@@ -1,0 +1,35 @@
+# MiniMax H3 skin station. Not installed or built: modules run as `python3 -m <layer>.<module>`
+# from this folder under the mise Python. This file declares the interpreter and third-party
+# dependencies; lower bounds are the versions in the mise Python 3.13 (2026-11-22).
+# bpy, mathutils, bmesh, bpy_extras and addon_utils come from Blender 5.3 (blender/ only);
+# phenotype_macros comes from packages/openclinxr/factory-stations/src/body_param.
+# Ruff settings live in ruff.toml.
+[project]
+name = "openclinxr-minimax-h3-skin-station"
+version = "0.1.0"
+description = "MiniMax H3 skin station: skin texture build, $0 texture ops, Blender renders, replay."
+requires-python = ">=3.13"
+dependencies = [
+  "numpy>=2.5.1",
+  "Pillow>=12.3.0",
+  "opencv-python-headless>=5.0.0.93",
+  "scipy>=1.18.0",
+  "scikit-image>=0.26.0",
+]
+
+[tool.deptry]
+known_first_party = ["lib", "pipeline", "provider", "ops", "blender", "optimise"]
+extend_exclude = ["\\.openclinxr-local"]
+
+[tool.deptry.package_module_name_map]
+Pillow = "PIL"
+opencv-python-headless = "cv2"
+scikit-image = "skimage"
+
+[tool.deptry.per_rule_ignores]
+DEP001 = ["bpy", "mathutils", "bmesh", "bpy_extras", "addon_utils", "phenotype_macros", "_fixtures"]
+
+[tool.pyright]
+pythonVersion = "3.13"
+include = ["lib", "pipeline", "provider", "ops", "optimise", "tests"]
+extraPaths = ["tests"]

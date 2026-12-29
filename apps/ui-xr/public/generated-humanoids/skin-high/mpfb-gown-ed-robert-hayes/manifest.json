@@ -1,0 +1,36 @@
+{
+  "materialTuning": {
+    "envMapIntensity": 0.85,
+    "normalScale": 1.0,
+    "roughness": 1.0
+  },
+  "provenance": {
+    "files": {
+      "albedo": {
+        "bytes": 1298180,
+        "sha256": "351ace0cbb56fc3923937069b75fc20cbf4fcfba13e5156d013de5760e8fd91a"
+      },
+      "normal": {
+        "bytes": 14330628,
+        "sha256": "c313f64aff676c66a1030438fcaddff4b65690f6533379cabe4b7650224f0935"
+      },
+      "roughness": {
+        "bytes": 3122279,
+        "sha256": "46e5ac5e68a103700b5ccd2816e20ade2ded3c89b2759c6a876a55bbff7ad37c"
+      }
+    },
+    "licence": "CC0-1.0",
+    "matte": 0.18,
+    "maxRoughness": 0.92,
+    "minRoughness": 0.44,
+    "sourceLabel": "m4-minimax-skin-station-robert-a39-4k-cc0-pore-relief"
+  },
+  "resolution": 4096,
+  "schema": "openclinxr.skin-high.v1",
+  "stem": "mpfb-gown-ed-robert-hayes",
+  "textures": {
+    "albedo": "albedo.webp",
+    "normal": "normal.png",
+    "roughness": "roughness.png"
+  }
+}

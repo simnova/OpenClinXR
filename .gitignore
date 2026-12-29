@@ -135,6 +135,7 @@ tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-head.glb
 /apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/albedo.webp
 /apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/normal.png
 /apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/roughness.png
+/apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/normal.png
 /apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/albedo.webp
 /apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/normal.png
 /apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/roughness.png
@@ -162,6 +163,12 @@ tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-head.glb
 /apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb
 /apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.glb
 /apps/ui-xr/public/xr-assets/medical-equipment/bedside-monitor-generated.glb
+/docs/_archive/high-res-skin-4k/staging-4k/parent/albedo.png
+/docs/_archive/high-res-skin-4k/staging-4k/parent/normal.png
+/docs/_archive/high-res-skin-4k/staging-4k/physician/albedo.png
+/docs/_archive/high-res-skin-4k/staging-4k/physician/normal.png
+/docs/_archive/high-res-skin-4k/staging-4k/robert/albedo.png
+/docs/_archive/high-res-skin-4k/staging-4k/robert/normal.png
 /docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/hunyuan3d-mlx-2.0/champion.glb
 /docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/hunyuan3d-mlx-2.0/iter1-share40k.glb
 /docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/pixal3d/champion.glb

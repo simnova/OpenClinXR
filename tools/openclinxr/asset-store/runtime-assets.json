@@ -662,6 +662,16 @@
       ]
     },
     {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/normal.png",
+      "sha256": "c313f64aff676c66a1030438fcaddff4b65690f6533379cabe4b7650224f0935",
+      "bytes": 14330628,
+      "gitBlob": "7cefe28f8fbab38953b6e866e15609a39d3f7209",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/albedo.webp",
       "sha256": "20ea12a62eb84f13c6b2957026462a86567aadee69d0e3556bf7a268a0179b9c",
       "bytes": 1191388,
@@ -888,6 +898,66 @@
       "gitBlob": "7315977ad5cdb370bb4cfb9834c3caed293a6ad3",
       "provenance": "apps/ui-xr/public/xr-assets/medical-equipment/bedside-monitor-generated.provenance.json",
       "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/staging-4k/parent/albedo.png",
+      "sha256": "438c80d734c4f1ae1b4994f443fa677cf67e3fc3f6974a5b92c5fb1fd11bb5f4",
+      "bytes": 10057223,
+      "gitBlob": "209eb0079b0feea3544b224703590ab46f51c417",
+      "provenance": "docs/_archive/high-res-skin-4k/README.md",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/staging-4k/parent/normal.png",
+      "sha256": "0409c0a73ef421ff739a44a6a811d5da5ddaf5878b2c94a4557e58eb7edee1eb",
+      "bytes": 14221176,
+      "gitBlob": "d2f378a3f18b500130e13328f560582e4d85aa39",
+      "provenance": "docs/_archive/high-res-skin-4k/README.md",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/staging-4k/physician/albedo.png",
+      "sha256": "4a2936392e276fe4847e74af7f1e9c94cccb963e6df73f88c4375b50d64983f0",
+      "bytes": 9280424,
+      "gitBlob": "118444731130cfac59410b882bf5bf26fdf87dfb",
+      "provenance": "docs/_archive/high-res-skin-4k/README.md",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/staging-4k/physician/normal.png",
+      "sha256": "8cc2f32905dd5ab46a09308b9aa567cda200962af761a56088c3cadffb442ce7",
+      "bytes": 14256107,
+      "gitBlob": "299c5b298845a286231d37b9b0655e6307667f3b",
+      "provenance": "docs/_archive/high-res-skin-4k/README.md",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/staging-4k/robert/albedo.png",
+      "sha256": "81c731216bdbace271b1bf29c7eed2cec7f7e6e3dec62efc1ab1d0c91ff00792",
+      "bytes": 10782269,
+      "gitBlob": "548d0d5f793a90ced1c6fe4875d1f62ca37014a2",
+      "provenance": "docs/_archive/high-res-skin-4k/README.md",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/staging-4k/robert/normal.png",
+      "sha256": "dabb131d53250aa72fe13d2d95cb062b9190c7d28f64e9c32ae686dd6b52df9a",
+      "bytes": 14332203,
+      "gitBlob": "ca8801063312eac63400963ea75d8d4e07901971",
+      "provenance": "docs/_archive/high-res-skin-4k/README.md",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+      ]
     },
     {
       "path": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/hunyuan3d-mlx-2.0/champion.glb",
