@@ -1821,7 +1821,7 @@ function SummaryListRow({ label, items }: { label: string; items: readonly strin
   );
 }
 
-/** "bedside_monitor_equipment" as a person reads it: "bedside monitor". */
+/** Fallback words for a row that arrived without its list label. */
 function equipmentItemName(id: string): string {
   return id.replace(/_equipment$/u, "").replaceAll("_", " ");
 }
@@ -1939,21 +1939,24 @@ function SavedCaseView({
             <div className="new-case-summary-row">
               <Typography.Text strong>In the room</Typography.Text>
               <Typography.Paragraph>{equipment.join(", ")}</Typography.Paragraph>
-              {/* One line per authored phrase: found (with its item), more
-                  than one possible item, not available, or deliberately
-                  left out. Nothing is dropped silently. */}
+              {/* One line per authored phrase, in the author's own words:
+                  found, found but not placed in this room, more than one
+                  possible item, not available, or deliberately left out.
+                  Item words come from the room equipment list label on the
+                  row, never from the item id. Nothing is dropped silently. */}
               <ul className="new-case-summary-list" aria-label="Equipment in the room">
                 {(planningRow?.equipmentBindingRows ?? []).map((row) => (
                   <li key={row.authoredPhrase}>
-                    {row.authoredPhrase}
-                    {" — "}
+                    {row.authoredPhrase}:{" "}
                     {row.status === "found"
-                      ? `found (${equipmentItemName(row.boundEquipmentId ?? "")})`
-                      : row.status === "ambiguous"
-                        ? `more than one possible item (${row.candidateEquipmentIds.map(equipmentItemName).join(", ")})`
-                        : row.status === "intentionally_absent"
-                          ? "deliberately left out"
-                          : "not available"}
+                      ? `found (${row.boundEquipmentLabel ?? equipmentItemName(row.boundEquipmentId ?? "")})`
+                      : row.status === "found_not_placed"
+                        ? `found, but not placed in this room (${row.boundEquipmentLabel ?? equipmentItemName(row.boundEquipmentId ?? "")})`
+                        : row.status === "ambiguous"
+                          ? `more than one possible item (${row.candidateEquipmentLabels.map((label, index) => label ?? equipmentItemName(row.candidateEquipmentIds[index] ?? "")).join(", ")})`
+                          : row.status === "intentionally_absent"
+                            ? "deliberately left out"
+                            : "not available"}
                   </li>
                 ))}
               </ul>

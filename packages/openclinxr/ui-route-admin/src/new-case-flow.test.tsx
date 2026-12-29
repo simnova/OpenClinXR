@@ -235,11 +235,11 @@ describe("NewCaseFlow", () => {
     expect(within(nextSteps).getByText(/draft/i)).toBeInTheDocument();
   }, 30_000);
 
-  it("shows each equipment phrase as found, ambiguous, not available, or deliberately left out", async () => {
+  it("shows each equipment phrase as found, found but not placed, ambiguous, not available, or deliberately left out", async () => {
     const loaded: Scenario = {
       ...edChestPainScenario,
       scenarioId: "ui_equipment_binding_case_v1",
-      equipment: ["12-lead ECG machine", "monitor", "wall clock", "defibrillator"],
+      equipment: ["12-lead ECG machine", "monitor", "wall clock", "defibrillator", "pulse oximeter"],
       assetNeeds: [],
       equipmentDecisions: { intentionallyAbsentEquipmentIds: ["wall_clock_equipment"] },
     };
@@ -256,12 +256,16 @@ describe("NewCaseFlow", () => {
 
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     const equipmentList = screen.getByLabelText("Equipment in the room");
-    expect(equipmentList.textContent).toContain("12-lead ECG machine — found (ecg cart)");
+    expect(equipmentList.textContent).toContain("12-lead ECG machine: found (ECG cart)");
     expect(equipmentList.textContent).toContain(
-      "monitor — more than one possible item (bedside monitor, vital signs monitor)",
+      "monitor: more than one possible item (Bedside monitor, Vital signs monitor, Wall monitor)",
     );
-    expect(equipmentList.textContent).toContain("wall clock — deliberately left out");
-    expect(equipmentList.textContent).toContain("defibrillator — not available");
+    expect(equipmentList.textContent).toContain("wall clock: deliberately left out");
+    expect(equipmentList.textContent).toContain("defibrillator: not available");
+    expect(equipmentList.textContent).toContain(
+      "pulse oximeter: found, but not placed in this room (Pulse oximeter)",
+    );
+    expect(equipmentList.textContent).not.toContain("_equipment");
 
     // The unresolved phrases are listed among the things to fix before approval.
     expect(screen.getByRole("link", { name: /no item we can show/ })).toBeInTheDocument();
