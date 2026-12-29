@@ -25,9 +25,6 @@
       "path": "../asset-registry"
     },
     {
-      "path": "../capability-gateway"
-    },
-    {
       "path": "../conversation-policy"
     },
     {
@@ -53,6 +50,9 @@
     },
     {
       "path": "../voice-gateway"
+    },
+    {
+      "path": "../scenario-runtime-lib/branch-scheduler"
     }
   ]
 }

@@ -12,15 +12,11 @@ import {
   MockVoiceProviderAdapter,
 } from "@openclinxr/voice-gateway";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ScenarioRuntime } from "../index.js";
+import { ScenarioRuntime } from "@openclinxr/scenario-runtime";
 
 type ScenarioRuntimeOptions = ConstructorParameters<typeof ScenarioRuntime>[0];
 
-import {
-  BRANCH_SCHEDULER_CLAIM_SCOPE,
-  BRANCH_SCHEDULER_NOT_EVIDENCE_FOR,
-  type FrozenCaseSeed,
-} from "./evaluate.js";
+import type { FrozenCaseSeed } from "@scenario-runtime-lib/branch-scheduler";
 
 const POLICY = "branch-policy-v1";
 const HIDDEN = "hidden-truth:acs-not-disclosed";
@@ -178,8 +174,17 @@ describe("runtime branch composition", () => {
         selectedTransitionId: "t_acs_workup",
         fromBranchId: "stem",
         toBranchId: "acs_workup",
-        claimScope: BRANCH_SCHEDULER_CLAIM_SCOPE,
-        notEvidenceFor: [...BRANCH_SCHEDULER_NOT_EVIDENCE_FOR],
+        claimScope: "deterministic_branch_scheduler",
+        notEvidenceFor: [
+          "exam_equivalence",
+          "clinical_validity",
+          "scoring_validity",
+          "assessment_validity",
+          "learner_readiness",
+          "quest_readiness",
+          "production_deployment",
+          "adaptive_high_stakes_scoring",
+        ],
       },
     });
 

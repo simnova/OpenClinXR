@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultScenarioRuntime } from "./default-runtime-factory.js";
-import { durableEventRef, REPLAYABLE_PHASE_TRANSITION_TYPES } from "./trace.js";
-import type { AssembledStationContext } from "./runtime-types.js";
+import { createDefaultScenarioRuntime, type AssembledStationContext } from "@openclinxr/scenario-runtime";
+
+const REPLAYABLE_PHASE_TRANSITION_TYPES = [
+  "encounter.started",
+  "encounter.ended",
+  "note.started",
+  "note.submitted",
+  "station.advanced",
+] as const;
+const durableEventRef = (stationRunId: string, sequence: number): string =>
+  `durable://station-runs/${stationRunId}/events/${sequence}`;
 
 const assembled: AssembledStationContext = {
   examRunId: "exam_run_api_canonical_001",

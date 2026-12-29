@@ -216,10 +216,6 @@
         "kind": "type"
       },
       {
-        "name": "AUTHORED_LOCAL_FIXTURE_PROVIDER_ID",
-        "kind": "runtime"
-      },
-      {
         "name": "AuthoredDialogueActor",
         "kind": "type"
       },

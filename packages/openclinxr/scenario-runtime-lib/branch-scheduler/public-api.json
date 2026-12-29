@@ -1,0 +1,11 @@
+{
+  "entrypoints": {
+    ".": [
+      "AdmittedLearnerEvent",
+      "BranchState",
+      "FrozenCaseSeed",
+      "evaluateBranchScheduler",
+      "initialBranchState"
+    ]
+  }
+}

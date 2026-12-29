@@ -20,8 +20,7 @@ import {
   type VoiceProviderAdapter,
 } from "@openclinxr/voice-gateway";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveCaseEmotionPolicy } from "./emotion-policy.js";
-import { createDefaultScenarioRuntime, createDurableStoreFromPersistenceHooks, createScenarioRuntimeWithPersistenceHooks, type DurableStorePersistenceHooks, resolveScenarioById, type ScenarioCatalogPort, ScenarioRuntime, type ScenarioRuntimeActorTurn, type ScenarioRuntimeDurableStore } from "./index.js";
+import { createDefaultScenarioRuntime, createDurableStoreFromPersistenceHooks, createScenarioRuntimeWithPersistenceHooks, type DurableStorePersistenceHooks, resolveScenarioById, type ScenarioCatalogPort, ScenarioRuntime, type ScenarioRuntimeActorTurn, type ScenarioRuntimeDurableStore } from "@openclinxr/scenario-runtime";
 
 describe("scenario runtime", () => {
   beforeEach(() => {
@@ -1219,7 +1218,7 @@ describe("scenario runtime", () => {
     expect(runtime.getActorEmotion(session.stationRunId, "patient_robert_hayes_v1")).toBe("anxious");
   });
 
-  it("warns once per scenario when an invalid authored emotionPolicy falls back", () => {
+  it("warns once per scenario when an invalid authored emotionPolicy falls back", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const invalidScenario = {
       ...edChestPainScenario,
@@ -1228,8 +1227,9 @@ describe("scenario runtime", () => {
     } as unknown as Scenario;
 
     try {
-      resolveCaseEmotionPolicy(invalidScenario);
-      resolveCaseEmotionPolicy(invalidScenario);
+      // resolveCaseEmotionPolicy is internal; the runtime resolves it per session start.
+      await createRuntimeWithScenario(invalidScenario).startSession({ learnerId: "learner_authored_003", consentAccepted: true });
+      await createRuntimeWithScenario(invalidScenario).startSession({ learnerId: "learner_authored_004", consentAccepted: true });
 
       expect(warn).toHaveBeenCalledOnce();
       expect(warn).toHaveBeenCalledWith(

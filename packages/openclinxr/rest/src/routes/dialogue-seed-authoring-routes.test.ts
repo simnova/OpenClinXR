@@ -1,7 +1,6 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { signAuthToken } from "../../test/test-auth-token.js";
 import {
-  AUTHORED_LOCAL_FIXTURE_PROVIDER_ID,
   type AuthoredDialogueCatalog,
   buildOpenClinXrCapabilityRoutingMatrix,
   createDeterministicDialogueAdapter,
@@ -144,7 +143,7 @@ describe("dialogue-seed authoring preview route", () => {
 
     expect(json.ok).toBe(true);
     expect(json.preview).toEqual(JSON.parse(JSON.stringify(expected)));
-    expect(json.preview.languageProvenance.providerId).toBe(AUTHORED_LOCAL_FIXTURE_PROVIDER_ID);
+    expect(json.preview.languageProvenance.providerId).toBe("authored-local-fixture");
     expect(json.liveProviderEnabled).toBe(false);
     expect(json.providerExecutionAllowed).toBe(false);
     expect(json.claimBoundary).toBe(DIALOGUE_SEED_AUTHORING_CLAIM_BOUNDARY);

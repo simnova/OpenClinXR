@@ -2,13 +2,12 @@ import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import { ASSEMBLED_EXAM_PHASE_BY_TYPE } from "@openclinxr/review-workflow";
 import { describe, expect, it } from "vitest";
 import {
-  assembledExamOrchestratorNotEvidenceFor,
   resumeAssembledExam,
   type AssembledExamAdmittedPhaseEvent,
   type AssembledExamLedgerResumeProjection,
-  type AssembledExamLedgerStationBinding,
-} from "./assembled-exam-orchestrator.js";
-import { durableEventRef } from "./trace.js";
+} from "@openclinxr/scenario-runtime";
+
+type AssembledExamLedgerStationBinding = Parameters<typeof resumeAssembledExam>[0]["projection"]["orderedStations"][number];
 
 const examRunId = "exam_run_orchestrator_001";
 const examFormId = "form_orchestrator_001";
@@ -138,7 +137,7 @@ function event(
     formAtSecond: overrides.formAtSecond ?? 60,
     scenarioId: overrides.scenarioId ?? scenarioA,
     stationOrder: overrides.stationOrder ?? 1,
-    durableEventRef: overrides.durableEventRef ?? durableEventRef(stationRunId, sequence),
+    durableEventRef: overrides.durableEventRef ?? `durable://station-runs/${stationRunId}/events/${sequence}`,
     phase: ASSEMBLED_EXAM_PHASE_BY_TYPE[eventType],
     ...(overrides.advanceReason ? { advanceReason: overrides.advanceReason } : {}),
   };
@@ -176,7 +175,14 @@ describe("assembled exam orchestrator", () => {
     expect(decision.examRunId).toBe(examRunId);
     expect(decision.examEquivalenceGate).toBe(false);
     expect(decision.claimBoundary).toBe("assembled_exam_resume_not_exam_equivalence");
-    expect(decision.notEvidenceFor).toEqual(assembledExamOrchestratorNotEvidenceFor);
+    expect(decision.notEvidenceFor).toEqual([
+      "exam_equivalence",
+      "clinical_validity",
+      "scoring_validity",
+      "quest_readiness",
+      "learner_readiness",
+      "production_deployment",
+    ]);
     expect(decision.selectedStation?.stationOrder).toBe(1);
     expect(decision.selectedStation?.scenarioId).toBe(scenarioA);
     expect(decision.selectedStation?.stationRunId).toBe(stationA);
@@ -214,8 +220,8 @@ describe("assembled exam orchestrator", () => {
     expect(decision.selectedStation?.lifecycle.nextExpectedEventType).toBe("note.started");
     expect(decision.selectedStation?.lifecycle.noteSubmitted).toBe(false);
     expect(decision.durableEventRefs).toEqual([
-      durableEventRef(stationA, 0),
-      durableEventRef(stationA, 1),
+      `durable://station-runs/${stationA}/events/0`,
+      `durable://station-runs/${stationA}/events/1`,
     ]);
   });
 

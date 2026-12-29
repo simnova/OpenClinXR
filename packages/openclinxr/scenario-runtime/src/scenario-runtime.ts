@@ -30,7 +30,7 @@ import {
   type AdmittedLearnerEvent,
   evaluateBranchScheduler,
   initialBranchState,
-} from "./branch-scheduler/index.js";
+} from "@scenario-runtime-lib/branch-scheduler";
 import { acknowledgeContextChannelOnSession, listAvailableContextChannels } from "./context-channel/runtime.js";
 import { resolveCaseEmotionPolicy } from "./emotion-policy.js";
 import { admitEncounterOrThrow, advanceScheduledEffects, applyScheduledEffects, createEncounterAdmissionHost, type EncounterAdmissionHost, type EncounterAdmissionSnapshot, recordRequirementObservation, type SceneRequirementObservation, type ScheduledEffectResult } from "./encounter-admission-runtime.js";

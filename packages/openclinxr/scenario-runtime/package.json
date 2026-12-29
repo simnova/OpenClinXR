@@ -16,11 +16,11 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-scheduled-event-fires-once-at-its-second.test.ts src/actor-turn-plan-is-frozen-before-render.test.ts src/actor-turn-resume/a-reconnect-restores-the-interrupted-actor-turn-exactly-once.test.ts src/actor-turn-stage-directions.test.ts src/api-canonical-phase-session.test.ts src/assembled-exam-orchestrator.test.ts src/assembled-station-clock.test.ts src/branch-scheduler/branch-scheduler.test.ts src/branch-scheduler/runtime-branch-composition.test.ts src/branch-scheduler/the-scheduler-is-reachable-from-the-composition-root.test.ts src/context-channel/context-channels-open-and-acknowledge-through-the-runtime.test.ts src/deterministic-dialogue-runtime.test.ts src/exam-run-bridge.test.ts src/provider-support.test.ts src/reasoning-capture/hypotheses-link-to-events-and-the-note-carries-a-synthesis.test.ts src/scenario-runtime.test.ts src/the-assembled-exam-emits-replayable-phase-transitions.test.ts src/the-clinical-block-stays-out-of-dialogue-and-trace.test.ts src/world-affordance/affordances-execute-and-refuse-against-bound-identities.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-scheduled-event-fires-once-at-its-second.test.ts src/actor-turn-plan-is-frozen-before-render.test.ts src/actor-turn-resume/a-reconnect-restores-the-interrupted-actor-turn-exactly-once.test.ts src/actor-turn-stage-directions.test.ts src/api-canonical-phase-session.test.ts src/assembled-exam-orchestrator.test.ts src/assembled-station-clock.test.ts src/branch-scheduler/branch-scheduler.test.ts src/branch-scheduler/runtime-branch-composition.test.ts src/branch-scheduler/the-scheduler-is-reachable-from-the-composition-root.test.ts src/context-channel/context-channels-open-and-acknowledge-through-the-runtime.test.ts src/provider-support.test.ts src/reasoning-capture/hypotheses-link-to-events-and-the-note-carries-a-synthesis.test.ts src/scenario-runtime.test.ts src/the-clinical-block-stays-out-of-dialogue-and-trace.test.ts src/world-affordance/affordances-execute-and-refuse-against-bound-identities.test.ts"
   },
   "dependencies": {
+    "@cellix/trace-ledger": "workspace:*",
     "@openclinxr/asset-registry": "workspace:*",
-    "@openclinxr/capability-gateway": "workspace:*",
     "@openclinxr/conversation-policy": "workspace:*",
     "@openclinxr/domain": "workspace:*",
     "@openclinxr/exam-assembly": "workspace:*",
@@ -29,8 +29,8 @@
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/session-state": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",
-    "@cellix/trace-ledger": "workspace:*",
-    "@openclinxr/voice-gateway": "workspace:*"
+    "@openclinxr/voice-gateway": "workspace:*",
+    "@scenario-runtime-lib/branch-scheduler": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

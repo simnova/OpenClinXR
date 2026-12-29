@@ -7,12 +7,6 @@ import {
   classifyLearnerEmotionEvent,
 } from "./actor-turn-plan.js";
 import { bindPersistedActorTurn } from "./authored-turn-binding.js";
-import {
-  actorLocalAuthoredTurnIndex,
-  actorResponseFromFrozenPlan,
-  type DeterministicDialoguePort,
-  tryResolveDeterministicActorTurnPlan,
-} from "./deterministic-dialogue-runtime.js";
 import { actorResponsePolicy, modelActorResponseRequestId } from "./provider-support.js";
 import type {
   GenerateActorResponseFromContextInput,
@@ -90,8 +84,6 @@ export type ActorTurnGenerationHost = {
   scenario: Scenario;
   modelGateway: ModelGateway;
   durableStore?: ScenarioRuntimeDurableStore;
-  /** Optional capability-gateway local-fixture dialogue. Absent → live model-gateway path. */
-  deterministicDialogue?: DeterministicDialoguePort;
   appendTrace: ActorTurnTraceAppend;
   applyEmotionEvent: (
     stationRunId: string,
@@ -104,6 +96,21 @@ export type ActorTurnGenerationHost = {
     input: { atSecond: number; learnerUtterance: string; traceContextTags: string[] },
   ) => HistoryTakingCoverageState;
 };
+
+/**
+ * Next authored seed index for one actor.
+ * Uses that actor's last frozen plan, not the global conversationTurn clock.
+ * (Moved here from the deleted deterministic-dialogue-runtime module: the live
+ * plan path still needs it for turnIndex; the deterministic port builders that
+ * shared the module had no production caller.)
+ */
+function actorLocalAuthoredTurnIndex(
+  frozenActorTurnPlans: ReadonlyMap<string, Pick<ActorTurnPlan, "turnIndex">>,
+  actorId: string,
+): number {
+  const last = frozenActorTurnPlans.get(actorId);
+  return last ? last.turnIndex + 1 : 0;
+}
 
 export async function generateActorResponseFromContext(
   host: ActorTurnGenerationHost,
@@ -145,49 +152,6 @@ export async function generateActorResponseFromContext(
   };
 
   const authoredTurn = actorLocalAuthoredTurnIndex(session.frozenActorTurnPlans, input.actorId);
-  const deterministicPlan = host.deterministicDialogue
-    ? await tryResolveDeterministicActorTurnPlan(host.deterministicDialogue, {
-        scenarioId: host.scenario.scenarioId,
-        actorId: input.actorId,
-        learnerUtterance: input.learnerUtterance,
-        turnIndex: authoredTurn,
-        stationRunId: session.run.stationRunId,
-        ...(host.deterministicDialogue.claimLiveProvider !== undefined
-          ? { claimLiveProvider: host.deterministicDialogue.claimLiveProvider }
-          : {}),
-        ...(host.deterministicDialogue.providerId !== undefined
-          ? { providerId: host.deterministicDialogue.providerId }
-          : {}),
-      })
-    : undefined;
-
-  if (deterministicPlan) {
-    host.applyEmotionEvent(session.run.stationRunId, input.actorId, deterministicPlan.eventKind, {
-      atSecond: input.atSecond,
-      turnIndex: input.conversationTurn,
-    });
-    const response = actorResponseFromFrozenPlan({
-      plan: deterministicPlan,
-      scenario: host.scenario,
-      requestId: modelActorResponseRequestId(session.run.stationRunId, actor.actorId, input.conversationTurn),
-      traceContextTags,
-      retrievedMemoryIds: input.actorContext.retrievedMemoryIds,
-    });
-    return finalizeCommittedActorTurn({
-      host,
-      session,
-      input,
-      actor,
-      learnerEvent,
-      historyTakingCoverage,
-      primaryTag,
-      traceContextTags,
-      response,
-      committedPlan: deterministicPlan,
-      generatedSource: "capability-gateway",
-      lockSpokenTextToPlan: true,
-    });
-  }
 
   const classifierVerdict = classifyLearnerEmotionEvent({
     text: input.learnerUtterance,

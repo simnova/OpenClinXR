@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  BRANCH_SCHEDULER_CLAIM_SCOPE,
-  BRANCH_SCHEDULER_NOT_EVIDENCE_FOR,
-  composeAdmittedLearnerEventPath,
   evaluateBranchScheduler,
-  eventPrefixFingerprint,
   initialBranchState,
   type AdmittedLearnerEvent,
   type FrozenCaseSeed,
-} from "./evaluate.js";
+} from "@scenario-runtime-lib/branch-scheduler";
 
 const STATION = "run_ed_001";
 const POLICY = "branch-policy-v1";
@@ -81,6 +77,27 @@ function seed(overrides: Partial<FrozenCaseSeed> = {}): FrozenCaseSeed {
   };
 }
 
+// composeAdmittedLearnerEventPath stays internal (only evaluateBranchScheduler + initialBranchState
+// are consumed by owner production); the fold it performs is spelled out here over those two.
+function composePath(frozenSeed: FrozenCaseSeed, admittedLearnerEvents: readonly AdmittedLearnerEvent[]) {
+  let current = initialBranchState(frozenSeed);
+  const decisions = [];
+  for (let index = 0; index < admittedLearnerEvents.length; index += 1) {
+    const step = evaluateBranchScheduler({
+      seed: frozenSeed,
+      admittedLearnerEvents: admittedLearnerEvents.slice(0, index + 1),
+      current,
+      policyVersion: POLICY,
+    });
+    if (!step.ok) {
+      return step;
+    }
+    decisions.push(step.decision);
+    current = step.nextState;
+  }
+  return { ok: true as const, decisions, finalState: current };
+}
+
 function learnerEvent(overrides: Partial<AdmittedLearnerEvent> & Pick<AdmittedLearnerEvent, "sequence" | "eventType">): AdmittedLearnerEvent {
   const event: AdmittedLearnerEvent = {
     stationRunId: STATION,
@@ -127,9 +144,28 @@ describe("deterministic branch scheduler", () => {
         reason: "predicates_unsatisfied",
       },
     ]);
-    expect(result.decision.eventPrefixFingerprint).toBe(eventPrefixFingerprint(frozen, events));
-    expect(result.decision.claimScope).toBe(BRANCH_SCHEDULER_CLAIM_SCOPE);
-    expect(result.decision.notEvidenceFor).toEqual(BRANCH_SCHEDULER_NOT_EVIDENCE_FOR);
+    expect(result.decision.eventPrefixFingerprint).toBe(JSON.stringify({
+      seedId: frozen.seedId,
+      policyVersion: POLICY,
+      stationRunId: frozen.stationRunId,
+      events: events.map((event) => ({
+        sequence: event.sequence,
+        atSecond: event.atSecond,
+        eventType: event.eventType,
+        tag: event.tag ?? null,
+      })),
+    }));
+    expect(result.decision.claimScope).toBe("deterministic_branch_scheduler");
+    expect(result.decision.notEvidenceFor).toEqual([
+      "exam_equivalence",
+      "clinical_validity",
+      "scoring_validity",
+      "assessment_validity",
+      "learner_readiness",
+      "quest_readiness",
+      "production_deployment",
+      "adaptive_high_stakes_scoring",
+    ]);
     expect(Object.isFrozen(result.decision)).toBe(true);
     expect(result.nextState.hiddenTruthFingerprint).toBe(HIDDEN);
   });
@@ -140,16 +176,8 @@ describe("deterministic branch scheduler", () => {
       learnerEvent({ sequence: 3, eventType: "learner.order", tag: "ecg_request", atSecond: 480 }),
       learnerEvent({ sequence: 4, eventType: "learner.order", tag: "troponin_order", atSecond: 600 }),
     ];
-    const left = composeAdmittedLearnerEventPath({
-      seed: frozen,
-      policyVersion: POLICY,
-      admittedLearnerEvents: prefix,
-    });
-    const right = composeAdmittedLearnerEventPath({
-      seed: seed(),
-      policyVersion: POLICY,
-      admittedLearnerEvents: prefix.map((event) => ({ ...event })),
-    });
+    const left = composePath(frozen, prefix);
+    const right = composePath(seed(), prefix.map((event) => ({ ...event })));
     expect(left.ok).toBe(true);
     expect(right.ok).toBe(true);
     if (!left.ok || !right.ok) {

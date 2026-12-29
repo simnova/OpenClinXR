@@ -1,7 +1,6 @@
 {
   "entrypoints": {
     ".": [
-      "AUTHORED_LOCAL_FIXTURE_PROVIDER_ID",
       "AssetGenerationCapabilityFacade",
       "AssetGenerationCapabilityId",
       "AssetGenerationJobPolicyInput",

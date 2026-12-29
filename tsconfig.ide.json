@@ -272,6 +272,9 @@
       "path": "./packages/openclinxr/scenario-fixtures"
     },
     {
+      "path": "./packages/openclinxr/scenario-runtime-lib/branch-scheduler"
+    },
+    {
       "path": "./packages/openclinxr/scenario-runtime"
     },
     {

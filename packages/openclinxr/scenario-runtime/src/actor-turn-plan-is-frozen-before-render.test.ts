@@ -12,8 +12,7 @@ import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
 import { createDefaultVoiceGateway, MockVoiceProviderAdapter } from "@openclinxr/voice-gateway";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDefaultScenarioRuntime, ScenarioRuntime } from "./index.js";
-import { ACTOR_TURN_EXECUTED_EVENT_TYPE, ACTOR_TURN_PLANNED_EVENT_TYPE } from "./actor-turn-plan.js";
+import { createDefaultScenarioRuntime, ScenarioRuntime } from "@openclinxr/scenario-runtime";
 
 /**
  * OBSERVABLE: generateActorResponse called the model then applied emotion from
@@ -61,7 +60,7 @@ describe("actor turn plan is frozen before render", () => {
 
     const types = runtime.traceEvents(session.stationRunId).map((event) => event.eventType);
     const emotionAt = types.indexOf("emotion_transition");
-    const plannedAt = types.indexOf(ACTOR_TURN_PLANNED_EVENT_TYPE);
+    const plannedAt = types.indexOf("actor.turn.planned");
     const generatedAt = types.indexOf("actor.response.generated");
     expect(emotionAt).toBeGreaterThan(-1);
     expect(plannedAt).toBeGreaterThan(emotionAt);
@@ -132,8 +131,8 @@ describe("actor turn plan is frozen before render", () => {
     });
 
     const types = runtime.traceEvents(session.stationRunId).map((event) => event.eventType);
-    expect(types.indexOf(ACTOR_TURN_PLANNED_EVENT_TYPE)).toBeLessThan(types.indexOf("voice.audio.generated"));
-    expect(types).toContain(ACTOR_TURN_EXECUTED_EVENT_TYPE);
+    expect(types.indexOf("actor.turn.planned")).toBeLessThan(types.indexOf("voice.audio.generated"));
+    expect(types).toContain("actor.turn.executed");
     expect(synthesized.actorTurnExecution?.planId).toBe(generated.actorTurnPlan.planId);
     expect(synthesized.actorTurnExecution?.turnId).toBe(generated.actorTurnPlan.turnId);
     expect(synthesized.actorTurnExecution?.interruption.kind).toBe("none");
@@ -157,8 +156,8 @@ describe("actor turn plan is frozen before render", () => {
       atSecond: 22,
     });
 
-    const planned = runtime.traceEvents(session.stationRunId).find((event) => event.eventType === ACTOR_TURN_PLANNED_EVENT_TYPE);
-    const executed = runtime.traceEvents(session.stationRunId).find((event) => event.eventType === ACTOR_TURN_EXECUTED_EVENT_TYPE);
+    const planned = runtime.traceEvents(session.stationRunId).find((event) => event.eventType === "actor.turn.planned");
+    const executed = runtime.traceEvents(session.stationRunId).find((event) => event.eventType === "actor.turn.executed");
     const audio = runtime.traceEvents(session.stationRunId).find((event) => event.eventType === "voice.audio.generated");
     const response = runtime.traceEvents(session.stationRunId).find((event) => event.eventType === "actor.response.generated");
 

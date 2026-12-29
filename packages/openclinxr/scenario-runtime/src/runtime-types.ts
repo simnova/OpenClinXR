@@ -30,7 +30,7 @@ import type {
   TraceEvent,
 } from "@openclinxr/shared-schemas";
 import type { AudioEvent, VoiceGateway } from "@openclinxr/voice-gateway";
-import type { AdmittedLearnerEvent, BranchState, FrozenCaseSeed } from "./branch-scheduler/index.js";
+import type { AdmittedLearnerEvent, BranchState, FrozenCaseSeed } from "@scenario-runtime-lib/branch-scheduler";
 import type { SceneRequirementObservation } from "./encounter-admission.js";
 import type { EncounterAdmissionSnapshot } from "./encounter-admission-runtime.js";
 
