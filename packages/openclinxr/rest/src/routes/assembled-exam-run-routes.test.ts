@@ -418,6 +418,170 @@ describe("assembled-exam run API", () => {
     expect(body["examRunId"]).toBeUndefined();
   });
 
+  async function admitStation(
+    app: ReturnType<typeof compose>["app"],
+    stationOrder: 1 | 2,
+  ): Promise<Response> {
+    const stationRunId = `${EXAM_RUN_ID}:station:${stationOrder}`;
+    const scenarioId = stationOrder === 1 ? SCENARIO_A : SCENARIO_B;
+    const base = stationOrder === 1 ? 60 : 1320;
+    const events = [
+      { eventType: "encounter.started", formAtSecond: base },
+      { eventType: "encounter.ended", formAtSecond: base + 900 },
+      { eventType: "note.started", formAtSecond: base + 900 },
+      { eventType: "note.submitted", formAtSecond: base + 1200 },
+      { eventType: "station.advanced", formAtSecond: base + 1200 },
+    ];
+    let response: Response | undefined;
+    for (const [sequence, event] of events.entries()) {
+      response = await app.request(`/exam-runs/${EXAM_RUN_ID}/phase-events`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...learnerAuth() },
+        body: JSON.stringify({
+          learnerId: LEARNER_ID,
+          stationRunId,
+          sequence,
+          eventType: event.eventType,
+          scenarioId,
+          stationOrder,
+          atSecond: event.formAtSecond,
+          formAtSecond: event.formAtSecond,
+          ...(event.eventType === "station.advanced"
+            ? {
+                advanceReason: stationOrder === 1
+                  ? "patient_note_submitted_advancing"
+                  : "last_station_note_submitted_exam_complete",
+              }
+            : {}),
+        }),
+      });
+      expect(response.status).toBe(201);
+    }
+    return response as Response;
+  }
+
+  async function startRun(app: ReturnType<typeof compose>["app"]): Promise<void> {
+    const created = await app.request(ASSEMBLED_EXAM_RUNS_PATH, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...learnerAuth() },
+      body: JSON.stringify(startBody()),
+    });
+    expect(created.status).toBe(201);
+  }
+
+  it("seals the attempt record when the last station completes and serves it with replay order", async () => {
+    const sink = memorySink();
+    const composed = compose(sink);
+    await startRun(composed.app);
+    await admitStation(composed.app, 1);
+    await admitStation(composed.app, 2);
+
+    const sealed = await composed.app.request(`/assembled-exam-runs/${EXAM_RUN_ID}/sealed-record`, {
+      headers: learnerAuth(),
+    });
+    const body = await json(sealed);
+    expect(sealed.status).toBe(200);
+    expect(body["examRunId"]).toBe(EXAM_RUN_ID);
+    const record = body["record"] as {
+      manifestId: string;
+      examRunId: string;
+      learnerId: string;
+      status: string;
+      stations: Array<{
+        stationOrder: number;
+        admittedPhaseRefs: Array<{ eventType: string }>;
+        outcome: { phase: string; noteSubmitted: boolean; advanceReason: string | null };
+      }>;
+      breaks: unknown[];
+      examEquivalenceGate: boolean;
+    };
+    expect(record.manifestId).toBe(`attempt_manifest_${EXAM_RUN_ID}`);
+    expect(record.examRunId).toBe(EXAM_RUN_ID);
+    expect(record.learnerId).toBe(LEARNER_ID);
+    expect(record.status).toBe("sealed");
+    expect(record.stations).toHaveLength(2);
+    expect(record.stations[0]?.admittedPhaseRefs.map((ref) => ref.eventType)).toEqual([
+      "encounter.started", "encounter.ended", "note.started", "note.submitted", "station.advanced",
+    ]);
+    expect(record.stations[0]?.outcome).toMatchObject({
+      phase: "complete",
+      noteSubmitted: true,
+      advanceReason: "patient_note_submitted_advancing",
+    });
+    expect(record.stations[1]?.outcome.advanceReason).toBe("last_station_note_submitted_exam_complete");
+    expect(record.breaks).toEqual([]);
+    expect(record.examEquivalenceGate).toBe(false);
+    const replayOrder = body["replayOrder"] as Array<{ kind: string; stationOrder: number }>;
+    expect(replayOrder.map((segment) => segment.kind)).toEqual(["station", "station"]);
+    expect(replayOrder.map((segment) => segment.stationOrder)).toEqual([1, 2]);
+    expect(sink.runs.get(EXAM_RUN_ID)?.sealedRecord?.manifestId).toBe(record.manifestId);
+  });
+
+  it("returns 409 before completion, 404 for unknown runs, and refuses another learner", async () => {
+    const sink = memorySink();
+    const composed = compose(sink);
+    await startRun(composed.app);
+
+    const early = await composed.app.request(`/assembled-exam-runs/${EXAM_RUN_ID}/sealed-record`, {
+      headers: learnerAuth(),
+    });
+    expect(early.status).toBe(409);
+    expect((await json(early))["error"]).toBe("exam_not_finished");
+
+    const missing = await composed.app.request("/assembled-exam-runs/exam_run_unknown/sealed-record", {
+      headers: learnerAuth(),
+    });
+    expect(missing.status).toBe(404);
+    expect((await json(missing))["error"]).toBe("assembled_exam_run_not_found");
+
+    await admitStation(composed.app, 1);
+    await admitStation(composed.app, 2);
+    const other = await composed.app.request(`/assembled-exam-runs/${EXAM_RUN_ID}/sealed-record`, {
+      headers: learnerAuth(OTHER_LEARNER_ID),
+    });
+    expect(other.status).toBe(403);
+    expect((await json(other))["reason"]).toBe("run_ownership_required");
+  });
+
+  it("sealing twice returns the same record", async () => {
+    const sink = memorySink();
+    const composed = compose(sink);
+    await startRun(composed.app);
+    await admitStation(composed.app, 1);
+    const finalResponse = await admitStation(composed.app, 2);
+    expect(finalResponse.status).toBe(201);
+
+    const first = await composed.app.request(`/assembled-exam-runs/${EXAM_RUN_ID}/sealed-record`, {
+      headers: learnerAuth(),
+    });
+    const firstBody = await json(first);
+    expect(first.status).toBe(200);
+
+    const retry = await composed.app.request(`/exam-runs/${EXAM_RUN_ID}/phase-events`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...learnerAuth() },
+      body: JSON.stringify({
+        learnerId: LEARNER_ID,
+        stationRunId: `${EXAM_RUN_ID}:station:2`,
+        sequence: 4,
+        eventType: "station.advanced",
+        scenarioId: SCENARIO_B,
+        stationOrder: 2,
+        atSecond: 2520,
+        formAtSecond: 2520,
+        advanceReason: "last_station_note_submitted_exam_complete",
+      }),
+    });
+    expect(retry.status).toBe(201);
+
+    const second = await composed.app.request(`/assembled-exam-runs/${EXAM_RUN_ID}/sealed-record`, {
+      headers: learnerAuth(),
+    });
+    const secondBody = await json(second);
+    expect(second.status).toBe(200);
+    expect(secondBody["record"]).toEqual(firstBody["record"]);
+  });
+
   it("keeps session start available beside exam-run routes", async () => {
     const app = composeWithSessions().app;
     const session = await app.request("/sessions", {

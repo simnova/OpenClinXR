@@ -1,0 +1,13 @@
+{
+  "entrypoints": {
+    ".": [
+      "ATTEMPT_MANIFEST_STATION_PHASE_TYPES",
+      "ReplayableAttemptManifest",
+      "ReconstructedAttemptSegment",
+      "attemptManifestClaimBoundary",
+      "attemptManifestNotEvidenceFor",
+      "createImmutableAttemptManifest",
+      "reconstructOrderedAttemptSegmentsFromManifest"
+    ]
+  }
+}

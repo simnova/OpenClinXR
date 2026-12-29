@@ -29,6 +29,9 @@
     },
     {
       "path": "../session-state-lib/session-messaging"
+    },
+    {
+      "path": "../session-state-lib/attempt-manifest"
     }
   ]
 }

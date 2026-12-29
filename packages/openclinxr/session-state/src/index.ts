@@ -30,6 +30,15 @@ export {
   projectDurableClinicalEventForReview,
 } from "@session-state-lib/session-records";
 export {
+  ATTEMPT_MANIFEST_STATION_PHASE_TYPES,
+  attemptManifestClaimBoundary,
+  attemptManifestNotEvidenceFor,
+  createImmutableAttemptManifest,
+  reconstructOrderedAttemptSegmentsFromManifest,
+  type ReconstructedAttemptSegment,
+  type ReplayableAttemptManifest,
+} from "@session-state-lib/attempt-manifest";
+export {
   buildActorModelContext,
   createMultiActorClinicalSession,
   recordClinicalAction,

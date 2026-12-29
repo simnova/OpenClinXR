@@ -1374,6 +1374,7 @@ describe("workspace architecture rules", () => {
 
     expect(manifest.dependencies).toEqual({
       "@openclinxr/shared-schemas": "workspace:*",
+      "@session-state-lib/attempt-manifest": "workspace:*",
       "@session-state-lib/session-messaging": "workspace:*",
       "@session-state-lib/session-records": "workspace:*",
     });

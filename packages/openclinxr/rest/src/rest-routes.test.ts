@@ -44,6 +44,7 @@ describe("OpenClinXR REST route contract", () => {
       "step2cs-seed-station-run-queue",
       "list-step2cs-seed-station-run-queue-snapshots",
       "create-step2cs-seed-station-run-queue-snapshot",
+      "get-assembled-exam-sealed-record",
       "create-exam-form",
       "exam-form-version-drift",
       "submit-internal-capability-job",

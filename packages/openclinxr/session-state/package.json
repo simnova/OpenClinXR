@@ -26,7 +26,8 @@
   "dependencies": {
     "@openclinxr/shared-schemas": "workspace:*",
     "@session-state-lib/session-messaging": "workspace:*",
-    "@session-state-lib/session-records": "workspace:*"
+    "@session-state-lib/session-records": "workspace:*",
+    "@session-state-lib/attempt-manifest": "workspace:*"
   },
   "devDependencies": {
     "@openclinxr/scenario-fixtures": "workspace:*",

@@ -508,5 +508,39 @@
         "kind": "runtime"
       }
     ]
+  },
+  {
+    "provider": "@session-state-lib/attempt-manifest",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ATTEMPT_MANIFEST_STATION_PHASE_TYPES",
+        "kind": "runtime"
+      },
+      {
+        "name": "attemptManifestClaimBoundary",
+        "kind": "runtime"
+      },
+      {
+        "name": "attemptManifestNotEvidenceFor",
+        "kind": "runtime"
+      },
+      {
+        "name": "createImmutableAttemptManifest",
+        "kind": "runtime"
+      },
+      {
+        "name": "reconstructOrderedAttemptSegmentsFromManifest",
+        "kind": "runtime"
+      },
+      {
+        "name": "ReconstructedAttemptSegment",
+        "kind": "type"
+      },
+      {
+        "name": "ReplayableAttemptManifest",
+        "kind": "type"
+      }
+    ]
   }
 ]

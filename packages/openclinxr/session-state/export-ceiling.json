@@ -1,4 +1,4 @@
 {
-  "ceiling": 34,
-  "notes": "Measured 2026-12-18 after surface S3. RI16: 28 -> 34 \u2014 the six design-only WebSocket message constructors are re-exported from @session-state-lib/session-messaging through the owner entrypoint (their implementations moved to that part; see RI16.md)."
+  "ceiling": 41,
+  "notes": "Measured 2026-12-18 after surface S3. RI16: 28 -> 34 \u2014 the six design-only WebSocket message constructors are re-exported from @session-state-lib/session-messaging through the owner entrypoint (their implementations moved to that part; see RI16.md). MVP1: 34 -> 41 \u2014 the seven sealed attempt-manifest names are re-exported from @session-state-lib/attempt-manifest through the owner entrypoint (restored sealed-record implementation; REST is the production consumer)."
 }

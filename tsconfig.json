@@ -299,6 +299,9 @@
       "path": "./packages/openclinxr/session-state-lib/session-messaging"
     },
     {
+      "path": "./packages/openclinxr/session-state-lib/attempt-manifest"
+    },
+    {
       "path": "./packages/openclinxr/session-state"
     },
     {

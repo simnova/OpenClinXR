@@ -56,6 +56,9 @@
       "path": "../scenario-runtime"
     },
     {
+      "path": "../session-state"
+    },
+    {
       "path": "../shared-schemas"
     },
     {

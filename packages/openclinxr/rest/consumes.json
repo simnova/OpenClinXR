@@ -816,6 +816,40 @@
     ]
   },
   {
+    "provider": "@openclinxr/session-state",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ATTEMPT_MANIFEST_STATION_PHASE_TYPES",
+        "kind": "runtime"
+      },
+      {
+        "name": "ReplayableAttemptManifest",
+        "kind": "type"
+      },
+      {
+        "name": "ReconstructedAttemptSegment",
+        "kind": "type"
+      },
+      {
+        "name": "attemptManifestClaimBoundary",
+        "kind": "runtime"
+      },
+      {
+        "name": "attemptManifestNotEvidenceFor",
+        "kind": "runtime"
+      },
+      {
+        "name": "createImmutableAttemptManifest",
+        "kind": "runtime"
+      },
+      {
+        "name": "reconstructOrderedAttemptSegmentsFromManifest",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/shared-schemas",
     "entrypoint": ".",
     "names": [

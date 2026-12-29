@@ -6,6 +6,7 @@ import type {
   AssembledExamReviewPacket,
 } from "@openclinxr/review-workflow";
 import type { ScenarioRuntimeDurableStore } from "@openclinxr/scenario-runtime";
+import type { ReplayableAttemptManifest } from "@openclinxr/session-state";
 import type { ApiPersistenceSink } from "./api-types.js";
 
 export const assembledExamRunClaimBoundary = "assembled_exam_run_not_exam_equivalence" as const;
@@ -57,6 +58,8 @@ export type ApiAssembledExamRunRecord = {
   claimBoundary: typeof assembledExamRunClaimBoundary;
   notEvidenceFor: typeof assembledExamRunNotEvidenceFor;
   examEquivalenceGate: false;
+  /** Sealed attempt record, set once when the last station's terminal phase event is admitted. Older records omit it. */
+  sealedRecord?: ReplayableAttemptManifest;
 };
 
 /**

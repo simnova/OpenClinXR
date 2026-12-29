@@ -25,6 +25,7 @@ type OpenClinXrRestRouteMatch = {
     jobId?: string;
     bundleId?: string;
     scenarioId?: string;
+    examRunId?: string;
   };
 };
 
@@ -89,6 +90,7 @@ export const openClinXrRestRoutes = Object.freeze([
   route("step2cs-seed-station-run-queue", "GET", "/exam-blueprints/step2cs-seed/station-run-queue", "control-plane"),
   route("list-step2cs-seed-station-run-queue-snapshots", "GET", "/exam-blueprints/step2cs-seed/station-run-queue/snapshots", "control-plane"),
   route("create-step2cs-seed-station-run-queue-snapshot", "POST", "/exam-blueprints/step2cs-seed/station-run-queue/snapshots", "control-plane"),
+  route("get-assembled-exam-sealed-record", "GET", "/assembled-exam-runs/:examRunId/sealed-record", "control-plane"),
   route("create-exam-form", "POST", "/exam-forms", "control-plane"),
   route("exam-form-version-drift", "POST", "/exam-forms/version-drift", "control-plane"),
   route("submit-internal-capability-job", "POST", "/internal/capabilities/:capabilityId/jobs", "control-plane"),
@@ -210,6 +212,10 @@ function matchRouteSegments(routePath: string, pathSegments: string[]): OpenClin
     }
     if (routeSegment === ":scenarioId") {
       params.scenarioId = decodePathSegment(pathSegment ?? "");
+      continue;
+    }
+    if (routeSegment === ":examRunId") {
+      params.examRunId = decodePathSegment(pathSegment ?? "");
       continue;
     }
 

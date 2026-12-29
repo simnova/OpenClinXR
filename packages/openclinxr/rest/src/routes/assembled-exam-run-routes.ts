@@ -11,6 +11,14 @@ import {
   type AssembledExamResumeDecision,
   resumeAssembledExam,
 } from "@openclinxr/scenario-runtime";
+import {
+  ATTEMPT_MANIFEST_STATION_PHASE_TYPES,
+  attemptManifestClaimBoundary,
+  attemptManifestNotEvidenceFor,
+  createImmutableAttemptManifest,
+  reconstructOrderedAttemptSegmentsFromManifest,
+  type ReplayableAttemptManifest,
+} from "@openclinxr/session-state";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
@@ -30,6 +38,7 @@ import {
 export const ASSEMBLED_EXAM_RUNS_PATH = "/exam-runs";
 export const ASSEMBLED_EXAM_RUN_PATH = "/exam-runs/:examRunId";
 export const ASSEMBLED_EXAM_RUN_PHASE_EVENTS_PATH = "/exam-runs/:examRunId/phase-events";
+export const ASSEMBLED_EXAM_SEALED_RECORD_PATH = "/assembled-exam-runs/:examRunId/sealed-record";
 
 const PHASE_RANK = new Map<string, number>(
   ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES.map((eventType, index) => [eventType, index]),
@@ -179,13 +188,139 @@ export function registerAssembledExamRunRoutes(
       return context.json({ error: "invalid_phase_event", reason: admitted.reason }, 400);
     }
     try {
-      const next = admitPhaseEvent(record, admitted.event);
+      const admittedNext = admitPhaseEvent(record, admitted.event);
+      const next = sealCompletedRun(admittedNext);
       if (next !== record) await persistAssembledExamRun(durable, assembledExamRuns, examRunOwners, sessionOwners, next);
       return context.json(toContract(decide(next), next), 201);
     } catch (error) {
       return assembledExamRunError(context, error);
     }
   });
+
+  app.get(ASSEMBLED_EXAM_SEALED_RECORD_PATH, async (context) => {
+    const examRunId = context.req.param("examRunId")?.trim() ?? "";
+    if (examRunId.length === 0) {
+      return context.json({ error: "invalid_exam_run", reason: "examRunId_required" }, 400);
+    }
+    const record = await loadAssembledExamRun(durable, assembledExamRuns, examRunOwners, sessionOwners, examRunId);
+    if (!record) {
+      return context.json({ error: "assembled_exam_run_not_found" }, 404);
+    }
+    const identity = context.get("identity");
+    const ownershipDenied = denyIfCannotReadStationRun(identity, examRunOwners, examRunId);
+    if (ownershipDenied) {
+      return context.json(ownershipDenied.body, ownershipDenied.status);
+    }
+    if (!record.sealedRecord) {
+      return context.json({
+        error: "exam_not_finished",
+        reason: "sealed_record_unavailable_until_exam_completes",
+        examEquivalenceGate: false,
+        notEvidenceFor: [...assembledExamRunNotEvidenceFor],
+      }, 409);
+    }
+    try {
+      return context.json({
+        examRunId: record.examRunId,
+        record: record.sealedRecord,
+        replayOrder: reconstructOrderedAttemptSegmentsFromManifest(record.sealedRecord),
+      });
+    } catch (error) {
+      return assembledExamRunError(context, error);
+    }
+  });
+}
+
+/**
+ * Seal the replayable attempt record when the admitted events complete the
+ * last station. Sealing is deterministic (the manifest id derives from the
+ * exam run) and idempotent: a record that already holds a sealed record is
+ * returned unchanged, so admitting the terminal event twice yields the same
+ * record. Values the run aggregate does not hold stay absent (see the
+ * attempt-manifest types); nothing is invented.
+ */
+function sealCompletedRun(record: ApiAssembledExamRunRecord): ApiAssembledExamRunRecord {
+  if (record.sealedRecord) {
+    return record;
+  }
+  const manifest = buildSealedRecord(record);
+  if (!manifest) {
+    return record;
+  }
+  return { ...record, sealedRecord: createImmutableAttemptManifest(manifest) };
+}
+
+function buildSealedRecord(record: ApiAssembledExamRunRecord): ReplayableAttemptManifest | undefined {
+  const orderedStations = [...record.orderedStations].sort((left, right) => left.stationOrder - right.stationOrder);
+  const stations: ReplayableAttemptManifest["stations"][number][] = [];
+  for (const station of orderedStations) {
+    const events = record.admittedPhaseEvents
+      .filter((event) => event.stationRunId === station.stationRunId)
+      .sort((left, right) => left.sequence - right.sequence);
+    const refs: ReplayableAttemptManifest["stations"][number]["admittedPhaseRefs"][number][] = [];
+    for (const eventType of ATTEMPT_MANIFEST_STATION_PHASE_TYPES) {
+      const event = events.find((candidate) => candidate.eventType === eventType);
+      if (!event) {
+        return undefined;
+      }
+      refs.push({
+        eventType,
+        stationRunId: event.stationRunId,
+        sequence: event.sequence,
+        formAtSecond: event.formAtSecond,
+        ...(event.recordedAtIso ? { occurredAtIso: event.recordedAtIso } : {}),
+        durableEventRef: event.durableEventRef,
+      });
+    }
+    const first = refs[0];
+    const terminal = events.find((event) => event.eventType === "station.advanced");
+    if (!first || !terminal) {
+      return undefined;
+    }
+    stations.push({
+      stationOrder: station.stationOrder,
+      slotId: station.slotId,
+      stationRunId: station.stationRunId,
+      scenarioId: station.scenarioId,
+      scenarioVersion: station.scenarioVersion,
+      admittedPhaseRefs: refs,
+      outcome: {
+        stationOrder: station.stationOrder,
+        slotId: station.slotId,
+        scenarioId: station.scenarioId,
+        scenarioVersion: station.scenarioVersion,
+        phase: "complete",
+        noteSubmitted: true,
+        startedAtFormSecond: first.formAtSecond,
+        endedAtFormSecond: terminal.formAtSecond,
+        advanceReason: terminal.advanceReason ?? null,
+        ...(terminal.recordedAtIso ? { recordedAtIso: terminal.recordedAtIso } : {}),
+      },
+    });
+  }
+  const lastTerminal = record.admittedPhaseEvents
+    .filter((event) => event.eventType === "station.advanced")
+    .sort((left, right) => left.stationOrder - right.stationOrder)
+    .at(-1);
+  return {
+    schemaVersion: "openclinxr.attempt-manifest.v1",
+    manifestId: `attempt_manifest_${record.examRunId}`,
+    examRunId: record.examRunId,
+    examFormId: record.examFormId,
+    blueprintId: record.blueprintId,
+    learnerId: record.learnerId,
+    status: "sealed",
+    ...(lastTerminal?.recordedAtIso ? { completedAtIso: lastTerminal.recordedAtIso } : {}),
+    sealedAtIso: new Date().toISOString(),
+    stations,
+    breaks: [],
+    claimBoundary: attemptManifestClaimBoundary,
+    notEvidenceFor: attemptManifestNotEvidenceFor,
+    examEquivalenceGate: false,
+    clinicalValidityClaimed: false,
+    scoringValidityClaimed: false,
+    questReadinessClaimed: false,
+  };
 }
 
 function decide(record: ApiAssembledExamRunRecord): AssembledExamResumeDecision {
