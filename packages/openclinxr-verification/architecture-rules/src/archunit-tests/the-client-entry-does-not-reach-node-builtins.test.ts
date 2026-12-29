@@ -4,12 +4,12 @@
  * THE DEFECT, MEASURED (treeStamp 11312ac012, 2026-08-27) — do not re-derive this.
  * These are measurements. The inference that follows them is labelled as an inference.
  *
- *   packages/openclinxr/asset-registry/src/index.ts:44-48 VALUE-exports
+ *   packages/openclinxr/asset-registry/src/index.ts VALUE-exports
  *   `findStaleMeasuredGeometry` and `freshMeasuredTriangleCounts` from
  *   ./measured-station-geometry-freshness.js, which imports node:crypto (:17),
  *   node:fs (:18) and node:path (:19).
  *
- *   apps/ui-xr/src/encounter-actor-framing.ts:17 imports DEFAULT_PATIENT_CHAIR_POSITION
+ *   apps/ui-xr/src/encounter-actor-framing.ts imports DEFAULT_PATIENT_CHAIR_POSITION
  *   from "@openclinxr/asset-registry" — the "." entry — so the browser bundle pulls
  *   that module graph.
  *
