@@ -1,15 +1,47 @@
 {
   "entrypoints": {
     ".": [
+      "AA_MECHANISM_POSES",
+      "AaMechanismPose",
+      "AaMechanismPoseRow",
+      "AaMechanismReport",
+      "DY_GATE_RULE",
       "HeadFocusCamera",
       "HeadlessMesh",
       "HeadlessScene",
+      "JointWeight",
+      "Lateral10",
+      "LipPurseTable",
+      "Midline",
+      "TeethAaContribution",
+      "TonguePose",
+      "TonguePoseRow",
+      "UpperIncisorDisplay",
+      "Vec3Mm",
+      "apertureHeightMm",
+      "assertGroundTruthDyGate",
+      "assertPositiveSpan",
       "evaluate",
       "headFocusCamera",
+      "jawAngleVsBindQuat",
       "loadHeadlessScene",
+      "lowerArchIndices",
+      "lowerDropMm",
+      "measureTeethAaContribution",
+      "measureUpperIncisorDisplay",
+      "narrowPct",
+      "pickLateral10",
+      "pickMidline",
+      "poseAndMeasureTongue",
       "probePremise",
+      "probeTongueAaMechanism",
       "probeTongueRest",
-      "readEvaluatorTrack"
+      "probeUpperIncisorDisplay",
+      "readEvaluatorTrack",
+      "roundingGatePasses",
+      "tongueTipMinusIncisor",
+      "upperRiseMm",
+      "widthMm"
     ]
   }
 }

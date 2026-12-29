@@ -5,12 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   type HeadlessScene,
   loadHeadlessScene,
-} from "./index.js";import {
   lowerArchIndices,
   poseAndMeasureTongue,
   type TonguePose,
   type TonguePoseRow,
-} from "./tongue-channel.js";
+} from "@openclinxr/station-mouth-verifier";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const GLBS: Record<string, string> = {

@@ -74,14 +74,6 @@ packages/openclinxr/review-workflow/src/review-packet.test.ts
 packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts
 packages/openclinxr/review-workflow/src/the-release-gate-refuses-a-self-declared-reviewer.test.ts
 packages/openclinxr/stations/humanoid-lod/src/catalog.test.ts
-packages/openclinxr/stations/mouth-verifier/src/lip-rounding-b1.test.ts
-packages/openclinxr/stations/mouth-verifier/src/lip-rounding-extent.test.ts
-packages/openclinxr/stations/mouth-verifier/src/ob-aisha-fitted-teeth-carry-the-lip-visemes.test.ts
-packages/openclinxr/stations/mouth-verifier/src/the-tongue-channel-names-why-the-tongue-leads-the-crown-at-open-visemes.test.ts
-packages/openclinxr/stations/mouth-verifier/src/the-tongue-channel-reads-rest-tongue-tip-against-the-incisors.test.ts
-packages/openclinxr/stations/mouth-verifier/src/upper-incisors-show-below-the-lip-at-aa.test.ts
-packages/openclinxr/stations/mouth-verifier/src/upper-incisors-show-below-the-lip-at-spread-visemes.test.ts
-packages/openclinxr/stations/mouth-verifier/src/verifier.test.ts
 packages/openclinxr/telemetry/src/branch-decision/branch-decision.test.ts
 packages/openclinxr/telemetry/src/learner-events/learner-events.test.ts
 packages/openclinxr/telemetry/src/telemetry.test.ts

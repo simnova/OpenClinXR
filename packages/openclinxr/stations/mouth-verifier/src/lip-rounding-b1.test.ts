@@ -14,12 +14,13 @@ import {
   lipRoundingScales,
 } from "@openclinxr/xr-dialogue/package-viseme";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type HeadlessScene, loadHeadlessScene } from "./headless-scene.js";
 import {
   apertureHeightMm,
   assertPositiveSpan,
+  type HeadlessScene,
   type Lateral10,
   type LipPurseTable,
+  loadHeadlessScene,
   lowerDropMm,
   type Midline,
   narrowPct,
@@ -27,7 +28,7 @@ import {
   pickMidline,
   upperRiseMm,
   widthMm,
-} from "./lip-rounding-extent.js";
+} from "@openclinxr/station-mouth-verifier";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const CAST_DIR = process.env["OPENCLINXR_CAST_DIR"] ?? join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids");

@@ -38,6 +38,130 @@
       {
         "name": "readEvaluatorTrack",
         "kind": "runtime"
+      },
+      {
+        "name": "AA_MECHANISM_POSES",
+        "kind": "runtime"
+      },
+      {
+        "name": "DY_GATE_RULE",
+        "kind": "runtime"
+      },
+      {
+        "name": "apertureHeightMm",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertGroundTruthDyGate",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertPositiveSpan",
+        "kind": "runtime"
+      },
+      {
+        "name": "jawAngleVsBindQuat",
+        "kind": "runtime"
+      },
+      {
+        "name": "lowerArchIndices",
+        "kind": "runtime"
+      },
+      {
+        "name": "lowerDropMm",
+        "kind": "runtime"
+      },
+      {
+        "name": "measureTeethAaContribution",
+        "kind": "runtime"
+      },
+      {
+        "name": "narrowPct",
+        "kind": "runtime"
+      },
+      {
+        "name": "pickLateral10",
+        "kind": "runtime"
+      },
+      {
+        "name": "pickMidline",
+        "kind": "runtime"
+      },
+      {
+        "name": "poseAndMeasureTongue",
+        "kind": "runtime"
+      },
+      {
+        "name": "probeTongueAaMechanism",
+        "kind": "runtime"
+      },
+      {
+        "name": "probeUpperIncisorDisplay",
+        "kind": "runtime"
+      },
+      {
+        "name": "roundingGatePasses",
+        "kind": "runtime"
+      },
+      {
+        "name": "tongueTipMinusIncisor",
+        "kind": "runtime"
+      },
+      {
+        "name": "upperRiseMm",
+        "kind": "runtime"
+      },
+      {
+        "name": "widthMm",
+        "kind": "runtime"
+      },
+      {
+        "name": "AaMechanismPose",
+        "kind": "type"
+      },
+      {
+        "name": "AaMechanismPoseRow",
+        "kind": "type"
+      },
+      {
+        "name": "AaMechanismReport",
+        "kind": "type"
+      },
+      {
+        "name": "JointWeight",
+        "kind": "type"
+      },
+      {
+        "name": "Lateral10",
+        "kind": "type"
+      },
+      {
+        "name": "LipPurseTable",
+        "kind": "type"
+      },
+      {
+        "name": "Midline",
+        "kind": "type"
+      },
+      {
+        "name": "TeethAaContribution",
+        "kind": "type"
+      },
+      {
+        "name": "TonguePose",
+        "kind": "type"
+      },
+      {
+        "name": "TonguePoseRow",
+        "kind": "type"
+      },
+      {
+        "name": "UpperIncisorDisplay",
+        "kind": "type"
+      },
+      {
+        "name": "Vec3Mm",
+        "kind": "type"
       }
     ]
   },

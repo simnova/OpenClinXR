@@ -8,15 +8,16 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadHeadlessScene, type HeadlessScene } from "./headless-scene.js";
 import {
   assertPositiveSpan,
+  type HeadlessScene,
+  type Lateral10,
+  loadHeadlessScene,
   narrowPct,
   pickLateral10,
   roundingGatePasses,
   widthMm,
-  type Lateral10,
-} from "./lip-rounding-extent.js";
+} from "@openclinxr/station-mouth-verifier";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 /** Frozen copy of the production rounding rows (unpublished upstream, ID3). */

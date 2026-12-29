@@ -4,23 +4,20 @@ import { fileURLToPath } from "node:url";
 import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
 import { describe, expect, it } from "vitest";
 import {
-  type HeadlessScene,
-  loadHeadlessScene,
-} from "./index.js";import {
   AA_MECHANISM_POSES,
   type AaMechanismPose,
   type AaMechanismPoseRow,
   type AaMechanismReport,
+  type HeadlessScene,
   type JointWeight,
   jawAngleVsBindQuat,
+  loadHeadlessScene,
   measureTeethAaContribution,
+  poseAndMeasureTongue,
   probeTongueAaMechanism,
   type TeethAaContribution,
   type Vec3Mm,
-} from "./tongue-aa-mechanism.js";
-import {
-  poseAndMeasureTongue,
-} from "./tongue-channel.js";
+} from "@openclinxr/station-mouth-verifier";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const GLBS: Record<string, string> = {

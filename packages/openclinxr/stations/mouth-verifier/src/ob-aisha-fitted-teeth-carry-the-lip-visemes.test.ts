@@ -25,13 +25,10 @@ import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme"
 import { describe, expect, it } from "vitest";
 import {
   loadHeadlessScene,
-} from "./index.js";
-import {
+  lowerArchIndices,
   measureTeethAaContribution,
-} from "./tongue-aa-mechanism.js";
-import {
-  lowerArchIndices,tongueTipMinusIncisor 
-} from "./tongue-channel.js";
+  tongueTipMinusIncisor,
+} from "@openclinxr/station-mouth-verifier";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const AISHA_GLB = join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb");

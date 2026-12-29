@@ -1,4 +1,4 @@
 {
-  "ceiling": 9,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 41,
+  "notes": "Raised 9 -> 41 (RI17): diagnostic measures published for the mouth-solver CLI --diagnostics report (lip-rounding extent, tongue aa mechanism/channel, upper-incisor display, dy gate), each consumed by that CLI or a verifier-internal probe. Shrink only."
 }
