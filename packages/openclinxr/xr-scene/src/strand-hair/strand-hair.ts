@@ -45,7 +45,7 @@ import {
   Vector4,
   type WebGLRenderer,
 } from "three";
-import { distanceForProjectedPx, selectLodTier } from "../lod/select-lod-tier.js";
+import { distanceForProjectedPx, selectLodTier } from "@xr-scene-lib/lod";
 import {
   fibreExtinctionPerCrossing,
   validateFibreMaterialRecord,

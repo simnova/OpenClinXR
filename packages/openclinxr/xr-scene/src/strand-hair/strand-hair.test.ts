@@ -16,7 +16,7 @@ import {
   type Vector4,
 } from "three";
 import { describe, expect, it } from "vitest";
-import { distanceForProjectedPx } from "../lod/select-lod-tier.js";
+import { distanceForProjectedPx } from "@xr-scene-lib/lod";
 import {
   analyticCapsuleVisibility,
   analyticSkullVisibility,

@@ -3,9 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-// Arch: this gate imports exactly one colocated helper (./catchlight-png.js,
+// Arch: this gate imports exactly one colocated helper (./catchlight-png.test-support.js,
 // unreachable from the package entrypoint, so it does not count toward
-// testInternalImports — same posture as skin-shader/png-crop.js) plus node
+// testInternalImports — same posture as skin-shader/png-crop.test-support.js) plus node
 // builtins. It NEVER imports ../isolated-subject-rig-variants.js: that
 // module is entrypoint-reachable (via isolated-subject-lab.js) and the
 // ceiling (10) must not rise, so the fix is pinned by source hash + source
@@ -32,7 +32,7 @@ import {
   type CropRect,
   type DecodedPng,
   type Pixel,
-} from "./catchlight-png.js";
+} from "./catchlight-png.test-support.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const reportPath = join(here, "catchlight-report.json");

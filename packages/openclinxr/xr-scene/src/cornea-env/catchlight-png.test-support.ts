@@ -5,7 +5,7 @@
  * Colocated (not exported from the package entrypoint and imported by
  * nothing reachable from it) so the gate test can measure render buffers
  * without counting toward testInternalImports — the same posture as
- * skin-shader/png-crop.js. Supports 8-bit RGB/RGBA only; the portrait
+ * skin-shader/png-crop.test-support.js. Supports 8-bit RGB/RGBA only; the portrait
  * captures are RGB.
  */
 

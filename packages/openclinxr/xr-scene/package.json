@@ -38,10 +38,12 @@
     "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",
-    "@openclinxr/xr-runtime-state": "workspace:*",
-    "@openclinxr/xr-strand-hair": "workspace:*",
-    "@openclinxr/xr-station": "workspace:*",
     "@openclinxr/xr-pose": "workspace:*",
+    "@openclinxr/xr-runtime-state": "workspace:*",
+    "@openclinxr/xr-station": "workspace:*",
+    "@openclinxr/xr-strand-hair": "workspace:*",
+    "@xr-scene-lib/compiled-room": "workspace:*",
+    "@xr-scene-lib/lod": "workspace:*",
     "three": "catalog:"
   },
   "devDependencies": {

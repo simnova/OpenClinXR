@@ -2,6 +2,12 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-scene-lib/compiled-room"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/lod"
+    },
+    {
       "path": "./packages/openclinxr/xr-station-lib/capture-shadow"
     },
     {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bootLearnerExamFormFromApi } from "@openclinxr/xr-scene";
 
 /**
  * PLANTED CONTRACT (#57) — the fallback label must reach something a human looks at.
@@ -47,26 +48,48 @@ import { describe, expect, it } from "vitest";
  * All three are required by #57; this file alone does not close it.
  */
 
-const load = async () => import("./learner-exam-form-boot.js") as Promise<Record<string, unknown>>;
-
 type Sink = { textContent: string | null };
-type Apply = (input: { result: unknown; sink: Sink }) => void;
 
+/** Routed fetch: durable exam-run lookup misses (404); the queue is unreachable or healthy. */
+function bootFetch(queue: "unreachable" | "ok"): typeof fetch {
+  return (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/exam-runs/")) {
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    }
+    if (url.includes("/station-run-queue")) {
+      if (queue === "unreachable") throw new Error("station_run_queue_unreachable");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ stationQueue: [{ scenarioId: "ed_chest_pain_priority_v1" }] }),
+      } as Response;
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ scenarioId: "ed_chest_pain_priority_v1", status: "approved" }),
+    } as Response;
+  }) as unknown as typeof fetch;
+}
+
+// The presentation applier is reached through the published boot function,
+// which calls it with the resolution result and the injected sink; same
+// degraded/healthy sink expectations as before.
 describe("the learner can see that an exam is running on fixtures (#57)", () => {
   it("boot surfaces the fallback to the on-page exam UI, not only to the evidence global", async () => {
-    const mod = await load();
-    const apply = mod["applyExamFormBootPresentation"] as Apply | undefined;
-    expect(apply).toBeTypeOf("function");
+    expect(bootLearnerExamFormFromApi).toBeTypeOf("function");
 
     const degradedSink: Sink = { textContent: "" };
-    apply!({
-      result: {
-        scenarioSource: "fixture_fallback",
-        fallbackActive: true,
-        fallbackReason: "station_run_queue_unreachable",
-        scenarios: [{ scenarioId: "ed_chest_pain_priority_v1" }],
-      },
-      sink: degradedSink,
+    await bootLearnerExamFormFromApi({
+      baseUrl: "http://localhost:8787",
+      examRunId: "run_fixture_fallback_test",
+      examScenarioId: "ed_chest_pain_priority_v1",
+      getState: () => null,
+      setState: () => {},
+      updateEvidence: () => {},
+      presentationSink: degradedSink,
+      fetch: bootFetch("unreachable"),
     });
 
     const shown = String(degradedSink.textContent ?? "");
@@ -77,13 +100,15 @@ describe("the learner can see that an exam is running on fixtures (#57)", () => 
 
     // And the healthy path must leave it alone, or "always write a banner" satisfies the above.
     const healthySink: Sink = { textContent: "" };
-    apply!({
-      result: {
-        scenarioSource: "api_queue",
-        fallbackActive: false,
-        scenarios: [{ scenarioId: "ed_chest_pain_priority_v1" }],
-      },
-      sink: healthySink,
+    await bootLearnerExamFormFromApi({
+      baseUrl: "http://localhost:8787",
+      examRunId: "run_fixture_fallback_test",
+      examScenarioId: "ed_chest_pain_priority_v1",
+      getState: () => null,
+      setState: () => {},
+      updateEvidence: () => {},
+      presentationSink: healthySink,
+      fetch: bootFetch("ok"),
     });
     expect(String(healthySink.textContent ?? "")).toHaveLength(0);
   });

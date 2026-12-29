@@ -19,7 +19,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
 // Arch D2: the gate test imports exactly one entrypoint-reachable module
-// (the portrait flag path it must exercise) plus ./png-crop.js (unreachable
+// (the portrait flag path it must exercise) plus ./png-crop.test-support.js (unreachable
 // from the entrypoint, so it does not count). The pre-existing
 // encounter-actor-framing test was routed through the entrypoint in the same
 // commit, so testInternalImports holds at 10 with no new public exports.
@@ -29,7 +29,7 @@ import {
   collectMaterialInventory,
   SKIN_IOR,
 } from "../isolated-subject-material-variants.js";
-import { type CropRect, countChangedPx, decodePngFile, sobelEnergy } from "./png-crop.js";
+import { type CropRect, countChangedPx, decodePngFile, sobelEnergy } from "./png-crop.test-support.js";
 // Arch D2: the loader factory binds through its ./skin-shade-loader entrypoint
 // source (own-test via), so testInternalImports holds at 10.
 import { createSkinShadeGLTFLoader } from "./skin-shade-loader.js";

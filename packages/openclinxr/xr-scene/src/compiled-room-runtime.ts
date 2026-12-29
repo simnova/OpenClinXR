@@ -25,7 +25,7 @@ import {
   type CompiledRoomReadinessResult,
   evaluateCompiledRoomReadiness,
   stampCompiledRoomReadinessUserData,
-} from "./compiled-room-readiness.js";
+} from "@xr-scene-lib/compiled-room";
 
 export async function fallbackPrimitiveStationShell(input: {
   environmentId: string;

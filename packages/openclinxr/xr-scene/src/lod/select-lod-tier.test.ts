@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceForProjectedPx, selectLodTier } from "./select-lod-tier.js";
+import { distanceForProjectedPx, selectLodTier } from "@openclinxr/xr-scene/lod";
 
 describe("selectLodTier", () => {
   it("maps ascending distance thresholds to tiers, final tier unbounded", () => {

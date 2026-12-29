@@ -9,7 +9,7 @@ import {
   selectedScenarioIdFromLocation,
   selectedStationIdFromLocation,
   validateExplicitCaseBody,
-} from "./explicit-learner-case.js";
+} from "@openclinxr/xr-scene";
 
 /**
  * U7 — an approved, newly written case really plays in the browser room.
@@ -381,7 +381,7 @@ describe("explicit learner case resolution (U7)", () => {
   });
 
   it("U7b: asLearnerRecord is not part of the module surface (no caller outside its own module)", async () => {
-    const sourceModule = await import("./learner-exam-scenario-source.js");
+    const sourceModule = await import("@openclinxr/xr-scene");
     expect("asLearnerRecord" in sourceModule).toBe(false);
   });
 

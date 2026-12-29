@@ -83,7 +83,7 @@ import { describe, expect, it } from "vitest";
  */
 
 const load = async () =>
-  import("./learner-exam-scenario-source.js") as Promise<Record<string, unknown>>;
+  import("@openclinxr/xr-scene") as Promise<Record<string, unknown>>;
 
 /** Where a single record's BODY came from — not where the queue came from. */
 type BodySource = "api_authored" | "bank_residual";

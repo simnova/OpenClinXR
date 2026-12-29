@@ -1,15 +1,11 @@
 import type { EncounterRuntimeAsset } from "@openclinxr/asset-registry/runtime-bundles";
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
-import {
-  type CompiledRoomAuthoredMetadata,
-  evaluateCompiledRoomReadiness,
-  parseCompiledRoomAuthoredMetadata,
-} from "./compiled-room-readiness.js";
+import { evaluateCompiledRoomReadiness } from "@xr-scene-lib/compiled-room";
 // Arch offset (tsk_4ca1eb82092e11bd): same symbol through the entrypoint so
 // testInternalImports holds at 10 while the eye-shader wiring test takes one
 // reachable import (precedent: skin-shade h1 routed encounter-actor-framing).
-import { mountStationEnvironmentForRuntime } from "./index.js";
+import { mountStationEnvironmentForRuntime } from "@openclinxr/xr-scene";
 
 /**
  * Compiled-room readiness is explicit: anchors resolve uniquely, bounds derive
@@ -21,7 +17,7 @@ import { mountStationEnvironmentForRuntime } from "./index.js";
 
 const ED_BAY = "ed_exam_bay_v1";
 
-const VALID_METADATA: CompiledRoomAuthoredMetadata = {
+const VALID_METADATA = {
   actorAnchors: [
     { id: "patient", kind: "actor", nodeName: "openclinxr.anchor.actor.patient" },
     { id: "nurse", kind: "actor", nodeName: "openclinxr.anchor.actor.nurse" },
@@ -101,20 +97,33 @@ function mountCompiled(input: {
   });
 }
 
-describe("parseCompiledRoomAuthoredMetadata", () => {
+// Metadata parsing is reached through the published evaluator, which parses
+// internally and surfaces the same diagnostics; same inputs and expected codes.
+describe("compiled-room metadata parsing (through evaluateCompiledRoomReadiness)", () => {
   it("accepts actor/equipment anchors and finite min<max bounds", () => {
-    const parsed = parseCompiledRoomAuthoredMetadata(VALID_METADATA);
-    expect(parsed).toEqual({ metadata: VALID_METADATA });
+    const result = evaluateCompiledRoomReadiness({
+      scene: compiledSceneWithAnchors(),
+      metadata: VALID_METADATA,
+    });
+    expect(result).toMatchObject({ ready: true, metadata: VALID_METADATA });
   });
 
   it("refuses non-objects and inverted bounds", () => {
-    expect(parseCompiledRoomAuthoredMetadata(null)).toMatchObject({
+    expect(evaluateCompiledRoomReadiness({
+      scene: compiledSceneWithAnchors(),
+      metadata: null,
+    })).toMatchObject({
+      ready: false,
       diagnostics: [{ code: "malformed_metadata" }],
     });
-    expect(parseCompiledRoomAuthoredMetadata({
-      ...VALID_METADATA,
-      collisionBounds: { min: { x: 3, y: 0, z: 0 }, max: { x: 1, y: 1, z: 1 } },
+    expect(evaluateCompiledRoomReadiness({
+      scene: compiledSceneWithAnchors(),
+      metadata: {
+        ...VALID_METADATA,
+        collisionBounds: { min: { x: 3, y: 0, z: 0 }, max: { x: 1, y: 1, z: 1 } },
+      },
     })).toMatchObject({
+      ready: false,
       diagnostics: [{ code: "malformed_bounds" }],
     });
   });

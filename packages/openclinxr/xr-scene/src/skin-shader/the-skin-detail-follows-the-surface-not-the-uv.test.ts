@@ -20,13 +20,13 @@ import {
   TextureLoader,
 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyMaterialOverrides, SKIN_TRIPLANAR_DETAIL, skinTriplanarCpuMirror } from "../index.js";
+import { applyMaterialOverrides, SKIN_TRIPLANAR_DETAIL, skinTriplanarCpuMirror } from "@openclinxr/xr-scene";
 
 type SkinVec2 = readonly [number, number];
 type SkinVec3 = readonly [number, number, number];
 
-import { measureShippedBodyTilePeriod } from "./measure-body-tile-period.js";
-import { measureTriplanarFrequency } from "./measure-triplanar-frequency.js";
+import { measureShippedBodyTilePeriod } from "./measure-body-tile-period.test-support.js";
+import { measureTriplanarFrequency } from "./measure-triplanar-frequency.test-support.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../..");

@@ -41,7 +41,7 @@ function recordingFetch(requests: RecordedRequest[], responder: (url: string) =>
   }) as unknown as typeof fetch;
 }
 
-const load = async () => import("./learner-exam-scenario-source.js") as Promise<Record<string, unknown>>;
+const load = async () => import("@openclinxr/xr-scene") as Promise<Record<string, unknown>>;
 
 /** #43 contracts read scenarios from the labelled result (#57 return shape). */
 type Resolver = (input: {
@@ -137,7 +137,7 @@ describe("learner exam scenario source (#43)", () => {
  */
 describe("a configured runtime does not silently serve fixtures (#53)", () => {
   it("fails instead of falling back when a configured api returns an unparseable queue", async () => {
-    const mod = await import("./learner-exam-scenario-source.js") as Record<string, unknown>;
+    const mod = await import("@openclinxr/xr-scene") as Record<string, unknown>;
     const resolve = mod["resolveLearnerExamScenarios"] as undefined | ((input: {
       baseUrl?: string | undefined;
       blueprintId: string;

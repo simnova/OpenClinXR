@@ -4,11 +4,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // Arch: this gate test imports exactly zero entrypoint-reachable modules —
-// only ./png-crop.js (unreachable from the entrypoint) plus node builtins —
+// only ./png-crop.test-support.js (unreachable from the entrypoint) plus node builtins —
 // so testInternalImports holds at 10 with no new public exports. The
 // hook-level cavity asserts live in the-skin-shader-flag-is-read-back.test.ts,
 // which already pays that file's single reachable import.
-import { type CropRect, countChangedPx, decodePngFile } from "./png-crop.js";
+import { type CropRect, countChangedPx, decodePngFile } from "./png-crop.test-support.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const reportPath = join(here, "specular-report.json");
