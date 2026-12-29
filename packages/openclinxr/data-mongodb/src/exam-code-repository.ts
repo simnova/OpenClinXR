@@ -74,11 +74,8 @@ export class MongoExamCodeRepository {
   }
 
   async withdraw(codeId: string, withdrawnAt: string): Promise<ExamCodeRecord | null> {
-    const updated = await this.collection.findOneAndUpdate(
-      { codeId },
-      { $set: { withdrawnAt } },
-      { projection: { _id: 0, purgeAt: 0 }, returnDocument: "after" },
-    );
-    return updated === null ? null : toRecord(updated);
+    // The first withdrawal keeps its time.
+    await this.collection.updateOne({ codeId, withdrawnAt: { $exists: false } }, { $set: { withdrawnAt } });
+    return this.findById(codeId);
   }
 }

@@ -5,8 +5,8 @@ import type { ApiExamCodeRecord } from "./api-types.js";
 /**
  * Exam-code storage and hashing (SIGN3).
  *
- * A code is 8 characters from a 31-character alphabet with no look-alikes
- * (no 0, O, 1, I, L). The plain code exists only in the create response;
+ * A code is 8 characters from a 30-character alphabet with no look-alikes
+ * (no 0, O, 1, I, L) and no U. The plain code exists only in the create response;
  * storage keeps an HMAC-SHA256 of the normalised code under a key derived
  * from the server secret, so neither the database nor a log ever holds a
  * usable code. When the persistence sink offers an exam-code store (the
@@ -15,7 +15,7 @@ import type { ApiExamCodeRecord } from "./api-types.js";
  * other in-memory state follows.
  */
 
-/** Letters/digits without look-alikes: 2-9 (8) + A-Z minus I, L, O (23) = 31. */
+/** Letters/digits without look-alikes: 2-9 (8) + A-Z minus I, L, O, U (22) = 30. */
 const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CODE_LENGTH = 8;
 /** Derivation label so exam-code hashes never collide with token signatures. */

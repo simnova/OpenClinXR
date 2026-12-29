@@ -11,6 +11,8 @@
 
 const TOKEN_STORAGE_KEY = "openclinxr.examCodeToken";
 const INVALID_CODE_LINE = "That code did not work. Check it and try again.";
+/** The code may be right: say so when the server, not the code, is the problem. */
+const SERVER_TROUBLE_LINE = "The exam server is not answering. Try again in a moment.";
 const TOO_MANY_TRIES_LINE = "Too many tries. Wait a minute.";
 
 export type ExamCodeTokenStorage = {
@@ -188,19 +190,21 @@ export function createExamCodeSignInGate(options: ExamCodeSignInGateOptions): Ex
           });
           if (!response.ok) {
             const text = await response.text().catch(() => "");
-            errorLine.textContent = text.includes(TOO_MANY_TRIES_LINE) ? TOO_MANY_TRIES_LINE : INVALID_CODE_LINE;
+            errorLine.textContent = text.includes(TOO_MANY_TRIES_LINE)
+              ? TOO_MANY_TRIES_LINE
+              : response.status === 401 ? INVALID_CODE_LINE : SERVER_TROUBLE_LINE;
             return;
           }
           const body = (await response.json()) as { accessToken?: unknown };
           if (typeof body.accessToken !== "string" || body.accessToken.length === 0) {
-            errorLine.textContent = INVALID_CODE_LINE;
+            errorLine.textContent = SERVER_TROUBLE_LINE;
             return;
           }
           store.set(body.accessToken);
           removeElement(container, parent);
           resolveReady();
         } catch {
-          errorLine.textContent = INVALID_CODE_LINE;
+          errorLine.textContent = SERVER_TROUBLE_LINE;
         } finally {
           submitting = false;
           input.disabled = false;

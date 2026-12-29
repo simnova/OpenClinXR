@@ -53,6 +53,8 @@ describe("MongoApiPersistenceSink exam codes", () => {
 
     const withdrawn = await sink.withdrawExamCode("code_1", "2026-12-29T10:00:00.000Z");
     expect(withdrawn?.withdrawnAt).toBe("2026-12-29T10:00:00.000Z");
+    const again = await sink.withdrawExamCode("code_1", "2026-12-29T11:00:00.000Z");
+    expect(again?.withdrawnAt).toBe("2026-12-29T10:00:00.000Z");
     await expect(sink.withdrawExamCode("no-such-code", "2026-12-29T10:00:00.000Z")).resolves.toBeUndefined();
   });
 

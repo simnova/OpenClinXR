@@ -30,8 +30,12 @@ const DEFAULT_WINDOW_HOURS = 24;
 const MAX_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_TOKEN_TTL_SECONDS = 12 * 60 * 60;
 const FAILURE_WINDOW_MS = 60_000;
-const FAILURE_LIMIT_PER_ADDRESS = 10;
-const FAILURE_LIMIT_OVERALL = 60;
+// A whole classroom can share one address, and a full limit also refuses
+// correct codes: both limits leave room for honest typing mistakes. At the
+// overall limit for 14 days, the chance of hitting one of 100 live codes is
+// under 0.1 percent.
+const FAILURE_LIMIT_PER_ADDRESS = 30;
+const FAILURE_LIMIT_OVERALL = 300;
 const TOO_MANY_TRIES = "Too many tries. Wait a minute.";
 const INVALID_CODE_BODY = {
   error: "invalid_exam_code",

@@ -234,6 +234,26 @@ describe("createExamCodeSignInGate", () => {
     expect(await settled(gate.ready)).toBe(false);
   });
 
+  it.each([
+    ["the server fails", () => jsonResponse(500, {})],
+    ["the network fails", () => { throw new TypeError("network"); }],
+  ])("does not blame the code when %s", async (_name, answer) => {
+    const { doc, body } = fakeDocument();
+    const fetcher = vi.fn(async (url: string) => (url.endsWith("/providers/health") ? jsonResponse(401, {}) : answer()));
+    createExamCodeSignInGate({
+      baseUrl: "http://localhost:3000",
+      fetch: fetcher as unknown as typeof fetch,
+      doc,
+      store: createExamCodeTokenStore(memoryStorage()),
+    });
+    await tick();
+    (body.findByTag("input") as FakeElement).value = "2222-2222";
+    (body.findByTag("form") as FakeElement).submit();
+    await tick();
+    await tick();
+    expect((body.findByTag("p") as FakeElement).textContent).toBe("The exam server is not answering. Try again in a moment.");
+  });
+
   it("keeps a held token without a screen, and clears it and shows the screen when the API refuses it", async () => {
     const firstDoc = fakeDocument();
     const store = createExamCodeTokenStore(memoryStorage({ "openclinxr.examCodeToken": "held-token" }));

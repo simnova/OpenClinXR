@@ -294,7 +294,7 @@ describe("POST /exam-codes/sign-in", () => {
     const { app } = compose();
     const created = await makeCode(app);
     const headers = { "x-forwarded-for": "198.51.100.7" };
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    for (let attempt = 0; attempt < 30; attempt += 1) {
       const response = await signIn(app, "2222-2222", headers);
       expect(response.status).toBe(401);
     }
@@ -310,7 +310,7 @@ describe("POST /exam-codes/sign-in", () => {
     stubLocalEnv();
     const { app } = compose();
     await makeCode(app);
-    for (let attempt = 0; attempt < 60; attempt += 1) {
+    for (let attempt = 0; attempt < 300; attempt += 1) {
       const response = await signIn(app, "2222-2222", { "x-forwarded-for": `192.0.2.${(attempt % 250) + 1}` });
       expect(response.status).toBe(401);
     }
