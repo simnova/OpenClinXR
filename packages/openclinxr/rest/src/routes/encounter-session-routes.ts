@@ -12,7 +12,7 @@ import {
   type PendingActorMovementEntry,
 } from "../actor-movement-store.js";
 import type { ApiAppContext } from "../api-app-context.js";
-import { parseActorInteractionSource, persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
+import { denyIfCannotReadStationRun, parseActorInteractionSource, persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
 import { asRealTelemetryRecorder, parseStringArray } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { detectExamRequest, type ExamMovementId } from "@rest-lib/exam-request-detection";
@@ -88,7 +88,7 @@ let movementCounter = 0;
 
 /** EncounterSession domain routes (composition-root migration). */
 export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
-  const { persistence, telemetry } = ctx;
+  const { persistence, telemetry, sessionOwners } = ctx;
   // PHY10/PHY12: in-flight exam movements started by /actor-response live on
   // ctx (actor-movement-store.ts) so end-encounter can drop them (fix 11).
   // The spoken reply never waits for these: the job runs detached and the
@@ -448,6 +448,44 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
         voiceId: body.voiceId ?? "",
         text: body.text ?? "",
         atSecond: body.atSecond ?? 0,
+      });
+      await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
+      return context.json(result, 201);
+    } catch (error) {
+      return sessionErrorResponse(context, error);
+    }
+  });
+
+  // Live-voice only: the learner started speaking during the patient's turn.
+  // Behind the same grok-voice-replay setting as the realtime voice path, so
+  // typed exams (which never call this) keep their existing behaviour.
+  app.post(routeById("interrupt-actor-turn").path, async (context) => {
+    const stationRunId = context.req.param("stationRunId");
+    if (!ctx.liveVoiceInterruptionEnabled) {
+      return context.json({ error: "live_voice_interruption_disabled" }, 404);
+    }
+    const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
+    if (ownershipDenied) {
+      return context.json(ownershipDenied.body, ownershipDenied.status);
+    }
+    const body = (await readJsonBody(context)) as {
+      actorId?: unknown;
+      atSecond?: unknown;
+      elapsedMsInTurn?: unknown;
+      turnId?: unknown;
+      learnerUtterance?: unknown;
+      streamId?: unknown;
+    };
+    const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
+
+    try {
+      const result = await sessionRuntime.interruptFrozenActorTurn(stationRunId, {
+        actorId: typeof body.actorId === "string" ? body.actorId : "",
+        atSecond: typeof body.atSecond === "number" ? body.atSecond : 0,
+        elapsedMsInTurn: typeof body.elapsedMsInTurn === "number" ? body.elapsedMsInTurn : 0,
+        ...(typeof body.turnId === "string" ? { turnId: body.turnId } : {}),
+        ...(typeof body.learnerUtterance === "string" ? { learnerUtterance: body.learnerUtterance } : {}),
+        ...(typeof body.streamId === "string" ? { streamId: body.streamId } : {}),
       });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
       return context.json(result, 201);

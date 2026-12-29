@@ -1,12 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  ACTOR_TURN_EXECUTION_SEAM,
-  ACTOR_TURN_TIMELINE_ORIGIN_MS,
-  FROZEN_PLAN_RENDER_GATE_MESSAGE,
   executeFrozenActorTurn,
-  type ActorTurnExecutionAdapters,
   type FrozenActorTurnPlanForExecution,
-} from "./actor-turn-execution.js";
+} from "@voice-gateway-lib/actor-turn-execution";
 
 /**
  * Frozen ActorTurnPlan drives voice/prosody/viseme/affect/gaze/motion on one
@@ -44,7 +40,7 @@ function planFixture(overrides: Partial<FrozenActorTurnPlanForExecution> = {}): 
   };
 }
 
-function runtimeAdapters(overrides: Partial<ActorTurnExecutionAdapters> = {}): ActorTurnExecutionAdapters {
+function runtimeAdapters() {
   return {
     startVoice: vi.fn(() => true),
     startProsody: vi.fn(() => true),
@@ -52,7 +48,6 @@ function runtimeAdapters(overrides: Partial<ActorTurnExecutionAdapters> = {}): A
     startFacialAffect: vi.fn(() => true),
     startGazePosture: vi.fn(() => true),
     startMotion: vi.fn(() => true),
-    ...overrides,
   };
 }
 
@@ -70,7 +65,7 @@ function deepFreezePlan(plan: FrozenActorTurnPlanForExecution): FrozenActorTurnP
 describe("executeFrozenActorTurn", () => {
   it("(0) COUNTERWEIGHT: known-good freeze gate wording stays exact", async () => {
     const unfrozen = planFixture();
-    await expect(executeFrozenActorTurn(unfrozen)).rejects.toThrow(FROZEN_PLAN_RENDER_GATE_MESSAGE);
+    await expect(executeFrozenActorTurn(unfrozen)).rejects.toThrow("ActorTurnPlan must be frozen before speech render");
     expect(unfrozen.spokenText).toBe(SPOKEN);
   });
 
@@ -79,7 +74,7 @@ describe("executeFrozenActorTurn", () => {
     const adapters = runtimeAdapters();
     const envelope = await executeFrozenActorTurn(plan, { adapters });
 
-    expect(envelope.seam).toBe(ACTOR_TURN_EXECUTION_SEAM);
+    expect(envelope.seam).toBe("executeFrozenActorTurn");
     expect(adapters.startViseme).toHaveBeenCalledTimes(1);
     expect(adapters.startMotion).toHaveBeenCalledTimes(1);
     expect(adapters.startFacialAffect).toHaveBeenCalledWith(expect.objectContaining({
@@ -88,7 +83,7 @@ describe("executeFrozenActorTurn", () => {
       actorId: plan.actorId,
       timelineOriginMs: 0,
     }));
-    expect(envelope.timelineOriginMs).toBe(ACTOR_TURN_TIMELINE_ORIGIN_MS);
+    expect(envelope.timelineOriginMs).toBe(0);
     expect(envelope.identity).toMatchObject({
       planId: plan.planId,
       turnId: plan.turnId,

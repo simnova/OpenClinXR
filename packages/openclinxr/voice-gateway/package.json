@@ -16,11 +16,12 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-turn-cancellation.test.ts src/actor-turn-execution.test.ts src/barge-in-appends-execution-not-plan.test.ts src/carry-learner-stt-interruption.test.ts src/emotional-prosody-blocker-ids-are-unified.test.ts src/grok-voice-provider.test.ts src/the-learner-stt-emits-classifier-ready-transcripts.test.ts src/voice-gateway.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/barge-in-appends-execution-not-plan.test.ts src/emotional-prosody-blocker-ids-are-unified.test.ts src/grok-voice-provider.test.ts src/the-learner-stt-emits-classifier-ready-transcripts.test.ts src/voice-gateway.test.ts"
   },
   "dependencies": {
     "@cellix/provider-contracts": "workspace:*",
     "@openclinxr/conversation-policy": "workspace:*",
+    "@voice-gateway-lib/actor-turn-execution": "workspace:*",
     "@voice-gateway-lib/actor-turn-speech": "workspace:*"
   },
   "devDependencies": {

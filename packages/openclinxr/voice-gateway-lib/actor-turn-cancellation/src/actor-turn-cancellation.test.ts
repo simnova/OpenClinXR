@@ -1,63 +1,53 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  ACTOR_TURN_TIMELINE_ORIGIN_MS,
-  executeFrozenActorTurn,
-  type ActorTurnExecutionAdapters,
-  type FrozenActorTurnPlanForExecution,
-} from "./actor-turn-execution.js";
-import {
-  ACTOR_TURN_CANCEL_MODALITIES,
   applyTurnCancellationDirective,
-  replayKeyForCancellation,
   type ActorTurnCancellationAdapters,
   type ActorTurnCancellationDirective,
-} from "./actor-turn-cancellation.js";
+  type ActorTurnExecutionEnvelope,
+} from "@voice-gateway-lib/actor-turn-cancellation";
 
 const SPOKEN = "The inhaler is in my backpack.";
 
-function planFixture(): FrozenActorTurnPlanForExecution {
+/** Started envelope as executeFrozenActorTurn returns it for the fixture plan (all lanes started, no audio events). */
+function startedEnvelope(truncated = false): ActorTurnExecutionEnvelope {
+  const planId = "plan_maya_wob_001";
+  const turnId = "turn_maya_wob_001";
   return {
-    planId: "plan_maya_wob_001",
-    turnId: "turn_maya_wob_001",
-    actorId: "patient_maya_johnson_v1",
-    spokenText: SPOKEN,
-    spokenTextForTts: `<soft>${SPOKEN} [breath]</soft>`,
-    voiceId: "mock-maya-johnson",
-    dialogueEmotionTo: "anxious",
-    facePresetId: "face.anxious",
-    posePresetId: "pose_upright_child",
-    performancePlanId: "perf_anxious_child_mid",
-    gestureClipIds: ["gesture_clasp_v1"],
-    prosody: {
-      wrapTags: ["<soft>"],
-      inlineTags: ["[breath]"],
-      speed: 0.95,
-      droppedTags: ["[cry]"],
+    seam: "executeFrozenActorTurn",
+    actorTurnExecution: {
+      planId,
+      turnId,
+      interruption: { kind: truncated ? "truncated" : "none" },
+      renderedProsodyTags: ["<soft>", "[breath]"],
+      droppedProsodyTags: ["[cry]"],
+      fallback: { language: false, tts: false },
     },
-    languageProvenance: { fallbackUsed: false, providerId: "mock-model" },
+    timelineOriginMs: 0,
+    lanes: [
+      { modality: "voice", startedAtMs: 0, identity: "mock-maya-johnson" },
+      { modality: "prosody", startedAtMs: 0, identity: `${planId}:${turnId}:prosody` },
+      { modality: "viseme", startedAtMs: 0, identity: `${planId}:${turnId}:viseme` },
+      { modality: "facial_affect", startedAtMs: 0, identity: "face.anxious" },
+      { modality: "gaze_posture", startedAtMs: 0, identity: "pose_upright_child" },
+      { modality: "motion", startedAtMs: 0, identity: "gesture_clasp_v1" },
+    ],
+    droppedModalities: [],
+    audioEvents: [],
+    identity: {
+      planId,
+      turnId,
+      actorId: "patient_maya_johnson_v1",
+      spokenText: SPOKEN,
+      spokenTextForTts: `<soft>${SPOKEN} [breath]</soft>`,
+      voiceId: "mock-maya-johnson",
+      facePresetId: "face.anxious",
+      posePresetId: "pose_upright_child",
+      gestureClipIds: ["gesture_clasp_v1"],
+      dialogueEmotionTo: "anxious",
+      performancePlanId: "perf_anxious_child_mid",
+    },
+    claimScope: "simulated_actor_behavior",
     notEvidenceFor: ["clinical_affect_inference", "empathy_score", "licensure"],
-  };
-}
-
-function deepFreezePlan(plan: FrozenActorTurnPlanForExecution): FrozenActorTurnPlanForExecution {
-  Object.freeze(plan.gestureClipIds);
-  Object.freeze(plan.prosody.wrapTags);
-  Object.freeze(plan.prosody.inlineTags);
-  Object.freeze(plan.prosody.droppedTags);
-  Object.freeze(plan.prosody);
-  Object.freeze(plan.languageProvenance);
-  Object.freeze(plan.notEvidenceFor);
-  return Object.freeze(plan);
-}
-
-function runtimeAdapters(): ActorTurnExecutionAdapters {
-  return {
-    startVoice: vi.fn(() => true),
-    startProsody: vi.fn(() => true),
-    startViseme: vi.fn(() => true),
-    startFacialAffect: vi.fn(() => true),
-    startGazePosture: vi.fn(() => true),
-    startMotion: vi.fn(() => true),
   };
 }
 
@@ -82,16 +72,14 @@ function directive(
     clockMs: 420,
     reason: "learner_barge_in",
     action: "audio.clear",
-    cancelModalities: ACTOR_TURN_CANCEL_MODALITIES,
+    cancelModalities: ["audio", "viseme", "gaze", "posture", "affect"],
     ...overrides,
   };
 }
 
 describe("applyTurnCancellationDirective", () => {
   it("stops audio, viseme, gaze, posture, and affect on one canonical clock and keeps partial provenance", async () => {
-    const envelope = await executeFrozenActorTurn(deepFreezePlan(planFixture()), {
-      adapters: runtimeAdapters(),
-    });
+    const envelope = startedEnvelope();
     const stops = stopAdapters();
     const applied = await applyTurnCancellationDirective(envelope, directive(), { adapters: stops });
 
@@ -114,7 +102,7 @@ describe("applyTurnCancellationDirective", () => {
     expect(stops.stopVoice).toHaveBeenCalledWith(expect.objectContaining({
       planId: envelope.identity.planId,
       turnId: envelope.identity.turnId,
-      timelineOriginMs: ACTOR_TURN_TIMELINE_ORIGIN_MS,
+      timelineOriginMs: 0,
     }));
     expect(stops.stopViseme).toHaveBeenCalledTimes(1);
     expect(stops.stopGaze).toHaveBeenCalledTimes(1);
@@ -125,25 +113,15 @@ describe("applyTurnCancellationDirective", () => {
   });
 
   it("replay of the same directive on the same envelope is equivalent", async () => {
-    const envelope = await executeFrozenActorTurn(deepFreezePlan(planFixture()), {
-      adapters: runtimeAdapters(),
-    });
+    const envelope = startedEnvelope();
     const first = await applyTurnCancellationDirective(envelope, directive(), { adapters: stopAdapters() });
     const second = await applyTurnCancellationDirective(envelope, directive(), { adapters: stopAdapters() });
     expect(second).toEqual(first);
-    expect(first.replayKey).toBe(replayKeyForCancellation({
-      planId: envelope.identity.planId,
-      turnId: envelope.identity.turnId,
-      interruptionId: directive().interruptionId,
-      clockMs: 420,
-      deliveredAudioChunkCount: envelope.audioEvents.length,
-    }));
+    expect(first.replayKey).toBe(`${envelope.identity.planId}:${envelope.identity.turnId}:${directive().interruptionId}:420:${envelope.audioEvents.length}`);
   });
 
   it("duplicate interruption id is idempotent and does not stop modalities again", async () => {
-    const envelope = await executeFrozenActorTurn(deepFreezePlan(planFixture()), {
-      adapters: runtimeAdapters(),
-    });
+    const envelope = startedEnvelope();
     const stops = stopAdapters();
     const first = await applyTurnCancellationDirective(envelope, directive(), { adapters: stops });
     const again = await applyTurnCancellationDirective(envelope, directive(), {
@@ -157,9 +135,7 @@ describe("applyTurnCancellationDirective", () => {
   });
 
   it("refuses a stale turn and does not cancel the envelope modalities", async () => {
-    const envelope = await executeFrozenActorTurn(deepFreezePlan(planFixture()), {
-      adapters: runtimeAdapters(),
-    });
+    const envelope = startedEnvelope();
     const stops = stopAdapters();
     const refused = await applyTurnCancellationDirective(
       envelope,
@@ -175,10 +151,7 @@ describe("applyTurnCancellationDirective", () => {
   });
 
   it("treats a late interruption on an already truncated execution as idempotent", async () => {
-    const envelope = await executeFrozenActorTurn(deepFreezePlan(planFixture()), {
-      bargeInAtChunkIndex: 2,
-      adapters: runtimeAdapters(),
-    });
+    const envelope = startedEnvelope(true);
     const stops = stopAdapters();
     expect(envelope.actorTurnExecution.interruption.kind).toBe("truncated");
     const late = await applyTurnCancellationDirective(
@@ -193,9 +166,7 @@ describe("applyTurnCancellationDirective", () => {
   });
 
   it("does not cancel a newer actor turn when the directive names an older turn", async () => {
-    const envelope = await executeFrozenActorTurn(deepFreezePlan(planFixture()), {
-      adapters: runtimeAdapters(),
-    });
+    const envelope = startedEnvelope();
     const stops = stopAdapters();
     const refused = await applyTurnCancellationDirective(
       envelope,

@@ -88,9 +88,8 @@
     "packages/openclinxr/stations/mouth-registry-lib/executor/src/tongue-th.ts"
   ],
   [
-    "packages/openclinxr/voice-gateway/src/actor-turn-cancellation.ts",
-    "packages/openclinxr/voice-gateway/src/actor-turn-execution.ts",
-    "packages/openclinxr/voice-gateway/src/carry-learner-stt-interruption.ts"
+    "packages/openclinxr/voice-gateway-lib/actor-turn-execution/src/actor-turn-execution.ts",
+    "packages/openclinxr/voice-gateway-lib/actor-turn-execution/src/carry-learner-stt-interruption.ts"
   ],
   [
     "packages/openclinxr/xr-dialogue-lib/live-stt/src/live-stt-audio-condition.ts",

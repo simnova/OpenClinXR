@@ -26,6 +26,9 @@
     },
     {
       "path": "../voice-gateway-lib/actor-turn-speech"
+    },
+    {
+      "path": "../voice-gateway-lib/actor-turn-execution"
     }
   ]
 }

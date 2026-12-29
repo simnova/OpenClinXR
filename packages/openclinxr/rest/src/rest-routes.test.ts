@@ -59,6 +59,7 @@ describe("OpenClinXR REST route contract", () => {
       "actor-interaction-route",
       "actor-response",
       "voice-synthesis",
+      "interrupt-actor-turn",
       "submit-note",
       "review-replay-readiness-summary",
       "review-packet",

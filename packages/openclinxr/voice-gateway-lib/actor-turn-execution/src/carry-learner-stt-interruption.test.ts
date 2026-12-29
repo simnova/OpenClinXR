@@ -2,12 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { ActorTurnInProgress } from "@openclinxr/conversation-policy";
 import {
   executeFrozenActorTurn,
-  type ActorTurnExecutionAdapters,
   type FrozenActorTurnPlanForExecution,
-} from "./actor-turn-execution.js";
-import { carryLearnerSttInterruptionOntoActorTurn } from "./carry-learner-stt-interruption.js";
-import type { ActorTurnCancellationAdapters } from "./actor-turn-cancellation.js";
-import { transcribeLearnerAudio } from "./learner-stt-adapter.js";
+} from "@voice-gateway-lib/actor-turn-execution";
+import { carryLearnerSttInterruptionOntoActorTurn } from "@voice-gateway-lib/actor-turn-execution";
+import { transcribeLearnerAudio } from "@voice-gateway-lib/actor-turn-execution";
 
 const SPOKEN = "The inhaler is in my backpack.";
 
@@ -46,7 +44,7 @@ function deepFreezePlan(plan: FrozenActorTurnPlanForExecution): FrozenActorTurnP
   return Object.freeze(plan);
 }
 
-function runtimeAdapters(): ActorTurnExecutionAdapters {
+function runtimeAdapters() {
   return {
     startVoice: vi.fn(() => true),
     startProsody: vi.fn(() => true),
@@ -57,7 +55,7 @@ function runtimeAdapters(): ActorTurnExecutionAdapters {
   };
 }
 
-function stopAdapters(): ActorTurnCancellationAdapters {
+function stopAdapters() {
   return {
     stopVoice: vi.fn(() => true),
     stopViseme: vi.fn(() => true),

@@ -724,6 +724,12 @@ export type ApiAppOptions = {
    * OPENCLINXR_SCRIPTED_REPLIES.
    */
   scriptedReplies?: boolean;
+  /**
+   * Learner barge-in during a live actor turn. Off by default; unset resolves
+   * from the same OPENCLINXR_VOICE_PROVIDER=grok-voice-replay setting as the
+   * realtime voice path, so typed exams never see the interruption route.
+   */
+  liveVoiceInterruption?: boolean;
 };
 
 

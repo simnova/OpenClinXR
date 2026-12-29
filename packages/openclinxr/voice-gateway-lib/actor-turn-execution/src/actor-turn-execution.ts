@@ -18,8 +18,16 @@
 import {
   synthesizeActorSpeechFromFrozenPlan,
   type ActorTurnPlanSpeech,
+  type AudioEvent,
 } from "@voice-gateway-lib/actor-turn-speech";
-import type { AudioEvent } from "./types.js";
+import {
+  ACTOR_TURN_EXECUTION_SEAM,
+  ACTOR_TURN_TIMELINE_ORIGIN_MS,
+  type ActorTurnExecutionEnvelope as ActorTurnExecutionEnvelopeBase,
+  type ActorTurnExecutionStartContext,
+  type ActorTurnModality,
+  type BoundedActorTurnExecution,
+} from "@voice-gateway-lib/actor-turn-cancellation";
 import {
   carryLearnerSttInterruptionOntoActorTurn,
   type CarryLearnerSttInterruptionInput,
@@ -34,32 +42,7 @@ export {
   type LearnerBargeInExecutionEvent,
 } from "./carry-learner-stt-interruption.js";
 
-/** Bounded DVA-6 execution. `fallback.tts` is true only when voice is dropped. */
-export type BoundedActorTurnExecution = {
-  planId: string;
-  turnId: string;
-  interruption: {
-    kind: "none" | "truncated" | "replaced";
-  };
-  renderedProsodyTags: string[];
-  droppedProsodyTags: string[];
-  fallback: {
-    language: boolean;
-    tts: boolean;
-  };
-};
-
-export const ACTOR_TURN_EXECUTION_SEAM = "executeFrozenActorTurn";
-export const ACTOR_TURN_TIMELINE_ORIGIN_MS = 0;
 export const FROZEN_PLAN_RENDER_GATE_MESSAGE = "ActorTurnPlan must be frozen before speech render";
-
-export type ActorTurnModality =
-  | "voice"
-  | "prosody"
-  | "viseme"
-  | "facial_affect"
-  | "gaze_posture"
-  | "motion";
 
 export type DroppedModalityReason = {
   modality: ActorTurnModality;
@@ -82,18 +65,6 @@ export type FrozenActorTurnPlanForExecution = ActorTurnPlanSpeech & {
   performancePlanId: string;
 };
 
-export type ActorTurnExecutionStartContext = {
-  planId: string;
-  turnId: string;
-  actorId: string;
-  spokenText: string;
-  voiceId: string;
-  facePresetId: string;
-  posePresetId: string;
-  performancePlanId: string;
-  timelineOriginMs: typeof ACTOR_TURN_TIMELINE_ORIGIN_MS;
-};
-
 export type ActorTurnExecutionAdapters = {
   startVoice?: (ctx: ActorTurnExecutionStartContext) => boolean | Promise<boolean>;
   startProsody?: (ctx: ActorTurnExecutionStartContext) => boolean | Promise<boolean>;
@@ -111,28 +82,7 @@ export type ExecuteFrozenActorTurnOptions = {
   learnerBargeIn?: Omit<CarryLearnerSttInterruptionInput, "envelope">;
 };
 
-export type ActorTurnExecutionEnvelope = {
-  seam: typeof ACTOR_TURN_EXECUTION_SEAM;
-  actorTurnExecution: BoundedActorTurnExecution;
-  timelineOriginMs: typeof ACTOR_TURN_TIMELINE_ORIGIN_MS;
-  lanes: readonly ActorTurnTimelineLane[];
-  droppedModalities: readonly DroppedModalityReason[];
-  audioEvents: readonly AudioEvent[];
-  identity: {
-    planId: string;
-    turnId: string;
-    actorId: string;
-    spokenText: string;
-    spokenTextForTts: string;
-    voiceId: string;
-    facePresetId: string;
-    posePresetId: string;
-    gestureClipIds: readonly string[];
-    dialogueEmotionTo: string;
-    performancePlanId: string;
-  };
-  claimScope: "simulated_actor_behavior";
-  notEvidenceFor: readonly string[];
+export type ActorTurnExecutionEnvelope = ActorTurnExecutionEnvelopeBase & {
   learnerBargeIn?: CarryLearnerSttInterruptionResult;
 };
 

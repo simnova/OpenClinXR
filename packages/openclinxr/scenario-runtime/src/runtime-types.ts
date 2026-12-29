@@ -197,6 +197,45 @@ export type RegisterLearnerBargeInResult = {
   event: TraceEvent;
 };
 
+/** Learner speech started during one frozen actor turn (live voice path only). */
+export type InterruptFrozenActorTurnInput = {
+  actorId: string;
+  atSecond: number;
+  /** Audio position inside the actor turn when the learner started, from the playback clock. */
+  elapsedMsInTurn: number;
+  turnId?: string;
+  learnerUtterance?: string;
+  streamId?: string;
+};
+
+export type InterruptFrozenActorTurnResult = {
+  outcome: BargeInResolution["outcome"];
+  duplicate: boolean;
+  actorId: string;
+  turnId: string;
+  planId: string;
+  interruptionId: string;
+  atSecond: number;
+  clockMs: number;
+  truncatedSpokenText: string;
+  deliveredAudioChunkCount: number;
+  actorTurnExecution: ActorTurnExecution;
+  cancelledModalities: readonly string[];
+  bargeInEvent: TraceEvent;
+};
+
+export type InterruptedActorTurnRecord = {
+  turnId: string;
+  atSecond: number;
+  clockMs: number;
+  interruptionId: string;
+  truncatedSpokenText: string;
+  deliveredAudioChunkCount: number;
+  actorTurnExecution: ActorTurnExecution;
+  cancelledModalities: readonly string[];
+  bargeInEvent: TraceEvent;
+};
+
 export type ScenarioPublicationReadinessInput = {
   targetUse: PublicationTargetUse;
   reviewerEvidence: ReviewerEvidence[];
@@ -227,6 +266,8 @@ export type SessionRecord = {
   emotionPolicy: CaseEmotionPolicy;
   /** Last frozen ActorTurnPlan per actor. Render modalities consume this, never a draft. */
   frozenActorTurnPlans: Map<string, ActorTurnPlan>;
+  /** TurnId → what was really said aloud before a learner interruption cut the turn. */
+  interruptedActorTurns: Map<string, InterruptedActorTurnRecord>;
   /** Set of scheduled event IDs that have already been emitted for this session. */
   emittedScheduledEventIds: Set<string>;
   /**

@@ -482,6 +482,9 @@
       "path": "./packages/openclinxr/voice-gateway-lib/actor-turn-speech"
     },
     {
+      "path": "./packages/openclinxr/voice-gateway-lib/actor-turn-execution"
+    },
+    {
       "path": "./packages/openclinxr/voice-gateway"
     },
     {

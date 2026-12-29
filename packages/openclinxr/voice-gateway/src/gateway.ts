@@ -17,11 +17,21 @@ import type {
 import {
   realtimeVoiceProtocol,
 } from "./types.js";
+import type { ActorTurnInProgress } from "@openclinxr/conversation-policy";
 import {
   transcribeLearnerAudio as transcribeLearnerAudioFixture,
   type LearnerSttInput,
   type LearnerSttRecord,
-} from "./learner-stt-adapter.js";
+} from "@voice-gateway-lib/actor-turn-execution";
+import {
+  executeFrozenActorTurn,
+  type ActorTurnExecutionEnvelope,
+  type FrozenActorTurnPlanForExecution,
+} from "@voice-gateway-lib/actor-turn-execution";
+import {
+  carryLearnerSttInterruptionOntoActorTurn,
+  type CarryLearnerSttInterruptionResult,
+} from "@voice-gateway-lib/actor-turn-execution";
 import { GrokVoiceProviderAdapter } from "./grok-voice-provider.js";
 
 export class VoiceGateway {
@@ -47,6 +57,36 @@ export class VoiceGateway {
    */
   transcribeLearnerAudio(input: LearnerSttInput): LearnerSttRecord {
     return transcribeLearnerAudioFixture(input);
+  }
+
+  /**
+   * Execute one frozen actor turn and carry a learner STT barge-in onto it:
+   * the envelope keeps every lane that started, and the carry event records the
+   * truncation (cancelled modalities, partial provenance, truncated execution).
+   * Lanes start on the server only as record-keeping; headset playback stops
+   * through its own coordinator when the learner press lands.
+   */
+  async interruptFrozenActorTurn(input: {
+    plan: FrozenActorTurnPlanForExecution;
+    stt: LearnerSttRecord;
+    inProgress: ActorTurnInProgress;
+  }): Promise<{ envelope: ActorTurnExecutionEnvelope; carry: CarryLearnerSttInterruptionResult }> {
+    const envelope = await executeFrozenActorTurn(input.plan, {
+      adapters: {
+        startVoice: () => true,
+        startProsody: () => true,
+        startViseme: () => true,
+        startFacialAffect: () => true,
+        startGazePosture: () => true,
+        startMotion: () => true,
+      },
+    });
+    const carry = await carryLearnerSttInterruptionOntoActorTurn({
+      stt: input.stt,
+      inProgress: input.inProgress,
+      envelope,
+    });
+    return { envelope, carry };
   }
 
   private async firstReadyAdapter(capability: VoiceCapability): Promise<VoiceProviderAdapter> {

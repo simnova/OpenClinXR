@@ -12,7 +12,8 @@ import {
   type LearnerSttBargeInRecord,
   type TurnCancellationDirective,
 } from "@openclinxr/conversation-policy";
-import type { ActorTurnExecutionEnvelope, BoundedActorTurnExecution } from "./actor-turn-execution.js";
+import type { ActorTurnExecutionEnvelope } from "./actor-turn-execution.js";
+import type { BoundedActorTurnExecution } from "@voice-gateway-lib/actor-turn-cancellation";
 import {
   applyTurnCancellationDirective,
   type ActorTurnCancelModality,
@@ -20,7 +21,7 @@ import {
   type ActorTurnCancellationDirective,
   type CancellationApplication,
   type PartialExecutionProvenance,
-} from "./actor-turn-cancellation.js";
+} from "@voice-gateway-lib/actor-turn-cancellation";
 
 export const LEARNER_BARGE_IN_EXECUTION_EVENT = "actor_turn.learner_barge_in" as const;
 

@@ -1,5 +1,6 @@
 import type { ScenarioAssetReadiness } from "@openclinxr/asset-registry";
 import {
+  type ActorTurnInProgress,
   type ArbitrateTurnTakingInput,
   type ConversationPolicy,
   createDefaultConversationPolicy,
@@ -50,6 +51,9 @@ import type {
   EndEncounterInput,
   GenerateActorResponseInput,
   GenerateActorResponseResult,
+  InterruptFrozenActorTurnInput,
+  InterruptFrozenActorTurnResult,
+  InterruptedActorTurnRecord,
   GenerateRoutedActorResponseInput,
   GenerateRoutedActorResponseResult,
   LearnerEventInput,
@@ -135,6 +139,7 @@ export class ScenarioRuntime {
       emotionEngines,
       emotionPolicy,
       frozenActorTurnPlans: new Map(),
+      interruptedActorTurns: new Map(),
       emittedScheduledEventIds: new Set<string>(),
       requirementObservations: new Map(),
       scheduledEffectAttempts: new Map(),
@@ -411,6 +416,131 @@ export class ScenarioRuntime {
       },
     });
     return { resolution, event };
+  }
+
+  /**
+   * Learner speech started during a frozen actor turn (live voice path): execute
+   * the frozen plan through the voice gateway, carry the STT barge-in onto that
+   * envelope, and record what was really said aloud before the cut. A second
+   * call for the same turn is an idempotent replay with no new trace events.
+   */
+  async interruptFrozenActorTurn(
+    stationRunId: string,
+    input: InterruptFrozenActorTurnInput,
+  ): Promise<InterruptFrozenActorTurnResult> {
+    const session = this.requireSession(stationRunId);
+    const plan = session.frozenActorTurnPlans.get(input.actorId);
+    if (!plan) {
+      throw new Error(`Actor not found: ${input.actorId}`);
+    }
+    if (input.turnId !== undefined && input.turnId !== plan.turnId) {
+      throw new Error(`Cannot interrupt turn ${input.turnId}: the frozen turn is ${plan.turnId}`);
+    }
+    const prior = session.interruptedActorTurns.get(plan.turnId);
+    if (prior) {
+      return {
+        outcome: "duplicate_interruption",
+        duplicate: true,
+        actorId: input.actorId,
+        turnId: prior.turnId,
+        planId: plan.planId,
+        interruptionId: prior.interruptionId,
+        atSecond: prior.atSecond,
+        clockMs: prior.clockMs,
+        truncatedSpokenText: prior.truncatedSpokenText,
+        deliveredAudioChunkCount: prior.deliveredAudioChunkCount,
+        actorTurnExecution: prior.actorTurnExecution,
+        cancelledModalities: prior.cancelledModalities,
+        bargeInEvent: prior.bargeInEvent,
+      };
+    }
+    const elapsedMs = Math.max(0, Math.trunc(input.elapsedMsInTurn));
+    const clockMs = Math.max(0, Math.trunc(input.atSecond * 1000));
+    const startedAtMs = Math.max(0, clockMs - elapsedMs);
+    const inProgress: ActorTurnInProgress = {
+      actorId: plan.actorId,
+      conversationTurn: plan.turnIndex + 1,
+      startedAtSecond: Math.floor(startedAtMs / 1000),
+      startedAtMs,
+      stationRunId,
+      turnId: plan.turnId,
+      planId: plan.planId,
+      ...(input.learnerUtterance !== undefined ? { learnerUtterance: input.learnerUtterance } : {}),
+    };
+    session.actorTurnInProgress = inProgress;
+    const { event: bargeInEvent } = this.registerLearnerBargeIn(stationRunId, {
+      atSecond: input.atSecond,
+      atMs: clockMs,
+      stationRunId,
+      turnId: plan.turnId,
+      ...(input.learnerUtterance !== undefined ? { learnerUtterance: input.learnerUtterance } : {}),
+    });
+    const stt = this.options.voiceGateway.transcribeLearnerAudio({
+      stationRunId,
+      streamId: input.streamId ?? "learner-mic",
+      pcmOrFixtureId: input.learnerUtterance !== undefined
+        ? new TextEncoder().encode(input.learnerUtterance)
+        : "fixture:chest-onset",
+      isFinal: false,
+      bargeIn: true,
+      atMs: clockMs,
+      turnId: plan.turnId,
+    });
+    const { envelope, carry } = await this.options.voiceGateway.interruptFrozenActorTurn({ plan, stt, inProgress });
+    let deliveredAudioChunkCount = 0;
+    let deliveredMs = 0;
+    for (const audioEvent of envelope.audioEvents) {
+      deliveredMs += audioEvent.durationMs;
+      if (deliveredMs <= elapsedMs) {
+        deliveredAudioChunkCount += 1;
+      } else {
+        break;
+      }
+    }
+    const tokens = plan.spokenText.trim().split(/\s+/).filter((token) => token.length > 0);
+    const truncatedSpokenText = tokens.slice(0, deliveredAudioChunkCount).join(" ");
+    const recorded: InterruptedActorTurnRecord = {
+      turnId: plan.turnId,
+      atSecond: input.atSecond,
+      clockMs: carry.event.clockMs,
+      interruptionId: carry.event.interruptionId,
+      truncatedSpokenText,
+      deliveredAudioChunkCount,
+      actorTurnExecution: carry.event.actorTurnExecution,
+      cancelledModalities: carry.event.cancelledModalities,
+      bargeInEvent,
+    };
+    session.interruptedActorTurns.set(plan.turnId, recorded);
+    this.appendTrace(session, {
+      eventType: "actor_turn.learner_barge_in",
+      atSecond: input.atSecond,
+      source: "voice-gateway",
+      actorId: plan.actorId,
+      tag: "learner_barge_in",
+      payload: { event: carry.event, truncatedSpokenText, interruptedAtSecond: input.atSecond },
+    });
+    this.appendTrace(session, {
+      eventType: ACTOR_TURN_EXECUTED_EVENT_TYPE,
+      atSecond: input.atSecond,
+      source: "voice-gateway",
+      actorId: plan.actorId,
+      payload: { actorTurnExecution: carry.event.actorTurnExecution, truncatedSpokenText },
+    });
+    return {
+      outcome: carry.resolution.outcome,
+      duplicate: false,
+      actorId: plan.actorId,
+      turnId: plan.turnId,
+      planId: plan.planId,
+      interruptionId: carry.event.interruptionId,
+      atSecond: input.atSecond,
+      clockMs: carry.event.clockMs,
+      truncatedSpokenText,
+      deliveredAudioChunkCount,
+      actorTurnExecution: carry.event.actorTurnExecution,
+      cancelledModalities: carry.event.cancelledModalities,
+      bargeInEvent,
+    };
   }
 
   /** Apply an emotion event; emits emotion_transition only when the emotion changes. */

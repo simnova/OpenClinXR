@@ -419,6 +419,7 @@ function createHarness(input: {
     emotionEngines: new Map(scenario.actors.map((actor) => [actor.actorId, new EmotionEngine(emotionPolicy.baseline)])),
     emotionPolicy,
     frozenActorTurnPlans: new Map(),
+    interruptedActorTurns: new Map(),
   };
 
   const host: ActorTurnGenerationHost = {

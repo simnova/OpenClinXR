@@ -7,12 +7,70 @@
  * notEvidenceFor: clinical affect, Quest lip-sync, live paid TTS, production latency.
  */
 
-import type {
-  ActorTurnExecutionEnvelope,
-  ActorTurnExecutionStartContext,
-  ActorTurnModality,
-  BoundedActorTurnExecution,
-} from "./actor-turn-execution.js";
+import type { AudioEvent } from "@voice-gateway-lib/actor-turn-speech";
+
+/** Seam name stamped on every executed turn envelope. */
+export const ACTOR_TURN_EXECUTION_SEAM = "executeFrozenActorTurn";
+export const ACTOR_TURN_TIMELINE_ORIGIN_MS = 0;
+
+/** Bounded DVA-6 execution. `fallback.tts` is true only when voice is dropped. */
+export type BoundedActorTurnExecution = {
+  planId: string;
+  turnId: string;
+  interruption: {
+    kind: "none" | "truncated" | "replaced";
+  };
+  renderedProsodyTags: string[];
+  droppedProsodyTags: string[];
+  fallback: {
+    language: boolean;
+    tts: boolean;
+  };
+};
+
+export type ActorTurnModality =
+  | "voice"
+  | "prosody"
+  | "viseme"
+  | "facial_affect"
+  | "gaze_posture"
+  | "motion";
+
+export type ActorTurnExecutionStartContext = {
+  planId: string;
+  turnId: string;
+  actorId: string;
+  spokenText: string;
+  voiceId: string;
+  facePresetId: string;
+  posePresetId: string;
+  performancePlanId: string;
+  timelineOriginMs: typeof ACTOR_TURN_TIMELINE_ORIGIN_MS;
+};
+
+export type ActorTurnExecutionEnvelope = {
+  seam: typeof ACTOR_TURN_EXECUTION_SEAM;
+  actorTurnExecution: BoundedActorTurnExecution;
+  timelineOriginMs: typeof ACTOR_TURN_TIMELINE_ORIGIN_MS;
+  lanes: readonly { modality: ActorTurnModality; startedAtMs: typeof ACTOR_TURN_TIMELINE_ORIGIN_MS; identity: string }[];
+  droppedModalities: readonly { modality: ActorTurnModality; reason: string }[];
+  audioEvents: readonly AudioEvent[];
+  identity: {
+    planId: string;
+    turnId: string;
+    actorId: string;
+    spokenText: string;
+    spokenTextForTts: string;
+    voiceId: string;
+    facePresetId: string;
+    posePresetId: string;
+    gestureClipIds: readonly string[];
+    dialogueEmotionTo: string;
+    performancePlanId: string;
+  };
+  claimScope: "simulated_actor_behavior";
+  notEvidenceFor: readonly string[];
+};
 
 export const ACTOR_TURN_CANCEL_MODALITIES = [
   "audio",
