@@ -5,7 +5,7 @@ import { resolveMorphTarget } from "@openclinxr/asset-registry";
 /**
  * PLANTED CONTRACTS (#62) — the runtime drives morph index 0, not the phoneme's viseme.
  *
- * MEASURED in `main.ts:8496-8502`:
+ * MEASURED in `main.ts`:
  *
  *     object.morphTargetInfluences[0] = Math.min(0.95, Math.max(0, weight));
  *
@@ -19,7 +19,7 @@ import { resolveMorphTarget } from "@openclinxr/asset-registry";
  * downstream that can apply its output. It landed correct and unconnected.
  *
  * That also explains why the existing capture gate is weak: `morphTargetAppliedTargetCount > 0`
- * (`ui-xr-peds-school-age-mouth-gaze-capture.ts:51-54`) is satisfied by the mouth-open target alone,
+ * (`ui-xr-peds-school-age-mouth-gaze-capture.ts`) is satisfied by the mouth-open target alone,
  * so it has been green this whole time while no viseme was ever applied.
  *
  * THE TWO CONTRACTS PULL APART.
@@ -73,7 +73,7 @@ describe("viseme weights are applied by name, not by index (#62)", () => {
   });
 
   it("leaves index 0 untouched when it is not the named target", async () => {
-    // This is the one that kills main.ts:8496 — it writes influences[0] unconditionally, so every
+    // This is the one that kills main.ts — it writes influences[0] unconditionally, so every
     // phoneme lands on whatever sits at index 0 regardless of which viseme was requested.
     const apply = applyVisemeWeights;
     expect(apply).toBeTypeOf("function");

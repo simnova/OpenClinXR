@@ -1,7 +1,7 @@
 /**
  * Deterministic utterance id for the baked lip-sync cue lookup (#722).
  *
- * The offline bake (multi-case-runner.ts:876) names every cue file
+ * The offline bake (multi-case-runner.ts) names every cue file
  * `utterance-${sha1(utterance).digest("hex").slice(0, 10)}` — a content hash of the BARE
  * spoken text (no actor prefix). The runtime speaks the same line with a UI prefix
  * ("Samuel Brooks: My right arm feels weak…"), so the lookup must strip that prefix before

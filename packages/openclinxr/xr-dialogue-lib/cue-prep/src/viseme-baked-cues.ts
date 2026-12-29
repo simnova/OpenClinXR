@@ -1,7 +1,7 @@
 /**
  * Baked lip-sync cue loading and the #722 runtime join (#722).
  *
- * The bake half (issue-288 / multi-case-runner.ts:876) names every cue file
+ * The bake half (issue-288 / multi-case-runner.ts) names every cue file
  * `utterance-${sha1(bare text).slice(0, 10)}.mouth-cues.json` under
  * `.openclinxr/evidence/issue-288/cases/<scenario>/stage-lip-sync/` — a gitignored path a
  * runtime cannot depend on. The promoted, served copies live at

@@ -6,7 +6,7 @@ import { driveVisemeTimeline } from "@xr-dialogue-lib/viseme-core";
  *
  * The pieces are all present. The humanoid GLBs carry viseme shape keys (measured:
  * `peds_patient_child.glb` has 26 shape keys, 9 viseme-named). The registry declares
- * `lipSync: ["viseme_phoneme_map"]` (`asset-registry/src/index.ts:618`). `main.ts` models a viseme
+ * `lipSync: ["viseme_phoneme_map"]` (`asset-registry/src/index.ts`). `main.ts` models a viseme
  * timeline (`visemeSequence` :1528, `morphTargetAppliedTargetCount` :1571,
  * `morphTargetPlaybackMode` :1572).
  *

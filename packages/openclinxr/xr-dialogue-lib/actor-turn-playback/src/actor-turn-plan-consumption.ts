@@ -63,7 +63,7 @@ const INTERRUPTION_KINDS = new Set<ActorTurnExecution["interruption"]["kind"]>([
   "replaced",
 ]);
 
-/** known-good: apps/ui-xr/src/main.ts:8870 weight table, extracted so the live path can import it. */
+/** known-good: apps/ui-xr/src/main.ts weight table, extracted so the live path can import it. */
 const EXPRESSION_WEIGHTS: Record<UiXrExpressionEmotion, UiXrExpressionWeights> = {
   neutral: { mouthOpen: 0.04, browConcern: 0.08, cheekTension: 0.08 },
   anxious: { mouthOpen: 0.18, browConcern: 0.62, cheekTension: 0.48 },
