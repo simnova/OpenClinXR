@@ -4,7 +4,7 @@ import {
   DY_GATE_MAX_PX,
 } from "@openclinxr/station-mouth-objective";
 import { describe, expect, it } from "vitest";import { assertGroundTruthDyGate, DY_GATE_RULE } from "./gates.js";
-import { evaluate, probePremise, readEvaluatorTrack } from "./index.js";
+import { evaluate, probePremise, readEvaluatorTrack } from "@openclinxr/station-mouth-verifier";
 
 describe("mouth verifier gate", () => {
   it("bounds match the objective thresholds", () => {
