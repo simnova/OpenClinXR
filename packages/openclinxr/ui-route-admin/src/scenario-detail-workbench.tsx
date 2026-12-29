@@ -111,7 +111,7 @@ const LIFECYCLE_ERROR_MESSAGES: readonly (readonly [string, string])[] = [
 function submittedForReviewLine(sourceIds: readonly string[]): string | null {
   let latest: { actor: string; at: string } | null = null;
   for (const sourceId of sourceIds) {
-    const match = /^lifecycle_submit_for_review:([^@]+)@(.+)$/u.exec(sourceId);
+    const match = /^lifecycle_submit_for_review:(.+)@([^@]+)$/u.exec(sourceId);
     if (match?.[1] && match[2]) latest = { actor: match[1], at: match[2] };
   }
   return latest ? `Submitted for review by ${latest.actor} at ${latest.at}.` : null;

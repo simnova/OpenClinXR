@@ -125,6 +125,31 @@ async function consideredIds(app: ReturnType<typeof createApiApp>): Promise<stri
 }
 
 describe("the API refuses stale scenario review identity", () => {
+  it("submitting for review between sign-offs keeps the sign-offs already given", async () => {
+    const draft = draftScenario();
+    const app = createApiApp(undefined, memorySink());
+    const saved = await app.request("/scenarios", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: draft }),
+    });
+    expect(saved.status).toBeLessThan(300);
+    const identity = listingIdentity(draft);
+    const first = await submitReview(app, { reviewerRole: "clinical", identity });
+    expect(first.body.data?.submitScenarioReview?.review["clinical"]).toBe("approved");
+
+    const submitted = await app.request(`/admin/authored-scenarios/${SCENARIO_ID}/versions/${draft.version}/submit-for-review`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(submitted.status).toBe(200);
+
+    const second = await submitReview(app, { reviewerRole: "psychometric", identity });
+    expect(second.body.errors).toBeUndefined();
+    expect(second.body.data?.submitScenarioReview?.review).toMatchObject({ clinical: "approved", psychometric: "approved" });
+  });
+
   it("hashes complete authored content, not a field subset", () => {
     const base = toAdminGraphqlScenario(draftScenario());
     const titleEdited = toAdminGraphqlScenario(draftScenario({ title: "authored stale_identity_case_v1 (edited stem)" }));

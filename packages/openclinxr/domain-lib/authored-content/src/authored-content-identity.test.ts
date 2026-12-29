@@ -73,6 +73,15 @@ describe("canonical authored-content identity", () => {
       .not.toBe(authoredContentIdentity(persisted));
   });
 
+  it("submitting for review keeps the identity; other lifecycle markers still move it", () => {
+    const draft = { scenarioId: "case_v1", version: 1, governance: { sourceIds: ["src-a"] } };
+    const marked = (marker: string) => ({ ...draft, governance: { sourceIds: ["src-a", marker] } });
+    expect(authoredContentIdentity(marked("lifecycle_submit_for_review:faculty_1@2026-12-29T00:00:00.000Z")))
+      .toBe(authoredContentIdentity(draft));
+    expect(authoredContentIdentity(marked("lifecycle_retired:faculty_1@2026-12-29T00:00:00.000Z")))
+      .not.toBe(authoredContentIdentity(draft));
+  });
+
   it("keeps the pre-U8 identities of cases without a basis (fixed values computed before the change)", () => {
     // Computed with the identity function before the U8 basis handling was
     // added. Cases without a validationStageBasis must hash identically
