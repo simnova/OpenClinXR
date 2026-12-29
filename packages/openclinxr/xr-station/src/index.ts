@@ -8,10 +8,10 @@
 
 export {
   createStationApiPersistenceSink,
-} from "./api-client.js";
+} from "@xr-station-lib/station-api";
 export type {
   ActorMovementSummary,
-} from "./actor-movement.js";
+} from "@xr-station-lib/actor-movement";
 export {
   createDirectActorUtteranceSubmit,
   directUtteranceCast,
@@ -21,7 +21,7 @@ export {
   isCaptureShadowPath,
   markActorCastShadow,
   markFloorReceiveShadow,
-} from "./capture-shadow-map.js";
+} from "@xr-station-lib/capture-shadow";
 export {
   roomPropSuppressedByFixtureOwnership,
   stampSuppressedDeclaredEquipmentOntoFixtures,

@@ -12,7 +12,7 @@ import {
   type StartSessionRequest,
   type StationApiClient,
   type StationApiClientOptions,
-} from "./api-client.js";
+} from "@xr-station-lib/station-api";
 
 export {
   createStationApiPersistenceSink,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { StationApiClient } from "./api-client.js";
-import { sendDirectActorUtterance } from "./direct-actor-turn.js";
+import type { StationApiClient } from "@xr-station-lib/station-api";
+import { sendDirectActorUtterance } from "@xr-station-lib/station-api";
 
 const frames = 90;
 function liveMovementResponse() {

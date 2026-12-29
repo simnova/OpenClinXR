@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createStationApiClient, createStationApiPersistenceSink } from "./api-client.js";
+import { createStationApiClient, createStationApiPersistenceSink } from "@xr-station-lib/station-api";
 
 describe("XR station API client", () => {
   it("starts a consented session and encounter through the API contract", async () => {

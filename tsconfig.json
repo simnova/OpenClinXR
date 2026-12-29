@@ -2,6 +2,15 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-station-lib/capture-shadow"
+    },
+    {
+      "path": "./packages/openclinxr/xr-station-lib/station-api"
+    },
+    {
+      "path": "./packages/openclinxr/xr-station-lib/actor-movement"
+    },
+    {
       "path": "./packages/openclinxr/xr-capacity-lib/stage1-shell"
     },
     {

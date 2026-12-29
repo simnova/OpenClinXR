@@ -30,6 +30,15 @@
     },
     {
       "path": "../scenario-fixtures"
+    },
+    {
+      "path": "../xr-station-lib/actor-movement"
+    },
+    {
+      "path": "../xr-station-lib/station-api"
+    },
+    {
+      "path": "../xr-station-lib/capture-shadow"
     }
   ]
 }

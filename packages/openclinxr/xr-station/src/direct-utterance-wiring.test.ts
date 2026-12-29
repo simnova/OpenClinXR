@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createDirectActorUtteranceSubmit, directUtteranceCast } from "./direct-utterance-wiring.js";
+import { createDirectActorUtteranceSubmit, directUtteranceCast } from "@openclinxr/xr-station";
 
 describe("directUtteranceCast (PHY12 fix 7)", () => {
   it("scenario actors win when present, with display names", () => {

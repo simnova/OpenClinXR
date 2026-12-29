@@ -18,7 +18,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { createCaptureKeyLight } from "./capture-shadow-map.js";
+import { createCaptureKeyLight } from "@xr-station-lib/capture-shadow";
 
 const STATION_INTERIOR_LIGHTING_VARIANT_IDS = [
   "control",

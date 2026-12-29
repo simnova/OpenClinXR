@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { resolveChartFieldsForScenario } from "./station-chart.js";
-import { stationContextForScenario } from "./station-context.js";
+import { stationContextForScenario } from "@openclinxr/xr-station";
+
+// The chart-fields resolver is reached through the published station context,
+// which carries its chief-concern fields verbatim. Same inputs, same values.
+function chartFieldsForScenario(
+  scenarioId: string,
+  scenario?: Parameters<typeof stationContextForScenario>[0]["scenario"],
+) {
+  const context = stationContextForScenario({ scenarioId, scenario });
+  return {
+    chiefConcern: context.chiefConcern,
+    chiefConcernAuthorship: context.chiefConcernAuthorship,
+    chiefConcernEhrRowLabel: context.chiefConcernEhrRowLabel,
+  };
+}
 
 /**
  * U7 — one resolved case object reaches every chart/title reader.
@@ -138,18 +151,19 @@ describe("the resolved case reaches the chart (U7)", () => {
   });
 
   it("resolveChartFieldsForScenario reads the passed case's patient opening instead of the bank", () => {
-    const fields = resolveChartFieldsForScenario(AUTHORED_ID, resolvedCase);
+    const fields = chartFieldsForScenario(AUTHORED_ID, resolvedCase);
     expect(fields.chiefConcern).toBe("Doctor, I have been wheezing all night");
     expect(fields.chiefConcernEhrRowLabel).toBe("Chief concern");
 
-    const bank = resolveChartFieldsForScenario("ed_chest_pain_priority_v1");
+    const bank = chartFieldsForScenario("ed_chest_pain_priority_v1");
     expect(bank.chiefConcern).toBe("It feels heavy, like someone is sitting on my chest.");
   });
 
   it("a resolved case with no patient opening charts not charted, not the bank's opening", () => {
-    const fields = resolveChartFieldsForScenario(AUTHORED_ID, {
+    const noPatientOpening = {
       actors: [{ actorId: "nurse_lee_v1", role: "nurse", displayName: "Nurse Lee" }],
-    });
+    };
+    const fields = chartFieldsForScenario(AUTHORED_ID, noPatientOpening);
     expect(fields.chiefConcern).toBe("Not charted — obtain chief concern during the encounter");
     expect(fields.chiefConcernAuthorship).toBe("unauthored");
   });

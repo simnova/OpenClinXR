@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { stationContextForScenario } from "./station-context.js";
-import { resolveInitialVitalsForScenario } from "./station-vitals.js";
+import { stationContextForScenario } from "@openclinxr/xr-station";
+
+// The vitals resolver is reached through the published station context, which
+// carries its fields verbatim (initialVitals/initialVitalsAuthorship/
+// presentedAsChartedVitals/vitalsEhrRowLabel). Same inputs, same expected values.
+function initialVitalsForScenario(
+  scenarioId: string,
+  scenario?: Parameters<typeof stationContextForScenario>[0]["scenario"],
+) {
+  const context = stationContextForScenario({ scenarioId, scenario });
+  return {
+    rawValue: context.initialVitals,
+    authorshipStatus: context.initialVitalsAuthorship,
+    presentedAsChartedVitals: context.presentedAsChartedVitals,
+    ehrRowLabel: context.vitalsEhrRowLabel,
+  };
+}
 
 const VITALS = {
   systolicMmHg: 152,
@@ -13,7 +28,7 @@ const VITALS = {
 
 describe("chart vitals from the clinical block (U6)", () => {
   it("an approved case charts its authored first vitals with units", () => {
-    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+    const resolved = initialVitalsForScenario("authored_breathlessness_v1", {
       status: "approved",
       clinical: { initialVitals: VITALS },
     });
@@ -26,7 +41,7 @@ describe("chart vitals from the clinical block (U6)", () => {
   });
 
   it("a draft case behaves as today: its clinical vitals are not charted", () => {
-    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+    const resolved = initialVitalsForScenario("authored_breathlessness_v1", {
       status: "draft",
       clinical: { initialVitals: VITALS },
     });
@@ -36,7 +51,7 @@ describe("chart vitals from the clinical block (U6)", () => {
   });
 
   it("missing values stay not charted and nothing is invented for the rest", () => {
-    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+    const resolved = initialVitalsForScenario("authored_breathlessness_v1", {
       status: "approved",
       clinical: { initialVitals: { spo2Percent: 89 } },
     });
@@ -44,7 +59,7 @@ describe("chart vitals from the clinical block (U6)", () => {
     expect(resolved.rawValue).not.toContain("mmHg");
     expect(resolved.rawValue).not.toContain("bpm");
 
-    const none = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+    const none = initialVitalsForScenario("authored_breathlessness_v1", {
       status: "approved",
       clinical: {},
     });
@@ -53,13 +68,13 @@ describe("chart vitals from the clinical block (U6)", () => {
   });
 
   it("legacy hardcoded readings keep their exact behaviour for bank cases", () => {
-    const resolved = resolveInitialVitalsForScenario("ed_chest_pain_priority_v1");
+    const resolved = initialVitalsForScenario("ed_chest_pain_priority_v1");
     expect(resolved.rawValue).toBe("BP 152/92, HR 104, RR 20, SpO2 96%");
     expect(resolved.authorshipStatus).toBe("legacy_hardcoded_unreviewed");
   });
 
   it("a learner view's ready chart text charts for an approved case (U6b)", () => {
-    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+    const resolved = initialVitalsForScenario("authored_breathlessness_v1", {
       status: "approved",
       chartInitialVitalsText: "HR 112 bpm",
     });
@@ -69,7 +84,7 @@ describe("chart vitals from the clinical block (U6)", () => {
   });
 
   it("a learner view's chart text is ignored for a draft case (U6b)", () => {
-    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+    const resolved = initialVitalsForScenario("authored_breathlessness_v1", {
       status: "draft",
       chartInitialVitalsText: "HR 112 bpm",
     });

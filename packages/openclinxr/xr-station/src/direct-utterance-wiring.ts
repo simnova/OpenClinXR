@@ -10,9 +10,9 @@
  * display name so "Lay2 Relative, ..." still reaches the relative.
  */
 
-import type { StationApiClient } from "./api-client.js";
-import { sendDirectActorUtterance } from "./direct-actor-turn.js";
-import type { ActorMovementSummary, ValidatedActorMovementClip } from "./actor-movement.js";
+import type { StationApiClient } from "@xr-station-lib/station-api";
+import { sendDirectActorUtterance } from "@xr-station-lib/station-api";
+import type { ActorMovementSummary, ValidatedActorMovementClip } from "@xr-station-lib/actor-movement";
 
 export interface DirectUtteranceCastActorInput {
   actorId: string;

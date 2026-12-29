@@ -19,7 +19,7 @@ import {
   type ActorMovementSummary,
   type ValidatedActorMovementClip,
   validateActorMovementResponse,
-} from "./actor-movement.js";
+} from "@xr-station-lib/actor-movement";
 
 export interface DirectActorTurnDeps {
   client: Pick<StationApiClient, "requestActorResponse" | "getActorMovement">;

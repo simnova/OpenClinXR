@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyGltfEquipmentFootprintFit,
   normalizeGltfEquipmentMount,
   planStationEquipmentMounts,
   REAL_EQUIPMENT_GLTF_BY_ID,
-} from "./station-equipment.js";
+} from "@openclinxr/xr-station";
 import { Box3, BoxGeometry, Group, Mesh } from "three";
 
 describe("gltf equipment mount normalization (#258)", () => {
@@ -235,11 +234,17 @@ describe("gltf equipment footprint fit (#266 / #268)", () => {
     const worldSpan = new Box3().setFromObject(slot);
     expect(worldSpan.max.x - worldSpan.min.x).toBeLessThanOrEqual(0.38 + 1e-4);
 
-    // Direct call on an already-fitted GLB is a no-op.
+    // The same already-fitted GLB through the public mount path is a no-op:
+    // normalizeGltfEquipmentMount applies the footprint fit on a floor mount.
     const direct = new Group();
     const directBox = new Mesh(new BoxGeometry(0.3, 0.8, 0.2));
     direct.add(directBox);
-    applyGltfEquipmentFootprintFit(direct, "bedside_monitor_equipment");
+    const directSlot = new Group();
+    directSlot.position.set(0.95, 0, 0.98);
+    directSlot.userData["openClinXrEquipmentId"] = "bedside_monitor_equipment";
+    normalizeGltfEquipmentMount(direct, directSlot);
+    directSlot.add(direct);
+    directSlot.updateMatrixWorld(true);
     expect(directBox.matrixWorld.elements[0]).toBeCloseTo(1, 5);
     expect(directBox.matrixWorld.elements[10]).toBeCloseTo(1, 5);
   });

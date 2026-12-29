@@ -323,15 +323,6 @@ packages/openclinxr/xr-scene/src/strand-hair/hair-multiple-scattering.test.ts
 packages/openclinxr/xr-scene/src/strand-hair/load-strand-hair.test.ts
 packages/openclinxr/xr-scene/src/strand-hair/resolved-hair-pass.test.ts
 packages/openclinxr/xr-scene/src/strand-hair/strand-hair.test.ts
-packages/openclinxr/xr-station/src/actor-movement.test.ts
-packages/openclinxr/xr-station/src/api-client.test.ts
-packages/openclinxr/xr-station/src/capture-shadow-map.test.ts
-packages/openclinxr/xr-station/src/direct-actor-turn.test.ts
-packages/openclinxr/xr-station/src/direct-utterance-wiring.test.ts
-packages/openclinxr/xr-station/src/station-environment.test.ts
-packages/openclinxr/xr-station/src/station-equipment.test.ts
-packages/openclinxr/xr-station/src/station-vitals-clinical.test.ts
-packages/openclinxr/xr-station/src/the-resolved-case-reaches-the-chart.test.ts
 packages/openclinxr/xr-sync-client/src/actor-voice.test.ts
 packages/openclinxr/xr-sync-client/src/direct-utterance.test.ts
 packages/openclinxr/xr-sync-client/src/disconnect-rejects-pending-intents.test.ts

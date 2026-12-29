@@ -12,7 +12,7 @@ import {
   isCaptureShadowPath,
   markActorCastShadow,
   markFloorReceiveShadow,
-} from "./capture-shadow-map.js";
+} from "@xr-station-lib/capture-shadow";
 
 describe("capture-shadow-map (#249)", () => {
   it("capture path is active only when a capture mode param is present", () => {

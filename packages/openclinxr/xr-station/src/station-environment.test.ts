@@ -68,7 +68,7 @@ import { describe, expect, it } from "vitest";
  *   0x8b6914 depth 2.55 — both axes differ by construction.
  */
 
-const load = async () => import("./station-environment.js") as Promise<Record<string, unknown>>;
+const load = async () => import("@openclinxr/xr-station") as Promise<Record<string, unknown>>;
 
 type BuiltShell = {
   userData?: Record<string, unknown>;

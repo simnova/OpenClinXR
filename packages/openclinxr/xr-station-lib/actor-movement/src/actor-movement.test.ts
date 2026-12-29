@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateActorMovementResponse } from "./actor-movement.js";
+import { validateActorMovementResponse } from "@xr-station-lib/actor-movement";
 
 const frames = 90;
 function clipResponse(overrides: Record<string, unknown> = {}) {
