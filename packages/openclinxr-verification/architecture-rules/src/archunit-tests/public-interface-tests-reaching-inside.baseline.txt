@@ -94,7 +94,6 @@ packages/openclinxr/motion-compiler/src/the-region-anchors-come-from-a-real-asse
 packages/openclinxr/motion-compiler/src/the-resolved-clip-id-is-what-the-compiler-produces.test.ts
 packages/openclinxr/motion-compiler/src/the-seed-is-derived-from-five-case-inputs.test.ts
 packages/openclinxr/motion-compiler/src/the-skeleton-profile-comes-from-a-real-rig.test.ts
-packages/openclinxr/png-measure/src/entrypoints.test.ts
 packages/openclinxr/rest/src/api-application.test.ts
 packages/openclinxr/rest/src/exam-request-detection.test.ts
 packages/openclinxr/rest/src/motion-service-port.test.ts

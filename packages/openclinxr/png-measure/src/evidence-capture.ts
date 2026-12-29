@@ -1,12 +1,8 @@
 /**
- * Public evidence-capture subpath: the capture-grading verdict used by evidence tests
- * (class "evidence"). General PNG measurement lives on "."; apps and tools keep
- * their own entrypoints.
+ * Public evidence-capture subpath. No exports: the capture-grading verdict
+ * (`classifyCaptureFrame` and its ceiling) had no production or tool consumer
+ * after surface S3 unpublished it, so the dead reader was deleted (RI6).
+ * The subpath is kept empty so existing importers of the entrypoint do not break.
  */
 
-/** Classify a capture PNG as uniform (rendered nothing) or not; null means undetermined. */
-
-/** The uniform/not-uniform verdict plus the viewport sd and non-black share behind it. */
-
-/** Viewport-luminance-sd ceiling at or below which a frame counts as uniform. */
-
+export {};

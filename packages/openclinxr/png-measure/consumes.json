@@ -17,38 +17,6 @@
         "name": "decodePng",
         "kind": "runtime",
         "via": "own-test"
-      },
-      {
-        "name": "regionLuminance",
-        "kind": "runtime",
-        "via": "own-test"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/png-measure",
-    "entrypoint": "./evidence-capture",
-    "names": [
-      {
-        "name": "classifyCaptureFrame",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "UNIFORM_SD_CEILING",
-        "kind": "runtime",
-        "via": "own-test"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/png-measure",
-    "entrypoint": "./evidence-png",
-    "names": [
-      {
-        "name": "regionLuminance",
-        "kind": "runtime",
-        "via": "own-test"
       }
     ]
   }

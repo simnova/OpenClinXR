@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import * as evidencePng from "./evidence-png.js";
-import { decodePng } from "./index.js";
-import { classifyCaptureFrame, regionLuminance, UNIFORM_SD_CEILING } from "./png-region-luminance.js";
+import { decodePng } from "@openclinxr/png-measure";
+import * as evidencePng from "@openclinxr/png-measure/evidence-png";
 
 /**
  * Entrypoint wiring: every published symbol resolves. A name missing from an entrypoint
@@ -12,12 +11,6 @@ import { classifyCaptureFrame, regionLuminance, UNIFORM_SD_CEILING } from "./png
 describe("png-measure entrypoints", () => {
   it("publishes general measurement on '.'", () => {
     expect(typeof decodePng).toBe("function");
-    expect(typeof regionLuminance).toBe("function");
-  });
-
-  it("publishes the capture-grading verdict on './evidence-capture'", () => {
-    expect(typeof classifyCaptureFrame).toBe("function");
-    expect(UNIFORM_SD_CEILING).toBe(9.22);
   });
 
   it("publishes no duplicate on './evidence-png' (S8 one entry per name)", () => {
@@ -27,7 +20,5 @@ describe("png-measure entrypoints", () => {
   it("rejects non-PNG bytes without throwing", () => {
     const junk = new Uint8Array([1, 2, 3]);
     expect(decodePng(junk)).toBeNull();
-    expect(regionLuminance(junk)).toBeNull();
-    expect(classifyCaptureFrame(junk)).toBeNull();
   });
 });
