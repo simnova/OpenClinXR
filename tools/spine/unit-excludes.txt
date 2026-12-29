@@ -1,6 +1,7 @@
 apps/arena/viseme-audio-clock/grok-voice/grok-voice.test.ts writes
 apps/ui-xr/src/the-runtime-reproduces-the-frozen-room-digest.test.ts cwd
 packages/cellix/config-vitest/src/cold-task-graph.test.ts spawn
+packages/cellix/server-mongodb-memory-mock/src/index.integration.test.ts integration
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/workspace-architecture.test.ts python
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/xr-sync-server-has-no-import-cycles.test.ts ratchet
 packages/openclinxr/agent-loop/src/slice-team.test.ts volumes
@@ -9,6 +10,7 @@ packages/openclinxr/data-mongodb/src/api-mongo-boot.integration.test.ts integrat
 packages/openclinxr/data-mongodb/src/api-persistence-sink.integration.test.ts integration
 packages/openclinxr/data-mongodb/src/exam-form-encounter-bundle-pin-repository.integration.test.ts integration
 packages/openclinxr/data-mongodb/src/mongodb-repositories.integration.test.ts integration
+packages/openclinxr/data-sources-mongoose-models/src/encounter-asset-generation-job-repository.integration.test.ts integration
 packages/openclinxr/factory-station-core/src/aisha-sweater-stage-is-registered.test.ts python
 packages/openclinxr/factory-station-core/src/post-export-stage-accessor-digest-reader-guard.test.ts cwd
 packages/openclinxr/factory-stations/src/clothing_consume/the-clothing-consume-station-builds-per-actor-bodies.test.ts blender

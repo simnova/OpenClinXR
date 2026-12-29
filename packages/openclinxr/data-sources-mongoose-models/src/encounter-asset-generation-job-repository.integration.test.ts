@@ -6,19 +6,26 @@ import {
   processEncounterAssetGenerationQueueMessage,
 } from "@openclinxr/capability-gateway";
 import { createEncounterAssetGenerationJobModel, EncounterAssetGenerationJobMongooseRepository } from "@openclinxr/data-sources-mongoose-models";
-import { createMongooseMemoryTestContext, type MongooseMemoryTestContext } from "./mongoose-memory-context.js";
+import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+import { Mongoose } from "mongoose";
+
+type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestContext>>;
 
 describe("Encounter asset generation job Mongoose repository", () => {
-  let context: MongooseMemoryTestContext;
+  let context: MongoMemoryTestContext;
+  let mongoose: Mongoose;
   let repository: EncounterAssetGenerationJobMongooseRepository;
 
   beforeAll(async () => {
-    context = await createMongooseMemoryTestContext();
-    repository = new EncounterAssetGenerationJobMongooseRepository(createEncounterAssetGenerationJobModel(context.mongoose));
+    context = await createMongoMemoryTestContext();
+    mongoose = new Mongoose();
+    await mongoose.connect(context.server.getUri());
+    repository = new EncounterAssetGenerationJobMongooseRepository(createEncounterAssetGenerationJobModel(mongoose));
     await repository.ensureIndexes();
   }, 120_000);
 
   afterAll(async () => {
+    await mongoose?.disconnect();
     await context?.close();
   });
 

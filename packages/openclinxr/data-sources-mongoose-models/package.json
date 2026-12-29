@@ -16,14 +16,14 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/encounter-asset-generation-job-model.test.ts src/encounter-asset-generation-job-repository.test.ts src/mongoose-memory-context.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/encounter-asset-generation-job-model.test.ts",
+    "test:integration": "vitest run --root . --config vitest.integration.config.ts integration.test"
   },
   "dependencies": {
     "mongoose": "catalog:",
     "@openclinxr/capability-gateway": "workspace:*"
   },
   "devDependencies": {
-    "mongodb-memory-server": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",

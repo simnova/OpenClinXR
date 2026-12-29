@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/index.test.ts"
+    "test:integration": "vitest run --root . --config vitest.integration.config.ts integration.test"
   },
   "dependencies": {
     "@server-mongodb-memory-mock-lib/port-retry": "workspace:*",
