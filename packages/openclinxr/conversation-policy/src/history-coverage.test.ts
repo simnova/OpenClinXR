@@ -104,4 +104,84 @@ describe("history-taking coverage", () => {
     const parent = domainsForTraceTag("peds_asthma_parent_anxiety_v1", "family_communication");
     expect(parent.map((d) => d.domainId)).toContain("parent_communication");
   });
+
+  it("does not credit keyword substrings inside other words (false positives)", () => {
+    const spec = buildHistoryTakingCoverageSpec(pediatricAsthmaScenario);
+    const prev = initialHistoryTakingCoverageState(spec);
+
+    const medication = updateHistoryTakingCoverage(
+      prev,
+      { learnerUtterance: "Does she take any medication?" },
+      spec,
+    );
+    expect(medication.newlyCoveredDomainIds).toEqual([]);
+    expect(medication.state.coveredDomainIds).toEqual([]);
+
+    const location = updateHistoryTakingCoverage(
+      prev,
+      { learnerUtterance: "Can you show me the location?" },
+      spec,
+    );
+    expect(location.newlyCoveredDomainIds).toEqual([]);
+    expect(location.state.coveredDomainIds).toEqual([]);
+
+    const moment = updateHistoryTakingCoverage(
+      prev,
+      { learnerUtterance: "One moment please" },
+      spec,
+    );
+    expect(moment.newlyCoveredDomainIds).toEqual([]);
+    expect(moment.state.coveredDomainIds).toEqual([]);
+  });
+
+  it("still matches whole-word keywords and intended inflections", () => {
+    const spec = buildHistoryTakingCoverageSpec(pediatricAsthmaScenario);
+    const prev = initialHistoryTakingCoverageState(spec);
+
+    const cat = updateHistoryTakingCoverage(
+      prev,
+      { learnerUtterance: "Do you have a cat at home?" },
+      spec,
+    );
+    expect(cat.newlyCoveredDomainIds).toContain("trigger_history");
+
+    const triggered = updateHistoryTakingCoverage(
+      prev,
+      { learnerUtterance: "What triggered this?" },
+      spec,
+    );
+    expect(triggered.newlyCoveredDomainIds).toContain("trigger_history");
+
+    const puffs = updateHistoryTakingCoverage(
+      prev,
+      { learnerUtterance: "How many puffs of her inhaler?" },
+      spec,
+    );
+    expect(puffs.newlyCoveredDomainIds).toContain("inhaler_history");
+
+    const o2 = updateHistoryTakingCoverage(
+      prev,
+      { learnerUtterance: "Can we start O2?" },
+      spec,
+    );
+    expect(o2.newlyCoveredDomainIds).toContain("oxygen_request");
+
+    // Inflections named in task: cats, triggers, triggered, inhalers, puffs, allergies, parents, documented
+    const inflections = updateHistoryTakingCoverage(
+      prev,
+      {
+        learnerUtterance:
+          "Any cats or allergies? Her parents said triggers were documented and inhalers helped after puffs.",
+      },
+      spec,
+    );
+    expect(inflections.newlyCoveredDomainIds).toEqual(
+      expect.arrayContaining([
+        "trigger_history",
+        "inhaler_history",
+        "parent_communication",
+        "patient_note_submitted",
+      ]),
+    );
+  });
 });
