@@ -4,4 +4,4 @@ export {
   type FacultyCompileLockRow,
   facultyCompileLockIdentityMoved,
   mergeFacultyCompileLockRows,
-} from "./faculty-compile-lock.js";
+} from "@ui-route-admin-lib/env-queue";

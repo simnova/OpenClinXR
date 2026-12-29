@@ -4,5 +4,17 @@
   ],
   "tags": [
     "production"
-  ]
+  ],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_ROOT$/packages/openclinxr/ui-route-admin-lib/env-queue/src/**"
+      ]
+    },
+    "test:unit": {
+      "inputs": [
+        "$TURBO_ROOT$/packages/openclinxr/ui-route-admin-lib/env-queue/src/**"
+      ]
+    }
+  }
 }

@@ -1,0 +1,39 @@
+{
+  "name": "@ui-route-admin-lib/authoring",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root .",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/dialogue-seed-authoring-panel.test.tsx src/the-worldview-authors-phenotype-identity-numbers.test.tsx src/the-worldview-authors-phenotype-pose-and-accessories.test.tsx"
+  },
+  "dependencies": {
+    "@ui-route-admin-lib/dialogue-preview": "workspace:*",
+    "antd": "catalog:",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "jsdom": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

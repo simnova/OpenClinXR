@@ -21,14 +21,14 @@ import type {
   AdminRuntimeSelectionReviewPacket,
   AdminRuntimeProtocolPosture,
   AdminRealtimeVoicePosture,
-} from "./admin-review-types.js";
-import { SeedWorldviewQueue } from "./seed-worldview-queue.js";
-import type { PlacementAuthorValue } from "./environment-generation-queue-panel.js";
-import { formatDuration } from "./formatters.js";
+} from "@ui-route-admin-lib/review-promotion";
+import { SeedWorldviewQueue } from "@ui-route-admin-lib/env-queue";
+import type { PlacementAuthorValue } from "@ui-route-admin-lib/env-queue";
+import { formatDuration } from "@ui-route-admin-lib/review-promotion";
 import { formatStationQueueBlocker, formatMinutes } from "./scenario-bank-maturity-panel.js";
-import { ReadinessMetric } from "./status-view-model.js";
-import { SeedExamReadinessBoundaryPanel } from "./seed-exam-readiness-boundary-panel.js";
-import { RuntimeSelectionReviewPacketPanel } from "./runtime-selection-review-packet-panel.js";
+import { ReadinessMetric } from "@ui-route-admin-lib/env-queue";
+import { SeedExamReadinessBoundaryPanel } from "@ui-route-admin-lib/review-promotion";
+import { RuntimeSelectionReviewPacketPanel } from "@ui-route-admin-lib/review-promotion";
 import { FacultyEncounterBundlePromotionHost } from "./encounter-bundle-promotion/index.js";
 
 /** Compile payload the worldview queue hands to compileEncounter (F2b-1d: restored pre-F2 wiring). */
@@ -38,7 +38,7 @@ export type SeedBlueprintCompileGraph = {
   stationPayloads?: Partial<Record<string, Record<string, unknown>>> | undefined;
 };
 import { QueueReviewSnapshotHistory } from "./queue-review-snapshot-history.js";
-import { useFacultyCompileLocks } from "./faculty-compile-lock.js";
+import { useFacultyCompileLocks } from "@ui-route-admin-lib/env-queue";
 import { FactoryRunProgressPanel } from "@openclinxr/ui-shared/factory-run-progress-panel";
 import { fetchFactoryRunTable, type FactoryRunTable } from "@openclinxr/ui-shared/factory-run-table-client";
 

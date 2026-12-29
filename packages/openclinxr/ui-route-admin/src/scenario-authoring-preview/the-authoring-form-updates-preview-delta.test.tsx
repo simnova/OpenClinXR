@@ -2,8 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { CaseAuthoringWorkbench } from "../case-authoring-workbench.js";
-import { STALE_REVIEW_IDENTITY_REFUSAL } from "./types.js";
+import { CaseAuthoringWorkbench } from "@openclinxr/ui-route-admin/case-authoring-workbench";
+import { STALE_REVIEW_IDENTITY_REFUSAL } from "@ui-route-admin-lib/scenario-preview";
 
 describe("the authoring form updates the live preview delta", () => {
   beforeAll(() => {

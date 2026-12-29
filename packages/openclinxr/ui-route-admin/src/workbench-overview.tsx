@@ -1,7 +1,7 @@
 import { adminWorkbenchCapabilityTags } from "@openclinxr/ui-shared";
 import { Card, Space, Steps, Tag, Typography } from "antd";
 import { Link } from "react-router";
-import { capabilityTagColor } from "./formatters.js";
+import { capabilityTagColor } from "@ui-route-admin-lib/review-promotion";
 
 /** One workbench card: the route's path, label and one-line description. */
 export interface WorkbenchOverviewRoute {

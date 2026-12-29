@@ -18,7 +18,7 @@ import {
   Typography,
 } from "antd";
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from "react";
-import { ActorPhenotypeFields } from "./actor-phenotype-fields.js";
+import { ActorPhenotypeFields } from "@ui-route-admin-lib/authoring";
 import { ActorTouchResponseFields } from "./actor-touch-response-fields.js";
 import { AssetNeedsPanel } from "./asset-needs-panel.js";
 import {
@@ -42,7 +42,7 @@ import {
 import { EmotionPolicyPanel } from "./emotion-policy-panel.js";
 import { EncounterEnvironmentPanel } from "./encounter-environment-panel.js";
 import { EquipmentPanel } from "./equipment-panel.js";
-import { buildNewCaseScenario } from "./new-case-model.js";
+import { buildNewCaseScenario } from "@ui-route-admin-lib/new-case";
 import { LiveAuthoringPreview } from "./scenario-authoring-preview/live-authoring-preview.js";
 
 const { TextArea } = Input;

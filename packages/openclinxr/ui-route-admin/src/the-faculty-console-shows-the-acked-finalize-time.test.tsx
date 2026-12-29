@@ -2,7 +2,31 @@ import "@testing-library/jest-dom/vitest";
 import type { EncounterSnapshot } from "@openclinxr/xr-sync-client";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { FacultyReviewConsole } from "./faculty-review-console.js";
+import { MemoryRouter } from "react-router";
+import { FacultyReviewRoute } from "@openclinxr/ui-route-admin";
+
+const syncStub = vi.hoisted(() => ({
+  connectFn: async (): Promise<unknown> => {
+    throw new Error("sync connect not stubbed");
+  },
+}));
+
+vi.mock("@openclinxr/xr-sync-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@openclinxr/xr-sync-client")>();
+  return { ...actual, connect: (...args: unknown[]) => syncStub.connectFn(...(args as [])) };
+});
+
+function renderConsole(rubric?: typeof RUBRIC) {
+  const search = new URLSearchParams({ sync: "ws://127.0.0.1:9/faculty" });
+  if (rubric !== undefined) {
+    search.set("rubric", JSON.stringify(rubric));
+  }
+  return render(
+    <MemoryRouter initialEntries={[`/faculty-review?${search}`]}>
+      <FacultyReviewRoute />
+    </MemoryRouter>,
+  );
+}
 
 // FOLLOWUP r2: one block element per fact line (sign-off, stations, rubric,
 // scored, station scores, action row, finalized, reject), faculty-readable labels
@@ -62,15 +86,21 @@ function lobbySnapshot(reviewFinalized: boolean, unscored: string[] = []): Encou
   } as EncounterSnapshot;
 }
 
-function stubHarness(outcome: { serverTs: number } | { rejectReason: string }, unscored: string[] = []): {
+function stubHarness(
+  outcome: { serverTs: number } | { rejectReason: string },
+  unscored: string[] = [],
+  sendIntentImpl?: (kind: string, payload: unknown) => Promise<unknown>,
+): {
   sent: Array<{ kind: string; payload: unknown }>;
-  connectFn: () => Promise<unknown>;
 } {
   const sent: Array<{ kind: string; payload: unknown }> = [];
   let listener: ((snapshot: EncounterSnapshot) => void) | undefined;
   const connection = {
     sessionId: "faculty-stub",
     sendIntent: async (kind: string, payload: unknown = {}) => {
+      if (sendIntentImpl) {
+        return sendIntentImpl(kind, payload);
+      }
       sent.push({ kind, payload });
       if ("rejectReason" in outcome) {
         return { status: "reject", seq: sent.length, reason: outcome.rejectReason, rttMs: 1 };
@@ -89,7 +119,8 @@ function stubHarness(outcome: { serverTs: number } | { rejectReason: string }, u
     },
     leave: async () => undefined,
   };
-  return { sent, connectFn: async () => connection };
+  syncStub.connectFn = async () => connection;
+  return { sent };
 }
 
 describe("the faculty console shows the acked finalize time", () => {
@@ -116,8 +147,8 @@ describe("the faculty console shows the acked finalize time", () => {
   });
 
   it("lists stations with turn counts, rubric item labels, per-station scores, and one server-item line per station", async () => {
-    const { connectFn } = stubHarness({ serverTs: 1800000000000 });
-    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" rubric={RUBRIC} connectFn={connectFn as never} />);
+    stubHarness({ serverTs: 1800000000000 });
+    renderConsole(RUBRIC);
 
     const list = await screen.findByRole("list", { name: "Review stations" });
     expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
@@ -154,7 +185,7 @@ describe("the faculty console shows the acked finalize time", () => {
     // CW2: a URL param naming an id the server lacks renders no glyph for it.
     const extra = [...RUBRIC, { id: "ghost-item", label: "Ghost item", checked: true }];
     const second = stubHarness({ serverTs: 1800000000000 });
-    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" rubric={extra} connectFn={second.connectFn as never} />);
+    renderConsole(extra);
     const rescored = await screen.findByRole("list", { name: "Station scores" });
     expect(rescored.textContent ?? "").not.toContain("Ghost item");
     const glyphs = [...(rescored.textContent ?? "")].filter((ch) => ch === "✓" || ch === "✗" || ch === "✕");
@@ -165,9 +196,9 @@ describe("the faculty console shows the acked finalize time", () => {
     const clickNow = 1799999400000;
     const ackTs = clickNow + 60_000;
     vi.spyOn(Date, "now").mockReturnValue(clickNow);
-    const { connectFn, sent } = stubHarness({ serverTs: ackTs });
+    const { sent } = stubHarness({ serverTs: ackTs });
     try {
-      render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" rubric={RUBRIC} connectFn={connectFn as never} />);
+      renderConsole(RUBRIC);
 
       expect(await screen.findByText("Scores: Station 1: 2 · Station 2: 2 · Station 3: 2")).toBeInTheDocument();
       expect(document.querySelector("[data-server-ts]")).toBeNull();
@@ -184,8 +215,8 @@ describe("the faculty console shows the acked finalize time", () => {
   });
 
   it("shows no finalized time before the ack lands", async () => {
-    const { connectFn } = stubHarness({ serverTs: 1800000000000 });
-    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" rubric={RUBRIC} connectFn={connectFn as never} />);
+    stubHarness({ serverTs: 1800000000000 });
+    renderConsole(RUBRIC);
 
     expect(await screen.findByText("Scores: Station 1: 2 · Station 2: 2 · Station 3: 2")).toBeInTheDocument();
     expect(document.querySelector("[data-server-ts]")).toBeNull();
@@ -198,8 +229,8 @@ describe("the faculty console shows the acked finalize time", () => {
     // plan-shared true for station 1. The console renders the server values.
     // E2 pinned here too: station 2 has no valid score file, so no items and
     // the UI shows "Station 2: not scored".
-    const { connectFn } = stubHarness({ serverTs: 1800000000000 }, ["station-2"]);
-    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" rubric={RUBRIC} connectFn={connectFn as never} />);
+    stubHarness({ serverTs: 1800000000000 }, ["station-2"]);
+    renderConsole(RUBRIC);
 
     const stationScores = await screen.findByRole("list", { name: "Station scores" });
     expect(within(stationScores).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
@@ -215,8 +246,8 @@ describe("the faculty console shows the acked finalize time", () => {
   });
 
   it("names the reject reason and shows no finalized time on reject", async () => {
-    const { connectFn, sent } = stubHarness({ rejectReason: "review-finalized" });
-    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" rubric={RUBRIC} connectFn={connectFn as never} />);
+    const { sent } = stubHarness({ rejectReason: "review-finalized" });
+    renderConsole(RUBRIC);
 
     expect(await screen.findByText("Scores: Station 1: 2 · Station 2: 2 · Station 3: 2")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Finalize" }));
@@ -227,22 +258,17 @@ describe("the faculty console shows the acked finalize time", () => {
   });
 
   it("shows the connection error when joining the review lobby rejects", async () => {
-    const connectFn = vi.fn().mockRejectedValue(new Error("socket unavailable"));
-    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" connectFn={connectFn as never} />);
+    syncStub.connectFn = vi.fn().mockRejectedValue(new Error("socket unavailable"));
+    renderConsole();
 
     expect(await screen.findByText("Review connection failed: socket unavailable")).toBeInTheDocument();
   });
 
   it("shows the finalize error when sendIntent rejects", async () => {
-    const harness = stubHarness({ serverTs: 1800000000000 });
-    const connectFn = async () => {
-      const connection = await harness.connectFn();
-      return {
-        ...connection as object,
-        sendIntent: vi.fn().mockRejectedValue(new Error("review write unavailable")),
-      };
-    };
-    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" connectFn={connectFn as never} />);
+    stubHarness({ serverTs: 1800000000000 }, [], async () => {
+      throw new Error("review write unavailable");
+    });
+    renderConsole();
 
     await screen.findByRole("list", { name: "Review stations" });
     fireEvent.click(screen.getByRole("button", { name: "Finalize" }));

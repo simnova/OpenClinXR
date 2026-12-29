@@ -1,11 +1,11 @@
 import { createContext, useContext, type ReactElement, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Alert, Button, Space, Spin, Tag, Typography } from "antd";
-import type { AdminControlPlaneClient, AdminScenario, AdminScenarioBankMaturityReport, AdminScenarioBankExamSequenceProjection, AdminDynamicEncounterFactoryPlanningProjection } from "./admin-review-types.js";
-import { countActorCommunicationProfiles, formatActorCommunicationProfileCoverage, formatScenarioGovernanceNotice, uniqueValues } from "./formatters.js";
+import type { AdminControlPlaneClient, AdminScenario, AdminScenarioBankMaturityReport, AdminScenarioBankExamSequenceProjection, AdminDynamicEncounterFactoryPlanningProjection } from "@ui-route-admin-lib/review-promotion";
+import { countActorCommunicationProfiles, formatActorCommunicationProfileCoverage, formatScenarioGovernanceNotice, uniqueValues } from "@ui-route-admin-lib/review-promotion";
 import { scenarioReviewGateEntries, scenarioStatusColor, reviewGateColor } from "./scenario-bank-maturity-panel.js";
 import { ScenarioBankMaturityPanel } from "./scenario-bank-maturity-panel.js";
-import { ReadinessMetric } from "./status-view-model.js";
+import { ReadinessMetric } from "@ui-route-admin-lib/env-queue";
 
 export type ScenarioBankWorkbenchState =
   | { status: "loading" }

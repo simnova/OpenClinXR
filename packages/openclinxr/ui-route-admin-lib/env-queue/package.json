@@ -1,0 +1,45 @@
+{
+  "name": "@ui-route-admin-lib/env-queue",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root .",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/environment-generation-queue-panel.test.tsx src/the-worldview-header-shows-case-and-compile-versions.test.tsx src/the-worldview-placement-nodes-author-plant-and-support.test.tsx src/the-worldview-room-node-edits-infinigen-prompt.test.tsx"
+  },
+  "dependencies": {
+    "@openclinxr/asset-registry": "workspace:*",
+    "@openclinxr/case-authoring": "workspace:*",
+    "@openclinxr/factory-station-core": "workspace:*",
+    "@openclinxr/ui-shared": "workspace:*",
+    "@ui-route-admin-lib/compile-edge": "workspace:*",
+    "@ui-route-admin-lib/review-promotion": "workspace:*",
+    "antd": "catalog:",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*",
+    "@openclinxr/domain": "workspace:*",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "jsdom": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

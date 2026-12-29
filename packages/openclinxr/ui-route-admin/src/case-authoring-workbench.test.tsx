@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { Form } from "antd";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { ActorPhenotypeFields } from "./actor-phenotype-fields.js";
+import { ActorPhenotypeFields } from "@ui-route-admin-lib/authoring";
 import {
   exportScenarioJson,
   mergeFormValuesIntoScenario,
@@ -15,7 +15,7 @@ import {
   type ScenarioFormValues,
   scenarioToFormValues,
 } from "@openclinxr/case-authoring";
-import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
+import { CaseAuthoringWorkbench } from "@openclinxr/ui-route-admin/case-authoring-workbench";
 
 function PhenotypeExportHarness() {
   const initialValues = scenarioToFormValues(edChestPainScenario);

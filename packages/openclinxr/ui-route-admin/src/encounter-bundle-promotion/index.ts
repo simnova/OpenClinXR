@@ -1,10 +1,10 @@
-export { EncounterBundlePromotionPanel } from "./encounter-bundle-promotion-panel.js";
-export type { EncounterBundlePromotionPanelProps } from "./encounter-bundle-promotion-panel.js";
-export { FacultyEncounterBundlePromotionHost } from "./faculty-encounter-bundle-promotion-host.js";
+export { EncounterBundlePromotionPanel } from "@ui-route-admin-lib/review-promotion";
+export type { EncounterBundlePromotionPanelProps } from "@ui-route-admin-lib/review-promotion";
+export { FacultyEncounterBundlePromotionHost } from "@ui-route-admin-lib/review-promotion";
 export type {
   FacultyEncounterBundlePromotionClient,
   FacultyEncounterBundlePromotionHostProps,
-} from "./faculty-encounter-bundle-promotion-host.js";
+} from "@ui-route-admin-lib/review-promotion";
 export {
   collectFacultyEncounterBundleAttestations,
   collectFacultyEncounterBundleSelectionBlockers,
@@ -16,4 +16,4 @@ export {
   type FacultyEncounterBundleMemberSelection,
   type FacultyEncounterBundlePromotionSelection,
   type FacultyLearnerLaunchIdentity,
-} from "./faculty-encounter-bundle-promotion.js";
+} from "@ui-route-admin-lib/review-promotion";

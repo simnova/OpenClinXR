@@ -27,6 +27,7 @@ import { describe, expect, it } from "vitest";
  */
 
 const PKG_SRC = join(dirname(fileURLToPath(import.meta.url)), "../../../packages/openclinxr/ui-route-admin/src");
+const PANEL_SRC = join(dirname(fileURLToPath(import.meta.url)), "../../../packages/openclinxr/ui-route-admin-lib/env-queue/src");
 const SRC = dirname(fileURLToPath(import.meta.url));
 const APP = readFileSync(join(SRC, "app.tsx"), "utf8");
 const SEED_BLUEPRINT = readFileSync(join(PKG_SRC, "seed-blueprint-workbench.tsx"), "utf8");
@@ -45,7 +46,7 @@ describe("the admin app wires Compile this encounter", () => {
   });
 
   it("(4) COUNTERWEIGHT: the panel still hides the button when onCompileEncounter is omitted", () => {
-    const panel = readFileSync(join(PKG_SRC, "environment-generation-queue-panel.tsx"), "utf8");
+    const panel = readFileSync(join(PANEL_SRC, "environment-generation-queue-panel.tsx"), "utf8");
     expect(panel).toContain("{onCompileEncounter ? (");
   });
 });

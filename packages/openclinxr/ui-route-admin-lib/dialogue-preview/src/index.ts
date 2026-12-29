@@ -1,0 +1,3 @@
+/** Public interface of @ui-route-admin-lib/dialogue-preview, a part of @openclinxr/ui-route-admin. */
+export type { AuthoredDialogueSeedDraft, DialogueSeedActor, DialogueSeedAuthoringPreviewFailure, DialogueSeedAuthoringPreviewRequest, DialogueSeedAuthoringPreviewResult, DialogueSeedCatalogPreviewFn, DialogueSeedDisclosurePolicy, DialogueSeedFailure, DialogueSeedPublicationGate, FrozenActorTurnPlanPreview } from "./dialogue-seed-preview.js";
+export { ACTOR_TURN_PLAN_CLAIM_SCOPE, actorToCatalogPayload, previewAuthoredDialogueCatalog, seedToCatalogPayload, uniqueStrings, validateAuthoredDialoguePreviewResponse } from "./dialogue-seed-preview.js";

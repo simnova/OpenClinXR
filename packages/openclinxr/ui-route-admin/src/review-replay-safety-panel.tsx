@@ -1,6 +1,6 @@
 import { Tag, Typography } from "antd";
 import type { ReactElement } from "react";
-import type { AdminReviewPacketReplay } from "./admin-review-types.js";
+import type { AdminReviewPacketReplay } from "@ui-route-admin-lib/review-promotion";
 
 type ReviewPacket = NonNullable<AdminReviewPacketReplay["reviewPacket"]>;
 

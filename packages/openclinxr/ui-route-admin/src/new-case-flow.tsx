@@ -8,7 +8,7 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import { Alert, Button, Card, Input, InputNumber, Modal, Select, Space, Steps, Typography } from "antd";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { buildTryCaseInRoomUrl, isApprovedAndCompleteScenario } from "./try-case-in-room.js";
+import { buildTryCaseInRoomUrl, isApprovedAndCompleteScenario } from "@ui-route-admin-lib/review-promotion";
 import { extractScenario, extractScenarioList, scenarioToFormValues, validateScenarioDraft } from "@openclinxr/case-authoring";
 import type { CaseAuthoringApiClient } from "./case-authoring-workbench.js";
 import {
@@ -39,7 +39,7 @@ import {
   type AppearanceSexAnswer,
   type NewCaseAnswers,
   removedAutoScoredGoodPerformanceLabels,
-} from "./new-case-model.js";
+} from "@ui-route-admin-lib/new-case";
 
 /**
  * Guided new-case flow: three plain steps in front of the advanced editor.

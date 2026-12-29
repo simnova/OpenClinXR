@@ -10,11 +10,8 @@ import type {
   DialogueSeedAuthoringPreviewRequest,
   DialogueSeedAuthoringPreviewResult,
   FrozenActorTurnPlanPreview,
-} from "./dialogue-seed-authoring-panel.js";
-import {
-  AUTHORED_LOCAL_FIXTURE_PROVIDER_ID,
-  DIALOGUE_SEED_AUTHORING_CLAIM_BOUNDARY,
-} from "./dialogue-seed-authoring-panel.js";
+  DialogueSeedActor,
+} from "@ui-route-admin-lib/dialogue-preview";
 import { ScenarioAuthoringWorkspace } from "./scenario-authoring-workspace.js";
 
 /**
@@ -89,7 +86,7 @@ function frozenPreviewFromServer(seed: AuthoredDialogueSeedDraft): FrozenActorTu
     gestureClipIds: [],
     prosody: { wrapTags: [], inlineTags: [], speed: 1, droppedTags: [] },
     voiceId: `fixture-${seed.actorId}`,
-    languageProvenance: { fallbackUsed: false, providerId: AUTHORED_LOCAL_FIXTURE_PROVIDER_ID },
+    languageProvenance: { fallbackUsed: false, providerId: "authored-local-fixture" },
     claimScope: "simulated_actor_behavior",
     notEvidenceFor: ["live_provider_readiness", "clinical_validity", "exam_equivalence"],
   };
@@ -105,7 +102,7 @@ function respondLikeLandedPreviewRoute(
   if (input.request.claimLiveProvider === true) {
     return { ok: false, error: "fabricated_provider_claim", reason: "fabricated_provider_claim:live_provider" };
   }
-  if (input.request.providerId !== undefined && input.request.providerId !== AUTHORED_LOCAL_FIXTURE_PROVIDER_ID) {
+  if (input.request.providerId !== undefined && input.request.providerId !== "authored-local-fixture") {
     return {
       ok: false,
       error: "fabricated_provider_claim",
@@ -169,18 +166,19 @@ function respondLikeLandedPreviewRoute(
     },
     liveProviderEnabled: false,
     providerExecutionAllowed: false,
-    claimBoundary: DIALOGUE_SEED_AUTHORING_CLAIM_BOUNDARY,
+    claimBoundary: "authored_dialogue_catalog_preview_not_live_provider" as const,
   };
 }
+
 
 describe("the dialogue authoring workflow rejects unsafe seeds", () => {
   it("does not pull capability-gateway into the authoring workspace", () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const workspace = readFileSync(join(here, "scenario-authoring-workspace.tsx"), "utf8");
-    const panel = readFileSync(join(here, "dialogue-seed-authoring-panel.tsx"), "utf8");
     expect(workspace).not.toMatch(/capability-gateway/);
-    expect(panel).not.toMatch(/capability-gateway/);
   });
+
+
 
   it("blocks publication when two seeds share scenario, actor, prompt, and actor-local turn", async () => {
     render(

@@ -2,12 +2,12 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import { Space, Typography } from "antd";
 import { type ReactElement, useMemo } from "react";
 import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
-import {
-  DialogueSeedAuthoringPanel,
-  type AuthoredDialogueSeedDraft,
-  type DialogueSeedActor,
-  type DialogueSeedCatalogPreviewFn,
-} from "./dialogue-seed-authoring-panel.js";
+import { DialogueSeedAuthoringPanel } from "@ui-route-admin-lib/authoring";
+import type {
+  AuthoredDialogueSeedDraft,
+  DialogueSeedActor,
+  DialogueSeedCatalogPreviewFn,
+} from "@ui-route-admin-lib/dialogue-preview";
 
 export type ScenarioAuthoringWorkspaceProps = {
   initialScenario?: Scenario;

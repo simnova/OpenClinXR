@@ -2,19 +2,19 @@ import { createContext, useContext, type ReactElement, useEffect, useState } fro
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { Alert, Button, Space, Spin, Tag, Typography } from "antd";
 import { clinicalInitialVitalsText } from "@openclinxr/scenario-fixtures/scenario-bank";
-import type { AdminControlPlaneClient, AdminFacultyScenarioCase, AdminScenarioDetail, AdminScenarioPublicationReadiness } from "./admin-review-types.js";
+import type { AdminControlPlaneClient, AdminFacultyScenarioCase, AdminScenarioDetail, AdminScenarioPublicationReadiness } from "@ui-route-admin-lib/review-promotion";
 import {
   countActorCommunicationProfiles,
   formatActorCommunicationProfileCoverage,
   formatPlainLabel,
   formatScenarioGovernanceNotice,
-} from "./formatters.js";
+} from "@ui-route-admin-lib/review-promotion";
 import {
   scenarioStatusColor,
 } from "./scenario-bank-maturity-panel.js";
-import { ReadinessMetric } from "./status-view-model.js";
-import { appearanceFactsOf, assessPatientAppearance } from "./new-case-model.js";
-import { ScenarioReviewGatePanel } from "./scenario-review-gate-panel.js";
+import { ReadinessMetric } from "@ui-route-admin-lib/env-queue";
+import { appearanceFactsOf, assessPatientAppearance } from "@ui-route-admin-lib/new-case";
+import { ScenarioReviewGatePanel } from "@ui-route-admin-lib/review-promotion";
 
 export type FacultyCaseLoadError = {
   title: string;

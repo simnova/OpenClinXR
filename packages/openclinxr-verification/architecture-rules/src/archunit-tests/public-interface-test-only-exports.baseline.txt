@@ -18,8 +18,6 @@
 @openclinxr/rest-promotion-harness | inspectStageZeroStaysBlocking
 @openclinxr/rest-promotion-harness | measureBankBaseline
 @openclinxr/shared-schemas | CHILD_GARMENT_MARKS
-@openclinxr/ui-route-admin | facultyCompileLockIdentityMoved
-@openclinxr/ui-route-admin | mergeFacultyCompileLockRows
 @openclinxr/xr-dialogue | applyDialogueVisemeTimelineToRoot
 @openclinxr/xr-dialogue | buildPhonePlan
 @openclinxr/xr-humanoid-animation | playLocomotionClip

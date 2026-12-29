@@ -4,7 +4,7 @@ import {
   type AuthoringPreviewResult,
   previewAuthoringRevision,
   STALE_REVIEW_IDENTITY_REFUSAL,
-} from "./preview-authoring-revision.js";
+} from "@ui-route-admin-lib/scenario-preview";
 
 export type ScenarioAuthoringPreviewPanelProps = {
   draft: unknown;

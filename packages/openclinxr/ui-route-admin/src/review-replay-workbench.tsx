@@ -5,13 +5,13 @@ import { FacultyDispositionPanel } from "@openclinxr/ui-shared/faculty-dispositi
 import { Alert, Button, Input, Space, Spin, Tag, Typography } from "antd";
 import { createContext, type ReactElement, useContext, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import type { AdminControlPlaneClient, AdminReviewPacketReplay } from "./admin-review-types.js";
-import { FacultyAdjudicationWorkspace, fetchAssembledExamReviewPacket } from "./faculty-adjudication-workspace.js";
-import { FacultyReviewDecisionPanel } from "./faculty-review-decision-panel.js";
-import { pluralize, uniqueValues } from "./formatters.js";
-import { ReviewReplayReadinessSummaryPanel } from "./review-replay-readiness-summary-panel.js";
+import type { AdminControlPlaneClient, AdminReviewPacketReplay } from "@ui-route-admin-lib/review-promotion";
+import { FacultyAdjudicationWorkspace, fetchAssembledExamReviewPacket } from "@ui-route-admin-lib/faculty-adjudication";
+import { FacultyReviewDecisionPanel } from "@ui-route-admin-lib/review-promotion";
+import { pluralize, uniqueValues } from "@ui-route-admin-lib/review-promotion";
+import { ReviewReplayReadinessSummaryPanel } from "@ui-route-admin-lib/review-promotion";
 import { ReviewReplaySafetyPanel } from "./review-replay-safety-panel.js";
-import { ReadinessMetric } from "./status-view-model.js";
+import { ReadinessMetric } from "@ui-route-admin-lib/env-queue";
 import { clampedScoreFromInput } from "./validators.js";
 
 export type ReviewReplayWorkbenchState =

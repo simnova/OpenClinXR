@@ -8,7 +8,7 @@ import { factoryStationSchemas, productionStationIds, type ProductionStationId }
  * Three clinic-knee-pain vectors use signed components including `x: -0.55`
  * (scenario-fixtures/src/clinic-knee-pain.ts:76). The admin panel writes a
  * bare scalar `number` with `min={0}` which cannot express negative x
- * (ui-route-admin/src/environment-generation-queue-panel.tsx:123,459-460).
+ * (ui-route-admin-lib/env-queue/src/environment-generation-queue-panel.tsx:123,459-460).
  * (2) `supportSurface` is an open `string` in the station (factory-stations/src/catalog.ts:203-207)
  * but a closed union `stretcher|chair|none` in the case. The dark-factory runner
  * currently passes a POSTURE value ("supine") for supportSurface
@@ -58,7 +58,7 @@ import { factoryStationSchemas, productionStationIds, type ProductionStationId }
  * docs (shared-schemas/src/schemas.ts:210-220). Making it optional in the station
  * aligns with the case and avoids refusing valid cases that omit the offset.
  *
- * IN-SCOPE: ui-route-admin/src/environment-generation-queue-panel.tsx, ui-route-admin/src/the-worldview-placement-nodes-author-plant-and-support.test.tsx,
+ * IN-SCOPE: ui-route-admin-lib/env-queue/src/environment-generation-queue-panel.tsx, ui-route-admin-lib/env-queue/src/the-worldview-placement-nodes-author-plant-and-support.test.tsx,
  * factory-stations/src/{catalog.ts,staging/run.ts,apply-station-payload.ts}, shared-schemas/src/the-factory-station-schemas-validate.test.ts
  * OUT-OF-SCOPE: The compile node, the dark-factory stage, the runtime bundle, apps/ui-xr, and the CASE schema.
  */

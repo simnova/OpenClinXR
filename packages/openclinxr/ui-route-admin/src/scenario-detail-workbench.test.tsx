@@ -2,8 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { AdminControlPlaneClient } from "./admin-review-types.js";
-import { ScenarioDetailWorkbenchProvider, ScenarioDetailWorkbenchUI } from "./scenario-detail-workbench.js";
+import type { AdminControlPlaneClient } from "@ui-route-admin-lib/review-promotion";
+import { ScenarioDetailWorkbenchProvider, ScenarioDetailWorkbenchUI } from "@openclinxr/ui-route-admin";
 
 const FRESH_ID = "fresh_wheeze_review_v1";
 

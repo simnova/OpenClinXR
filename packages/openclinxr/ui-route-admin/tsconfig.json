@@ -67,6 +67,30 @@
     },
     {
       "path": "../xr-sync-client"
+    },
+    {
+      "path": "../ui-route-admin-lib/dialogue-preview"
+    },
+    {
+      "path": "../ui-route-admin-lib/compile-edge"
+    },
+    {
+      "path": "../ui-route-admin-lib/new-case"
+    },
+    {
+      "path": "../ui-route-admin-lib/review-promotion"
+    },
+    {
+      "path": "../ui-route-admin-lib/faculty-adjudication"
+    },
+    {
+      "path": "../ui-route-admin-lib/scenario-preview"
+    },
+    {
+      "path": "../ui-route-admin-lib/authoring"
+    },
+    {
+      "path": "../ui-route-admin-lib/env-queue"
     }
   ]
 }

@@ -4,10 +4,11 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { CaseAuthoringApiClient } from "./case-authoring-workbench.js";
-import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
-import { NewCaseFlow } from "./new-case-flow.js";
-import { buildNewCaseScenario } from "./new-case-model.js";
+import { CaseAuthoringWorkbench } from "@openclinxr/ui-route-admin/case-authoring-workbench";
+import { NewCaseFlow } from "@openclinxr/ui-route-admin/new-case-flow";
+
+type CaseAuthoringApiClient = NonNullable<Parameters<typeof CaseAuthoringWorkbench>[0]["apiClient"]>;
+import { buildNewCaseScenario } from "@ui-route-admin-lib/new-case";
 
 const HIDDEN_MARKER = "CANARY-HIDDEN-FACT-47Q";
 

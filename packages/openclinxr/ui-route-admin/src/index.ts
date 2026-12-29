@@ -69,7 +69,8 @@ export const adminPublicationGates = Object.freeze([
 
 /** The /faculty-review route: joins a finished encounter room as faculty and finalizes the review. */
 export { FacultyReviewRoute } from "./faculty-review-console.js";
-export { capabilityTagColor } from "./formatters.js";
+export { ScenarioAuthoringPreviewPanel } from "./scenario-authoring-preview/scenario-authoring-preview-panel.js";
+export { capabilityTagColor } from "@ui-route-admin-lib/review-promotion";
 export { ReviewReplayWorkbenchProvider, ReviewReplayWorkbenchUI } from "./review-replay-workbench.js";
 export { ScenarioBankWorkbenchProvider, ScenarioBankWorkbenchUI } from "./scenario-bank-workbench.js";
 export { ScenarioDetailWorkbenchProvider, ScenarioDetailWorkbenchUI } from "./scenario-detail-workbench.js";

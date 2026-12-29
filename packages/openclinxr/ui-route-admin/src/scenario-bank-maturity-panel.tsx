@@ -1,6 +1,6 @@
 import { Tag, Typography } from "antd";
 import type { ReactElement } from "react";
-import type { AdminScenario, AdminScenarioBankExamSequenceProjection, AdminScenarioBankMaturityReport } from "./admin-review-types.js";
+import type { AdminScenario, AdminScenarioBankExamSequenceProjection, AdminScenarioBankMaturityReport } from "@ui-route-admin-lib/review-promotion";
 
 export type ScenarioBankMaturityPanelProps = {
   scenarios: AdminScenario[];

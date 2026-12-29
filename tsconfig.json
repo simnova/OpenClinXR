@@ -278,6 +278,30 @@
       "path": "./packages/openclinxr/ui-recipe-view"
     },
     {
+      "path": "./packages/openclinxr/ui-route-admin-lib/dialogue-preview"
+    },
+    {
+      "path": "./packages/openclinxr/ui-route-admin-lib/compile-edge"
+    },
+    {
+      "path": "./packages/openclinxr/ui-route-admin-lib/new-case"
+    },
+    {
+      "path": "./packages/openclinxr/ui-route-admin-lib/review-promotion"
+    },
+    {
+      "path": "./packages/openclinxr/ui-route-admin-lib/faculty-adjudication"
+    },
+    {
+      "path": "./packages/openclinxr/ui-route-admin-lib/scenario-preview"
+    },
+    {
+      "path": "./packages/openclinxr/ui-route-admin-lib/authoring"
+    },
+    {
+      "path": "./packages/openclinxr/ui-route-admin-lib/env-queue"
+    },
+    {
       "path": "./packages/openclinxr/ui-route-admin"
     },
     {
