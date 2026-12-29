@@ -71,14 +71,6 @@ export function configuredExamRunId(
   return generatedRunId;
 }
 
-export function configuredExamTiming(deps: ExamRunQueryDeps): ExamRunTiming {
-  return {
-    encounterSeconds: positiveIntegerQueryParam(deps, "examEncounterSeconds", 900),
-    noteSeconds: positiveIntegerQueryParam(deps, "examNoteSeconds", 600),
-    autoAdvanceOnNoteTimeout: booleanQueryParam(deps, "examAutoAdvanceOnNoteTimeout", true),
-  };
-}
-
 export type ExamNavigationInput = {
   nextScenarioId: string;
   sequence: readonly string[];

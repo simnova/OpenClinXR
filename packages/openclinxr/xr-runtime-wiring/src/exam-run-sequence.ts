@@ -22,14 +22,6 @@ export type ExamStationContext = {
   timing: ExamRunTiming;
 };
 
-export function normalizeExamSequence(sequence: readonly string[], scenarioId: string): {
-  normalized: readonly string[];
-  index: number;
-} {
-  const normalized = sequence.includes(scenarioId) ? [...sequence] : [scenarioId, ...sequence];
-  return { normalized, index: Math.max(0, normalized.indexOf(scenarioId)) };
-}
-
 export function nextExamScenarioId(
   formRunState: ExamFormRunState | null,
   context: Pick<ExamStationContext, "sequence" | "scenarioIndex">,

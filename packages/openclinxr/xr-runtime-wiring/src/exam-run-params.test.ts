@@ -1,21 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   booleanQueryParam,
-  buildExamNavigationUrl,
+  buildExamNavigationHref,
+  buildExamRunStationOutcome,
   configuredExamRunId,
   configuredExamSequence,
-  configuredExamTiming,
-  type ExamRunQueryDeps,
-  positiveIntegerQueryParam,
-} from "./exam-run-params.js";
-import {
-  buildExamRunStationOutcome,
   findFormStationOutcome,
   formElapsedSecondForCurrentStation,
   mergeExamRunStationOutcome,
   nextExamScenarioId,
-  normalizeExamSequence,
-} from "./exam-run-sequence.js";
+  positiveIntegerQueryParam,
+  type ExamRunQueryDeps,
+} from "@openclinxr/xr-runtime-wiring";
 
 function depsFromQuery(search: string, stored: Record<string, string> = {}): {
   deps: ExamRunQueryDeps;
@@ -50,9 +46,6 @@ describe("exam-run query wiring", () => {
   });
 
   it("reads timing query params with fallbacks", () => {
-    const timing = configuredExamTiming(depsFromQuery("?examEncounterSeconds=30").deps);
-    expect(timing.encounterSeconds).toBe(30);
-    expect(timing.noteSeconds).toBe(600);
     expect(positiveIntegerQueryParam(depsFromQuery("").deps, "examEncounterSeconds", 900)).toBe(900);
     expect(booleanQueryParam(depsFromQuery("?examAutoAdvanceOnNoteTimeout=0").deps, "examAutoAdvanceOnNoteTimeout", true)).toBe(
       false,
@@ -60,9 +53,10 @@ describe("exam-run query wiring", () => {
   });
 
   it("builds the station navigation url", () => {
-    const url = buildExamNavigationUrl("https://exam.test/?scenarioId=a", {
-      nextScenarioId: "b",
+    const url = buildExamNavigationHref("https://exam.test/?scenarioId=a", "b", {
       sequence: ["a", "b"],
+      scenarioIndex: 0,
+      scenarioId: "a",
       examRunId: "run1",
       timing: { encounterSeconds: 900, noteSeconds: 600, autoAdvanceOnNoteTimeout: true },
     });
@@ -71,12 +65,9 @@ describe("exam-run query wiring", () => {
     expect(url).toContain("examEncounterSeconds=900");
   });
 
-  it("normalises the sequence and steps to the next station", () => {
-    const { normalized, index } = normalizeExamSequence(["a", "b"], "b");
-    expect(normalized).toEqual(["a", "b"]);
-    expect(index).toBe(1);
-    expect(nextExamScenarioId(null, { sequence: normalized, scenarioIndex: index })).toBeNull();
-    expect(nextExamScenarioId(null, { sequence: normalized, scenarioIndex: 0 })).toBe("b");
+  it("steps to the next station from a normalised sequence", () => {
+    expect(nextExamScenarioId(null, { sequence: ["a", "b"], scenarioIndex: 1 })).toBeNull();
+    expect(nextExamScenarioId(null, { sequence: ["a", "b"], scenarioIndex: 0 })).toBe("b");
   });
 
   it("falls back to elapsed seconds without a form run", () => {
