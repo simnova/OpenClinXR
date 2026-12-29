@@ -146,7 +146,10 @@ export class MongoScenarioReviewDecisionRepository {
   }
 
   async ensureIndexes(): Promise<void> {
-    await this.collection.createIndex({ scenarioId: 1, version: 1, reviewerRole: 1, reviewedAt: 1 }, { unique: true });
+    // Non-unique on purpose: decisions are an append-only audit trail, so the
+    // same scenario/version/role/timestamp may legitimately be signed twice
+    // (a re-review after changes were requested) and both records must stay.
+    await this.collection.createIndex({ scenarioId: 1, version: 1, reviewerRole: 1, reviewedAt: 1 });
     await this.collection.createIndex({ scenarioId: 1, version: 1, reviewedAt: 1, reviewerRole: 1, reviewerId: 1 });
   }
 
@@ -156,16 +159,7 @@ export class MongoScenarioReviewDecisionRepository {
       ...record,
       evidenceRefs: [...record.evidenceRefs],
     };
-    await this.collection.updateOne(
-      {
-        scenarioId: storedRecord.scenarioId,
-        version: storedRecord.version,
-        reviewerRole: storedRecord.reviewerRole,
-        reviewedAt: storedRecord.reviewedAt,
-      },
-      { $set: storedRecord },
-      { upsert: true },
-    );
+    await this.collection.insertOne(storedRecord);
   }
 
   async list(): Promise<ScenarioReviewDecisionRecord[]> {

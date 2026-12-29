@@ -602,7 +602,7 @@ describe("MongoDB memory repositories", () => {
     ]);
   });
 
-  it("rejects invalid scenario review decisions before Mongo upsert", async () => {
+  it("rejects invalid scenario review decisions before storing them", async () => {
     const repository = new MongoScenarioReviewDecisionRepository(context.db);
     await repository.ensureIndexes();
 
@@ -614,6 +614,83 @@ describe("MongoDB memory repositories", () => {
     await expect(repository.list()).resolves.not.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ scenarioId: "invalid_review_decision_scenario" }),
+      ]),
+    );
+  });
+
+  it("keeps every scenario review decision when the same role and timestamp are signed again", async () => {
+    const repository = new MongoScenarioReviewDecisionRepository(context.db);
+    await repository.ensureIndexes();
+
+    const first: ScenarioReviewDecisionRecord = {
+      ...scenarioReviewDecision,
+      scenarioId: "immutable_audit_decisions_scenario",
+      reviewerRole: "legal",
+      reviewerId: "legal_001",
+      decision: "changes_requested",
+      comments: "Disclosure evidence is missing.",
+      evidenceRefs: ["evidence:immutable:legal:draft"],
+      reviewedAt: "2026-05-04T13:00:00.000Z",
+    };
+    const second: ScenarioReviewDecisionRecord = {
+      ...first,
+      decision: "approved",
+      comments: "Disclosure evidence added.",
+      evidenceRefs: ["evidence:immutable:legal:approved"],
+    };
+    await repository.save(first);
+    await repository.save(second);
+
+    const listed = (await repository.list()).filter(
+      (record) => record.scenarioId === "immutable_audit_decisions_scenario",
+    );
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(expect.arrayContaining([first, second]));
+  });
+
+  it("keeps a stated reviewer specialty, and records stored without one still load", async () => {
+    const repository = new MongoScenarioReviewDecisionRepository(context.db);
+    await repository.ensureIndexes();
+
+    await repository.save({
+      ...scenarioReviewDecision,
+      scenarioId: "rv1_decision_specialty_scenario",
+      reviewerSpecialty: "pediatrician",
+      reviewedAt: "2026-12-27T09:00:00.000Z",
+    });
+    await repository.save({
+      ...scenarioReviewDecision,
+      scenarioId: "rv1_decision_specialty_scenario",
+      reviewerId: "old_reviewer_001",
+      reviewedAt: "2026-12-27T09:05:00.000Z",
+    });
+
+    const listed = (await repository.list()).filter(
+      (record) => record.scenarioId === "rv1_decision_specialty_scenario",
+    );
+    expect(listed).toHaveLength(2);
+    expect(listed[0]?.reviewerSpecialty).toBe("pediatrician");
+    expect(listed[1]?.reviewerSpecialty).toBeUndefined();
+  });
+
+  it("rejects a reviewer specialty or role outside the fixed lists", async () => {
+    const repository = new MongoScenarioReviewDecisionRepository(context.db);
+    await repository.ensureIndexes();
+
+    await expect(repository.save({
+      ...scenarioReviewDecision,
+      scenarioId: "invalid_specialty_decision_scenario",
+      reviewerSpecialty: "surgeon",
+    } as unknown as ScenarioReviewDecisionRecord)).rejects.toThrow("reviewerSpecialty");
+    await expect(repository.save({
+      ...scenarioReviewDecision,
+      scenarioId: "invalid_role_decision_scenario",
+      reviewerRole: "unapproved_role",
+    } as unknown as ScenarioReviewDecisionRecord)).rejects.toThrow("reviewerRole");
+    await expect(repository.list()).resolves.not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ scenarioId: "invalid_specialty_decision_scenario" }),
+        expect.objectContaining({ scenarioId: "invalid_role_decision_scenario" }),
       ]),
     );
   });

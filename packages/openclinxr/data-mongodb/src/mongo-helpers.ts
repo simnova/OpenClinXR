@@ -8,7 +8,7 @@ import {
   FACULTY_SCORE_DRAFT_CLAIM_SCOPE,
   FACULTY_SCORE_DRAFT_NOT_EVIDENCE_FOR,
 } from "@openclinxr/review-workflow";
-import { type TraceEvent, validateTraceEvent } from "@openclinxr/shared-schemas";
+import { isReviewerSpecialty, type TraceEvent, validateTraceEvent } from "@openclinxr/shared-schemas";
 import type { FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
 
 export function assertValidTraceEvent(event: TraceEvent): void {
@@ -81,10 +81,22 @@ export function cloneFacultyReviewDecisionRecord(record: FacultyReviewDecisionRe
   };
 }
 
+const scenarioReviewDecisionRoles = ["clinical", "psychometric", "legal", "simulationQa"] as const;
+const scenarioReviewDecisionValues = ["approved", "changes_requested"] as const;
+
 export function assertValidScenarioReviewDecision(record: ScenarioReviewDecisionRecord): void {
   const errors = [
     ...(record.scenarioId.trim().length === 0 ? ["scenarioId is required"] : []),
+    ...(!(scenarioReviewDecisionRoles as readonly string[]).includes(record.reviewerRole)
+      ? [`reviewerRole must be one of: ${scenarioReviewDecisionRoles.join(", ")}`]
+      : []),
     ...(record.reviewerId.trim().length === 0 ? ["reviewerId is required"] : []),
+    ...(record.reviewerSpecialty !== undefined && !isReviewerSpecialty(record.reviewerSpecialty)
+      ? ["reviewerSpecialty must be one of: pediatrician, clinician, psychometrician, legal, simulation_qa"]
+      : []),
+    ...(!(scenarioReviewDecisionValues as readonly string[]).includes(record.decision)
+      ? [`decision must be one of: ${scenarioReviewDecisionValues.join(", ")}`]
+      : []),
     ...(record.evidenceRefs.length === 0 || record.evidenceRefs.some((ref) => ref.trim().length === 0)
       ? ["nonblank evidenceRefs are required"]
       : []),

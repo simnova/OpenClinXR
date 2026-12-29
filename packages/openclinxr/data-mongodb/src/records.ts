@@ -4,6 +4,7 @@ import type {
   FacultyScoreDraft,
   ReviewDecisionDraft,
 } from "@openclinxr/review-workflow";
+import type { ReviewerSpecialty } from "@openclinxr/shared-schemas";
 
 /** Mirrors apps/api ApiFacultyScoreDraftRecord without importing apps/api. */
 export type FacultyScoreDraftRecord = {
@@ -45,6 +46,8 @@ export type ScenarioReviewDecisionRecord = {
   version: number;
   reviewerRole: "clinical" | "psychometric" | "legal" | "simulationQa";
   reviewerId: string;
+  /** RV1: specialty the reviewer states when signing; absent on older stored decisions. */
+  reviewerSpecialty?: ReviewerSpecialty;
   decision: "approved" | "changes_requested";
   comments: string;
   evidenceRefs: string[];

@@ -11,6 +11,3 @@ export {
 export {
   EncounterAssetGenerationJobMongooseRepository,
 } from "./encounter-asset-generation-job-repository.js";
-export type {
-  ScenarioReviewDecisionRecord,
-} from "./scenario-review-decision-model.js";

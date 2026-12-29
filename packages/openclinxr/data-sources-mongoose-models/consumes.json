@@ -52,11 +52,6 @@
         "name": "EncounterAssetGenerationJobMongooseRepository",
         "kind": "runtime",
         "via": "own-test"
-      },
-      {
-        "name": "ScenarioReviewDecisionRecord",
-        "kind": "type",
-        "via": "own-test"
       }
     ]
   }
