@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import * as adaptersModule from "./adapters.js";
-import { collectVoiceStream, createDefaultVoiceGateway, MockVoiceProviderAdapter } from "./index.js";
+import { synthesizeActorSpeechFromFrozenPlan } from "@voice-gateway-lib/actor-turn-speech";
+import { collectVoiceStream, createDefaultVoiceGateway, MockVoiceProviderAdapter } from "@openclinxr/voice-gateway";
 
 /**
  * OBSERVABLE: the voice-gateway adapter layer has no barge-in representation
@@ -141,9 +141,7 @@ type FrozenPlanSpeechRender = (options: {
 }>;
 
 function contractedRender(): FrozenPlanSpeechRender {
-  // biome-ignore lint/complexity/useLiteralKeys: contract export does not exist yet; a literal key would not compile
-  const candidate = (adaptersModule as unknown as Record<string, unknown>)["synthesizeActorSpeechFromFrozenPlan"];
-  return candidate as FrozenPlanSpeechRender;
+  return synthesizeActorSpeechFromFrozenPlan as unknown as FrozenPlanSpeechRender;
 }
 
 function planFixture(overrides: Partial<TurnPlanFixture> = {}): TurnPlanFixture {

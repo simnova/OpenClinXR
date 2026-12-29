@@ -1,4 +1,7 @@
 import type { ProviderAuditRecord, ProviderHealth, } from "@cellix/provider-contracts";
+import type { AudioEvent, VoiceProvenance } from "@voice-gateway-lib/actor-turn-speech";
+
+export type { AudioEvent, VoiceProvenance } from "@voice-gateway-lib/actor-turn-speech";
 
 export type VoiceCapability = "transcription" | "synthesis" | "viseme_cues" | "emotional_prosody" | "lip_sync_timing";
 
@@ -135,8 +138,6 @@ export type VoiceRequestPolicy = {
 
 export type VoiceSafetyStatus = ProviderAuditRecord["safetyStatus"];
 
-export type VoiceProvenance = ProviderAuditRecord;
-
 export type SpeechInput = {
   requestId?: string;
   stationRunId: string;
@@ -163,15 +164,6 @@ export type TranscriptEvent = {
   text: string;
   confidence: number;
   atMs: number;
-  provenance: VoiceProvenance;
-};
-
-export type AudioEvent = {
-  eventType: "audio_chunk";
-  audioFormat: string;
-  chunkIndex: number;
-  durationMs: number;
-  visemeCue: string;
   provenance: VoiceProvenance;
 };
 

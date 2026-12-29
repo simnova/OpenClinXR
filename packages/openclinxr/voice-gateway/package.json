@@ -20,7 +20,8 @@
   },
   "dependencies": {
     "@cellix/provider-contracts": "workspace:*",
-    "@openclinxr/conversation-policy": "workspace:*"
+    "@openclinxr/conversation-policy": "workspace:*",
+    "@voice-gateway-lib/actor-turn-speech": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

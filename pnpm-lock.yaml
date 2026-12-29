@@ -3059,6 +3059,9 @@ importers:
       '@openclinxr/conversation-policy':
         specifier: workspace:*
         version: link:../conversation-policy
+      '@voice-gateway-lib/actor-turn-speech':
+        specifier: workspace:*
+        version: link:../voice-gateway-lib/actor-turn-speech
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -3069,6 +3072,25 @@ importers:
       '@openclinxr/capability-gateway':
         specifier: workspace:*
         version: link:../capability-gateway
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/voice-gateway-lib/actor-turn-speech:
+    dependencies:
+      '@cellix/provider-contracts':
+        specifier: workspace:*
+        version: link:../../../cellix/provider-contracts
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

@@ -23,6 +23,9 @@
     },
     {
       "path": "../conversation-policy"
+    },
+    {
+      "path": "../voice-gateway-lib/actor-turn-speech"
     }
   ]
 }

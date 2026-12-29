@@ -163,9 +163,7 @@ packages/openclinxr/ui-route-admin/src/blueprint-coverage/blueprint-coverage-pan
 packages/openclinxr/ui-route-admin/src/the-dialogue-authoring-workflow-rejects-unsafe-seeds.test.tsx
 packages/openclinxr/voice-gateway/src/actor-turn-cancellation.test.ts
 packages/openclinxr/voice-gateway/src/actor-turn-execution.test.ts
-packages/openclinxr/voice-gateway/src/barge-in-appends-execution-not-plan.test.ts
 packages/openclinxr/voice-gateway/src/carry-learner-stt-interruption.test.ts
-packages/openclinxr/voice-gateway/src/the-learner-stt-emits-classifier-ready-transcripts.test.ts
 packages/openclinxr/xr-dialogue/src/actor-turn-playback-coordinator.test.ts
 packages/openclinxr/xr-dialogue/src/failure-distinction.test.ts
 packages/openclinxr/xr-dialogue/src/gnm-anny-expression-transfer.test.ts

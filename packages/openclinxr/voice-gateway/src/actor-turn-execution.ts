@@ -18,7 +18,7 @@
 import {
   synthesizeActorSpeechFromFrozenPlan,
   type ActorTurnPlanSpeech,
-} from "./adapters.js";
+} from "@voice-gateway-lib/actor-turn-speech";
 import type { AudioEvent } from "./types.js";
 import {
   carryLearnerSttInterruptionOntoActorTurn,

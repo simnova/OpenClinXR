@@ -362,6 +362,9 @@
       "path": "./packages/openclinxr/ui-shared"
     },
     {
+      "path": "./packages/openclinxr/voice-gateway-lib/actor-turn-speech"
+    },
+    {
       "path": "./packages/openclinxr/voice-gateway"
     },
     {
