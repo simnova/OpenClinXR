@@ -2,6 +2,12 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-sync-server-lib/conversation-trace"
+    },
+    {
+      "path": "./packages/openclinxr/xr-sync-server-lib/topic-menu"
+    },
+    {
       "path": "./packages/openclinxr/xr-sync-server-lib/dev-stack"
     },
     {
@@ -239,6 +245,12 @@
       "path": "./packages/openclinxr/exam-assembly-lib/encounter-bundle-pins"
     },
     {
+      "path": "./packages/openclinxr/exam-assembly-lib/exam-form-types"
+    },
+    {
+      "path": "./packages/openclinxr/exam-assembly-lib/exam-form-breaks"
+    },
+    {
       "path": "./packages/openclinxr/exam-assembly"
     },
     {
@@ -278,7 +290,16 @@
       "path": "./packages/openclinxr/scenario-runtime-lib/branch-scheduler"
     },
     {
+      "path": "./packages/openclinxr/scenario-runtime-lib/station-clock"
+    },
+    {
       "path": "./packages/openclinxr/scenario-runtime"
+    },
+    {
+      "path": "./packages/openclinxr/session-state-lib/session-records"
+    },
+    {
+      "path": "./packages/openclinxr/session-state-lib/session-messaging"
     },
     {
       "path": "./packages/openclinxr/session-state"

@@ -53,6 +53,9 @@
     },
     {
       "path": "../scenario-runtime-lib/branch-scheduler"
+    },
+    {
+      "path": "../scenario-runtime-lib/station-clock"
     }
   ]
 }

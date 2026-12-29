@@ -16,7 +16,7 @@ import {
   type AssembledStationClockManualCompletion,
   type AssembledStationClockSnapshot,
   type AssembledStationTimeoutTransition,
-} from "./assembled-station-clock.js";
+} from "@scenario-runtime-lib/station-clock";
 import type { AssembledStationContext } from "./runtime-types.js";
 import { validateAssembledStationContext } from "./trace.js";
 import {

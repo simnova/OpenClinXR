@@ -8,7 +8,22 @@ import {
   ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES,
   type AssembledExamPhaseTransitionType,
 } from "@openclinxr/review-workflow";
-import type { AssembledStationFormTiming, AssembledStationFormWindow } from "./runtime-types.js";
+/**
+ * Structural form-timing input owned by this clock (same shape as the
+ * owner's `AssembledStationFormTiming` in runtime-types.ts, which stays
+ * with the owner for trace/session use): the clock only reads the three
+ * windows' start/end seconds.
+ */
+export type AssembledStationFormWindow = {
+  startsAtSecond: number;
+  endsAtSecond: number;
+};
+
+export type AssembledStationFormTiming = {
+  doorway?: AssembledStationFormWindow;
+  encounter: AssembledStationFormWindow;
+  note: AssembledStationFormWindow;
+};
 
 export const assembledStationClockClaimBoundary =
   "assembled_station_clock_not_exam_equivalence" as const;

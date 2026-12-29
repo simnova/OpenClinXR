@@ -1,0 +1,26 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/review-workflow",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES",
+        "kind": "runtime"
+      },
+      {
+        "name": "AssembledExamPhaseTransitionType",
+        "kind": "type"
+      }
+    ]
+  }
+]

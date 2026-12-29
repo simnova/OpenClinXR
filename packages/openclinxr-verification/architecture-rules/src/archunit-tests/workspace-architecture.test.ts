@@ -1374,6 +1374,8 @@ describe("workspace architecture rules", () => {
 
     expect(manifest.dependencies).toEqual({
       "@openclinxr/shared-schemas": "workspace:*",
+      "@session-state-lib/session-messaging": "workspace:*",
+      "@session-state-lib/session-records": "workspace:*",
     });
     expect(manifest.devDependencies).toMatchObject({
       "@openclinxr/scenario-fixtures": "workspace:*",
@@ -1384,7 +1386,7 @@ describe("workspace architecture rules", () => {
   });
 
   it("keeps session-state WebSocket message contracts design-only", () => {
-    const source = readFileSync(join(workspaceRoot, "packages/openclinxr/session-state/src/session-messaging.ts"), "utf8");
+    const source = readFileSync(join(workspaceRoot, "packages/openclinxr/session-state-lib/session-messaging/src/session-messaging.ts"), "utf8");
     const docs = readFileSync(join(workspaceRoot, "docs/openclinxr/session-state-websocket-message-design.md"), "utf8");
     const runtimeSignalPattern = /new WebSocket|Bun\.serve|server\.upgrade|from ["']ws["']|from ["']hono|from ["']redis|from ["']redka|from ["']colyseus|from ["']@colyseus\/schema|from ["']bitecs/;
 

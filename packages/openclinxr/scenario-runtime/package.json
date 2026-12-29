@@ -30,7 +30,8 @@
     "@openclinxr/session-state": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",
     "@openclinxr/voice-gateway": "workspace:*",
-    "@scenario-runtime-lib/branch-scheduler": "workspace:*"
+    "@scenario-runtime-lib/branch-scheduler": "workspace:*",
+    "@scenario-runtime-lib/station-clock": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

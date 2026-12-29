@@ -69,7 +69,6 @@ packages/openclinxr/domain/src/authored-content-identity.test.ts
 packages/openclinxr/domain/src/context-channel/context-channels-fail-closed.test.ts
 packages/openclinxr/domain/src/scenario-bank-lifecycle.test.ts
 packages/openclinxr/domain/src/world-affordance/world-affordances-bind-and-refuse.test.ts
-packages/openclinxr/exam-assembly/src/exam-form-breaks.test.ts
 packages/openclinxr/factory-station-core/src/post-export-stage-accessor-digest-reader-guard.test.ts
 packages/openclinxr/factory-stations/src/clothing_consume/the-clothing-consume-station-builds-per-actor-bodies.test.ts
 packages/openclinxr/factory-stations/src/clothing_consume/the-clothing-consume-station-carries-the-refit-contract.test.ts
@@ -135,8 +134,6 @@ packages/openclinxr/review-workflow/src/faculty-score-decision-draft.test.ts
 packages/openclinxr/review-workflow/src/review-packet.test.ts
 packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts
 packages/openclinxr/review-workflow/src/the-release-gate-refuses-a-self-declared-reviewer.test.ts
-packages/openclinxr/scenario-runtime/src/assembled-station-clock.test.ts
-packages/openclinxr/session-state/src/session-state.test.ts
 packages/openclinxr/shared-schemas/src/child-safety.test.ts
 packages/openclinxr/shared-schemas/src/face-phenotype/hair-pigment-schema.test.ts
 packages/openclinxr/shared-schemas/src/reviewer-specialty.test.ts
@@ -193,4 +190,3 @@ packages/openclinxr/xr-dialogue/src/viseme-runtime-wire.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-timeline-drive.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-utterance-hash.test.ts
 packages/openclinxr/xr-runtime-state/src/session-recovery-diagnostics.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-c4-conversation-trace.test.ts

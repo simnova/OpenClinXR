@@ -565,5 +565,27 @@
         "kind": "runtime"
       }
     ]
+  },
+  {
+    "provider": "@scenario-runtime-lib/station-clock",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AssembledStationClockManualCompletion",
+        "kind": "type"
+      },
+      {
+        "name": "AssembledStationClockSnapshot",
+        "kind": "type"
+      },
+      {
+        "name": "AssembledStationTimeoutTransition",
+        "kind": "type"
+      },
+      {
+        "name": "observeAssembledStationClock",
+        "kind": "runtime"
+      }
+    ]
   }
 ]

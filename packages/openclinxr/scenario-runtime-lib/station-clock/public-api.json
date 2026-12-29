@@ -1,0 +1,10 @@
+{
+  "entrypoints": {
+    ".": [
+      "AssembledStationClockManualCompletion",
+      "AssembledStationClockSnapshot",
+      "AssembledStationTimeoutTransition",
+      "observeAssembledStationClock"
+    ]
+  }
+}
