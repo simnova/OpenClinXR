@@ -176,3 +176,7 @@ tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-head.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-physician-adult/tiers/room.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/approach.glb
 /apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-adult-patient/tiers/room.glb
+
+# CI cache staging folders
+.ci-asset-store/
+.ci-history-blobs/

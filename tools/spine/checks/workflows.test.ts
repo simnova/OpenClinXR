@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import {
   ACTIONLINT_VERSION,
   isSpineCommandLine,
@@ -102,6 +103,70 @@ describe("actionlint version pinning", () => {
     expect(dockerTag).toBe(ACTIONLINT_VERSION);
     const misePin = /^\s*actionlint\s*=\s*"([^"]+)"/m.exec(readFileSync(join(REPO_ROOT, "mise.toml"), "utf8"))?.[1];
     expect(misePin).toBe(ACTIONLINT_VERSION);
+  });
+});
+
+describe("ci.yml caches: fallback restore keys, saves only from push to main", () => {
+  type CacheStep = { uses: string; condition: string; key: string; restoreKeys: string[] };
+
+  function cacheSteps(): CacheStep[] {
+    const doc = parse(readFileSync(join(REPO_ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+      jobs?: Record<string, { steps?: unknown }>;
+    } | null;
+    const steps: CacheStep[] = [];
+    for (const def of Object.values(doc?.jobs ?? {})) {
+      if (!Array.isArray(def?.steps)) continue;
+      for (const step of def.steps as Record<string, unknown>[]) {
+        const uses = typeof step["uses"] === "string" ? step["uses"] : "";
+        if (!uses.startsWith("actions/cache")) continue;
+        const withBlock = (step["with"] ?? {}) as Record<string, unknown>;
+        steps.push({
+          uses,
+          condition: typeof step["if"] === "string" ? step["if"] : "",
+          key: typeof withBlock["key"] === "string" ? withBlock["key"] : "",
+          restoreKeys:
+            typeof withBlock["restore-keys"] === "string"
+              ? (withBlock["restore-keys"] as string).split("\n").map((line) => line.trim()).filter(Boolean)
+              : [],
+        });
+      }
+    }
+    return steps;
+  }
+
+  it("every restore falls back to a shorter prefix of its key, Turbo included down to the job prefix", () => {
+    const restores = cacheSteps().filter((s) => s.uses.startsWith("actions/cache/restore@"));
+    expect(restores.length).toBeGreaterThan(0);
+    for (const step of restores) {
+      const fallback = step.restoreKeys.some((rk) => rk.endsWith("-") && rk.length < step.key.length && step.key.startsWith(rk));
+      expect(fallback, `${step.key} has no restore-key fallback`).toBe(true);
+    }
+    const turbo = restores.filter((s) => s.key.startsWith("turbo-"));
+    expect(turbo.length).toBeGreaterThan(0);
+    for (const step of turbo) expect(step.restoreKeys.at(-1)).toMatch(/^turbo-\$\{\{ runner\.os \}\}-(unit|suite)-$/);
+  });
+
+  it("no cache save can run from a pull request, and no combined cache step saves implicitly", () => {
+    const steps = cacheSteps();
+    expect(steps.some((s) => s.uses === "actions/cache@v4")).toBe(false);
+    const saves = steps.filter((s) => s.uses.startsWith("actions/cache/save@"));
+    expect(saves.length).toBeGreaterThan(0);
+    for (const step of saves) {
+      expect(step.condition, `${step.key} save is not push-to-main only`).toContain("github.event_name == 'push'");
+      expect(step.condition).toContain("refs/heads/main");
+    }
+  });
+
+  it("each job keeps its own Turbo entry, so neither loses its test results to the other", () => {
+    const turboSaves = cacheSteps().filter((s) => s.uses.startsWith("actions/cache/save@") && s.key.startsWith("turbo-"));
+    expect(turboSaves.length).toBeGreaterThan(1);
+    expect(new Set(turboSaves.map((s) => s.key)).size).toBe(turboSaves.length);
+  });
+
+  it("an entry that is already saved is not built and saved again", () => {
+    const others = cacheSteps().filter((s) => s.uses.startsWith("actions/cache/save@") && !s.key.startsWith("turbo-"));
+    expect(others.length).toBeGreaterThan(0);
+    for (const step of others) expect(step.condition, step.key).toContain("outputs.cache-hit != 'true'");
   });
 });
 
