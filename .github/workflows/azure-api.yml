@@ -82,8 +82,10 @@ jobs:
 
       # The bundle and the smoke script import workspace packages from their dist/,
       # which a fresh checkout does not have.
+      # The hosted bundle also starts through tools/openclinxr/api-mongo-boot.ts, which
+      # needs data-mongodb; the API package itself does not depend on it.
       - name: Build workspace packages the API imports
-        run: pnpm exec turbo run build --filter='@openclinxr/api^...'
+        run: pnpm exec turbo run build --filter='@openclinxr/api^...' --filter='@openclinxr/data-mongodb...'
 
       - name: Build + smoke Azure API bundle
         run: pnpm --filter @openclinxr/api run smoke:azure
