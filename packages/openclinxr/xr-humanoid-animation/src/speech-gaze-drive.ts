@@ -1,10 +1,10 @@
 import { Vector3 } from "three";
-import { clampDialogueFacingYaw, normalizeHumanoidAnimationAngle } from "./face-rig.js";
+import { clampDialogueFacingYaw, normalizeHumanoidAnimationAngle } from "@xr-humanoid-animation-lib/face-rig";
 import type {
   GeneratedHumanoidAnimationSlot,
   HumanoidAnimationRuntimeContext,
   HumanoidSpeechPlayback,
-} from "./types.js";
+} from "@xr-humanoid-animation-lib/face-rig";
 
 /**
  * Runtime gaze/speech drives, moved out of `gaze-evidence.ts` in surface S6.

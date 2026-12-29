@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * IS-91 Clause D: source-contract assertions moved from apps/ui-xr/src/static-assets.test.ts.
- * Owns: packages/openclinxr/xr-humanoid-animation/src/face-rig.ts
+ * Owns: packages/openclinxr/xr-humanoid-animation-lib/face-rig/src/face-rig.ts
  */
 describe('static-assets source contract: face-rig', () => {
   it('contains required runtime wiring strings', () => {

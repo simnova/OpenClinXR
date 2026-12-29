@@ -39,7 +39,7 @@ import {
   updateStopPlayback,
 } from "./stop-clip-playback-mod.js";
 import { recaptureStopRestStance } from "./stop-rest-recapture-mod.js";
-import type { GeneratedHumanoidAnimationSlot } from "./types.js";
+import type { GeneratedHumanoidAnimationSlot } from "@xr-humanoid-animation-lib/face-rig";
 import { readWalkExitWindowEnabled } from "./walk-exit-window-query-flag-mod.js";
 
 type Vector3 = { x: number; y: number; z: number };

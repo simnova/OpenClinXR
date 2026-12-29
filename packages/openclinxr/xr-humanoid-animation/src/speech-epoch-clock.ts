@@ -1,4 +1,4 @@
-import type { GeneratedHumanoidAnimationSlot, HumanoidSpeechPlayback } from "./types.js";
+import type { GeneratedHumanoidAnimationSlot, HumanoidSpeechPlayback } from "@xr-humanoid-animation-lib/face-rig";
 
 /**
  * The runtime-owned speech epoch and clock stamped on each slot root, moved out

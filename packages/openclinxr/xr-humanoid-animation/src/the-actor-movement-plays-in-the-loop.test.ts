@@ -8,13 +8,13 @@ import {
   setActorMovementGeneration,
   type ActorMovementPlaybackEvent,
 } from "./actor-movement-player.js";
-import { createHumanoidEmotionExpressionState } from "./face-rig.js";
+import { createHumanoidEmotionExpressionState } from "@xr-humanoid-animation-lib/face-rig";
 import {
   updateGeneratedHumanoidAnimations,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
 } from "./index.js";
-import type { HumanoidRuntimeDrive } from "./types.js";
+import type { HumanoidRuntimeDrive } from "@xr-humanoid-animation-lib/face-rig";
 
 /**
  * PHY11: a checked clip handed to the player reaches the bones through the

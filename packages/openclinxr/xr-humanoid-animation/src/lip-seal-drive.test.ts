@@ -14,12 +14,23 @@
 import { BoxGeometry, Group, Line, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 import {
+  applyHumanoidMorphTargetCue,
   createHumanoidEmotionExpressionState,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
   updateGeneratedHumanoidAnimations,
-} from "./index.js";
-import { applyLipSealForClosedViseme } from "./lip-seal-drive.js";
+} from "@openclinxr/xr-humanoid-animation";
+
+/** Drive the lip seal through the public morph-target cue (its production caller). */
+function sealThroughCue(root: Group, viseme: string, activeTargetName: string): void {
+  applyHumanoidMorphTargetCue(
+    { root } as Parameters<typeof applyHumanoidMorphTargetCue>[0],
+    0,
+    viseme,
+    { mouthOpen: 0, browConcern: 0, cheekTension: 0 },
+    () => ({ activeTargetName }),
+  );
+}
 
 function sealingSlot(actorId: string, visemeSequence: string[], dict: Record<string, number> = { "mouth-compression": 0 }, phonemeSequence: string[] = ["AA"]): { slot: GeneratedHumanoidAnimationSlot; face: Mesh } {
   const root = new Group();
@@ -136,7 +147,7 @@ describe("lip-seal drive", () => {
     face.morphTargetDictionary = { "mouth-compression": 0, "mouth-elevation": 1, viseme_AA: 2, viseme_PP: 3 };
     face.morphTargetInfluences = [0, 1, 1, 0];
     root.add(face);
-    applyLipSealForClosedViseme(root, "PP", "viseme_PP");
+    sealThroughCue(root, "PP", "viseme_PP");
     const influences = face.morphTargetInfluences ?? [];
     expect(influences[face.morphTargetDictionary["mouth-elevation"]!] ?? 1).toBe(0);
     expect(influences[face.morphTargetDictionary["mouth-compression"]!] ?? 0).toBeGreaterThanOrEqual(0.9);
@@ -148,7 +159,7 @@ describe("lip-seal drive", () => {
     face.morphTargetDictionary = { "mouth-compression": 0, "mouth-elevation": 1, viseme_AA: 2 };
     face.morphTargetInfluences = [0, 0.7, 1];
     root.add(face);
-    applyLipSealForClosedViseme(root, "aa", "viseme_aa");
+    sealThroughCue(root, "aa", "viseme_aa");
     const influences = face.morphTargetInfluences ?? [];
     expect(influences[face.morphTargetDictionary["mouth-elevation"]!] ?? 0).toBe(0.7);
     expect(influences[face.morphTargetDictionary["mouth-compression"]!] ?? 1).toBe(0);
@@ -160,7 +171,7 @@ describe("lip-seal drive", () => {
     face.morphTargetDictionary = { "mouth-elevation": 0, viseme_AA: 1 };
     face.morphTargetInfluences = [1, 1];
     root.add(face);
-    applyLipSealForClosedViseme(root, "PP", "viseme_PP");
+    sealThroughCue(root, "PP", "viseme_PP");
     const influences = face.morphTargetInfluences ?? [];
     expect(influences[face.morphTargetDictionary["mouth-elevation"]!] ?? 1).toBe(0);
   });

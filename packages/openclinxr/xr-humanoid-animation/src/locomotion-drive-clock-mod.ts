@@ -13,7 +13,7 @@
  * and the deterministic capture clock keep the legacy path exactly.
  * Nothing here is package-public: deep import from the frame loop only.
  */
-import type { HumanoidRuntimeDrive } from "./types.js";
+import type { HumanoidRuntimeDrive } from "@xr-humanoid-animation-lib/face-rig";
 
 const driveAgeMs = new WeakMap<object, number>();
 

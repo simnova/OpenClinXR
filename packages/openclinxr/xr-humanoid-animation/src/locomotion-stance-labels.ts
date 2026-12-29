@@ -1,7 +1,7 @@
 import type { Object3D } from "three";
 import { sampleLocomotionStanceTrack } from "./case-owned-approach-frame-mod.js";
 import { resolveToeBones } from "./resolve-toe-bones.js";
-import type { GeneratedHumanoidAnimationSlot } from "./types.js";
+import type { GeneratedHumanoidAnimationSlot } from "@xr-humanoid-animation-lib/face-rig";
 
 /**
  * Per-clip stance labels from the clip's own motion, sampled once per slot.

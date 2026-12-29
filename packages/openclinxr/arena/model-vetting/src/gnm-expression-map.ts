@@ -34,13 +34,13 @@
  *
  * Repo anchors this mapping preserves:
  * - Viseme openness ordering from `visemeOpenness` in
- *   `packages/openclinxr/xr-humanoid-animation/src/face-rig.ts` and
+ *   `packages/openclinxr/xr-humanoid-animation-lib/face-rig/src/face-rig.ts` and
  *   `VISEME_OPENNESS` in `./viseme-timeline.ts`: rest 0, closed .08,
  *   teeth .2, rounded .34, wide .46, mid .52, open .78 (aliases share the
  *   canonical value: sil 0, PP .08, SS/FV .2, OU .34, E/IH .46, L .52,
  *   AA/OH .78).
  * - Lip seal for closed frames from `./lip-seal-drive`-style behaviour in
- *   `packages/openclinxr/xr-humanoid-animation/src/lip-seal-drive.ts`: sealed
+ *   `packages/openclinxr/xr-humanoid-animation-lib/face-rig/src/lip-seal-drive.ts`: sealed
  *   tokens are pp/sil/silence/rest/closed.
  * - Jaw cap: `MOUTH_OPEN_CAP = 0.3` at
  *   `packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts:75`

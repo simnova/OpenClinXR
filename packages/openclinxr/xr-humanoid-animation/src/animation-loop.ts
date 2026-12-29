@@ -1,5 +1,5 @@
 import { phonemesForText, visemesForText } from "@openclinxr/xr-dialogue/package-actor-turn";
-import { applyIdleLife, keepIdleLiftable, liftIdleLife } from "./idle-life-mod.js";
+import { applyIdleLife, keepIdleLiftable, liftIdleLife } from "@xr-humanoid-animation-lib/idle-life";
 import {
   applyGazeToHumanoid,
   applyGeneratedScalarVisemeToRoot,
@@ -20,7 +20,7 @@ import {
   applyHumanoidFaceRigControls, applyHumanoidMorphTargetCue, applyHumanoidRestBlink,
   computeAffectRampIntensity, computeHumanoidEyeMotionMetrics, normalizeHumanoidAnimationAngle,
   resetHumanoidFaceRigControls, roundHumanoidExpressionWeights, updateHumanoidEmotionExpression, visemeOpenness,
-} from "./face-rig.js";
+} from "@xr-humanoid-animation-lib/face-rig";
 import { reconcileActorMovementPlayers, stepActorMovementPlayer } from "./actor-movement-player.js";
 import { snapshotLocoGroundTap } from "./loco-ground-tap-mod.js";
 import { driveSlotLocomotion } from "./locomotion-clip-playback-mod.js";
@@ -37,7 +37,7 @@ import type {
   HumanoidExpressionWeights,
   HumanoidRuntimeDrive,
   LocomotionOrderInput,
-} from "./types.js";
+} from "@xr-humanoid-animation-lib/face-rig";
 
 
 export function pediatricAsthmaActingOverlayForSlot(

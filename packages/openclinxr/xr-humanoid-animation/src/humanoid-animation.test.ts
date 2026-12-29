@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { Bone, Group, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { expressionWeightsForEmotion } from "@openclinxr/xr-dialogue/package-viseme";
 import {
   applyHumanoidFaceRigControls,
   clampDialogueFacingYaw,
   computeAffectRampIntensity,
   computeHumanoidEyeMotionMetrics,
   createHumanoidEmotionExpressionState,
-  lerpHumanoidAnimation,
   normalizeHumanoidAnimationAngle,
   roundHumanoidExpressionWeights,
   startHumanoidEmotionTransition,
+  updateHumanoidEmotionExpression,
   visemeOpenness,
-} from "./face-rig.js";
-import { humanoidDialogueDurationMs, isGeneratedRuntimeDrive } from "./index.js";
-import { pediatricAsthmaActingOverlayForSlot } from "./animation-loop.js";
+} from "@xr-humanoid-animation-lib/face-rig";
+import { humanoidDialogueDurationMs, isGeneratedRuntimeDrive, updateGeneratedHumanoidAnimations } from "@openclinxr/xr-humanoid-animation";
 
 function emptyCtx() {
   return {
@@ -66,8 +66,14 @@ function eyeSignedAngle(from: Vector3, to: Vector3, axis: Vector3): number {
 
 describe("xr-humanoid-animation math helpers", () => {
   it("lerps with clamped alpha", () => {
-    expect(lerpHumanoidAnimation(0, 10, 0.5)).toBe(5);
-    expect(lerpHumanoidAnimation(0, 10, 2)).toBe(10);
+    const state = createHumanoidEmotionExpressionState({ deterministicClock: true });
+    const slot = { emotionExpression: state, root: new Group() } as unknown as Parameters<typeof updateHumanoidEmotionExpression>[0];
+    const from = expressionWeightsForEmotion(state.currentEmotion);
+    startHumanoidEmotionTransition(slot, "anxious", 0);
+    updateHumanoidEmotionExpression(slot, 325);
+    expect(state.weights.mouthOpen).toBeCloseTo(from.mouthOpen + (state.targetWeights.mouthOpen - from.mouthOpen) * 0.5, 9);
+    updateHumanoidEmotionExpression(slot, 5000);
+    expect(state.weights.mouthOpen).toBeCloseTo(state.targetWeights.mouthOpen, 9);
   });
 
   it("normalizes angles and clamps facing yaw", () => {
@@ -127,13 +133,24 @@ describe("xr-humanoid-animation math helpers", () => {
   it("guards drive shape and returns a non-peds overlay outside the peds scenario", () => {
     expect(isGeneratedRuntimeDrive({})).toBe(true);
     expect(isGeneratedRuntimeDrive(null)).toBe(false);
-    const overlay = pediatricAsthmaActingOverlayForSlot(
-      emptyCtx(),
-      { actorId: "patient" } as Parameters<typeof pediatricAsthmaActingOverlayForSlot>[1],
-      0,
-      false,
-    );
-    expect(overlay.cueIds).toEqual([]);
+    const cueStub = () => ({ visible: false, scale: { set: () => {} }, position: { set: () => {} }, userData: {} });
+    const root = new Group();
+    const slot = {
+      actorId: "patient", assetId: "asset", root, actorSlot: new Group(),
+      baseX: 0, baseY: 0, baseZ: 0, baseScaleX: 1, baseScaleY: 1, baseScaleZ: 1, baseRotationY: 0,
+      phaseOffsetMs: 0, mouthCue: cueStub(), gazeCue: cueStub(), eyeFocusCue: cueStub(), expressionCue: cueStub(),
+      sourceComparatorFreezeEnabled: false, responseClips: [],
+      emotionExpression: createHumanoidEmotionExpressionState({ deterministicClock: true }),
+    } as unknown as Parameters<typeof updateGeneratedHumanoidAnimations>[0]["slots"][number];
+    const ctx = {
+      ...emptyCtx(),
+      slots: [slot],
+      activeVirtualDeviceSpeechByActorId: [],
+      virtualDeviceSlotsByActorId: new Map(),
+    } as unknown as Parameters<typeof updateGeneratedHumanoidAnimations>[0];
+    updateGeneratedHumanoidAnimations(ctx, 1 / 60, 0, new PerspectiveCamera());
+    const bodyMotionCue = root.userData["openClinXrBodyMotionCue"] as { cueIds: string[] };
+    expect(bodyMotionCue.cueIds.filter((id) => id.startsWith("pediatric_"))).toEqual([]);
   });
 
   it("drives MPFB eye bones absolutely across 200 schedule frames", () => {

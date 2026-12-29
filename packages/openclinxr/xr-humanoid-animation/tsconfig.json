@@ -3,7 +3,11 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "types": [
       "node",
       "vitest"
@@ -14,8 +18,7 @@
     "declarationMap": true
   },
   "include": [
-    "src/**/*.ts",
-    "src/idle-life-clips.json"
+    "src/**/*.ts"
   ],
   "exclude": [
     "**/*.test.ts",
@@ -38,6 +41,12 @@
     },
     {
       "path": "../xr-runtime-state"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/face-rig"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/idle-life"
     }
   ]
 }

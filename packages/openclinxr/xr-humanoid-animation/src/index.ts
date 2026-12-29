@@ -19,7 +19,7 @@ export {
   createHumanoidEmotionExpressionState,
   startHumanoidEmotionTransition,
   updateHumanoidEmotionExpression,
-} from "./face-rig.js";
+} from "@xr-humanoid-animation-lib/face-rig";
 export {
   humanoidDialogueDurationMs,
   isGeneratedRuntimeDrive,
@@ -57,4 +57,4 @@ export type {
   HumanoidExpressionEmotion,
   HumanoidExpressionWeights,
   HumanoidSpeechPlayback,
-} from "./types.js";
+} from "@xr-humanoid-animation-lib/face-rig";

@@ -1,9 +1,7 @@
 import { Bone, Group, type Object3D, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { clearActorMovementPlayer, enqueueActorMovement } from "./actor-movement-player.js";
-import { createHumanoidEmotionExpressionState } from "./face-rig.js";
-import { updateGeneratedHumanoidAnimations, type GeneratedHumanoidAnimationSlot, type HumanoidAnimationRuntimeContext } from "./index.js";
-import { applyIdleLife, liftIdleLife, quietBreath } from "./idle-life-mod.js";
+import { createHumanoidEmotionExpressionState, enqueueActorMovement, updateGeneratedHumanoidAnimations, type GeneratedHumanoidAnimationSlot, type HumanoidAnimationRuntimeContext } from "@openclinxr/xr-humanoid-animation";
+import { applyIdleLife, liftIdleLife } from "@xr-humanoid-animation-lib/idle-life";
 
 const JOINTS: ReadonlyArray<readonly [string, string | null, readonly [number, number, number]]> = [
   ["root", null, [0, 0.95, 0]],
@@ -100,8 +98,20 @@ describe("a person at rest", () => {
   });
 
   it("breathes in faster than out and rests empty", () => {
-    expect([quietBreath(0), quietBreath(0.38), quietBreath(0.9)]).toEqual([0, 1, 0]);
-    expect(quietBreath(3.38)).toBeCloseTo(1, 6);
+    // Through applyIdleLife (lying: breath only): spine03's world travel is the
+    // summed forward breath of spine05+spine04+spine03 (0.002+0.003+0.004 m at
+    // 0.9 m hip height), scaled by the fixture's leg lengths over 0.9.
+    const full = 0.009 * (Math.hypot(0.42, 0.02) + Math.hypot(0.42, 0.03)) / 0.9;
+    const breathDisplacement = (phase: number): number => {
+      const p = person();
+      const rest = p.at("spine03");
+      applyIdleLife({ root: p.root, actorId: "a", posture: "lying", t: phase, deltaSeconds: 1 / 60, still: true, legsFree: true, leanForward: 0, leanSide: 0, breathsPerSecond: 1 });
+      return p.at("spine03").distanceTo(rest);
+    };
+    expect(breathDisplacement(0)).toBeCloseTo(0, 9);
+    expect(breathDisplacement(0.38) / full).toBeCloseTo(1, 6);
+    expect(breathDisplacement(0.9)).toBeCloseTo(0, 9);
+    expect(breathDisplacement(3.38) / full).toBeCloseTo(1, 6);
   });
 });
 
@@ -148,6 +158,5 @@ describe("idle movement in the frame loop", () => {
     expect(Math.max(...during.map((f) => f.chest.distanceTo(still.at("spine03"))))).toBeGreaterThan(0.015);
     expect(Math.max(...during.map((f) => f.chest.distanceTo(still.at("spine03"))))).toBeLessThan(0.06);
     expect(Math.max(...p.play(300).map((f) => f.head.distanceTo(still.at("head"))))).toBeLessThan(0.06);
-    clearActorMovementPlayer();
   });
 });

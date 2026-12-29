@@ -1,5 +1,5 @@
 import type { HumanoidConversationEyeState } from "@xr-humanoid-animation-lib/eye-schedule";
-import type { GeneratedHumanoidAnimationSlot } from "./types.js";
+import type { GeneratedHumanoidAnimationSlot } from "@xr-humanoid-animation-lib/face-rig";
 
 export type ConversationEyeRuntimeSlot = Pick<GeneratedHumanoidAnimationSlot, "activeSpeech">;
 

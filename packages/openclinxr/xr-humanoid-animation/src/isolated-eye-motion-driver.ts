@@ -5,7 +5,7 @@ import {
   applyHumanoidMorphTargetCue,
   applyHumanoidRestBlink,
   resetHumanoidFaceRigControls,
-} from "./face-rig.js";
+} from "@xr-humanoid-animation-lib/face-rig";
 
 export type IsolatedHumanoidEyeMotionState = Extract<HumanoidConversationEyeState, "listening" | "rest">;
 

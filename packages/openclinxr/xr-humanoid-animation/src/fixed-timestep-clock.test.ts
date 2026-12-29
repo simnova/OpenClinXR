@@ -1,34 +1,56 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  clampFrameDtSeconds,
-  consumeFrameTime,
-  createFixedTimestepClock,
-  FIXED_SUBSTEP_SECONDS,
-  interpolateSimScalar,
-  MAX_SUBSTEPS_PER_FRAME,
-  substepsForSchedule,
-} from "./fixed-timestep-clock-mod.js";
+  createFixedClockFrameState,
+  stepFixedClockFrame,
+} from "@openclinxr/xr-humanoid-animation/fixed-timestep-clock";
 
 /**
  * Fixed-timestep actor-simulation clock, through the public entrypoint.
  *
  * The accumulator yields identical substep totals for frame schedules covering
  * the same wall time; interpolation between a frame's entry/exit sim states is
- * continuous (no reversal, bounded second difference).
+ * continuous (no reversal, bounded second difference). Driven through
+ * `stepFixedClockFrame` (the published frame function): a counting simulate
+ * records substeps per frame, and a walking slot's rendered position records
+ * the interpolated output.
  */
 
-type ConsumeDt = Parameters<typeof consumeFrameTime>[1];
+vi.stubGlobal("window", {});
 
-function consumeAll(dts: ReadonlyArray<ConsumeDt>): { total: number; alphas: number[] } {
-  const clock = createFixedTimestepClock();
+const FIXED_SUBSTEP_SECONDS = 1 / 60;
+const MAX_SUBSTEPS_PER_FRAME = 4;
+
+function stepAll(dts: ReadonlyArray<number>): { total: number; rendered: number[]; counts: number[] } {
+  const state = createFixedClockFrameState();
+  const slotPos = { x: 0, z: 0 };
+  const slotRot = { y: 0 };
+  const slot = { position: slotPos, rotation: slotRot };
   let total = 0;
-  const alphas: number[] = [];
+  const rendered: number[] = [];
+  const counts: number[] = [];
+  let sim = 0;
   for (const dt of dts) {
-    const consumed = consumeFrameTime(clock, dt);
-    total += consumed.substeps;
-    alphas.push(consumed.alpha);
+    let count = 0;
+    stepFixedClockFrame(state, {
+      frameDtSeconds: dt,
+      nowMs: 0,
+      deterministic: false,
+      walkingSlot: slot,
+      simulate: () => {
+        count += 1;
+        sim += 1;
+        slotPos.x = sim;
+      },
+    });
+    counts.push(count);
+    total += count;
+    rendered.push(slotPos.x);
   }
-  return { total, alphas };
+  return { total, rendered, counts };
+}
+
+function substepsForSchedule(dts: ReadonlyArray<number>): number {
+  return stepAll(dts).total;
 }
 
 function mulberry32(seed: number): () => number {
@@ -62,56 +84,75 @@ describe("fixed-timestep clock", () => {
     // Jitter covers >= 1 s of wall time, so it simulates at least the 60 whole
     // substeps the uniform schedules agree on; the partial tail stays queued.
     expect(substepsForSchedule(jittered)).toBeGreaterThanOrEqual(60);
-    expect(consumeAll(uniform60).total).toBe(consumeAll(uniform30).total);
+    expect(stepAll(uniform60).total).toBe(stepAll(uniform30).total);
   });
 
   it("is deterministic: the same schedule replays the same per-frame sequence", () => {
     const draw = mulberry32(7);
     const schedule = Array.from({ length: 200 }, () => 1 / 90 + draw() * (1 / 45 - 1 / 90));
-    const first = consumeAll(schedule);
-    const second = consumeAll(schedule);
+    const first = stepAll(schedule);
+    const second = stepAll(schedule);
     expect(second.total).toBe(first.total);
-    expect(second.alphas).toEqual(first.alphas);
+    expect(second.rendered).toEqual(first.rendered);
   });
 
   it("clamps frame dt and caps substeps per frame", () => {
-    expect(clampFrameDtSeconds(1)).toBe(0.05);
-    expect(clampFrameDtSeconds(-0.5)).toBe(0);
-    // The 0.05 clamp admits at most 3 whole substeps in one consume.
-    const clock = createFixedTimestepClock();
-    expect(consumeFrameTime(clock, 10).substeps).toBe(3);
+    expect(stepAll([1]).total).toBe(3);
+    expect(stepAll([-0.5]).total).toBe(0);
+    // The 0.05 clamp admits at most 3 whole substeps in one frame.
+    expect(stepAll([10]).total).toBe(3);
     // Fuzz: no dt sequence ever exceeds the stated per-frame cap.
     const draw = mulberry32(99);
-    const fuzz = createFixedTimestepClock();
-    for (let k = 0; k < 1000; k += 1) {
-      const dt = draw() * 0.2;
-      expect(consumeFrameTime(fuzz, dt).substeps).toBeLessThanOrEqual(MAX_SUBSTEPS_PER_FRAME);
+    const fuzz = Array.from({ length: 1000 }, () => draw() * 0.2);
+    for (const count of stepAll(fuzz).counts) {
+      expect(count).toBeLessThanOrEqual(MAX_SUBSTEPS_PER_FRAME);
     }
   });
 
   it("renders the current sim state on exact consumes (capture-clock thin case)", () => {
-    const clock = createFixedTimestepClock();
+    const state = createFixedClockFrameState();
+    const slotPos = { x: 0, z: 0 };
+    const slot = { position: slotPos, rotation: { y: 0 } };
+    let sim = 0;
     for (let frame = 0; frame < 10; frame += 1) {
-      const consumed = consumeFrameTime(clock, FIXED_SUBSTEP_SECONDS);
-      expect(consumed.substeps).toBe(1);
-      expect(consumed.alpha).toBe(1);
+      let count = 0;
+      stepFixedClockFrame(state, {
+        frameDtSeconds: FIXED_SUBSTEP_SECONDS,
+        nowMs: frame * (1000 / 60),
+        deterministic: true,
+        walkingSlot: slot,
+        simulate: () => {
+          count += 1;
+          sim += 1;
+          slotPos.x = sim;
+        },
+      });
+      expect(count).toBe(1);
+      expect(slotPos.x).toBe(sim);
     }
   });
 
   it("interpolation across display frames never reverses and stays smooth", () => {
     // Monotone sim (11 mm/substep walk advance) stepped under a jittered
-    // display schedule; rendered = entry/exit lerp per frame.
+    // display schedule; rendered = the slot position the frame function writes.
     const draw = mulberry32(20261012);
     const schedule = Array.from({ length: 240 }, () => 1 / 90 + draw() * (1 / 45 - 1 / 90));
-    const clock = createFixedTimestepClock();
+    const state = createFixedClockFrameState();
+    const slotPos = { x: 0, z: 0 };
+    const slot = { position: slotPos, rotation: { y: 0 } };
     const advance = 0.011;
-    let sim = 0;
     const rendered: number[] = [];
     for (const dt of schedule) {
-      const consumed = consumeFrameTime(clock, dt);
-      const prev = sim;
-      sim += consumed.substeps * advance;
-      rendered.push(interpolateSimScalar(prev, sim, consumed.alpha));
+      stepFixedClockFrame(state, {
+        frameDtSeconds: dt,
+        nowMs: 0,
+        deterministic: false,
+        walkingSlot: slot,
+        simulate: () => {
+          slotPos.x += advance;
+        },
+      });
+      rendered.push(slotPos.x);
     }
     for (let k = 1; k < rendered.length; k += 1) {
       expect(rendered[k]! - rendered[k - 1]!).toBeGreaterThanOrEqual(-1e-9);

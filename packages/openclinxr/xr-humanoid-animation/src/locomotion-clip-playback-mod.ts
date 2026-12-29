@@ -11,7 +11,7 @@ import { resolveHipBone } from "./resolve-hip-bone.js";
 import { resolveToeBones } from "./resolve-toe-bones.js";
 import { footstepPlanActiveFor } from "./rig-capability-gate-mod.js";
 import { STOP_PLAYING_FLAG } from "./stop-clip-playback-mod.js";
-import type { GeneratedHumanoidAnimationSlot } from "./types.js";
+import type { GeneratedHumanoidAnimationSlot } from "@xr-humanoid-animation-lib/face-rig";
 
 /**
  * Play this actor's retargeted locomotion take, if it has one, instead of sliding its root.

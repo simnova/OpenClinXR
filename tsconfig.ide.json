@@ -2,6 +2,12 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/face-rig"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/idle-life"
+    },
+    {
       "path": "./packages/openclinxr/xr-pose-lib/supine-support"
     },
     {

@@ -30,7 +30,7 @@ import {
 import { createStanceLockState, type StanceLockState } from "./stance-lock-mod.js";
 import type { SteppingTurnExecState } from "./stepping-turn-execution-mod.js";
 import type { StopClipWiring } from "./stop-clip-wiring-mod.js";
-import type { GeneratedHumanoidAnimationSlot } from "./types.js";
+import type { GeneratedHumanoidAnimationSlot } from "@xr-humanoid-animation-lib/face-rig";
 
 /**
  * The case-owned approach, driving the actor slot and producing the drive the frame loop reads.

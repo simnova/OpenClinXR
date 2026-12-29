@@ -256,8 +256,6 @@ packages/openclinxr/xr-dialogue/src/viseme-morph-apply.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-runtime-wire.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-timeline-drive.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-utterance-hash.test.ts
-packages/openclinxr/xr-humanoid-animation/src/a-person-at-rest-moves-joints-not-the-whole-body.test.ts
-packages/openclinxr/xr-humanoid-animation/src/fixed-timestep-clock.test.ts
 packages/openclinxr/xr-humanoid-animation/src/foot-base-path-data-mod.test.ts
 packages/openclinxr/xr-humanoid-animation/src/foot-base-query-flag-mod.test.ts
 packages/openclinxr/xr-humanoid-animation/src/foot-base-stride-retarget-mod.test.ts
@@ -265,8 +263,6 @@ packages/openclinxr/xr-humanoid-animation/src/footstep-plan-amplitude-mod.test.t
 packages/openclinxr/xr-humanoid-animation/src/footstep-plan-query-flag-mod.test.ts
 packages/openclinxr/xr-humanoid-animation/src/footstep-plan-schedule.test.ts
 packages/openclinxr/xr-humanoid-animation/src/footstep-probe-target-shift-mod.test.ts
-packages/openclinxr/xr-humanoid-animation/src/humanoid-animation.test.ts
-packages/openclinxr/xr-humanoid-animation/src/lip-seal-drive.test.ts
 packages/openclinxr/xr-humanoid-animation/src/rig-aware-foot-geometry.test.ts
 packages/openclinxr/xr-humanoid-animation/src/stepping-turn-backward-footfalls-mod.test.ts
 packages/openclinxr/xr-humanoid-animation/src/stepping-turn-execution-mod.test.ts
@@ -275,7 +271,6 @@ packages/openclinxr/xr-humanoid-animation/src/stepping-turn-plan-mod.test.ts
 packages/openclinxr/xr-humanoid-animation/src/stepping-turn-rest-toe-landing-mod.test.ts
 packages/openclinxr/xr-humanoid-animation/src/stepping-turn-slot-pivot-mod.test.ts
 packages/openclinxr/xr-humanoid-animation/src/the-actor-movement-plays-in-the-loop.test.ts
-packages/openclinxr/xr-humanoid-animation/src/the-head-movement-plays-and-finishes.test.ts
 packages/openclinxr/xr-humanoid-animation/src/the-standing-foot-stays-above-the-floor.test.ts
 packages/openclinxr/xr-humanoid-animation/src/the-stop-action-follows-distance.test.ts
 packages/openclinxr/xr-humanoid-animation/src/the-walking-foot-stays-above-the-floor.test.ts

@@ -18,7 +18,7 @@ import {
   planOrderRouteWaypoints,
 } from "./order-route-planner-mod.js";
 import { worldXyz } from "./stance-lock-ik.js";
-import type { GeneratedHumanoidAnimationSlot, HumanoidRuntimeDrive, LocomotionOrderInput } from "./types.js";
+import type { GeneratedHumanoidAnimationSlot, HumanoidRuntimeDrive, LocomotionOrderInput } from "@xr-humanoid-animation-lib/face-rig";
 
 /**
  * A shared, per-actor locomotion entry point: any actor in any scene can be told to walk

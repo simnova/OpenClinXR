@@ -1,17 +1,17 @@
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import {
-  clearActorMovementPlayer,
+  createHumanoidEmotionExpressionState,
   enqueueActorMovement,
-  setActorMovementEvidenceListener,
-  type ActorMovementPlaybackEvent,
-} from "./actor-movement-player.js";
-import { createHumanoidEmotionExpressionState } from "./face-rig.js";
-import {
   updateGeneratedHumanoidAnimations,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
+
+/** Playback evidence through the player's public default sink (the merged global record). */
+function playbackNow(): string | undefined {
+  return (globalThis as { __openClinXrActorMovement?: { playback?: string } }).__openClinXrActorMovement?.playback;
+}
 
 function quat(axis: THREE.Vector3, deg: number): [number, number, number, number] {
   const q = new THREE.Quaternion().setFromAxisAngle(axis, (deg * Math.PI) / 180);
@@ -20,9 +20,7 @@ function quat(axis: THREE.Vector3, deg: number): [number, number, number, number
 
 describe("head movement", () => {
   it("turn-head clip on supine resting slot finishes", () => {
-    clearActorMovementPlayer();
-    const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((e) => events.push(e));
+    delete (globalThis as { __openClinXrActorMovement?: unknown }).__openClinXrActorMovement;
     const scene = new THREE.Scene();
     const actorSlot = new THREE.Group();
     actorSlot.position.set(1.5, 0, -0.5);
@@ -99,9 +97,9 @@ describe("head movement", () => {
       updateGeneratedHumanoidAnimations(ctx, 1 / 60, f * 16.7, camera, null);
       const ang = 2 * Math.acos(Math.min(1, Math.abs(head.quaternion.dot(restHead)))) * 180 / Math.PI;
       maxHeadDeg = Math.max(maxHeadDeg, ang);
-      if (events.some((e) => e.playback === "finished")) break;
+      if (playbackNow() === "finished") break;
     }
-    expect(events.map((e) => e.playback)).toContain("finished");
+    expect(playbackNow()).toBe("finished");
     expect(maxHeadDeg).toBeGreaterThan(15);
   });
 });
