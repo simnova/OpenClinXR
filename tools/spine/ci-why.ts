@@ -103,7 +103,7 @@ export function formatRunReport(run: CiRun, logText: string, packages: readonly 
     .filter((line) => line.length > 0)
     .slice(-30)
     .map((line) => sanitizeLine(line));
-  const timedOut = /timed out|timeout/i.test(logText) && run.conclusion === "failure";
+  const timedOut = /job timed out|timed out after \d+ms|Job timed out/i.test(logText) && run.conclusion === "failure";
   const lines = [
     header,
     sanitizeLine(
