@@ -371,6 +371,20 @@
     ]
   },
   {
+    "provider": "@openclinxr/equipment-binding",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AUTHORED_EQUIPMENT_ALIASES",
+        "kind": "runtime"
+      },
+      {
+        "name": "ROOM_EQUIPMENT_ITEMS",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/scenario-fixtures",
     "entrypoint": "./scenario-bank",
     "names": [

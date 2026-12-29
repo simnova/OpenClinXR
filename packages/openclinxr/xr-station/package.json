@@ -16,10 +16,11 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/direct-utterance-wiring.test.ts src/fixture-role-ownership.test.ts src/room-prop-geometry.static-assets.source-contract.test.ts src/station-api-client.test.ts src/station-environment.static-assets.source-contract.test.ts src/station-environment.test.ts src/station-equipment-builders.static-assets.source-contract.test.ts src/station-equipment-catalog.static-assets.source-contract.test.ts src/station-equipment.test.ts src/station-interior-lighting.test.ts src/station-vitals-clinical.test.ts src/the-resolved-case-reaches-the-chart.test.ts src/two-copies-of-one-asset-mount-separately.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/direct-utterance-wiring.test.ts src/fixture-role-ownership.test.ts src/room-prop-geometry.static-assets.source-contract.test.ts src/station-api-client.test.ts src/station-environment.static-assets.source-contract.test.ts src/station-environment.test.ts src/station-equipment-builders.static-assets.source-contract.test.ts src/station-equipment-catalog.static-assets.source-contract.test.ts src/station-equipment.test.ts src/the-room-equipment-list-matches-the-builders.test.ts src/station-interior-lighting.test.ts src/station-vitals-clinical.test.ts src/the-resolved-case-reaches-the-chart.test.ts src/two-copies-of-one-asset-mount-separately.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
+    "@openclinxr/equipment-binding": "workspace:*",
     "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@xr-station-lib/actor-movement": "workspace:*",

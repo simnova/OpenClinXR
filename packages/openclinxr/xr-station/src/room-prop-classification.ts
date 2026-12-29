@@ -10,6 +10,8 @@
  * notEvidenceFor: clinical staging, faculty-review product UX, Quest readiness.
  */
 
+import { ROOM_EQUIPMENT_ITEMS } from "@openclinxr/equipment-binding";
+
 export type RoomPropClass = "physical_object" | "cue_or_overlay";
 
 export type RoomPropClassification = {
@@ -238,68 +240,14 @@ function cueReason(
  * the three functions for its existing consumers (room-prop-geometry, main).
  */
 
-/** Kinds that get purpose-built multi-mesh geometry (parametric path). */
-export const PARAMETRIC_KINDS: ReadonlySet<string> = new Set([
-  "fetal_monitor_equipment",
-  "exam_table_equipment",
-  "blood_pressure_cuff_equipment",
-  "abdominal_exam_zone_equipment",
-  "monitor_equipment",
-  "iv_pump_equipment",
-  "pulse_oximeter_equipment",
-  "nebulizer_mask_equipment",
-  "oxygen_wall_port_equipment",
-  "pediatric_stretcher_equipment",
-  "parent_chair_equipment",
-  "inhaler_spacer_equipment",
-  "chairs_equipment",
-  "tissue_box_equipment",
-  "post_op_bed_equipment",
-  "abdominal_dressing_equipment",
-  // #198 support surfaces — distinct silhouettes (not exam-table clones).
-  "hospital_bed_equipment",
-  "stretcher_equipment",
-  "side_rails_equipment",
-  // #202 family closures — grey-pole residual + deck/pump collisions.
-  "safe_room_chair_equipment",
-  "ehr_screen_equipment",
-  "lab_results_panel_equipment",
-  "tablet_visit_equipment",
-  "iv_pole_equipment",
-  "antipyretic_tray_equipment",
-  "hydration_supplies_equipment",
-  "digital_thermometer_equipment",
-  "glucometer_review_equipment",
-  "oxygen_nasal_cannula_equipment",
-  "surgical_consult_phone_equipment",
-  "observation_station_equipment",
-  "12_lead_ecg_machine_equipment",
-  "abdominal_exam_light_equipment",
-  // #223 physical roomProp ids that need dedicated geometry (not unit-box fallback).
-  "safety_plan_whiteboard_equipment",
-  "ekg_leads_on_bed_equipment",
-  // Architect tick 16 closure: family-fill ids with dedicated builder case arms
-  // were mounted source="fallback" (planStationEquipmentMounts consults
-  // PARAMETRIC_KINDS, not the dispatcher). Registering them makes the mount
-  // ledger match the catalogue's runtimeSource=parametric.
-  "medication_cart_equipment",
-  "call_bell_equipment",
-  "panic_button_equipment",
-  "privacy_curtain_equipment",
-  "small_table_equipment",
-  "consultation_desk_equipment",
-  "wall_sign_equipment",
-  "medication_bottles_equipment",
-  "urine_cup_equipment",
-  "drain_equipment",
-  "incentive_spirometer_equipment",
-  "blood_culture_kit_equipment",
-  // #347 MADR 0055 item 5 — scale-setting wall props (metric, origin-centred).
-  "outlet_plate_equipment",
-  "light_switch_equipment",
-  "hand_gel_dispenser_equipment",
-  "curtain_track_equipment",
-]);
+/**
+ * Kinds that get purpose-built multi-mesh geometry (parametric path),
+ * derived from the one room equipment list so the mount ledger and the
+ * phrase binding read the same membership.
+ */
+export const PARAMETRIC_KINDS: ReadonlySet<string> = new Set(
+  ROOM_EQUIPMENT_ITEMS.filter((item) => item.isParametricKind).map((item) => item.id),
+);
 
 /**
  * Manifest roomProp id → parametric builder arm when hyphen/suffix alone is insufficient.

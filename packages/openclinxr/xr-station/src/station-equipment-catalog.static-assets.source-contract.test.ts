@@ -2,13 +2,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * IS-91 Clause D: source-contract assertions moved from apps/ui-xr/src/static-assets.test.ts.
+ * The GLB catalogue is derived from the one room equipment list in
+ * @openclinxr/equipment-binding, so this file names that list instead of
+ * copying model file names. The list test beside the builders proves the
+ * derived map matches the list entries.
  * Owns: packages/openclinxr/xr-station/src/station-equipment-catalog.ts
  */
 describe('static-assets source contract: station-equipment-catalog', () => {
   it('contains required runtime wiring strings', () => {
     const source = readFileSync(new URL('./station-equipment-catalog.ts', import.meta.url), 'utf8');
-    expect(source).toContain("ecg-cart-12-lead.glb");
-    expect(source).toContain("iv-pole-with-pump.glb");
+    expect(source).toContain("ROOM_EQUIPMENT_ITEMS");
+    expect(source).toContain("REAL_EQUIPMENT_GLTF_BY_ID");
   });
 });

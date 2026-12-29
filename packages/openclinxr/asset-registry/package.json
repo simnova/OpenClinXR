@@ -135,14 +135,15 @@
   },
   "dependencies": {
     "@asset-registry-lib/bedside-geometry": "workspace:*",
+    "@openclinxr/equipment-binding": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "catalog:",
-    "vitest": "catalog:",
+    "@cellix/config-typescript": "workspace:*",
     "@cellix/config-vitest": "workspace:*",
-    "@cellix/config-typescript": "workspace:*"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "files": [
     "dist"

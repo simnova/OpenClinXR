@@ -78,6 +78,16 @@
     ]
   },
   {
+    "provider": "@openclinxr/equipment-binding",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ROOM_EQUIPMENT_ITEMS",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/exam-assembly",
     "entrypoint": ".",
     "names": [

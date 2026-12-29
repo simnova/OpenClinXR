@@ -1,3 +1,4 @@
+import { AUTHORED_EQUIPMENT_ALIASES, ROOM_EQUIPMENT_ITEMS } from "@openclinxr/equipment-binding";
 import type { CaseScenarioSource } from "./case-actor-placements-mod.js";
 import { realizedEquipmentPlacementId } from "./realized-equipment-placements.js";
 import type { EncounterRuntimeEquipmentPlacement } from "./runtime-bundles.js";
@@ -31,13 +32,12 @@ import type { EncounterRuntimeEquipmentPlacement } from "./runtime-bundles.js";
  * within this pair today, and `unrealizableEquipmentDecisions` reports any decision that names
  * something outside it rather than accepting a decision that can have no effect.
  */
-export const REAL_GLB_EQUIPMENT_BY_AUTHORED_CATALOGUE_ID: Readonly<Record<string, string>> = {
-  "12_lead_ecg_machine_equipment": "ecg_cart_equipment",
-  iv_pole_equipment: "iv_stand_equipment",
-};
+export const REAL_GLB_EQUIPMENT_BY_AUTHORED_CATALOGUE_ID: Readonly<Record<string, string>> = AUTHORED_EQUIPMENT_ALIASES;
 
 /** The pair the local bundle has always carried, in its historical order. */
-export const ED_BAY_REAL_GLB_EQUIPMENT_IDS: readonly string[] = ["ecg_cart_equipment", "iv_stand_equipment"];
+export const ED_BAY_REAL_GLB_EQUIPMENT_IDS: readonly string[] = ROOM_EQUIPMENT_ITEMS.filter(
+  (item) => item.isLocalBundleDefault,
+).map((item) => item.id);
 
 /** Historical positions for the two fixtures. Copy 2+ is offset so it is not mounted inside copy 1. */
 const ED_BAY_EQUIPMENT_PLACEMENTS: Readonly<Record<string, EncounterRuntimeEquipmentPlacement>> = {
@@ -50,9 +50,8 @@ const REALIZED_COPY_OFFSET_METERS = 0.42;
 
 /** The fixture id an authored id refuses or duplicates: the catalogue spelling or the fixture's own. */
 function fixtureIdForAuthoredId(authoredId: string): string | undefined {
-  const aliased = REAL_GLB_EQUIPMENT_BY_AUTHORED_CATALOGUE_ID[authoredId];
-  if (aliased) return aliased;
-  return ED_BAY_REAL_GLB_EQUIPMENT_IDS.includes(authoredId) ? authoredId : undefined;
+  const aliased = AUTHORED_EQUIPMENT_ALIASES[authoredId] ?? authoredId;
+  return ED_BAY_REAL_GLB_EQUIPMENT_IDS.includes(aliased) ? aliased : undefined;
 }
 
 /**
