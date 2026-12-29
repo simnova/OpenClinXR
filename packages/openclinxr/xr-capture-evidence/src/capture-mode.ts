@@ -26,24 +26,6 @@ export function selectedCaptureMode(): string {
   return readSelectedCaptureMode(browserLocationSearch());
 }
 
-export function isActorCloseRealismCaptureMode(captureMode: string = selectedCaptureMode()): boolean {
-  return captureMode.includes("actor-close");
-}
-
-export function isHumanoidFaceDetailCaptureMode(captureMode: string = selectedCaptureMode()): boolean {
-  return captureMode.includes("face-rig") || captureMode.includes("face-detail") || captureMode.includes("lip-eye");
-}
-
-export function isGeneratedSceneOverviewCaptureMode(captureMode: string = selectedCaptureMode()): boolean {
-  return captureMode.includes("dynamic-only")
-    || captureMode.includes("generated-scene")
-    || captureMode.includes("scene-overview");
-}
-
-export function isActorPoseReviewCaptureMode(captureMode: string = selectedCaptureMode()): boolean {
-  return captureMode.includes("actor-pose") || captureMode.includes("pose-review") || captureMode.includes("mouth-gaze-pose");
-}
-
 export function isHumanoidMouthGazePoseReviewCaptureMode(
   captureMode: string = selectedCaptureMode(),
   sleeveDeformCapture = false,

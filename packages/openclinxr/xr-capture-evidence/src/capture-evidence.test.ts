@@ -1,60 +1,51 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  isActorCloseRealismCaptureMode,
-  isActorPoseReviewCaptureMode,
-  isGeneratedSceneOverviewCaptureMode,
-  isHumanoidFaceDetailCaptureMode,
+  buildCaseDefinedHumanoidPerformanceContractEvidence,
+  formatCaseDefinedHumanoidPerformanceContractEvidence,
+  formatSceneAssetEvidenceStatus,
+  formatUnknownError,
+  isGeneratedPlaceholderSourceForDifferentScenario,
   isHumanoidMouthGazePoseReviewCaptureMode,
   isPhysicsClinicalTouchCapture,
+  isRealGarmentSleeveDeformCapture,
   isSceneOnlyVisualReviewCaptureMode,
-  readSelectedCaptureMode,
+  publishRuntimeActorSlotAssignmentEvidence,
+  recordLearnerRuntimeUseGateEvidence,
+  recordSceneAssetStatus,
+  recordXrEntryEvidence,
+  refreshDeclaredEquipmentMountEvidenceFromScene,
+  resolveRuntimeSlotAssignment,
+  roundPerformanceNow,
+  runtimeAssetAffordanceCueIds,
+  shouldRenderRoomPropInVisualReview,
+  shouldShowActorRealismRequirementPanel,
   shouldShowInSceneEvidencePanels,
   shouldShowInSceneIdentityLabels,
   shouldShowPrimitiveAssetFallbacks,
   shouldShowRuntimeAffordanceMarkers,
-} from "./capture-mode.js";
-import { isRealGarmentSleeveDeformCapture } from "./real-garment-capture.js";
-import { shouldRenderRoomPropInVisualReview } from "./visual-review-filter.js";
-import { shouldShowActorRealismRequirementPanel } from "./evidence-panels.js";
-import {
-  buildCaseDefinedHumanoidPerformanceContractEvidence,
-  formatCaseDefinedHumanoidPerformanceContractEvidence,
-  isGeneratedPlaceholderAssetForDifferentScenario,
-  isGeneratedPlaceholderSourceForDifferentScenario,
   shouldSuppressGeneratedEnvironmentShell,
   shouldSuppressGeneratedEquipmentModel,
-} from "./scene-manifest-evidence.js";
-import {
-  formatSceneAssetEvidenceStatus,
-  formatUnknownError,
-  recordSceneAssetStatus,
-  recordXrEntryEvidence,
-  refreshDeclaredEquipmentMountEvidenceFromScene,
-  roundPerformanceNow,
-  runtimeAssetAffordanceCueIds,
-} from "./scene-asset-evidence.js";
-import {
-  bundleUsesOnlyApprovedLocalFixtureAssets,
-  publishRuntimeActorSlotAssignmentEvidence,
-  recordLearnerRuntimeUseGateEvidence,
-  resolveRuntimeSlotAssignment,
-  runtimeBundleAssets,
   shouldUseLearnerRuntimeAssetBundle,
-} from "./learner-runtime-evidence.js";
+} from "@openclinxr/xr-capture-evidence";
 
 describe("capture-mode predicates", () => {
   it("reads the capture query params", () => {
-    expect(readSelectedCaptureMode("?capture=actor-close")).toBe("actor-close");
-    expect(readSelectedCaptureMode("?openclinxrCaptureMode=scene-only")).toBe("scene-only");
-    expect(readSelectedCaptureMode("")).toBe("");
+    // Reached through the published scene-only predicate's default mode:
+    // stubbing the location search shows the capture param, the
+    // openclinxrCaptureMode fallback param, and the empty case in turn.
+    const withSearch = (search: string) => {
+      vi.stubGlobal("window", { location: { search } } as never);
+      return isSceneOnlyVisualReviewCaptureMode();
+    };
+    expect(withSearch("?capture=scene-only")).toBe(true);
+    expect(withSearch("?openclinxrCaptureMode=scene-only")).toBe(true);
+    expect(withSearch("")).toBe(false);
   });
 
   it("classifies capture families", () => {
-    expect(isActorCloseRealismCaptureMode("actor-close")).toBe(true);
-    expect(isActorCloseRealismCaptureMode("scene-only")).toBe(false);
-    expect(isHumanoidFaceDetailCaptureMode("face-detail")).toBe(true);
-    expect(isGeneratedSceneOverviewCaptureMode("scene-overview")).toBe(true);
-    expect(isActorPoseReviewCaptureMode("pose-review")).toBe(true);
+    // pose-review classified through the published mouth-gaze predicate,
+    // whose mode substrings include pose-review (sleeve flag off).
+    expect(isHumanoidMouthGazePoseReviewCaptureMode("pose-review", false)).toBe(true);
     expect(isHumanoidMouthGazePoseReviewCaptureMode("mouth-gaze-pose", false)).toBe(true);
     expect(isHumanoidMouthGazePoseReviewCaptureMode("scene-only", true)).toBe(true);
     expect(isHumanoidMouthGazePoseReviewCaptureMode("scene-only", false)).toBe(false);
@@ -133,7 +124,6 @@ describe("placeholder suppression", () => {
 
   it("suppresses placeholder assets and equipment models", () => {
     const asset = { blob: { blobName: "other_bundle", url: "" } } as never;
-    expect(isGeneratedPlaceholderAssetForDifferentScenario(asset, "my_scenario", true, neverFixture)).toBe(true);
     expect(shouldSuppressGeneratedEnvironmentShell(asset, () => true)).toBe(true);
     expect(shouldSuppressGeneratedEnvironmentShell(asset, () => false)).toBe(false);
     expect(shouldSuppressGeneratedEquipmentModel("x", () => true, () => true)).toBe(false);
@@ -202,10 +192,22 @@ describe("learner-runtime evidence", () => {
       actors: [{ model: fixture, animationClips: [], phonemeMap: null }],
       equipment: [{ model: fixture }],
       uiSurfaces: [],
-    } as never;
-    expect(runtimeBundleAssets(bundle)).toHaveLength(3);
-    expect(bundleUsesOnlyApprovedLocalFixtureAssets(bundle)).toBe(true);
-    expect(shouldUseLearnerRuntimeAssetBundle(bundle)).toBe(true);
+    };
+    // Enumeration/approval reached through the published use gate: with no
+    // evidence gates attached, shouldUse is true only when every enumerated
+    // asset is an approved local fixture. One unapproved asset in each of
+    // the three enumerated positions (environment, actor model, equipment
+    // model) flips it to false, proving each position is enumerated.
+    expect(shouldUseLearnerRuntimeAssetBundle(bundle as never)).toBe(true);
+    const unapproved = { blob: { storeKind: "other" }, reviewStatus: "approved_for_local_runtime" };
+    expect(shouldUseLearnerRuntimeAssetBundle({ ...bundle, environment: unapproved } as never)).toBe(false);
+    expect(
+      shouldUseLearnerRuntimeAssetBundle({
+        ...bundle,
+        actors: [{ model: unapproved, animationClips: [], phonemeMap: null }],
+      } as never),
+    ).toBe(false);
+    expect(shouldUseLearnerRuntimeAssetBundle({ ...bundle, equipment: [{ model: unapproved }] } as never)).toBe(false);
   });
 
   it("records the use gate and slot assignment", () => {

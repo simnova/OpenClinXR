@@ -225,20 +225,6 @@ export function isGeneratedPlaceholderSourceForDifferentScenario(
     && !normalizedSource.includes(scenarioSlug.toLowerCase());
 }
 
-export function isGeneratedPlaceholderAssetForDifferentScenario(
-  asset: EncounterRuntimeAsset,
-  bundleScenarioId: string,
-  generatedSceneMode: boolean,
-  scenarioSpecificFixture: (normalizedSource: string) => boolean,
-): boolean {
-  return isGeneratedPlaceholderSourceForDifferentScenario(
-    `${asset.blob.blobName} ${asset.blob.url ?? ""}`,
-    bundleScenarioId,
-    generatedSceneMode,
-    scenarioSpecificFixture,
-  );
-}
-
 export function shouldSuppressGeneratedEquipmentModel(
   assetPath: string,
   isRealLibraryEquipmentPath: (assetPath: string) => boolean,

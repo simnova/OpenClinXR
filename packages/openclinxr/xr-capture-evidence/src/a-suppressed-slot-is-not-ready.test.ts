@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-
-// A planted RED reads a dynamically imported module whose shape is exactly what the slice
-// must define. Narrowing it here would encode the answer the card is supposed to produce.
-// biome-ignore lint/suspicious/noExplicitAny: see the two lines above
-type Loose = any;
+import { formatSceneAssetEvidenceStatus, recordSceneAssetStatus } from "@openclinxr/xr-capture-evidence";
 
 //
 // OBSERVABLE: A suppressed placeholder GLB reports status "loaded" with fallbackActive true
@@ -49,47 +45,18 @@ type Loose = any;
 // packages/openclinxr/xr-asset-loading/src/generated-loaders.ts
 // OUT-OF-SCOPE: Adding a scene-readiness phase, changing startup order, the placement chain.
 //
-
-// PSR-08: sceneAssetSlotIsReady is unpublished from the package root; implementation stays.
-const modPromise = import("./scene-asset-evidence.js");
+//
+// RI3: the contracted predicate `sceneAssetSlotIsReady` was never called by
+// production (loadedCount inlines the same status/fallback check) and was
+// only reachable here by dynamic import, so the predicate and its three
+// direct cases were deleted; the loadedCount contract cases below now run
+// through the published record/format functions.
 
 describe("A suppressed placeholder GLB cannot report itself ready", () => {
-  it("(1) A genuine load (status: loaded, fallbackActive: false) satisfies the predicate", async () => {
-    const mod = await modPromise;
-    const sceneAssetSlotIsReady = (mod as Record<string, unknown>)["sceneAssetSlotIsReady"] as Loose;
-    expect(typeof sceneAssetSlotIsReady).toBe("function");
-
-    const genuineAsset = { status: "loaded" as const, fallbackActive: false };
-    expect(sceneAssetSlotIsReady(genuineAsset)).toBe(true);
-  });
-
-  it("(2) A suppressed slot (status: loaded, fallbackActive: true) does NOT satisfy the predicate", async () => {
-    const mod = await modPromise;
-    const sceneAssetSlotIsReady = (mod as Record<string, unknown>)["sceneAssetSlotIsReady"] as Loose;
-    expect(typeof sceneAssetSlotIsReady).toBe("function");
-
-    const suppressedAsset = { status: "loaded" as const, fallbackActive: true };
-    expect(sceneAssetSlotIsReady(suppressedAsset)).toBe(false);
-  });
-
-  it("(3) A failed slot (status: failed) does NOT satisfy the predicate", async () => {
-    const mod = await modPromise;
-    const sceneAssetSlotIsReady = (mod as Record<string, unknown>)["sceneAssetSlotIsReady"] as Loose;
-    expect(typeof sceneAssetSlotIsReady).toBe("function");
-
-    const failedAsset = { status: "failed" as const, fallbackActive: true };
-    expect(sceneAssetSlotIsReady(failedAsset)).toBe(false);
-  });
-
-  it("(4) For an input containing one suppressed slot, loadedCount no longer counts it, AND fallbackActiveCount for that same input is UNCHANGED from what it reports today", async () => {
-    const mod = await modPromise;
-    const recordSceneAssetStatus = (mod as Record<string, unknown>)["recordSceneAssetStatus"] as Loose;
-    const formatSceneAssetEvidenceStatus = (mod as Record<string, unknown>)["formatSceneAssetEvidenceStatus"] as Loose;
+  it("(4) For an input containing one suppressed slot, loadedCount no longer counts it, AND fallbackActiveCount for that same input is UNCHANGED from what it reports today", () => {
     expect(typeof recordSceneAssetStatus).toBe("function");
     expect(typeof formatSceneAssetEvidenceStatus).toBe("function");
 
-    // Clear any existing records by loading fresh module would need re-import
-    // We test the aggregate behavior through the public API
     const genuineAsset = {
       assetId: "genuine-equipment",
       assetPath: "/assets/genuine.glb",
@@ -106,21 +73,17 @@ describe("A suppressed placeholder GLB cannot report itself ready", () => {
     };
 
     recordSceneAssetStatus(genuineAsset);
-    const evidence = recordSceneAssetStatus(suppressedAsset) as Loose;
+    const evidence = recordSceneAssetStatus(suppressedAsset);
 
-    // loadedCount must not count the suppressed slot, and fallbackActiveCount, which was already
-    // truthful, must read the SAME for this input. Assert the NUMBERS, not a rendered string:
-    // formatSceneAssetEvidenceStatus reads a browser global that is undefined in node, so the
-    // first draft compared against "generated assets pending" and tested nothing it named.
+    // Assert the NUMBERS, not a rendered string: formatSceneAssetEvidenceStatus
+    // reads a browser global that is undefined in node, so comparing against
+    // "generated assets pending" would test nothing it named.
     expect(evidence.expectedAssetCount).toBe(2);
     expect(evidence.loadedCount, "a suppressed slot is still counted as loaded").toBe(1);
     expect(evidence.fallbackActiveCount, "the field that was already right was re-derived").toBe(1);
   });
 
-  it("(5) The three existing status values (pending, loaded, failed) still round-trip", async () => {
-    const mod = await modPromise;
-    const recordSceneAssetStatus = (mod as Record<string, unknown>)["recordSceneAssetStatus"] as Loose;
-    const formatSceneAssetEvidenceStatus = (mod as Record<string, unknown>)["formatSceneAssetEvidenceStatus"] as Loose;
+  it("(5) The three existing status values (pending, loaded, failed) still round-trip", () => {
     expect(typeof recordSceneAssetStatus).toBe("function");
     expect(typeof formatSceneAssetEvidenceStatus).toBe("function");
 
@@ -148,15 +111,13 @@ describe("A suppressed placeholder GLB cannot report itself ready", () => {
 
     recordSceneAssetStatus(pendingAsset);
     recordSceneAssetStatus(loadedAsset);
-    const evidence = recordSceneAssetStatus(failedAsset) as Loose;
+    const evidence = recordSceneAssetStatus(failedAsset);
 
-    // The status union does NOT change: renaming "loaded" to "suppressed" would break every
-    // consumer switching on it and move the problem rather than closing it.
-    // recordSceneAssetStatus accumulates into a MODULE-LEVEL map, so this clause scopes itself to
-    // its own three ids rather than asserting whole-evidence totals, which would couple it to
-    // test execution order.
-    const mine = (evidence.assets as Loose[]).filter((a) =>
-      ["pending-test", "loaded-test", "failed-test"].includes(a.assetId as string),
+    // The status union does NOT change. recordSceneAssetStatus accumulates
+    // into a MODULE-LEVEL map, so this clause scopes itself to its own
+    // three ids rather than asserting whole-evidence totals.
+    const mine = evidence.assets.filter((a) =>
+      ["pending-test", "loaded-test", "failed-test"].includes(a.assetId),
     );
     expect(mine).toHaveLength(3);
     expect(mine.filter((a) => a.status === "pending")).toHaveLength(1);

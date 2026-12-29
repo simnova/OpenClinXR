@@ -6,17 +6,6 @@
 
 import type { SceneAssetEvidence } from "@openclinxr/xr-runtime-state";
 
-/**
- * A scene asset slot is READY only when it loaded genuinely: the GLB attached and the
- * primitive fallback was hidden. A suppressed placeholder reports status "loaded" with
- * fallbackActive true (generated-loaders.ts:447-462) and is NOT ready.
- */
-export function sceneAssetSlotIsReady(
-  asset: Pick<SceneAssetEvidence["assets"][number], "status" | "fallbackActive">,
-): boolean {
-  return asset.status === "loaded" && asset.fallbackActive === false;
-}
-
 declare global {
   // eslint-disable-next-line no-unused-vars
   interface Window {
