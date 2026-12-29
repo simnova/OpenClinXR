@@ -138,22 +138,7 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "AckMessage",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
         "name": "createEncounterServer",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "DEFAULT_READY_TIMEOUT_SECONDS",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "ENCOUNTER_ROOM_NAME",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -163,32 +148,7 @@
         "via": "own-test"
       },
       {
-        "name": "EncounterServerOptions",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
         "name": "IntentKind",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "IntentMessage",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "RejectMessage",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "stationPhaseOrder",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "TopicAffect",
         "kind": "type",
         "via": "own-test"
       }
@@ -207,6 +167,16 @@
         "name": "replayConversationTrace",
         "kind": "runtime",
         "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-sync-server-lib/dev-stack",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "resolveDevStack",
+        "kind": "runtime"
       }
     ]
   }

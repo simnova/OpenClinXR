@@ -1,11 +1,25 @@
 import { connect, type EncounterSnapshot, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
-import {
-  type EncounterCheckpoint,
-  type EncounterCheckpointStore,
-  MemoryEncounterCheckpointStore,
-} from "./encounter-checkpoint.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
+
+// EncounterCheckpointStore/EncounterCheckpoint stay internal to encounter-checkpoint.ts; the store
+// contract is reached through the published createEncounterServer options, and the in-memory store
+// below is a test-local implementation of that derived contract (same Map + structuredClone semantics).
+type EncounterCheckpointStore = NonNullable<NonNullable<Parameters<typeof createEncounterServer>[0]>["checkpointStore"]>;
+type EncounterCheckpoint = Parameters<EncounterCheckpointStore["save"]>[0];
+
+class MemoryEncounterCheckpointStore implements EncounterCheckpointStore {
+  private readonly checkpoints = new Map<string, EncounterCheckpoint>();
+
+  async load(resumeKey: string): Promise<EncounterCheckpoint | null> {
+    const checkpoint = this.checkpoints.get(resumeKey);
+    return checkpoint === undefined ? null : structuredClone(checkpoint);
+  }
+
+  async save(checkpoint: EncounterCheckpoint): Promise<void> {
+    this.checkpoints.set(checkpoint.resumeKey, structuredClone(checkpoint));
+  }
+}
 
 const servers: EncounterServer[] = [];
 const clients: SyncConnection[] = [];

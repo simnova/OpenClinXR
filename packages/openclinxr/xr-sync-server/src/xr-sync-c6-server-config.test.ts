@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Client, type Room } from "@colyseus/sdk";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";import { ENCOUNTER_ROOM_NAME } from "./room.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C6 server-config follow-up (2026-10-30): station timing and the trace
 // directory are PER-SERVER config, never client roomOptions. The room reads
@@ -77,13 +77,13 @@ describe("xr-sync-server C6 per-server config", () => {
     });
     servers.push(server);
     const first = new Client(server.url);
-    const room1 = await first.joinOrCreate(ENCOUNTER_ROOM_NAME, { actors: ["a1", "a2"] });
+    const room1 = await first.joinOrCreate("encounter", { actors: ["a1", "a2"] });
     room1.send("ready");
     leavers.push(() => room1.leave());
     const seen1 = trackRoom(room1);
     // A second room on the SAME server (create always makes a new room).
     const second = new Client(server.url);
-    const room2 = await second.create(ENCOUNTER_ROOM_NAME, { actors: ["a1", "a2"] });
+    const room2 = await second.create("encounter", { actors: ["a1", "a2"] });
     room2.send("ready");
     leavers.push(() => room2.leave());
     const seen2 = trackRoom(room2);
@@ -109,7 +109,7 @@ describe("xr-sync-server C6 per-server config", () => {
     });
     servers.push(slow);
     const slowClient = new Client(slow.url);
-    const slowRoom = await slowClient.joinOrCreate(ENCOUNTER_ROOM_NAME, { actors: ["a1", "a2"] });
+    const slowRoom = await slowClient.joinOrCreate("encounter", { actors: ["a1", "a2"] });
     slowRoom.send("ready");
     leavers.push(() => slowRoom.leave());
     const seenSlow = trackRoom(slowRoom);
@@ -126,7 +126,7 @@ describe("xr-sync-server C6 per-server config", () => {
     });
     servers.push(fast);
     const fastClient = new Client(fast.url);
-    const fastRoom = await fastClient.joinOrCreate(ENCOUNTER_ROOM_NAME, { actors: ["a1", "a2"] });
+    const fastRoom = await fastClient.joinOrCreate("encounter", { actors: ["a1", "a2"] });
     fastRoom.send("ready");
     leavers.push(() => fastRoom.leave());
     const seenFast = trackRoom(fastRoom);

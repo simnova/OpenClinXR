@@ -17,15 +17,10 @@ import {
   createEncounterServer,
   type EncounterServer,
   type IntentKind as ServerIntentKind,
-} from "./index.js";import {
-  type AckMessage,
-  ENCOUNTER_ROOM_NAME,
-  type IntentMessage,
-  type RejectMessage,
-} from "./room.js";
-import type {
-  EncounterServerOptions,
-} from "./server.js";
+} from "@openclinxr/xr-sync-server";
+
+type EncounterServerOptions = NonNullable<Parameters<typeof createEncounterServer>[0]>;
+type IntentMessage = { kind?: unknown; seq?: unknown; clientTs?: unknown; payload?: unknown };
 
 // C1 HOST-ONLY tests: server in-process on port 0, real @openclinxr/xr-sync-client
 // over real websockets. No headset, no browser, no IWSDK.
@@ -186,16 +181,16 @@ describe("xr-sync-server C1 host-only sync", () => {
   it("T3: forged and invalid intents leave state byte-identical and get rejects", async () => {
     const server = await startServer();
     const raw = new Client(server.url);
-    const room = await raw.joinOrCreate(ENCOUNTER_ROOM_NAME, {});
+    const room = await raw.joinOrCreate("encounter", {});
     leavers.push(() => room.leave());
 
-    const acks: Array<AckMessage> = [];
-    const rejects: Array<RejectMessage> = [];
+    const acks: Array<AckResult> = [];
+    const rejects: Array<RejectResult> = [];
     room.onMessage("ack", (message) => {
-      acks.push(message as AckMessage);
+      acks.push(message as AckResult);
     });
     room.onMessage("reject", (message) => {
-      rejects.push(message as RejectMessage);
+      rejects.push(message as RejectResult);
     });
 
     const sendIntent = async (intent: IntentMessage): Promise<void> => {
@@ -311,7 +306,7 @@ describe("xr-sync-server C1 host-only sync", () => {
     const server = await startServer();
 
     const raw = new Client(server.url);
-    const room = await raw.joinOrCreate(ENCOUNTER_ROOM_NAME, {});
+    const room = await raw.joinOrCreate("encounter", {});
     leavers.push(() => room.leave());
 
     // Purity tap: the "*" handler is a fallback that fires for every named

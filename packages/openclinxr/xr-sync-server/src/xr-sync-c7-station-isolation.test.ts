@@ -5,7 +5,7 @@ import { matchMaker } from "@colyseus/core";
 import { Client } from "@colyseus/sdk";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";import { ENCOUNTER_ROOM_NAME } from "./room.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C7 isolation (authored by the C7 worker, 2026-10-30): a client join that
 // targets a non-first station without a server-issued reservation lands in
@@ -105,7 +105,7 @@ describe("xr-sync-server C7 station isolation", () => {
     await expect(raw.joinById("bogus-room-id", { actors: ["a1", "a2"] })).rejects.toThrow();
     // The live station-2 room (private + locked) refuses a direct joinById
     // without a server-issued reservation.
-    const rooms = await matchMaker.query({ name: ENCOUNTER_ROOM_NAME });
+    const rooms = await matchMaker.query({ name: "encounter" });
     expect(rooms.length).toBeGreaterThanOrEqual(1);
     let refused = 0;
     for (const room of rooms) {

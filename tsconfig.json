@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-sync-server-lib/dev-stack"
+    },
+    {
       "path": "./packages/openclinxr/xr-sync-client-lib/speech-pcm"
     },
     {

@@ -1,7 +1,7 @@
 import { Client } from "@colyseus/sdk";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";import { ENCOUNTER_ROOM_NAME } from "./room.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
 // C3 RED (planted by root, 2026-10-30): the server drives the actor's turn.
 // Learner utterance-start/utterance-end are the only turn inputs. On
@@ -180,7 +180,7 @@ describe("xr-sync-server C3 server-driven actor turn", () => {
 
     // A raw room message outside the intent channel changes nothing.
     const raw = new Client(server.url);
-    const room = await raw.joinOrCreate(ENCOUNTER_ROOM_NAME, { actors: ["a1", "a2"] });
+    const room = await raw.joinOrCreate("encounter", { actors: ["a1", "a2"] });
     leavers.push(() => room.leave());
     room.send("turn", { actorId: "a2", speaking: true, replyId: "page-forged", turnId: 50 });
     room.send("state", { turnId: 50, turnOwner: "actor" });

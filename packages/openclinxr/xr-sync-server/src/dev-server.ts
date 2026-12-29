@@ -15,7 +15,7 @@
 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveDevStack } from "./dev-stack.js";
+import { resolveDevStack } from "@xr-sync-server-lib/dev-stack";
 import { createEncounterServer } from "./server.js";
 import { FileEncounterCheckpointStore } from "./encounter-checkpoint.js";
 import { bootSidecarRecognizer } from "./sidecar-recognizer.js";

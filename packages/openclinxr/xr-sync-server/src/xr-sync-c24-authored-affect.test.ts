@@ -6,7 +6,9 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";import type { TopicAffect } from "./topic-answers.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
+
+type TopicAffect = "anxious" | "concerned" | "reassured" | "neutral";
 
 // C24 RED (planted by the lane manager, 2026-11-05): a seed's authored `affect` sets the answering actor's emotion.
 // Contract (names are the spec):

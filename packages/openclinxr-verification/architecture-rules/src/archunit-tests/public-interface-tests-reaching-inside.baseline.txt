@@ -193,14 +193,4 @@ packages/openclinxr/xr-dialogue/src/viseme-runtime-wire.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-timeline-drive.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-utterance-hash.test.ts
 packages/openclinxr/xr-runtime-state/src/session-recovery-diagnostics.test.ts
-packages/openclinxr/xr-sync-server/src/a-runner-wait-on-a-passed-phase-fails-fast.test.ts
-packages/openclinxr/xr-sync-server/src/encounter-restart-resume.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-c15-exam-blueprint.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-c2-probe.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-c24-authored-affect.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-c3-actor-turn.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-c36-room-display.test.ts
 packages/openclinxr/xr-sync-server/src/xr-sync-c4-conversation-trace.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-c6-server-config.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-c7-station-isolation.test.ts
-packages/openclinxr/xr-sync-server/src/xr-sync-server.test.ts

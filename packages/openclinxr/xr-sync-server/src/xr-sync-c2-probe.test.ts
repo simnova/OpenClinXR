@@ -4,9 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   createEncounterServer,
   type EncounterServer,
-} from "./index.js";import {
-  ENCOUNTER_ROOM_NAME,
-} from "./room.js";
+} from "@openclinxr/xr-sync-server";
 
 // C2 probe coverage: roomOptions actor provisioning and read-only probe stats.
 // Additive to C1; C1 defaults (no options) are unchanged and covered by the C1 suite.
@@ -115,7 +113,7 @@ describe("xr-sync-server C2 probe provisioning", () => {
     const server = await createEncounterServer();
     servers.push(server);
     const raw = new Client(server.url);
-    const room = await raw.joinOrCreate(ENCOUNTER_ROOM_NAME, {});
+    const room = await raw.joinOrCreate("encounter", {});
     leavers.push(() => room.leave());
     const state = JSON.parse(server.getStateJSON()) as EncounterSnapshot;
     expect(Object.keys(state.actors).sort()).toEqual(["patient", "physician"]);

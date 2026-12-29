@@ -2,8 +2,8 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank, scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
-import { resolveDevStack } from "./dev-stack.js";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
+import { resolveDevStack } from "@xr-sync-server-lib/dev-stack";
 
 // C36 RED (planted by lane manager, 2026-11-06): room state carries what the learner sees of the cast, and the dev stack's doorway is configurable.
 // Contract (names are the spec):
