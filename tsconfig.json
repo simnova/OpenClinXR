@@ -239,6 +239,9 @@
       "path": "./packages/openclinxr/arena/iwsdk-spike"
     },
     {
+      "path": "./packages/openclinxr/arena/model-vetting-lib/viseme-mapping"
+    },
+    {
       "path": "./packages/openclinxr/arena/model-vetting"
     },
     {

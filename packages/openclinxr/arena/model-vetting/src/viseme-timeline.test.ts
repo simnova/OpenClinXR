@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   PEDS_ASTHMA_PATIENT_VISeme_DIALOGUE_UTTERANCE,
   buildVisemeTimelineFromDialogue,
-  phonemeSequenceForDialogue,
   visemeAtTimelineProgress,
+} from "@openclinxr/model-vetting";
+import {
+  phonemeSequenceForDialogue,
   visemeForPhoneme,
   visemeOpenness,
-} from "./viseme-timeline.js";
+} from "@model-vetting-lib/viseme-mapping";
 
 describe("viseme timeline mapping", () => {
   it("maps the retained peds asthma patient utterance to deterministic phonemes and visemes", () => {

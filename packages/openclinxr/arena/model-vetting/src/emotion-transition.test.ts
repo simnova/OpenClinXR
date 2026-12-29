@@ -3,8 +3,7 @@ import {
   applyMorphTargetEmotionCue,
   buildPedsAsthmaPatientEmotionTransitionTimeline,
   emotionWeightsAtTimelineProgress,
-  expressionWeightsForEmotion,
-} from "./emotion-transition.js";
+} from "@openclinxr/model-vetting";
 
 describe("emotion transition timeline", () => {
   it("builds peds asthma patient neutral-to-anxious transition", () => {
@@ -18,8 +17,8 @@ describe("emotion transition timeline", () => {
     const timeline = buildPedsAsthmaPatientEmotionTransitionTimeline();
     const start = emotionWeightsAtTimelineProgress(timeline, 0);
     const end = emotionWeightsAtTimelineProgress(timeline, 1);
-    expect(start.weights.browConcern).toBeCloseTo(expressionWeightsForEmotion("neutral").browConcern, 2);
-    expect(end.weights.browConcern).toBeCloseTo(expressionWeightsForEmotion("anxious").browConcern, 2);
+    expect(start.weights.browConcern).toBeCloseTo(0.08, 2);
+    expect(end.weights.browConcern).toBeCloseTo(0.62, 2);
     expect(end.transitionProgress).toBe(1);
   });
 
@@ -43,7 +42,7 @@ describe("emotion transition timeline", () => {
       frame.transitionProgress,
     );
     expect(evidence.appliedTargetCount).toBe(3);
-    expect(influences[1]).toBeGreaterThan(expressionWeightsForEmotion("neutral").browConcern);
+    expect(influences[1]).toBeGreaterThan(0.08);
   });
 });
 
@@ -73,7 +72,10 @@ describe("the emotion cue reaches MPFB-topology bodies", () => {
           callback({ morphTargetDictionary: dictionary, morphTargetInfluences: influences });
         },
       },
-      expressionWeightsForEmotion("pain"),
+      emotionWeightsAtTimelineProgress(
+        { ...buildPedsAsthmaPatientEmotionTransitionTimeline(), fromEmotion: "pain", toEmotion: "pain" },
+        0,
+      ).weights,
       buildPedsAsthmaPatientEmotionTransitionTimeline(),
       1,
     );

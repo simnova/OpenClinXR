@@ -4,23 +4,22 @@ import {
   buildCandidateId,
   buildPipelineCandidateIndex,
   buildPromotionRecord,
-  cagematchDeployTargetForManifest,
-  deployTargetForManifest,
-  deployTargetsForManifest,
   deriveCandidateRole,
   deriveManifestId,
   diffPipelineCandidates,
   joinPromotionStatus,
   joinVisionScore,
-  numericDelta,
-  PIPELINE_CANDIDATE_INDEX_CLAIM_SCOPE,
-  PIPELINE_CANDIDATE_INDEX_SCHEMA_VERSION,
   PIPELINE_CANDIDATE_NOT_EVIDENCE_FOR,
-  PIPELINE_CANDIDATE_PROMOTION_SCHEMA_VERSION,
   summarizeRigging,
   validatePipelineCandidateIndex,
   type PipelineCandidate,
-} from "./pipeline-candidate.js";
+} from "@openclinxr/model-vetting";
+
+const PROMOTION_RECORD_INPUT = {
+  promotedBy: "faculty_reviewer",
+  reason: "best nurse realism this batch",
+  promotedAt: "2026-08-03T21:00:00.000Z",
+} as const;
 
 const dualFrameScoresDoc = {
   generatedAt: "2026-08-03T20:59:26.729Z",
@@ -145,19 +144,18 @@ describe("buildPromotionRecord + deployTargetForManifest", () => {
   };
 
   it("suggests the ui-xr generated-humanoids deploy target", () => {
-    expect(deployTargetForManifest("nurse_winner")).toBe(
+    const record = buildPromotionRecord(candidate, PROMOTION_RECORD_INPUT);
+    expect(record.deployTargetSuggestion).toBe(
       "apps/ui-xr/public/generated-humanoids/nurse_winner.glb",
     );
   });
 
   it("lists both runtime deploy targets (primary + cagematch current)", () => {
-    const targets = deployTargetsForManifest("nurse_winner");
-    expect(targets).toEqual([
+    const record = buildPromotionRecord(candidate, PROMOTION_RECORD_INPUT);
+    expect(record.deployTargets).toEqual([
       "apps/ui-xr/public/generated-humanoids/nurse_winner.glb",
       "apps/ui-xr/public/cagematch/anny-real-garment/current/nurse_winner.glb",
     ]);
-    expect(cagematchDeployTargetForManifest("nurse_winner")).toBe(targets[1]);
-    expect(deployTargetForManifest("nurse_winner")).toBe(targets[0]);
   });
 
   it("builds a claim-scoped promotion record with deployTargets, copy command, and gates", () => {
@@ -166,7 +164,7 @@ describe("buildPromotionRecord + deployTargetForManifest", () => {
       reason: "best nurse realism this batch",
       promotedAt: "2026-08-03T21:00:00.000Z",
     });
-    expect(record.schemaVersion).toBe(PIPELINE_CANDIDATE_PROMOTION_SCHEMA_VERSION);
+    expect(record.schemaVersion).toBe("openclinxr.pipeline-candidate-promotion.v1");
     expect(record.candidateId).toBe(candidate.candidateId);
     expect(record.deployTargetSuggestion).toBe("apps/ui-xr/public/generated-humanoids/nurse_winner.glb");
     expect(record.deployTargets).toEqual([
@@ -250,7 +248,7 @@ describe("buildPipelineCandidateIndex + validatePipelineCandidateIndex", () => {
       sourceVisionScoreReportPath: "docs/openclinxr/humanoid-vision-score-2026-08-03.json",
       candidates: [candidate, { ...candidate, candidateId: "g/b", manifestId: "b", visionScore: null }],
     });
-    expect(index.schemaVersion).toBe(PIPELINE_CANDIDATE_INDEX_SCHEMA_VERSION);
+    expect(index.schemaVersion).toBe("openclinxr.pipeline-candidate-index.v1");
     expect(index.candidateCount).toBe(2);
     expect(index.scoredCandidateCount).toBe(1);
     expect(index.notEvidenceFor).toContain("clinical_validity");
@@ -297,7 +295,7 @@ describe("batchScorePipelineIndex", () => {
       generatedAt: "2026-08-03T21:00:00.000Z",
     });
 
-    expect(scored.claimScope).toBe(PIPELINE_CANDIDATE_INDEX_CLAIM_SCOPE);
+    expect(scored.claimScope).toBe("aesthetic_pipeline_candidate_inventory_metadata_only_not_clinical_or_production_readiness");
     expect(scored.sourceVisionScoreReportPath).toBe(
       "docs/openclinxr/humanoid-vision-score-2026-08-03.json",
     );
@@ -413,7 +411,15 @@ describe("diffPipelineCandidates + numericDelta", () => {
     const unscored = { ...right, visionScore: null };
     const diff = diffPipelineCandidates(left, unscored);
     expect(diff.scoreDeltas.aggregateRealism).toBeNull();
-    expect(numericDelta(null, 0.5)).toBeNull();
-    expect(numericDelta(0.1, 0.4)).toBeCloseTo(0.3);
+    expect(diff.scoreDeltas.fullRealism).toBeNull();
+    const shiftedLeft = {
+      ...left,
+      visionScore: left.visionScore ? { ...left.visionScore, aggregateRealism_0to1: 0.1 } : null,
+    };
+    const shiftedRight = {
+      ...right,
+      visionScore: right.visionScore ? { ...right.visionScore, aggregateRealism_0to1: 0.4 } : null,
+    };
+    expect(diffPipelineCandidates(shiftedLeft, shiftedRight).scoreDeltas.aggregateRealism).toBeCloseTo(0.3);
   });
 });

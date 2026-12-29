@@ -28,6 +28,7 @@
     "dist"
   ],
   "dependencies": {
+    "@model-vetting-lib/viseme-mapping": "workspace:*",
     "@openclinxr/asset-registry": "workspace:*"
   }
 }

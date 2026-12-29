@@ -839,6 +839,9 @@ describe("workspace architecture rules", () => {
       .filter((manifestPath) => manifestPath.startsWith("packages/openclinxr/"))
       .filter((manifestPath) => /(?:spike|arena|cage|bakeoff)/.test(manifestPath))
       .filter((manifestPath) => !capabilityArenaPackageRoots.some((root) => manifestPath.startsWith(root)))
+      // -lib parts live in the <owner>-lib folder beside their owner (owner-lib-packages.ts);
+      // an arena owner's part necessarily sits under arena/, and is not itself an arena package.
+      .filter((manifestPath) => !manifestPath.includes("-lib/"))
       .filter((manifestPath) => !manifestPath.startsWith("packages/openclinxr-verification/architecture-rules/"));
 
     expect(arenaPackageManifestPaths.sort()).toEqual([

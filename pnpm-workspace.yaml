@@ -11,6 +11,7 @@ packages:
   - "packages/openclinxr-verification/*"
   - "packages/openclinxr-verification/*-lib/*"
   - "packages/openclinxr/arena/*"
+  - "packages/openclinxr/arena/*-lib/*"
 
 engineStrict: true
 
