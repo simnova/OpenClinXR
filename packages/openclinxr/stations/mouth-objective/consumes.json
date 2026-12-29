@@ -44,23 +44,8 @@
         "via": "own-test"
       },
       {
-        "name": "PENETRATION_FRAMES_MAX",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "Problem",
         "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "RIM_BAND_MM",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "RIM_TARGET_MM",
-        "kind": "runtime",
         "via": "own-test"
       },
       {
@@ -71,11 +56,6 @@
       {
         "name": "SolverModule",
         "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "UPPER_DISPLACEMENT_BOUND_MM",
-        "kind": "runtime",
         "via": "own-test"
       },
       {

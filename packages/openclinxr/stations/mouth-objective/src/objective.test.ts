@@ -10,12 +10,7 @@ import {
   type Solution,
   type SolverModule,
   upperDisplacementMm,
-} from "./index.js";import {
-  PENETRATION_FRAMES_MAX,
-  RIM_BAND_MM,
-  RIM_TARGET_MM,
-  UPPER_DISPLACEMENT_BOUND_MM,
-} from "./thresholds.js";
+} from "@openclinxr/station-mouth-objective";
 
 describe("mouth objective measures", () => {
   it("centroidPacked means packed xyz triples", () => {
@@ -43,10 +38,6 @@ describe("mouth objective measures", () => {
   });
 
   it("thresholds match the evaluator test pins", () => {
-    expect(RIM_TARGET_MM).toBe(6.485);
-    expect(RIM_BAND_MM).toBe(0.5);
-    expect(UPPER_DISPLACEMENT_BOUND_MM).toBe(0.5);
-    expect(PENETRATION_FRAMES_MAX).toBe(0);
     expect(DY_GATE_BIAS_PX).toBe(3);
     expect(DY_GATE_DETRENDED_MEDIAN_PX).toBe(2);
     expect(DY_GATE_MAX_PX).toBe(5);

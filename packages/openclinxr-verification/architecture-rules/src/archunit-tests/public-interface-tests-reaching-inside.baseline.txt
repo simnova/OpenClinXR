@@ -83,7 +83,6 @@ packages/openclinxr/stations/humanoid-lod/room/geometry.test.mjs
 packages/openclinxr/stations/humanoid-lod/room/textures.test.mjs
 packages/openclinxr/stations/humanoid-lod/src/cast-profile.test.ts
 packages/openclinxr/stations/humanoid-lod/src/catalog.test.ts
-packages/openclinxr/stations/mouth-objective/src/objective.test.ts
 packages/openclinxr/stations/mouth-registry-lib/executor/src/executor.test.ts
 packages/openclinxr/stations/mouth-registry-lib/executor/src/the-public-entry-exposes-no-tuning.test.ts
 packages/openclinxr/stations/mouth-registry/src/the-pin-is-checked-before-solve.test.ts
