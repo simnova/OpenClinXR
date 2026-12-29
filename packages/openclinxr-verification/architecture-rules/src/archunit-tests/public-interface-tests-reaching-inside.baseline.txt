@@ -1,5 +1,4 @@
 packages/openclinxr/arena/model-vetting/src/gnm-head-candidate.test.ts
 packages/openclinxr/data-mongodb/src/actor-turn-execution-ledger.test.ts
-packages/openclinxr/factory-station-core/src/post-export-stage-accessor-digest-reader-guard.test.ts
 packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts
 packages/openclinxr/stations/humanoid-lod/src/catalog.test.ts

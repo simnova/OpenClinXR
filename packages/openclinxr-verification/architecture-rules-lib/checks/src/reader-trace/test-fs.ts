@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { ReaderTraceFS } from "./trace.js";
-/** Test-only filesystem plumbing for the accessor-digest reader guard spec.
- *  NOT part of the published root: the guard test imports this module
- *  directly so src/index.ts exports the guard API only. */
+/** Real-disk filesystem plumbing for the accessor-digest reader guard,
+ *  published for the architecture-rules archunit test that runs the guard
+ *  over the tree. */
 /** Resolve a relative import to the on-disk fixture or reader that holds its text. */
 export function resolveDiskRelative(from: string, spec: string, read: (p: string) => string | undefined): string | undefined {
   const parts: string[] = [];

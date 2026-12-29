@@ -890,7 +890,7 @@
       "reader": "yes"
     },
     {
-      "file": "packages/openclinxr/xr-scene/src/skin-shader/measure-body-tile-period.ts",
+      "file": "packages/openclinxr/xr-scene/src/skin-shader/measure-body-tile-period.test-support.ts",
       "field": "sha256",
       "proposed_pin": "accessor-digest",
       "reader": "no"

@@ -294,7 +294,7 @@ function checkPair(a: ts.Expression, b: ts.Expression, node: ts.Node, sf: ts.Sou
  *  Non-.json rows (reader/test files pinning inline) keep the literal rule. */
 /** F7: a helper returning the sidecar pin binds the row through its returns,
  *  including relatively imported helpers. Cycle-safe via the walk seen set. */
-function fnBound(fn: FnLike, s: State, walk: (n: ts.Expression) => boolean): boolean {
+function fnBound(fn: FnLike, _s: State, walk: (n: ts.Expression) => boolean): boolean {
   if (fn.body === undefined) return false;
   if (!ts.isBlock(fn.body)) return ts.isExpression(fn.body) && walk(fn.body);
   let hit = false;
@@ -342,7 +342,7 @@ function storedBoundToRow(node: ts.Expression, rowFile: string, s: State): boole
         // Binding matches the resolved row path, never the bare basename (F2):
         // other/receipt.json must not bind to mapped proof/receipt.json.
         const row = rowFile.startsWith("./") ? rowFile.slice(2) : rowFile;
-        const norm = lit !== undefined && lit.startsWith("./") ? lit.slice(2) : lit;
+        const norm = lit?.startsWith("./") ? lit.slice(2) : lit;
         if (norm !== undefined && (norm === row || norm.endsWith(`/${row}`))) return true;
       }
       if (ts.isIdentifier(n.expression)) {
