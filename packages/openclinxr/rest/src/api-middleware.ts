@@ -1,4 +1,5 @@
 import { parseBearerAuthorization, verifyAuthToken } from "@openclinxr/auth";
+import { routeById } from "@openclinxr/rest/route-catalog";
 import type { Hono } from "hono";
 import type { ApiAppContext } from "./api-app-context.js";
 import { recordApiRouteSpan } from "@rest-lib/telemetry-spans";
@@ -12,7 +13,8 @@ import type { ApiAppVariables } from "./api-types.js";
  */
 export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
   const { telemetry } = ctx;
-  const { allowDevDefaultIdentity, secret: authSecret, defaultIdentity } = ctx.auth;
+  const { allowDevDefaultIdentity, hosted, secret: authSecret, defaultIdentity } = ctx.auth;
+  const healthPath = routeById("health").path;
 
   app.use("*", async (context, next) => {
     context.header("access-control-allow-origin", "*");
@@ -36,6 +38,12 @@ export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>
         return context.json({ error: "unauthorized", reason: verified.error }, 401);
       }
       context.set("identity", verified.identity);
+      return next();
+    }
+
+    // Hosted mode refuses token-less requests everywhere except the health
+    // route, so platform probes still work without becoming an identity.
+    if (hosted && context.req.method === "GET" && context.req.path === healthPath) {
       return next();
     }
 

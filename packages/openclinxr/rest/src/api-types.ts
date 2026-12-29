@@ -46,12 +46,14 @@ export type StartedOpenClinXrApi = {
 export type NodeServerConfig = {
   fetch: (request: Request) => Response | Promise<Response>;
   port: number;
+  hostname: string;
 };
 
 export type BunServerConfig = {
   runtime: "bun-hono";
   fetch: (request: Request) => Response | Promise<Response>;
   port: number;
+  hostname: string;
   websocketPath: "/voice/realtime/ws";
   canUpgradeWebSocketRequest: (request: Request) => boolean;
   websocket: BunRealtimeVoiceWebSocketHandler;
@@ -705,7 +707,11 @@ export type ApiAuthOptions = {
    * single-user tests / memory-sink paths keep working. Invalid Bearer always 401.
    */
   allowDevDefaultIdentity?: boolean;
-  /** HMAC secret for local JWT verify (default: DEFAULT_DEV_AUTH_SECRET). */
+  /**
+   * HMAC secret for local JWT verify. `OPENCLINXR_AUTH_SECRET` from the
+   * environment wins when set; otherwise this option; otherwise the
+   * local-dev default (local mode only — hosted mode refuses it).
+   */
   secret?: string;
   /** Override default identity used when Authorization is absent and allowDevDefaultIdentity. */
   defaultIdentity?: AuthIdentity;

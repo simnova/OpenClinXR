@@ -194,6 +194,10 @@
         "kind": "runtime"
       },
       {
+        "name": "signExamRoomTicket",
+        "kind": "runtime"
+      },
+      {
         "name": "verifyAuthToken",
         "kind": "runtime"
       }

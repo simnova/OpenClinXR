@@ -63,6 +63,7 @@
       "registerEncounterBundlePromotionRoutes",
       "registerEncounterSessionRoutes",
       "registerExamRoutes",
+      "registerExamRoomTicketRoutes",
       "registerFactoryRunTableRoutes",
       "registerFacultyCompileLockRoutes",
       "registerPlatformRoutes",

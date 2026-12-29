@@ -1,4 +1,4 @@
-import { DEFAULT_DEV_AUTH_IDENTITY, DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { DEFAULT_DEV_AUTH_IDENTITY } from "@openclinxr/auth";
 import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 import type { AdminGraphqlScenario } from "@openclinxr/graphql";
 import type { AssembledExamReviewPacket } from "@openclinxr/review-workflow";
@@ -15,6 +15,7 @@ import type {
   ApiRuntimeVisualEvidenceAttachmentRecord,
   ApiScenarioSceneGenerationRequestRecord,
 } from "./api-types.js";
+import { resolveApiAuthPosture } from "./api-auth-posture.js";
 import { createOpenClinXrApiProtocolPosture, type OpenClinXrApiProtocolPosture } from "./protocol-support.js";
 import type {
   ApiAssembledExamDispositionRecord,
@@ -46,6 +47,7 @@ export type ApiAppContext = {
   readonly apiProtocolPosture: OpenClinXrApiProtocolPosture;
   readonly auth: {
     readonly allowDevDefaultIdentity: boolean;
+    readonly hosted: boolean;
     readonly secret: string;
     readonly defaultIdentity: typeof DEFAULT_DEV_AUTH_IDENTITY;
   };
@@ -116,8 +118,12 @@ export function createApiAppContext(
       options.realtimeVoiceGatewayPosture ?? createDefaultRealtimeVoiceGatewayPostureInput(),
     apiProtocolPosture: options.apiProtocolPosture ?? createOpenClinXrApiProtocolPosture(),
     auth: {
-      allowDevDefaultIdentity: options.auth?.allowDevDefaultIdentity !== false,
-      secret: options.auth?.secret ?? DEFAULT_DEV_AUTH_SECRET,
+      ...resolveApiAuthPosture(process.env, {
+        ...(options.auth?.secret !== undefined ? { secret: options.auth.secret } : {}),
+        ...(options.auth?.allowDevDefaultIdentity !== undefined
+          ? { allowDevDefaultIdentity: options.auth.allowDevDefaultIdentity }
+          : {}),
+      }),
       defaultIdentity: options.auth?.defaultIdentity ?? DEFAULT_DEV_AUTH_IDENTITY,
     },
     sessionOwners: new Map<string, string>(),

@@ -68,6 +68,7 @@ describe("OpenClinXR REST route contract", () => {
       "save-counterfactual-alternative",
       "list-counterfactual-alternatives",
       "save-faculty-compile-lock",
+      "create-exam-room-ticket",
     ]);
     expect(routeById("actor-response")).toMatchObject({
       method: "POST",
@@ -320,6 +321,14 @@ describe("OpenClinXR REST route contract", () => {
     );
     expect(matchOpenClinXrRestRoute("POST", "/internal/faculty-compile-locks")).toMatchObject({
       route: { id: "save-faculty-compile-lock" },
+    });
+    expect(routeById("create-exam-room-ticket")).toMatchObject({
+      method: "POST",
+      path: "/exam-room/tickets",
+      surface: "xr-runtime",
+    });
+    expect(matchOpenClinXrRestRoute("POST", "/exam-room/tickets")).toMatchObject({
+      route: { id: "create-exam-room-ticket" },
     });
     expect(matchOpenClinXrRestRoute("GET", "/sessions/run_001/actor-response")).toBeUndefined();
     expect(matchOpenClinXrRestRoute("GET", "/unknown")).toBeUndefined();

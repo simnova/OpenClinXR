@@ -6,6 +6,7 @@ import { parsePort } from "./port.js";
  * This module contains the Bun-specific WebSocket handling logic for the realtime voice gateway.
  */
 
+import { apiServerHostname } from "./api-auth-posture.js";
 import type {
   BunServerConfigOptions,
   BunRealtimeVoiceWebSocket,
@@ -326,6 +327,7 @@ export function createBunServerConfig(
     runtime: "bun-hono",
     fetch: startup.fetch,
     port: options.port ?? parsePort(),
+    hostname: apiServerHostname(process.env),
     websocketPath: "/voice/realtime/ws",
     canUpgradeWebSocketRequest: isRealtimeVoiceWebSocketUpgradeRequest,
     websocket: createBunRealtimeVoiceWebSocketHandler(websocketOptions),
