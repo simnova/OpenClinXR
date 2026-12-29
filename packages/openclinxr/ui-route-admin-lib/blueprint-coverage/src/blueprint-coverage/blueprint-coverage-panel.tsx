@@ -22,8 +22,14 @@ import { assemblePlanForm } from "./assemble-plan-form.js";
 
 export type BlueprintCoverageWorkflowProps = {
   input: BuildSamplingPlanInput;
-  reviewerId: string;
-  onPersistActivation: (
+  /**
+   * Read-only form for pages that only inform: no activation or substitution
+   * controls, no persistence sink needed, and coverage is shown in plain
+   * words (covered / missing / not known) instead of activation codes.
+   */
+  readOnly?: boolean;
+  reviewerId?: string;
+  onPersistActivation?: (
     record: SamplingPlanActivationRecord,
   ) =>
     | Promise<SamplingPlanActivationPersistFailure | undefined>
@@ -57,6 +63,7 @@ export function BlueprintCoveragePanel(props: BlueprintCoverageWorkflowProps): R
 
 function VersionPinnedBlueprintCoverageWorkflow({
   input,
+  readOnly = false,
   reviewerId,
   onPersistActivation,
   now = () => new Date().toISOString(),
@@ -86,7 +93,7 @@ function VersionPinnedBlueprintCoverageWorkflow({
         substitution.substitutionId === substitutionId
           ? {
               ...substitution,
-              review: { status, reviewerId, reviewedAt },
+              review: { status, reviewerId: reviewerId ?? "unknown_reviewer", reviewedAt },
             }
           : substitution,
       ),
@@ -101,13 +108,16 @@ function VersionPinnedBlueprintCoverageWorkflow({
     const review = createSamplingPlanActivationReview(plan, {
       decisionId: createDecisionId(plan, decidedAt),
       decision,
-      reviewerId,
+      reviewerId: reviewerId ?? "unknown_reviewer",
       decidedAt,
     });
     const record = decideSamplingPlanActivation(plan, review);
     setPersistence({ status: "saving" });
     const outcome = await persistSamplingPlanActivation(
-      { saveActivationRecord: onPersistActivation },
+      {
+        saveActivationRecord:
+          onPersistActivation ?? (() => ({ ok: false, reason: "activation_persistence_not_configured" })),
+      },
       record,
     );
     if (outcome.status === "refused") {
@@ -117,25 +127,56 @@ function VersionPinnedBlueprintCoverageWorkflow({
     setPersistence({ status: "saved", record: outcome.record });
   };
 
+  const statusBySlot = new Map(input.selections.map((selection) => [selection.slotId, selection.scenario.status]));
+  for (const substitution of substitutions) {
+    if (substitution.review.status === "accepted") {
+      statusBySlot.set(substitution.slotId, substitution.toScenario.status);
+    }
+  }
+  const caseStatusNotes = plan.coverageMatrix.flatMap((row) => {
+    const status = statusBySlot.get(row.slotId) ?? "approved";
+    if (status === "approved") return [];
+    return [
+      status === "retired"
+        ? `Station ${row.stationOrder}: this case is retired.`
+        : `Station ${row.stationOrder}: this case is still a draft.`,
+    ];
+  });
+
   return (
-    <section className="workbench-panel" aria-label="Blueprint sampling-plan activation">
+    <section
+      className="workbench-panel"
+      aria-label={readOnly ? "Blueprint coverage" : "Blueprint sampling-plan activation"}
+    >
       <div className="workbench-title-row">
         <div>
-          <Typography.Text className="eyebrow">Version-pinned form review</Typography.Text>
-          <Typography.Title level={4}>Blueprint Coverage &amp; Activation</Typography.Title>
+          <Typography.Text className="eyebrow">
+            {readOnly ? "What the picked cases cover" : "Version-pinned form review"}
+          </Typography.Text>
+          <Typography.Title level={4}>
+            {readOnly ? "Blueprint coverage" : <>Blueprint Coverage &amp; Activation</>}
+          </Typography.Title>
         </div>
-        <Tag color={plan.activationStatus === "ready_for_faculty_review" ? "green" : "gold"}>
-          {plan.activationStatus === "ready_for_faculty_review"
-            ? "Ready for faculty activation review"
-            : "Activation blocked"}
-        </Tag>
+        {readOnly ? (
+          <Tag color="blue">For review</Tag>
+        ) : (
+          <Tag color={plan.activationStatus === "ready_for_faculty_review" ? "green" : "gold"}>
+            {plan.activationStatus === "ready_for_faculty_review"
+              ? "Ready for faculty activation review"
+              : "Activation blocked"}
+          </Tag>
+        )}
       </div>
 
       <Alert
         type="info"
         showIcon
         title="Coverage is a faculty review aid, not validity evidence"
-        description="Activation requires exact blueprint and scenario revisions, complete construct coverage, and reviewed substitutions. This matrix does not establish clinical, psychometric, or scoring validity and does not support high-stakes or exam-equivalence claims."
+        description={
+          readOnly
+            ? "This matrix does not establish clinical, psychometric, or scoring validity and does not support high-stakes or exam-equivalence claims. It does not activate or change the form."
+            : "Activation requires exact blueprint and scenario revisions, complete construct coverage, and reviewed substitutions. This matrix does not establish clinical, psychometric, or scoring validity and does not support high-stakes or exam-equivalence claims."
+        }
       />
 
       <Typography.Paragraph type="secondary">
@@ -143,7 +184,9 @@ function VersionPinnedBlueprintCoverageWorkflow({
       </Typography.Paragraph>
       <Typography.Paragraph type="secondary" aria-label="Assembled exam form coverage">
         {assembled.status === "assembled"
-          ? `Assembled form ${assembled.form.status}; ${assembled.form.assemblyIssues.length} assembly issues.`
+          ? readOnly
+            ? `Assembled form ${assembledFormStatusWords(assembled.form.status)}; ${assembled.form.assemblyIssues.length} assembly issues.`
+            : `Assembled form ${assembled.form.status}; ${assembled.form.assemblyIssues.length} assembly issues.`
           : `Assembly refused: ${assembled.message}`}
       </Typography.Paragraph>
       <ul className="compact-list" aria-label="Pinned sampling-plan revisions">
@@ -156,6 +199,15 @@ function VersionPinnedBlueprintCoverageWorkflow({
           </li>
         ))}
       </ul>
+      {readOnly && caseStatusNotes.length > 0 ? (
+        <ul className="compact-list" aria-label="Case status notes">
+          {caseStatusNotes.map((note) => (
+            <li key={note}>
+              <Typography.Text type="secondary">{note}</Typography.Text>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <section aria-label="Construct coverage matrix">
         <Typography.Title level={5}>Per-station construct matrix</Typography.Title>
@@ -172,43 +224,100 @@ function VersionPinnedBlueprintCoverageWorkflow({
 
       <section aria-label="Coverage requirements and gaps">
         <Typography.Title level={5}>Required coverage</Typography.Title>
-        {plan.unconfiguredDimensions.length > 0 ? (
-          <Alert
-            type="error"
-            showIcon
-            title="Unconfigured blueprint dimensions block activation"
-            description={plan.unconfiguredDimensions.map((dimension) => dimensionLabels[dimension]).join(", ")}
-          />
-        ) : null}
-        <ul className="compact-list">
-          {plan.coverageResults.map((result) => (
-            <li key={result.requirementId}>
-              <Tag color={result.status === "met" ? "green" : "red"}>{result.status}</Tag>
-              <Typography.Text strong>{`${dimensionLabels[result.dimension]}: ${result.value}`}</Typography.Text>
-              <Typography.Text type="secondary">
-                {`${result.actualStations}/${result.minimumStations} stations; ${result.coveredBySlotIds.join(", ") || "no coverage"}`}
-              </Typography.Text>
-            </li>
-          ))}
-        </ul>
-        {plan.gaps.length > 0 ? (
-          <Alert
-            type="error"
-            showIcon
-            title={`${plan.gaps.length} blueprint coverage gap${plan.gaps.length === 1 ? "" : "s"} block activation`}
-            description={plan.gaps
-              .map((gap) => `${dimensionLabels[gap.dimension]} ${gap.value}: need ${gap.minimumStations}, have ${gap.actualStations}`)
-              .join("; ")}
-          />
-        ) : plan.unconfiguredDimensions.length === 0 ? (
-          <Alert type="success" showIcon title="All configured construct requirements are covered" />
-        ) : null}
+        {readOnly ? (
+          <ul className="compact-list">
+            {plan.coverageResults.map((result) => {
+              const state = topicCoverageState(result, plan.coverageMatrix);
+              const coveredBy = result.coveredBySlotIds
+                .map((slotId) => {
+                  const row = plan.coverageMatrix.find((candidate) => candidate.slotId === slotId);
+                  return row ? `Station ${row.stationOrder}: ${row.scenarioId}@${row.scenarioVersion}` : slotId;
+                })
+                .join("; ");
+              return (
+                <li key={result.requirementId}>
+                  <Tag color={state === "covered" ? "green" : state === "missing" ? "red" : "gold"}>
+                    {state === "covered" ? "Covered" : state === "missing" ? "Missing" : "Not known"}
+                  </Tag>
+                  <Typography.Text strong>{`${dimensionLabels[result.dimension]}: ${result.value}`}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {state === "covered"
+                      ? coveredBy
+                      : state === "missing"
+                        ? coveredBy
+                          ? `${coveredBy} — needs ${result.minimumStations}, has ${result.actualStations}`
+                          : "No picked case covers this yet."
+                        : `The picked cases hold no information about ${dimensionLabels[result.dimension].toLowerCase()}, so this cannot be judged from the cases.`}
+                  </Typography.Text>
+                </li>
+              );
+            })}
+            {plan.unconfiguredDimensions.map((dimension) => {
+              const dimensionKnown = plan.coverageMatrix.some((row) => row.coverage[dimension].length > 0);
+              return (
+                <li key={dimension}>
+                  {dimensionKnown ? (
+                    <>
+                      <Tag>No requirement</Tag>
+                      <Typography.Text strong>{dimensionLabels[dimension]}</Typography.Text>
+                      <Typography.Text type="secondary">The blueprint sets no requirement for this.</Typography.Text>
+                    </>
+                  ) : (
+                    <>
+                      <Tag color="gold">Not known</Tag>
+                      <Typography.Text strong>{dimensionLabels[dimension]}</Typography.Text>
+                      <Typography.Text type="secondary">
+                        {`The picked cases hold no information about ${dimensionLabels[dimension].toLowerCase()}, so this cannot be judged from the cases.`}
+                      </Typography.Text>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <>
+            {plan.unconfiguredDimensions.length > 0 ? (
+              <Alert
+                type="error"
+                showIcon
+                title="Unconfigured blueprint dimensions block activation"
+                description={plan.unconfiguredDimensions.map((dimension) => dimensionLabels[dimension]).join(", ")}
+              />
+            ) : null}
+            <ul className="compact-list">
+              {plan.coverageResults.map((result) => (
+                <li key={result.requirementId}>
+                  <Tag color={result.status === "met" ? "green" : "red"}>{result.status}</Tag>
+                  <Typography.Text strong>{`${dimensionLabels[result.dimension]}: ${result.value}`}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {`${result.actualStations}/${result.minimumStations} stations; ${result.coveredBySlotIds.join(", ") || "no coverage"}`}
+                  </Typography.Text>
+                </li>
+              ))}
+            </ul>
+            {plan.gaps.length > 0 ? (
+              <Alert
+                type="error"
+                showIcon
+                title={`${plan.gaps.length} blueprint coverage gap${plan.gaps.length === 1 ? "" : "s"} block activation`}
+                description={plan.gaps
+                  .map((gap) => `${dimensionLabels[gap.dimension]} ${gap.value}: need ${gap.minimumStations}, have ${gap.actualStations}`)
+                  .join("; ")}
+              />
+            ) : plan.unconfiguredDimensions.length === 0 ? (
+              <Alert type="success" showIcon title="All configured construct requirements are covered" />
+            ) : null}
+          </>
+        )}
       </section>
 
       <section aria-label="Sampling-plan substitutions">
         <Typography.Title level={5}>Faculty substitutions</Typography.Title>
         <Typography.Paragraph type="secondary">
-          Substitution decisions are staged here and persisted atomically with the form activation decision.
+          {readOnly
+            ? "Substitutions proposed for this form are listed here; this page does not accept or reject them."
+            : "Substitution decisions are staged here and persisted atomically with the form activation decision."}
         </Typography.Paragraph>
         {plan.substitutions.length === 0 ? (
           <Typography.Paragraph type="secondary">No substitutions proposed.</Typography.Paragraph>
@@ -233,12 +342,12 @@ function VersionPinnedBlueprintCoverageWorkflow({
                   </Tag>
                 </div>
                 <Typography.Text type="secondary">{substitution.rationale}</Typography.Text>
-                {substitution.blockers.length > 0 ? (
+                {!readOnly && substitution.blockers.length > 0 ? (
                   <Typography.Text type="secondary">
                     {`Blockers: ${substitution.blockers.join(", ")}`}
                   </Typography.Text>
                 ) : null}
-                {substitution.review.status === "pending" ? (
+                {!readOnly && substitution.review.status === "pending" ? (
                   <Space wrap>
                     <Button
                       type="primary"
@@ -262,6 +371,8 @@ function VersionPinnedBlueprintCoverageWorkflow({
         )}
       </section>
 
+      {!readOnly ? (
+        <>
       <section aria-label="Sampling-plan activation blockers">
         <Typography.Title level={5}>Activation decision</Typography.Title>
         <ul className="compact-list">
@@ -292,8 +403,10 @@ function VersionPinnedBlueprintCoverageWorkflow({
           </Button>
         </Space>
       </section>
+        </>
+      ) : null}
 
-      {persistence.status === "saved" ? (
+      {!readOnly && persistence.status === "saved" ? (
         <Alert
           type={persistence.record.status === "active" ? "success" : "error"}
           showIcon
@@ -309,11 +422,32 @@ function VersionPinnedBlueprintCoverageWorkflow({
           }
         />
       ) : null}
-      {persistence.status === "error" ? (
+      {!readOnly && persistence.status === "error" ? (
         <Alert type="error" showIcon title="Activation decision was not persisted" description={persistence.message} />
       ) : null}
     </section>
   );
+}
+
+function topicCoverageState(
+  result: SamplingPlan["coverageResults"][number],
+  rows: readonly SamplingPlanCoverageMatrixRow[],
+): "covered" | "missing" | "unknown" {
+  if (result.status === "met") {
+    return "covered";
+  }
+  return rows.some((row) => row.coverage[result.dimension].length > 0) ? "missing" : "unknown";
+}
+
+function assembledFormStatusWords(status: string): string {
+  switch (status) {
+    case "ready_for_review":
+      return "ready for review";
+    case "coverage_incomplete":
+      return "not yet complete";
+    default:
+      return "not complete";
+  }
 }
 
 function coverageMatrixColumns(): NonNullable<TableProps<SamplingPlanCoverageMatrixRow>["columns"]> {

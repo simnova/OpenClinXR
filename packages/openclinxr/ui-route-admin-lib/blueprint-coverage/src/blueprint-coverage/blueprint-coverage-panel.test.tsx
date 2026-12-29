@@ -278,6 +278,61 @@ describe("BlueprintCoveragePanel", () => {
       "No substitutions proposed",
     );
   });
+
+  it("read-only form shows covered, missing and not-known topics in plain words with no controls or codes", () => {
+    const input = workflowInput(false);
+    const draftCase = {
+      ...scenario("base_scenario", 11, {
+        ...emptyCoverage(),
+        environment: ["ed_bay"],
+        actor_role: ["nurse"],
+        safety_critical_event: ["urgent_escalation"],
+      }),
+      status: "draft" as const,
+    };
+    input.selections = [{ slotId: "station_001", scenario: draftCase }];
+    input.blueprintRevision.requirements = [
+      requirement("environment", "ed_bay"),
+      requirement("environment", "radiology_suite"),
+      requirement("communication", "closed_loop_handoff"),
+      requirement("safety_critical_event", "urgent_escalation"),
+    ];
+
+    render(<BlueprintCoveragePanel input={input} readOnly />);
+
+    const panel = screen.getByLabelText("Blueprint coverage");
+    const topics = within(panel).getByLabelText("Coverage requirements and gaps");
+    expect(topics).toHaveTextContent("Covered");
+    expect(topics).toHaveTextContent("Environment: ed_bay");
+    expect(topics).toHaveTextContent("Station 1: base_scenario@11");
+    expect(topics).toHaveTextContent("Safety-critical event: urgent_escalation");
+    expect(topics).toHaveTextContent("Missing");
+    expect(topics).toHaveTextContent("Environment: radiology_suite");
+    expect(topics).toHaveTextContent("No picked case covers this yet.");
+    expect(topics).toHaveTextContent("Not known");
+    expect(topics).toHaveTextContent("Communication: closed_loop_handoff");
+    expect(topics).toHaveTextContent("hold no information about communication");
+    expect(topics).toHaveTextContent("Specialty");
+    expect(topics).toHaveTextContent("The blueprint sets no requirement for this.");
+    expect(panel).toHaveTextContent("Station 1: this case is still a draft.");
+    expect(within(panel).queryAllByRole("button")).toHaveLength(0);
+    expect(panel.textContent).not.toContain("scenario_revision_not_approved");
+    expect(panel.textContent).not.toContain("coverage_gap");
+    expect(panel.textContent).not.toContain("Activation blocked");
+    expect(panel.textContent).not.toContain("Approve substitution");
+  });
+
+  it("read-only form lists a pending substitution without decision buttons or blocker codes", () => {
+    render(<BlueprintCoveragePanel input={workflowInput(true)} readOnly />);
+
+    const panel = screen.getByLabelText("Blueprint coverage");
+    const substitutions = within(panel).getByLabelText("Sampling-plan substitutions");
+    expect(substitutions).toHaveTextContent("base_scenario@11 → reviewed_substitute@4");
+    expect(substitutions).toHaveTextContent("pending");
+    expect(within(panel).queryAllByRole("button")).toHaveLength(0);
+    expect(panel.textContent).not.toContain("substitution_pending_review");
+    expect(within(panel).queryByLabelText("Sampling-plan activation blockers")).not.toBeInTheDocument();
+  });
 });
 
 function workflowInput(withSubstitution: boolean): BuildSamplingPlanInput {
