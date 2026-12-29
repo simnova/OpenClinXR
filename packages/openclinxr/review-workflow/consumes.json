@@ -14,31 +14,11 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "authoredContentIdentityEvidenceRef",
-        "kind": "runtime"
-      },
-      {
-        "name": "authoredContentIdentityFromEvidenceRefs",
-        "kind": "runtime"
-      },
-      {
-        "name": "CompletedHumanReview",
-        "kind": "type"
-      },
-      {
         "name": "evaluateRequiredTraceTags",
         "kind": "runtime"
       },
       {
         "name": "markScenarioBankReviewReady",
-        "kind": "runtime"
-      },
-      {
-        "name": "SCENARIO_BANK_PARTIAL_APPROVAL_ERROR",
-        "kind": "runtime"
-      },
-      {
-        "name": "SCENARIO_BANK_STALE_APPROVAL_ERROR",
         "kind": "runtime"
       },
       {

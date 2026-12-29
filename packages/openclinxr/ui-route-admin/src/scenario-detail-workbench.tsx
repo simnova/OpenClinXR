@@ -107,6 +107,16 @@ const LIFECYCLE_ERROR_MESSAGES: readonly (readonly [string, string])[] = [
   ["faculty_role_required", "Only faculty can do this."],
 ];
 
+/** Latest "submitted for review by <actor> at <time>" marker on the stored case, if any. */
+function submittedForReviewLine(sourceIds: readonly string[]): string | null {
+  let latest: { actor: string; at: string } | null = null;
+  for (const sourceId of sourceIds) {
+    const match = /^lifecycle_submit_for_review:([^@]+)@(.+)$/u.exec(sourceId);
+    if (match?.[1] && match[2]) latest = { actor: match[1], at: match[2] };
+  }
+  return latest ? `Submitted for review by ${latest.actor} at ${latest.at}.` : null;
+}
+
 function lifecycleErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/\b403\b/u.test(message)) return "Only faculty can do this.";
@@ -175,6 +185,9 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
   const [lifecycleBusy, setLifecycleBusy] = useState(false);
   const [lifecycleNotice, setLifecycleNotice] = useState<string | null>(null);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
+  const [submitPending, setSubmitPending] = useState(false);
+  const [submitBusy, setSubmitBusy] = useState(false);
+  const [submittedNotice, setSubmittedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -584,6 +597,63 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
         description={`${formatScenarioGovernanceNotice(scenario)} Not for grading.`}
         showIcon
       />
+
+      {scenario.status === "DRAFT" ? (
+        <section className="workbench-panel" aria-label="Submit case for review">
+          <Typography.Title level={4}>Submit for review</Typography.Title>
+          <Typography.Paragraph>
+            Submitting records who submitted this draft and when, so reviewers can see it is ready. It does not
+            approve the case: the four decisions below still decide it.
+          </Typography.Paragraph>
+          {submittedNotice !== null ? (
+            <Typography.Paragraph>{submittedNotice}</Typography.Paragraph>
+          ) : submittedForReviewLine(scenario.governance?.sourceIds ?? []) !== null ? (
+            <Typography.Paragraph>{submittedForReviewLine(scenario.governance?.sourceIds ?? [])}</Typography.Paragraph>
+          ) : null}
+          {submitPending ? (
+            <Space wrap>
+              <Typography.Text>Submit version {scenario.version} for review?</Typography.Text>
+              <Button
+                type="primary"
+                loading={submitBusy}
+                onClick={() => {
+                  if (typeof controlPlaneClient.submitScenarioForReview !== "function") {
+                    setLifecycleError("Submitting for review is not available in this client.");
+                    return;
+                  }
+                  setSubmitBusy(true);
+                  setLifecycleError(null);
+                  void controlPlaneClient
+                    .submitScenarioForReview({ scenarioId: scenario.scenarioId, version: scenario.version })
+                    .then((result) => {
+                      const submitted = result as { recordedBy: string; recordedAt: string };
+                      setSubmittedNotice(
+                        `Submitted for review by ${submitted.recordedBy} at ${submitted.recordedAt}. Nothing is approved by submitting; the four decisions below still decide it.`,
+                      );
+                      setSubmitPending(false);
+                    })
+                    .catch((error: unknown) => {
+                      setLifecycleError(lifecycleErrorMessage(error));
+                    })
+                    .finally(() => setSubmitBusy(false));
+                }}
+              >
+                Confirm submit for review
+              </Button>
+              <Button onClick={() => setSubmitPending(false)}>Cancel</Button>
+            </Space>
+          ) : (
+            <Button
+              onClick={() => {
+                setLifecycleError(null);
+                setSubmitPending(true);
+              }}
+            >
+              Submit for review
+            </Button>
+          )}
+        </section>
+      ) : null}
 
       <ScenarioReviewGatePanel
         scenario={scenario}

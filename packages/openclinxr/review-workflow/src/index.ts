@@ -51,6 +51,9 @@ export {
   buildReviewPacket,
 } from "./review-packet.js";
 export {
+  submitScenarioBankForReview,
+} from "./scenario-bank-approval.js";
+export {
   facultyBranchReplayFromTraceEvents,
 } from "./branch-replay/index.js";
 export type {

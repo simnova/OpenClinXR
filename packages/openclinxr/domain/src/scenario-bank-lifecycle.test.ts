@@ -5,7 +5,6 @@ import {
   retireScenarioBankVersion,
   scenarioStatusForLifecycle,
   SCENARIO_BANK_INVALID_TRANSITION_ERROR,
-  SCENARIO_BANK_STALE_APPROVAL_ERROR,
   type ScenarioBankRevision,
 } from "@openclinxr/domain";
 import { describe, expect, it } from "vitest";
@@ -95,7 +94,7 @@ describe("scenario-bank lifecycle", () => {
     const draft = makeDraft(CONTENT);
     const stale = { ...draft, authoredContentIdentity: "stale-identity" };
     expect(() => markScenarioBankReviewReady(stale, { actorId: "author_001", now: NOW })).toThrow(
-      SCENARIO_BANK_STALE_APPROVAL_ERROR,
+      "Scenario bank approval authored content identity is stale for the revision under review.",
     );
 
     const reviewReady = markScenarioBankReviewReady(draft, { actorId: "author_001", now: NOW });

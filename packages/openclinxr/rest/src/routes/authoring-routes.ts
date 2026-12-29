@@ -17,6 +17,7 @@ import {
   SCENARIO_BANK_INVALID_TRANSITION_ERROR,
   type ScenarioBankRevision,
 } from "@openclinxr/domain";
+import { submitScenarioBankForReview } from "@openclinxr/review-workflow";
 import { registerBuiltBundleRoutes } from "./built-bundle-routes.js";
 import { registerScenarioProposalRoutes } from "./scenario-proposal/index.js";
 
@@ -379,6 +380,66 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
     });
   };
 
+  // Submit a draft for review: records who submitted it and when (on the
+  // revision provenance and as a governance marker the approval page reads).
+  // Nothing approves by submitting — status stays draft and approval remains
+  // the four-gate sign-off, pediatrician rule for child cases included.
+  const submitScenarioForReview = async (context: Context<{ Variables: ApiAppVariables }>) => {
+    if (!hasFacultyAccess(context.get("identity"))) {
+      return forbidden(context);
+    }
+    const scenarioId = context.req.param("scenarioId") ?? "";
+    const version = Number(context.req.param("version"));
+    if (!Number.isInteger(version) || version < 1) {
+      return context.json({ error: "invalid_version" }, 400);
+    }
+    const body = (await readJsonBody(context)) as { confirm?: unknown };
+    if (body.confirm !== true) {
+      return context.json({ error: "confirmation_required" }, 400);
+    }
+    const scenario = await findExactAuthoredScenario(scenarioId, version);
+    if (!scenario) {
+      return context.json({ error: "authored_scenario_not_found" }, 404);
+    }
+    if (!persistence.saveAuthoredScenario) {
+      return context.json({ error: "authored_scenario_persistence_unavailable" }, 503);
+    }
+    const actorId = context.get("identity").subject;
+    const now = new Date().toISOString();
+    let submitted: ScenarioBankRevision<Scenario>;
+    try {
+      submitted = submitScenarioBankForReview(revisionFromScenario(scenario), { actorId, now });
+    } catch (error) {
+      if (error instanceof Error && error.message === SCENARIO_BANK_INVALID_TRANSITION_ERROR) {
+        return context.json(
+          { error: "invalid_lifecycle_transition", reason: "only a draft version can be submitted for review" },
+          409,
+        );
+      }
+      throw error;
+    }
+    const stored = withLifecycleMarker(
+      { ...scenario, status: scenarioStatusForLifecycle(submitted.lifecycle) },
+      `lifecycle_submit_for_review:${actorId}@${now}`,
+    );
+    const validation = validateScenario(stored);
+    if (!validation.ok) {
+      return context.json({ error: "invalid_scenario", details: validation.errors }, 400);
+    }
+    await persistence.saveAuthoredScenario(stored);
+    ctx.adminScenarioOverrides?.delete(`${stored.scenarioId}:${stored.version}`);
+    return context.json({
+      submitted: true,
+      action: "submit_for_review",
+      scenarioId: stored.scenarioId,
+      version: stored.version,
+      status: stored.status,
+      recordedBy: actorId,
+      recordedAt: now,
+    });
+  };
+
+  app.post(routeById("submit-scenario-for-review").path, submitScenarioForReview);
   app.post(routeById("retire-scenario-version").path, retireScenarioVersion);
   app.post(routeById("start-new-scenario-version").path, startNewScenarioVersion);
   app.post(routeById("save-authored-scenario").path, saveAuthoredScenario);

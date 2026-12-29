@@ -1,4 +1,4 @@
 {
-  "ceiling": 40,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. Then +8: Measured 2026-12-18 after surface S3 (31). 31 -> 39 on 2026-12-29 (MVP3): counterfactual-debrief names re-exported from their strict part @review-workflow-lib/counterfactual-debrief, consumed in production by @openclinxr/rest and @openclinxr/data-mongodb through this owner entry. Shrink only thereafter."
+  "ceiling": 41,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. Then +8: Measured 2026-12-18 after surface S3 (31). 31 -> 39 on 2026-12-29 (MVP3): counterfactual-debrief names re-exported from their strict part @review-workflow-lib/counterfactual-debrief, consumed in production by @openclinxr/rest and @openclinxr/data-mongodb through this owner entry. Shrink only thereafter. 40 -> 41 on 2026-12-29 (MVP11): submitScenarioBankForReview published for @openclinxr/rest's submit-for-review route, consumed outside this package. Shrink only thereafter."
 }

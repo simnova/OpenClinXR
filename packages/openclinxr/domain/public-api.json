@@ -1,10 +1,7 @@
 {
   "entrypoints": {
     ".": [
-      "CompletedHumanReview",
       "SCENARIO_BANK_INVALID_TRANSITION_ERROR",
-      "SCENARIO_BANK_PARTIAL_APPROVAL_ERROR",
-      "SCENARIO_BANK_STALE_APPROVAL_ERROR",
       "ScenarioBankRevision",
       "ScheduledEvent",
       "StationRun",

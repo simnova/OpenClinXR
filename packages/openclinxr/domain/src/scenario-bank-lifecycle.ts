@@ -37,21 +37,6 @@ export const SCENARIO_BANK_APPROVED_VERSION_NOT_EVIDENCE_FOR = [
 export type ScenarioBankApprovedVersionNotEvidenceFor =
   (typeof SCENARIO_BANK_APPROVED_VERSION_NOT_EVIDENCE_FOR)[number];
 
-/**
- * Completed HUMAN review bound to one authored-content identity.
- * Domain never invents gate decisions. `autonomousApproval` and `scoringClaimed` are
- * false-literals so a typed caller cannot request auto-approval or scoring.
- */
-export type CompletedHumanReview = {
-  authoredContentIdentity: string;
-  reviewedAt: string;
-  reviewerId: string;
-  requiredGateRoles: readonly string[];
-  approvedGateRoles: readonly string[];
-  autonomousApproval: false;
-  scoringClaimed: false;
-};
-
 export type ScenarioBankRevision<TAuthored = unknown> = {
   scenarioId: string;
   revisionId: string;
@@ -67,8 +52,6 @@ export type ScenarioBankRevision<TAuthored = unknown> = {
 
 export const SCENARIO_BANK_STALE_APPROVAL_ERROR =
   "Scenario bank approval authored content identity is stale for the revision under review.";
-export const SCENARIO_BANK_PARTIAL_APPROVAL_ERROR =
-  "Scenario bank approval requires completed human review for every required gate role.";
 export const SCENARIO_BANK_INVALID_TRANSITION_ERROR = "Invalid scenario-bank lifecycle transition.";
 
 function isSealedLifecycle(lifecycle: ScenarioBankLifecycleState): boolean {

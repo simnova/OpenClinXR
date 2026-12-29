@@ -543,6 +543,16 @@ export function createAdminControlPlaneClient(options: AdminControlPlaneClientOp
         routeById("get-authored-scenario").path.replace(":scenarioId", encodeURIComponent(scenarioId)),
         await authHeaders(),
       ),
+    submitScenarioForReview: async (input) =>
+      post(
+        fetcher,
+        baseUrl,
+        routeById("submit-scenario-for-review").path
+          .replace(":scenarioId", encodeURIComponent(input.scenarioId))
+          .replace(":version", String(input.version)),
+        { confirm: true },
+        await authHeaders(),
+      ),
     startNewScenarioVersion: async (input) =>
       post(
         fetcher,
