@@ -1,4 +1,4 @@
 {
-  "ceiling": 12,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 42,
+  "notes": "42 = 26 runtime names + 16 types published from index.ts for the physics-clinical-touch arena page and command (apps/arena/physics-clinical-touch) plus the factory tools consumer. Raised from 12 when the page became the non-test consumer of the fixed-step, input-log, snapshot-hash, replay, promotion-gate, Rapier adapter and palpation names, so the package tests import only published names. Shrink only."
 }

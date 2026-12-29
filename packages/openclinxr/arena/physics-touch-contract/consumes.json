@@ -14,6 +14,46 @@
     "entrypoint": ".",
     "names": [
       {
+        "name": "DEFAULT_PALPATION_SITES",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "FIXED_DT",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "InputLog",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "PhysicsAdapter",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "PhysicsConfigPhenotypeInput",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "PhysicsStateSnapshot",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "PhysicsTickInput",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "RapierRealAdapter",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
         "name": "accumulateFrameTime",
         "kind": "runtime",
         "via": "own-test"
@@ -24,22 +64,12 @@
         "via": "own-test"
       },
       {
-        "name": "buildDeterministicInputLog",
+        "name": "bakedTransformsCaptureAllowed",
         "kind": "runtime",
         "via": "own-test"
       },
       {
         "name": "buildPalpationInputLog",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "buildPhysicsCagematchReport",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "computeSnapshotHash",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -59,17 +89,12 @@
         "via": "own-test"
       },
       {
-        "name": "createStubPhysicsArtifactMeta",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "defaultNotEvidenceFor",
         "kind": "runtime",
         "via": "own-test"
       },
       {
-        "name": "FIXED_DT",
+        "name": "generatePhysicsConfigFromPhenotype",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -84,7 +109,17 @@
         "via": "own-test"
       },
       {
+        "name": "initRapier",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
         "name": "inputLogLength",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "isRapierInitialized",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -94,8 +129,13 @@
         "via": "own-test"
       },
       {
-        "name": "PhysicsCagematchReport",
-        "kind": "type",
+        "name": "liveEngineProductionAllowed",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "rapierEngineVersion",
+        "kind": "runtime",
         "via": "own-test"
       },
       {
@@ -109,12 +149,12 @@
         "via": "own-test"
       },
       {
-        "name": "serializeState",
+        "name": "runMeasuredMetrics",
         "kind": "runtime",
         "via": "own-test"
       },
       {
-        "name": "StubPhysicsAdapter",
+        "name": "runtimePromotionAllowed",
         "kind": "runtime",
         "via": "own-test"
       }

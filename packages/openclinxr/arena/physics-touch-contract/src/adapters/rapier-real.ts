@@ -33,7 +33,7 @@ import type {
   PhysicsArtifactMeta,
   PhysicsTickInput,
 } from "../types.js";
-import type { PhysicsAdapter, PhysicsStateSnapshot } from "./stub.js";
+import type { PhysicsAdapter, PhysicsStateSnapshot } from "./physics-adapter.js";
 
 // ---------------------------------------------------------------------------
 // Dynamic import — caller must await init() before construction
@@ -79,6 +79,14 @@ export function getRapierModule(): RapierModule {
     throw new Error("Rapier WASM not initialized. Call `await initRapier()` first.");
   }
   return RAPIER;
+}
+
+/**
+ * Version string reported by the loaded Rapier WASM module itself.
+ * Throws if the module is not initialized.
+ */
+export function rapierEngineVersion(): string {
+  return getRapierModule().version();
 }
 
 // ---------------------------------------------------------------------------

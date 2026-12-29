@@ -12,7 +12,7 @@
  */
 
 import type { InputLog, SnapshotChecksum } from "../types.js";
-import type { PhysicsAdapter } from "../adapters/stub.js";
+import type { PhysicsAdapter } from "../adapters/physics-adapter.js";
 import { replayInputLog } from "../replay.js";
 import type { ReplayTrace } from "../replay.js";
 import type { GuardingThresholdEvent } from "../scenarios/guarding.js";

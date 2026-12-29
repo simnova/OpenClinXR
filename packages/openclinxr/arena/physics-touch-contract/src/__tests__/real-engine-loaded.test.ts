@@ -15,15 +15,28 @@
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { initRapier, isRapierInitialized, RapierRealAdapter } from "../adapters/rapier-real.js";
 import {
-  buildDeterministicInputLog,
+  DEFAULT_PALPATION_SITES,
+  RapierRealAdapter,
+  buildPalpationInputLog,
+  initRapier,
+  isRapierInitialized,
+  rapierEngineVersion,
   replayFromSnapshot,
   replayInputLog,
-} from "../replay.js";
-import {
-  buildPalpationInputLog,DEFAULT_PALPATION_SITES 
-} from "../scenarios/palpation.js";
+  type InputLog,
+} from "@openclinxr/physics-touch-contract";
+
+/** Palpation log over the first two sites, tick 0..ticks inclusive. */
+function palpationLog(ticks: number): InputLog {
+  return buildPalpationInputLog({
+    ticks,
+    forcePeak: 0.8,
+    sites: DEFAULT_PALPATION_SITES.slice(0, 2),
+    dwellTicks: 30,
+    transitionTicks: 15,
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Suite: requires Rapier WASM to be loaded
@@ -125,7 +138,7 @@ describe("RapierRealAdapter — real engine", () => {
   });
 
   it("identical input log → identical checksums across two runs (real engine)", () => {
-    const log = buildDeterministicInputLog(120);
+    const log = palpationLog(120);
 
     const adapter1 = new RapierRealAdapter(42);
     const trace1 = replayInputLog(adapter1, log, 30);
@@ -145,7 +158,7 @@ describe("RapierRealAdapter — real engine", () => {
   });
 
   it("after snapshot restore at tick 60 → same checksums thereafter (real engine)", () => {
-    const log = buildDeterministicInputLog(120);
+    const log = palpationLog(120);
 
     const adapter1 = new RapierRealAdapter(42);
     const trace1 = replayInputLog(adapter1, log, 30);
@@ -174,7 +187,7 @@ describe("RapierRealAdapter — real engine", () => {
   });
 
   it("different seeds → different checksums, same seed → same checksums (real engine)", () => {
-    const log = buildDeterministicInputLog(60);
+    const log = palpationLog(60);
 
     const adapter42 = new RapierRealAdapter(42);
     const trace42 = replayInputLog(adapter42, log, 30);
@@ -289,6 +302,10 @@ describe("RapierRealAdapter meta contract (AD-1 + C7)", () => {
   it("meta fixedDt is 1/60 (C1)", () => {
     const adapter = new RapierRealAdapter(42);
     expect(adapter.meta.fixedDt).toBe(1 / 60);
+  });
+
+  it("rapierEngineVersion reports the loaded module version", () => {
+    expect(rapierEngineVersion()).toMatch(/^\d+\.\d+\.\d+/u);
   });
 
   it("meta generatorVersion is >= 0.2.0 (real engine)", () => {

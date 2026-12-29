@@ -1,45 +1,32 @@
 /**
- * Adapter contract — one interface, three engines.
+ * Test support: the stub physics adapter and its metadata factory.
  *
- * No candidate-specific types escape this adapter.
- * Havok, Rapier, and Jolt adapters must implement this interface.
- * The stub adapter provides a minimal in-memory implementation for testing.
+ * The stub is a test double for the contract layer (fixed-step, input log,
+ * snapshot hash and replay arithmetic) — no page or command uses it, so it
+ * lives with the tests instead of being published from the package.
+ * Real-engine behaviour is covered by real-engine-loaded.test.ts.
  */
 
 import type {
-  DeterminismScope,
-  PhysicsArtifactMeta,
+  PhysicsAdapter,
+  PhysicsStateSnapshot,
   PhysicsTickInput,
-} from "../types.js";
+} from "@openclinxr/physics-touch-contract";
+import { defaultNotEvidenceFor } from "@openclinxr/physics-touch-contract";
 
 /**
- * A serializable snapshot of the physics world state.
- * Engine-specific binary format; opaque to the contract layer.
+ * Factory for stub metadata (shape checked structurally against the
+ * adapter meta the contract tests assert on).
  */
-export type PhysicsStateSnapshot = Uint8Array;
-
-/**
- * The physics adapter interface.
- * Each engine (stub, havok, rapier, jolt) provides its own implementation.
- */
-export interface PhysicsAdapter {
-  /** Step the physics world forward by one fixed tick with the given input. */
-  step(input: PhysicsTickInput): void;
-
-  /** Take a checksummable snapshot of the current solver state (C3). */
-  takeSnapshotBytes(): Uint8Array;
-
-  /** Take a full snapshot for later restore. */
-  takeSnapshot(): PhysicsStateSnapshot;
-
-  /** Restore the solver state from a snapshot. */
-  applySnapshot(snapshot: PhysicsStateSnapshot): void;
-
-  /** Reset the world to initial state with the given seed. */
-  reset(seed: number): void;
-
-  /** Read-only metadata for this adapter. */
-  readonly meta: PhysicsArtifactMeta;
+export function createStubPhysicsArtifactMeta() {
+  return {
+    determinismScope: "local" as const,
+    notEvidenceFor: defaultNotEvidenceFor(),
+    generatorVersion: "0.1.0",
+    engineId: "stub",
+    seed: 42,
+    fixedDt: 1 / 60,
+  };
 }
 
 /**
@@ -47,7 +34,7 @@ export interface PhysicsAdapter {
  * Maintains a simple in-memory state for determinism verification.
  */
 export class StubPhysicsAdapter implements PhysicsAdapter {
-  readonly meta: PhysicsArtifactMeta;
+  readonly meta: ReturnType<typeof createStubPhysicsArtifactMeta>;
 
   private _seed: number;
   private _tick: number;
@@ -58,7 +45,7 @@ export class StubPhysicsAdapter implements PhysicsAdapter {
     this._tick = 0;
     this._state = {};
     this.meta = {
-      determinismScope: "local" as DeterminismScope,
+      determinismScope: "local",
       notEvidenceFor: [
         "clinical_validity",
         "exam_equivalence",
