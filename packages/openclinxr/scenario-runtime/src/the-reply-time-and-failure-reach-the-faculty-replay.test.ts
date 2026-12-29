@@ -77,6 +77,7 @@ class ThrowingModelAdapter implements ModelProviderAdapter {
   }
 
   async generateActorResponse(): Promise<ActorResponseResult> {
+    await new Promise((resolve) => setTimeout(resolve, 100));
     throw this.makeError();
   }
 }
@@ -170,13 +171,24 @@ describe("the reply time and failure reach the faculty replay", () => {
 
     const payload = generatedPayload(runtime, stationRunId);
     expect(payload["replyFailure"]).toBe("timeout");
-    expect(payload).not.toHaveProperty("replyMs");
 
     const replays = replaysFor(runtime, stationRunId);
     expect(replays).toHaveLength(1);
     expect(replays[0]?.replyFailure).toBe("timeout");
-    expect(replays[0]?.replyMs).toBeUndefined();
+    // The mock answers at once; the learner still waited for the provider that timed out.
+    expect(replays[0]?.replyMs).toBeGreaterThanOrEqual(95);
     expect(JSON.stringify(replays)).not.toContain(PROVIDER_SECRET);
+  });
+
+  it("counts the failed attempt in the reply time when a second live provider answers", async () => {
+    const runtime = createRuntimeWithAdapters([
+      new ThrowingModelAdapter("timing-out-model", timeoutError),
+      new DelayedModelAdapter(),
+    ]);
+    const replays = replaysFor(runtime, await generateReply(runtime));
+
+    expect(replays[0]?.replyFailure).toBe("timeout");
+    expect(replays[0]?.replyMs).toBeGreaterThanOrEqual(210);
   });
 
   it("records a provider error on the fallback turn when the gateway fails over", async () => {

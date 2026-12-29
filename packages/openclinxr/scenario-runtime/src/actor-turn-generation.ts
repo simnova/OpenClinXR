@@ -89,8 +89,9 @@ function replyFactsForResponse(
   generatedSource: string,
 ): { replyMs?: number; replyFailure?: ReplyFailureCode } {
   const unmeasured = generatedSource === "capability-gateway" || response.provenance.providerId === "mock-model";
-  const latencyMs = response.provenance.latencyMs;
-  const replyMs = !unmeasured && typeof latencyMs === "number" && Number.isFinite(latencyMs) && latencyMs > 0
+  // After a failover the gateway reports the whole wait; the answering provider only knows its own part.
+  const latencyMs = response.replyMs ?? response.provenance.latencyMs;
+  const replyMs = (response.replyMs !== undefined || !unmeasured) && typeof latencyMs === "number" && Number.isFinite(latencyMs) && latencyMs > 0
     ? latencyMs
     : undefined;
   const guardrailBlocked = generatedSource !== "capability-gateway"

@@ -50,13 +50,14 @@ export class ModelGateway {
     // are typed results and are never thrown, so a refusal can never be re-asked of a fresh
     // provider (#631).
     const failures: unknown[] = [];
+    const startedAtMs = performance.now();
     for (const adapter of readyAdapters) {
       try {
         const result = await adapter.generateActorResponse(input);
         if (failures.length === 0 || result.replyFailure !== undefined) {
           return result;
         }
-        return { ...result, replyFailure: classifyReplyFailure(failures[0]) };
+        return { ...result, replyFailure: classifyReplyFailure(failures[0]), replyMs: Math.round(performance.now() - startedAtMs) };
       } catch (error) {
         failures.push(error);
       }
