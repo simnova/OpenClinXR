@@ -88,6 +88,16 @@ export async function handleStartStationSession(
     return context.json({ error: "assembled_station_scenario_mismatch" }, 400);
   }
 
+  // An exam-code learner token opens only its own exam (SIGN3): when the
+  // assembled run is known here, its form must be the token's form.
+  if (assembledStation && identity.examFormId !== undefined) {
+    const knownRun = ctx.assembledExamRuns.get(assembledStation.examRunId);
+    if (knownRun && knownRun.examFormId !== identity.examFormId) {
+      asRealTelemetryRecorder(telemetry)?.incrementRun("failed");
+      return context.json({ error: "forbidden", reason: "exam_mismatch" }, 403);
+    }
+  }
+
   const scenarioId = body.scenarioId ?? assembledStation?.scenarioId;
   let sessionRuntime: ScenarioRuntime = runtime;
   if (scenarioId) {

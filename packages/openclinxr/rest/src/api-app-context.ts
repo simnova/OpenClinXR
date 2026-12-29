@@ -7,6 +7,7 @@ import { createTelemetryRecorder, type TelemetryRecorder } from "@openclinxr/tel
 import { createDefaultRealtimeVoiceGatewayPostureInput, isRecord } from "./api-support.js";
 import type {
   ApiAppOptions,
+  ApiExamCodeRecord,
   ApiMaterializationInputReviewDecisionRecord,
   ApiPersistenceSink,
   ApiRuntimeRealismEvidenceInputReviewDecision,
@@ -69,6 +70,8 @@ export type ApiAppContext = {
   readonly lastRaisedSideByActor: Map<string, "left" | "right">;
   /** PHY12 fix 9: `stationRunId:actorId` → exam-request count (seed input). */
   readonly actorMovementRequestCounts: Map<string, number>;
+  /** codeId → exam-code record, memory fallback when the persistence sink has no exam-code store. */
+  readonly examCodes: Map<string, ApiExamCodeRecord>;
   readonly adminScenarioOverrides: Map<string, AdminGraphqlScenario>;
   readonly sceneGenerationRequests: ApiScenarioSceneGenerationRequestRecord[];
   readonly runtimeRealismEvidenceInputReviewDecisions: ApiRuntimeRealismEvidenceInputReviewDecision[];
@@ -135,6 +138,7 @@ export function createApiAppContext(
     actorMovements: new Map<string, PendingActorMovementEntry>(),
     lastRaisedSideByActor: new Map<string, "left" | "right">(),
     actorMovementRequestCounts: new Map<string, number>(),
+    examCodes: new Map<string, ApiExamCodeRecord>(),
     adminScenarioOverrides: new Map<string, AdminGraphqlScenario>(),
     sceneGenerationRequests,
     runtimeRealismEvidenceInputReviewDecisions: [],

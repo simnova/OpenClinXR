@@ -290,6 +290,27 @@ export type ApiFacultyCompileLockRecord = {
 };
 
 
+/**
+ * One exam-code record. The code itself is never stored: `codeHash` is an
+ * HMAC-SHA256 of the normalised code under a key derived from the server
+ * secret. `learnerId` is a fresh random id made with the code; the faculty
+ * `learnerLabel` is display text only and is never an identity.
+ */
+export type ApiExamCodeRecord = {
+  codeId: string;
+  codeHash: string;
+  examFormId: string;
+  learnerId: string;
+  learnerLabel: string;
+  createdBy: string;
+  createdAt: string;
+  validFrom: string;
+  validUntil: string;
+  firstUsedAt?: string;
+  lastUsedAt?: string;
+  withdrawnAt?: string;
+};
+
 export type ApiPersistenceSink = {
   saveExamForm?: (form: ExamForm) => Promise<void> | void;
   saveStationRunQueueSnapshot?: (snapshot: ApiStationRunQueueSnapshot) => Promise<void> | void;
@@ -361,6 +382,12 @@ export type ApiPersistenceSink = {
   /** Faculty "what if" alternative versions beside a recorded attempt (hypothetical; never score-use). */
   saveCounterfactualAlternative?: (record: ApiCounterfactualAlternativeRecord) => Promise<void> | void;
   listCounterfactualAlternatives?: (stationRunId: string) => Promise<ApiCounterfactualAlternativeRecord[]> | ApiCounterfactualAlternativeRecord[];
+  /** Exam-code records (SIGN3). Absent on a sink means the in-memory map in the app context is used. */
+  saveExamCode?: (record: ApiExamCodeRecord) => Promise<void> | void;
+  getExamCodeByHash?: (codeHash: string) => Promise<ApiExamCodeRecord | undefined> | ApiExamCodeRecord | undefined;
+  getExamCodeById?: (codeId: string) => Promise<ApiExamCodeRecord | undefined> | ApiExamCodeRecord | undefined;
+  listExamCodes?: () => Promise<ApiExamCodeRecord[]> | ApiExamCodeRecord[];
+  withdrawExamCode?: (codeId: string, withdrawnAt: string) => Promise<ApiExamCodeRecord | undefined> | ApiExamCodeRecord | undefined;
 };
 
 

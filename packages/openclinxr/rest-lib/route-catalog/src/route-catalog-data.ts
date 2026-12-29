@@ -108,6 +108,11 @@ export const openClinXrRestRoutes = Object.freeze([
   route("save-faculty-compile-lock", "POST", "/internal/faculty-compile-locks", "control-plane"),
   /** Exam-room join ticket: the API signs a 60-second ticket for the shared room. */
   route("create-exam-room-ticket", "POST", "/exam-room/tickets", "xr-runtime"),
+  /** Exam codes: faculty make and withdraw them; learners sign in with one. */
+  route("create-exam-code", "POST", "/exam-codes", "control-plane"),
+  route("list-exam-codes", "GET", "/exam-codes", "control-plane"),
+  route("sign-in-exam-code", "POST", "/exam-codes/sign-in", "xr-runtime"),
+  route("withdraw-exam-code", "POST", "/exam-codes/:codeId/withdraw", "control-plane"),
 ] as const);
 
 function route<const TId extends string, const TMethod extends OpenClinXrRestMethod, const TPath extends `/${string}`>(

@@ -69,6 +69,10 @@ describe("OpenClinXR REST route contract", () => {
       "list-counterfactual-alternatives",
       "save-faculty-compile-lock",
       "create-exam-room-ticket",
+      "create-exam-code",
+      "list-exam-codes",
+      "sign-in-exam-code",
+      "withdraw-exam-code",
     ]);
     expect(routeById("actor-response")).toMatchObject({
       method: "POST",

@@ -41,6 +41,11 @@ import {
   assembledExamRunNotEvidenceFor,
 } from "@rest-lib/exam-assembly";
 
+/** An exam-code learner token opens only its own exam form's runs (SIGN3). */
+function examScopeDenied(identity: { examFormId?: string } | undefined, examFormId: string): boolean {
+  return identity?.examFormId !== undefined && identity.examFormId !== examFormId;
+}
+
 const PHASE_RANK = new Map<string, number>(
   ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES.map((eventType, index) => [eventType, index]),
 );
@@ -84,6 +89,9 @@ export function registerAssembledExamRunRoutes(
     const timingPlan = parseTimingPlan(body.timingPlan, form);
     if (!timingPlan) {
       return context.json({ error: "invalid_timing_plan", reason: "form_timing_mismatch" }, 400);
+    }
+    if (examScopeDenied(identity, form.examFormId)) {
+      return context.json({ error: "forbidden", reason: "exam_mismatch" }, 403);
     }
     const requestedExamRunId = typeof body.examRunId === "string" ? body.examRunId.trim() : "";
     const examRunId = requestedExamRunId.length > 0
@@ -138,6 +146,9 @@ export function registerAssembledExamRunRoutes(
     if (ownershipDenied) {
       return context.json(ownershipDenied.body, ownershipDenied.status);
     }
+    if (examScopeDenied(identity, record.examFormId)) {
+      return context.json({ error: "forbidden", reason: "exam_mismatch" }, 403);
+    }
     try {
       return context.json(toContract(decide(record), record));
     } catch (error) {
@@ -177,6 +188,9 @@ export function registerAssembledExamRunRoutes(
     if (ownershipDenied) {
       return context.json(ownershipDenied.body, ownershipDenied.status);
     }
+    if (examScopeDenied(identity, record.examFormId)) {
+      return context.json({ error: "forbidden", reason: "exam_mismatch" }, 403);
+    }
     const learnerId = resolveSessionLearnerId(
       identity,
       typeof body.learnerId === "string" ? body.learnerId : undefined,
@@ -211,6 +225,9 @@ export function registerAssembledExamRunRoutes(
     const ownershipDenied = denyIfCannotReadStationRun(identity, examRunOwners, examRunId);
     if (ownershipDenied) {
       return context.json(ownershipDenied.body, ownershipDenied.status);
+    }
+    if (examScopeDenied(identity, record.examFormId)) {
+      return context.json({ error: "forbidden", reason: "exam_mismatch" }, 403);
     }
     if (!record.sealedRecord) {
       return context.json({

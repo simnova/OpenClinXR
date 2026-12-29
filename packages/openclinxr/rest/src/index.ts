@@ -69,6 +69,7 @@ export {
   registerEncounterBundlePromotionRoutes,
 } from "./routes/encounter-bundle-promotion/index.js";
 export { registerEncounterSessionRoutes } from "./routes/encounter-session-routes.js";
+export { registerExamCodeRoutes } from "./routes/exam-code-routes.js";
 export { registerExamRoomTicketRoutes } from "./routes/exam-room-ticket-routes.js";
 export { registerExamRoutes } from "./routes/exam-routes.js";
 export { FACTORY_RUN_ROLLUP_REL, registerFactoryRunTableRoutes } from "./routes/factory-run-table-routes.js";

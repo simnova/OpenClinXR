@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import type { ApiAppContext } from "./api-app-context.js";
 import { recordApiRouteSpan } from "@rest-lib/telemetry-spans";
 import type { ApiAppVariables } from "./api-types.js";
+import { getExamCodeById } from "./exam-code-store.js";
 
 /**
  * Core middleware phase: CORS preflight, bearer/dev-identity auth, and per-route telemetry spans.
@@ -15,6 +16,7 @@ export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>
   const { telemetry } = ctx;
   const { allowDevDefaultIdentity, hosted, secret: authSecret, defaultIdentity } = ctx.auth;
   const healthPath = routeById("health").path;
+  const examCodeSignInPath = routeById("sign-in-exam-code").path;
 
   app.use("*", async (context, next) => {
     context.header("access-control-allow-origin", "*");
@@ -31,11 +33,31 @@ export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>
       return next();
     }
 
+    // Exam-code sign-in is the one token-less door: the code itself is the
+    // credential, checked (and failure-limited) by its own route.
+    if (context.req.method === "POST" && context.req.path === examCodeSignInPath) {
+      return next();
+    }
+
     const bearer = parseBearerAuthorization(context.req.header("authorization"));
     if (bearer) {
       const verified = verifyAuthToken({ token: bearer, secret: authSecret });
       if (!verified.ok) {
         return context.json({ error: "unauthorized", reason: verified.error }, 401);
+      }
+      // A token issued by an exam code stays valid only while its code does:
+      // withdrawal (or the end of the window) stops an already-signed-in
+      // learner here, where the token is used, not only at sign-in. The
+      // refusal is the plain invalid-token answer.
+      if (verified.identity.examCodeId !== undefined) {
+        const codeRecord = await getExamCodeById(ctx, verified.identity.examCodeId);
+        if (
+          codeRecord === undefined
+          || codeRecord.withdrawnAt !== undefined
+          || Date.now() >= Date.parse(codeRecord.validUntil)
+        ) {
+          return context.json({ error: "unauthorized", reason: "invalid_token" }, 401);
+        }
       }
       context.set("identity", verified.identity);
       return next();
