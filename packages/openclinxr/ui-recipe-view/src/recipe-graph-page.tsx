@@ -18,6 +18,7 @@ import {
   useReactFlow,
   useStore,
   useStoreApi,
+  type XYPosition,
 } from "@xyflow/react";
 import { Button, Drawer, Empty, Modal, message, Popover, Select, Skeleton, Space, Spin, Tag, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -323,26 +324,24 @@ export function RecipeGraphDetail({
   const confirmingWrite = useRef(false);
   const graphRef = useRef<RecipeGraph | null>(null);
   const flowInstanceRef = useRef<ReactFlowInstance | null>(null);
-  const preservedFlowRef = useRef<PreservedFlowState | null>(null);
+  // Only cards the reviewer dragged keep their own place; every other card follows the measured layout.
+  const [movedPositions, setMovedPositions] = useState<ReadonlyMap<string, XYPosition>>(new Map());
   const pendingViewportRef = useRef<PreservedFlowState["viewport"] | null>(null);
 
   const replaceGraph = useCallback((next: RecipeGraph): void => {
     const preserved = capturePreservedFlowState(graphRef.current, next, flowInstanceRef.current);
-    preservedFlowRef.current = preserved;
     pendingViewportRef.current = preserved?.viewport ?? null;
-    if (preserved === null) setMeasured(null);
+    if (preserved === null) {
+      setMeasured(null);
+      setMovedPositions(new Map());
+    }
     graphRef.current = next;
     setGraph(next);
     setError(null);
   }, []);
 
-  const rememberNodePositions = useCallback((): void => {
-    const instance = flowInstanceRef.current;
-    if (instance === null || graphRef.current === null) return;
-    preservedFlowRef.current = {
-      positions: new Map(instance.getNodes().map((node) => [node.id, { ...node.position }])),
-      viewport: instance.getViewport(),
-    };
+  const moveCards = useCallback((_event: unknown, _node: FlowNode, dragged: FlowNode[]): void => {
+    setMovedPositions((current) => new Map([...current, ...dragged.map((node) => [node.id, { ...node.position }] as const)]));
   }, []);
 
   const loadGraph = useCallback(async () => {
@@ -681,22 +680,20 @@ export function RecipeGraphDetail({
     [layoutEdges, runNodes, graph],
   );
 
-  const flowNodes: FlowNode[] = useMemo(() => {
+  const placedNodes: FlowNode[] = useMemo(() => {
     if (graph === null) return [];
     const byId = new Map(graph.nodes.map((node) => [node.nodeId, node]));
     return layoutNodes.map((flowNode) => {
-      const preservedPosition = preservedFlowRef.current?.positions.get(flowNode.id);
-      const positionedFlowNode = preservedPosition === undefined ? flowNode : { ...flowNode, position: preservedPosition };
       if (flowNode.type !== "recipeNode") {
         const groupWidth = (flowNode.data as { width?: number }).width;
-        return groupWidth === undefined ? positionedFlowNode : { ...positionedFlowNode, measured: { width: groupWidth, height: 28 } };
+        return groupWidth === undefined ? flowNode : { ...flowNode, measured: { width: groupWidth, height: 28 } };
       }
       const recipeNode = byId.get(flowNode.id);
       if (recipeNode === undefined) return flowNode;
       const recipeFlowNode: RecipeFlowNode = {
         id: flowNode.id,
         type: "recipeNode",
-        position: positionedFlowNode.position,
+        position: flowNode.position,
         ...(measured?.get(flowNode.id) === undefined ? {} : { measured: measured.get(flowNode.id) as MeasuredSize }),
         data: {
           node: recipeNode,
@@ -719,6 +716,16 @@ export function RecipeGraphDetail({
       return recipeFlowNode;
     });
   }, [graph, layoutNodes, measured, runNodes, flashNodeId, cacheBuster, savingNodeId, handleSaveParam, handleToggleKeep, handleRunFromHere, runStarting, openLogNodeId]);
+
+  // Separate from placedNodes, so dragging one card does not render the others again.
+  const flowNodes: FlowNode[] = useMemo(
+    () =>
+      placedNodes.map((node) => {
+        const moved = movedPositions.get(node.id);
+        return moved === undefined ? node : { ...node, position: moved };
+      }),
+    [placedNodes, movedPositions],
+  );
 
   if (error !== null) {
     return (
@@ -909,7 +916,8 @@ export function RecipeGraphDetail({
           nodeTypes={nodeTypes}
           nodesDraggable
           nodesConnectable={false}
-          onNodeDragStop={rememberNodePositions}
+          onNodeDrag={moveCards}
+          onNodeDragStop={moveCards}
           minZoom={0.05}
           maxZoom={1.5}
           onInit={(instance) => {

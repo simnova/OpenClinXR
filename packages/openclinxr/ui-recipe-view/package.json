@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 60000 --hookTimeout 60000 src/recipe-checklist.test.tsx src/recipe-graph-page.test.tsx src/recipe-graph-viewer.test.tsx src/room-layout-panel.test.tsx"
+    "test:unit": "vitest run --root . --testTimeout 60000 --hookTimeout 60000 src/recipe-checklist.test.tsx src/recipe-graph-cards.test.tsx src/recipe-graph-page.test.tsx src/recipe-graph-viewer.test.tsx src/room-layout-panel.test.tsx"
   },
   "dependencies": {
     "@openclinxr/factory-station-core": "workspace:*",

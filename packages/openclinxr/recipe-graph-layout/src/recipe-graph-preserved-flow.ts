@@ -2,7 +2,6 @@ import type { RecipeGraph } from "@openclinxr/factory-station-core/recipe-graph"
 import type { ReactFlowInstance } from "@xyflow/react";
 
 export type PreservedFlowState = {
-  positions: Map<string, { x: number; y: number }>;
   viewport: ReturnType<ReactFlowInstance["getViewport"]>;
 };
 
@@ -13,13 +12,10 @@ function nodeIdSignature(graph: RecipeGraph): string {
 export function capturePreservedFlowState(
   current: RecipeGraph | null,
   next: RecipeGraph,
-  instance: Pick<ReactFlowInstance, "getNodes" | "getViewport"> | null,
+  instance: Pick<ReactFlowInstance, "getViewport"> | null,
 ): PreservedFlowState | null {
   if (current === null || instance === null || nodeIdSignature(current) !== nodeIdSignature(next)) return null;
-  return {
-    positions: new Map(instance.getNodes().map((node) => [node.id, { ...node.position }])),
-    viewport: instance.getViewport(),
-  };
+  return { viewport: instance.getViewport() };
 }
 
 export function restorePreservedViewport(

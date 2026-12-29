@@ -29,7 +29,7 @@ function buildGraph(): RecipeGraph {
 }
 
 describe("recipe graph refresh preservation", () => {
-  it("keeps node positions and viewport without fitting when node ids are unchanged", () => {
+  it("keeps the viewport without fitting when node ids are unchanged", () => {
     const current = buildGraph();
     const next = { ...buildGraph(), nodes: buildGraph().nodes.map((node) => ({ ...node, title: `${node.title} refreshed` })) };
     const fitView = vi.fn();
@@ -39,12 +39,10 @@ describe("recipe graph refresh preservation", () => {
       fitView,
       setViewport,
       getViewport: vi.fn(() => viewport),
-      getNodes: vi.fn(() => current.nodes.map((node, index) => ({ id: node.nodeId, position: { x: 37 + index * 111, y: 53 + index * 71 } }))),
     };
 
     const preserved = capturePreservedFlowState(current, next, instance as never);
     expect(preserved?.viewport).toEqual(viewport);
-    expect(preserved?.positions.get("build-body")).toEqual({ x: 148, y: 124 });
     expect(fitView).not.toHaveBeenCalled();
 
     restorePreservedViewport(instance, preserved?.viewport as typeof viewport);
@@ -60,7 +58,6 @@ describe("recipe graph refresh preservation", () => {
     };
     const instance = {
       getViewport: vi.fn(() => ({ x: -840, y: 125, zoom: 1.2 })),
-      getNodes: vi.fn(() => current.nodes.map((node) => ({ id: node.nodeId, position: { x: 0, y: 0 } }))),
     };
 
     expect(capturePreservedFlowState(current, next, instance as never)).toBeNull();
