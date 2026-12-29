@@ -411,6 +411,7 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
   const speakingTurns = new Map<string, number>();
   const interruptedTurns = new Set<number>();
   let speakingStation: string | undefined;
+  let arrived = false;
   let repeatPrompt: UtteranceBoxElement | undefined;
   let speechEvidence: SpeechEvidence | undefined;
   let serverSpeechSeen: boolean | undefined;
@@ -424,7 +425,6 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
       reviewLobby: isLobby,
       onSnapshot: (snapshot) => {
         lastSnapshot = snapshot;
-        if (snapshot.stationId !== speakingStation) { speakingStation = snapshot.stationId; speakingTurns.clear(); interruptedTurns.clear(); }
         const fireInterrupted = (actorId: string, turnId: number): void => {
           if (interruptedTurns.has(turnId)) return;
           interruptedTurns.add(turnId);
@@ -432,6 +432,14 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
           deps.onActorTurnInterrupted?.(actorId);
         };
         const cutTurnId = snapshot.lastInterruptedTurnId ?? 0;
+        if (!arrived || snapshot.stationId !== speakingStation) {
+          arrived = true;
+          speakingStation = snapshot.stationId;
+          speakingTurns.clear();
+          interruptedTurns.clear();
+          // Cut before this headset arrived in the station: nothing here to stop.
+          if (cutTurnId > 0) interruptedTurns.add(cutTurnId);
+        }
         if (cutTurnId > 0 && !interruptedTurns.has(cutTurnId)) {
           let cutActor = lastSpokeActorId;
           for (const [actorId, turnId] of speakingTurns) if (turnId === cutTurnId) cutActor = actorId;

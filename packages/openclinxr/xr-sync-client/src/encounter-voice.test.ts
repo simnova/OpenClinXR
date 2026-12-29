@@ -209,6 +209,28 @@ describe("learner press and remote interruption stop the synced voice", () => {
     expect(r.slot.activeSpeech).toBeDefined();
     expect(r.interrupted).toEqual(["p"]);
   });
+  it("an interruption from before this headset arrived never silences a new sentence", async () => {
+    const r = await stopRig(false);
+    const arrival = { ...speakingSnap(2), lastInterruptedTurnId: 1 };
+    r.emit(arrival);
+    await settle();
+    r.emit({ ...arrival, serverTick: 99 });
+    await settle();
+    expect(r.cancels()).toBe(0);
+    expect(r.interrupted).toEqual([]);
+    expect(r.slot.activeSpeech).toBeDefined();
+
+    const nextStation = { ...speakingSnap(3), stationId: "station_after_a_move", lastInterruptedTurnId: 2 };
+    r.emit(nextStation);
+    await settle();
+    r.emit({ ...nextStation, serverTick: 100 });
+    await settle();
+    expect(r.interrupted).toEqual([]);
+
+    r.emit({ ...speakingSnap(4), stationId: "station_after_a_move", lastInterruptedTurnId: 3 });
+    await settle();
+    expect(r.interrupted).toEqual(["p"]);
+  });
   it("pressing hold-to-speak stops this headset's voice at once, before any snapshot", async () => {
     const r = await stopRig(true);
     r.emit(speakingSnap(1));
