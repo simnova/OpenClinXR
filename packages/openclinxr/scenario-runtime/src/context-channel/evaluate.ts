@@ -90,6 +90,13 @@ export function authoredContextChannelsFromCase(scenario: {
   const hiddenFacts = hiddenFactsFromCase(scenario);
   const caseFingerprint = hiddenTruthFingerprintFromFacts(hiddenFacts);
   const parsed = raw.map((entry, index) => parseAuthoredChannel(entry, index, scenario.scenarioId, caseFingerprint));
+  const seen = new Set<string>();
+  for (const channel of parsed) {
+    if (seen.has(channel.channelId)) {
+      throw new Error("duplicate context-channel identity");
+    }
+    seen.add(channel.channelId);
+  }
   return Object.freeze(parsed);
 }
 

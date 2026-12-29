@@ -211,4 +211,44 @@ describe("context channels open and acknowledge through the runtime", () => {
       }),
     ).toThrow(/modality mismatch/);
   });
+
+  it("rejects duplicate channel ids before cache, across modalities and audiences", async () => {
+    const scenario = {
+      ...edChestPainScenario,
+      contextChannels: [
+        {
+          channelId: "dup_1",
+          kind: "chart-fragment",
+          audience: "learner",
+          opensAtSecond: 0,
+          availableInPhases: ["doorway"],
+          modality: "viewed",
+          content: { text: "visible" },
+        },
+        {
+          channelId: "dup_1",
+          kind: "ems-handoff",
+          audience: "reviewer",
+          opensAtSecond: 0,
+          availableInPhases: ["doorway"],
+          modality: "heard",
+          content: { text: "secret-handoff" },
+        },
+      ],
+    };
+    const runtime = createDefaultScenarioRuntime({ scenario });
+    const session = await runtime.startSession({ learnerId: "learner_001", consentAccepted: true });
+    const before = runtime.traceEvents(session.stationRunId).length;
+
+    expect(() => runtime.availableContextChannels(session.stationRunId, 10)).toThrow(/duplicate context-channel identity/);
+    expect(() =>
+      runtime.acknowledgeContextChannel(session.stationRunId, {
+        channelId: "dup_1",
+        modality: "viewed",
+        atSecond: 10,
+      }),
+    ).toThrow(/duplicate context-channel identity/);
+
+    expect(runtime.traceEvents(session.stationRunId)).toHaveLength(before);
+  });
 });
