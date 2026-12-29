@@ -14,7 +14,131 @@
     "entrypoint": ".",
     "names": [
       {
+        "name": "DEFAULT_CHECKPOINT_INTERVAL",
+        "kind": "runtime"
+      },
+      {
+        "name": "DEFAULT_PALPATION_SITES",
+        "kind": "runtime"
+      },
+      {
+        "name": "FIXED_DT",
+        "kind": "runtime"
+      },
+      {
+        "name": "PHYSICS_TOUCH_PROMOTION",
+        "kind": "runtime"
+      },
+      {
+        "name": "InputLog",
+        "kind": "type"
+      },
+      {
+        "name": "PalpationConfig",
+        "kind": "type"
+      },
+      {
+        "name": "PhysicsAdapter",
+        "kind": "type"
+      },
+      {
+        "name": "PhysicsArtifactMeta",
+        "kind": "type"
+      },
+      {
+        "name": "PhysicsStateSnapshot",
+        "kind": "type"
+      },
+      {
+        "name": "PhysicsTickInput",
+        "kind": "type"
+      },
+      {
+        "name": "RapierRealAdapter",
+        "kind": "runtime"
+      },
+      {
+        "name": "SnapshotChecksum",
+        "kind": "type"
+      },
+      {
+        "name": "accumulateFrameTime",
+        "kind": "runtime"
+      },
+      {
+        "name": "appendTickInput",
+        "kind": "runtime"
+      },
+      {
+        "name": "bakedTransformsCaptureAllowed",
+        "kind": "runtime"
+      },
+      {
+        "name": "buildPalpationInputLog",
+        "kind": "runtime"
+      },
+      {
+        "name": "consumeTick",
+        "kind": "runtime"
+      },
+      {
+        "name": "createFixedStepAccumulator",
+        "kind": "runtime"
+      },
+      {
+        "name": "createInputLog",
+        "kind": "runtime"
+      },
+      {
+        "name": "defaultNotEvidenceFor",
+        "kind": "runtime"
+      },
+      {
+        "name": "getTickInput",
+        "kind": "runtime"
+      },
+      {
+        "name": "hashState",
+        "kind": "runtime"
+      },
+      {
+        "name": "initRapier",
+        "kind": "runtime"
+      },
+      {
+        "name": "inputLogLength",
+        "kind": "runtime"
+      },
+      {
+        "name": "isRapierInitialized",
+        "kind": "runtime"
+      },
+      {
+        "name": "listTickInputs",
+        "kind": "runtime"
+      },
+      {
+        "name": "liveEngineProductionAllowed",
+        "kind": "runtime"
+      },
+      {
+        "name": "rapierEngineVersion",
+        "kind": "runtime"
+      },
+      {
+        "name": "replayFromSnapshot",
+        "kind": "runtime"
+      },
+      {
+        "name": "replayInputLog",
+        "kind": "runtime"
+      },
+      {
         "name": "runMeasuredMetrics",
+        "kind": "runtime"
+      },
+      {
+        "name": "runtimePromotionAllowed",
         "kind": "runtime"
       }
     ]

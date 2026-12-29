@@ -18,7 +18,11 @@ import { fileURLToPath } from "node:url";
 import { PHYSICS_TOUCH_CAPTURE_OUTPUT_DIR } from "../../../../tools/openclinxr/evidence/physics-touch-capture-output.mjs";
 
 // Import from the contract package
-import { runMeasuredMetrics } from "@openclinxr/physics-touch-contract";
+import {
+  defaultNotEvidenceFor,
+  rapierEngineVersion,
+  runMeasuredMetrics,
+} from "@openclinxr/physics-touch-contract";
 
 // ---------------------------------------------------------------------------
 // Directory resolution
@@ -171,17 +175,13 @@ async function main(): Promise<void> {
 
     engine: {
       id: "rapier",
-      version: "0.19.3",
+      // runMeasuredMetrics initialized Rapier above; report its live version.
+      version: rapierEngineVersion(),
     },
 
     promotionStatus: false,
     realismGrade: "B",
-    notEvidenceFor: [
-      "clinical_validity",
-      "exam_equivalence",
-      "scoring",
-      "learner_readiness",
-    ],
+    notEvidenceFor: [...defaultNotEvidenceFor()],
 
     artifacts: {
       reportJson: "report.json",
