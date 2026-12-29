@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
  * hair_density, anxious, flush, brow_tension, age_wrinkle) has no control.
  *
  * MEASURED 2026-08-29. actor-phenotype-fields.tsx:73-173. Schema
- * packages/openclinxr/shared-schemas/src/schemas.ts:155-181.
+ * packages/openclinxr/shared-schemas/src/schemas.ts.
  *
  * Diagnosis header IMMUTABLE. Flip it.fails → it and append ## FIXED.
  *

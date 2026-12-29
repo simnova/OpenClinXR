@@ -37,7 +37,7 @@ describe("the worldview placement nodes author plant and support", () => {
     // This file reads the panel's SOURCE; it cannot render the control. So it asserts the two
     // things a source read can decide and that were both FALSE before the slice: the authored
     // type is a three-component vector, and the numeric input no longer clamps at zero — the
-    // clamp is what made the authored clinic value x: -0.55 (clinic-knee-pain.ts:76)
+    // clamp is what made the authored clinic value x: -0.55 (clinic-knee-pain.ts)
     // unrepresentable. Behavioural refusal of a bare scalar is asserted in
     // factory-stations/src/the-staging-station-takes-a-signed-plant-vector.test.ts.
     const panel = readFileSync(join(SRC, "environment-generation-queue-panel.tsx"), "utf8");

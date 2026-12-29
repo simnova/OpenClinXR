@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * OBSERVABLE: faculty pick environmentId from 14 shells. Infinigen prompt/seed
  * live in PROVENANCE.md, not on the worldview. Faculty cannot redesign the room.
  *
- * MEASURED 2026-08-29. infinigen-environment-assets.ts:1-4: "Seed/predicate
+ * MEASURED 2026-08-29. infinigen-environment-assets.ts: "Seed/predicate
  * facts live in PROVENANCE.md, not here." EncounterEnvironmentPanel +
  * EnvironmentGenerationQueuePanel have no infinigenPrompt textarea.
  *
