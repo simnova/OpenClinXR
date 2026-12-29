@@ -1,4 +1,4 @@
 {
-  "ceiling": 2,
-  "notes": "New package (not a -lib part: several owners consume it) restored from the deleted asset-registry bindInitialSceneContents (3cfe0e4bc0^), adapted to the Scenario shape. Only the names production consumers use: bindScenarioEquipment and its row/input/status types. Shrink only."
+  "ceiling": 5,
+  "notes": "New package (not a -lib part: several owners consume it) restored from the deleted asset-registry bindInitialSceneContents (3cfe0e4bc0^), adapted to the Scenario shape; extended with the one room equipment list. Only the names production consumers use: bindScenarioEquipment and its row type (scenario-fixtures, recipe tool), ROOM_EQUIPMENT_ITEMS and RoomEquipmentItem (xr-station GLB catalogue and parametric kinds, asset-registry local bundle pair), AUTHORED_EQUIPMENT_ALIASES (asset-registry fixture refusals). Shrink only."
 }
