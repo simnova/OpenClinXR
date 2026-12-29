@@ -36,9 +36,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Solution } from "@openclinxr/station-mouth-objective";
-import { apply } from "./apply.js";
-import { buildProblem } from "./problem.js";
-import { loadProducerPreimage, readProducerReceipt } from "./producer-preimage.js";
+import { apply, buildProblem } from "@station-mouth-registry-lib/executor";
 
 /**
  * A past revision's bytes, authenticated by sha256. The 2026-12-16 history shrink stripped large
@@ -156,6 +154,71 @@ const ALBEDO_HELPERS = [
 
 function sha256(bytes: Buffer | Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+/** Receipt fields this replay needs; parsed from the committed receipt file. */
+type ProducerReceipt = {
+  outputSha256: string;
+  outputBytes: number;
+  preImageSha256: string;
+  preImageBytes: number;
+};
+
+/** Parse the committed producer receipt (test-local copy of the deleted producer-preimage helper). */
+function readProducerReceipt(repoRoot: string, receiptRel: string): ProducerReceipt {
+  return JSON.parse(readFileSync(path.join(repoRoot, receiptRel), "utf8")) as ProducerReceipt;
+}
+
+/**
+ * Temp path holding the pre-image bytes, located by sha256 in the asset
+ * store or git history (test-local copy of the deleted producer-preimage
+ * helper; the walk follows renames, depth 32).
+ */
+function loadProducerPreimage(
+  repoRoot: string,
+  glbRel: string,
+  expectedSha256: string,
+  expectedBytes: number,
+  searchDepth = 32,
+): string {
+  const storeDir = process.env["OPENCLINXR_ASSET_STORE"]?.trim() || "/Volumes/files/openclinxr-assets/store";
+  const stored = path.join(storeDir, "sha256", expectedSha256, path.posix.basename(glbRel));
+  if (existsSync(stored)) {
+    const bytes = readFileSync(stored);
+    if (sha256(bytes) === expectedSha256) return writePreimage(bytes, expectedBytes);
+  }
+  const revisions = execFileSync("git", ["log", "--follow", "--format=%H", "HEAD", "--", glbRel], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .slice(0, searchDepth);
+  for (const revision of revisions) {
+    let bytes: Buffer;
+    try {
+      bytes = execFileSync("git", ["show", `${revision}:${glbRel}`], {
+        cwd: repoRoot,
+        maxBuffer: 128 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "ignore"],
+      }) as Buffer;
+    } catch {
+      continue; // the revision that deleted the path (moved to the asset store)
+    }
+    if (sha256(bytes) === expectedSha256) return writePreimage(bytes, expectedBytes);
+  }
+  throw new Error(`no revision in the last ${searchDepth} matches preImageSha256 ${expectedSha256}`);
+}
+
+function writePreimage(bytes: Buffer, expectedBytes: number): string {
+  if (bytes.length !== expectedBytes) {
+    throw new Error(`pre-image byte count moved: ${bytes.length} vs receipt ${expectedBytes}`);
+  }
+  const dir = mkdtempSync(path.join(tmpdir(), "producer-preimage-"));
+  const out = path.join(dir, "preimage.glb");
+  writeFileSync(out, bytes);
+  return out;
 }
 
 function directSolution(inputHash: string): Solution {
