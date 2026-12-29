@@ -16,6 +16,12 @@ python = "3.13"
 # provisions it; the gate never downloads at run time (exit 2 when absent).
 # pipx backend: the `uv:` form is captured by a broken local vfox plugin.
 "pipx:vulture" = "2.14"
+# Workflow lint for the spine workflows check; hosted CI uses the same version
+# through the docker tag in actionlint.yml (a test keeps the three in sync).
+actionlint = "1.7.7"
+# actionlint's shellcheck integration runs this on workflow run scripts; the
+# docker image used in hosted CI bundles it, so mise pins it locally too.
+shellcheck = "0.10.0"
 
 [settings]
 experimental = true

@@ -1,4 +1,8 @@
 # Infra only; lints workflow YAML; no product/readiness claims.
+# The docker tag is the actionlint version the spine workflows check uses
+# (also pinned in mise.toml); a spine test keeps the three in sync. Hosted
+# runners have no actionlint binary, which is why this job keeps the docker
+# action instead of calling the spine check.
 name: Actionlint
 
 on:

@@ -15,6 +15,10 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/lib.test.ts",
   "tools/spine/scheduler.test.ts",
   "tools/spine/checks/python.test.ts",
+  "tools/spine/checks/audit.test.ts",
+  "tools/spine/checks/hosted-api.test.ts",
+  "tools/spine/checks/pages.test.ts",
+  "tools/spine/checks/workflows.test.ts",
   "tools/spine/repo-wide-tests.test.ts",
 ]);
 

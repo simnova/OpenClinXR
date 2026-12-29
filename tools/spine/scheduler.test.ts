@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checksForList,
   checksForShard,
+  DEDICATED_WORKFLOW_CHECKS,
   describeSpineSchedule,
   detectedCpuCount,
   exitCodeForResults,
@@ -95,9 +96,9 @@ describe("parallel entry condition", () => {
 
 describe("phase assignment", () => {
   it("puts build and the tiny non-dist checks in pre, the heavy checks in the pool, and the rest in the tail", () => {
-    for (const name of ["build", "licences", "site", "assets"]) expect(phaseForCheck(name), name).toBe("pre");
+    for (const name of ["build", "licences", "audit", "site", "pages", "workflows", "assets"]) expect(phaseForCheck(name), name).toBe("pre");
     for (const name of ["unit", "python", "admin-ui", "actor", "replay", "typecheck"]) expect(phaseForCheck(name), name).toBe("pool");
-    for (const name of ["exam-review", "factory-table", "references", "mac", "unknown-check"]) {
+    for (const name of ["exam-review", "factory-table", "references", "hosted-api", "mac", "unknown-check"]) {
       expect(phaseForCheck(name), name).toBe("tail");
     }
   });
@@ -361,10 +362,14 @@ describe("CI shards (--shard / --checks)", () => {
     "actor",
     "replay",
     "licences",
+    "audit",
     "factory-table",
     "site",
+    "pages",
     "references",
     "assets",
+    "hosted-api",
+    "workflows",
   ];
 
   it("pins the unit shard to build, typecheck and unit in canonical order", () => {
@@ -372,7 +377,7 @@ describe("CI shards (--shard / --checks)", () => {
     expect(checksForShard(" unit ")).toEqual(["build", "typecheck", "unit"]);
   });
 
-  it("pins the suite shard to build plus every remaining check in canonical order", () => {
+  it("pins the suite shard to build plus the CI-shard checks in canonical order (audit included)", () => {
     expect(checksForShard("suite")).toEqual([
       "build",
       "admin-ui",
@@ -381,6 +386,7 @@ describe("CI shards (--shard / --checks)", () => {
       "actor",
       "replay",
       "licences",
+      "audit",
       "factory-table",
       "site",
       "references",
@@ -388,12 +394,13 @@ describe("CI shards (--shard / --checks)", () => {
     ]);
   });
 
-  it("the two shards together cover every canonical check exactly once, apart from build in both", () => {
+  it("the two shards plus the dedicated-workflow checks cover every canonical check exactly once, apart from build in both shards", () => {
     const unit = SPINE_SHARDS["unit"] ?? [];
     const suite = SPINE_SHARDS["suite"] ?? [];
-    expect([...new Set([...unit, ...suite])].sort()).toEqual([...CANONICAL].sort());
+    expect(DEDICATED_WORKFLOW_CHECKS).toEqual(["hosted-api", "pages", "workflows"]);
+    expect([...new Set([...unit, ...suite, ...DEDICATED_WORKFLOW_CHECKS])].sort()).toEqual([...CANONICAL].sort());
     expect(unit.filter((name) => suite.includes(name))).toEqual(["build"]);
-    for (const name of [...unit, ...suite]) expect(CANONICAL, name).toContain(name);
+    for (const name of [...unit, ...suite, ...DEDICATED_WORKFLOW_CHECKS]) expect(CANONICAL, name).toContain(name);
   });
 
   it("rejects unknown or empty shards so run.ts fails closed with usage", () => {

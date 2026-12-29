@@ -3,9 +3,10 @@
 # an artifact. It does NOT deploy. No production/readiness/promotion claims are
 # made here; all clinical/scoring/promotion gates remain FALSE and unaffected.
 #
-# Command: pnpm --filter @openclinxr/api run smoke:azure
-#   - runs package:azure (build:azure via tsdown + prepare:deploy) then the
-#     smoke test scripts/smoke-azure-bundle.ts against deploy/dist/index.js
+# Command: pnpm spine --only hosted-api
+#   - builds the workspace packages the bundles import (derived from the
+#     workspace graph, so a new import cannot be missed), then runs
+#     smoke:azure and smoke:azure-node from apps/api
 # Artifact: name "azure-api-bundle", path apps/api/deploy (entry: deploy/dist/index.js)
 #
 # HOST1: the build job also builds and smokes the Azure App Service bundle
@@ -80,15 +81,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The bundle and the smoke script import workspace packages from their dist/,
-      # which a fresh checkout does not have.
-      # The hosted bundle also starts through tools/openclinxr/api-mongo-boot.ts, which
-      # needs data-mongodb; the API package itself does not depend on it.
-      - name: Build workspace packages the API imports
-        run: pnpm exec turbo run build --filter='@openclinxr/api^...' --filter='@openclinxr/data-mongodb...'
-
-      - name: Build + smoke Azure API bundle
-        run: pnpm --filter @openclinxr/api run smoke:azure
+      # The bundle and the smoke scripts import workspace packages from their
+      # dist/, which a fresh checkout does not have; the hosted-api spine
+      # check builds exactly those packages from the workspace graph, then
+      # runs both smokes (an unresolved workspace import fails its bundler).
+      - name: Spine hosted-api (build what the bundles import, then both smokes)
+        run: pnpm spine --only hosted-api
 
       - name: Upload Azure API bundle artifact
         uses: actions/upload-artifact@v4
@@ -97,9 +95,6 @@ jobs:
           path: apps/api/deploy
           if-no-files-found: error
           retention-days: 7
-
-      - name: Build + smoke Azure App Service bundle (hosted Node server with the exam room)
-        run: pnpm --filter @openclinxr/api run smoke:azure-node
 
       - name: Upload Azure App Service bundle artifact
         uses: actions/upload-artifact@v4
