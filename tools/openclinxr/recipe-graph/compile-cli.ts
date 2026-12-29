@@ -69,7 +69,7 @@ for (const row of graph.equipmentBinding ?? []) {
     );
   } else if (row.status === "found_not_placed") {
     process.stderr.write(
-      `equipment binding: "${row.authoredPhrase}": found, but not placed in this room (${row.boundEquipmentLabel ?? row.boundEquipmentId ?? ""})\n`,
+      `equipment binding: "${row.authoredPhrase}": in the app, but this case does not add it to the room yet (${row.boundEquipmentLabel ?? row.boundEquipmentId ?? ""})\n`,
     );
   }
 }

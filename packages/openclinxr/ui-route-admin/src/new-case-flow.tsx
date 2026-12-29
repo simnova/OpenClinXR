@@ -1951,7 +1951,7 @@ function SavedCaseView({
                     {row.status === "found"
                       ? `found (${row.boundEquipmentLabel ?? equipmentItemName(row.boundEquipmentId ?? "")})`
                       : row.status === "found_not_placed"
-                        ? `found, but not placed in this room (${row.boundEquipmentLabel ?? equipmentItemName(row.boundEquipmentId ?? "")})`
+                        ? `in the app, but this case does not add it to the room yet (${row.boundEquipmentLabel ?? equipmentItemName(row.boundEquipmentId ?? "")})`
                         : row.status === "ambiguous"
                           ? `more than one possible item (${row.candidateEquipmentLabels.map((label, index) => label ?? equipmentItemName(row.candidateEquipmentIds[index] ?? "")).join(", ")})`
                           : row.status === "intentionally_absent"

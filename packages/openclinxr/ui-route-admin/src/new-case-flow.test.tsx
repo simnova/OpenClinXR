@@ -263,7 +263,7 @@ describe("NewCaseFlow", () => {
     expect(equipmentList.textContent).toContain("wall clock: deliberately left out");
     expect(equipmentList.textContent).toContain("defibrillator: not available");
     expect(equipmentList.textContent).toContain(
-      "pulse oximeter: found, but not placed in this room (Pulse oximeter)",
+      "pulse oximeter: in the app, but this case does not add it to the room yet (Pulse oximeter)",
     );
     expect(equipmentList.textContent).not.toContain("_equipment");
 
