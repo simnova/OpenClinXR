@@ -7,18 +7,16 @@ import {
   DONE_WHEN_RULE_VOCABULARY,
   evaluateDoneWhenRule,
   isKnownDoneWhenRule,
-  auditHandoffsPathScope,
-  auditHandoffsSoleAuthorLocks,
-  buildSliceTeamSpawnPrompt,
+} from "@openclinxr/agent-loop/done-when-rules";
+import {
   buildTeamSpawnReport,
-  constrainPathsToWriteRoots,
   materializeBriefFromTemplate,
   sliceHandoffPath,
   verifySliceBrief,
   type SliceBrief,
   type SliceHandoff,
   type SliceTeamTemplate,
-} from "./slice-team.js";
+} from "@openclinxr/agent-loop/slice-team";
 
 const fixtureRoot = path.join(process.cwd(), ".test-fixtures-slice-team");
 
@@ -62,6 +60,28 @@ const template: SliceTeamTemplate = {
   ],
 };
 
+function spawnReportRole(roleId: string, paths: string[]) {
+  const brief = materializeBriefFromTemplate(template, "test-slice");
+  brief.roles = { ...brief.roles, [roleId]: { ...brief.roles[roleId]!, paths } };
+  const report = buildTeamSpawnReport({
+    repoRoot: "/repo",
+    brief,
+    template,
+    phase: "execute",
+    roleDirs: { [roleId]: `agents/core/${roleId}` },
+  });
+  return report.roles.find((r) => r.roleId === roleId)!;
+}
+
+async function verifyChecks(
+  handoffs: Record<string, SliceHandoff | null>,
+  prefix: string,
+) {
+  const brief: SliceBrief = { ...materializeBriefFromTemplate(template, "test-slice"), done_when: [] };
+  const report = await verifySliceBrief({ repoRoot: process.cwd(), brief, handoffs });
+  return report.checks.filter((c) => c.rule.startsWith(prefix));
+}
+
 describe("slice-team", () => {
   beforeEach(async () => {
     await mkdir(path.join(fixtureRoot, "evidence"), { recursive: true });
@@ -79,63 +99,47 @@ describe("slice-team", () => {
   });
 
   it("builds slim spawn prompt with handoff path", () => {
-    const brief = materializeBriefFromTemplate(template, "test-slice");
-    const prompt = buildSliceTeamSpawnPrompt({
-      repoRoot: "/repo",
-      roleId: "asset-pipeline-lead",
-      roleDir: "agents/core/asset-pipeline-lead",
-      brief,
-      assignment: brief.roles["asset-pipeline-lead"]!,
-      phase: "execute",
-    });
-    expect(prompt).toContain("test-slice");
-    expect(prompt).toContain(sliceHandoffPath("test-slice", "asset-pipeline-lead"));
-    expect(prompt).not.toContain("PROJECT_COORDINATION_INDEX");
-    expect(prompt).toContain("Do not edit PROJECT_STATUS.md");
+    const role = spawnReportRole("asset-pipeline-lead", template.roles["asset-pipeline-lead"]!.paths);
+    expect(role.spawnPrompt).toContain("test-slice");
+    expect(role.spawnPrompt).toContain(sliceHandoffPath("test-slice", "asset-pipeline-lead"));
+    expect(role.spawnPrompt).not.toContain("PROJECT_COORDINATION_INDEX");
+    expect(role.spawnPrompt).toContain("Do not edit PROJECT_STATUS.md");
   });
 
-  it("buildSliceTeamSpawnPrompt includes PATH SCOPE for known role", () => {
-    const brief = materializeBriefFromTemplate(template, "test-slice");
-    const prompt = buildSliceTeamSpawnPrompt({
-      repoRoot: "/repo",
-      roleId: "xr-systems-architect",
-      roleDir: "agents/core/xr-systems-architect",
-      brief,
-      assignment: brief.roles["xr-systems-architect"]!,
-      phase: "execute",
-    });
-    expect(prompt).toContain("PATH SCOPE");
-    expect(prompt).toContain("Write roots");
-    expect(prompt).toContain("ISOLATION: parent MUST spawn with isolation=worktree");
-    expect(prompt).toContain("Preferred CLI:");
+  it("spawn prompt includes PATH SCOPE for known role", () => {
+    const role = spawnReportRole("xr-systems-architect", template.roles["xr-systems-architect"]!.paths);
+    expect(role.spawnPrompt).toContain("PATH SCOPE");
+    expect(role.spawnPrompt).toContain("Write roots");
+    expect(role.spawnPrompt).toContain("ISOLATION: parent MUST spawn with isolation=worktree");
+    expect(role.spawnPrompt).toContain("Preferred CLI:");
   });
 
-  it("constrainPathsToWriteRoots strips out-of-scope paths for xr-systems-architect", () => {
-    const result = constrainPathsToWriteRoots("xr-systems-architect", [
+  it("spawn report strips out-of-scope paths for xr-systems-architect", () => {
+    const role = spawnReportRole("xr-systems-architect", [
       "packages/openclinxr/arena/**",
       "apps/api/**",
       "apps/ui-xr/**",
     ]);
-    expect(result.paths).toContain("packages/openclinxr/arena/**");
-    expect(result.paths).toContain("apps/ui-xr/**");
-    expect(result.paths).not.toContain("apps/api/**");
-    expect(result.warnings.some((w) => w.includes("apps/api/**"))).toBe(true);
+    expect(role.paths).toContain("packages/openclinxr/arena/**");
+    expect(role.paths).toContain("apps/ui-xr/**");
+    expect(role.paths).not.toContain("apps/api/**");
+    expect(role.pathWarnings?.some((w) => w.includes("apps/api/**"))).toBe(true);
   });
 
-  it("constrainPathsToWriteRoots defaults to writeRoots when all paths stripped", () => {
-    const result = constrainPathsToWriteRoots("xr-systems-architect", ["apps/api/**", "packages/data-mongodb/**"]);
-    expect(result.paths.length).toBeGreaterThan(0);
-    expect(result.paths.every((p) => !p.includes("apps/api"))).toBe(true);
-    expect(result.warnings.some((w) => w.includes("defaulted to writeRoots"))).toBe(true);
+  it("spawn report defaults to writeRoots when all paths stripped", () => {
+    const role = spawnReportRole("xr-systems-architect", ["apps/api/**", "packages/data-mongodb/**"]);
+    expect(role.paths.length).toBeGreaterThan(0);
+    expect(role.paths.every((p) => !p.includes("apps/api"))).toBe(true);
+    expect(role.pathWarnings?.some((w) => w.includes("defaulted to writeRoots"))).toBe(true);
   });
 
-  it("constrainPathsToWriteRoots keeps .openclinxr/slices/** paths", () => {
-    const result = constrainPathsToWriteRoots("xr-systems-architect", [
+  it("spawn report keeps .openclinxr/slices/** paths", () => {
+    const role = spawnReportRole("xr-systems-architect", [
       ".openclinxr/slices/foo/handoffs/xr-systems-architect.json",
       "apps/api/**",
     ]);
-    expect(result.paths).toContain(".openclinxr/slices/foo/handoffs/xr-systems-architect.json");
-    expect(result.paths).not.toContain("apps/api/**");
+    expect(role.paths).toContain(".openclinxr/slices/foo/handoffs/xr-systems-architect.json");
+    expect(role.paths).not.toContain("apps/api/**");
   });
 
   it("builds parallel execute phase spawn report", () => {
@@ -234,7 +238,7 @@ describe("slice-team", () => {
     expect(report.checks.every((c) => c.passed)).toBe(true);
   });
 
-  it("audits path-scope: handoff touched inside writeRoots passes", () => {
+  it("audits path-scope: handoff touched inside writeRoots passes", async () => {
     const handoffs: Record<string, SliceHandoff | null> = {
       "asset-pipeline-lead": {
         schemaVersion: "openclinxr.slice-handoff.v1",
@@ -259,7 +263,7 @@ describe("slice-team", () => {
         updatedAt: new Date().toISOString(),
       },
     };
-    const checks = auditHandoffsPathScope(handoffs);
+    const checks = await verifyChecks(handoffs, "path-scope:");
     expect(checks.length).toBeGreaterThanOrEqual(1);
     expect(checks.every((c) => c.passed)).toBe(true);
     for (const c of checks) {
@@ -267,7 +271,7 @@ describe("slice-team", () => {
     }
   });
 
-  it("audits path-scope: handoff touched outside writeRoots fails", () => {
+  it("audits path-scope: handoff touched outside writeRoots fails", async () => {
     const handoffs: Record<string, SliceHandoff | null> = {
       "xr-systems-architect": {
         schemaVersion: "openclinxr.slice-handoff.v1",
@@ -281,7 +285,7 @@ describe("slice-team", () => {
         updatedAt: new Date().toISOString(),
       },
     };
-    const checks = auditHandoffsPathScope(handoffs);
+    const checks = await verifyChecks(handoffs, "path-scope:");
     expect(checks.length).toBeGreaterThanOrEqual(1);
     const pathScopeCheck = checks.find((c) => c.rule === "path-scope:xr-systems-architect");
     expect(pathScopeCheck).toBeDefined();
@@ -289,7 +293,7 @@ describe("slice-team", () => {
     expect(pathScopeCheck!.detail).toContain("violations");
   });
 
-  it("audits path-scope: empty touched skips", () => {
+  it("audits path-scope: empty touched skips", async () => {
     const handoffs: Record<string, SliceHandoff | null> = {
       "productivity-skeptic": {
         schemaVersion: "openclinxr.slice-handoff.v1",
@@ -303,11 +307,11 @@ describe("slice-team", () => {
         updatedAt: new Date().toISOString(),
       },
     };
-    const checks = auditHandoffsPathScope(handoffs);
+    const checks = await verifyChecks(handoffs, "path-scope:");
     expect(checks).toEqual([]);
   });
 
-  it("audits path-scope: unknown role without policy skips", () => {
+  it("audits path-scope: unknown role without policy skips", async () => {
     const handoffs: Record<string, SliceHandoff | null> = {
       "unknown-role": {
         schemaVersion: "openclinxr.slice-handoff.v1",
@@ -321,7 +325,7 @@ describe("slice-team", () => {
         updatedAt: new Date().toISOString(),
       },
     };
-    const checks = auditHandoffsPathScope(handoffs);
+    const checks = await verifyChecks(handoffs, "path-scope:");
     expect(checks).toEqual([]);
   });
 
@@ -351,7 +355,7 @@ describe("slice-team", () => {
     expect(report.ok).toBe(false);
   });
 
-  it("strips line suffix from touched paths for glob matching", () => {
+  it("strips line suffix from touched paths for glob matching", async () => {
     const handoffs: Record<string, SliceHandoff | null> = {
       "asset-pipeline-lead": {
         schemaVersion: "openclinxr.slice-handoff.v1",
@@ -365,13 +369,13 @@ describe("slice-team", () => {
         updatedAt: new Date().toISOString(),
       },
     };
-    const checks = auditHandoffsPathScope(handoffs);
+    const checks = await verifyChecks(handoffs, "path-scope:");
     expect(checks.length).toBeGreaterThanOrEqual(1);
     expect(checks.every((c) => c.passed)).toBe(true);
   });
 
   describe("sole-author locks", () => {
-    it("auditHandoffsSoleAuthorLocks passes when no violations", () => {
+    it("verify passes sole-author when no violations", async () => {
       const handoffs: Record<string, SliceHandoff | null> = {
         "asset-pipeline-lead": {
           schemaVersion: "openclinxr.slice-handoff.v1",
@@ -385,12 +389,12 @@ describe("slice-team", () => {
           updatedAt: new Date().toISOString(),
         },
       };
-      const checks = auditHandoffsSoleAuthorLocks(handoffs);
+      const checks = await verifyChecks(handoffs, "sole-author:");
       expect(checks.length).toBeGreaterThanOrEqual(1);
       expect(checks.every((c) => c.passed)).toBe(true);
     });
 
-    it("auditHandoffsSoleAuthorLocks fails when role touches locked path", () => {
+    it("verify fails sole-author when role touches locked path", async () => {
       const handoffs: Record<string, SliceHandoff | null> = {
         "asset-pipeline-lead": {
           schemaVersion: "openclinxr.slice-handoff.v1",
@@ -404,14 +408,14 @@ describe("slice-team", () => {
           updatedAt: new Date().toISOString(),
         },
       };
-      const checks = auditHandoffsSoleAuthorLocks(handoffs);
+      const checks = await verifyChecks(handoffs, "sole-author:");
       const violations = checks.filter((c) => c.rule.startsWith("sole-author:agent-roster"));
       expect(violations.length).toBeGreaterThanOrEqual(1);
       expect(violations.every((c) => !c.passed)).toBe(true);
       expect(violations[0]!.detail).toContain("locked by hrbp");
     });
 
-    it("auditHandoffsSoleAuthorLocks passes when hrbp touches its own locked path", () => {
+    it("verify passes sole-author when hrbp touches its own locked path", async () => {
       const handoffs: Record<string, SliceHandoff | null> = {
         hrbp: {
           schemaVersion: "openclinxr.slice-handoff.v1",
@@ -425,7 +429,7 @@ describe("slice-team", () => {
           updatedAt: new Date().toISOString(),
         },
       };
-      const checks = auditHandoffsSoleAuthorLocks(handoffs);
+      const checks = await verifyChecks(handoffs, "sole-author:");
       expect(checks.every((c) => c.passed)).toBe(true);
     });
 

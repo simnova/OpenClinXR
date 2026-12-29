@@ -180,7 +180,7 @@ const WRITE_ROOTS_DEFAULT_CAP = 12;
  * (plus always-allowed slice handoff paths). Out-of-scope paths are stripped
  * with warnings; if nothing remains, default to writeRoots (capped).
  */
-export function constrainPathsToWriteRoots(
+function constrainPathsToWriteRoots(
   roleId: string,
   paths: string[],
 ): { paths: string[]; warnings: string[] } {
@@ -249,7 +249,7 @@ export function resolveTeamSpawnIsolation(
   return "none";
 }
 
-export function buildSliceTeamSpawnPrompt(input: {
+function buildSliceTeamSpawnPrompt(input: {
   repoRoot: string;
   roleId: string;
   roleDir: string;
@@ -300,7 +300,7 @@ function stripTouchedLineSuffix(touchedPath: string): string {
   return touchedPath.replace(/:(\d+)$/, "");
 }
 
-export function auditHandoffsPathScope(
+function auditHandoffsPathScope(
   handoffs: Record<string, SliceHandoff | null>,
 ): DoneWhenCheck[] {
   const checks: DoneWhenCheck[] = [];
@@ -321,7 +321,7 @@ export function auditHandoffsPathScope(
   return checks;
 }
 
-export function auditHandoffsSoleAuthorLocks(
+function auditHandoffsSoleAuthorLocks(
   handoffs: Record<string, SliceHandoff | null>,
 ): DoneWhenCheck[] {
   const checks: DoneWhenCheck[] = [];
