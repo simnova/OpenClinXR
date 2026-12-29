@@ -709,6 +709,20 @@ describe("MongoDB memory repositories", () => {
     expect(listed).toEqual(expect.arrayContaining([first, second]));
   });
 
+  it("starts on a database that still has the former unique decision index, and keeps its records", async () => {
+    const db = context.db.client.db("former_unique_decision_index");
+    const decisions = db.collection<ScenarioReviewDecisionRecord>("scenario_review_decisions");
+    await decisions.createIndex({ scenarioId: 1, version: 1, reviewerRole: 1, reviewedAt: 1 }, { unique: true });
+    await decisions.insertOne({ ...scenarioReviewDecision });
+
+    const sink = createMongoApiPersistenceSink(db);
+    await sink.ensureIndexes();
+    await sink.ensureIndexes();
+    await sink.saveScenarioReviewDecision(scenarioReviewDecision);
+
+    expect(await sink.listScenarioReviewDecisions()).toHaveLength(2);
+  });
+
   it("keeps a stated reviewer specialty, and records stored without one still load", async () => {
     const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();

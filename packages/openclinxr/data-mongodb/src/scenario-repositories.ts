@@ -129,8 +129,22 @@ export class MongoScenarioReviewDecisionRepository {
     // Non-unique on purpose: decisions are an append-only audit trail, so the
     // same scenario/version/role/timestamp may legitimately be signed twice
     // (a re-review after changes were requested) and both records must stay.
+    await this.dropFormerUniqueDecisionIndex();
     await this.collection.createIndex({ scenarioId: 1, version: 1, reviewerRole: 1, reviewedAt: 1 });
     await this.collection.createIndex({ scenarioId: 1, version: 1, reviewedAt: 1, reviewerRole: 1, reviewerId: 1 });
+  }
+
+  /**
+   * Databases created before decisions became append-only carry this index as
+   * unique. MongoDB refuses to create the same index with other options, which
+   * would stop the API from starting, so the unique one goes first.
+   */
+  private async dropFormerUniqueDecisionIndex(): Promise<void> {
+    const name = "scenarioId_1_version_1_reviewerRole_1_reviewedAt_1";
+    const exists = await this.collection.indexExists(name).catch(() => false);
+    if (!exists) return;
+    const former = (await this.collection.indexes()).find((index) => index.name === name);
+    if (former?.unique) await this.collection.dropIndex(name);
   }
 
   async save(record: ScenarioReviewDecisionRecord): Promise<void> {
