@@ -37,6 +37,11 @@ export async function resolveScenarioById(
   if (port?.getAuthoredScenario) {
     const authored = await port.getAuthoredScenario(scenarioId);
     if (authored) {
+      if (authored.scenarioId !== scenarioId) {
+        throw new Error(
+          `ScenarioCatalogPort returned scenario '${authored.scenarioId}' for requested id '${scenarioId}'`,
+        );
+      }
       return { scenario: authored, catalogSource: "authored" };
     }
   }
