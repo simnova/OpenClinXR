@@ -11,7 +11,9 @@ import type { ObservedApproachGeometry } from "@openclinxr/asset-registry/case-a
  * case-authoring or scene-plan consumer outside that package uses them today. Adding a NEW exported
  * symbol name on any public entrypoint trips the closed-public-surface review (psr-01e,
  * `the-reviewed-surface-holds-at-commit-time.test.ts` criterion 5): it diffs the CURRENT tree's
- * exports against a FROZEN raw-inventory recorded at review time, and any symbol not already in
+ * exports against a FROZEN raw-inventory recorded at review time (that file was deleted on
+ * 2026-12-29 and remains in git history at commit 277da9a4cdd743658ad7c7521b8f18c2d1dbb29c,
+ * the last commit that had it), and any symbol not already in
  * that frozen inventory is an "unapprovedSymbol" -- refused, and closing it needs an independently
  * reviewed admission (`docs/openclinxr/package-public-surface-reduction/admissions/*.json`, owner
  * != reviewer) that a single worker cannot self-attest. Measured, not assumed: this session hit the

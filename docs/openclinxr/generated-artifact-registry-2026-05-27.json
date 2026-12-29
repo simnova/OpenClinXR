@@ -58,7 +58,7 @@
     }
   ],
   "counts": {
-    "keep-evidence": 1975,
+    "keep-evidence": 1974,
     "ignore-local-cache": 2787,
     "keep-current": 254,
     "keep-template": 17,
@@ -27099,13 +27099,6 @@
       "tracked": true,
       "action": "keep",
       "rationale": "Independently signed room-chain subpath public-surface candidate and updated exact measurements."
-    },
-    {
-      "path": "docs/openclinxr/package-public-surface-reduction/raw-inventory.json",
-      "authority": "keep-evidence",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it."
     },
     {
       "path": "docs/openclinxr/peds-humanoid-materialization-handoff-2026-06-04.json",
