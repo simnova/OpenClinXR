@@ -14,3 +14,4 @@ export {
   type AuthIdentity,
 } from "./types.js";
 export { createBearerTokenVerifier, type EntraVerifierSettings } from "./entra.js";
+export { resolveClientAddressFromForwardedFor } from "./client-address.js";
