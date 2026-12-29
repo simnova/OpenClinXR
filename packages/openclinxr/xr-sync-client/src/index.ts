@@ -158,7 +158,7 @@ export interface SyncConnection {
   /** C8: typed callback for the server rotation-failed notice (no station choice). */
   onRotationFailed(callback: (info: { stationId: string }) => void): () => void;
   /** Room-lifecycle connection transitions: "disconnected" on drop/error/leave, "reconnecting" while the SDK auto-reconnect or a manual reconnect() attempt is pending, "connected" on recovery. Transitions only; subscribing emits nothing. Optional so test doubles that never drop need not implement it. */
-  onConnectionState?(callback: (state: "connected" | "disconnected" | "reconnecting") => void): () => void;
+  onConnectionState?(callback: (state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere") => void): () => void;
   leave(consented?: boolean): Promise<void>;
   reconnect(): Promise<void>;
 }
@@ -238,11 +238,13 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
   const pending = new Map<number, PendingIntent>();
   const stateListeners = new Set<(snapshot: EncounterSnapshot) => void>();
   const rotationFailedListeners = new Set<(info: { stationId: string }) => void>();
-  const connectionStateListeners = new Set<(state: "connected" | "disconnected" | "reconnecting") => void>();
+  const connectionStateListeners = new Set<(state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere") => void>();
   /** The caller asked to leave: closing the room is then not an outage. */
   let leaving = false;
-  let lastConnectionState: "connected" | "disconnected" | "reconnecting" | null = null;
-  const notifyConnectionState = (state: "connected" | "disconnected" | "reconnecting"): void => {
+  /** SIGN3: a newer sign-in on another device took this learner's seat. */
+  let replacedByNewerSignIn = false;
+  let lastConnectionState: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere" | null = null;
+  const notifyConnectionState = (state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere"): void => {
     if (state === lastConnectionState) return;
     lastConnectionState = state;
     for (const listener of connectionStateListeners) listener(state);
@@ -380,6 +382,19 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
     room.onMessage("rotation-failed", (message) => {
       notifyRotationFailed(message as { stationId?: unknown });
     });
+    // SIGN3: the newest sign-in keeps the seat. This page leaves for good
+    // (consented, so the SDK does not retry on its own) and says so once;
+    // a manual reconnect() afterwards is refused with the same plain line.
+    room.onMessage("signed-in-elsewhere", () => {
+      if (bound !== room || replacedByNewerSignIn) {
+        return;
+      }
+      replacedByNewerSignIn = true;
+      leaving = true;
+      connected = false;
+      notifyConnectionState("signed-in-elsewhere");
+      void bound.leave(true).catch(() => undefined);
+    });
     // C8 rotation: the server moves the learner AND the observer to the next
     // station's room with a server-issued seat reservation. The client
     // consumes it (it never picks a station): seq stays monotonic, onState
@@ -427,7 +442,7 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
       disconnectRoom(bound, `sync transport error (${code}${message ? `: ${message}` : ""})`, false);
     });
     room.onReconnect?.(() => {
-      if (bound === room) {
+      if (bound === room && !replacedByNewerSignIn) {
         connected = true;
         notifyConnectionState("connected");
       }
@@ -500,7 +515,7 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
         rotationFailedListeners.delete(callback);
       };
     },
-    onConnectionState(callback: (state: "connected" | "disconnected" | "reconnecting") => void): () => void {
+    onConnectionState(callback: (state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere") => void): () => void {
       connectionStateListeners.add(callback);
       return () => {
         connectionStateListeners.delete(callback);
@@ -513,6 +528,9 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
       await room.leave(consented);
     },
     async reconnect(): Promise<void> {
+      if (replacedByNewerSignIn) {
+        throw new Error("You are signed in on another device.");
+      }
       notifyConnectionState("reconnecting");
       let next: Room;
       try {

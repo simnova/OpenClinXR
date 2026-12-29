@@ -209,7 +209,7 @@ export interface JoinEncounterRoomOptions {
   examRoomName?: string;
   onSnapshot?(snapshot: EncounterSnapshot): void;
   /** Room-lifecycle connection transitions from the connection, forwarded as they arrive. */
-  onConnectionState?(state: "connected" | "disconnected" | "reconnecting"): void;
+  onConnectionState?(state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere"): void;
   onTurn(turn: SyncedActorTurn, stationId: string): void;
   onRefusal?(kind: string, reason: string): void;
   connectFn?: (url: string, options?: ConnectOptions) => Promise<SyncConnection>;
@@ -340,7 +340,7 @@ export interface StartEncounterSyncDeps {
   onBreak?(remainingS: number | null): void; // C53: the server's break countdown (whole seconds) while the room is in phase "break", then null once when it ends; never for replay or lobby rooms
   onPhase?(phase: string, remainingS: number): void; // C55': the server phase and whole-second countdown; fires on the first snapshot and whenever either changes; never for replay or lobby rooms
   onTopicMenu?(menu: NonNullable<EncounterSnapshot["topicMenu"]>): void; // B'': the station's topic menu; fires on the first snapshot carrying one and whenever the asked set changes; never for replay or lobby rooms
-  onConnectionState?(state: "connected" | "disconnected" | "reconnecting"): void; // forwarded room-lifecycle transitions (disconnected / reconnecting / connected), including replay and lobby rooms
+  onConnectionState?(state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere"): void; // forwarded room-lifecycle transitions (disconnected / reconnecting / connected), including replay and lobby rooms
   actorIds(): string[];
   /** Plays one registered turn: the shell's triggerHumanoidDialogue with plan-sourced emotion. */
   play(actorId: string, caption: string, faceEmotion: string): void;

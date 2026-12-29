@@ -376,4 +376,27 @@ describe("SIGN2 host and secret gate", () => {
     const alice = await joinRoom(server, {});
     expect(await alice.sendIntent("pose", { x: 1, y: 1.6, z: 0 })).toMatchObject({ status: "ack" });
   }, 20000);
+
+  it("SIGN3: the newest sign-in keeps the seat; the older page is told once and does not reconnect by itself", async () => {
+    const server = await boot({ authSecret: SECRET });
+    const firstStates: string[] = [];
+    const first = await joinRoom(server, { ticket: mint(ALICE, "learner") });
+    first.onConnectionState?.((entry) => firstStates.push(entry));
+    await expect(first.sendIntent("pose", { x: 1, y: 1.6, z: 0 })).resolves.toMatchObject({ status: "ack" });
+
+    const second = await joinRoom(server, { ticket: mint(ALICE, "learner") });
+    await waitFor(() => firstStates.includes("signed-in-elsewhere"), "first page told it was replaced");
+
+    await expect(second.sendIntent("pose", { x: 2, y: 1.6, z: 0 })).resolves.toMatchObject({ status: "ack" });
+    expect(Object.keys(state(server).learners)).toEqual(["learner-alice"]);
+
+    await expect(first.sendIntent("pose", { x: 3, y: 1.6, z: 0 })).rejects.toThrow();
+    await expect(first.reconnect()).rejects.toThrow("You are signed in on another device.");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(firstStates.filter((entry) => entry === "signed-in-elsewhere")).toHaveLength(1);
+    expect(firstStates).not.toContain("reconnecting");
+    expect(firstStates).not.toContain("connected");
+
+    await expect(second.sendIntent("pose", { x: 4, y: 1.6, z: 0 })).resolves.toMatchObject({ status: "ack" });
+  }, 20000);
 });

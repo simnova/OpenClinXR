@@ -378,6 +378,25 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
     const learnerId = ticketClaims !== null
       ? ticketClaims.learnerId
       : typeof requested === "string" && this.state.learners.has(requested) ? requested : client.sessionId;
+    // SIGN3: one learner, one seat. The newest sign-in keeps the seat; an
+    // older page still connected under the same ticket learner is told in
+    // one plain line and asked to leave, so the two devices never share a
+    // seat (and their message numbers never clash). Ticket-less joins key
+    // the seat by session id and cannot collide this way.
+    if (ticketClaims !== null && ticketClaims.purpose === "learner") {
+      for (const [sessionId, seatedLearnerId] of [...this.learnerIdByClientSession]) {
+        if (seatedLearnerId !== learnerId || sessionId === client.sessionId) {
+          continue;
+        }
+        this.learnerIdByClientSession.delete(sessionId);
+        this.selectedActor.delete(sessionId);
+        const previous = this.clients.get(sessionId);
+        if (previous) {
+          previous.send("signed-in-elsewhere", { message: "You are signed in on another device." });
+          previous.leave();
+        }
+      }
+    }
     this.learnerIdByClientSession.set(client.sessionId, learnerId);
     const selected = this.selectedActor.get(learnerId);
     if (selected !== undefined) this.selectedActor.set(client.sessionId, selected);
