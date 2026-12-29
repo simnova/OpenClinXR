@@ -133,9 +133,10 @@ export function examRoomEnabled(environment: ExamRoomEnvironment): boolean {
   return environment["OPENCLINXR_EXAM_ROOM"]?.trim() === "1";
 }
 
-/** Exchange checkpoint folder: the setting when given, else exam-room-checkpoints under the working directory. */
-export function resolveExamRoomCheckpointDir(environment: ExamRoomEnvironment, cwd: string = process.cwd()): string {
+/** Exchange checkpoint folder: the setting when given, else exam-room-checkpoints under the working directory; hosted mode requires the setting. */
+export function resolveExamRoomCheckpointDir(environment: ExamRoomEnvironment, cwd: string = process.cwd(), hosted = false): string {
   const configured = environment["OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR"]?.trim();
+  if (hosted && (configured === undefined || configured.length === 0)) throw new Error("Hosted mode requires OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR to name a folder that survives deployment.");
   return configured !== undefined && configured.length > 0 ? configured : join(cwd, "exam-room-checkpoints");
 }
 

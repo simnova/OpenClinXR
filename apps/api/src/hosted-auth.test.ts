@@ -156,4 +156,11 @@ describe("shared exam room hosting switches", () => {
     expect(resolveExamRoomCheckpointDir({}, "/work")).toBe("/work/exam-room-checkpoints");
     expect(resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "" }, "/work")).toBe("/work/exam-room-checkpoints");
   });
+
+  it("refuses the default checkpoint folder in hosted mode and keeps it locally", () => {
+    expect(() => resolveExamRoomCheckpointDir({}, "/work", true)).toThrow(/OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR/);
+    expect(() => resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "  " }, "/work", true)).toThrow(/OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR/);
+    expect(resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "/home/checkpoints" }, "/work", true)).toBe("/home/checkpoints");
+    expect(resolveExamRoomCheckpointDir({}, "/work", false)).toBe("/work/exam-room-checkpoints");
+  });
 });

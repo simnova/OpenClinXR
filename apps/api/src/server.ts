@@ -17,7 +17,7 @@ async function resolveStartup(): Promise<StartedOpenClinXrApi> {
   return resolveApiStartupFromEnvironment({
     env: process.env,
     createMemoryStartup: () => createOpenClinXrApiStartup().startUp(),
-    mongoBootSpecifier: "../../../tools/openclinxr/api-mongo-boot.js",
+    mongoBootSpecifier: process.env["OPENCLINXR_BUNDLED_MONGO_BOOT"] === "1" ? "./api-mongo-boot.js" : "../../../tools/openclinxr/api-mongo-boot.js",
     importMongoBoot: (specifier) => import(/* @vite-ignore */ specifier),
     logPrefix: "OpenClinXR API persistence mode",
   });
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
       pathPrefix: EXAM_ROOM_PATH_PREFIX,
       authSecret: startup.app.context.auth.secret,
       hosted: startup.app.context.auth.hosted,
-      checkpointDir: resolveExamRoomCheckpointDir(process.env),
+      checkpointDir: resolveExamRoomCheckpointDir(process.env, process.cwd(), startup.app.context.auth.hosted),
     });
     await new Promise<void>((resolveListen, rejectListen) => {
       sharedServer?.once("error", rejectListen);
@@ -85,5 +85,5 @@ async function main(): Promise<void> {
 await main().catch((error: unknown) => {
   const reason = error instanceof Error ? error.message : String(error);
   console.error(`OpenClinXR API startup failed: ${reason}`);
-  process.exitCode = 1;
+  process.exit(1);
 });

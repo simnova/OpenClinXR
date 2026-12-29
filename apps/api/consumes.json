@@ -600,6 +600,16 @@
     ]
   },
   {
+    "provider": "@cellix/server-mongodb-memory-mock",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "createMongoMemoryTestContext",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/xr-sync-server",
     "entrypoint": ".",
     "names": [

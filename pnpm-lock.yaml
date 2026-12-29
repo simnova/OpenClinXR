@@ -431,6 +431,9 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../packages/cellix/config-vitest
+      '@cellix/server-mongodb-memory-mock':
+        specifier: workspace:*
+        version: link:../../packages/cellix/server-mongodb-memory-mock
       '@openclinxr/case-approval':
         specifier: workspace:*
         version: link:../../packages/openclinxr/case-approval
