@@ -3,34 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addPediatricRespiratoryEquipmentCues,
   applyCleanEncounterVisualReviewActorFraming,
-  recordDynamicSceneObjectNamingEvidence,
-  recordPediatricRespiratoryEquipmentCue,
-  recordRoleDistinctHumanoidCue,
-} from "./cue-evidence.js";
-import {
+  applyEnvironmentStateVisuals,
+  applyRuntimeEquipmentTraceVisuals,
+  createActorNameplate,
   createAffordanceMarker,
+  createClinicalPanel,
+  createDetailedEdRoomProps,
   createHumanoidExpressionCue,
   createHumanoidEyeFocusCue,
   createHumanoidEyeGazeCue,
   createHumanoidInteractionCollisionCues,
   createHumanoidSpeechMouthCue,
+  createReadableVrTextPanel,
   createRuntimeHumanoidDetailCues,
-} from "./humanoid-cues.js";
-import {
-  createActorNameplate,
   createVirtualDeviceActorAffordance,
-} from "./nameplates.js";
-import {
-  createDetailedEdRoomProps,
-  updateEnvironmentRealismAnimations,
-} from "./room-props.js";
-import { createClinicalPanel, createReadableVrTextPanel } from "./scene-panels.js";
-import {
-  applyEnvironmentStateVisuals,
-  applyRuntimeEquipmentTraceVisuals,
-  ensureRuntimeEquipmentTraceMarker,
+  recordDynamicSceneObjectNamingEvidence,
+  recordPediatricRespiratoryEquipmentCue,
+  recordRoleDistinctHumanoidCue,
   runtimeEquipmentIdsForTag,
-} from "./trace-visuals.js";
+  updateEnvironmentRealismAnimations,
+} from "@openclinxr/xr-scene-cues";
 
 function textCtx() {
   return {
@@ -177,9 +169,11 @@ describe("xr-scene-cues", () => {
       activePropIds: ["oxygen_wall_port"],
       activeTraceTags: ["oxygen_started"],
     } as never);
-    const marker = ensureRuntimeEquipmentTraceMarker(traceCtx, slot, "oxygen_wall_port");
-    expect(marker.visible).toBe(true);
-    expect(marker.name).toBe("openclinxr.test.equipment-trace-active.oxygen_wall_port");
+    const marker = slot.children.find(
+      (child) => child.name === "openclinxr.test.equipment-trace-active.oxygen_wall_port",
+    );
+    expect(marker?.visible).toBe(true);
+    expect(marker?.name).toBe("openclinxr.test.equipment-trace-active.oxygen_wall_port");
   });
 
   it("applies environment state visuals and alarm cues", () => {
