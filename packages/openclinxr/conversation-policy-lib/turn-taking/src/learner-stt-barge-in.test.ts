@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  learnerBargeInInputFromStt,
-  resolveLearnerBargeInFromStt,
-} from "./learner-stt-barge-in.js";
-import type { ActorTurnInProgress } from "./types.js";
+import { resolveLearnerBargeInFromStt } from "@conversation-policy-lib/turn-taking";
+import type { ActorTurnInProgress } from "@conversation-policy-lib/turn-taking";
 
 describe("resolveLearnerBargeInFromStt", () => {
   const inProgress: ActorTurnInProgress = {
@@ -27,16 +24,9 @@ describe("resolveLearnerBargeInFromStt", () => {
   };
 
   it("carries STT interruption identity into a policy cancellation directive", () => {
-    const input = learnerBargeInInputFromStt(stt);
-    expect(input).toEqual({
-      atSecond: 105,
-      atMs: 105_250,
-      interruptionId: stt.interruption.interruptionId,
-      stationRunId: "run_barge_001",
-      turnId: "turn_maya_002",
-      learnerUtterance: stt.transcript,
-    });
     const resolution = resolveLearnerBargeInFromStt(stt, inProgress);
+    expect(resolution.interruptedAtSecond).toBe(105);
+    expect(resolution.turnId).toBe("turn_maya_002");
     expect(resolution.outcome).toBe("actor_turn_interrupted");
     expect(resolution.interruptionId).toBe(stt.interruption.interruptionId);
     expect(resolution.clockMs).toBe(105_250);

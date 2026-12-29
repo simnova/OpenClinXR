@@ -233,6 +233,12 @@
       "path": "./packages/openclinxr/config-rolldown"
     },
     {
+      "path": "./packages/openclinxr/conversation-policy-lib/turn-taking"
+    },
+    {
+      "path": "./packages/openclinxr/conversation-policy-lib/emotion"
+    },
+    {
       "path": "./packages/openclinxr/conversation-policy"
     },
     {

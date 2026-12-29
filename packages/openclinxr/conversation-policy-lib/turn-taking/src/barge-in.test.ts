@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { resolveLearnerBargeIn } from "./barge-in.js";
-import {
-  canonicalInterruptionId,
-  canonicalTurnClockMs,
-} from "./canonical-interruption.js";
-import {
-  CONVERSATION_CLAIM_SCOPE,
-  CONVERSATION_NOT_EVIDENCE_FOR,
-  TURN_MODALITIES_CANCELLED_ON_BARGE_IN,
-  type ActorTurnInProgress,
-} from "./types.js";
+import { resolveLearnerBargeIn } from "@conversation-policy-lib/turn-taking";
+import type { ActorTurnInProgress } from "@conversation-policy-lib/turn-taking";
 
 describe("resolveLearnerBargeIn", () => {
   const inProgress: ActorTurnInProgress = {
@@ -31,21 +22,21 @@ describe("resolveLearnerBargeIn", () => {
       interruptedAtSecond: 105,
       truncatedResponse: true,
       yieldedToLearner: true,
-      interruptionId: canonicalInterruptionId({ clockMs: 105_000 }),
+      interruptionId: "unscoped:no_turn:105000:learner_barge_in",
       turnId: null,
       planId: null,
       clockMs: 105_000,
       cancellationDirective: {
-        interruptionId: canonicalInterruptionId({ clockMs: 105_000 }),
+        interruptionId: "unscoped:no_turn:105000:learner_barge_in",
         turnId: "no_turn",
         planId: null,
         clockMs: 105_000,
         reason: "learner_barge_in",
         action: "audio.clear",
-        cancelModalities: TURN_MODALITIES_CANCELLED_ON_BARGE_IN,
+        cancelModalities: ["audio", "viseme", "gaze", "posture", "affect"],
       },
-      claimScope: CONVERSATION_CLAIM_SCOPE.bargeIn,
-      notEvidenceFor: CONVERSATION_NOT_EVIDENCE_FOR,
+      claimScope: "learner_barge_in_traced_not_scored",
+      notEvidenceFor: ["clinical_validity", "exam_equivalence", "scoring", "learner_readiness"],
     });
   });
 
@@ -58,13 +49,13 @@ describe("resolveLearnerBargeIn", () => {
       interruptedAtSecond: 40,
       truncatedResponse: false,
       yieldedToLearner: false,
-      interruptionId: canonicalInterruptionId({ clockMs: 40_000 }),
+      interruptionId: "unscoped:no_turn:40000:learner_barge_in",
       turnId: null,
       planId: null,
       clockMs: 40_000,
       cancellationDirective: null,
-      claimScope: CONVERSATION_CLAIM_SCOPE.bargeIn,
-      notEvidenceFor: CONVERSATION_NOT_EVIDENCE_FOR,
+      claimScope: "learner_barge_in_traced_not_scored",
+      notEvidenceFor: ["clinical_validity", "exam_equivalence", "scoring", "learner_readiness"],
     });
   });
 
@@ -89,7 +80,7 @@ describe("canonical interruption identity and turn clock", () => {
 
   it("mints identity from run, turn, and canonical clock", () => {
     const resolution = resolveLearnerBargeIn(clockedTurn, { atSecond: 105, atMs: 105_250 });
-    expect(canonicalTurnClockMs({ atSecond: 105, atMs: 105_250 })).toBe(105_250);
+    expect(resolution.cancellationDirective?.clockMs).toBe(105_250);
     expect(resolution.interruptionId).toBe("run_barge_001:turn_maya_002:105250:learner_barge_in");
     expect(resolution.clockMs).toBe(105_250);
     expect(resolution.turnId).toBe("turn_maya_002");

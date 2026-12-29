@@ -3,15 +3,15 @@ export {
   EmotionEngine,
   type EmotionEventKind,
   type EmotionTransition,
-} from "./emotion-engine.js";
+} from "@conversation-policy-lib/emotion";
 export {
   classifyEmotionEventDetailed,
   type EmotionEventClassifierVerdict,
-} from "./emotion-event-classifier.js";
+} from "@conversation-policy-lib/emotion";
 export {
   mapEmotionPerformance,
   stripProviderMarkup,
-} from "./emotion-performance-mapper.js";
+} from "@conversation-policy-lib/emotion";
 export {
   buildHistoryTakingCoverageSpec,
   domainsForTraceTag,
@@ -21,11 +21,11 @@ export {
 export {
   type LearnerSttBargeInRecord,
   resolveLearnerBargeInFromStt,
-} from "./learner-stt-barge-in.js";
+} from "@conversation-policy-lib/turn-taking";
 export {
   type ArbitrateTurnTakingInput,
   arbitrateTurnTaking,
-} from "./turn-taking.js";
+} from "@conversation-policy-lib/turn-taking";
 export type {
   ActorTurnInProgress,
   BargeInContext,
@@ -36,15 +36,15 @@ export type {
   LearnerBargeInInput,
   TurnCancellationDirective,
   TurnTakingDecision,
-} from "./types.js";
+} from "@conversation-policy-lib/turn-taking";
 
 import type { Scenario } from "@openclinxr/shared-schemas";
-import { resolveLearnerBargeIn } from "./barge-in.js";
+import { resolveLearnerBargeIn } from "@conversation-policy-lib/turn-taking";
 import {
   type EmotionTransition,
   type EmotionTransitionInput,
   resolveEmotionTransition,
-} from "./emotion-engine.js";
+} from "@conversation-policy-lib/emotion";
 import {
   buildHistoryTakingCoverageSpec,
   initialHistoryTakingCoverageState,
@@ -53,7 +53,7 @@ import {
 import {
   type ArbitrateTurnTakingInput,
   arbitrateTurnTaking,
-} from "./turn-taking.js";
+} from "@conversation-policy-lib/turn-taking";
 import type {
   ActorTurnInProgress,
   BargeInResolution,
@@ -63,7 +63,7 @@ import type {
   HistoryTakingCoverageUpdateResult,
   LearnerBargeInInput,
   TurnTakingDecision,
-} from "./types.js";
+} from "@conversation-policy-lib/turn-taking";
 
 /**
  * Optional injectable conversation policy surface for ScenarioRuntime.

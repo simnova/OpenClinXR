@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   mapEmotionPerformance,
   stripProviderMarkup,
-  type EmotionPerformanceMapperInput,
-  type EmotionPerformancePlan,
-} from "./emotion-performance-mapper.js";
+} from "@conversation-policy-lib/emotion";
+
+type EmotionPerformanceMapperInput = Parameters<typeof mapEmotionPerformance>[0];
+type EmotionPerformancePlan = ReturnType<typeof mapEmotionPerformance>;
 
 const AGE_BANDS = ["child", "adolescent", "adult", "adult-parent"] as const;
 

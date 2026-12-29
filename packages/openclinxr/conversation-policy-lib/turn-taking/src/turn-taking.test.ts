@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arbitrateTurnTaking } from "./turn-taking.js";
-import { CONVERSATION_CLAIM_SCOPE, CONVERSATION_NOT_EVIDENCE_FOR } from "./types.js";
+import { arbitrateTurnTaking } from "@conversation-policy-lib/turn-taking";
 
 const actors = [
   { actorId: "patient_maya_johnson_v1", role: "patient" },
@@ -22,8 +21,8 @@ describe("arbitrateTurnTaking", () => {
       reason: "explicit_addressed_actor",
       conversationTurn: 2,
       traceTag: "turn_taking_arbitrated",
-      claimScope: CONVERSATION_CLAIM_SCOPE.turnTaking,
-      notEvidenceFor: [...CONVERSATION_NOT_EVIDENCE_FOR],
+      claimScope: "turn_taking_arbitration_traced_not_scored",
+      notEvidenceFor: ["clinical_validity", "exam_equivalence", "scoring", "learner_readiness"],
     });
   });
 

@@ -27,12 +27,12 @@
  *   unchanged.
  */
 import { describe, expect, it } from "vitest";
-import { classifyEmotionEvent } from "./emotion-event-classifier.js";
-import { mapEmotionPerformance } from "./emotion-performance-mapper.js";
+import { classifyEmotionEventDetailed } from "@conversation-policy-lib/emotion";
+import { mapEmotionPerformance } from "@conversation-policy-lib/emotion";
 
 describe("emotion event classifier holds on unknown", () => {
   it("(1) RED: unknown learner input classifies as learner_unclassified", () => {
-    expect(classifyEmotionEvent({ text: "qqq-not-an-allowlisted-cue" })).toBe("learner_unclassified");
+    expect(classifyEmotionEventDetailed({ text: "qqq-not-an-allowlisted-cue" }).kind).toBe("learner_unclassified");
   });
 
   it("(2) RED: mapper emits one performance plan from dialogue+somatic+style+ageBand", () => {

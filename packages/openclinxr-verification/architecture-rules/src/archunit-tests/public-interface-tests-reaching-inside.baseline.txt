@@ -38,14 +38,6 @@ packages/openclinxr/asset-registry/src/physician-cast-constant.test.ts
 packages/openclinxr/asset-registry/src/runtime-bundles.test.ts
 packages/openclinxr/asset-registry/src/the-declared-equipment-resolves-a-trellis-bake-url.test.ts
 packages/openclinxr/asset-registry/src/the-monitor-visibility-has-two-failures.test.ts
-packages/openclinxr/conversation-policy/src/barge-in.test.ts
-packages/openclinxr/conversation-policy/src/emotion-engine.test.ts
-packages/openclinxr/conversation-policy/src/emotion-event-classifier-holds-on-unknown.test.ts
-packages/openclinxr/conversation-policy/src/emotion-event-classifier.test.ts
-packages/openclinxr/conversation-policy/src/emotion-performance-mapper.test.ts
-packages/openclinxr/conversation-policy/src/history-coverage.test.ts
-packages/openclinxr/conversation-policy/src/learner-stt-barge-in.test.ts
-packages/openclinxr/conversation-policy/src/turn-taking.test.ts
 packages/openclinxr/data-mongodb/src/actor-turn-emotion.test.ts
 packages/openclinxr/data-mongodb/src/actor-turn-execution-ledger.test.ts
 packages/openclinxr/data-mongodb/src/actor-turn-execution-repository.test.ts

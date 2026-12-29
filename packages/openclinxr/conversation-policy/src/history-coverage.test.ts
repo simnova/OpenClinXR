@@ -3,12 +3,10 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { describe, expect, it } from "vitest";
 import {
   buildHistoryTakingCoverageSpec,
-  coverageTraceTagForDomain,
   domainsForTraceTag,
   initialHistoryTakingCoverageState,
   updateHistoryTakingCoverage,
-} from "./history-coverage.js";
-import { CONVERSATION_CLAIM_SCOPE, CONVERSATION_NOT_EVIDENCE_FOR } from "./types.js";
+} from "@openclinxr/conversation-policy";
 
 describe("history-taking coverage", () => {
   it("builds explicit peds asthma domains aligned to requiredTraceTags", () => {
@@ -35,8 +33,8 @@ describe("history-taking coverage", () => {
     expect(state.coveredDomainIds).toEqual([]);
     expect(state.missingDomainIds).toEqual(spec.domains.map((d) => d.domainId));
     expect(state.coveragePercent).toBe(0);
-    expect(state.claimScope).toBe(CONVERSATION_CLAIM_SCOPE.historyCoverage);
-    expect(state.notEvidenceFor).toEqual([...CONVERSATION_NOT_EVIDENCE_FOR]);
+    expect(state.claimScope).toBe("history_taking_domain_coverage_traced_not_scored");
+    expect(state.notEvidenceFor).toEqual(["clinical_validity", "exam_equivalence", "scoring", "learner_readiness"]);
   });
 
   it("covers a domain from matching trace tag and emits first-covered tag", () => {
@@ -50,7 +48,7 @@ describe("history-taking coverage", () => {
     expect(result.newlyCoveredDomainIds).toEqual(["inhaler_history"]);
     expect(result.state.coveredDomainIds).toContain("inhaler_history");
     expect(result.state.missingDomainIds).not.toContain("inhaler_history");
-    expect(result.state.coverageTraceTags).toContain(coverageTraceTagForDomain("inhaler_history"));
+    expect(result.state.coverageTraceTags).toContain("history_coverage:inhaler_history");
     expect(result.state.claimScope).toBe("history_taking_domain_coverage_traced_not_scored");
     expect(result.state.notEvidenceFor).toEqual([
       "clinical_validity",

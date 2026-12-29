@@ -402,15 +402,3 @@ export function classifyEmotionEventDetailed(
     matchedTraceTag: null,
   };
 }
-
-/**
- * Classify one learner event, returning only the kind. Fail-closed default is
- * `learner_unclassified`; `learner_clinical_question` never appears as a
- * default.
- */
-export function classifyEmotionEvent(
-  input: EmotionEventClassifierInput,
-  rules: readonly EmotionEventRule[] = EMOTION_EVENT_RULES,
-): EmotionEventKind {
-  return classifyEmotionEventDetailed(input, rules).kind;
-}

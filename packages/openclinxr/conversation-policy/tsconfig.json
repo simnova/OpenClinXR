@@ -23,6 +23,12 @@
     },
     {
       "path": "../shared-schemas"
+    },
+    {
+      "path": "../conversation-policy-lib/turn-taking"
+    },
+    {
+      "path": "../conversation-policy-lib/emotion"
     }
   ]
 }

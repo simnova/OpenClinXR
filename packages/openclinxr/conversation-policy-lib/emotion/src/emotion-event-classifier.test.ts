@@ -1,102 +1,101 @@
 import { describe, expect, it } from "vitest";
 import {
-  classifyEmotionEvent,
+  
   classifyEmotionEventDetailed,
-  EMOTION_EVENT_RULES,
-} from "./emotion-event-classifier.js";
+} from "@conversation-policy-lib/emotion";
 
 describe("EmotionEventClassifier default (fail-closed)", () => {
   it("defaults unknown learner input to learner_unclassified", () => {
-    expect(classifyEmotionEvent({ text: "qqq-not-an-allowlisted-cue" })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "qqq-not-an-allowlisted-cue" }).kind).toBe(
       "learner_unclassified",
     );
   });
 
   it("defaults empty and missing transcripts to learner_unclassified", () => {
-    expect(classifyEmotionEvent({ text: "" })).toBe("learner_unclassified");
-    expect(classifyEmotionEvent({})).toBe("learner_unclassified");
+    expect(classifyEmotionEventDetailed({ text: "" }).kind).toBe("learner_unclassified");
+    expect(classifyEmotionEventDetailed({}).kind).toBe("learner_unclassified");
   });
 
   it("never defaults to learner_clinical_question", () => {
-    expect(classifyEmotionEvent({ text: "anything at all" })).not.toBe(
+    expect(classifyEmotionEventDetailed({ text: "anything at all" }).kind).not.toBe(
       "learner_clinical_question",
     );
   });
 
   it("is deterministic: same input produces the same kind", () => {
     const input = { text: "when did the pain start" };
-    expect(classifyEmotionEvent(input)).toBe(classifyEmotionEvent(input));
+    expect(classifyEmotionEventDetailed(input).kind).toBe(classifyEmotionEventDetailed(input).kind);
   });
 });
 
 describe("EmotionEventClassifier machine flags", () => {
   it("classifies a barge-in flag as learner_interruption before any text rule", () => {
     expect(
-      classifyEmotionEvent({ text: "calm down", bargeIn: true }),
+      classifyEmotionEventDetailed({ text: "calm down", bargeIn: true }).kind,
     ).toBe("learner_interruption");
   });
 
   it("classifies a station silence timeout as actor_silence_timeout", () => {
     expect(
-      classifyEmotionEvent({ text: "", silenceTimeout: true }),
+      classifyEmotionEventDetailed({ text: "", silenceTimeout: true }).kind,
     ).toBe("actor_silence_timeout");
   });
 });
 
 describe("EmotionEventClassifier allowlist rule matches", () => {
   it("matches empathetic validation phrases", () => {
-    expect(classifyEmotionEvent({ text: "i understand this is hard" })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "i understand this is hard" }).kind).toBe(
       "learner_empathetic",
     );
   });
 
   it("does not match empathetic phrases inside a negation", () => {
-    expect(classifyEmotionEvent({ text: "i don't understand why you're upset" })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "i don't understand why you're upset" }).kind).toBe(
       "learner_unclassified",
     );
   });
 
   it("matches dismissive / premature-reassurance phrases", () => {
-    expect(classifyEmotionEvent({ text: "calm down, it's nothing" })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "calm down, it's nothing" }).kind).toBe(
       "learner_dismissive",
     );
   });
 
   it("ranks dismissal above empathy when a sentence patronizes", () => {
     expect(
-      classifyEmotionEvent({ text: "i understand but you need to calm down" }),
+      classifyEmotionEventDetailed({ text: "i understand but you need to calm down" }).kind,
     ).toBe("learner_dismissive");
   });
 
   it("matches authored clinical-question phrases only", () => {
-    expect(classifyEmotionEvent({ text: "when did the pain start" })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "when did the pain start" }).kind).toBe(
       "learner_clinical_question",
     );
-    expect(classifyEmotionEvent({ text: "any allergies or medications" })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "any allergies or medications" }).kind).toBe(
       "learner_clinical_question",
     );
   });
 
   it("matches personal identity probes", () => {
-    expect(classifyEmotionEvent({ text: "are you married?" })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "are you married?" }).kind).toBe(
       "learner_personal_question",
     );
   });
 
   it("classifies a whole-utterance backchannel as acknowledgement", () => {
-    expect(classifyEmotionEvent({ text: "mm-hmm" })).toBe("learner_acknowledgement");
-    expect(classifyEmotionEvent({ text: "ok, got it" })).toBe("learner_acknowledgement");
+    expect(classifyEmotionEventDetailed({ text: "mm-hmm" }).kind).toBe("learner_acknowledgement");
+    expect(classifyEmotionEventDetailed({ text: "ok, got it" }).kind).toBe("learner_acknowledgement");
   });
 
   it("does not treat a question starting with ok as a backchannel", () => {
-    expect(classifyEmotionEvent({ text: "ok what medications do you take" })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "ok what medications do you take" }).kind).toBe(
       "learner_clinical_question",
     );
   });
 
   it("fires from an emotion_acknowledged trace tag with no lexical cue", () => {
     expect(
-      classifyEmotionEvent({ text: "mmm", traceTags: ["emotion_acknowledged"] }),
+      classifyEmotionEventDetailed({ text: "mmm", traceTags: ["emotion_acknowledged"] }).kind,
     ).toBe("learner_empathetic");
   });
 
@@ -112,10 +111,10 @@ describe("EmotionEventClassifier allowlist rule matches", () => {
   });
 
   it("is punctuation- and apostrophe-agnostic", () => {
-    expect(classifyEmotionEvent({ text: "I’m sorry, that must be scary." })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "I’m sorry, that must be scary." }).kind).toBe(
       "learner_empathetic",
     );
-    expect(classifyEmotionEvent({ text: "I'm sorry, that must be scary." })).toBe(
+    expect(classifyEmotionEventDetailed({ text: "I'm sorry, that must be scary." }).kind).toBe(
       "learner_empathetic",
     );
   });
@@ -123,11 +122,11 @@ describe("EmotionEventClassifier allowlist rule matches", () => {
 
 describe("EmotionEventClassifier authored rules", () => {
   it("respects actorRole gating when rules carry one", () => {
-    const gated = EMOTION_EVENT_RULES.map((rule) =>
-      rule.id === "r_dismissive_v1" ? { ...rule, actorRole: ["family"] } : rule,
-    );
-    expect(classifyEmotionEvent({ text: "calm down" }, gated)).toBe("learner_unclassified");
-    expect(classifyEmotionEvent({ text: "calm down", actorRole: "family" }, gated)).toBe(
+    const gated = [
+      { id: "r_dismissive_v1", kind: "learner_dismissive" as const, anyToken: ["calm down"], actorRole: ["family"] },
+    ];
+    expect(classifyEmotionEventDetailed({ text: "calm down" }, gated).kind).toBe("learner_unclassified");
+    expect(classifyEmotionEventDetailed({ text: "calm down", actorRole: "family" }, gated).kind).toBe(
       "learner_dismissive",
     );
   });

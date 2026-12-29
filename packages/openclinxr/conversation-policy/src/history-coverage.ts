@@ -7,7 +7,7 @@ import {
   type HistoryTakingCoverageUpdateInput,
   type HistoryTakingCoverageUpdateResult,
   type HistoryTakingDomain,
-} from "./types.js";
+} from "@conversation-policy-lib/turn-taking";
 
 const PEDS_ASTHMA_SCENARIO_ID = "peds_asthma_parent_anxiety_v1";
 
