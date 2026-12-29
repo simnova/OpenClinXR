@@ -43,11 +43,8 @@
     "packages/openclinxr/capability-gateway/src/shared-asset-library-lookup.ts"
   ],
   [
-    "packages/openclinxr/model-gateway/src/actor-prompt.ts",
-    "packages/openclinxr/model-gateway/src/index.ts",
-    "packages/openclinxr/model-gateway/src/mock-adapter.ts",
-    "packages/openclinxr/model-gateway/src/model-gateway-internal.ts",
-    "packages/openclinxr/model-gateway/src/openai-compatible-adapter.ts"
+    "packages/openclinxr/model-gateway-lib/model-adapters/src/model-contract.ts",
+    "packages/openclinxr/model-gateway-lib/model-adapters/src/model-gateway-internal.ts"
   ],
   [
     "packages/openclinxr/rest/src/admin-scenario-listing.ts",

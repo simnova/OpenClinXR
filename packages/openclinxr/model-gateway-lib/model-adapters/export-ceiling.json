@@ -1,0 +1,4 @@
+{
+  "ceiling": 17,
+  "notes": "Extracted from @openclinxr/model-gateway with exactly the names its production code uses, plus LocalModelProviderAdapter moved here from the owner index (consumed by the owner entrypoint). Shrink only."
+}

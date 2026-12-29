@@ -23,6 +23,9 @@
     },
     {
       "path": "../scenario-fixtures"
+    },
+    {
+      "path": "../model-gateway-lib/model-adapters"
     }
   ]
 }

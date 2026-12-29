@@ -263,6 +263,9 @@
       "path": "./packages/openclinxr/graphql"
     },
     {
+      "path": "./packages/openclinxr/model-gateway-lib/model-adapters"
+    },
+    {
       "path": "./packages/openclinxr/model-gateway"
     },
     {

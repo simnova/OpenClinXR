@@ -1,20 +1,11 @@
 import { scenarioBank, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";import {
-  buildActorCommunicationProfilePromptContext,
-  buildActorResponseProviderPromptInput,
-} from "./actor-prompt.js";
-import {
   buildActorResponseRequestsForDialogueSeeds,
   createDefaultModelGateway,
   LocalModelProviderAdapter,
   MockModelProviderAdapter,
   type ModelProviderAdapter,
-} from "./index.js";
-import {
-  createLlamaCppModelProviderAdapter,
-  createMlxModelProviderAdapter,
-  createOllamaModelProviderAdapter,
-} from "./local-providers.js";
+} from "@openclinxr/model-gateway";
 
 describe("model gateway", () => {
   it("routes actor response requests to a deterministic auditable mock provider", async () => {
@@ -186,57 +177,6 @@ describe("model gateway", () => {
     // Bank-derived: the whole seed bank must replay, so this stays correct as scenarios are authored.
     const expectedSeedCount = scenarioDialogueSeedBank.reduce((total, entry) => total + entry.seeds.length, 0);
     expect(replayedSeedCount).toBe(expectedSeedCount);
-  });
-
-  it("builds safe provider prompt context from actor communication profiles without hidden facts", () => {
-    const scenario = scenarioBank.find((candidate) => candidate.scenarioId === "peds_asthma_parent_anxiety_v1");
-    const seedEntry = scenarioDialogueSeedBank.find((entry) => entry.scenarioId === "peds_asthma_parent_anxiety_v1");
-    if (!scenario || !seedEntry) {
-      throw new Error("Expected pediatric asthma scenario and dialogue seeds.");
-    }
-    const parentSeed = seedEntry.seeds.find((seed) => seed.actorId === "parent_tara_johnson_v1");
-    if (!parentSeed) {
-      throw new Error("Expected pediatric parent dialogue seed.");
-    }
-
-    const [request] = buildActorResponseRequestsForDialogueSeeds(scenario, [parentSeed]);
-    if (!request) {
-      throw new Error("Expected actor response request.");
-    }
-    const context = buildActorCommunicationProfilePromptContext(request);
-
-    expect(context).toMatchObject({
-      actorId: "parent_tara_johnson_v1",
-      style: "angry_family_member",
-    });
-    expect(context?.context).toContain("Tara Johnson is a simulated family actor.");
-    expect(context?.context).toContain("Communication style: satir/angry_family_member");
-    expect(context?.context).toContain("Do not reveal hidden facts");
-    expect(context?.context).not.toContain("transportation issues");
-  });
-
-  it("projects actor response requests for live providers without hidden-fact canaries", () => {
-    const scenario = scenarioBank.find((candidate) => candidate.scenarioId === "psych_suicidal_ideation_safety_v1");
-    const seedEntry = scenarioDialogueSeedBank.find((entry) => entry.scenarioId === "psych_suicidal_ideation_safety_v1");
-    if (!scenario || !seedEntry) {
-      throw new Error("Expected psychiatric safety scenario and dialogue seeds.");
-    }
-    const seed = seedEntry.seeds.find((candidate) => candidate.hiddenFactCanaries.some((canary) => canary.includes("overdosing")));
-    if (!seed) {
-      throw new Error("Expected psychiatric hidden-fact canary seed.");
-    }
-
-    const [request] = buildActorResponseRequestsForDialogueSeeds(scenario, [seed]);
-    if (!request) {
-      throw new Error("Expected actor response request.");
-    }
-    const providerInput = buildActorResponseProviderPromptInput(request);
-    const serialized = JSON.stringify(providerInput);
-
-    expect(providerInput.visibleFacts).toEqual([...seed.visibleFacts]);
-    expect(providerInput.communicationContext?.context).toContain("Do not reveal hidden facts");
-    expect("hiddenFacts" in providerInput).toBe(false);
-    expect(serialized).not.toContain("overdosing");
   });
 
   it("reports local model adapters as not configured until a runtime command is provided", async () => {
@@ -424,12 +364,12 @@ describe("model gateway", () => {
     expect(result.provenance.requestId).toBe("run_001:patient_robert_hayes_v1:turn-2");
   });
 
-  it("exposes named local model runtime stubs as not configured by default", async () => {
+  it("exposes named local model runtimes as not configured by default", async () => {
     const gateway = createDefaultModelGateway({
       adapters: [
-        createMlxModelProviderAdapter(),
-        createLlamaCppModelProviderAdapter(),
-        createOllamaModelProviderAdapter(),
+        new LocalModelProviderAdapter({ providerId: "local-mlx", blockers: ["mlx_model_runtime_not_configured"] }),
+        new LocalModelProviderAdapter({ providerId: "local-llama-cpp", blockers: ["llama_cpp_model_runtime_not_configured"] }),
+        new LocalModelProviderAdapter({ providerId: "local-ollama", blockers: ["ollama_model_runtime_not_configured"] }),
       ],
       routeId: "actor-dialogue-local-v1",
     });

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type {
   ActorResponseRequest,
-} from "./index.js";import {
+} from "@openclinxr/model-gateway";import {
   OpenAiCompatibleModelProviderAdapter,
-} from "./openai-compatible-adapter.js";
+} from "@model-gateway-lib/model-adapters";
 
 /**
  * OBSERVABLE: OpenAiCompatibleModelProviderAdapter.generateActorResponse POSTs

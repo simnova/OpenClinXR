@@ -82,11 +82,6 @@ packages/openclinxr/factory-stations/src/the-factory-station-schemas-validate.te
 packages/openclinxr/factory-stations/src/the-station-runners-are-reachable-by-station-id.test.ts
 packages/openclinxr/graphql/src/the-faculty-disposition-contract-is-append-only.test.ts
 packages/openclinxr/graphql/src/the-review-packet-replay-includes-actor-turn-layers.test.ts
-packages/openclinxr/model-gateway/src/deepseek-actor-thinking-is-disabled.test.ts
-packages/openclinxr/model-gateway/src/model-gateway.test.ts
-packages/openclinxr/model-gateway/src/muse-spark-sends-no-reasoning.test.ts
-packages/openclinxr/model-gateway/src/openai-compatible-adapter.test.ts
-packages/openclinxr/model-gateway/src/the-clinical-block-stays-out-of-actor-prompts.test.ts
 packages/openclinxr/motion-compiler/src/an-action-binds-to-an-authored-source.test.ts
 packages/openclinxr/motion-compiler/src/an-emitted-clip-uses-the-minimum-jerk-profile.test.ts
 packages/openclinxr/motion-compiler/src/test/planted-red-manifest.derived.test.ts

@@ -5,7 +5,7 @@ import type {
   ActorResponseResult,
   ModelCapability,
   ModelProviderAdapter,
-} from "./index.js";
+} from "./model-contract.js";
 import type {
   ActorCommunicationProfileContext,
   GuardrailResult,

@@ -1,5 +1,5 @@
 import type { ProviderAuditRecord } from "@cellix/provider-contracts";
-import type { ModelProviderAdapter, ModelRequestPolicy } from "./index.js";
+import type { ModelProviderAdapter, ModelRequestPolicy } from "./model-contract.js";
 
 export type ActorResponseClinicalOrderContext = {
   orderId: string;
@@ -53,33 +53,6 @@ export type DialogueSeedActorResponseRequestOptions = {
   policy?: ModelRequestPolicy;
   retrievedMemoryIds?: readonly string[];
   clinicalState?: ActorResponseClinicalStateContext;
-};
-
-export type ActorCommunicationPromptContext = {
-  actorId: string;
-  style: string;
-  context: string;
-};
-
-export type ActorResponseProviderPromptInput = {
-  requestId?: string;
-  stationRunId: string;
-  scenarioId: string;
-  scenarioVersion: number;
-  actorId: string;
-  actorDisplayName: string;
-  actorRole: string;
-  conversationTurn: number;
-  learnerUtterance: string;
-  movementRequested?: boolean;
-  movementLabel?: string;
-  movementCannotDo?: boolean;
-  visibleFacts: string[];
-  retrievedMemoryIds: string[];
-  traceContextTags: string[];
-  clinicalState: ActorResponseClinicalStateContext;
-  communicationContext?: ActorCommunicationPromptContext;
-  policy: ModelRequestPolicy;
 };
 
 export type TokenUsage = {

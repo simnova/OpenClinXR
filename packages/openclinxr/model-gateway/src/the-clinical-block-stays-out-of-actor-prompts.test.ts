@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { buildActorResponseProviderPromptInput } from "./actor-prompt.js";
-import type { ActorResponseRequest } from "./index.js";
+import { describe, expect, it, vi } from "vitest";
+import type { ActorResponseRequest } from "@openclinxr/model-gateway";
+import { OpenAiCompatibleModelProviderAdapter } from "@model-gateway-lib/model-adapters";
 
 describe("the clinical block stays out of actor prompts (U6 secrecy)", () => {
-  it("the provider prompt built from a request carries no clinical content even if a caller taints the request", () => {
+  it("the provider prompt built from a request carries no clinical content even if a caller taints the request", async () => {
     const request = {
       stationRunId: "run_001",
       scenarioId: "breathlessness_case_v1",
@@ -34,11 +34,22 @@ describe("the clinical block stays out of actor prompts (U6 secrecy)", () => {
       },
     } as unknown as ActorResponseRequest;
 
-    const prompt = buildActorResponseProviderPromptInput(request);
-    const serialized = JSON.stringify(prompt);
+    const fetchImpl = vi.fn(async () => new Response(
+      JSON.stringify({ choices: [{ message: { role: "assistant", content: "Tell me more." } }] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    const adapter = new OpenAiCompatibleModelProviderAdapter({
+      providerId: "test-actor-dialogue",
+      baseUrl: "https://example.invalid/v1",
+      model: "test-model",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await adapter.generateActorResponse(request);
+    const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
+    const serialized = String(init.body);
     expect(serialized).not.toContain("CANARY-U6");
     expect(serialized).not.toContain("247");
     expect(serialized).not.toContain('"clinical":{');
-    expect(prompt.visibleFacts).toEqual(["I cannot get my breath."]);
+    expect(serialized).toContain("I cannot get my breath.");
   });
 });

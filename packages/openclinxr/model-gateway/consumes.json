@@ -37,16 +37,6 @@
         "via": "own-test"
       },
       {
-        "name": "buildActorCommunicationProfilePromptContext",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "buildActorResponseProviderPromptInput",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "buildActorResponseRequestsForDialogueSeeds",
         "kind": "runtime",
         "via": "own-test"
@@ -58,21 +48,6 @@
       },
       {
         "name": "createDefaultModelGateway",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "createLlamaCppModelProviderAdapter",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "createMlxModelProviderAdapter",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "createOllamaModelProviderAdapter",
         "kind": "runtime",
         "via": "own-test"
       },

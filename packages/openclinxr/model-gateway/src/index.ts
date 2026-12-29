@@ -1,6 +1,6 @@
 import { type ProviderHealth, validateProviderHealth } from "@cellix/provider-contracts";
 import { cloneActorCommunicationProfile } from "./actor-prompt.js";
-import { MockModelProviderAdapter } from "./mock-adapter.js";
+import { LocalModelProviderAdapter, MockModelProviderAdapter } from "@model-gateway-lib/model-adapters";
 import type {
   ActorCommunicationProfileContext,
   ActorResponseClinicalStateContext,
@@ -11,55 +11,23 @@ import type {
   LocalModelProviderOptions,
   ModelGatewayOptions,
   ModelProvenance,
-} from "./model-gateway-internal.js";
-import { OpenAiCompatibleModelProviderAdapter } from "./openai-compatible-adapter.js";
+} from "@model-gateway-lib/model-adapters";
+import { OpenAiCompatibleModelProviderAdapter } from "@model-gateway-lib/model-adapters";
+import type {
+  ActorResponseRequest,
+  ActorResponseResult,
+  ModelCapability,
+  ModelProviderAdapter,
+  ModelRequestPolicy,
+} from "@model-gateway-lib/model-adapters";
 
-export type ModelCapability = "actor_response" | "scenario_draft" | "scenario_review";
-
-export type ModelRequestPolicy = {
-  requestPolicyId: string;
-  promptTemplateId: string;
-  safetyPolicyVersion: string;
-};
-
-export type ActorResponseRequest = {
-  requestId?: string;
-  stationRunId: string;
-  scenarioId: string;
-  scenarioVersion: number;
-  actorId: string;
-  actorDisplayName: string;
-  actorRole: string;
-  actorCommunicationProfile?: ActorCommunicationProfileContext;
-  conversationTurn: number;
-  learnerUtterance: string;
-  /** PHY12 fix 6: true when the learner asked this actor for an exam movement. */
-  movementRequested?: boolean;
-  /** PHY11b: plain verb phrase for the movement about to be tried ("point at the monitor"). */
-  movementLabel?: string;
-  /** PHY11b: true when the movement is already known to be refused before this reply. */
-  movementCannotDo?: boolean;
-  visibleFacts: string[];
-  hiddenFacts: string[];
-  retrievedMemoryIds: string[];
-  traceContextTags: string[];
-  clinicalState: ActorResponseClinicalStateContext;
-  policy: ModelRequestPolicy;
-};
-
-export type ActorResponseResult = {
-  text: string;
-  responseKind: "spoken_actor_response" | "blocked_fallback";
-  traceTags: string[];
-  provenance: ModelProvenance;
-};
-
-export interface ModelProviderAdapter {
-  readonly id: string;
-  readonly capabilities: ModelCapability[];
-  health(): Promise<ProviderHealth>;
-  generateActorResponse(input: ActorResponseRequest): Promise<ActorResponseResult>;
-}
+export type {
+  ActorResponseRequest,
+  ActorResponseResult,
+  ModelCapability,
+  ModelProviderAdapter,
+  ModelRequestPolicy,
+} from "@model-gateway-lib/model-adapters";
 
 export class ModelGateway {
   constructor(private readonly options: ModelGatewayOptions) {}
@@ -169,28 +137,6 @@ export function buildActorResponseRequestsForDialogueSeeds(
   });
 }
 
-export class LocalModelProviderAdapter implements ModelProviderAdapter {
-  readonly capabilities: ModelCapability[] = ["actor_response", "scenario_draft", "scenario_review"];
-
-  constructor(private readonly options: LocalModelProviderOptions) {}
-
-  get id(): string {
-    return this.options.providerId;
-  }
-
-  async health(): Promise<ProviderHealth> {
-    return {
-      providerId: this.id,
-      status: "not_configured",
-      blockers: [...(this.options.blockers ?? ["local_model_runtime_not_configured"])],
-    };
-  }
-
-  async generateActorResponse(): Promise<ActorResponseResult> {
-    throw new Error(`Local model provider ${this.id} is not configured`);
-  }
-}
-
 const DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_OPENROUTER_MODEL = "stealth/ox-alpha";
 /** Cheapest live actor rung (OpenRouter contributor terms: prompts/outputs may train Meta models — synthetic SP only). */
@@ -288,5 +234,5 @@ export function createActorDialogueModelGateway(
 
 /** Kept at the PSR-03 land: this package's own tests consume these through the entrypoint (approval psr-01c). */
 
-export { MockModelProviderAdapter } from "./mock-adapter.js";
+export { LocalModelProviderAdapter, MockModelProviderAdapter } from "@model-gateway-lib/model-adapters";
 
