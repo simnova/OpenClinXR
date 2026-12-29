@@ -13,9 +13,9 @@ import { describe, expect, it } from "vitest";
  * rubric items, or scoreUseLabel on the case they are compiling.
  *
  * MEASURED 2026-08-29. mergeFormValuesIntoScenario comment
- * case-authoring-model.ts:339-340 "preserving every field the form does not
+ * "preserving every field the form does not
  * expose (review gates, governance, rubric)". ScenarioFormValues has none of
- * those keys (case-authoring-model.ts:174-191).
+ * those keys.
  *
  * Diagnosis header IMMUTABLE. Flip it.fails → it and append ## FIXED.
  *
