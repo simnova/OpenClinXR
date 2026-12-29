@@ -134,17 +134,7 @@
         "via": "own-test"
       },
       {
-        "name": "screenNormal",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "selectAssetPipelineToolsForLane",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "unstagedCastActors",
         "kind": "runtime",
         "via": "own-test"
       }

@@ -8,9 +8,7 @@ import {
   type EncounterRuntimeAsset,
   type RuntimeAssetKind,
 } from "@openclinxr/asset-registry/runtime-bundles";
-import { describe, expect, it } from "vitest";import {
-  buildEncounterFactoryInputPlanningSummary,
-} from "./runtime-bundles.js";
+import { describe, expect, it } from "vitest";
 
 function testRuntimeAsset(
   input: {
@@ -129,10 +127,6 @@ describe("encounter factory summary contracts", () => {
       dynamicBehaviorTraceTags: ["oxygen_request", "parent_communication", "urgent_escalation"],
     };
 
-    const inputPlanningSummary = buildEncounterFactoryInputPlanningSummary({
-      scenarioId: "peds_asthma_parent_anxiety_v1",
-      encounterFactoryInputSummary,
-    });
     const contracts = buildEncounterFactorySummaryContracts({
       requestId: "scene_generation_request:peds_asthma_parent_anxiety_v1:local-admin",
       scenarioId: "peds_asthma_parent_anxiety_v1",
@@ -143,7 +137,7 @@ describe("encounter factory summary contracts", () => {
       reviewAttached: false,
     });
 
-    expect(inputPlanningSummary).toEqual({
+    expect(contracts.inputPlanningSummary).toEqual({
       schemaVersion: "openclinxr.encounter-factory-input-planning-summary.v1",
       claimBoundary: "metadata_only_not_asset_generation",
       source: "scenario_definition_and_dialogue_seed_bank",
@@ -170,7 +164,6 @@ describe("encounter factory summary contracts", () => {
       blockerIds: [],
       notEvidenceFor: ["production_asset_readiness", "quest_readiness", "clinical_validity", "scoring_validity"],
     });
-    expect(contracts.inputPlanningSummary).toEqual(inputPlanningSummary);
     expect(contracts.encounterFactoryDryRunSummary.claimBoundary).toBe("encounter_factory_dry_run_not_asset_generation");
     expect(contracts.encounterFactoryDryRunSummary.evidenceBoundaries.generatedAssetsMaterialized).toBe(false);
   });

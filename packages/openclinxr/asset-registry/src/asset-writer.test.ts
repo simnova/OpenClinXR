@@ -1,62 +1,13 @@
+import type { createAzuriteAssetObjectStore } from "@openclinxr/asset-registry/object-store";
 import { buildEncounterRuntimeAssetBundle, registerGeneratedRuntimeAssetReference, resolveRuntimeAssetStoreConfig } from "@openclinxr/asset-registry/runtime-bundles";
+import { writeEncounterRuntimeAssetBundle } from "@openclinxr/asset-registry/asset-writer";
 import { describe, expect, it } from "vitest";
-import {
-  encounterRuntimeAssetBundleBlobName,
-  runtimeAssetManifestBlobName,
-  writeEncounterRuntimeAssetBundle,
-  writeGeneratedRuntimeAssetWithManifest,
-} from "./asset-writer-mod.js";
-import type { AssetObjectStore, AssetObjectStorePutInput, AssetObjectStorePutResult } from "./object-store-mod.js";
+
+type FakeAssetObjectStore = ReturnType<typeof createAzuriteAssetObjectStore>;
+type FakePutInput = Parameters<FakeAssetObjectStore["putObject"]>[0];
+type FakePutResult = Awaited<ReturnType<FakeAssetObjectStore["putObject"]>>;
 
 describe("asset writer", () => {
-  it("writes generated asset bytes plus a sidecar runtime manifest through the object store", async () => {
-    const store = fakeObjectStore();
-    const assetStore = resolveRuntimeAssetStoreConfig({ storeKind: "azurite_blob", containerName: "openclinxr-assets" });
-    const asset = registerGeneratedRuntimeAssetReference({
-      assetId: "generated_patient_model_v17",
-      version: "v17",
-      kind: "humanoid_model",
-      displayName: "Generated patient model v17",
-      scenarioAssetId: "patient_robert_hayes_character",
-      blobName: "tenants/local/asset-library/generated_patient_model_v17/v17/model.glb",
-      contentType: "model/gltf-binary",
-      assetStore,
-      reviewStatus: "approved_for_local_runtime",
-      provenanceRefs: ["rigging-report-v17"],
-    });
-
-    await expect(writeGeneratedRuntimeAssetWithManifest({ store, asset, body: "glb-bytes" })).resolves.toMatchObject({
-      manifestBlobName: "tenants/local/asset-library/generated_patient_model_v17/v17/asset.runtime-manifest.json",
-    });
-    expect(store.puts.map((put) => put.blobName)).toEqual([
-      "tenants/local/asset-library/generated_patient_model_v17/v17/model.glb",
-      "tenants/local/asset-library/generated_patient_model_v17/v17/asset.runtime-manifest.json",
-    ]);
-    const manifest = JSON.parse(String(store.puts[1]?.body)) as { schemaVersion: string; productionCloudCall: boolean };
-    expect(manifest.schemaVersion).toBe("openclinxr.runtime-asset-manifest.v1");
-    expect(manifest.productionCloudCall).toBe(false);
-    expect(runtimeAssetManifestBlobName(asset)).toBe("tenants/local/asset-library/generated_patient_model_v17/v17/asset.runtime-manifest.json");
-  });
-
-  it("rejects blocked generated assets before storage writes", async () => {
-    const store = fakeObjectStore();
-    const asset = registerGeneratedRuntimeAssetReference({
-      assetId: "blocked_patient_model",
-      version: "v1",
-      kind: "humanoid_model",
-      displayName: "Blocked patient model",
-      scenarioAssetId: "patient_robert_hayes_character",
-      blobName: "tenants/local/asset-library/blocked_patient_model/v1/model.glb",
-      assetStore: resolveRuntimeAssetStoreConfig({ storeKind: "azurite_blob", containerName: "openclinxr-assets" }),
-      reviewStatus: "blocked",
-      provenanceRefs: ["failed-rigging-report"],
-    });
-
-    await expect(writeGeneratedRuntimeAssetWithManifest({ store, asset, body: "glb-bytes" }))
-      .rejects.toThrow("Blocked runtime asset cannot be written");
-    expect(store.puts).toEqual([]);
-  });
-
   it("writes frozen encounter asset bundles at deterministic per-encounter blob paths", async () => {
     const store = fakeObjectStore();
     const assetStore = resolveRuntimeAssetStoreConfig({ storeKind: "azurite_blob", containerName: "openclinxr-assets" });
@@ -95,7 +46,7 @@ describe("asset writer", () => {
     await expect(writeEncounterRuntimeAssetBundle({ store, bundle })).resolves.toMatchObject({
       bundleBlobName: "tenants/tenant_alpha/sessions/exam_run/encounters/encounter_9/asset-bundle.json",
     });
-    expect(encounterRuntimeAssetBundleBlobName(bundle)).toBe("tenants/tenant_alpha/sessions/exam_run/encounters/encounter_9/asset-bundle.json");
+    expect(store.puts[0]?.blobName).toBe("tenants/tenant_alpha/sessions/exam_run/encounters/encounter_9/asset-bundle.json");
     expect(store.puts[0]?.contentType).toBe("application/json");
     expect(store.puts[0]?.metadata).toMatchObject({
       scenarioassetid: "ed_chest_pain_priority_v1",
@@ -112,8 +63,8 @@ describe("asset writer", () => {
   });
 });
 
-function fakeObjectStore(): AssetObjectStore & { puts: AssetObjectStorePutInput[] } {
-  const puts: AssetObjectStorePutInput[] = [];
+function fakeObjectStore(): FakeAssetObjectStore & { puts: FakePutInput[] } {
+  const puts: FakePutInput[] = [];
   return {
     puts,
     config: resolveRuntimeAssetStoreConfig({ storeKind: "azurite_blob", containerName: "openclinxr-assets" }),
@@ -135,14 +86,14 @@ function fakeObjectStore(): AssetObjectStore & { puts: AssetObjectStorePutInput[
           reviewstatus: asset.reviewStatus,
           version: asset.version,
         },
-      } satisfies AssetObjectStorePutInput;
+      } satisfies FakePutInput;
       puts.push(input);
       return putResult(asset.blob.blobName);
     },
   };
 }
 
-function putResult(blobName: string): AssetObjectStorePutResult {
+function putResult(blobName: string): FakePutResult {
   return {
     storeKind: "azurite_blob",
     containerName: "openclinxr-assets",

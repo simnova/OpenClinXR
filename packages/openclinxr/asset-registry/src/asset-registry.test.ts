@@ -17,9 +17,7 @@ import {
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
-import { describe, expect, it } from "vitest";import {
-  resolveRuntimeAssetBlobUrl,
-} from "./runtime-bundles.js";
+import { describe, expect, it } from "vitest";
 
 const MPFB_FAMILY_PARTNER_ADULT_GLB = "mpfb-family-partner-adult.glb";
 
@@ -41,7 +39,7 @@ import {
   InMemoryAssetRegistry,
   recommendedAssetPipelineTools,
   selectAssetPipelineToolsForLane,
-} from "./index.js";
+} from "@openclinxr/asset-registry";
 
 type HumanoidRealismMetadata = NonNullable<AssetManifest["humanoidRealismMetadata"]>;
 
@@ -913,7 +911,18 @@ describe("asset registry", () => {
       accountName: "openclinxrprodassets",
       containerName: "tenant-assets",
     });
-    expect(resolveRuntimeAssetBlobUrl(azureStore, "/generated/humanoids/patient.glb"))
+    expect(resolveRuntimeAssetUrl(registerGeneratedRuntimeAssetReference({
+      assetId: "generated_patient_model_v17",
+      version: "v17",
+      kind: "humanoid_model",
+      displayName: "Generated patient model",
+      scenarioAssetId: "patient_robert_hayes_character",
+      blobName: "/generated/humanoids/patient.glb",
+      contentType: "model/gltf-binary",
+      assetStore: azureStore,
+      reviewStatus: "approved_for_local_runtime",
+      provenanceRefs: ["rigging-report-v17"],
+    })))
       .toBe("https://openclinxrprodassets.blob.core.windows.net/tenant-assets/generated/humanoids/patient.glb");
 
     const azureBundle = createEdChestPainLocalEncounterRuntimeAssetBundle({

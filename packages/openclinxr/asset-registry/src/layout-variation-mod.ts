@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { MeasuredObstacle } from "./bedside-clearance.js";
-import type { SupportBounds, Vector3 } from "./bedside-target.js";
+import type { MeasuredObstacle } from "@asset-registry-lib/bedside-geometry";
+import type { SupportBounds, Vector3 } from "@asset-registry-lib/bedside-geometry";
 import {
   type BedsideLayoutIntent,
   type ResolvedLayout,

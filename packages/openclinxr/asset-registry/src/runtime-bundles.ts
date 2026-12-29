@@ -20,7 +20,7 @@ import { resolveRuntimeBundleCast } from "./runtime-bundle-cast.js";
 export {
   resolveScenarioActorCast } from "./actor-casting.js";
 
-import { bedsideClinicianPlacement } from "./bedside-target.js";
+import { bedsideClinicianPlacement } from "@asset-registry-lib/bedside-geometry";
 import { buildLocalEncounterActors } from "./bundle-actors.js";
 import { type AuthoredPosture, authoredCasePlacements, type CaseScenarioSource, caseScenarioDocument, postureForSupportSurface } from "./case-actor-placements-mod.js";
 import { placementsWithPersistedCaseIntent, type SupportedPlacementAcceptance } from "./case-intent-placements.js";

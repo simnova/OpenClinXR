@@ -20,7 +20,7 @@ import {
  * 0.028 | 0.028 m — and the old gradual close then glided them 0.075 m away toward the idle
  * rest stance (close-done 0.023 | 0.103 m). The target is authored as where the body STANDS
  * (`BEDSIDE_STANDOFF_METERS = 0.75`, "standing clearance from the patient",
- * `packages/openclinxr/asset-registry/src/bedside-target.ts`), so converging toward the
+ * `packages/openclinxr/asset-registry-lib/bedside-geometry/src/bedside-target.ts`), so converging toward the
  * walk-start rest pose moved the actor AWAY from its stand point on every run. Worse, flags
  * off + `fixedClock=1` showed a 0.196 m one-frame SLOT jump on 2 of 3 runs when the close
  * re-took its anchor on a plant-foot role swap and dragged the slot across the inter-foot

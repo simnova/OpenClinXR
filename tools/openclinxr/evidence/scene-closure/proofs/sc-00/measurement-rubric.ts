@@ -139,7 +139,7 @@ export const SCENE_CLOSURE_RUBRIC_THRESHOLDS = {
     value: STANDING_FOOTPRINT_RADIUS_METERS,
     unit: "m",
     source:
-      "External anthropometry, already recorded in packages/openclinxr/asset-registry/src/bedside-clearance.ts as STANDING_FOOTPRINT_RADIUS_METERS: half a ~0.6 m adult shoulder breadth. Predates this card and is stated there as an anatomical floor rather than a fitted value.",
+      "External anthropometry, already recorded in packages/openclinxr/asset-registry-lib/bedside-geometry/src/bedside-clearance.ts as STANDING_FOOTPRINT_RADIUS_METERS: half a ~0.6 m adult shoulder breadth. Predates this card and is stated there as an anatomical floor rather than a fitted value.",
   },
   sweptBodyHeightMeters: {
     value: STANDING_BODY_HEIGHT_METERS,

@@ -245,6 +245,9 @@
       "path": "./packages/openclinxr/arena/physics-touch-contract"
     },
     {
+      "path": "./packages/openclinxr/asset-registry-lib/bedside-geometry"
+    },
+    {
       "path": "./packages/openclinxr/asset-registry"
     },
     {

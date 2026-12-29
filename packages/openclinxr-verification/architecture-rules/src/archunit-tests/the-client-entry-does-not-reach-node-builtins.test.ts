@@ -91,7 +91,7 @@ function valueReachableFrom(entry: string): Reach {
         nodeImporters.set(rel, [...(nodeImporters.get(rel) ?? []), spec]);
         continue;
       }
-      if (!spec.startsWith(".")) continue;
+      if (!spec.startsWith(".") && spec !== "@asset-registry-lib/bedside-geometry") continue;
       if (
         clause.startsWith("{") &&
         clause
@@ -101,7 +101,9 @@ function valueReachableFrom(entry: string): Reach {
       ) {
         continue;
       }
-      const candidate = resolve(dirname(file), spec.replace(/\.js$/, ".ts"));
+      const candidate = spec.startsWith(".")
+        ? resolve(dirname(file), spec.replace(/\.js$/, ".ts"))
+        : resolve(REPO, "packages/openclinxr/asset-registry-lib/bedside-geometry/src/index.ts");
       if (existsSync(candidate)) stack.push(candidate);
     }
   }

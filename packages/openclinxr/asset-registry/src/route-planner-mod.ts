@@ -1,4 +1,4 @@
-import type { MeasuredObstacle } from "./bedside-clearance.js";
+import type { MeasuredObstacle } from "@asset-registry-lib/bedside-geometry";
 
 /**
  * A deterministic grid A* route planner over fixture footprints, inflated by the walker's own

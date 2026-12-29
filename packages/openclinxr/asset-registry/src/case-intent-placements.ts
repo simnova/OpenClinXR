@@ -1,5 +1,5 @@
 import type { AuthoredCasePlacement } from "./case-actor-placements-mod.js";
-import { headingRadiansToward } from "./bedside-target.js";
+import { headingRadiansToward } from "@asset-registry-lib/bedside-geometry";
 import type { EncounterRuntimeActorPlacement } from "./runtime-bundles.js";
 
 /**

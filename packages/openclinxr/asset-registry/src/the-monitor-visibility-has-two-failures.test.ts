@@ -4,10 +4,14 @@ import {
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,
   monitorVisibilityFrom,
-} from "./index.js";import {
-  ED_MONITOR_BOUNDS,
-  screenNormal,
-} from "./monitor-visibility.js";
+} from "@openclinxr/asset-registry";
+import { screenNormal } from "@asset-registry-lib/bedside-geometry";
+
+/** MEASURED shipped ED monitor bounds (BoxGeometry(0.8, 0.55, 0.08) at (1.7, 1.45, -0.65)). */
+const ED_MONITOR_BOUNDS = {
+  min: { x: 1.7 - 0.4, y: 1.45 - 0.275, z: -0.65 - 0.04 },
+  max: { x: 1.7 + 0.4, y: 1.45 + 0.275, z: -0.65 + 0.04 },
+};
 
 const PATIENT = { x: -0.9, y: 0, z: -0.1 };
 const ROOM_CENTRE = { x: 0, y: 1.2, z: 0 };

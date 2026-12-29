@@ -24,6 +24,9 @@
     },
     {
       "path": "../shared-schemas"
+    },
+    {
+      "path": "../asset-registry-lib/bedside-geometry"
     }
   ]
 }

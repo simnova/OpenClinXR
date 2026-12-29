@@ -1,12 +1,12 @@
 import { planBedsideApproach, planRoutedBedsideApproach, sweptRouteViolations } from "./bedside-approach-path-mod.js";
-import { bedsideClearanceViolations, type MeasuredObstacle, STANDING_FOOTPRINT_RADIUS_METERS } from "./bedside-clearance.js";
+import { bedsideClearanceViolations, type MeasuredObstacle, STANDING_FOOTPRINT_RADIUS_METERS } from "@asset-registry-lib/bedside-geometry";
 import {
   type BedsideTarget,
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,
   type SupportBounds,
   type Vector3,
-} from "./bedside-target.js";
+} from "@asset-registry-lib/bedside-geometry";
 import { planRouteWaypoints } from "./route-planner-mod.js";
 
 /**

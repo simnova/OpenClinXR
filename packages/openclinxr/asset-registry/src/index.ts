@@ -2713,12 +2713,12 @@ export {
   bedsideClearanceViolations,
   STANDING_BODY_HEIGHT_METERS,
   STANDING_FOOTPRINT_RADIUS_METERS,
-} from "./bedside-clearance.js";
+} from "@asset-registry-lib/bedside-geometry";
 export {
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,
   headingRadiansToward,
-} from "./bedside-target.js";
+} from "@asset-registry-lib/bedside-geometry";
 // Published because the architecture gate requires package tests to route through the
 // entrypoint, and every-cast-actor-is-staged-or-reported.test.ts enumerates the shipped casts.
 

@@ -7,7 +7,7 @@ import {
   type ScenePlanEvidenceConflict,
 } from "./scene-plan-admission-comparison.js";
 import type { ObservedApproachGeometry } from "./case-approach-intent-mod.js";
-import type { MeasuredObstacle } from "./bedside-clearance.js";
+import type { MeasuredObstacle } from "@asset-registry-lib/bedside-geometry";
 import {
   type CaseOwnedScenePlanResult,
   resolveCaseOwnedScenePlan,

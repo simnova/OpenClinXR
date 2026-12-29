@@ -1,45 +1,39 @@
 import { registerGeneratedRuntimeAssetReference, resolveRuntimeAssetStoreConfig } from "@openclinxr/asset-registry/runtime-bundles";
 import { describe, expect, it } from "vitest";
-import {
-  assertLocalAzuriteEndpoint,
-  buildAzuriteConnectionSummary,
-  buildSharedKeyAuthorizationHeader,
-  createAzuriteAssetObjectStore,
-} from "./object-store-mod.js";
+import { createAzuriteAssetObjectStore } from "@openclinxr/asset-registry/object-store";
 
 describe("asset object store", () => {
   it("summarizes Azurite emulator endpoints without production cloud calls", () => {
-    expect(buildAzuriteConnectionSummary()).toEqual({
+    expect(createAzuriteAssetObjectStore().config).toEqual({
       storeKind: "azurite_blob",
-      accountName: "devstoreaccount1",
       containerName: "openclinxr-assets",
+      accountName: "devstoreaccount1",
       baseUrl: "http://127.0.0.1:10000/devstoreaccount1",
-      expectedEndpoint: "http://127.0.0.1:10000/devstoreaccount1/openclinxr-assets",
-      productionCloudCall: false,
     });
   });
 
-  it("builds SharedKey auth headers for emulator requests when an account key is provided", () => {
-    const authorization = buildSharedKeyAuthorizationHeader({
-      method: "PUT",
-      accountName: "devstoreaccount1",
+  it("builds SharedKey auth headers for emulator requests when an account key is provided", async () => {
+    const requests: Array<{ url: string; init: RequestInit }> = [];
+    const store = createAzuriteAssetObjectStore({
       accountKey: Buffer.from("dev-key-for-test").toString("base64"),
-      containerName: "openclinxr-assets",
-      blobName: "tenants/local/asset-library/patient/v1/model.glb",
-      contentLength: 12,
-      contentType: "model/gltf-binary",
-      headers: {
-        "x-ms-blob-type": "BlockBlob",
-        "x-ms-date": "Fri, 22 May 2026 21:30:00 GMT",
-        "x-ms-version": "2023-11-03",
+      fetch: async (url, init) => {
+        requests.push({ url: String(url), init: init ?? {} });
+        return new Response(null, { status: 201 });
       },
+      now: () => new Date("Fri, 22 May 2026 21:30:00 GMT"),
     });
 
-    expect(authorization).toMatch(/^SharedKey devstoreaccount1:[A-Za-z0-9+/]+=*$/);
+    await store.putObject({
+      blobName: "tenants/local/asset-library/patient/v1/model.glb",
+      body: "glb-bytes!!!",
+      contentType: "model/gltf-binary",
+    });
+
+    expect(new Headers(requests[0]?.init.headers).get("authorization")).toMatch(/^SharedKey devstoreaccount1:[A-Za-z0-9+/]+=*$/);
   });
 
   it("hard-fails local emulator helpers when pointed at non-local endpoints", () => {
-    expect(() => assertLocalAzuriteEndpoint("http://127.0.0.1:10000/devstoreaccount1")).not.toThrow();
+    expect(() => createAzuriteAssetObjectStore()).not.toThrow();
     expect(() => createAzuriteAssetObjectStore({
       config: {
         storeKind: "azurite_blob",

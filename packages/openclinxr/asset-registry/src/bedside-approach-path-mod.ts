@@ -2,8 +2,8 @@ import {
   bedsideClearanceViolations,
   type ClearanceViolation,
   type MeasuredObstacle,
-} from "./bedside-clearance.js";
-import { headingRadiansToward, type Vector3 } from "./bedside-target.js";
+} from "@asset-registry-lib/bedside-geometry";
+import { headingRadiansToward, type Vector3 } from "@asset-registry-lib/bedside-geometry";
 
 /**
  * A bounded walk from an entry point to a proven bedside target.

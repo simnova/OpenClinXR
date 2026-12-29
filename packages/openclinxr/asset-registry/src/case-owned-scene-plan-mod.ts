@@ -4,8 +4,8 @@ import {
   planRoutedBedsideApproach,
   sweptRouteViolations,
 } from "./bedside-approach-path-mod.js";
-import type { MeasuredObstacle } from "./bedside-clearance.js";
-import type { BedsideTarget, SupportBounds, Vector3 } from "./bedside-target.js";
+import type { MeasuredObstacle } from "@asset-registry-lib/bedside-geometry";
+import type { BedsideTarget, SupportBounds, Vector3 } from "@asset-registry-lib/bedside-geometry";
 import { geometryRevisionDigest, type ObservedApproachGeometry } from "./case-approach-intent-mod.js";
 import {
   type BedsideLayoutIntent,

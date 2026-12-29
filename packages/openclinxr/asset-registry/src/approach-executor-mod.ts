@@ -1,5 +1,5 @@
 import type { BedsideApproachPlan } from "./bedside-approach-path-mod.js";
-import type { Vector3 } from "./bedside-target.js";
+import type { Vector3 } from "@asset-registry-lib/bedside-geometry";
 
 /**
  * A goal executor for the bedside approach, and the foot-sliding measurement that grades it.

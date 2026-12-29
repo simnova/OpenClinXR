@@ -8,14 +8,14 @@ import {
   type ClearanceViolation,
   type MeasuredObstacle,
   type WorldAabb,
-} from "./bedside-clearance.js";
+} from "@asset-registry-lib/bedside-geometry";
 import {
   BEDSIDE_STANDOFF_METERS,
   type BedsideTarget,
   bedsideTargetForClinician,
   type SupportBounds,
   type Vector3,
-} from "./bedside-target.js";
+} from "@asset-registry-lib/bedside-geometry";
 import { type MonitorVisibility, monitorVisibilityFrom } from "./monitor-visibility.js";
 
 /**
