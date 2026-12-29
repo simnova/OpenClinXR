@@ -206,19 +206,31 @@ function toSnapshot(state: unknown): EncounterSnapshot | undefined {
   return json as EncounterSnapshot;
 }
 
+/** Set a fresh ticket on a client as the SDK auth token (no-op without one). */
+async function applyTicket(client: Client, getTicket: ConnectOptions["getTicket"]): Promise<void> {
+  if (getTicket === undefined) {
+    return;
+  }
+  const ticket = await getTicket();
+  if (typeof ticket === "string" && ticket.length > 0) {
+    client.auth.token = ticket;
+  }
+}
+
 /** Join the encounter room at url and wire intent, snapshot, and reconnect handling. */
 export async function connect(url: string, options: ConnectOptions = {}, deferReady = false): Promise<SyncConnection> {
   const client = new Client(url);
+  await applyTicket(client, options.getTicket);
   const supplied = options.roomOptions ?? {};
   const joinOptions: Record<string, unknown> = {
     ...supplied,
     resumeKey: typeof supplied["resumeKey"] === "string" ? supplied["resumeKey"] : "default",
   };
   const initialRoom = await client.joinOrCreate<Room>(ROOM_NAME, joinOptions);
-  return createConnection(url, client, initialRoom, !deferReady, joinOptions);
+  return createConnection(url, client, initialRoom, !deferReady, joinOptions, options.getTicket);
 }
 
-function createConnection(url: string, initialClient: Client, initialRoom: Room, autoReady: boolean, joinOptions: Record<string, unknown>): SyncConnection {
+function createConnection(url: string, initialClient: Client, initialRoom: Room, autoReady: boolean, joinOptions: Record<string, unknown>, getTicket?: ConnectOptions["getTicket"]): SyncConnection {
   let client = initialClient;
   let room: Room = initialRoom;
   let connected = true;
@@ -515,8 +527,14 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
         // other matchmaking reconnect refusals; if the server is still down,
         // this join rejects with the underlying connectivity error.
         const fallbackClient = new Client(url);
+        await applyTicket(fallbackClient, getTicket);
         try {
-          next = await fallbackClient.joinOrCreate<Room>(ROOM_NAME, { ...joinOptions, resumeLearnerId });
+          // With a ticket provider the ticket's learner is the resume identity
+          // (a ticket-mode server keys the seat by learnerId and refuses a
+          // resumeLearnerId that is not the ticket's own). Without one, the
+          // ticket-less session resume below is the local-dev path.
+          const fallbackOptions = getTicket === undefined ? { ...joinOptions, resumeLearnerId } : { ...joinOptions };
+          next = await fallbackClient.joinOrCreate<Room>(ROOM_NAME, fallbackOptions);
         } catch (joinError) {
           const reconnectDetail = typeof reconnectError === "object" && reconnectError !== null && typeof (reconnectError as { message?: unknown }).message === "string" ? (reconnectError as { message: string }).message : String(reconnectError);
           const joinDetail = typeof joinError === "object" && joinError !== null && typeof (joinError as { message?: unknown }).message === "string" ? (joinError as { message: string }).message : String(joinError);

@@ -14,7 +14,7 @@ import { createLobbyPicker, type LobbyEvidence } from "./encounter-lobby.js";
 import { mountRoomPanel, type RoomPanel } from "./encounter-room-panel.js";
 import { createBreakAnnouncer, createPhaseAnnouncer, createStationAnnouncer, createTopicMenuAnnouncer, encounterSyncUrl } from "./encounter-sync-flags.js";
 import { connect, type EncounterSnapshot, type IntentKind, type SyncConnection } from "./index.js";
-import type { ConnectOptions } from "./options.js";
+import { EXAM_ROOM_AUTH_REFUSED_LINE, type ConnectOptions } from "./options.js";
 import { armInteriorLatchReady } from "./scene-ready-latch.js";
 import { mountSpeechCapture, type SpeechEvidence, type SpeechRecorder, type XrSessionLike } from "./speech-capture.js";
 import { createBrowserSpeechRecorder } from "./speech-recorder-browser.js";
@@ -192,11 +192,21 @@ export interface EncounterSyncHandle {
   leave(): Promise<void>;
 }
 
+/** Ticket purpose the shell may ask for: a live learner seat, or faculty review (replay/lobby). */
+type ExamRoomTicketPurpose = "learner" | "review";
+
+/** The room name a ticket is minted for. Shared by every station, replay and lobby room on one server, so a station move needs no new sign-in. */
+const DEFAULT_EXAM_ROOM_NAME = "encounter";
+
 export interface JoinEncounterRoomOptions {
   url: string;
   actorIds: readonly string[];
   replayStation?: string;
   reviewLobby?: boolean;
+  /** Fetches a fresh ticket (purpose learner, or review for replay/lobby) from the signed-in API. Unset joins without a ticket (ticket-less loopback servers). */
+  getExamRoomTicket?: (request: { purpose: ExamRoomTicketPurpose; room: string }) => Promise<string | undefined>;
+  /** Room name tickets are minted for; defaults to the shared encounter room name above. */
+  examRoomName?: string;
   onSnapshot?(snapshot: EncounterSnapshot): void;
   /** Room-lifecycle connection transitions from the connection, forwarded as they arrive. */
   onConnectionState?(state: "connected" | "disconnected" | "reconnecting"): void;
@@ -211,9 +221,16 @@ export async function joinEncounterRoom(options: JoinEncounterRoomOptions): Prom
   const roomOptions = options.reviewLobby === true
     ? { reviewLobby: true }
     : { actors: [...options.actorIds], ...(options.replayStation === undefined ? {} : { replayStationId: options.replayStation }) };
+  const getExamRoomTicket = options.getExamRoomTicket;
+  const ticketPurpose: ExamRoomTicketPurpose = options.reviewLobby === true || options.replayStation !== undefined ? "review" : "learner";
+  const ticketRoom = options.examRoomName ?? DEFAULT_EXAM_ROOM_NAME;
+  const connectOptions: ConnectOptions = {
+    roomOptions,
+    ...(getExamRoomTicket === undefined ? {} : { getTicket: () => getExamRoomTicket({ purpose: ticketPurpose, room: ticketRoom }) }),
+  };
   const connection = options.connectFn === undefined
-    ? await connect(options.url, { roomOptions }, true)
-    : await connectFn(options.url, { roomOptions });
+    ? await connect(options.url, connectOptions, true)
+    : await connectFn(options.url, connectOptions);
   const detect = createActorTurnDetector();
   const turns: SyncedActorTurn[] = [];
   connection.onConnectionState?.((state) => options.onConnectionState?.(state));
@@ -335,6 +352,10 @@ export interface StartEncounterSyncDeps {
   publish(evidence: EncounterSyncEvidence): void;
   nowMs(): number;
   connectFn?: JoinEncounterRoomOptions["connectFn"];
+  /** Fetches a fresh exam-room ticket before joining (see JoinEncounterRoomOptions). */
+  getExamRoomTicket?: JoinEncounterRoomOptions["getExamRoomTicket"];
+  /** Room name tickets are minted for; defaults to the shared encounter room name. */
+  examRoomName?: string;
   /** C28: the learner's eye, view axis and the cast's head positions right now; the typed-text box addresses the actor in view first. */
   gazeView?(): GazeView | undefined;
   /** Spoken words that address each cast actor (addressTermsForRole); enables vocative routing ("Nurse, ..."). */
@@ -423,6 +444,8 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
       actorIds: deps.actorIds(),
       ...(flag.replayStation === undefined ? {} : { replayStation: flag.replayStation }),
       reviewLobby: isLobby,
+      ...(deps.getExamRoomTicket === undefined ? {} : { getExamRoomTicket: deps.getExamRoomTicket }),
+      ...(deps.examRoomName === undefined ? {} : { examRoomName: deps.examRoomName }),
       onSnapshot: (snapshot) => {
         lastSnapshot = snapshot;
         const fireInterrupted = (actorId: string, turnId: number): void => {
@@ -555,7 +578,9 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
     return handle;
   } catch (error) {
     evidence.state = "failed";
-    evidence.error = (error instanceof Error ? error.stack ?? error.message : String(error)).slice(0, 700);
+    const message = error instanceof Error ? error.message : String(error);
+    // A refused ticket shows the person one plain line, never a trace.
+    evidence.error = message === EXAM_ROOM_AUTH_REFUSED_LINE ? message : (error instanceof Error ? error.stack ?? error.message : String(error)).slice(0, 700);
     return null;
   }
 }
