@@ -15,7 +15,7 @@ install"*. The "you know" is the audit finding.
 | action | grant on record, verbatim |
 |---|---|
 | install any tooling (pip, pnpm add, brew, clone a provider) | *"you don't need permission to install"* |
-| push to main / origin | *"you may push to main"*, *"welcome to keep pushing main to origin without any operator approval"* |
+| land on main, push a branch | *"you may push to main"*, *"welcome to keep pushing main to origin without any operator approval"*. Since 2026-12-29 GitHub refuses a direct push: open a pull request and merge it once its required checks pass, no approval needed |
 | publish the website / public surfaces | *"Stop asking me for permission to publish, you have rights to"* |
 | merge verified work to main | *"please merge to main and publish"* |
 
