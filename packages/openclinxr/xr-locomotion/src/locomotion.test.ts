@@ -1,8 +1,6 @@
 import { Group, Object3D } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyDeterministicPortalPreviewStart, applyGeneratedHumanoidRoleSpecificPosture, applyLocomotion, buildExamineeLocomotionEvidence, createExamineeLocomotionTrail, createKeyboardLocomotion, createXrHandGestureLocomotionState, createXrHandSelectState, formatHandSelectStatus, formatPortalTransitionEvidence, maybeCompleteTraceActionFromHandSelect, type PortalTransitionContext, parsePortalPreviewStart, type RolePostureContext, recordHandSelectTraceLatency, sampleRoomScalePose, updateExamineeLocomotionTrail, updatePortalTransitionEvidence } from "./index.js";
-import { clampLocomotionUnit, createXrHandGestureHandState, handednessForHand, handSelectEvidence, isTrackedHandVisible, locomotionDeadzone, resetHandGestureHandState, resetHandSelectState } from "./locomotion.js";import { updateReusableExteriorAnteroomVisibility } from "./portal-trail.js";
-import { applyScenarioDerivedFamilyPosture } from "./role-posture.js";
+import { applyDeterministicPortalPreviewStart, applyGeneratedHumanoidRoleSpecificPosture, applyLocomotion, buildExamineeLocomotionEvidence, createExamineeLocomotionTrail, createKeyboardLocomotion, createXrHandGestureLocomotionState, createXrHandSelectState, formatHandSelectStatus, formatPortalTransitionEvidence, maybeCompleteTraceActionFromHandSelect, type PortalTransitionContext, parsePortalPreviewStart, type RolePostureContext, recordHandSelectTraceLatency, sampleRoomScalePose, updateExamineeLocomotionTrail, updatePortalTransitionEvidence } from "@openclinxr/xr-locomotion";
 
 function portalCtx(overrides: Partial<PortalTransitionContext> = {}): PortalTransitionContext {
   return {
@@ -38,21 +36,20 @@ describe("locomotion maths", () => {
     vi.stubGlobal("window", { addEventListener: () => {}, location: { search: "" } } as never);
   });
   it("clamps unit vectors and applies the gamepad deadzone", () => {
-    expect(clampLocomotionUnit(2)).toBe(1);
-    expect(clampLocomotionUnit(-2)).toBe(-1);
-    expect(locomotionDeadzone(0.05)).toBe(0);
-    expect(locomotionDeadzone(0.5)).toBe(0.5);
-    // Vector-active behaviour through the published applyLocomotion drive:
-    // a zero keyboard vector activates no locomotion source; a turn-only
-    // vector activates the keyboard source.
-    const drive = (keyboardLocomotion: { forward: number; strafe: number; turn: number }) =>
+    // Clamp and deadzone reached through the published applyLocomotion drive:
+    // keyboard components are unit-clamped into keyboardVector; a left
+    // gamepad's x axis passes the deadzone into xrVector.strafe.
+    const drive = (
+      keyboardLocomotion: { forward: number; strafe: number; turn: number },
+      session?: { inputSources: Array<{ handedness: string; gamepad: { axes: number[] } }> },
+    ) =>
       applyLocomotion({
         deltaSeconds: 1,
         keyboardLocomotion,
         locomotionRig: new Group(),
         now: 1000,
         renderer: { xr: { getHand: () => new Group() } },
-        session: undefined,
+        session,
         lastInputObservedAtMs: null,
         lastLocomotionAtMs: null,
         handModelCount: 0,
@@ -61,6 +58,17 @@ describe("locomotion maths", () => {
         previousRoomScalePose: null,
         roomScalePose: null,
       });
+    const clamped = drive({ forward: 2, strafe: -2, turn: 0 });
+    expect(clamped.keyboardVector?.forward).toBe(1);
+    expect(clamped.keyboardVector?.strafe).toBe(-1);
+    const gamepadDrive = (xAxis: number) =>
+      drive({ forward: 0, strafe: 0, turn: 0 }, {
+        inputSources: [{ handedness: "left", gamepad: { axes: [0, 0, xAxis, 0] } }],
+      });
+    expect(gamepadDrive(0.05).xrVector?.strafe).toBe(0);
+    expect(gamepadDrive(0.5).xrVector?.strafe).toBe(0.5);
+    // Vector-active behaviour: a zero keyboard vector activates no locomotion
+    // source; a turn-only vector activates the keyboard source.
     expect(drive({ forward: 0, strafe: 0, turn: 0 }).activeLocomotionSource).toBe("none");
     expect(drive({ forward: 0, strafe: 0, turn: 0.5 }).activeLocomotionSource).toBe("keyboard");
   });
@@ -70,13 +78,36 @@ describe("locomotion maths", () => {
     expect(gesture.hands.left.armed).toBe(false);
     gesture.hands.left.armed = true;
     expect(createXrHandGestureLocomotionState().hands.left.armed).toBe(false);
-    const hand = createXrHandGestureHandState();
-    hand.armed = true;
-    resetHandGestureHandState(hand);
-    expect(hand.armed).toBe(false);
+    // Reset reached through the published drive: a joint-less hand resets
+    // its gesture hand state inside applyLocomotion.
+    applyLocomotion({
+      deltaSeconds: 1,
+      keyboardLocomotion: { forward: 0, strafe: 0, turn: 0 },
+      locomotionRig: new Group(),
+      now: 1000,
+      renderer: { xr: { getHand: () => new Group() } },
+      session: undefined,
+      lastInputObservedAtMs: null,
+      lastLocomotionAtMs: null,
+      handModelCount: 0,
+      handModelStatus: "pending_immersive_session",
+      handGestureLocomotionState: gesture,
+      previousRoomScalePose: null,
+      roomScalePose: null,
+    });
+    expect(gesture.hands.left.armed).toBe(false);
+    // Reset reached through the published hand-select completion: outside
+    // presenting, the select state is reset.
     const select = createXrHandSelectState();
-    select.firedCount = 3;
-    resetHandSelectState(select);
+    select.pinchingSinceMs = 100;
+    maybeCompleteTraceActionFromHandSelect({
+      renderer: { xr: { getHand: () => new Group() } },
+      handSelectState: select,
+      now: 100,
+      controllerInputActive: false,
+      isFullVrPresenting: () => false,
+      onSelect: () => true,
+    });
     expect(select.pinchingSinceMs).toBeNull();
   });
 
@@ -90,8 +121,16 @@ describe("locomotion maths", () => {
 
   it("formats hand-select status and returns null latency for idle", () => {
     expect(formatHandSelectStatus(undefined)).toBe("idle");
-    const state = createXrHandSelectState();
-    const evidence = handSelectEvidence(state, 100, { status: "idle", armed: false, rightPinch: false });
+    // Evidence reached through the published hand-select completion: a
+    // presenting joint-less hand yields idle/not-pinching evidence.
+    const evidence = maybeCompleteTraceActionFromHandSelect({
+      renderer: { xr: { getHand: () => new Group() } },
+      handSelectState: createXrHandSelectState(),
+      now: 100,
+      controllerInputActive: false,
+      isFullVrPresenting: () => true,
+      onSelect: () => true,
+    });
     expect(formatHandSelectStatus(evidence)).toContain("idle");
     expect(recordHandSelectTraceLatency(evidence, 100, null)).toBeNull();
   });
@@ -100,8 +139,34 @@ describe("locomotion maths", () => {
     const hand = new Group();
     hand.visible = false;
     hand.userData["openClinXrHandedness"] = "right";
-    expect(handednessForHand(hand as never, 0)).toBe("right");
-    expect(isTrackedHandVisible(hand as never)).toBe(false);
+    // Handedness/visibility reached through the published drive: the first
+    // gesture diagnostic resolves this hand as the right hand, and an
+    // invisible joint-less hand pair observes no hand inputs.
+    const driveEvidence = applyLocomotion({
+      deltaSeconds: 1,
+      keyboardLocomotion: { forward: 0, strafe: 0, turn: 0 },
+      locomotionRig: new Group(),
+      now: 1000,
+      renderer: {
+        xr: {
+          getHand: (index: number) => {
+            const other = new Group();
+            other.visible = false;
+            return index === 0 ? hand : other;
+          },
+        },
+      },
+      session: undefined,
+      lastInputObservedAtMs: null,
+      lastLocomotionAtMs: null,
+      handModelCount: 0,
+      handModelStatus: "pending_immersive_session",
+      handGestureLocomotionState: createXrHandGestureLocomotionState(),
+      previousRoomScalePose: null,
+      roomScalePose: null,
+    });
+    expect(driveEvidence.locomotionDiagnostics?.handGestureHands[0]?.handedness).toBe("right");
+    expect(driveEvidence.handInputsObserved).toBe(0);
     // Pinch read through the published hand-select completion: an invisible
     // hand with no finger joints reports rightPinch false.
     const pinchEvidence = maybeCompleteTraceActionFromHandSelect({
@@ -191,10 +256,22 @@ describe("portal transition and examinee trail", () => {
     const wall = new Group();
     wall.name = "portal-left-wall";
     anteroom.add(wall);
-    const hidden = updateReusableExteriorAnteroomVisibility({ reusableExteriorAnteroom: anteroom }, "dynamic_encounter_world");
-    expect(hidden).toEqual(["portal-left-wall"]);
+    // Reached through the published portal evidence update at a dynamic
+    // encounter-world probe position (rig/camera z = -2, as below).
+    const camera = { getWorldPosition: (target: { z: number }) => { target.z = -2; return target; }, position: { z: 0 } } as never;
+    const evidence = updatePortalTransitionEvidence(
+      portalCtx({ reusableExteriorAnteroom: anteroom }),
+      new Group(),
+      camera,
+    );
+    expect(evidence.portalInteriorHiddenObjectNames).toEqual(["portal-left-wall"]);
     expect(wall.visible).toBe(false);
-    expect(updateReusableExteriorAnteroomVisibility({ reusableExteriorAnteroom: null }, "dynamic_encounter_world")).toEqual([]);
+    const noAnteroom = updatePortalTransitionEvidence(
+      portalCtx({ reusableExteriorAnteroom: null }),
+      new Group(),
+      camera,
+    );
+    expect(noAnteroom.portalInteriorHiddenObjectNames).toEqual([]);
   });
 
   it("reports portal evidence state and formats it", () => {
@@ -251,11 +328,21 @@ describe("portal transition and examinee trail", () => {
 
 describe("role posture", () => {
   it("applies scenario-derived family posture without touching actor-role plumbing", () => {
+    // Reached through the published role-posture entry for a family actor,
+    // which applies the scenario-derived family posture as its last step.
     const humanoid = new Group();
-    applyScenarioDerivedFamilyPosture({ scenarioId: "oncology_bad_news_family_v1" }, humanoid);
+    applyGeneratedHumanoidRoleSpecificPosture(
+      roleCtx({ scenarioId: "oncology_bad_news_family_v1" }),
+      humanoid,
+      "family",
+    );
     expect(humanoid.userData["openClinXrScenarioDerivedPosture"]).toBe("oncology_family_emotional_support");
     const untouched = new Group();
-    applyScenarioDerivedFamilyPosture({ scenarioId: "ed_chest_pain_priority_v1" }, untouched);
+    applyGeneratedHumanoidRoleSpecificPosture(
+      roleCtx({ scenarioId: "ed_chest_pain_priority_v1" }),
+      untouched,
+      "family",
+    );
     expect(untouched.userData["openClinXrScenarioDerivedPosture"]).toBeUndefined();
   });
 
