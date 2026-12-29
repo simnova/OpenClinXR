@@ -15,8 +15,7 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
-    "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/motion_retarget/extract-library-clip.test.ts"
+    "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
     "@gltf-transform/core": "catalog:",
