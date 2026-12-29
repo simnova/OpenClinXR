@@ -296,7 +296,11 @@ describe("Check the recipe list (F2)", () => {
     liveRunStatusOverride = null;
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
-      if (url === "/api/recipe/demo/graph" && method === "GET") return jsonResponse(graph);
+      if (url === "/api/recipe/demo/graph" && method === "GET") {
+        // Arrive after the title and spinner are on screen, as on a real network.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return jsonResponse(graph);
+      }
       if (url === "/api/recipe/demo/run/latest" && method === "GET") {
         if (latestRun === null) return jsonResponse({ error: "unknown run" }, 404);
         return jsonResponse(latestRun);
@@ -360,6 +364,12 @@ describe("Check the recipe list (F2)", () => {
     vi.unstubAllGlobals();
   });
 
+  // The title shows with a spinner before the recipe arrives, so waiting for it is not enough.
+  async function recipeLoaded() {
+    await screen.findByText("Check the recipe");
+    await waitFor(() => expect(screen.queryByLabelText("loading recipe")).toBeNull());
+  }
+
   function renderPage() {
     return render(
       <MemoryRouter initialEntries={["/recipe/demo/check"]}>
@@ -372,7 +382,7 @@ describe("Check the recipe list (F2)", () => {
 
   it("shows the six plain rows with sources, pictures not built, and no technical words", async () => {
     renderPage();
-    expect(await screen.findByText("Check the recipe")).toBeInTheDocument();
+    await recipeLoaded();
     for (const heading of ["Patient", "Face and skin", "Hair", "Clothes", "Room", "Equipment"]) {
       expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
     }
@@ -402,7 +412,7 @@ describe("Check the recipe list (F2)", () => {
       ],
     };
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     const hair = screen.getByLabelText("Hair");
     await waitFor(() => expect(hair.textContent).toContain("Did not work: MPFB bake did not work."));
     expect(hair.textContent).not.toContain("so this step stopped");
@@ -410,7 +420,7 @@ describe("Check the recipe list (F2)", () => {
 
   it("G2-5b: Build posts ONE run covering the patient bake and the room; the page only follows it", async () => {
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     fireEvent.click(screen.getByRole("button", { name: "Build the patient and room" }));
     await waitFor(() => expect(runPosts).toHaveLength(1));
     expect(runPosts[0]).toEqual({
@@ -421,7 +431,7 @@ describe("Check the recipe list (F2)", () => {
   it("J2-7: closing the page while the run is building loses nothing — remount follows the same run with no second POST", async () => {
     liveRunStatusOverride = "running";
     const first = renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     fireEvent.click(screen.getByRole("button", { name: "Build the patient and room" }));
     await waitFor(() => expect(runPosts).toHaveLength(1));
     // The POST created the one server-side run; it is now the latest run.
@@ -435,7 +445,7 @@ describe("Check the recipe list (F2)", () => {
     // Reopen: the page must resume the SAME server-side run (latest),
     // show it building, then follow it to completion — never POST again.
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     await waitFor(() => expect(screen.getByLabelText("Patient").textContent).toContain("Building"));
     const latestCallsAfterRemount = fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/run/latest")).length;
     expect(latestCallsAfterRemount).toBeGreaterThan(latestCallsBeforeClose);
@@ -471,7 +481,7 @@ describe("Check the recipe list (F2)", () => {
       ],
     };
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     for (const row of ["Patient", "Hair"]) {
       await waitFor(() => {
         const status = screen.getByLabelText(row).querySelector("[role=status]");
@@ -488,7 +498,7 @@ describe("Check the recipe list (F2)", () => {
       nodes: [{ nodeId: "patient_v1__mpfb_bake", status: "failed", error: "the phenotype file is missing a value" }],
     };
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     await waitFor(() => expect(screen.getByLabelText("Patient").textContent).toContain("Did not work: the phenotype file is missing a value"));
   });
 
@@ -496,7 +506,7 @@ describe("Check the recipe list (F2)", () => {
     const eye = graph.nodes.find((n) => n.stepId === "eye_texture")!;
     eye.outputs = eye.outputs.map((o) => ({ ...o, exists: true }));
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     const face = screen.getByLabelText("Face and skin");
     const img = face.querySelector("img");
     expect(img?.getAttribute("src")).toContain("view=head_three_quarter");
@@ -569,7 +579,7 @@ describe("Check the recipe list (F2)", () => {
 
   it("F2b-1b: clothes that are only tool defaults or paths read Not set yet, with no source", async () => {
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     const clothes = screen.getByLabelText("Clothes");
     expect(clothes.textContent).toContain("Top");
     expect(clothes.textContent).toContain("Trousers or dress");
@@ -583,7 +593,7 @@ describe("Check the recipe list (F2)", () => {
   it("F2b-1c: an empty room type has no From your case tag", async () => {
     graph = buildGraph({ emptyRoom: true });
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     const room = screen.getByLabelText("Room");
     expect(room.textContent).toContain("Room type");
     expect(room.textContent).not.toContain("From your case");
@@ -680,7 +690,7 @@ describe("Check the recipe list (F2)", () => {
       ],
     };
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     expect(screen.getAllByText("Nothing to choose yet").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByLabelText("Edit Top")).toBeNull();
   });
@@ -694,7 +704,7 @@ describe("Check the recipe list (F2)", () => {
       nothingToChoose: ["upper_mhclo", "lower_mhclo", "shoe_mhclo"].map((dest) => ({ targetId: "patient_v1", stepId: "mpfb_bake", param: dest })),
     };
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     const clothes = screen.getByLabelText("Clothes");
     expect(clothes.textContent?.match(/Nothing to choose yet/g)).toHaveLength(3);
     expect(clothes.textContent).not.toContain("Not set yet");
@@ -789,7 +799,7 @@ describe("Check the recipe list (F2)", () => {
         p.choices = [token];
       });
       renderPage();
-      await screen.findByText("Check the recipe");
+      await recipeLoaded();
       const clothes = screen.getByLabelText("Clothes").textContent ?? "";
       for (const token of chunk) {
         const goldenLabel = golden[token];
@@ -839,7 +849,7 @@ describe("Check the recipe list (F2)", () => {
       state: { kind: "failed" as const, reason: "the gown tool could not sew the skirt", commandHash: "" },
     });
     renderPage();
-    await screen.findByText("Check the recipe");
+    await recipeLoaded();
     const clothes = screen.getByLabelText("Clothes");
     await waitFor(() => expect(clothes.textContent).toContain("Did not work: the gown tool could not sew the skirt"));
   });
