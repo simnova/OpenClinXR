@@ -1,0 +1,36 @@
+{
+  "name": "@motion-compiler-lib/region-anchors",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root . --passWithNoTests",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/the-region-anchors-come-from-a-real-asset.test.ts"
+  },
+  "dependencies": {
+    "@motion-compiler-lib/program": "workspace:*",
+    "@motion-compiler-lib/regions": "workspace:*",
+    "@openclinxr/asset-registry": "workspace:*"
+  },
+  "devDependencies": {
+    "@motion-compiler-lib/evidence": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*"
+  },
+  "files": [
+    "dist"
+  ]
+}

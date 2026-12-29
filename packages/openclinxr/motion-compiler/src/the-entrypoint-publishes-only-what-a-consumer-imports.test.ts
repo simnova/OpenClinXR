@@ -70,10 +70,11 @@ const CUT_FROM_ROOT = [
 /** What the root still publishes: the one symbol whose consumers bind the root. */
 const ROOT_KEEP = ["planMotionProgram"] as const;
 
-/** What ./compiler publishes: the three symbols the capability gateway binds there. */
+/** What ./compiler publishes: the four symbols the capability gateway binds there. */
 const COMPILER_KEEP = [
   "CompiledMotionClipV1",
   "compileMotionProgram",
+  "deriveSkeletonProfile",
   "deriveSkeletonProfileFromRigAsset",
 ] as const;
 
@@ -140,6 +141,7 @@ describe("the entrypoint publishes only what a consumer imports", () => {
     const compiler = (await import("@openclinxr/motion-compiler/compiler")) as Record<string, unknown>;
     expect(typeof compiler.compileMotionProgram, "compileMotionProgram must stay callable").toBe("function");
     expect(typeof compiler.deriveSkeletonProfileFromRigAsset, "deriveSkeletonProfileFromRigAsset must stay callable").toBe("function");
+    expect(typeof compiler.deriveSkeletonProfile, "deriveSkeletonProfile must stay callable").toBe("function");
     const bake = (await import("@openclinxr/motion-compiler/glb-bake")) as Record<string, unknown>;
     expect(typeof bake.bakeMotionProgramToGlb, "bakeMotionProgramToGlb must stay callable").toBe("function");
     expect(typeof bake.readMotionGlbClipId, "readMotionGlbClipId must stay callable").toBe("function");

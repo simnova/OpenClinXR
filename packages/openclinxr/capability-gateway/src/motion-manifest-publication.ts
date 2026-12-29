@@ -10,6 +10,7 @@ import {
 } from "@openclinxr/motion-compiler/glb-bake";
 import {
   compileMotionProgram,
+  deriveSkeletonProfile,
   deriveSkeletonProfileFromRigAsset,
 } from "@openclinxr/motion-compiler/compiler";
 import { planMotionProgram } from "@openclinxr/motion-compiler";
@@ -173,7 +174,7 @@ export function publishRealTouchMotion(input: RealTouchPublicationInput): RealTo
     placement: { supportSurface: PINNED_SUPPORT_SURFACE },
   });
   const rig = deriveSkeletonProfileFromRigAsset(resolveRepositoryGlb(input.actorGlbPath), [...ARM_LANDMARKS]);
-  const profile = withAnchors(rig);
+  const profile = profileWithAnchors(rig);
   const clip = compileMotionProgram({ program, skeletonProfile: profile });
   if (clip.clipId !== row.responseClip) {
     throw new Error(
@@ -314,13 +315,14 @@ function resolveRepositoryGlb(actorGlbPath: string): string {
   throw new Error(`publishRealTouchMotion: actor GLB ${actorGlbPath} is not on disk — missing profile refuses`);
 }
 
-function withAnchors(rig: {
-  rigFingerprint: string;
-  bindSpace: string;
-  jointNames: readonly string[];
-  joints: readonly FkJoint[];
-  bindFrame: Readonly<Record<string, Vec3>>;
-}): FullProfile {
+/**
+ * Anchors from the canonical producer (@motion-compiler-lib/region-anchors, reached through the
+ * motion-compiler ./compiler subpath), which carries the whole-frame numbers this gateway used to
+ * hand-roll (RI20 bake-off: those numbers sit closest to the pinned patient's mesh surface).
+ * bodyExtent is measured here from the rig's own bind frame — the producer's contract requires
+ * the caller to supply it — and jointNames ride along from the rig, as the compile path expects.
+ */
+function profileWithAnchors(rig: ReturnType<typeof deriveSkeletonProfileFromRigAsset>) {
   const positions = Object.values(rig.bindFrame);
   if (positions.length === 0) {
     throw new Error(`publishRealTouchMotion: ${rig.rigFingerprint} carries no bind frame — missing landmarks refuse`);
@@ -332,100 +334,25 @@ function withAnchors(rig: {
     halfWidth: Math.max(...positions.map((point) => Math.abs(point.x))),
     halfDepth: Math.max(...positions.map((point) => Math.abs(point.z))),
   };
-  const joints = rig.joints.map((joint) => ({
-    boneName: joint.boneName,
-    ...(joint.parentBoneName === undefined ? {} : { parentBoneName: joint.parentBoneName }),
-    bindLocalPosition: joint.bindLocalPosition,
-    bindLocalQuaternion: joint.bindLocalQuaternion,
-  }));
-  const anchors: Record<string, Vec3> = {};
-  for (const region of MOTION_REGIONS) {
-    anchors[region] = anchorForRegion(region, rig.bindFrame, bodyExtent);
-  }
+  const produced = deriveSkeletonProfile(
+    {
+      rigFingerprint: rig.rigFingerprint,
+      effectorBone: rig.landmarks["handR"]?.boneName ?? "handR",
+      joints: rig.joints,
+      bindFrame: rig.bindFrame,
+      bodyExtent,
+    },
+    [...MOTION_REGIONS],
+  );
   return {
-    rigFingerprint: rig.rigFingerprint,
+    rigFingerprint: produced.rigFingerprint,
     jointNames: rig.jointNames,
-    joints,
-    bindFrame: rig.bindFrame,
-    regionAnchorSpace: rig.bindSpace,
-    regionAnchors: anchors,
+    joints: produced.joints,
+    bindFrame: produced.bindFrame,
+    regionAnchorSpace: produced.regionAnchorSpace,
+    regionAnchors: produced.regionAnchors,
   };
 }
-
-type Vec3 = { x: number; y: number; z: number };
-
-type FkJoint = {
-  boneName: string;
-  parentBoneName?: string;
-  bindLocalPosition: Vec3;
-  bindLocalQuaternion: { x: number; y: number; z: number; w: number };
-};
-
-type FullProfile = {
-  rigFingerprint: string;
-  jointNames: readonly string[];
-  joints: readonly FkJoint[];
-  bindFrame: Readonly<Record<string, Vec3>>;
-  regionAnchorSpace: string;
-  regionAnchors: Readonly<Record<string, Vec3>>;
-};
-
-/**
- * Bind-world anchor proxies for the promoted MPFB rig: landmark positions plus
- * region direction offsets, scaled by torso height and the whole bind frame's
- * maximum absolute lateral/depth coordinates. These whole-rig bounds differ from
- * the canonical anchor producer's shoulder half-width; this does not establish
- * canonical anchor parity, anatomical contact, or clinical validity.
- * The offsets are retained locally because the canonical anchor producer is not
- * part of the supported public entrypoint; the compilation proof is interchange
- * publication on the measured rig, not a measurement of body-surface contact.
- */
-function anchorForRegion(
-  region: string,
-  bindFrame: Readonly<Record<string, Vec3>>,
-  bodyExtent: { minY: number; maxY: number; halfWidth: number; halfDepth: number },
-): Vec3 {
-  const direction = ANCHOR_DIRECTIONS[region];
-  if (direction === undefined) {
-    throw new Error(`publishRealTouchMotion: region ${region} has no anchor direction — missing landmarks refuse`);
-  }
-  const reference = bindFrame[direction.bone];
-  if (reference === undefined) {
-    throw new Error(
-      `publishRealTouchMotion: landmark bone ${direction.bone} is not on this rig — missing landmarks refuse`,
-    );
-  }
-  return {
-    x: reference.x + direction.dx * bodyExtent.halfWidth,
-    y: reference.y + direction.dy * torsoHeight(bindFrame, bodyExtent),
-    z: reference.z + direction.dz * bodyExtent.halfDepth,
-  };
-}
-
-function torsoHeight(
-  bindFrame: Readonly<Record<string, Vec3>>,
-  bodyExtent: { minY: number; maxY: number; halfWidth: number; halfDepth: number },
-): number {
-  const chest = bindFrame["spine01"] ?? bindFrame["chest"];
-  const base = bindFrame["root"] ?? bindFrame["pelvis"] ?? bindFrame["spine03"];
-  if (chest !== undefined && base !== undefined && chest.y > base.y) return chest.y - base.y;
-  return bodyExtent.maxY - bodyExtent.minY;
-}
-
-const ANCHOR_DIRECTIONS: Readonly<
-  Record<string, { bone: string; dx: number; dy: number; dz: number }>
-> = {
-  motion_guard_abdomen_rlq: { bone: "spine01", dx: 0.3, dy: -0.55, dz: 0 },
-  motion_guard_abdomen_ruq: { bone: "spine01", dx: 0.3, dy: -0.3, dz: 0 },
-  motion_guard_abdomen_luq: { bone: "spine01", dx: -0.3, dy: -0.55, dz: 0 },
-  motion_guard_abdomen_llq: { bone: "spine01", dx: -0.3, dy: -0.55, dz: 0 },
-  motion_guard_abdomen_epigastric: { bone: "spine01", dx: 0, dy: -0.25, dz: 0 },
-  motion_guard_abdomen_suprapubic: { bone: "spine01", dx: 0, dy: -0.6, dz: 0 },
-  motion_guard_chest_r: { bone: "spine01", dx: 0.45, dy: 0, dz: 0 },
-  motion_guard_chest_l: { bone: "spine01", dx: -0.45, dy: 0, dz: 0 },
-  motion_guard_neck_anterior: { bone: "neck01", dx: 0, dy: 0, dz: 0.25 },
-  motion_guard_neck_posterior: { bone: "neck01", dx: 0, dy: 0, dz: -0.25 },
-};
 
 function writeRealTouchSidecar(input: {
   clip: CompiledMotionClipV1;

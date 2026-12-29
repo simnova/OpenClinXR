@@ -94,7 +94,7 @@ void RETAINED_LITERAL;
   // the-compiler-surface-carries-region-and-effector.test.ts. A satisfied contract is a transition
   // to record, not a planted RED to keep.
   // ALL SEVEN REGION-ANCHOR ENTRIES REMOVED 2026-08-30 (tsk_1e0cd3cc7084db02). The anchor producer
-  // landed — src/regions/region-anchors.ts exports deriveSkeletonProfile, and the seven clauses
+  // landed — @motion-compiler-lib/region-anchors exports deriveSkeletonProfile, and the seven clauses
   // were flipped from `planted` to `it` with a `## FIXED (tsk_1e0cd3cc7084db02)` block appended in
   // the-region-anchors-come-from-a-real-asset.test.ts. A satisfied contract is a transition to
   // record, not a planted RED to keep.
