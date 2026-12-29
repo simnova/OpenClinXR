@@ -4,7 +4,7 @@ import {
   authoredContentIdentityEvidenceRef,
   authoredContentIdentityFromEvidenceRefs,
   snapshotAuthoredContent,
-} from "./authored-content-identity.js";
+} from "@domain-lib/authored-content";
 
 describe("canonical authored-content identity", () => {
   it("omits root review/status and nested __typename, and is key-order independent", () => {

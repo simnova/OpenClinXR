@@ -284,6 +284,9 @@
       "path": "./packages/openclinxr/data-sources-mongoose-models"
     },
     {
+      "path": "./packages/openclinxr/domain-lib/authored-content"
+    },
+    {
       "path": "./packages/openclinxr/domain"
     },
     {
@@ -372,6 +375,9 @@
     },
     {
       "path": "./packages/openclinxr/session-state"
+    },
+    {
+      "path": "./packages/openclinxr/shared-schemas-lib/actor-phenotype"
     },
     {
       "path": "./packages/openclinxr/shared-schemas"

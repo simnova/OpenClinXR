@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authoredContentIdentity, snapshotAuthoredContent } from "./authored-content-identity.js";
+import { authoredContentIdentity, snapshotAuthoredContent } from "@domain-lib/authored-content";
 import {
   approveScenarioBankVersion,
   forkDraftFromImmutableVersion,

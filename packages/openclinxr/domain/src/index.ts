@@ -10,7 +10,7 @@ export {
   authoredContentIdentity,
   authoredContentIdentityEvidenceRef,
   authoredContentIdentityFromEvidenceRefs,
-} from "./authored-content-identity.js";
+} from "@domain-lib/authored-content";
 export type {
   CompletedHumanReview,
   ScenarioBankRevision,

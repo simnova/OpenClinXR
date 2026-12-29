@@ -1041,6 +1041,7 @@ describe("workspace architecture rules", () => {
 
     expect(Object.keys(manifestDependencies).filter((dependency) => blockedManifestDependencies.includes(dependency))).toEqual([]);
     expect(domainPackage.dependencies).toEqual({
+      "@domain-lib/authored-content": "workspace:*",
       "@openclinxr/shared-schemas": "workspace:*",
     });
 

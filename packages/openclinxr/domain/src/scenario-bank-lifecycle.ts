@@ -2,7 +2,7 @@ import {
   authoredContentIdentity,
   deepFreezeAuthoredContent,
   snapshotAuthoredContent,
-} from "./authored-content-identity.js";
+} from "@domain-lib/authored-content";
 import type { Scenario } from "@openclinxr/shared-schemas";
 
 export type ScenarioBankLifecycleState = "draft" | "review_ready" | "approved_version" | "retired_version";
