@@ -29,7 +29,6 @@ export {
   type LearnerRuntimeAssetBundle,
   type PedsHumanoidMaterializationHandoff,
   type RuntimeAssetKind,
-  type RuntimeAssetReviewStatus,
   type RuntimeAssetStoreConfig,
   type RuntimeAssetStoreKind,
   registerGeneratedRuntimeAssetReference,

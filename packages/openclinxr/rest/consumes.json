@@ -156,10 +156,6 @@
         "kind": "type"
       },
       {
-        "name": "RuntimeAssetReviewStatus",
-        "kind": "type"
-      },
-      {
         "name": "RuntimeAssetStoreKind",
         "kind": "type"
       },

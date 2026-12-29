@@ -71,10 +71,6 @@
         "kind": "runtime"
       },
       {
-        "name": "promoteEncounterRuntimeAssetBundleForLocalUse",
-        "kind": "runtime"
-      },
-      {
         "name": "PromoteReviewedFactoryOutputsInput",
         "kind": "type"
       },

@@ -231,15 +231,6 @@
         "via": "own-test"
       },
       {
-        "name": "promoteEncounterRuntimeAssetBundleForLocalUse",
-        "kind": "runtime"
-      },
-      {
-        "name": "promoteEncounterRuntimeAssetBundleForLocalUse",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "promoteReviewedFactoryOutputsToImmutableEncounterBundle",
         "kind": "runtime",
         "via": "own-test"

@@ -125,7 +125,6 @@
       "encounterBundleFactoryMemberKinds",
       "immutableEncounterBundleClaimScope",
       "immutableEncounterBundleNotEvidenceFor",
-      "promoteEncounterRuntimeAssetBundleForLocalUse",
       "promoteReviewedFactoryOutputsToImmutableEncounterBundle"
     ],
     "./runtime-bundle-lookups": [
@@ -150,7 +149,6 @@
       "LearnerRuntimeAssetBundle",
       "PedsHumanoidMaterializationHandoff",
       "RuntimeAssetKind",
-      "RuntimeAssetReviewStatus",
       "RuntimeAssetStoreKind",
       "buildEncounterDynamicBehaviorCoverageSummary",
       "buildEncounterFactoryDryRunSummary",

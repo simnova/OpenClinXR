@@ -4,11 +4,7 @@ type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestCon
 import {
   registerGeneratedRuntimeAssetReference,
   resolveRuntimeAssetStoreConfig,
-  createEdChestPainLocalEncounterRuntimeAssetBundle,
   createEdChestPainLocalLearnerRuntimeAssetBundle,
-  toLearnerRuntimeAssetBundle,
-  type EncounterRuntimeAsset,
-  type EncounterRuntimeAssetBundle,
   type RuntimeAssetKind,
 } from "@openclinxr/asset-registry/runtime-bundles";
 import type {
@@ -31,10 +27,6 @@ import type { ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-sche
 import type { Document } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMongoApiPersistenceSink, type ScenarioReviewDecisionRecord } from "@openclinxr/data-mongodb";
-import {
-  MongoRuntimeAssetBundleRepository,
-  saveLearnerRuntimeAssetBundleFromGeneratedReport,
-} from "./exam-repositories.js";
 
 const scenario: Scenario = {
   scenarioId: "ed_chest_pain_priority_v1",
@@ -1077,76 +1069,6 @@ describe("MongoDB memory repositories", () => {
   });
 
 
-
-
-
-  it("publishes the learner-safe bundle from a generated station report", async () => {
-    const bundle = {
-      ...createEdChestPainLocalLearnerRuntimeAssetBundle(),
-      bundleId: "generated_report_learner_runtime_bundle_001",
-    };
-    const repository = new MongoRuntimeAssetBundleRepository(context.db);
-    await repository.ensureIndexes();
-
-    await expect(saveLearnerRuntimeAssetBundleFromGeneratedReport(repository, {
-      schemaVersion: "openclinxr.generated-ed-station-runtime-bundle.v1",
-      status: "bundle_ready",
-      learnerBundle: bundle,
-    })).resolves.toMatchObject({
-      bundleId: "generated_report_learner_runtime_bundle_001",
-      identityScope: "learner_runtime_opaque_bundle",
-    });
-    await expect(repository.findLearnerBundleById("generated_report_learner_runtime_bundle_001")).resolves.toMatchObject({
-      bundleId: "generated_report_learner_runtime_bundle_001",
-    });
-  });
-
-  it("does not publish blocked generated station reports", async () => {
-    const repository = new MongoRuntimeAssetBundleRepository(context.db);
-    await repository.ensureIndexes();
-
-    await expect(saveLearnerRuntimeAssetBundleFromGeneratedReport(repository, {
-      schemaVersion: "openclinxr.generated-ed-station-runtime-bundle.v1",
-      status: "blocked",
-      learnerBundle: createEdChestPainLocalLearnerRuntimeAssetBundle(),
-    })).rejects.toThrow("not bundle_ready");
-  });
-
-  it("does not publish full generated station reports before local runtime asset promotion passes", async () => {
-    const repository = new MongoRuntimeAssetBundleRepository(context.db);
-    await repository.ensureIndexes();
-
-    await expect(saveLearnerRuntimeAssetBundleFromGeneratedReport(repository, {
-      schemaVersion: "openclinxr.generated-ed-station-runtime-bundle.v1",
-      status: "bundle_ready",
-      bundle: createEdChestPainLocalEncounterRuntimeAssetBundle(),
-      learnerBundle: createEdChestPainLocalLearnerRuntimeAssetBundle(),
-      runtimeAssetReviewDecisions: [],
-    })).rejects.toThrow("did not pass local runtime promotion");
-  });
-
-  it("publishes full generated station reports after local runtime asset promotion passes", async () => {
-    const repository = new MongoRuntimeAssetBundleRepository(context.db);
-    await repository.ensureIndexes();
-    const bundle = localRuntimeReviewApprovedBundle();
-    const learnerBundle = toLearnerRuntimeAssetBundle(bundle);
-
-    await expect(saveLearnerRuntimeAssetBundleFromGeneratedReport(repository, {
-      schemaVersion: "openclinxr.generated-ed-station-runtime-bundle.v1",
-      status: "bundle_ready",
-      bundle,
-      learnerBundle,
-      runtimeAssetReviewDecisions: runtimeAssetReviewDecisionsForBundle(bundle),
-    })).resolves.toMatchObject({
-      bundleId: learnerBundle.bundleId,
-      identityScope: "learner_runtime_opaque_bundle",
-    });
-    await expect(repository.findLearnerBundleById(learnerBundle.bundleId)).resolves.toMatchObject({
-      bundleId: learnerBundle.bundleId,
-      identityScope: "learner_runtime_opaque_bundle",
-    });
-  });
-
   it("rejects API sink review packets whose path station run does not match the packet", async () => {
     const sink = createMongoApiPersistenceSink(context.db);
     await sink.ensureIndexes();
@@ -1931,62 +1853,3 @@ describe("MongoDB memory repositories", () => {
     expect(afterFailedMutation).toEqual(first);
   });
 });
-
-function localRuntimeReviewApprovedBundle(): EncounterRuntimeAssetBundle {
-  const bundle = createEdChestPainLocalEncounterRuntimeAssetBundle();
-  const approve = (asset: EncounterRuntimeAsset): EncounterRuntimeAsset => ({
-    ...asset,
-    reviewStatus: "approved_for_local_runtime",
-  });
-  return {
-    ...bundle,
-    environment: approve(bundle.environment),
-    actors: bundle.actors.map((actor) => ({
-      ...actor,
-      model: approve(actor.model),
-      animationClips: actor.animationClips.map(approve),
-      phonemeMap: actor.phonemeMap ? approve(actor.phonemeMap) : undefined,
-    })),
-    equipment: bundle.equipment.map((equipment) => ({
-      ...equipment,
-      model: approve(equipment.model),
-    })),
-    uiSurfaces: bundle.uiSurfaces.map((surface) => ({
-      ...surface,
-      schema: surface.schema ? approve(surface.schema) : undefined,
-      data: surface.data ? approve(surface.data) : undefined,
-    })),
-  };
-}
-
-function runtimeAssetReviewDecisionsForBundle(bundle: EncounterRuntimeAssetBundle) {
-  const assets = new Map<string, EncounterRuntimeAsset>();
-  for (const asset of [
-    bundle.environment,
-    ...bundle.actors.flatMap((actor) => [actor.model, ...actor.animationClips, ...(actor.phonemeMap ? [actor.phonemeMap] : [])]),
-    ...bundle.equipment.map((equipment) => equipment.model),
-    ...bundle.uiSurfaces.flatMap((surface) => [surface.schema, surface.data].filter((candidate): candidate is EncounterRuntimeAsset => candidate !== undefined)),
-  ]) {
-    assets.set(asset.assetId, asset);
-  }
-  return [...assets.keys()].flatMap((assetId) => [
-    {
-      assetId,
-      reviewerRole: "asset_pipeline" as const,
-      reviewerId: "asset_pipeline_reviewer",
-      decision: "approved_for_local_runtime" as const,
-      comments: "Local runtime asset evidence attached.",
-      evidenceRefs: [`${assetId}:asset_pipeline`],
-      reviewedAt: "2026-05-23T08:40:00.000Z",
-    },
-    {
-      assetId,
-      reviewerRole: "security_privacy" as const,
-      reviewerId: "security_privacy_reviewer",
-      decision: "approved_for_local_runtime" as const,
-      comments: "Local runtime asset reference privacy evidence attached.",
-      evidenceRefs: [`${assetId}:security_privacy`],
-      reviewedAt: "2026-05-23T08:41:00.000Z",
-    },
-  ]);
-}
