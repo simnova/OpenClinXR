@@ -27,7 +27,7 @@
     "build": "cellix-tsc --build",
     "emit:walk-contact-phases": "tsx src/motion_retarget/emit-walk-contact-phases.ts",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/clothing_consume/the-clothing-consume-station-stamps-garment-provenance.test.ts src/equipment_generate/the-equipment-generate-r5-best-treatment.test.ts src/hair_generate/the-hair-generate-station-is-repeatable.test.ts src/lip_sync/station.test.ts src/lip_sync/the-lip-sync-wav-input-blank-and-speech-fallback.test.ts src/motion_retarget/root-location-frame.test.ts src/motion_retarget/walk-symmetry-gate.test.ts src/staging/run-staging.golden.test.ts src/the-staging-station-takes-a-signed-plant-vector.test.ts src/the-station-runners-are-reachable-by-station-id.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/clothing_consume/the-clothing-consume-station-stamps-garment-provenance.test.ts src/equipment_generate/the-equipment-generate-r5-best-treatment.test.ts src/hair_generate/the-hair-generate-station-is-repeatable.test.ts src/lip_sync/station.test.ts src/motion_retarget/the-bound-clip-is-compared-with-its-source.test.ts src/lip_sync/the-lip-sync-wav-input-blank-and-speech-fallback.test.ts src/motion_retarget/root-location-frame.test.ts src/motion_retarget/walk-symmetry-gate.test.ts src/staging/run-staging.golden.test.ts src/the-staging-station-takes-a-signed-plant-vector.test.ts src/the-station-runners-are-reachable-by-station-id.test.ts"
   },
   "dependencies": {
     "@factory-stations-lib/clothing-refit-contract": "workspace:*",

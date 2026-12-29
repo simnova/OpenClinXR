@@ -61,12 +61,17 @@ export type MotionRetargetMovementGate = {
   /** Bound clip name; defaults to the source clip name. */
   clipName?: string;
   joints?: WalkGateJoints;
-  pairs: MovementGateJointPair[];
+  /** Compared joints; both default to the limb joints of the shared MPFB rig. */
+  pairs?: MovementGateJointPair[];
   sourceRoot?: string;
   boundRoot?: string;
   boundScale?: number;
   looping?: boolean;
 };
+
+const MPFB_LIMB_PAIRS: MovementGateJointPair[] = ["upperleg01", "lowerleg01", "foot", "upperarm01", "lowerarm01"].flatMap((stem) =>
+  ["L", "R"].map((side) => ({ source: `${stem}.${side}`, bound: `${stem}.${side}` })),
+);
 
 /** Unique spawn of motion_bind_stage.py. Tests must call plan(), not run(). */
 export async function runMotionRetarget(input: unknown, options: MotionRetargetRunOptions): Promise<Record<string, unknown>> {
@@ -105,7 +110,7 @@ export async function runMotionRetarget(input: unknown, options: MotionRetargetR
       out["movementGate"] = evaluateMovementGate({
         source: source.sample,
         bound: bound.sample,
-        pairs: options.movementGate.pairs,
+        pairs: options.movementGate.pairs ?? MPFB_LIMB_PAIRS,
         sourceRoot: options.movementGate.sourceRoot ?? joints.root,
         boundRoot: options.movementGate.boundRoot ?? joints.root,
         boundScale: options.movementGate.boundScale ?? joints.scale,

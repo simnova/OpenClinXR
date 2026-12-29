@@ -3,6 +3,7 @@
  *
  *   pnpm asset:motion-bind -- --once
  *   pnpm asset:motion-bind -- --actor <glb> --clip <bvh> --output <glb>
+ *   ... --compare-glb <glb> --compare-clip <name>   checks the new clip against that figure's clip
  *
  * Invokes retarget_bvh (GPL-2.0-or-later) at build time only via motion_bind_stage.py.
  * Never a runtime dependency. Does not recolour or overwrite the source actor GLB.
@@ -127,6 +128,9 @@ type CliOpts = {
   clip: string;
   output: string;
   report: string;
+  /** Same-rig figure whose clip the new one must move like; both or neither. */
+  compareGlb?: string;
+  compareClip?: string;
 };
 
 function parseArgs(argv: string[]): CliOpts {
@@ -146,6 +150,8 @@ function parseArgs(argv: string[]): CliOpts {
     else if (a === "--clip") opts.clip = path.resolve(args[++i] ?? "");
     else if (a === "--output") opts.output = path.resolve(args[++i] ?? "");
     else if (a === "--report") opts.report = path.resolve(args[++i] ?? "");
+    else if (a === "--compare-glb") opts.compareGlb = path.resolve(args[++i] ?? "");
+    else if (a === "--compare-clip") opts.compareClip = args[++i] ?? "";
   }
   return opts;
 }
@@ -155,7 +161,11 @@ export async function runMotionBindOnce(opts?: Partial<CliOpts>): Promise<{
   reportPath: string;
   outputPath: string;
   inspect: MotionBindInspect;
+  movementGate?: unknown;
 }> {
+  if ((opts?.compareGlb === undefined) !== (opts?.compareClip === undefined)) {
+    throw new Error("--compare-glb and --compare-clip go together");
+  }
   const actor = opts?.actor ?? DEFAULT_ACTOR;
   const clip = opts?.clip ?? DEFAULT_CLIP;
   const output = opts?.output ?? DEFAULT_OUTPUT;
@@ -170,6 +180,9 @@ export async function runMotionBindOnce(opts?: Partial<CliOpts>): Promise<{
       extraArgs: ["--actor", actor, "--clip", clip, "--map", TARGET_MAP, "--output", output, "--report", report],
       cwd: REPO_ROOT,
       timeoutMs: 300_000,
+      ...(opts?.compareGlb && opts.compareClip
+        ? { movementGate: { sourceGlb: opts.compareGlb, sourceClip: opts.compareClip, boundGlb: output, clipName: `openclinxr_retarget_${path.basename(clip, ".bvh")}` } }
+        : {}),
     },
   );
   if (Number(result["blenderExit"]) !== 0) {
@@ -179,7 +192,7 @@ export async function runMotionBindOnce(opts?: Partial<CliOpts>): Promise<{
     );
   }
   const inspect = await inspectMotionBindOutput(output);
-  return { code: Number(result["blenderExit"]), reportPath: report, outputPath: output, inspect };
+  return { code: Number(result["blenderExit"]), reportPath: report, outputPath: output, inspect, movementGate: result["movementGate"] ?? result["movementGateError"] };
 }
 
 async function main(): Promise<void> {
@@ -191,7 +204,7 @@ async function main(): Promise<void> {
   }
   if (opts.help) {
     console.log(
-      "usage: pnpm asset:motion-bind -- --once | --actor <glb> --clip <bvh> --output <glb>",
+      "usage: pnpm asset:motion-bind -- --once | --actor <glb> --clip <bvh> --output <glb> [--compare-glb <glb> --compare-clip <name>]",
     );
     return;
   }
@@ -203,6 +216,7 @@ async function main(): Promise<void> {
         output: out.outputPath,
         report: out.reportPath,
         retargetClip: out.inspect.retargetClip,
+        ...(out.movementGate === undefined ? {} : { movementGate: out.movementGate }),
       },
       null,
       2,
