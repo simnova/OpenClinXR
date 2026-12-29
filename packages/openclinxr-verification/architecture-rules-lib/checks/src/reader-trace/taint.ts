@@ -104,7 +104,7 @@ export function constString(node: ts.Expression, s: State, seen: Set<string>): s
         }
         parts.push(part);
       }
-      return parts.slice(1).reduce((o, p) => o + (o.endsWith("/") ? p.replace(/^\/+/, "") : "/" + p.replace(/^\/+/, "")), parts[0] ?? "");
+      return parts.slice(1).reduce((o, p) => o + (o.endsWith("/") ? p.replace(/^\/+/, "") : `/${p.replace(/^\/+/, "")}`), parts[0] ?? "");
     }
   }
   return undefined;

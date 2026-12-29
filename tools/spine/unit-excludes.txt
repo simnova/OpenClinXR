@@ -12,7 +12,6 @@ packages/openclinxr/data-mongodb/src/exam-form-encounter-bundle-pin-repository.i
 packages/openclinxr/data-mongodb/src/mongodb-repositories.integration.test.ts integration
 packages/openclinxr/data-sources-mongoose-models/src/encounter-asset-generation-job-repository.integration.test.ts integration
 packages/openclinxr/factory-station-core/src/aisha-sweater-stage-is-registered.test.ts python
-packages/openclinxr/factory-station-core/src/post-export-stage-accessor-digest-reader-guard.test.ts cwd
 packages/openclinxr/factory-stations/src/clothing_consume/the-clothing-consume-station-builds-per-actor-bodies.test.ts blender
 packages/openclinxr/factory-stations/src/clothing_consume/the-clothing-consume-station-carries-the-refit-contract.test.ts blender
 packages/openclinxr/factory-stations/src/clothing_consume/the-fit-stage-stamps-mhclo-extras-before-export.test.ts blender

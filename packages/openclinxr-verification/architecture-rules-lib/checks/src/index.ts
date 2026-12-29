@@ -59,3 +59,13 @@ export {
 export { checkTsconfigConventions } from "./tsconfig-conventions.js";
 export { describeTsconfigConventionTests } from "./test-suites/tsconfig-conventions.js";
 export { checkVitestConfigsUseCellixShared } from "./vitest-config-conventions.js";
+export {
+  assessDataRow,
+  assessReader,
+  assessReaderCompares,
+  mapProblem,
+  nodeDiskFS,
+  REASON_EMPTY_MAP,
+  resolveDiskRelative,
+  type ReaderTraceFS,
+} from "./reader-trace/index.js";
