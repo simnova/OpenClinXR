@@ -158,6 +158,28 @@ describe("SIGN2 ticket-mode live room", () => {
     await expect(joinRoom(server, { ticket })).rejects.toThrow(PLAIN_LINE);
   }, 20000);
 
+  it("refuses a used ticket in the very second it expires", async () => {
+    let nowSec = Math.floor(Date.now() / 1000);
+    const server = await boot({ authSecret: SECRET, ticketNow: () => nowSec });
+    const { ticket, expiresAt } = signExamRoomTicket({ secret: SECRET, identity: ALICE, purpose: "learner", room: "encounter", learnerId: ALICE.learnerId ?? "" });
+    nowSec = expiresAt;
+    const first = await joinRoom(server, { ticket });
+    await first.leave();
+    await expect(joinRoom(server, { ticket })).rejects.toThrow(PLAIN_LINE);
+  }, 20000);
+
+  it("a learner's old connection ending does not remove the seat of the new one", async () => {
+    const server = await boot({ authSecret: SECRET });
+    const old = await joinRoom(server, { ticket: mint(ALICE, "learner") });
+    await old.sendIntent("pose", { x: 7, y: 1.6, z: 0 });
+    const current = await joinRoom(server, { ticket: mint(ALICE, "learner") });
+    await old.leave();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await current.sendIntent("pose", { x: 8, y: 1.6, z: 0 })).toMatchObject({ status: "ack" });
+    await current.leave();
+    await waitFor(() => Object.keys(state(server).learners).length === 0, "last connection removes the seat");
+  }, 20000);
+
   it("join options never widen the ticket: learner cannot observe, review ticket cannot enter live, observer ticket cannot act as learner", async () => {
     const server = await boot({ authSecret: SECRET });
     await expect(joinRoom(server, { ticket: mint(ALICE, "learner"), roomOptions: { role: "observer" } })).rejects.toThrow(PLAIN_LINE);

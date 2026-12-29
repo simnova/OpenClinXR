@@ -533,7 +533,8 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
           // (a ticket-mode server keys the seat by learnerId and refuses a
           // resumeLearnerId that is not the ticket's own). Without one, the
           // ticket-less session resume below is the local-dev path.
-          const fallbackOptions = getTicket === undefined ? { ...joinOptions, resumeLearnerId } : { ...joinOptions };
+          // `resuming` keeps the message numbering, so a resent intent is never applied twice.
+          const fallbackOptions = getTicket === undefined ? { ...joinOptions, resumeLearnerId } : { ...joinOptions, resuming: true };
           next = await fallbackClient.joinOrCreate<Room>(ROOM_NAME, fallbackOptions);
         } catch (joinError) {
           const reconnectDetail = typeof reconnectError === "object" && reconnectError !== null && typeof (reconnectError as { message?: unknown }).message === "string" ? (reconnectError as { message: string }).message : String(reconnectError);

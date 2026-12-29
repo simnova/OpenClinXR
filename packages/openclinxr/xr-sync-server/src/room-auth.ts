@@ -197,7 +197,7 @@ export async function authenticateRoomTicket(
   }
   const nowSeconds = state.nowSeconds();
   for (const [jti, expiresAt] of state.usedJti) {
-    if (expiresAt <= nowSeconds) {
+    if (expiresAt < nowSeconds) {
       state.usedJti.delete(jti);
     }
   }

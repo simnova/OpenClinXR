@@ -400,6 +400,10 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
       learner.lastSeq = 0;
       learner.speaking = false;
       this.state.learners.set(learnerId, learner);
+    } else if (ticketClaims !== null && !(isRecord(options) && options["resuming"] === true)) {
+      // Same learner on a freshly loaded page: its messages are numbered from 1 again.
+      const returning = this.state.learners.get(learnerId);
+      if (returning !== undefined) returning.lastSeq = 0;
     }
     this.queueCheckpoint();
   }
@@ -470,8 +474,10 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
   private dropLearner(sessionId: string): void {
     const learnerId = this.learnerIdByClientSession.get(sessionId) ?? sessionId;
     this.learnerIdByClientSession.delete(sessionId);
-    this.state.learners.delete(learnerId);
     this.selectedActor.delete(sessionId);
+    // The learner may already be back on a newer connection: that one keeps the seat.
+    if ([...this.learnerIdByClientSession.values()].includes(learnerId)) return;
+    this.state.learners.delete(learnerId);
     this.selectedActor.delete(learnerId);
   }
 
