@@ -69,10 +69,6 @@
       {
         "name": "parseBearerAuthorization",
         "kind": "runtime"
-      },
-      {
-        "name": "verifyAuthToken",
-        "kind": "runtime"
       }
     ]
   },
