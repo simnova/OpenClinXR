@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CapacityRun } from "@openclinxr/xr-capacity";
-import { compareRuns, evaluateRun, HOST_LIMITS, makeMetric, makeRun, parseRunRecord, planCampaign, runFixtureCampaign, runHostWorkloads, summarizeMetric } from "@openclinxr/xr-capacity";
+import { compareRuns, evaluateRun, HOST_LIMITS, makeFixtureCampaign, makeMetric, makeRun, parseRunRecord, planCampaign, runFixtureCampaign, runHostWorkloads, summarizeMetric } from "@openclinxr/xr-capacity";
 import { validateRunRecord } from "@xr-capacity-lib/core";
 type EvaluationContext = NonNullable<Parameters<typeof evaluateRun>[1]>;
 
@@ -610,7 +610,7 @@ describe("comparison and deterministic fixtures", () => {
 		expect(
 			campaign.cases.some((test) => test.actual === "validated-profile"),
 		).toBe(false);
-		expect(fixtureBase().provenance).toBe("synthetic");
+		expect(makeFixtureCampaign().every((testCase) => testCase.run.provenance === "synthetic")).toBe(true);
 	});
 });
 

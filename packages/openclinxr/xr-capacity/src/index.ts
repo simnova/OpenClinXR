@@ -1,7 +1,7 @@
 /** Shared capacity evidence validation, scoped adjudication and bounded host workloads. */
 
 export { makeMetric, makeRun } from "@xr-capacity-lib/core";
-export { runFixtureCampaign } from "./fixtures.js";
+export { makeFixtureCampaign, runFixtureCampaign } from "@xr-capacity-lib/core";
 export { HOST_LIMITS, planCampaign, runHostWorkloads } from "@xr-capacity-lib/core";
 export { summarizeMetric } from "@xr-capacity-lib/core";
 export {

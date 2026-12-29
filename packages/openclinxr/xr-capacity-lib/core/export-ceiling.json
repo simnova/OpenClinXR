@@ -1,4 +1,4 @@
 {
-  "ceiling": 22,
-  "notes": "Extracted from @openclinxr/xr-capacity with exactly the names its production code uses. Shrink only."
+  "ceiling": 23,
+  "notes": "Extracted from @openclinxr/xr-capacity with exactly the names its production code uses, plus runFixtureCampaign/makeFixtureCampaign moved here from the owner (RI14) so the fixture campaign provenance is testable in its own part. Shrink only."
 }
