@@ -4,7 +4,7 @@ import {
   ProviderAuditRecordSchema,
   validateProviderHealth,
   validateTraceEvent,
-} from "./index.js";
+} from "@cellix/provider-contracts";
 
 /**
  * These validators are structural (ajv) PLUS semantic. The semantic rules are the ones worth
