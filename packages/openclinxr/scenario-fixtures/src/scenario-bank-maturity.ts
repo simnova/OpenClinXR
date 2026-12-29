@@ -1,3 +1,7 @@
+import {
+  bindScenarioEquipment,
+  type EquipmentBindingRow,
+} from "@openclinxr/equipment-binding";
 import type {
   Scenario,
 } from "@openclinxr/shared-schemas";
@@ -141,6 +145,19 @@ export type DynamicEncounterFactoryPlanningScenario = {
   assetNeedTypes: string[];
   factoryPlanningMetadataComplete: boolean;
   factoryPlanningMetadataBlockers: string[];
+  /**
+   * One row per authored equipment phrase: found (with the item), ambiguous
+   * (candidates kept), not available, or deliberately left out. An item a
+   * case asks for is never dropped silently.
+   */
+  equipmentBindingRows: EquipmentBindingRow[];
+  /**
+   * Unresolved required phrases for SHIPPED bank cases, shown as warnings.
+   * Shipped cases are not retro-blocked by this list; for a case that is not
+   * in the shipped bank the same phrases are blockers instead (see
+   * `equipment_unavailable` / `equipment_ambiguous` above).
+   */
+  equipmentBindingWarnings: string[];
   encounterFactoryInputSummary: {
     source: "scenario_definition_and_dialogue_seed_bank";
     scenarioBankOrder: number;
@@ -471,7 +488,31 @@ export function buildDynamicEncounterFactoryPlanningProjection(
       const maturityEntry = maturityByScenarioId.get(scenario.scenarioId);
       const dialogueSeedEntry = scenarioDialogueSeedBank.find((entry) => entry.scenarioId === scenario.scenarioId);
       const learnerUseBoundary = learnerUseBoundaryForScenario(scenario, activationEligibleScenarioIds);
-      const factoryPlanningMetadataBlockers = scenarioFactoryPlanningMetadataBlockers(scenario);
+      const equipmentBindingRows = bindScenarioEquipment(scenario);
+      const shippedScenarioIds = new Set(scenarioBank.map((entry) => entry.scenarioId));
+      const isShippedBankCase = shippedScenarioIds.has(scenario.scenarioId);
+      const unresolvedEquipment = equipmentBindingRows.filter(
+        (row) => row.status === "not_available" || row.status === "ambiguous",
+      );
+      const factoryPlanningMetadataBlockers = [
+        ...scenarioFactoryPlanningMetadataBlockers(scenario),
+        // A required phrase with no item, or with more than one possible
+        // item, blocks a NEW case's approval list. Shipped bank cases keep
+        // their current blockers and carry the same phrases as warnings.
+        ...(isShippedBankCase
+          ? []
+          : [
+              unresolvedEquipment.some((row) => row.status === "not_available")
+                ? "equipment_unavailable"
+                : undefined,
+              unresolvedEquipment.some((row) => row.status === "ambiguous")
+                ? "equipment_ambiguous"
+                : undefined,
+            ].filter((blocker): blocker is string => typeof blocker === "string")),
+      ];
+      const equipmentBindingWarnings = isShippedBankCase
+        ? unresolvedEquipment.map((row) => row.authoredPhrase)
+        : [];
       const encounterFactoryInputSummary = buildEncounterFactoryInputSummary(scenario, dialogueSeedEntry?.seeds ?? [], {
         scenarioBankOrder: index + 1,
         factorySelectionRole: scenario.scenarioId === anchorScenarioId
@@ -505,6 +546,8 @@ export function buildDynamicEncounterFactoryPlanningProjection(
         assetNeedTypes: uniqueSorted((scenario.assetNeeds ?? []).map((assetNeed) => assetNeed.assetType)),
         factoryPlanningMetadataComplete: factoryPlanningMetadataBlockers.length === 0,
         factoryPlanningMetadataBlockers,
+        equipmentBindingRows,
+        equipmentBindingWarnings,
         encounterFactoryInputSummary,
         humanoidPerformanceContract: buildHumanoidPerformanceContract(scenario, dialogueSeedEntry?.seeds ?? []),
         activationEligible: activationEligibleScenarioIds.has(scenario.scenarioId),

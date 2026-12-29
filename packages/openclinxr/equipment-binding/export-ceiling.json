@@ -1,0 +1,4 @@
+{
+  "ceiling": 2,
+  "notes": "New package (not a -lib part: several owners consume it) restored from the deleted asset-registry bindInitialSceneContents (3cfe0e4bc0^), adapted to the Scenario shape. Only the names production consumers use: bindScenarioEquipment and its row/input/status types. Shrink only."
+}

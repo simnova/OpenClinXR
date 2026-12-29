@@ -84,6 +84,23 @@ export const DynamicEncounterFactoryScenarioSchema = Type.Object({
   assetNeedTypes: Type.Array(Type.String({ minLength: 1 })),
   factoryPlanningMetadataComplete: Type.Boolean(),
   factoryPlanningMetadataBlockers: Type.Array(Type.String({ minLength: 1 })),
+  equipmentBindingRows: Type.Optional(Type.Array(Type.Object({
+    authoredPhrase: Type.String({ minLength: 1 }),
+    status: Type.Union([
+      Type.Literal("found"),
+      Type.Literal("ambiguous"),
+      Type.Literal("not_available"),
+      Type.Literal("intentionally_absent"),
+    ]),
+    boundEquipmentId: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
+    candidateEquipmentIds: Type.Array(Type.String({ minLength: 1 })),
+    precedence: Type.Union([
+      Type.Literal("authored_asset_need_id"),
+      Type.Literal("reviewed_alias"),
+      Type.Literal("unbound"),
+    ]),
+  }))),
+  equipmentBindingWarnings: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
   encounterFactoryInputSummary: Type.Object({
     source: Type.Literal("scenario_definition_and_dialogue_seed_bank"),
     scenarioBankOrder: Type.Integer({ minimum: 1 }),
