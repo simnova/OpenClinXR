@@ -5,7 +5,7 @@ export { initializeSession, layerFacts, profileFacts, sameProfile } from "./stag
 export { xrPixelProof } from "./stage0/proof.js";
 export { createRecord } from "./stage0/record.js";
 export { clockResolution, createFrameStore } from "./stage0/recorder.js";
-export { gradeCohort, gradeRun, median, pacing, quantile, validPose } from "./stage0/reducer.js";
+export { gradeCohort, gradeRun, median, quantile } from "./stage0/reducer.js";
 export { RENDER_OPTIONS, counts, createRoom, previewCamera } from "./stage0/scene.js";
 export type { Admission } from "./stage0/shell.js";
 export { createStage0 } from "./stage0/shell.js";

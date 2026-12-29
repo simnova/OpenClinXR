@@ -7,13 +7,13 @@ export function determinant(a: ArrayLike<number>, o = 0) {
   const [a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15] = m as [number,number,number,number,number,number,number,number,number,number,number,number,number,number,number,number];
   return a0*(a5*(a10*a15-a11*a14)-a9*(a6*a15-a7*a14)+a13*(a6*a11-a7*a10))-a4*(a1*(a10*a15-a11*a14)-a9*(a2*a15-a3*a14)+a13*(a2*a11-a3*a10))+a8*(a1*(a6*a15-a7*a14)-a5*(a2*a15-a3*a14)+a13*(a2*a7-a3*a6))-a12*(a1*(a6*a11-a7*a10)-a5*(a2*a11-a3*a10)+a9*(a2*a7-a3*a6));
 }
-export function validPose(frame: Pick<Stage0Frame, "head" | "viewCount" | "viewMatrices">) {
+function validPose(frame: Pick<Stage0Frame, "head" | "viewCount" | "viewMatrices">) {
   if (frame.viewCount !== 2 || frame.head.length !== 7 || frame.viewMatrices.length !== 64 || ![...frame.head, ...frame.viewMatrices].every(Number.isFinite)) return false;
   const norm = Math.hypot(...frame.head.slice(3));
   return norm > .99 && norm < 1.01 && [0, 16, 32, 48].every(o => Math.abs(determinant(frame.viewMatrices, o)) > 1e-8);
 }
 function sameCounts(a: ResourceCounts | null, b: ResourceCounts | null) { return !!a && !!b && ["geometries", "textures", "programs"].every(k => a[k as keyof ResourceCounts] === b[k as keyof ResourceCounts]); }
-export function pacing(receipts: number[], targetHz: number) {
+function pacing(receipts: number[], targetHz: number) {
   const intervals = receipts.slice(1).map((at, i) => at - receipts[i]!); const valid = receipts.length >= 2 && receipts.every(Number.isFinite) && intervals.every(dt => Number.isFinite(dt) && dt > 0) && Number.isFinite(targetHz) && targetHz > 0;
   if (!valid) return { valid: false, intervals, p95: null, median: null, maximum: null, observed: intervals.length, gapDeficit: null, cumulativeExpected: null, globalDeficit: null, E: null, denominator: null, estimatedMissedFraction: null, receiptCoverageRatio: null };
   const T = 1000 / targetHz; const observed = intervals.length; const gapDeficit = intervals.reduce((n, dt) => n + Math.max(0, Math.floor(dt / T + .5) - 1), 0); const cumulativeExpected = Math.floor((receipts.at(-1)! - receipts[0]!) / T + .5); const globalDeficit = Math.max(0, cumulativeExpected - observed); const E = Math.max(gapDeficit, globalDeficit);
