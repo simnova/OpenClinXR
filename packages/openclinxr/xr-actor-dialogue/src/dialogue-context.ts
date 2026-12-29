@@ -6,7 +6,7 @@ import type {
   HumanoidDialogueGazeTarget,
   HumanoidExpressionEmotion,
 } from "@openclinxr/xr-humanoid-animation";
-import type { ActorDialogueDeps, ActorDialogueSpeechDeps } from "./types.js";
+import type { ActorDialogueDeps, ActorDialogueSpeechDeps } from "@xr-actor-dialogue-lib/initial-dialogue";
 
 export function runtimeDialogueTurnForTraceTag(
   deps: Pick<ActorDialogueSpeechDeps, "encounterBundle">,

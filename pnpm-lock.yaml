@@ -2546,6 +2546,9 @@ importers:
       '@openclinxr/xr-trace-readiness':
         specifier: workspace:*
         version: link:../xr-trace-readiness
+      '@xr-actor-dialogue-lib/initial-dialogue':
+        specifier: workspace:*
+        version: link:../xr-actor-dialogue-lib/initial-dialogue
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -2559,6 +2562,37 @@ importers:
       three:
         specifier: 0.184.0
         version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-actor-dialogue-lib/initial-dialogue:
+    dependencies:
+      '@openclinxr/asset-registry':
+        specifier: workspace:*
+        version: link:../../asset-registry
+      '@openclinxr/xr-dialogue':
+        specifier: workspace:*
+        version: link:../../xr-dialogue
+      '@openclinxr/xr-humanoid-animation':
+        specifier: workspace:*
+        version: link:../../xr-humanoid-animation
+      '@openclinxr/xr-runtime-state':
+        specifier: workspace:*
+        version: link:../../xr-runtime-state
+      '@openclinxr/xr-trace-readiness':
+        specifier: workspace:*
+        version: link:../../xr-trace-readiness
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

@@ -1,5 +1,5 @@
 import { humanoidDialogueDurationMs as packageHumanoidDialogueDurationMs } from "@openclinxr/xr-humanoid-animation";
-import type { ActorDialogueSpeechDeps } from "./types.js";
+import type { ActorDialogueSpeechDeps } from "@xr-actor-dialogue-lib/initial-dialogue";
 
 export function humanoidDialogueDurationMs(
   deps: Pick<ActorDialogueSpeechDeps, "reviewCaptureMode">,

@@ -5,7 +5,7 @@ import type {
   ActorDialoguePlaybackEvidence,
   ActorDialogueSequence,
   ActorDialogueTurn,
-} from "./types.js";
+} from "@xr-actor-dialogue-lib/initial-dialogue";
 
 /** Slot seam for the single-domain speech clock. */
 export type SpeechClockSlot = {

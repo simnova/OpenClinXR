@@ -47,6 +47,9 @@
     },
     {
       "path": "../xr-trace-readiness"
+    },
+    {
+      "path": "../xr-actor-dialogue-lib/initial-dialogue"
     }
   ]
 }

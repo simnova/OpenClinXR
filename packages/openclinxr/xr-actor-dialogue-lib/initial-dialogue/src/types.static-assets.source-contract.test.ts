@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * IS-91 Clause D: source-contract assertions moved from apps/ui-xr/src/static-assets.test.ts.
- * Owns: packages/openclinxr/xr-actor-dialogue/src/types.ts
+ * Owns: packages/openclinxr/xr-actor-dialogue-lib/initial-dialogue/src/types.ts
  */
 describe('static-assets source contract: types', () => {
   it('contains required runtime wiring strings', () => {
@@ -17,5 +17,13 @@ describe('static-assets source contract: types', () => {
     expect(source).toContain("realGarmentNurseAssetPath");
     expect(source).toContain("schoolAgePatientAssetPath");
     expect(source).toContain("realGarmentPatientAssetPath");
+    expect(source).toContain("latestSequenceActorIds");
+    expect(source).toContain("actor_player_sample_fallback");
+    expect(source).toContain("scenePlacementEvidenceAllowed: false");
+    expect(source).toContain("learnerLaunchAllowed: false");
+    expect(source).toContain("questEvidenceRefreshAllowed: false");
+    expect(source).toContain("productionAssetReadinessClaimed: false");
+    expect(source).toContain("clinicalValidityClaimed: false");
+    expect(source).toContain("scoringValidityClaimed: false");
   });
 });

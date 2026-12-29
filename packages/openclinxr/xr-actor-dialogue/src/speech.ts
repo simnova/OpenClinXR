@@ -20,7 +20,7 @@ import {
 } from "./dialogue-context.js";
 import { humanoidDialogueDurationMs } from "./dialogue-duration.js";
 import { speechClockNowMs } from "./speech-clock.js";
-import type { ActorDialogueSpeechDeps } from "./types.js";
+import type { ActorDialogueSpeechDeps } from "@xr-actor-dialogue-lib/initial-dialogue";
 
 export function triggerHumanoidDialogueForTrace(
   deps: ActorDialogueSpeechDeps & {

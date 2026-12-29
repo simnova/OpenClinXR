@@ -219,8 +219,6 @@ packages/openclinxr/voice-gateway/src/actor-turn-execution.test.ts
 packages/openclinxr/voice-gateway/src/barge-in-appends-execution-not-plan.test.ts
 packages/openclinxr/voice-gateway/src/carry-learner-stt-interruption.test.ts
 packages/openclinxr/voice-gateway/src/the-learner-stt-emits-classifier-ready-transcripts.test.ts
-packages/openclinxr/xr-actor-dialogue/src/store.test.ts
-packages/openclinxr/xr-actor-dialogue/src/the-resolved-case-speaks-first.test.ts
 packages/openclinxr/xr-asset-loading/src/asset-loading.test.ts
 packages/openclinxr/xr-asset-loading/src/body-lod-initial.test.ts
 packages/openclinxr/xr-asset-loading/src/body-lod-parallel-initial.test.ts

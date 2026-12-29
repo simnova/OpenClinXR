@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/dialogue-context.source-contract.test.ts src/dialogue-context.static-assets.source-contract.test.ts src/playback-store.source-contract.test.ts src/playback.static-assets.source-contract.test.ts src/sequence-scheduler.static-assets.source-contract.test.ts src/speech.static-assets.source-contract.test.ts src/store.test.ts src/the-resolved-case-speaks-first.test.ts src/types.static-assets.source-contract.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/dialogue-context.source-contract.test.ts src/dialogue-context.static-assets.source-contract.test.ts src/playback-store.source-contract.test.ts src/playback.static-assets.source-contract.test.ts src/sequence-scheduler.static-assets.source-contract.test.ts src/speech.static-assets.source-contract.test.ts src/store.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
@@ -25,7 +25,8 @@
     "@openclinxr/xr-humanoid-animation": "workspace:*",
     "@openclinxr/xr-humanoid-animation-evidence": "workspace:*",
     "@openclinxr/xr-runtime-state": "workspace:*",
-    "@openclinxr/xr-trace-readiness": "workspace:*"
+    "@openclinxr/xr-trace-readiness": "workspace:*",
+    "@xr-actor-dialogue-lib/initial-dialogue": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

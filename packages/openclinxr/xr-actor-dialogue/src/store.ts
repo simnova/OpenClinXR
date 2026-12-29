@@ -20,7 +20,7 @@ import {
   scenarioDialogueEmotionContext,
 } from "./dialogue-context.js";
 import { humanoidDialogueDurationMs } from "./dialogue-duration.js";
-import { initialDialogueTextForSelectedScenario } from "./initial-dialogue.js";
+import { initialDialogueTextForSelectedScenario } from "@xr-actor-dialogue-lib/initial-dialogue";
 import {
   applyPedsActorPlayerSequenceListenerCues,
   dedupePedsActorPlayerRuntimeTurns,normalizePedsActorPlayerEmotion, 
@@ -35,7 +35,7 @@ import {
   triggerPedsActorPlayerRuntimeTurnForTrace,
   triggerPedsAdaptiveDialogueBranch
 } from "./playback.js";
-import type { PedsAdaptiveDialogueBranchResolution } from "./policy.js";
+import type { PedsAdaptiveDialogueBranchResolution } from "@xr-actor-dialogue-lib/initial-dialogue";
 import {
   triggerHumanoidDialogue,
   triggerHumanoidDialogueForTrace,
@@ -48,7 +48,7 @@ import type {
   ActorDialogueSequence,
   ActorDialogueSpeechDeps,
   ActorDialogueTurn,
-} from "./types.js";
+} from "@xr-actor-dialogue-lib/initial-dialogue";
 
 export type ActorDialogueStoreOptions = {
   encounterBundle: () => LearnerRuntimeAssetBundle;

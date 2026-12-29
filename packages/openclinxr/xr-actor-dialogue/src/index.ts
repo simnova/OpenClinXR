@@ -14,4 +14,4 @@ export type {
   ActorDialoguePlaybackEvidence,
   ActorDialogueSequence,
   ActorDialogueTurn,
-} from "./types.js";
+} from "@xr-actor-dialogue-lib/initial-dialogue";

@@ -8,9 +8,10 @@ import {
 import type { HumanoidSpeechEvidence } from "@openclinxr/xr-runtime-state";
 import { Group, Line, Mesh } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createActorDialogueStore } from "./index.js";
-import type { ActorDialogueStoreOptions } from "./store.js";
-import type { ActorDialogueAdaptiveEvidence, ActorDialogueSequence, ActorDialogueTurn } from "./types.js";
+import { createActorDialogueStore } from "@openclinxr/xr-actor-dialogue";
+
+type ActorDialogueStoreOptions = Parameters<typeof createActorDialogueStore>[0];
+import type { ActorDialogueAdaptiveEvidence, ActorDialogueSequence, ActorDialogueTurn } from "@xr-actor-dialogue-lib/initial-dialogue";
 
 function stubOptions(overrides: Partial<ActorDialogueStoreOptions> = {}): ActorDialogueStoreOptions {
   const bundle = createEdChestPainLocalLearnerRuntimeAssetBundle();

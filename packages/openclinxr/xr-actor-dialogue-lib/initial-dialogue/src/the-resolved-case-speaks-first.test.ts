@@ -1,6 +1,6 @@
 import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { describe, expect, it } from "vitest";
-import { initialDialogueTextForSelectedScenario } from "./initial-dialogue.js";
+import { initialDialogueTextForSelectedScenario } from "@xr-actor-dialogue-lib/initial-dialogue";
 
 /**
  * U7: the dialogue store's opening-line reader passes the app-held

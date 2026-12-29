@@ -3,7 +3,7 @@ import {
   applyPedsActorPlayerSequenceListenerCues as applyPackagePedsActorPlayerSequenceListenerCues,
   recordPedsActorPlayerRuntimePlaybackEvidence as recordPackagePlaybackEvidence,
 } from "@openclinxr/xr-trace-readiness";
-import type { PedsAdaptiveDialogueBranchResolution } from "./policy.js";
+import type { PedsAdaptiveDialogueBranchResolution } from "@xr-actor-dialogue-lib/initial-dialogue";
 import {
   type SequenceSchedulerHost,
   scheduleDurationGovernedSequence,
@@ -15,7 +15,7 @@ import type {
   ActorDialoguePlaybackEvidence,
   ActorDialogueSequence,
   ActorDialogueTurn,
-} from "./types.js";
+} from "@xr-actor-dialogue-lib/initial-dialogue";
 
 export function normalizePedsActorPlayerEmotion(emotion: string): HumanoidExpressionEmotion {
   const normalized = emotion.toLowerCase();
