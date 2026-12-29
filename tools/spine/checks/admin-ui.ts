@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   affectedContext,
   affectedPackageNames,
@@ -17,15 +17,25 @@ import {
 } from "../lib.js";
 import { failedTaskOutput } from "./unit.js";
 
-const PACKAGES = [
+type AdminPackage = { name: string; dir: string };
+
+/** The private parts of the admin packages (`ui-…-lib/<part>`), so a test moved into a part is still run here. */
+function adminParts(): AdminPackage[] {
+  return execFileSync("git", ["ls-files", "packages/openclinxr/ui-*-lib/*/package.json"], { cwd: REPO, encoding: "utf8" })
+    .split("\n")
+    .filter(Boolean)
+    .map((manifest) => ({ name: (JSON.parse(readFileSync(join(REPO, manifest), "utf8")) as { name: string }).name, dir: dirname(manifest) }))
+    .filter((part) => tsxFiles(part.dir).length > 0);
+}
+
+const PLANT_PACKAGE: AdminPackage = { name: "@openclinxr/ui-route-admin", dir: "packages/openclinxr/ui-route-admin" };
+const PACKAGES: readonly AdminPackage[] = [
   { name: "@openclinxr/ui-recipe-view", dir: "packages/openclinxr/ui-recipe-view" },
-  { name: "@openclinxr/ui-route-admin", dir: "packages/openclinxr/ui-route-admin" },
+  PLANT_PACKAGE,
   { name: "@openclinxr/ui-admin", dir: "apps/ui-admin" },
   { name: "@openclinxr/model-vetting-studio", dir: "apps/arena/model-vetting-studio" },
-  { name: "@ui-recipe-view-lib/graph-layout", dir: "packages/openclinxr/ui-recipe-view-lib/graph-layout" },
-] as const;
-
-type AdminPackage = (typeof PACKAGES)[number];
+  ...adminParts(),
+];
 
 /** .test.tsx only: each package's .test.ts files already run in the unit check. */
 function tsxFiles(dir: string): string[] {
@@ -115,7 +125,7 @@ export const adminUiCheck: Check = {
   },
   plant: async () => {
     // Planted break: a failing .test.tsx inside one admin package must be reported by the same runner.
-    const pkg = PACKAGES[1];
+    const pkg = PLANT_PACKAGE;
     const rel = "src/spine-admin-ui-plant.test.tsx";
     const planted = join(REPO, pkg.dir, rel);
     try {
