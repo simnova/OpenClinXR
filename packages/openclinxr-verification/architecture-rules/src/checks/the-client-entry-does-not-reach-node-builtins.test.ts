@@ -61,6 +61,8 @@ import { describe, expect, it } from "vitest";
 
 const REPO = repoRoot();
 const REGISTRY_SRC = resolve(REPO, "packages/openclinxr/asset-registry/src");
+// The function moved out of the registry; only the API reads it, so it is a part of that package.
+const MEASURED_GEOMETRY_SRC = resolve(REPO, "packages/openclinxr/rest-lib/measured-geometry/src");
 const CLIENT_ENTRY = resolve(REGISTRY_SRC, "index.ts");
 
 /**
@@ -140,12 +142,12 @@ describe("#715 the asset-registry client entry does not value-reach a node: buil
     const lastImport = importBlock.lastIndexOf("import ");
     expect(importBlock.slice(lastImport, lastImport + 12)).not.toContain("type");
     const impl = readFileSync(
-      resolve(REGISTRY_SRC, "measured-station-geometry-freshness-mod.ts"),
+      resolve(MEASURED_GEOMETRY_SRC, "measured-station-geometry-freshness.ts"),
       "utf8",
     );
     expect(impl).toMatch(/export function freshMeasuredTriangleCounts|export const freshMeasuredTriangleCounts/);
     const entry = readFileSync(
-      resolve(REGISTRY_SRC, "measured-station-geometry-freshness.ts"),
+      resolve(MEASURED_GEOMETRY_SRC, "index.ts"),
       "utf8",
     );
     expect(entry).toContain("freshMeasuredTriangleCounts");

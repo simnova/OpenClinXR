@@ -27,9 +27,9 @@ export {
   type ScenarioOptimizationEvidence,
 } from "./scenario-readiness-evidence.js";
 
-// #715: measured-station-geometry-freshness.js is node-only (node:crypto/fs/path) and must
+// #715: the measured-geometry freshness check is node-only (node:crypto/fs/path) and must
 // not be value-reachable from the "." client entry — browsers cannot resolve node: builtins.
-// Node consumers import "@openclinxr/asset-registry/measured-station-geometry-freshness".
+// It lives in @rest-lib/measured-geometry.
 // PSR-05: object-store stays node-only. Do not star-export it onto this barrel.
 // Historical type-only shape: export type {
 //   AssetObjectStore

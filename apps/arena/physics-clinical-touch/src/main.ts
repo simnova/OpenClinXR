@@ -14,6 +14,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+// @boundaries-ignore one folder constant shared with the capture tool that writes it
 import { PHYSICS_TOUCH_CAPTURE_OUTPUT_DIR } from "../../../../tools/openclinxr/evidence/physics-touch-capture-output.mjs";
 
 // Import from the contract package

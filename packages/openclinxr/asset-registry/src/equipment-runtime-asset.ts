@@ -28,7 +28,7 @@
  *
  * NODE-ONLY (node:fs). Not value-reachable from the "." client entry — consumers
  * import this module directly or via a package subpath, mirroring
- * measured-station-geometry-freshness.ts (#715).
+ * @rest-lib/measured-geometry.
  */
 
 import { createHash } from "node:crypto";

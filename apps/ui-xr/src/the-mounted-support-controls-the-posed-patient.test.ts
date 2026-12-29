@@ -23,6 +23,7 @@ import {
 } from "@openclinxr/xr-station-room";
 import { Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Scene } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// @boundaries-ignore the app replays the same source case the factory tools freeze
 import { sceneClosureCaseDocument } from "../../../tools/openclinxr/factory/scene-closure-case-source.js";
 
 /**

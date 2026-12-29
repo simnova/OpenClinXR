@@ -8,7 +8,7 @@ import {
   InMemoryAssetRegistry,
   MEASURED_STATION_GEOMETRY,
 } from "@openclinxr/asset-registry";
-import { freshMeasuredTriangleCounts } from "@openclinxr/asset-registry/measured-station-geometry-freshness";
+import { freshMeasuredTriangleCounts } from "@rest-lib/measured-geometry";
 import type { RuntimeAssetReviewDecision } from "@openclinxr/asset-registry/runtime-asset-review";
 import {
   buildEncounterRuntimeBundlePublicationMetadata,

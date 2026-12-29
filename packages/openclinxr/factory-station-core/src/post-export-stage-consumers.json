@@ -637,7 +637,7 @@
       "reader": "yes"
     },
     {
-      "file": "packages/openclinxr/asset-registry/src/measured-station-geometry-freshness-mod.ts",
+      "file": "packages/openclinxr/rest-lib/measured-geometry/src/measured-station-geometry-freshness.ts",
       "field": "fp.bytes",
       "proposed_pin": "accessor-digest",
       "reader": "no"

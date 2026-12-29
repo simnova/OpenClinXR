@@ -184,16 +184,13 @@ async function writeFixture(root: string, testDependsOn: string[], graph: Worksp
   // deleting dist changes it, so a warm-cache HIT is impossible and any
   // "restore" is really a rebuild.
   writeFileSync(join(root, ".gitignore"), "node_modules/\n.turbo/\ndist/\n*.tsbuildinfo\n");
-  // Trim the root-only //#gen prerequisite: the tiny fixture has no generate
-  // task, so keeping it would fail resolution; the trimmed set is explicit.
-  const fixtureBuildDependsOn = graph.buildDependsOn.filter((dep) => dep !== "//#gen");
   writeFileSync(
     join(root, "turbo.json"),
     JSON.stringify(
       {
         $schema: "https://turborepo.dev/schema.json",
         tasks: {
-          build: { dependsOn: fixtureBuildDependsOn, outputs: graph.buildOutputs },
+          build: { dependsOn: graph.buildDependsOn, outputs: graph.buildOutputs },
           test: { dependsOn: testDependsOn, outputs: [] },
         },
       },

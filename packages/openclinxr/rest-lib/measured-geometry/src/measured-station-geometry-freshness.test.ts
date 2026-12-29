@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { freshMeasuredTriangleCounts } from "@openclinxr/asset-registry/measured-station-geometry-freshness";
+import { freshMeasuredTriangleCounts } from "@rest-lib/measured-geometry";
 
 let root = "";
 afterEach(() => {

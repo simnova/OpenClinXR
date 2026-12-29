@@ -781,6 +781,9 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../packages/cellix/config-vitest
+      '@gltf-transform/core':
+        specifier: 'catalog:'
+        version: 4.3.0
       '@types/three':
         specifier: 'catalog:'
         version: 0.184.0
@@ -983,9 +986,6 @@ importers:
 
   packages/openclinxr/asset-registry:
     dependencies:
-      '@openclinxr/factory-station-core':
-        specifier: workspace:*
-        version: link:../factory-station-core
       '@openclinxr/scenario-fixtures':
         specifier: workspace:*
         version: link:../scenario-fixtures
@@ -1525,6 +1525,9 @@ importers:
       '@openclinxr/voice-gateway':
         specifier: workspace:*
         version: link:../voice-gateway
+      '@rest-lib/measured-geometry':
+        specifier: workspace:*
+        version: link:../rest-lib/measured-geometry
       hono:
         specifier: 4.12.33
         version: 4.12.33
@@ -1538,6 +1541,25 @@ importers:
       '@openclinxr/room-building':
         specifier: workspace:*
         version: link:../room-building
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/rest-lib/measured-geometry:
+    dependencies:
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../../factory-station-core
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1881,9 +1903,6 @@ importers:
       '@cellix/provider-contracts':
         specifier: workspace:*
         version: link:../../cellix/provider-contracts
-      '@openclinxr/factory-stations':
-        specifier: workspace:*
-        version: link:../factory-stations
       '@sinclair/typebox':
         specifier: 'catalog:'
         version: 0.34.49
@@ -1953,6 +1972,9 @@ importers:
       '@types/three':
         specifier: 'catalog:'
         version: 0.184.0
+      playwright:
+        specifier: 'catalog:'
+        version: 1.66.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2561,6 +2583,9 @@ importers:
       '@types/three':
         specifier: 'catalog:'
         version: 0.184.0
+      playwright:
+        specifier: 'catalog:'
+        version: 1.66.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2877,6 +2902,9 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      '@gltf-transform/core':
+        specifier: 'catalog:'
+        version: 4.3.0
       '@types/three':
         specifier: 'catalog:'
         version: 0.184.0
@@ -9933,7 +9961,7 @@ snapshots:
       entities: 6.0.1
       moo: 0.5.3
       nearley: 2.20.1
-      playwright: 1.65.1
+      playwright: 1.66.1
       three: 0.184.0
       zod: 4.6.6
     transitivePeerDependencies:

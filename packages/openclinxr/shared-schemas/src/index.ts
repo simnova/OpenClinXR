@@ -33,9 +33,6 @@ export {
 } from "./draft-fork.js";
 export { effectiveBreakAfterStationOrders } from "./exam-break-orders.js";
 export type {
-  ProductionStationId,
-} from "./factory-stations.js";
-export type {
   ActorCard,
   ActorPhenotype,
   ActorTurnExecution,

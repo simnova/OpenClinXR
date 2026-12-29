@@ -43,6 +43,7 @@ import { observeMountedApproachGeometry } from "@openclinxr/xr-humanoid-animatio
 import { buildStationEnvironment } from "@openclinxr/xr-station";
 import { Scene } from "three";
 import { describe, expect, it } from "vitest";
+// @boundaries-ignore three names only this test needs; see the note below
 import {
   ACCEPTED_SCENE_PLAN_REVIEW_NOT_EVIDENCE_FOR,
   privateKeysInProjection,
@@ -70,6 +71,7 @@ import {
 // stays a relative import: publishing its three names from `./accepted-scene-plan-review` would
 // raise that package over its export-surface ceiling, and every name it publishes has an
 // external consumer, so no offset exists (surface S9).
+// @boundaries-ignore the app replays the same source case the factory tools freeze
 import {
   SCENE_CLOSURE_CASE_ID,
   SCENE_CLOSURE_CASE_SOURCE_VERSION,

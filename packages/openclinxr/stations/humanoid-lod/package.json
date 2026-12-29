@@ -27,6 +27,7 @@
     "@cellix/config-vitest": "workspace:*",
     "@types/node": "catalog:",
     "@types/three": "catalog:",
+    "playwright": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

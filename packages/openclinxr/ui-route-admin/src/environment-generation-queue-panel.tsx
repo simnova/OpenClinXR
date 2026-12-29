@@ -64,7 +64,7 @@ export type EnvironmentGenerationQueuePanelProps = {
   onAddActor?: (payload: { actorId: string; compileNodeKind: "ActorVariant" }) => void;
   onBindEquipmentFixtureSlot?: (payload: { equipmentId: string; fixtureSlot: string }) => void;
   onAddTrellisModel?: (payload: { modelId: string; subjectId: string; packId: string }) => void;
-  onStationApply?: (stationId: import("@openclinxr/shared-schemas").ProductionStationId, value: Record<string, unknown>) => void;
+  onStationApply?: (stationId: import("@openclinxr/factory-station-core/catalog").ProductionStationId, value: Record<string, unknown>) => void;
   onAddNode?: (nodeId: string) => void;
   onRemoveNode?: (nodeId: string) => void;
   /**

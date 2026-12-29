@@ -1,0 +1,4 @@
+{
+  "ceiling": 1,
+  "notes": "Moved out of @openclinxr/asset-registry; only @openclinxr/rest uses it. Shrink only."
+}

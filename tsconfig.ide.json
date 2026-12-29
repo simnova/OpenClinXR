@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/rest-lib/measured-geometry"
+    },
+    {
       "path": "./apps/api"
     },
     {

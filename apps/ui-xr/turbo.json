@@ -4,12 +4,34 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads cross-package source files and tools/ paths; unresolved external inputs"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/packages/openclinxr/review-workflow/src/accepted-scene-plan-review-mod.ts",
+        "$TURBO_ROOT$/tools/openclinxr/factory/scene-closure-case-source.ts",
+        "$TURBO_ROOT$/tools/openclinxr/factory/mount-bundle-declared-content.ts",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml"
+      ],
+      "description": "Tests also read these files outside the package."
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads cross-package source files and tools/ paths; unresolved external inputs"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/packages/openclinxr/review-workflow/src/accepted-scene-plan-review-mod.ts",
+        "$TURBO_ROOT$/tools/openclinxr/factory/scene-closure-case-source.ts",
+        "$TURBO_ROOT$/tools/openclinxr/factory/mount-bundle-declared-content.ts",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml"
+      ],
+      "description": "Tests also read these files outside the package."
     }
   },
   "tags": [

@@ -174,7 +174,6 @@ packages/openclinxr/shared-schemas/src/child-safety.test.ts
 packages/openclinxr/shared-schemas/src/face-phenotype/hair-pigment-schema.test.ts
 packages/openclinxr/shared-schemas/src/reviewer-specialty.test.ts
 packages/openclinxr/shared-schemas/src/schemas.test.ts
-packages/openclinxr/shared-schemas/src/the-factory-station-schemas-validate.test.ts
 packages/openclinxr/shared-schemas/src/the-last-station-is-never-followed-by-a-break.test.ts
 packages/openclinxr/stations/face-realism/src/face-realism-shape-clauses-store-inputs.test.ts
 packages/openclinxr/stations/face-realism/src/face-realism-store-inputs.test.ts

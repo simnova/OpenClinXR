@@ -4,12 +4,28 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads cross-package apps/ui-xr dist/public assets (cross-package reads)"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/generated/peds_asthma_parent_anxiety_v1/learner-runtime-bundle.v1.json",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "description": "Tests also read these files outside the package."
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): reads cross-package apps/ui-xr dist/public assets (cross-package reads)"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/generated/peds_asthma_parent_anxiety_v1/learner-runtime-bundle.v1.json",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "description": "Tests also read these files outside the package."
     }
   },
   "tags": [

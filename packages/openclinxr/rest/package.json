@@ -48,6 +48,7 @@
     "@openclinxr/shared-schemas": "workspace:*",
     "@openclinxr/telemetry": "workspace:*",
     "@openclinxr/voice-gateway": "workspace:*",
+    "@rest-lib/measured-geometry": "workspace:*",
     "hono": "catalog:"
   }
 }

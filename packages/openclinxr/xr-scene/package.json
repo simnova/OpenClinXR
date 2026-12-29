@@ -45,11 +45,12 @@
     "three": "catalog:"
   },
   "devDependencies": {
+    "@cellix/config-typescript": "workspace:*",
+    "@cellix/config-vitest": "workspace:*",
+    "@gltf-transform/core": "catalog:",
     "@types/three": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "@cellix/config-vitest": "workspace:*",
-    "@cellix/config-typescript": "workspace:*"
+    "vitest": "catalog:"
   },
   "files": [
     "dist"

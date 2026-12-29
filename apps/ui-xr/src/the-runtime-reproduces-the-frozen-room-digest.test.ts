@@ -16,6 +16,7 @@ import { observeMountedApproachGeometry } from "@openclinxr/xr-humanoid-animatio
 import { buildStationEnvironment } from "@openclinxr/xr-station";
 import { type Object3D, Scene } from "three";
 import { describe, expect, it } from "vitest";
+// @boundaries-ignore the app replays the same source case the factory tools freeze
 import {
   SCENE_CLOSURE_CASE_ID,
   SCENE_CLOSURE_ENVIRONMENT_ID,
@@ -23,6 +24,7 @@ import {
   SCENE_CLOSURE_STATION_ID,
   sceneClosureCaseDocument,
 } from "../../../tools/openclinxr/factory/scene-closure-case-source.js";
+// @boundaries-ignore the test mounts the room with the capture tool's own code
 import { mountBundleDeclaredContent } from "../../../tools/openclinxr/factory/mount-bundle-declared-content.js";
 
 /**

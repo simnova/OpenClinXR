@@ -10,6 +10,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+// @boundaries-ignore one folder constant shared with the capture tool that writes it
 import { PHYSICS_TOUCH_CAPTURE_OUTPUT_DIR } from "../../../../../../tools/openclinxr/evidence/physics-touch-capture-output.mjs";
 
 // ---------------------------------------------------------------------------

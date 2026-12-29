@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, matchesGlob, relative, sep } from "node:path";
 import { buildOpenClinXrCapabilityRoutingMatrix } from "@openclinxr/capability-gateway";
@@ -791,6 +791,23 @@ describe("workspace architecture rules", () => {
     // Shared configuration really is an input of every package.
     expect(workspaceEntries).toEqual(["@cellix/config-typescript", "@cellix/config-vitest"]);
   });
+
+  it("re-runs everything only for files every task reads", () => {
+    // A file here restarts all tasks. A test that reads another root file lists it in its own inputs.
+    const turbo = JSON.parse(readFileSync(join(workspaceRoot, "turbo.json"), "utf8")) as {
+      globalDependencies: string[];
+      tasks: Record<string, unknown>;
+    };
+    expect(turbo.globalDependencies).toEqual(["tsconfig.base.json"]);
+    const scripts = (JSON.parse(readFileSync(join(workspaceRoot, "package.json"), "utf8")) as { scripts: object }).scripts;
+    const rootTasks = Object.keys(turbo.tasks).filter((task) => task.startsWith("//#")).map((task) => task.slice(3));
+    expect(rootTasks.filter((task) => !(task in scripts)), "a root task needs a root script").toEqual([]);
+  });
+
+  it("passes Turborepo's boundary check: imports stay inside a package or name a declared dependency", () => {
+    const result = spawnSync("pnpm", ["exec", "turbo", "boundaries"], { cwd: workspaceRoot, encoding: "utf8" });
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+  }, 60_000);
 
   it("keeps capability arena packages under the arena package directory", () => {
     const arenaPackageManifestPaths = capabilityArenaPackageRoots

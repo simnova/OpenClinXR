@@ -63,6 +63,9 @@
     },
     {
       "path": "../voice-gateway"
+    },
+    {
+      "path": "../rest-lib/measured-geometry"
     }
   ]
 }

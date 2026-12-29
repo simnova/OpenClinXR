@@ -4,12 +4,28 @@
   ],
   "tasks": {
     "test": {
-      "cache": false,
-      "description": "cache:false (fail-closed): git rev-parse HEAD probe and machine/tool dependent inputs; fail-closed"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-pipeline/environment/infinigen-single-room-extract.py",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/environment/infinigen-ob-triage.glb"
+      ],
+      "description": "Tests also read these files outside the package."
     },
     "test:unit": {
-      "cache": false,
-      "description": "cache:false (fail-closed): git rev-parse HEAD probe and machine/tool dependent inputs; fail-closed"
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/tools/openclinxr/asset-pipeline/environment/infinigen-single-room-extract.py",
+        "$TURBO_ROOT$/apps/ui-xr/public/xr-assets/environment/infinigen-ob-triage.glb"
+      ],
+      "description": "Tests also read these files outside the package."
     }
   },
   "tags": [
