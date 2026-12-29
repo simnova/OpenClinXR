@@ -10,13 +10,15 @@ import type {
  * Build the sampling-plan input for the seed form already loaded on the
  * /exam-forms page: the blueprint and the picked case per station come from
  * `getStep2CsSeedBlueprint` / `getStep2CsSeedStationRunQueue`, so no extra
- * fetch is made. The loaded queue carries no per-case construct tags, so
- * each picked case contributes empty coverage: the panel then reports every
- * configured blueprint requirement as a gap instead of claiming coverage
- * the page data cannot verify. Requirements are the blueprint's own topics:
- * each slot environment (minimumStations = slots requiring it) and each
- * required safety-critical trace tag. The other dimensions stay
- * unconfigured, which the panel reports as activation blockers.
+ * fetch is made. Each picked case contributes the coverage facts its queue
+ * item carries — its setting, safety-critical trace tags and actor roles,
+ * copied by the queue producer from the case record. A queue item without
+ * facts (an older payload, or a station with no case record behind it)
+ * contributes empty coverage, so the panel can only report those dimensions
+ * as not known rather than missing. Requirements are the blueprint's own
+ * topics: each slot environment (minimumStations = slots requiring it) and
+ * each required safety-critical trace tag. The other dimensions stay
+ * unconfigured; the panel names them instead of treating them as gaps.
  * Returns undefined when no station has a picked case.
  */
 export function buildSeedBlueprintCoverageInput(
@@ -34,7 +36,7 @@ export function buildSeedBlueprintCoverageInput(
       // governance_blocked cases are approved scenarios whose governance
       // gate fails elsewhere on the page; draft_blocked are not approved.
       status: station.status === "draft_blocked" ? "draft" : "approved",
-      coverage: emptyCoverage(),
+      coverage: coverageFromFacts(station.coverageFacts),
     };
     return [{ slotId: station.slotId, scenario }];
   });
@@ -79,12 +81,14 @@ function environmentRequirements(blueprint: ExamBlueprint): SamplingPlanCoverage
   );
 }
 
-function emptyCoverage(): SamplingPlanCoverage {
+function coverageFromFacts(
+  facts: ExamStationRunQueue["stationQueue"][number]["coverageFacts"],
+): SamplingPlanCoverage {
   return {
     specialty: [],
-    environment: [],
-    actor_role: [],
-    safety_critical_event: [],
+    environment: facts?.environmentId ? [facts.environmentId] : [],
+    actor_role: facts?.actorRoles ?? [],
+    safety_critical_event: facts?.safetyCriticalTraceTags ?? [],
     communication: [],
     reasoning: [],
     synthesis: [],

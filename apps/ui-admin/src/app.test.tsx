@@ -670,24 +670,59 @@ describe("AdminApp", () => {
     }
   });
 
-  it("shows blueprint coverage gaps for the picked seed cases on the exam forms page", async () => {
-    render(<AdminApp initialPath="/exam-forms" controlPlaneClient={fakeControlPlaneClient()} />);
+  it("shows what the picked shipped cases really cover on the exam forms page", async () => {
+    render(
+      <AdminApp
+        initialPath="/exam-forms"
+        controlPlaneClient={clientWithCoverageStationOne({
+          scenarioId: "ed_chest_pain_priority_v1",
+          status: "activation_ready",
+          coverageFacts: ED_COVERAGE_FACTS,
+        })}
+      />,
+    );
 
-    const panel = await screen.findByLabelText("Blueprint sampling-plan activation");
-    expect(within(panel).getByText("Activation blocked")).toBeInTheDocument();
-    expect(within(panel).getByLabelText("Pinned sampling-plan revisions")).toHaveTextContent(
-      "ed_chest_pain_priority_v1@1",
+    const panel = await screen.findByLabelText("Blueprint coverage");
+    const topics = within(panel).getByLabelText("Coverage requirements and gaps");
+    expect(topics).toHaveTextContent("Covered");
+    expect(topics).toHaveTextContent("Environment: ed_exam_bay_v1");
+    expect(topics).toHaveTextContent("Station 1: ed_chest_pain_priority_v1@1");
+    expect(topics).toHaveTextContent("Safety-critical event: ecg_request");
+    expect(topics).toHaveTextContent("Missing");
+    expect(topics).toHaveTextContent("Environment: sports_medicine_clinic_room_v1");
+    expect(topics).toHaveTextContent("Safety-critical event: stroke_team_activation");
+    expect(topics).toHaveTextContent("Not known");
+    expect(topics).toHaveTextContent("hold no information about specialty");
+    expect(panel).toHaveTextContent("Station 3: this case is still a draft.");
+    expect(within(panel).queryAllByRole("button")).toHaveLength(0);
+    expect(panel.textContent).not.toContain("scenario_revision_not_approved");
+    expect(panel.textContent).not.toContain("coverage_gap");
+    expect(panel.textContent).not.toContain("Activation blocked");
+    expect(panel.textContent).not.toContain("sampling_plan_activation_not_persisted_on_seed_page");
+  });
+
+  it("changes the coverage panel when another shipped case is picked for the station", async () => {
+    render(
+      <AdminApp
+        initialPath="/exam-forms"
+        controlPlaneClient={clientWithCoverageStationOne({
+          scenarioId: "ed_stroke_alert_handoff_v1",
+          status: "draft_blocked",
+          coverageFacts: STROKE_COVERAGE_FACTS,
+        })}
+      />,
     );
-    expect(within(panel).getByLabelText("Coverage requirements and gaps")).toHaveTextContent(
-      "13 blueprint coverage gaps block activation",
-    );
-    expect(within(panel).getByLabelText("Coverage requirements and gaps")).toHaveTextContent(
-      "Safety-critical event: stroke_team_activation",
-    );
-    expect(within(panel).getByText("Unconfigured blueprint dimensions block activation")).toBeInTheDocument();
-    expect(within(panel).getByLabelText("Sampling-plan activation blockers")).toHaveTextContent(
-      "scenario_revision_not_approved:station_3:draft_scenario_3",
-    );
+
+    const panel = await screen.findByLabelText("Blueprint coverage");
+    const topics = within(panel).getByLabelText("Coverage requirements and gaps");
+    expect(topics).toHaveTextContent("Covered");
+    expect(topics).toHaveTextContent("Safety-critical event: stroke_team_activation");
+    expect(topics).toHaveTextContent("Station 1: ed_stroke_alert_handoff_v1@1");
+    expect(topics).toHaveTextContent("Missing");
+    expect(topics).toHaveTextContent("Environment: ed_exam_bay_v1");
+    expect(topics).toHaveTextContent("Safety-critical event: ecg_request");
+    expect(topics.textContent).not.toContain("ed_chest_pain_priority_v1");
+    expect(panel).toHaveTextContent("Station 1: this case is still a draft.");
   });
 
   it("shows no blueprint coverage panel when no station has a picked case", async () => {
@@ -706,7 +741,7 @@ describe("AdminApp", () => {
     render(<AdminApp initialPath="/exam-forms" controlPlaneClient={client} />);
 
     expect(await screen.findByText("12 stations")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Blueprint sampling-plan activation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Blueprint coverage")).not.toBeInTheDocument();
   });
 
   it("creates a review snapshot from the station run queue", async () => {
@@ -990,6 +1025,92 @@ function fakeRealtimeVoicePosture() {
     },
   };
 }
+
+type CoverageFactsFixture = {
+  environmentId: string | null;
+  safetyCriticalTraceTags: string[];
+  requiredTraceTags: string[];
+  actorRoles: string[];
+};
+
+function clientWithCoverageStationOne(stationOne: {
+  scenarioId: string;
+  status: "activation_ready" | "draft_blocked";
+  coverageFacts: CoverageFactsFixture;
+}): AdminControlPlaneClient & FacultyCompileLockClient {
+  const client = fakeControlPlaneClient();
+  const baseBlueprint = client.getStep2CsSeedBlueprint;
+  client.getStep2CsSeedBlueprint = async () => ({
+    ...(await baseBlueprint()),
+    stationSlots: Array.from({ length: 12 }, (_, index) => ({
+      slotId: `station_${index + 1}`,
+      order: index + 1,
+      label: `Station ${index + 1}`,
+      requiredEnvironmentIds: [
+        index === 0
+          ? "ed_exam_bay_v1"
+          : index === 1
+            ? "sports_medicine_clinic_room_v1"
+            : `environment_${index + 1}`,
+      ],
+      requiredTraceTags: [`trace_${index + 1}`],
+    })),
+    requiredSafetyCriticalTraceTags: ["ecg_request", "stroke_team_activation"],
+  });
+  const baseQueue = client.getStep2CsSeedStationRunQueue;
+  client.getStep2CsSeedStationRunQueue = async () => {
+    const queue = await baseQueue();
+    return {
+      ...queue,
+      stationQueue: queue.stationQueue.map((station, index) =>
+        index === 0
+          ? {
+              ...station,
+              scenarioId: stationOne.scenarioId,
+              status: stationOne.status,
+              blockers: stationOne.status === "activation_ready" ? [] : ["scenario_not_approved"],
+              coverageFacts: stationOne.coverageFacts,
+            }
+          : station,
+      ),
+    };
+  };
+  return client;
+}
+
+const ED_COVERAGE_FACTS: CoverageFactsFixture = {
+  environmentId: "ed_exam_bay_v1",
+  safetyCriticalTraceTags: ["vitals_review", "ecg_request", "urgent_escalation", "team_communication"],
+  requiredTraceTags: [
+    "history_opqrst",
+    "risk_factor_question",
+    "associated_symptom_question",
+    "vitals_review",
+    "ecg_request",
+    "urgent_escalation",
+    "team_communication",
+    "family_communication",
+    "empathy_statement",
+    "patient_note_submitted",
+  ],
+  actorRoles: ["patient", "family", "nurse"],
+};
+
+const STROKE_COVERAGE_FACTS: CoverageFactsFixture = {
+  environmentId: "ed_stroke_bay_v1",
+  safetyCriticalTraceTags: ["last_known_well", "stroke_team_activation", "oral_handoff"],
+  requiredTraceTags: [
+    "last_known_well",
+    "focused_neuro_assessment",
+    "anticoagulant_question",
+    "glucose_or_vitals_review",
+    "stroke_team_activation",
+    "oral_handoff",
+    "family_communication",
+    "patient_note_submitted",
+  ],
+  actorRoles: ["patient", "family", "nurse", "consultant"],
+};
 
 function fakeControlPlaneClient(): AdminControlPlaneClient & FacultyCompileLockClient {
   return {

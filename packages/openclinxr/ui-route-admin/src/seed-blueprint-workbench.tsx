@@ -483,11 +483,7 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
       <ExamFormRehearsalPanel stationRunQueue={state.stationRunQueue} />
 
       {blueprintCoverageInput ? (
-        <BlueprintCoveragePanel
-          input={blueprintCoverageInput}
-          reviewerId="admin_seed_reviewer"
-          onPersistActivation={() => ({ ok: false, reason: "sampling_plan_activation_not_persisted_on_seed_page" })}
-        />
+        <BlueprintCoveragePanel input={blueprintCoverageInput} readOnly />
       ) : null}
 
       {snapshotState.status === "saved" ? <Alert type="success" title="Review snapshot saved" description={snapshotState.snapshotId} showIcon /> : null}
