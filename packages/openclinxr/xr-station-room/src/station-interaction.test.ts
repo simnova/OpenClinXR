@@ -1,7 +1,12 @@
 import { Mesh, PerspectiveCamera } from "three";
 import { beforeEach, describe, expect, it } from "vitest";
-import { wireStationPointerInteraction } from "./index.js";
-import type { StationClinicalTouchSource } from "./index-mod.js";
+import { wireStationPointerInteraction } from "@openclinxr/xr-station-room";
+
+// The touch source type is not published on its own; derive it from the
+// published wiring function's context type instead of importing the internal module.
+type StationClinicalTouchSource = Parameters<
+  Parameters<typeof wireStationPointerInteraction>[0]["tryClinicalTouchFromNdc"]
+>[3];
 
 /**
  * The desktop pointer ray is the path a HEADLESS capture drives, so a defect here is invisible in

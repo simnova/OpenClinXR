@@ -323,8 +323,6 @@ packages/openclinxr/xr-scene/src/strand-hair/hair-multiple-scattering.test.ts
 packages/openclinxr/xr-scene/src/strand-hair/load-strand-hair.test.ts
 packages/openclinxr/xr-scene/src/strand-hair/resolved-hair-pass.test.ts
 packages/openclinxr/xr-scene/src/strand-hair/strand-hair.test.ts
-packages/openclinxr/xr-station-room/src/index.test.ts
-packages/openclinxr/xr-station-room/src/station-interaction.test.ts
 packages/openclinxr/xr-station/src/actor-movement.test.ts
 packages/openclinxr/xr-station/src/api-client.test.ts
 packages/openclinxr/xr-station/src/capture-shadow-map.test.ts
