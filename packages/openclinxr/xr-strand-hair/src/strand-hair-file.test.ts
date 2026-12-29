@@ -1,18 +1,19 @@
-/** Parser round trip, rejection cases, and bakeHairOcclusion conservation. */
+/** Parser round trip, rejection cases, bakeHairOcclusion conservation, and childPoint parity with the Metal/Go reference. */
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { StrandHairData } from "@openclinxr/xr-strand-hair";
 import {
   bakeHairOcclusion,
+  childPoint,
+  childPointDrawn,
   HAIR_BODY_PROJECTION_FREE_WIDTH,
   hasTiedFlatSection,
   parseStrandHair,
 } from "@openclinxr/xr-strand-hair";
 
-// Test-local expectations for geometry the published entry no longer exposes
-// directly (child-point reconstruction and body-capsule projection stay
-// unpublished: no outside production consumer). The local helpers compute
+// Test-local expectations for geometry the published entry does not expose
+// (body-capsule projection has no outside consumer). The local helpers compute
 // expected values independently; the assertions compare them against the
 // published bakeHairOcclusion output, so a change in the production
 // reconstruction/projection still fails these tests.
@@ -33,7 +34,7 @@ function guideAtLocal(
 }
 
 /** Child point at an explicit length scale. Frizz must be 0 in caller data
- * (the frizz hash is part of the unpublished reconstruction). */
+ * (frizz is covered by the golden childPoint cases). */
 function childPointLocal(
   data: StrandHairData, child: number, t: number, lengthScale: number,
 ): [number, number, number] {
@@ -620,6 +621,24 @@ describe("bakeHairOcclusion", () => {
     expect(world.densityRawStats.escapedWeight).toBe(0);
   });
 
+  it("A34 S1: a sheared groom deposits its lengths as they are in the world", () => {
+    const data = ballData();
+    // Column-major: x is stretched, and y and z lean into the other axes.
+    const m = new Float32Array([1.2, 0, 0, 0, 0.5, 0.8, 0, 0, -0.3, 0.4, 0.9, 0, 0, 0, 0, 1]);
+    const world = bakeHairOcclusion(data, undefined, undefined, { groomMatrixWorld: m });
+    const at = (g: number, k: number, row: number): number =>
+      [0, 1, 2].reduce((sum, col) => sum + (m[col * 4 + row] as number) * (data.guides[(g * data.pointsPerGuide + k) * 4 + col] as number), 0);
+    const diamAt = (t: number): number => data.baseWidth * (1 + (data.tipWidth - 1) * t);
+    let intended = 0;
+    for (let g = 0; g < data.guideCount; g++) {
+      for (let k = 0; k < 5; k++) {
+        const len = Math.hypot(...[0, 1, 2].map((row) => at(g, k + 1, row) - at(g, k, row)));
+        intended += len * ((diamAt(k / 5) + diamAt((k + 1) / 5)) / 2);
+      }
+    }
+    expect(Math.abs(world.densityRawStats.depositedWeight - intended) / intended).toBeLessThanOrEqual(0.001);
+  });
+
   it("A30: raw grid deposits every drawn child at LOD0 nodes (child source)", () => {
     const base = ballData();
     const kids = 7;
@@ -735,6 +754,9 @@ describe("bakeHairOcclusion", () => {
     expect(Math.abs(shortOcc.densityRawStats.depositedWeight - intendedShort) / intendedShort).toBeLessThanOrEqual(0.001);
     const fullOcc = bakeHairOcclusion({ ...data, childSeed: new Uint32Array([0]) });
     expect(fullOcc.densityRawStats.depositedWeight).toBeGreaterThan(shortOcc.densityRawStats.depositedWeight * 5);
+    // The points themselves: 0.06 of the 0.3 m guide against the full strand.
+    expect(childPointDrawn(data, 0, 1)[1]).toBeCloseTo(0.018, 6);
+    expect(childPoint(data, 0, 1)[1]).toBeCloseTo(0.3, 6);
   });
 
   it("A27: bake from deformed guide override moves density and rejects length mismatch", () => {
@@ -745,11 +767,133 @@ describe("bakeHairOcclusion", () => {
     const occRest = bakeHairOcclusion(data);
     expect(occ.plus).not.toEqual(occRest.plus);
     expect(() => bakeHairOcclusion(data, new Float32Array(4))).toThrow(/guides override/);
+    // childPoint with the override follows the moved guides exactly.
+    const p = childPoint({ ...data, childCount: 1, childG0: new Uint16Array([0]), childG1: new Uint16Array([0]), childG2: new Uint16Array([0]), childW0: new Float32Array([1]), childW1: new Float32Array([0]), childSeed: new Uint32Array([0]), childLengthScale: new Float32Array([1]) }, 0, 0, moved);
+    expect(p[0]).toBeCloseTo((moved[0] as number), 6);
   });
 });
 
-// Dropped in the SP2 extraction: the direct childPoint golden-point cases
-// (tiny.cxrhair child 0 at t=0/0.37/1 and the out-of-range rejection) tested
-// an unpublished helper whose points are not observable through the
-// published entry -- bakeHairOcclusion only exposes their aggregate deposited
-// weight, which the child-source bake cases above still assert.
+describe("childPoint", () => {
+  // Inputs: internal/hair/testdata/tiny.cxrhair child 0 (guides 11, 20, 1,
+  // w0 0.4196130931377411, w1 0.4134816825389862, seed 1729966590, lengthScale
+  // 0.9308767914772034, header clump 0.3499999940395355, frizz 0.004000000189989805).
+  // Outputs: internal/hair/testdata/tiny_golden.json points[0..2].
+  const tinyGuides: number[][] = [
+    [0.07283324748277664, 0.020201202481985092, 0.021261386573314667,
+      0.07677815854549408, 0.016178099438548088, 0.010993923991918564,
+      0.08176151663064957, 0.012038989923894405, 0.0011679226299747825,
+      0.08451991528272629, 0.007037039380520582, -0.009035656228661537,
+      0.08363984525203705, 0.0015165022341534495, -0.01938268356025219,
+      0.08152812719345093, -0.003886982100084424, -0.029621370136737823,
+      0.07831732928752899, -0.009085763245821, -0.03967849165201187,
+      0.07398070394992828, -0.014041650108993053, -0.04943093657493591,
+      0.0688210129737854, -0.020512787625193596, -0.05767626687884331,
+      0.06426933407783508, -0.030592158436775208, -0.06130353733897209,
+      0.060446884483098984, -0.041706331074237823, -0.06130588799715042,
+      0.05824102461338043, -0.05316673591732979, -0.06247302144765854,
+      0.05768483504652977, -0.06491933763027191, -0.06276730448007584,
+      0.05755218490958214, -0.07669134438037872, -0.06283748894929886,
+      0.05752049759030342, -0.0884644165635109, -0.06285426020622253,
+      0.05751265585422516, -0.10023754090070724, -0.06285841017961502],
+    [0.07061091810464859, 0.03831431269645691, 0.0013762409798800945,
+      0.0732688382267952, 0.032436225563287735, -0.013833340257406235,
+      0.07490797340869904, 0.025034276768565178, -0.028475098311901093,
+      0.07211269438266754, 0.015985747799277306, -0.04201984032988548,
+      0.06727597117424011, 0.006268166471272707, -0.05446117743849754,
+      0.0626206248998642, -0.007395673077553511, -0.06212998926639557,
+      0.05935659632086754, -0.02350151166319847, -0.06332599371671677,
+      0.05561648681759834, -0.03948008269071579, -0.06134483590722084,
+      0.05344177410006523, -0.055848557502031326, -0.06131666898727417,
+      0.05302111431956291, -0.07238700240850449, -0.061322178691625595,
+      0.05294118070562782, -0.08893173933029175, -0.06132322549819946,
+      0.052925996482372284, -0.10547670722007751, -0.06132342666387558,
+      0.052923109382390976, -0.12202168256044388, -0.061323463916778564,
+      0.0529225617647171, -0.13856665790081024, -0.06132347136735916,
+      0.052922457456588745, -0.1551116406917572, -0.06132347136735916,
+      0.05292243883013725, -0.17165660858154297, -0.06132347136735916],
+    [0.06063595041632652, 0.03135218843817711, 0.04929075762629509,
+      0.06720341742038727, 0.02766471356153488, 0.039323993027210236,
+      0.0736301839351654, 0.023670528085039687, 0.02937130630016327,
+      0.07796622067689896, 0.0188902635127306, 0.018692731857299805,
+      0.07984596490859985, 0.01362693589180708, 0.007502724416553974,
+      0.080451101064682, 0.008281273767352104, -0.0037887936923652887,
+      0.07979004085063934, 0.0029185062739998102, -0.015069053508341312,
+      0.07786019891500473, -0.0023980371188372374, -0.026225222274661064,
+      0.07462486624717712, -0.007601680234074593, -0.03712908551096816,
+      0.07010676711797714, -0.012665776535868645, -0.047634683549404144,
+      0.06454834342002869, -0.019288428127765656, -0.05657196044921875,
+      0.059380825608968735, -0.029679296538233757, -0.060872189700603485,
+      0.05506573244929314, -0.04138796776533127, -0.061194222420454025,
+      0.05321427434682846, -0.053719669580459595, -0.061717454344034195,
+      0.05284472182393074, -0.06622660905172757, -0.061821892857551575,
+      0.05277156084790225, -0.07874038070440292, -0.06184256821870804],
+  ];
+  function tinyData(): StrandHairData {
+    const p = 16;
+    const guides = new Float32Array(24 * p * 4);
+    const order = [11, 20, 1];
+    order.forEach((g, gi) => {
+      const xyz = tinyGuides[gi] as number[];
+      for (let i = 0; i < p; i++) {
+        guides[(g * p + i) * 4] = xyz[i * 3] as number;
+        guides[(g * p + i) * 4 + 1] = xyz[i * 3 + 1] as number;
+        guides[(g * p + i) * 4 + 2] = xyz[i * 3 + 2] as number;
+        guides[(g * p + i) * 4 + 3] = i / (p - 1);
+      }
+    });
+    return {
+      guideCount: 24,
+      pointsPerGuide: p,
+      childCount: 1,
+      baseWidth: 0.00011999999696854502,
+      tipWidth: 0.30000001192092896,
+      clump: 0.3499999940395355,
+      frizz: 0.004000000189989805,
+      boundsMin: [-0.08, -0.27, -0.1],
+      boundsMax: [0.09, 0.1, 0.08],
+      guides,
+      childG0: new Uint16Array([11]),
+      childG1: new Uint16Array([20]),
+      childG2: new Uint16Array([1]),
+      childW0: new Float32Array([0.4196130931377411]),
+      childW1: new Float32Array([0.4134816825389862]),
+      childSeed: new Uint32Array([1729966590]),
+      childLengthScale: new Float32Array([0.9308767914772034]),
+      childWidthScale: new Float32Array([1]),
+      lods: [],
+      skull: null,
+    };
+  }
+
+  const golden: Array<{ t: number; p: [number, number, number] }> = [
+    { t: 0, p: [0.06987856238933898, 0.02955179958192289, 0.017717491579046576] },
+    { t: 0.37, p: [0.07247390576815388, -0.006737201218804067, -0.03788089443468928] },
+    { t: 1, p: [0.05872892326599175, -0.10023982446916385, -0.06411500977815333] },
+  ];
+  for (const { t, p } of golden) {
+    it(`matches golden child 0 at t=${t}`, () => {
+      const got = childPoint(tinyData(), 0, t);
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs((got[k] as number) - (p[k] as number))).toBeLessThan(2e-6);
+      }
+    });
+  }
+
+  it("follows moved guides, in the points and in the occlusion bake", () => {
+    const data = tinyData();
+    const moved = data.guides.map((v, i) => (i % 4 === 0 ? v + 0.05 : v));
+    const rest = childPoint(data, 0, 0.37);
+    const got = childPoint(data, 0, 0.37, moved);
+    expect(got[0] - rest[0]).toBeCloseTo(0.05, 6);
+    expect(got[1]).toBeCloseTo(rest[1], 6);
+    const drawn: StrandHairData = {
+      ...data,
+      lods: [{ source: 0, strands: 1, segments: 4, widthScale: 1, maxDistance: Infinity, physics: false, gravity: false }],
+    };
+    expect(bakeHairOcclusion(drawn, moved).plus).not.toEqual(bakeHairOcclusion(drawn).plus);
+  });
+
+  it("rejects a child index out of range", () => {
+    expect(() => childPoint(tinyData(), 5, 0)).toThrow();
+  });
+});

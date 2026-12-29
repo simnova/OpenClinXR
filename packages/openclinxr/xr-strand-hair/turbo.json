@@ -1,4 +1,30 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/generated-humanoids/**"
+      ]
+    },
+    "test:unit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/apps/ui-xr/public/generated-humanoids/**"
+      ]
+    }
+  },
+  "tags": [
+    "internal"
+  ]
 }

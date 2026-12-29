@@ -19,6 +19,8 @@
       "TransportFrame",
       "bakeHairOcclusion",
       "buildConservativeDensity",
+      "childPoint",
+      "childPointDrawn",
       "computePointOpticalDepth",
       "createStrandHairCapsuleProvider",
       "createStrandHairMotion",
@@ -33,8 +35,8 @@
       "strandHairSimTopology",
       "transformWorldDirToFrame",
       "transformWorldPointToFrame",
-      "transposeMat3RowMajor",
-      "transportFrameFromMatrix4"
+      "transportFrameFromMatrix4",
+      "transposeMat3RowMajor"
     ]
   }
 }

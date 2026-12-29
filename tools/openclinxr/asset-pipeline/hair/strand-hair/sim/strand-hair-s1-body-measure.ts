@@ -20,6 +20,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
+  childPoint,
   createStrandHairCapsuleProvider,
   fitStrandHairBodyCapsules,
   parseStrandHair,
@@ -31,7 +32,7 @@ import {
   type StrandHairData,
   type StrandHairSkull,
 } from "@openclinxr/xr-strand-hair";
-import { runtimeChildPoint, sampledChildren2Percent } from "./strand-hair-s1-measure.js";
+import { sampledChildren2Percent } from "./strand-hair-s1-measure.js";
 
 type Vec3 = [number, number, number];
 type AttachmentIndex = Record<string, { headBone: string; headLocalToBone: number[] }>;
@@ -372,7 +373,7 @@ async function main(): Promise<void> {
       for (const child of childSample) {
         // t=0 is the child interpolation of those same fixed roots.
         for (let segment = 1; segment <= 31; segment++) {
-          const reconstructed = runtimeChildPoint(data, points, child, segment / 31);
+          const reconstructed = childPoint(data, child, segment / 31, points);
           const cs = (segment / 31) * (data.childLengthScale[child] as number);
           const cw0 = data.childW0[child] as number, cw1 = data.childW1[child] as number;
           const childFree = cw0 * guideFreeAt(points, data, data.childG0[child] as number, cs)

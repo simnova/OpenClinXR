@@ -8,14 +8,15 @@
  * production, and this package is strict under the recursive public-interface rules
  * (absent from the existing-packages manifest, so automatically new) — every name
  * below must keep a non-test consumer outside this package, and tests import this
- * package only through this public entry. Internal helpers (child-point
- * reconstruction, capsule projection, raw mat3/frame derivations, segment deposit
+ * package only through this public entry. Internal helpers (capsule projection, raw mat3/frame derivations, segment deposit
  * and density sampling primitives, skin-binding thresholds) stay in their
  * implementation modules unpublished.
  */
 export type { StrandHairData, StrandHairSkull } from "./strand-hair-file.js";
 export {
   bakeHairOcclusion,
+  childPoint,
+  childPointDrawn,
   HAIR_BODY_PROJECTION_FREE_WIDTH,
   hasTiedFlatSection,
   parseStrandHair,

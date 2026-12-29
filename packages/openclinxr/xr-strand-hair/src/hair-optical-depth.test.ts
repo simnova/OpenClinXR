@@ -24,6 +24,13 @@ function relErr(a: number, b: number): number {
 }
 
 describe("A30 conservative deposition", () => {
+  it("refuses a density array smaller than its grid, and a grid without a cell size", () => {
+    const ray = { origin: [0, 0, 0], dir: [1, 0, 0] } as const;
+    const grid: DensityGridSpec = { min: [0, 0, 0], cell: 0.01, nx: 2, ny: 2, nz: 2 };
+    expect(() => integrateOpticalDepth({ ...ray, grid, kappa: new Float32Array(3) })).toThrow(/values length/);
+    expect(() => integrateOpticalDepth({ ...ray, grid: { ...grid, cell: 0 }, kappa: new Float32Array(8) })).toThrow(/cell/);
+  });
+
   it("constant-diameter straight fibre: 1/2/4/16 intervals conserve integral", () => {
     const len = 0.1;
     const diam = 0.0002;

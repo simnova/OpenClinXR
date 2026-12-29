@@ -148,26 +148,6 @@ function releasedGate(data: StrandHairData, preload: PreloadVariant): ShapeMetri
   return shapeWithJitter(data, sim, advance(sim, 360, 60, () => identity));
 }
 function pcgHash(input: number): number { const v = (Math.imul(input, 747796405) + 2891336453) >>> 0; const word = Math.imul((((v >>> ((v >>> 28) + 4)) ^ v) >>> 0), 277803737) >>> 0; return ((word >>> 22) ^ word) >>> 0; }
-function rand01(seed: number, k: number): number { return pcgHash((seed ^ Math.imul(k, 0x9E3779B9)) >>> 0) / 4294967296; }
-function guideAt(points: Float32Array, data: StrandHairData, guide: number, s: number): Vec3 {
-  const x = Math.max(0, Math.min(1, s)) * (data.pointsPerGuide - 1), i = Math.min(Math.floor(x), data.pointsPerGuide - 2), f = x - i;
-  const a = point(points, guide, i, data.pointsPerGuide), b = point(points, guide, i + 1, data.pointsPerGuide);
-  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-}
-/** Exact CPU equivalent of the runtime child shader, for the 2% collision sample. */
-export function runtimeChildPoint(data: StrandHairData, guides: Float32Array, child: number, t: number): Vec3 {
-  const w0 = data.childW0[child] as number, w1 = data.childW1[child] as number, w2 = 1 - w0 - w1;
-  const s = t * (data.childLengthScale[child] as number);
-  const p0 = guideAt(guides, data, data.childG0[child] as number, s), p1 = guideAt(guides, data, data.childG1[child] as number, s), p2 = guideAt(guides, data, data.childG2[child] as number, s);
-  const p: Vec3 = [w0 * p0[0] + w1 * p1[0] + w2 * p2[0], w0 * p0[1] + w1 * p1[1] + w2 * p2[1], w0 * p0[2] + w1 * p1[2] + w2 * p2[2]];
-  p[0] += (p0[0] - p[0]) * data.clump * t; p[1] += (p0[1] - p[1]) * data.clump * t; p[2] += (p0[2] - p[2]) * data.clump * t;
-  if (data.frizz > 0) {
-    const seed = data.childSeed[child] as number, freq = 2 + 3 * rand01(seed, 8);
-    const sa = Math.sin(2 * Math.PI * (freq * t + rand01(seed, 0))), cb = Math.cos(2 * Math.PI * (freq * t + rand01(seed, 1)));
-    for (let axis = 0; axis < 3; axis++) p[axis] += data.frizz * t * (sa * (rand01(seed, 2 + axis) * 2 - 1) + cb * (rand01(seed, 5 + axis) * 2 - 1));
-  }
-  return p;
-}
 export function sampledChildren2Percent(data: StrandHairData): Uint32Array {
   const wanted = Math.max(1, Math.ceil(data.childCount * 0.02));
   const ranked = Array.from({ length: data.childCount }, (_, i) => ({ i, h: pcgHash((data.childSeed[i] as number) ^ i) }));

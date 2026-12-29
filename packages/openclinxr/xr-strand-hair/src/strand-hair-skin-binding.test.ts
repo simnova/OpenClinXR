@@ -137,6 +137,23 @@ function guideDisp(out: Float32Array, rest: Float32Array, g: number, pointsPerGu
 }
 
 describe("createStrandHairSkinBinding association", () => {
+  it("leaves a root rigid once its skin is 99% head", () => {
+    // On triangle [0,1,2] the head share is 1 - 0.6 * w2, with w2 the weight of the mixed corner.
+    const rootAt = (headShare: number): [number, number, number] => {
+      const w2 = (1 - headShare) / 0.6;
+      return [0, -0.04 * (w2 - 1 / 3), -0.02 * (w2 - 1 / 3)];
+    };
+    expect([...makeBinding(buildActor({ rootA: rootAt(0.98) })).stats.boundGuides]).toEqual([0, 1]);
+    expect([...makeBinding(buildActor({ rootA: rootAt(0.995) })).stats.boundGuides]).toEqual([1]);
+  });
+
+  it("binds a root 9 mm off the skin and not one 11 mm off", () => {
+    // Along the normal of triangle [0,1,2].
+    const off = (metres: number): [number, number, number] => [0, metres / Math.sqrt(5), (-2 * metres) / Math.sqrt(5)];
+    expect([...makeBinding(buildActor({ rootA: off(0.009) })).stats.boundGuides]).toEqual([0, 1]);
+    expect([...makeBinding(buildActor({ rootA: off(0.011) })).stats.boundGuides]).toEqual([1]);
+  });
+
   it("binds only non-rigid, near-surface guide roots and reports exact counts", () => {
     const actor = buildActor();
     const binding = makeBinding(actor);

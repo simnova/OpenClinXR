@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseStrandHair, type StrandHairData } from "@openclinxr/xr-strand-hair";
+import { childPointDrawn, parseStrandHair, type StrandHairData } from "@openclinxr/xr-strand-hair";
 
 const WIDTH = 1280;
 const HEIGHT = 1000;
@@ -68,63 +68,17 @@ function guideAt(data: StrandHairData, guide: number, s: number): Point {
   ];
 }
 
-function hairlineDensity(data: StrandHairData, child: number): number {
-  const skull = data.skull;
-  if (!skull) return 1;
-  const root = guideAt(data, data.childG0[child] as number, 0);
-  const unit = root.map((v, axis) => (v - (skull.centre[axis] as number)) /
-    (skull.radii[axis] as number)) as [number, number, number];
-  const length = Math.hypot(...unit) || 1;
-  const direction = unit.map((v) => v / length) as [number, number, number];
-  const bin = (Math.atan2(direction[0], direction[2]) + Math.PI) / (2 * Math.PI) * 16 - 0.5;
-  const i = Math.floor(bin);
-  const a = skull.hairline[(i + 16) % 16] as number;
-  const b = skull.hairline[(i + 17) % 16] as number;
-  const line = a * (1 - (bin - i)) + b * (bin - i);
-  return Math.min(Math.max((direction[1] - line) / 0.12, 0), 1);
-}
-
-function childPoint(data: StrandHairData, child: number, t: number, lengthScale: number): Point {
-  const w0 = data.childW0[child] as number;
-  const w1 = data.childW1[child] as number;
-  const weights = [w0, w1, 1 - w0 - w1];
-  const guides = [data.childG0[child], data.childG1[child], data.childG2[child]] as const;
-  const points = guides.map((guide) => guideAt(data, guide as number, t * lengthScale));
-  const p: [number, number, number] = [0, 0, 0];
-  for (let j = 0; j < 3; j++) {
-    for (let axis = 0; axis < 3; axis++) {
-      p[axis] += (points[j]?.[axis] as number) * (weights[j] as number);
-    }
-  }
-  const clump = data.clump * t;
-  for (let axis = 0; axis < 3; axis++) p[axis] += ((points[0]?.[axis] as number) - p[axis]) * clump;
-  if (data.frizz > 0) {
-    const seed = data.childSeed[child] as number;
-    const frequency = 2 + 3 * hairRand(seed, 8);
-    const sa = Math.sin(2 * Math.PI * (frequency * t + hairRand(seed, 0)));
-    const cb = Math.cos(2 * Math.PI * (frequency * t + hairRand(seed, 1)));
-    for (let axis = 0; axis < 3; axis++) {
-      p[axis] += data.frizz * t * (sa * (hairRand(seed, 2 + axis) * 2 - 1) +
-        cb * (hairRand(seed, 5 + axis) * 2 - 1));
-    }
-  }
-  return p;
-}
-
 function buildTier(data: StrandHairData, tier: number): TierGeometry {
   const lod = data.lods[tier];
   if (!lod) throw new Error(`missing tier ${tier}`);
   const vertices = lod.segments + 1;
   const xyz = new Float32Array(lod.strands * vertices * 3);
   for (let strand = 0; strand < lod.strands; strand++) {
-    const lengthScale = lod.source === 1 ? 1 :
-      (data.childSeed[strand] as number) / 2 ** 32 < hairlineDensity(data, strand)
-        ? data.childLengthScale[strand] as number : 0.06;
     for (let vertex = 0; vertex < vertices; vertex++) {
       const t = vertex / lod.segments;
       const point = lod.source === 1
         ? guideAt(data, strand, t)
-        : childPoint(data, strand, t, lengthScale);
+        : childPointDrawn(data, strand, t);
       const offset = (strand * vertices + vertex) * 3;
       xyz[offset] = point[0];
       xyz[offset + 1] = point[1];
