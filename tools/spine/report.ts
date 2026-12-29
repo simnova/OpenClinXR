@@ -419,6 +419,28 @@ export function extractFailures(check: string, text: string, packages: readonly 
     seen.add(key);
     unique.push(failure);
   }
+  // The same test can appear twice (a check's FAIL-name summary, then the
+  // full block with location and diff): keep one entry, upgraded with the
+  // richer fields.
+  const byTest = new Map<string, Failure>();
+  const merged: Failure[] = [];
+  for (const failure of unique) {
+    if (failure.file === undefined || failure.test === undefined) {
+      merged.push(failure);
+      continue;
+    }
+    const key = `${failure.check}|${failure.file}|${failure.test}`;
+    const existing = byTest.get(key);
+    if (existing === undefined) {
+      byTest.set(key, failure);
+      merged.push(failure);
+      continue;
+    }
+    if (existing.line === undefined && failure.line !== undefined) existing.line = failure.line;
+    if (failure.detail.length > existing.detail.length) existing.detail = failure.detail;
+    existing.timedOut = (existing.timedOut ?? false) || (failure.timedOut ?? false) || undefined;
+  }
+  unique.splice(0, unique.length, ...merged);
   if (unique.length === 0) {
     const timeout = detailAfter(lines, 0, lines.length, /timed out after (\S+)/);
     const failure: Omit<Failure, "reproduce"> = {
