@@ -344,29 +344,20 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
     });
   }
 
-  override onAuth(client: Client, options?: EncounterRoomOptions): boolean {
-    void client;
-    // C12 backstop: reviewLobby on a live server refuses even when the room
-    // already exists (onCreate covers the first join).
+  override onJoin(client: Client, options?: EncounterRoomOptions): void {
+    // Every join passes here, also one with a server-issued seat, so the room's own
+    // refusals live here: the framework ignores an instance onAuth beside the static one.
     if (isRecord(options) && (options as Record<string, unknown>)["reviewLobby"] === true) {
       throw new Error("review-lobby-live-refused: join a replay server with reviewLobby");
     }
-    // Refuse unknown roles here so the SDK join rejects. Learner (default)
-    // and observer pass; anything else throws.
-    parseEncounterRole(options);
-    // C7 isolation: non-first rooms admit only server-issued rotations.
+    // Non-first rooms admit only server-issued rotations.
     assertStationJoinAllowed(this.stationBinding, this.state.stationIndex, options);
-    return true;
-  }
-
-  override onJoin(client: Client, options?: EncounterRoomOptions): void {
     // SIGN2: a ticket-mode join carries its verified claims as client.auth
     // (from the matchmaking static gate, or a server reservation carrying
     // them on rotation). Role and learner then come from the ticket only.
     // Ticket-less joins keep the option-based role below exactly as before.
     const ticketClaims = ticketClaimsOf(client.auth);
-    // Role re-parsed at join (onAuth already refused unknown roles; this
-    // throw is the backstop when onAuth is bypassed).
+    // Unknown roles are refused here.
     const role = ticketClaims === null ? parseEncounterRole(options) : ticketClaims.purpose === "observer" ? "observer" : "learner";
     // C7 isolation backstop: consume the rotation nonce for non-first rooms.
     if (!consumeRotateTokenForJoin(this.state.stationIndex, this.stationBinding.joinNonces, options)) {

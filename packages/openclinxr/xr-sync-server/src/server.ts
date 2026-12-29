@@ -258,8 +258,8 @@ export async function createEncounterServer(
     protected override encounterCheckpointStore = options.checkpointStore ?? null;
 
     // SIGN2: the ticket-mode static gate (runs at matchmaking, before a seat
-    // is reserved). Ticket-less servers return true here so the instance
-    // onAuth keeps the local path. The verified claims ride the seat
+    // is reserved). Ticket-less servers return true here; the
+    // room's own refusals are in onJoin. The verified claims ride the seat
     // reservation as the client's auth data; rotations carry them onward.
     static override async onAuth(token: string, joinOptions: unknown, context: AuthContext): Promise<unknown> {
       if (ticketAuth.secret === null) {

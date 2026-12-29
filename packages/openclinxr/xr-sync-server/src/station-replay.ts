@@ -282,24 +282,13 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
       }, binding.stepMs);
     }
 
-    override onAuth(client: Client, options?: EncounterRoomOptions): boolean {
-      void client;
-      // Refuse unknown roles here so the SDK join rejects, mirroring live.
+    override onJoin(client: Client, options?: EncounterRoomOptions): void {
+      // Refuse unknown roles, mirroring live.
       parseEncounterRole(options);
-      // C12 lobby rooms admit their own reviewLobby joins (no station seat).
-      if (isReviewLobbyRequest(options)) {
-        return true;
-      }
-      // Backstop for direct joins: the room serves exactly its own station.
-      const station = this.replayStation;
-      if (station === null || replayStationIdOf(options) !== station.stationId) {
+      // A replay room serves exactly its own station; lobby rooms admit their own reviewLobby joins.
+      if (!isReviewLobbyRequest(options) && (this.replayStation === null || replayStationIdOf(options) !== this.replayStation.stationId)) {
         throw new Error("replay-station-mismatch");
       }
-      return true;
-    }
-
-    override onJoin(client: Client, options?: EncounterRoomOptions): void {
-      void options;
       // Reviewers hold a learner seat for snapshot normalcy only: every
       // intent still rejects replay-read-only and lastSeq never advances.
       // Lobby reviewers share the same seat shape; a select-station ack

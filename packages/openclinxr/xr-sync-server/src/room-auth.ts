@@ -10,7 +10,7 @@
  * address is slowed down before its next attempt is even looked at.
  *
  * Ticket-less loopback servers never reach this module for a decision: their
- * static onAuth returns true and the instance path keeps the local behaviour.
+ * static onAuth returns true and the rooms' onJoin keeps the local behaviour.
  * Server-issued seat reservations (station rotation, lobby launch) carry the
  * verified claims as their auth data instead of a fresh ticket, which is how
  * a station move or a lobby launch works without a new sign-in.
