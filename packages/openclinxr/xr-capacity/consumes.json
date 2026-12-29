@@ -152,10 +152,6 @@
     "entrypoint": "./stage1/grading",
     "names": [
       {
-        "name": "gradeStage1Cohort",
-        "kind": "runtime"
-      },
-      {
         "name": "gradeStage1Run",
         "kind": "runtime"
       },
