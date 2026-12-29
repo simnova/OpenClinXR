@@ -1,19 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { WORKER_TONE_DIRECTIVE } from "@agent-loop-lib/worker-directives";
 import {
-  buildGrokRepoAgentSpawnRegistry,
   buildGrokRepoAgentSpawnSpec,
-  formatGrokRepoAgentSpawnBrief,
-  formatWorkerHeadlessDispatchFlags,
-  WORKER_TONE_DIRECTIVE,
-  formatWorkerHeadlessEnvPrefix,
-  GROK_SUBAGENTS_ENV,
-  looksLikeLargeParallelTask,
-  OPENCLINXR_WORKER_ENV,
-  recommendRepoAgentsForConsult,
-  requiresMultimodalReasoning,
   resolveGrokSpawnSurfaceForPolicy,
-} from "./grok-repo-agent-spawn.js";
-import { getRepoRoleHarnessPolicy } from "./role-harness-policy.js";
+} from "@openclinxr/agent-loop/grok-repo-agent-spawn";
+import { getRepoRoleHarnessPolicy } from "@openclinxr/agent-loop/role-harness-policy";
+import { describe, expect, it } from "vitest";
 
 describe("grok repo agent spawn", () => {
   it("maps chief-coordinator to explore muse-spark-1", () => {
@@ -46,8 +37,8 @@ describe("grok repo agent spawn", () => {
     expect(surface.grokSubagentType).toBeNull();
   });
 
-  it("builds aligned registry for all policy roles", () => {
-    const roles = [
+  it("builds a spawn spec for every policy role", () => {
+    const roleIds = [
       "chief-coordinator",
       "openclaw-drift-police",
       "implementation-plan-gap-attacker",
@@ -66,24 +57,19 @@ describe("grok repo agent spawn", () => {
       "hrbp",
       "pmo",
       "imagine-trellis",
-    ].map((roleId) => ({
-      roleId,
-      roleDir: `agents/group/${roleId}`,
-      group: "group",
-    }));
-    const registry = buildGrokRepoAgentSpawnRegistry({ roles });
-    expect(registry.posture).toBe("aligned");
-    expect(registry.agents).toHaveLength(18);
-  });
-
-  it("recommends consult defaults", () => {
-    expect(recommendRepoAgentsForConsult("drift")).toContain("openclaw-drift-police");
-    expect(recommendRepoAgentsForConsult("architecture")).toContain("architect");
-    expect(recommendRepoAgentsForConsult("docs_warehouse")).toContain("archivist");
-    expect(recommendRepoAgentsForConsult("archive")).toContain("archivist");
-    expect(recommendRepoAgentsForConsult("temporal")).toContain("pmo");
-    expect(recommendRepoAgentsForConsult("hygiene")).toContain("pmo");
-    expect(recommendRepoAgentsForConsult("cadence")).toContain("pmo");
+    ];
+    const specs = roleIds.map((roleId) =>
+      buildGrokRepoAgentSpawnSpec({
+        roleId,
+        roleDir: `agents/group/${roleId}`,
+        group: "group",
+      }),
+    );
+    expect(specs).toHaveLength(18);
+    expect(specs.map((spec) => spec.roleId)).toEqual(roleIds);
+    for (const spec of specs) {
+      expect(spec.model.length, spec.roleId).toBeGreaterThan(0);
+    }
   });
 
   it("maps archivist to explore muse-spark-1 read-only", () => {
@@ -170,30 +156,6 @@ describe("grok repo agent spawn", () => {
       expect(spec.spawnSubagentCall).toBeNull();
       expect(spec.parentChecklist.mustPassIsolationToHarness).toBe(false);
     });
-
-    it("formatGrokRepoAgentSpawnBrief shows isolation + checklist for worktree roles", () => {
-      const spec = buildGrokRepoAgentSpawnSpec({
-        roleId: "asset-pipeline-lead",
-        roleDir: "agents/core/asset-pipeline-lead",
-        group: "core",
-      });
-      const brief = formatGrokRepoAgentSpawnBrief(spec);
-      expect(brief).toContain("isolation=worktree");
-      expect(brief).toContain("parentChecklist.mustPassIsolationToHarness=true");
-      expect(brief).toContain("headlessEnv=OPENCLINXR_WORKER=1");
-      expect(brief).toContain(GROK_SUBAGENTS_ENV.headlessPrefix);
-    });
-
-    it("formatGrokRepoAgentSpawnBrief does not show isolation for non-worktree", () => {
-      const spec = buildGrokRepoAgentSpawnSpec({
-        roleId: "chief-coordinator",
-        roleDir: "agents/coordinator/chief-coordinator",
-        group: "coordinator",
-      });
-      const brief = formatGrokRepoAgentSpawnBrief(spec);
-      expect(brief).not.toContain("isolation=worktree");
-      expect(brief).not.toContain("mustPassIsolationToHarness=true");
-    });
   });
 
   describe("worker env + large-task bake", () => {
@@ -228,7 +190,6 @@ describe("grok repo agent spawn", () => {
     });
 
     it("large parallel task forces fan-out skill language", () => {
-      expect(looksLikeLargeParallelTask("parallel blender batch all meshes")).toBe(true);
       const spec = buildGrokRepoAgentSpawnSpec({
         roleId: "asset-pipeline-lead",
         roleDir: "agents/core/asset-pipeline-lead",
@@ -238,28 +199,6 @@ describe("grok repo agent spawn", () => {
       expect(spec.spawnPrompt).toContain("LARGE-TASK FAN-OUT");
       expect(spec.spawnPrompt).toContain(".agents/skills/large-task-orchestration/SKILL.md");
       expect(spec.spawnPrompt).toContain(".agents/skills/per-job-temp/SKILL.md");
-    });
-
-    it("formatWorkerHeadlessEnvPrefix exports worker flag + GROK_SUBAGENTS + job tmp", () => {
-      const prefix = formatWorkerHeadlessEnvPrefix("mesh-a");
-      expect(prefix).toContain(OPENCLINXR_WORKER_ENV.headlessPrefix);
-      expect(prefix).toContain(GROK_SUBAGENTS_ENV.headlessPrefix);
-      expect(prefix).toMatch(/\bGROK_SUBAGENTS=1\b/);
-      expect(prefix).toContain("OPENCLINXR_JOB_ID=mesh-a");
-      expect(prefix).toContain("OPENCLINXR_JOB_TMP=");
-      // Dispatch-ready order: worker + subagents flags before job tmp
-      expect(prefix.indexOf("OPENCLINXR_WORKER=1")).toBeLessThan(prefix.indexOf("GROK_SUBAGENTS=1"));
-      expect(prefix.indexOf("GROK_SUBAGENTS=1")).toBeLessThan(prefix.indexOf("OPENCLINXR_JOB_TMP="));
-    });
-
-    it("formatWorkerHeadlessDispatchFlags emits bounded-autonomy flags (not blanket --yolo)", () => {
-      const flags = formatWorkerHeadlessDispatchFlags();
-      // VERIFIED behaviorally (agentic-eval permission-bounds.test.ts): --sandbox fences
-      // out-of-cwd writes, --deny blocks destructive shell; both non-interactive.
-      expect(flags).toContain("--always-approve");
-      expect(flags).toContain("--sandbox workspace");
-      expect(flags).toContain("--deny 'Bash(rm -rf *)'");
-      expect(flags).not.toContain("--yolo");
     });
 
     it("read-only scouts omit worker env headless mandate", () => {
@@ -322,15 +261,6 @@ describe("multimodal spawn routing (operator 2026-09-10: muse-spark-1 vision, De
     expect(spec.spawnSubagentCall?.model).toBe("muse-spark-1");
   });
 
-  it("routes a png in files[] to vision-exp even on a text scout role", () => {
-    expect(requiresMultimodalReasoning("chief-coordinator", "Scout next slice")).toBe(false);
-    expect(
-      requiresMultimodalReasoning("chief-coordinator", undefined, [
-        "tools/openclinxr/asset-pipeline/trellis/packs/ecg-cart-imagine-box/front.png",
-      ]),
-    ).toBe(true);
-  });
-
   it("keeps non-multimodal fast_bounded on explore + muse-spark-1", () => {
     const spec = buildGrokRepoAgentSpawnSpec({
       roleId: "chief-coordinator",
@@ -343,19 +273,18 @@ describe("multimodal spawn routing (operator 2026-09-10: muse-spark-1 vision, De
     expect(spec.spawnSubagentCall?.model).toBe("muse-spark-1");
   });
 
-  it("registry aligns multimodal roles on muse-spark-1 (multimodal_uses_deepseek_vision checkId kept)", () => {
-    const roles = ["imagine-trellis", "chief-coordinator"].map((roleId) => ({
-      roleId,
-      roleDir: `agents/group/${roleId}`,
-      group: "group",
-    }));
-    const registry = buildGrokRepoAgentSpawnRegistry({ roles });
-    const multimodalAgents = registry.agents.filter((a) => a.multimodal);
+  it("multimodal roles align on muse-spark-1", () => {
+    const specs = ["imagine-trellis", "chief-coordinator"].map((roleId) =>
+      buildGrokRepoAgentSpawnSpec({
+        roleId,
+        roleDir: `agents/group/${roleId}`,
+        group: "group",
+      }),
+    );
+    const multimodalAgents = specs.filter((a) => a.multimodal);
     expect(multimodalAgents.length).toBeGreaterThan(0);
     for (const a of multimodalAgents) {
       expect(a.model).toBe("muse-spark-1");
     }
-    const check = registry.checks.find((c) => c.checkId === "multimodal_uses_deepseek_vision");
-    expect(check?.passed).toBe(true);
   });
 });

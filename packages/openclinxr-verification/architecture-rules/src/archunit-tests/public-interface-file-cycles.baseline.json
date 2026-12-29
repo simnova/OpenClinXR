@@ -4,10 +4,6 @@
     "packages/openclinxr/agent-loop/src/slice-team.ts"
   ],
   [
-    "packages/openclinxr/agent-loop/src/grok-repo-agent-spawn.ts",
-    "packages/openclinxr/agent-loop/src/grok-tier-routing.ts"
-  ],
-  [
     "packages/openclinxr/agent-loop/src/role-harness-policy-tables.ts",
     "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
     "packages/openclinxr/agent-loop/src/role-path-scopes.ts"
