@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir } from "../lib.js";
+import { type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir } from "../lib.js";
 
 /**
  * The CI audit step, moved here so a push runs it too: capture `pnpm audit
@@ -22,18 +22,6 @@ export function assertUsableAuditJson(raw: string, status: number): void {
   } catch {
     fail(`pnpm audit JSON is malformed (exit ${status}); refusing to pass an unchecked audit`);
   }
-}
-
-/** Files that can change what the audit or its policy decides. */
-export function auditRelevantFile(file: string): boolean {
-  return (
-    file === "pnpm-lock.yaml" ||
-    file === "pnpm-workspace.yaml" ||
-    file === "package.json" ||
-    file.endsWith("/package.json") ||
-    file === "tools/openclinxr/evidence/check-security-audit-policy.ts" ||
-    file === "docs/openclinxr/security-audit-exceptions.md"
-  );
 }
 
 type AuditRun = { code: number; stdout: string; stderr: string };
@@ -100,19 +88,8 @@ export const auditCheck: Check = {
   name: "audit",
   risk: "A high-severity dependency vulnerability ships unreviewed.",
   run: async () => {
-    const ctx = affectedContext();
-    if (ctx.base !== undefined && ctx.globalReason === undefined) {
-      const relevant = ctx.changed.filter(auditRelevantFile);
-      if (relevant.length === 0) {
-        logMode("audit", "skipped", `base=${ctx.base} changed=${ctx.changed.length} no manifest, lockfile or audit-policy files changed`);
-        return;
-      }
-      logMode("audit", "affected", `base=${ctx.base} audit-relevant change (${relevant.slice(0, 3).join(", ")}); running pnpm audit --json and the policy`);
-    } else if (ctx.base !== undefined) {
-      logMode("audit", "full", `base=${ctx.base} global change ${ctx.globalReason}`);
-    } else {
-      logMode("audit", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
-    }
+    // Never skipped: a new advisory can block an unchanged lockfile, so what changed does not decide this.
+    logMode("audit", "full", "advisories change without a commit; always runs");
     const dir = tmpDir("spine-audit-");
     try {
       const audit = await captureAudit();
