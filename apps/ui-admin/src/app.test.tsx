@@ -6,6 +6,16 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AdminApp } from "./app.js";
 
+// The exam forms page is so large that every search by role or label takes up to
+// a second on a CI runner; these find the same single element at once.
+const labelled = (name: string): HTMLElement => {
+  const found = [...document.querySelectorAll<HTMLElement>("[aria-label]")].filter((element) => element.getAttribute("aria-label") === name);
+  expect(found, `elements labelled "${name}"`).toHaveLength(1);
+  return found[0] as HTMLElement;
+};
+const headingNamed = (name: string) => screen.getByText(name, { selector: "h1, h2, h3, h4, h5, h6" });
+const buttonNamed = (name: string) => screen.getByText(name, { selector: "button, button *" }).closest("button") as HTMLButtonElement;
+
 describe("AdminApp", () => {
   beforeAll(() => {
     vi.stubGlobal("matchMedia", (query: string) => ({
@@ -66,7 +76,7 @@ describe("AdminApp", () => {
     render(<AdminApp initialPath="/exam-forms" controlPlaneClient={client} />);
 
     expect(await screen.findByText("12 stations")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Seed Exam Readiness" })).toBeInTheDocument();
+    expect(headingNamed("Seed Exam Readiness")).toBeInTheDocument();
     expect(screen.getByText("1 activation ready")).toBeInTheDocument();
     expect(screen.getByText("11 blocked drafts")).toBeInTheDocument();
     expect(screen.getByText("5h 12m total")).toBeInTheDocument();
@@ -77,16 +87,16 @@ describe("AdminApp", () => {
     expect(screen.getByText("10 draft, 1 governance blocked")).toBeInTheDocument();
     expect(getRuntimeSelectionReviewPacket).toHaveBeenCalledOnce();
     expect(getDynamicEncounterFactoryPlanning).toHaveBeenCalledOnce();
-    expect(screen.getByRole("heading", { name: "Dynamic Encounter Factory Planning" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Dynamic encounter factory planning")).toHaveTextContent("review_gated_factory_metadata_only");
-    expect(screen.getByLabelText("Dynamic encounter factory planning metrics")).toHaveTextContent("provider false; runtime false; Quest false");
-    expect(screen.getByLabelText("Dynamic encounter factory candidate summaries")).toHaveTextContent("ed_chest_pain_priority_v1");
-    expect(screen.getByLabelText("Dynamic encounter factory candidate summaries")).toHaveTextContent("humanoid behavior contract actors 3; locomotion 3; expression 3; gaze 3; lip-sync 3; interactivity 3; emotion states 9; viseme mapping true; case_definition_humanoid_performance_metadata_only");
-    expect(screen.getByLabelText("Operator review readiness metrics")).toHaveTextContent("not_ready_for_operator_review");
-    expect(screen.getByLabelText("Operator review required actions")).toHaveTextContent("materialize_or_attach_generated_assets_before_guarded_runtime_wiring");
-    expect(screen.getByRole("heading", { name: "Seed Exam Readiness Boundary" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Seed exam readiness boundary")).toHaveTextContent("Development placeholder scenes support local review only");
-    expect(screen.getByLabelText("Seed exam readiness boundary")).toHaveTextContent("Runtime and provider readiness are not attached to this seed exam launch gate");
+    expect(headingNamed("Dynamic Encounter Factory Planning")).toBeInTheDocument();
+    expect(labelled("Dynamic encounter factory planning")).toHaveTextContent("review_gated_factory_metadata_only");
+    expect(labelled("Dynamic encounter factory planning metrics")).toHaveTextContent("provider false; runtime false; Quest false");
+    expect(labelled("Dynamic encounter factory candidate summaries")).toHaveTextContent("ed_chest_pain_priority_v1");
+    expect(labelled("Dynamic encounter factory candidate summaries")).toHaveTextContent("humanoid behavior contract actors 3; locomotion 3; expression 3; gaze 3; lip-sync 3; interactivity 3; emotion states 9; viseme mapping true; case_definition_humanoid_performance_metadata_only");
+    expect(labelled("Operator review readiness metrics")).toHaveTextContent("not_ready_for_operator_review");
+    expect(labelled("Operator review required actions")).toHaveTextContent("materialize_or_attach_generated_assets_before_guarded_runtime_wiring");
+    expect(headingNamed("Seed Exam Readiness Boundary")).toBeInTheDocument();
+    expect(labelled("Seed exam readiness boundary")).toHaveTextContent("Development placeholder scenes support local review only");
+    expect(labelled("Seed exam readiness boundary")).toHaveTextContent("Runtime and provider readiness are not attached to this seed exam launch gate");
     expect(screen.getByText("Provider gate source: capability-routing-matrix; local-development deterministic replay is ready and live provider readiness is not ready.")).toBeInTheDocument();
     expect(screen.getByText("Runtime protocol posture: bun-hono primary with node-hono fallback; WebSocket is contract_ready until api_bun_websocket_runtime_not_verified clears.")).toBeInTheDocument();
     expect(screen.getByText("Realtime voice posture: websocket-media selected, Python proxy not_configured, cloud APIs used: no.")).toBeInTheDocument();
@@ -97,43 +107,43 @@ describe("AdminApp", () => {
     expect(screen.getByText("0 live-provider profiles ready")).toBeInTheDocument();
     expect(screen.getByText("2 runtime-ready protocols")).toBeInTheDocument();
     expect(screen.getByText("1 evidence-gated media lanes")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Runtime Selection Review Packet" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Runtime selection review packet")).toHaveTextContent("Provider-disabled review bundle");
-    expect(screen.getByLabelText("Runtime selection review packet")).toHaveTextContent("read-only guarded runtime handoff");
-    expect(screen.getByLabelText("Runtime selection review packet")).toHaveTextContent("runtime_selection_review_packet_not_runtime_execution");
-    expect(screen.getByLabelText("Runtime selection reviewer checklist")).toHaveTextContent("confirm_selector_guard_remains_disabled");
-    expect(screen.getByLabelText("Publication materialization metrics")).toHaveTextContent("materialized 0/8");
-    expect(screen.getByLabelText("Publication materialization metrics")).toHaveTextContent("humanoids patient, family, nurse");
-    expect(screen.getByLabelText("Publication materialization metrics")).toHaveTextContent("humanoid-realism-gate, runtime-realism-evidence-check, visual-qa-evidence-check");
-    expect(screen.getByLabelText("Publication realism evidence trace")).toHaveTextContent("encounter-publication-realism://scenario/request/humanoid-realism-gate/3-actors");
-    expect(screen.getByLabelText("Publication materialization blockers")).toHaveTextContent("humanoid_realism_requirement_actor_missing:family");
-    expect(screen.getByLabelText("Prepare local XR handoff metrics")).toHaveTextContent("actor/equipment materialization evidence required");
-    expect(screen.getByLabelText("Actor equipment materialization metrics")).toHaveTextContent("runtime selection blocked: true");
-    expect(screen.getByLabelText("Actor equipment materialization metrics")).toHaveTextContent("shared_neutral_humanoid_reuse_blocks_actor_specific_asset_readiness");
-    expect(screen.getByLabelText("Actor equipment materialization metrics")).toHaveTextContent("generic_equipment_reuse_blocks_equipment_specific_asset_readiness");
-    expect(screen.getByLabelText("Actor equipment materialization caveats")).toHaveTextContent("attach_actor_specific_humanoid_materialization_evidence");
-    expect(screen.getByLabelText("Actor equipment materialization caveats")).toHaveTextContent("attach_equipment_specific_materialization_evidence");
-    expect(screen.getByLabelText("Worker materialization input review decision metrics")).toHaveTextContent("2 materialization input decisions");
-    expect(screen.getByLabelText("Worker materialization input review decision metrics")).toHaveTextContent("reviewed 1; held 1");
-    expect(screen.getByLabelText("Worker materialization input review decision metrics")).toHaveTextContent("metadata_only_materialization_input_review_decisions");
-    expect(screen.getByLabelText("Worker materialization input review decision metrics")).toHaveTextContent("provider false; runtime false; learner false; Quest false");
-    expect(screen.getByLabelText("Worker materialization input review decision details")).toHaveTextContent("review_actor_materialization_inputs: reviewed_metadata_only");
-    expect(screen.getByLabelText("Worker materialization input review decision details")).toHaveTextContent("hold_equipment_materialization_inputs: held_metadata_only");
-    expect(screen.getByLabelText("Worker materialization attachment plan metrics")).toHaveTextContent("36 missing attachment slots");
-    expect(screen.getByLabelText("Worker materialization attachment plan metrics")).toHaveTextContent("12 actor slots; 24 equipment slots");
-    expect(screen.getByLabelText("Worker materialization attachment plan metrics")).toHaveTextContent("metadata_only_materialization_attachment_plan");
-    expect(screen.getByLabelText("Worker materialization attachment plan metrics")).toHaveTextContent("provider false; runtime false; learner false; Quest false");
-    expect(screen.getByLabelText("Worker materialization attachment plan metrics")).toHaveTextContent("actor_specific_body_profile_required");
-    expect(screen.getByLabelText("Worker materialization attachment plan metrics")).toHaveTextContent("clinical_affordance_evidence");
-    expect(screen.getByLabelText("Worker materialization attachment blockers")).toHaveTextContent("actor_materialization_attachment_missing:patient_ed_chest_pain_v1:actor_specific_body_profile_required");
-    expect(screen.getByLabelText("Worker materialization attachment blockers")).toHaveTextContent("equipment_materialization_attachment_missing:exam_room_ecg_cart:clinical_affordance_evidence");
-    expect(screen.getByLabelText("Worker materialization evidence attachment metrics")).toHaveTextContent("36/36 attachment slots satisfied");
-    expect(screen.getByLabelText("Worker materialization evidence attachment metrics")).toHaveTextContent("0 missing; 0 held or invalid");
-    expect(screen.getByLabelText("Worker materialization evidence attachment metrics")).toHaveTextContent("metadata_only_materialization_evidence_attachment_summary");
-    expect(screen.getByLabelText("Worker materialization evidence attachment metrics")).toHaveTextContent("all slots satisfied true; runtime false; learner false; Quest false");
-    expect(screen.getByLabelText("Worker materialization evidence attachment blockers")).toHaveTextContent("materialization_evidence_attachment_missing:actor-materialization-attachment:patient_ed_chest_pain_v1:actor_specific_clothing_required");
-    expect(screen.getByRole("button", { name: "Submit metadata-only runtime evidence ref" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Submit metadata-only runtime evidence ref" }));
+    expect(headingNamed("Runtime Selection Review Packet")).toBeInTheDocument();
+    expect(labelled("Runtime selection review packet")).toHaveTextContent("Provider-disabled review bundle");
+    expect(labelled("Runtime selection review packet")).toHaveTextContent("read-only guarded runtime handoff");
+    expect(labelled("Runtime selection review packet")).toHaveTextContent("runtime_selection_review_packet_not_runtime_execution");
+    expect(labelled("Runtime selection reviewer checklist")).toHaveTextContent("confirm_selector_guard_remains_disabled");
+    expect(labelled("Publication materialization metrics")).toHaveTextContent("materialized 0/8");
+    expect(labelled("Publication materialization metrics")).toHaveTextContent("humanoids patient, family, nurse");
+    expect(labelled("Publication materialization metrics")).toHaveTextContent("humanoid-realism-gate, runtime-realism-evidence-check, visual-qa-evidence-check");
+    expect(labelled("Publication realism evidence trace")).toHaveTextContent("encounter-publication-realism://scenario/request/humanoid-realism-gate/3-actors");
+    expect(labelled("Publication materialization blockers")).toHaveTextContent("humanoid_realism_requirement_actor_missing:family");
+    expect(labelled("Prepare local XR handoff metrics")).toHaveTextContent("actor/equipment materialization evidence required");
+    expect(labelled("Actor equipment materialization metrics")).toHaveTextContent("runtime selection blocked: true");
+    expect(labelled("Actor equipment materialization metrics")).toHaveTextContent("shared_neutral_humanoid_reuse_blocks_actor_specific_asset_readiness");
+    expect(labelled("Actor equipment materialization metrics")).toHaveTextContent("generic_equipment_reuse_blocks_equipment_specific_asset_readiness");
+    expect(labelled("Actor equipment materialization caveats")).toHaveTextContent("attach_actor_specific_humanoid_materialization_evidence");
+    expect(labelled("Actor equipment materialization caveats")).toHaveTextContent("attach_equipment_specific_materialization_evidence");
+    expect(labelled("Worker materialization input review decision metrics")).toHaveTextContent("2 materialization input decisions");
+    expect(labelled("Worker materialization input review decision metrics")).toHaveTextContent("reviewed 1; held 1");
+    expect(labelled("Worker materialization input review decision metrics")).toHaveTextContent("metadata_only_materialization_input_review_decisions");
+    expect(labelled("Worker materialization input review decision metrics")).toHaveTextContent("provider false; runtime false; learner false; Quest false");
+    expect(labelled("Worker materialization input review decision details")).toHaveTextContent("review_actor_materialization_inputs: reviewed_metadata_only");
+    expect(labelled("Worker materialization input review decision details")).toHaveTextContent("hold_equipment_materialization_inputs: held_metadata_only");
+    expect(labelled("Worker materialization attachment plan metrics")).toHaveTextContent("36 missing attachment slots");
+    expect(labelled("Worker materialization attachment plan metrics")).toHaveTextContent("12 actor slots; 24 equipment slots");
+    expect(labelled("Worker materialization attachment plan metrics")).toHaveTextContent("metadata_only_materialization_attachment_plan");
+    expect(labelled("Worker materialization attachment plan metrics")).toHaveTextContent("provider false; runtime false; learner false; Quest false");
+    expect(labelled("Worker materialization attachment plan metrics")).toHaveTextContent("actor_specific_body_profile_required");
+    expect(labelled("Worker materialization attachment plan metrics")).toHaveTextContent("clinical_affordance_evidence");
+    expect(labelled("Worker materialization attachment blockers")).toHaveTextContent("actor_materialization_attachment_missing:patient_ed_chest_pain_v1:actor_specific_body_profile_required");
+    expect(labelled("Worker materialization attachment blockers")).toHaveTextContent("equipment_materialization_attachment_missing:exam_room_ecg_cart:clinical_affordance_evidence");
+    expect(labelled("Worker materialization evidence attachment metrics")).toHaveTextContent("36/36 attachment slots satisfied");
+    expect(labelled("Worker materialization evidence attachment metrics")).toHaveTextContent("0 missing; 0 held or invalid");
+    expect(labelled("Worker materialization evidence attachment metrics")).toHaveTextContent("metadata_only_materialization_evidence_attachment_summary");
+    expect(labelled("Worker materialization evidence attachment metrics")).toHaveTextContent("all slots satisfied true; runtime false; learner false; Quest false");
+    expect(labelled("Worker materialization evidence attachment blockers")).toHaveTextContent("materialization_evidence_attachment_missing:actor-materialization-attachment:patient_ed_chest_pain_v1:actor_specific_clothing_required");
+    expect(buttonNamed("Submit metadata-only runtime evidence ref")).toBeEnabled();
+    fireEvent.click(buttonNamed("Submit metadata-only runtime evidence ref"));
     expect(submitRuntimeVisualEvidenceAttachment).toHaveBeenCalledWith(expect.objectContaining({
       scenarioId: "ed_chest_pain_priority_v1",
       attachments: [
@@ -148,12 +158,12 @@ describe("AdminApp", () => {
     }));
     expect(await screen.findByText("1 metadata-only runtime visual evidence attachment ref accepted; launch gates remain blocked.")).toBeInTheDocument();
     expect(getRuntimeSelectionReviewPacket).toHaveBeenCalledTimes(2);
-    expect(screen.getByLabelText("Runtime selection blockers")).toHaveTextContent("runtime_selector_disabled_guard_not_wired");
-    expect(screen.getByLabelText("Runtime selection blockers")).toHaveTextContent("publication_payload_not_materialized");
+    expect(labelled("Runtime selection blockers")).toHaveTextContent("runtime_selector_disabled_guard_not_wired");
+    expect(labelled("Runtime selection blockers")).toHaveTextContent("publication_payload_not_materialized");
     expect(screen.getAllByText("12 environment packets").length).toBeGreaterThan(0);
     expect(screen.getByText("12 generation-review blocked")).toBeInTheDocument();
     expect(screen.getAllByText("attach_environment_generation_evidence: 12").length).toBeGreaterThan(0);
-    expect(screen.getByRole("heading", { name: "3D Environment Generation Queue" })).toBeInTheDocument();
+    expect(headingNamed("3D Environment Generation Queue")).toBeInTheDocument();
     expect(screen.getByText("60 pending authoring tasks")).toBeInTheDocument();
     expect(screen.getByText("work_order_queue_not_asset_production")).toBeInTheDocument();
     expect(screen.getByText("108 pending pipeline stages")).toBeInTheDocument();
@@ -164,12 +174,12 @@ describe("AdminApp", () => {
     expect(getScenarioBankEnvironmentWorkOrderQueue).toHaveBeenCalledWith();
     expect(getScenarioBankSceneGenerationPipelineQueue).toHaveBeenCalledWith();
     expect(listScenarioSceneGenerationRequests).toHaveBeenCalledWith();
-    fireEvent.click(screen.getByRole("button", { name: "Initiate scene generation request" }));
+    fireEvent.click(buttonNamed("Initiate scene generation request"));
     expect(createScenarioSceneGenerationRequest).toHaveBeenCalledWith({ scenarioId: "ed_chest_pain_priority_v1" });
     expect(await screen.findByText("Scene generation request created")).toBeInTheDocument();
     expect(screen.getByText("scene_generation_request:ed_chest_pain_priority_v1:local-admin")).toBeInTheDocument();
     expect(screen.getByText("1 scene generation requests")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Attach local runtime review decisions" }));
+    fireEvent.click(buttonNamed("Attach local runtime review decisions"));
     expect(submitScenarioSceneGenerationRequestReview).toHaveBeenCalledWith(expect.objectContaining({
       requestId: "scene_generation_request:ed_chest_pain_priority_v1:local-admin",
     }));
@@ -179,7 +189,7 @@ describe("AdminApp", () => {
     });
     expect(await screen.findByText("Publication gate: ready to run generated bundle publisher")).toBeInTheDocument();
     expect(screen.getByText("Materialization evidence attachments: 36/36 slots attached; missing 0; held or invalid 0; all slots satisfied true; blockers 2; runtime false; learner false; Quest false; metadata_only_materialization_evidence_attachment_summary")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Check publication readiness" }));
+    fireEvent.click(buttonNamed("Check publication readiness"));
     expect(getScenarioSceneGenerationRequestPublicationReadiness).toHaveBeenCalledTimes(2);
     expect(screen.getByText("websocket-media")).toBeInTheDocument();
     expect(screen.getByText("1 voice lanes rejected")).toBeInTheDocument();
@@ -192,7 +202,7 @@ describe("AdminApp", () => {
     expect(screen.getByText("Blocker IDs: dialogue_seed_replay_not_ready")).toBeInTheDocument();
     expect(screen.getAllByText("clinic_abdominal_pain_interpreter_v1").length).toBeGreaterThan(0);
 
-    const governanceNotice = screen.getByLabelText("Seed exam governance notice");
+    const governanceNotice = labelled("Seed exam governance notice");
     expect(findUnsafeClaimLanguage(governanceNotice.textContent ?? "")).toEqual([]);
   });
 
