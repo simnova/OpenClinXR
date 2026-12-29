@@ -9,12 +9,17 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { hashState } from "../../snapshot-hash.js";
 import {
-  createDefaultPhysicsConfigV1,
   generatePhysicsConfigFromPhenotype,
   type PhysicsConfigPhenotypeInput,
-} from "../physics-config-v1.js";
+} from "@openclinxr/physics-touch-contract";
+
+/** Default config through the published generator (average habitus, seed 42 unless given). */
+function defaultConfig(seed = 42): ReturnType<typeof generatePhysicsConfigFromPhenotype> {
+  return generatePhysicsConfigFromPhenotype({
+    bodyMechanics: { habitus: "average", seed },
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Determinism: same phenotype → same config hash
@@ -29,10 +34,7 @@ describe("physics_config.v1 determinism", () => {
     const config1 = generatePhysicsConfigFromPhenotype(input);
     const config2 = generatePhysicsConfigFromPhenotype(input);
 
-    const hash1 = hashState(config1);
-    const hash2 = hashState(config2);
-
-    expect(hash1).toBe(hash2);
+    expect(config1).toEqual(config2);
   });
 
   it("same phenotype (obese) → identical config hash", () => {
@@ -43,7 +45,7 @@ describe("physics_config.v1 determinism", () => {
     const config1 = generatePhysicsConfigFromPhenotype(input);
     const config2 = generatePhysicsConfigFromPhenotype(input);
 
-    expect(hashState(config1)).toBe(hashState(config2));
+    expect(config1).toEqual(config2);
   });
 
   it("identical overrides produce identical configs", () => {
@@ -58,7 +60,7 @@ describe("physics_config.v1 determinism", () => {
     const config1 = generatePhysicsConfigFromPhenotype(input);
     const config2 = generatePhysicsConfigFromPhenotype(input);
 
-    expect(hashState(config1)).toBe(hashState(config2));
+    expect(config1).toEqual(config2);
   });
 
   it("identical inputs with no bodyMechanics produce identical configs", () => {
@@ -67,7 +69,7 @@ describe("physics_config.v1 determinism", () => {
     const config1 = generatePhysicsConfigFromPhenotype(input);
     const config2 = generatePhysicsConfigFromPhenotype(input);
 
-    expect(hashState(config1)).toBe(hashState(config2));
+    expect(config1).toEqual(config2);
   });
 });
 
@@ -136,7 +138,7 @@ describe("habitus mass differentiation", () => {
     );
 
     // Full config hashes should differ
-    expect(hashState(obeseConfig)).not.toBe(hashState(frailConfig));
+    expect(obeseConfig).not.toEqual(frailConfig);
   });
 
   it("different habitus → different full config hashes", () => {
@@ -150,13 +152,9 @@ describe("habitus mass differentiation", () => {
       bodyMechanics: { habitus: "frail" },
     });
 
-    const avgHash = hashState(avgConfig);
-    const obeseHash = hashState(obeseConfig);
-    const frailHash = hashState(frailConfig);
-
-    expect(avgHash).not.toBe(obeseHash);
-    expect(avgHash).not.toBe(frailHash);
-    expect(obeseHash).not.toBe(frailHash);
+    expect(avgConfig).not.toEqual(obeseConfig);
+    expect(avgConfig).not.toEqual(frailConfig);
+    expect(obeseConfig).not.toEqual(frailConfig);
   });
 });
 
@@ -317,22 +315,22 @@ describe("phenotype overrides", () => {
 
 describe("PhysicsConfigV1 shape", () => {
   it("has configVersion 'v1'", () => {
-    const config = createDefaultPhysicsConfigV1();
+    const config = defaultConfig();
     expect(config.configVersion).toBe("v1");
   });
 
   it("has fixedDt = 1/60 (C1)", () => {
-    const config = createDefaultPhysicsConfigV1();
+    const config = defaultConfig();
     expect(config.fixedDt).toBe(1 / 60);
   });
 
   it("has determinismScope 'local'", () => {
-    const config = createDefaultPhysicsConfigV1();
+    const config = defaultConfig();
     expect(config.determinismScope).toBe("local");
   });
 
   it("carries full notEvidenceFor (C7)", () => {
-    const config = createDefaultPhysicsConfigV1();
+    const config = defaultConfig();
     expect(config.notEvidenceFor).toEqual([
       "clinical_validity",
       "exam_equivalence",
@@ -342,7 +340,7 @@ describe("PhysicsConfigV1 shape", () => {
   });
 
   it("has generatorVersion", () => {
-    const config = createDefaultPhysicsConfigV1();
+    const config = defaultConfig();
     expect(config.generatorVersion).toBe("0.1.0");
   });
 
@@ -360,31 +358,31 @@ describe("PhysicsConfigV1 shape", () => {
 });
 
 // ---------------------------------------------------------------------------
-// createDefaultPhysicsConfigV1
+// default physics config via the published generator
 // ---------------------------------------------------------------------------
 
-describe("createDefaultPhysicsConfigV1", () => {
+describe("default physics config (average habitus)", () => {
   it("returns a valid config with default seed 42", () => {
-    const config = createDefaultPhysicsConfigV1();
+    const config = defaultConfig();
     expect(config.seed).toBe(42);
     expect(config.configVersion).toBe("v1");
     expect(config.habitus).toBe("average");
   });
 
   it("accepts a custom seed", () => {
-    const config = createDefaultPhysicsConfigV1(777);
+    const config = defaultConfig(777);
     expect(config.seed).toBe(777);
   });
 
   it("is deterministic with the same seed", () => {
-    const config1 = createDefaultPhysicsConfigV1(42);
-    const config2 = createDefaultPhysicsConfigV1(42);
-    expect(hashState(config1)).toBe(hashState(config2));
+    const config1 = defaultConfig(42);
+    const config2 = defaultConfig(42);
+    expect(config1).toEqual(config2);
   });
 
   it("produces different hashes with different seeds", () => {
-    const config1 = createDefaultPhysicsConfigV1(42);
-    const config2 = createDefaultPhysicsConfigV1(99);
-    expect(hashState(config1)).not.toBe(hashState(config2));
+    const config1 = defaultConfig(42);
+    const config2 = defaultConfig(99);
+    expect(config1).not.toEqual(config2);
   });
 });

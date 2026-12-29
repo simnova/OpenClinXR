@@ -17,7 +17,9 @@
  */
 
 import { describe, expect, it, beforeAll } from "vitest";
-import { runMeasuredMetrics, type MeasuredMetricsReport } from "../metrics/measure.js";
+import { runMeasuredMetrics } from "@openclinxr/physics-touch-contract";
+
+type MeasuredMetricsReport = Awaited<ReturnType<typeof runMeasuredMetrics>>;
 
 describe("MeasuredMetrics — populated from real run (AD-4)", () => {
   let report: MeasuredMetricsReport;
