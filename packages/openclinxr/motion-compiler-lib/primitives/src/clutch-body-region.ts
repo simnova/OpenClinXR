@@ -63,7 +63,7 @@ type Vec3 = { x: number; y: number; z: number };
  */
 const REGION_TRAVEL: Readonly<Record<MotionBodyRegion, Vec3>> = {
   motion_guard_abdomen_rlq: { x: 0.06, y: 0.16, z: -0.06 },
-  motion_guard_abdomen_luq: { x: -0.06, y: 0.16, z: -0.06 },
+  motion_guard_abdomen_luq: { x: -0.06, y: 0.22, z: -0.06 },
   motion_guard_abdomen_ruq: { x: 0.06, y: 0.22, z: -0.06 },
   motion_guard_abdomen_llq: { x: -0.06, y: 0.12, z: -0.06 },
   motion_guard_abdomen_epigastric: { x: 0, y: 0.24, z: -0.08 },

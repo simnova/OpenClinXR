@@ -79,13 +79,13 @@ const rootModule = async (): Promise<Record<string, unknown>> =>
     ...(await import("@motion-compiler-lib/program")),
   }) as Record<string, unknown>;
 
-const compileFor = async (primitiveId: string): Promise<string> => {
+const compileFor = async (primitiveId: string, site: string = SITE): Promise<string> => {
   const m = await rootModule();
   const resolve = m["resolvePrimitive"] as (id: string) => { compile: (r: unknown) => { tracks: unknown[] } };
   return JSON.stringify(resolve(primitiveId).compile({
     action: {
       actionId: "a", primitiveId, effector: "handR",
-      target: { kind: "body_region", id: SITE },
+      target: { kind: "body_region", id: site },
       timing: { startMs: 0, durationMs: 900 }, constraints: [],
     },
     skeletonProfile: { rigFingerprint: "fixture", joints: {} },
@@ -143,5 +143,14 @@ describe("the four response kinds are four behaviours", () => {
       .toBe("guard_body_region");
     expect(map["palpation"], "palpation was remapped; this card only owes the two orphaned kinds")
       .toBe("reach_target");
+  });
+
+  it("(4) a hand clutching the left upper belly rises as high as for the right, higher than for the left lower", async () => {
+    const peak = async (site: string): Promise<number> => {
+      const tracks = JSON.parse(await compileFor("clutch_body_region", site)) as { values: [number, number, number][] }[];
+      return Math.max(...(tracks[0]?.values ?? []).map((value) => value[1]));
+    };
+    expect(await peak("abdomen_luq")).toBeCloseTo(await peak("abdomen_ruq"), 6);
+    expect(await peak("abdomen_luq")).toBeGreaterThan(await peak("abdomen_llq") + 0.04);
   });
 });
