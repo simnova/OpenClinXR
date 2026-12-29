@@ -22,10 +22,10 @@ export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>
     // Local mode stays open; hosted mode answers only the configured
     // origins (start-up refuses an empty list there).
     if (hosted) {
+      context.header("vary", "Origin");
       const origin = context.req.header("origin");
       if (origin !== undefined && corsAllowedOrigins.includes(origin)) {
         context.header("access-control-allow-origin", origin);
-        context.header("vary", "Origin");
       }
     } else {
       context.header("access-control-allow-origin", "*");

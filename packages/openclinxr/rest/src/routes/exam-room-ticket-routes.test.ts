@@ -369,10 +369,15 @@ describe("hosted mode", () => {
     const allowed = await app.request("/health", { headers: { origin: "https://review.example.com" } });
     expect(allowed.status).toBe(200);
     expect(allowed.headers.get("access-control-allow-origin")).toBe("https://review.example.com");
+    expect(allowed.headers.get("vary")).toBe("Origin");
 
     const refused = await app.request("/health", { headers: { origin: "https://elsewhere.example.com" } });
     expect(refused.status).toBe(200);
     expect(refused.headers.get("access-control-allow-origin")).not.toBe("https://elsewhere.example.com");
     expect(refused.headers.get("access-control-allow-origin")).toBeNull();
+    expect(refused.headers.get("vary")).toBe("Origin");
+
+    const noOrigin = await app.request("/health");
+    expect(noOrigin.headers.get("vary")).toBe("Origin");
   });
 });

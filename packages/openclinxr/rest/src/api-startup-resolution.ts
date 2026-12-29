@@ -1,3 +1,8 @@
+import { isHostedAuthEnvironment } from "./api-auth-posture.js";
+
+const HOSTED_MEMORY_WARNING =
+  "Warning: hosted in-memory storage: exam codes and records are lost when the server stops.";
+
 type ApiStartupEnvironment = Record<string, string | undefined> & {
   OPENCLINXR_PERSISTENCE?: string;
 };
@@ -21,7 +26,10 @@ export type ApiStartupResolutionOptions<Startup, MongoOptions = undefined> = {
 export async function resolveApiStartupFromEnvironment<Startup, MongoOptions = undefined>(
   options: ApiStartupResolutionOptions<Startup, MongoOptions>,
 ): Promise<Startup> {
-  if (options.env.OPENCLINXR_PERSISTENCE !== "mongodb") return options.createMemoryStartup();
+  if (options.env.OPENCLINXR_PERSISTENCE !== "mongodb") {
+    if (isHostedAuthEnvironment(options.env)) (options.log ?? console.log)(HOSTED_MEMORY_WARNING);
+    return options.createMemoryStartup();
+  }
 
   const bootModule = (await options.importMongoBoot(options.mongoBootSpecifier)) as {
     createBootedOpenClinXrApiStartup: (
@@ -33,5 +41,6 @@ export async function resolveApiStartupFromEnvironment<Startup, MongoOptions = u
   (options.log ?? console.log)(
     `${options.logPrefix}: ${boot.mode}${boot.fallbackReason ? ` (fallback: ${boot.fallbackReason})` : ""}`,
   );
+  if (boot.mode === "memory" && isHostedAuthEnvironment(options.env)) (options.log ?? console.log)(HOSTED_MEMORY_WARNING);
   return startup;
 }
