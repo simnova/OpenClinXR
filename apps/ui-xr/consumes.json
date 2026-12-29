@@ -1364,6 +1364,10 @@
         "kind": "runtime"
       },
       {
+        "name": "createSessionRecoveryDiagnostics",
+        "kind": "runtime"
+      },
+      {
         "name": "ensureAndPublishActorPlacementSsot",
         "kind": "runtime"
       },
@@ -1525,6 +1529,14 @@
       },
       {
         "name": "SceneAssetEvidence",
+        "kind": "type"
+      },
+      {
+        "name": "SessionRecoveryDiagnostics",
+        "kind": "type"
+      },
+      {
+        "name": "SessionRecoveryDiagnosticsOptions",
         "kind": "type"
       },
       {

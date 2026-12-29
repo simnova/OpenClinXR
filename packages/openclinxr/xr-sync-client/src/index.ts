@@ -153,6 +153,8 @@ export interface SyncConnection {
   onState(callback: (snapshot: EncounterSnapshot) => void): () => void;
   /** C8: typed callback for the server rotation-failed notice (no station choice). */
   onRotationFailed(callback: (info: { stationId: string }) => void): () => void;
+  /** Room-lifecycle connection transitions: "disconnected" on drop/error/leave, "reconnecting" while the SDK auto-reconnect or a manual reconnect() attempt is pending, "connected" on recovery. Transitions only; subscribing emits nothing. Optional so test doubles that never drop need not implement it. */
+  onConnectionState?(callback: (state: "connected" | "disconnected" | "reconnecting") => void): () => void;
   leave(consented?: boolean): Promise<void>;
   reconnect(): Promise<void>;
 }
@@ -220,6 +222,13 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
   const pending = new Map<number, PendingIntent>();
   const stateListeners = new Set<(snapshot: EncounterSnapshot) => void>();
   const rotationFailedListeners = new Set<(info: { stationId: string }) => void>();
+  const connectionStateListeners = new Set<(state: "connected" | "disconnected" | "reconnecting") => void>();
+  let lastConnectionState: "connected" | "disconnected" | "reconnecting" | null = null;
+  const notifyConnectionState = (state: "connected" | "disconnected" | "reconnecting"): void => {
+    if (state === lastConnectionState) return;
+    lastConnectionState = state;
+    for (const listener of connectionStateListeners) listener(state);
+  };
   let lastRotationFailed: { stationId: string } | null = null;
   let rotating = false;
   const rotationQueue: QueuedIntent[] = [];
@@ -253,14 +262,21 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
     }
   };
 
-  const disconnectRoom = (target: Room, detail: string): void => {
+  const disconnectRoom = (target: Room, detail: string, reconnecting: boolean): void => {
     const error = new SyncDisconnectedError(detail);
     failRoomPending(target, error);
     // A rotated-out room may close after the incoming room is already active.
     // Its lifecycle must not disconnect or drain intents for the new room.
     if (target !== room) return;
+    const wasConnected = connected;
     connected = false;
     failRotationQueue(error);
+    if (wasConnected) {
+      notifyConnectionState("disconnected");
+      // A drop leaves the SDK's automatic reconnection pending (onReconnect
+      // fires on recovery); error/leave are terminal until a manual attempt.
+      if (reconnecting) notifyConnectionState("reconnecting");
+    }
   };
 
   const settleFrom = (
@@ -385,19 +401,27 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
       pushCurrent();
     });
     room.onDrop?.((code, reason) => {
-      disconnectRoom(bound, `sync transport closed (${code}${reason ? `: ${reason}` : ""})`);
+      disconnectRoom(bound, `sync transport closed (${code}${reason ? `: ${reason}` : ""})`, true);
     });
     room.onError?.((code, message) => {
-      disconnectRoom(bound, `sync transport error (${code}${message ? `: ${message}` : ""})`);
+      disconnectRoom(bound, `sync transport error (${code}${message ? `: ${message}` : ""})`, false);
     });
     room.onReconnect?.(() => {
-      if (bound === room) connected = true;
+      if (bound === room) {
+        connected = true;
+        notifyConnectionState("connected");
+      }
     });
     room.onLeave((code, reason) => {
-      disconnectRoom(bound, `sync room left (${code}${reason ? `: ${reason}` : ""})`);
+      disconnectRoom(bound, `sync room left (${code}${reason ? `: ${reason}` : ""})`, false);
     });
     pushCurrent();
     if (readyEnabled) room.send("ready");
+    // A wireRoom from a successful manual reconnect/fallback join recovers a
+    // notified outage; the initial wire and rotations notify nothing.
+    if (lastConnectionState === "disconnected" || lastConnectionState === "reconnecting") {
+      notifyConnectionState("connected");
+    }
   };
 
   wireRoom(initialRoom);
@@ -456,12 +480,19 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
         rotationFailedListeners.delete(callback);
       };
     },
+    onConnectionState(callback: (state: "connected" | "disconnected" | "reconnecting") => void): () => void {
+      connectionStateListeners.add(callback);
+      return () => {
+        connectionStateListeners.delete(callback);
+      };
+    },
     async leave(consented = true): Promise<void> {
       connected = false;
       failRotationQueue(new SyncDisconnectedError("sync connection left"));
       await room.leave(consented);
     },
     async reconnect(): Promise<void> {
+      notifyConnectionState("reconnecting");
       let next: Room;
       try {
         // Some SDK room instances refuse access to their token after the
@@ -480,6 +511,7 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
         } catch (joinError) {
           const reconnectDetail = typeof reconnectError === "object" && reconnectError !== null && typeof (reconnectError as { message?: unknown }).message === "string" ? (reconnectError as { message: string }).message : String(reconnectError);
           const joinDetail = typeof joinError === "object" && joinError !== null && typeof (joinError as { message?: unknown }).message === "string" ? (joinError as { message: string }).message : String(joinError);
+          notifyConnectionState("disconnected");
           throw new Error(`resume join failed after reconnect refusal (${reconnectDetail}): ${joinDetail}`);
         }
         client = fallbackClient;

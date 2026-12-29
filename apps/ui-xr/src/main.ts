@@ -320,7 +320,7 @@ import {
   wireStationPointerInteraction,
 } from "@openclinxr/xr-station-room";
 import { applyEnvironmentAffectCue } from "@openclinxr/xr-station-room/station-environment-affect-cue";
-import { addressTermsForRole, type EncounterSyncEvidence, gazeViewOf, isEncounterSyncSearch, mountDirectLearnerUtteranceBox, type UtteranceBoxDeps } from "@openclinxr/xr-sync-client/headset";
+import { addressTermsForRole, type EncounterSyncEvidence, gazeViewOf, isEncounterSyncSearch, mountDirectLearnerUtteranceBox, type UtteranceBoxDeps } from "@openclinxr/xr-sync-client/headset"; import { createEncounterConnectionStatusHandler } from "./encounter-connection-status.js";
 
 const caseOwnedBedsideApproach = createStationBedsideApproachState();
 let frozenScenePlanAdmission: ScenePlanAdmission = { status: "no_plan_carried" };
@@ -1503,7 +1503,7 @@ app.innerHTML = `
         <span>WebGL or headset rendering did not initialize. Use Quest/manual evidence before readiness claims.</span>
       </div>
       <div class="status-strip">
-        <span id="xr-status">WebXR checking</span>
+        <span id="xr-status">WebXR checking</span><span id="sync-connection-status"></span>
         <span id="trace-summary">${state.requiredTraceTags.length > 0 ? `Trace 0/${state.requiredTraceTags.length}` : ""}</span>
         <button id="enter-xr-button" class="xr-entry-button" type="button" data-vr-button disabled>Enter Full VR</button>
       </div>
@@ -1666,7 +1666,7 @@ const patientNoteText = requireElement<HTMLTextAreaElement>("#patient-note-text"
 const endEncounterButton = requireElement<HTMLButtonElement>("#end-encounter-button");
 const submitNoteButton = requireElement<HTMLButtonElement>("#submit-note-button");
 const roomStateSummary = requireElement<HTMLElement>("#room-state-summary");
-const xrStatus = requireElement<HTMLElement>("#xr-status");
+const xrStatus = requireElement<HTMLElement>("#xr-status"); const syncConnectionStatus = requireElement<HTMLElement>("#sync-connection-status");
 const sceneBootMessage = requireElement<HTMLElement>("#scene-boot-message");
 const dialogueLine = requireElement<HTMLElement>("#dialogue-line");
 const enterXrButton = requireElement<HTMLButtonElement>("#enter-xr-button");
@@ -4383,7 +4383,7 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
   },
   voice: { assetBase: "/mesm-tts/", slotFor: (id) => generatedHumanoidAnimationSlotsByActorId.get(id) as never, voiceFor: ((voices) => (id: string) => voices.get(id))(new Map([edChestPainScenario, ...scenarioBank].flatMap((scenario) => scenario.actors).reverse().map((actor) => [actor.actorId, actor.ttsVoice] as const))) },
   register: (payload, tag) => { const parsed = liveActorTurnFromPayload(payload); return parsed ? registerLiveActorTurn(parsed.plan, parsed.execution, tag) : undefined; },
-  play: (actorId, caption, emotion) => { dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }, emotion as HumanoidExpressionEmotion, undefined, "plan.dialogueEmotionTo"); },
+  play: (actorId, caption, emotion) => { dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }, emotion as HumanoidExpressionEmotion, undefined, "plan.dialogueEmotionTo"); }, onConnectionState: createEncounterConnectionStatusHandler(syncConnectionStatus),
 }));
 async function bootStationScene(): Promise<void> {
   await explicitLearnerCase.whenResolved();

@@ -66,4 +66,3 @@ packages/openclinxr/voice-gateway/src/actor-turn-cancellation.test.ts
 packages/openclinxr/voice-gateway/src/actor-turn-execution.test.ts
 packages/openclinxr/voice-gateway/src/carry-learner-stt-interruption.test.ts
 packages/openclinxr/xr-dialogue/src/actor-turn-playback-coordinator.test.ts
-packages/openclinxr/xr-runtime-state/src/session-recovery-diagnostics.test.ts

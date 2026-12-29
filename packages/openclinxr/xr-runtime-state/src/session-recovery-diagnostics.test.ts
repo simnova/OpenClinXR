@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createSessionRecoveryDiagnostics,
   type SessionRecoveryDiagnosticsOptions,
-} from "./session-recovery-diagnostics.js";
+} from "@openclinxr/xr-runtime-state";
 
 const SAFE_REASONS = new Set([
   "network",

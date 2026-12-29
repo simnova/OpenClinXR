@@ -198,6 +198,8 @@ export interface JoinEncounterRoomOptions {
   replayStation?: string;
   reviewLobby?: boolean;
   onSnapshot?(snapshot: EncounterSnapshot): void;
+  /** Room-lifecycle connection transitions from the connection, forwarded as they arrive. */
+  onConnectionState?(state: "connected" | "disconnected" | "reconnecting"): void;
   onTurn(turn: SyncedActorTurn, stationId: string): void;
   onRefusal?(kind: string, reason: string): void;
   connectFn?: (url: string, options?: ConnectOptions) => Promise<SyncConnection>;
@@ -214,6 +216,7 @@ export async function joinEncounterRoom(options: JoinEncounterRoomOptions): Prom
     : await connectFn(options.url, { roomOptions });
   const detect = createActorTurnDetector();
   const turns: SyncedActorTurn[] = [];
+  connection.onConnectionState?.((state) => options.onConnectionState?.(state));
   connection.onState((snapshot) => {
     options.onSnapshot?.(snapshot);
     for (const turn of detect(snapshot)) {
@@ -320,6 +323,7 @@ export interface StartEncounterSyncDeps {
   onBreak?(remainingS: number | null): void; // C53: the server's break countdown (whole seconds) while the room is in phase "break", then null once when it ends; never for replay or lobby rooms
   onPhase?(phase: string, remainingS: number): void; // C55': the server phase and whole-second countdown; fires on the first snapshot and whenever either changes; never for replay or lobby rooms
   onTopicMenu?(menu: NonNullable<EncounterSnapshot["topicMenu"]>): void; // B'': the station's topic menu; fires on the first snapshot carrying one and whenever the asked set changes; never for replay or lobby rooms
+  onConnectionState?(state: "connected" | "disconnected" | "reconnecting"): void; // forwarded room-lifecycle transitions (disconnected / reconnecting / connected), including replay and lobby rooms
   actorIds(): string[];
   /** Plays one registered turn: the shell's triggerHumanoidDialogue with plan-sourced emotion. */
   play(actorId: string, caption: string, faceEmotion: string): void;
@@ -413,6 +417,7 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
       reviewLobby: isLobby,
       onSnapshot: (snapshot) => { lastSnapshot = snapshot; announceStation?.(snapshot); announceBreak?.(snapshot); announcePhase?.(snapshot); announceTopicMenu?.(snapshot); roomPanel?.render(snapshot); picker?.render(snapshot); serverSpeechSeen = snapshot.speechAvailable; speechEvidence?.setServerSpeech(serverSpeechSeen); },
       ...(deps.connectFn === undefined ? {} : { connectFn: deps.connectFn }),
+      ...(deps.onConnectionState === undefined ? {} : { onConnectionState: deps.onConnectionState }),
       onRefusal: (kind, reason) => roomPanel?.refuse(reason, kind),
       onTurn: (turn, stationId) => {
         lastSpokeActorId = turn.actorId;

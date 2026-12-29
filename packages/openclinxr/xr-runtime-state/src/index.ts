@@ -129,6 +129,13 @@ export {
   xrExperienceModeEvidence,
 } from "./runtime-state.js";
 
+export type {
+  SessionRecoveryDiagnostics,
+  SessionRecoveryDiagnosticsOptions,
+} from "./session-recovery-diagnostics.js";
+export {
+  createSessionRecoveryDiagnostics,
+} from "./session-recovery-diagnostics.js";
 export {
   supportedActorPlacementPosition,
 } from "./supported-actor-placement.js";

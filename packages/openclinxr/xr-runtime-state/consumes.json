@@ -240,6 +240,21 @@
         "via": "own-test"
       },
       {
+        "name": "createSessionRecoveryDiagnostics",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "SessionRecoveryDiagnostics",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "SessionRecoveryDiagnosticsOptions",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
         "name": "supportedActorPlacementPosition",
         "kind": "runtime",
         "via": "own-test"

@@ -1,4 +1,4 @@
 {
-  "ceiling": 116,
-  "notes": "118 -> 119 on 2026-12-25 (P2): formatConversationTurnStatePanelLines published from the root, consumed outside the package by apps/ui-xr/src/main.ts (moved out of the app for its line budget)."
+  "ceiling": 119,
+  "notes": "118 -> 119 on 2026-12-25 (P2): formatConversationTurnStatePanelLines published from the root, consumed outside the package by apps/ui-xr/src/main.ts (moved out of the app for its line budget). 116 -> 119 on 2026-12-29 (MVP4): createSessionRecoveryDiagnostics and its two types published from the root, consumed outside the package by apps/ui-xr/src/encounter-connection-status.ts (headset connection lost/trying again/back line fed by xr-sync-client events)."
 }
