@@ -10,6 +10,7 @@
     "test": "vitest run --root . --passWithNoTests"
   },
   "dependencies": {
+    "@architecture-rules-lib/source-scan": "workspace:*",
     "@openclinxr/capability-gateway": "workspace:*",
     "@openclinxr/domain": "workspace:*",
     "archunit": "2.3.0"

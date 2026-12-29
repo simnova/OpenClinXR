@@ -1,0 +1,4 @@
+{
+  "ceiling": 13,
+  "notes": "Created 2026-12-28 (RI11): extracted from @openclinxr/architecture-rules with exactly the 13 names its rule tests or the checks part consume — CrossPackageFsReadViolation, ModuleRecord, baselineDrift, fileCycleKey, findCrossPackageFsReadsInSource, formatBaselineRow, isTestFilePath, parseBaselineRows, parseModuleRecord, specifiersInSource, splitBareSpecifier, stronglyConnectedComponents, testReachesInsideOwnPackageInSource. parseModuleStatements and its statement types stay unpublished inside the implementation module (tested through parseModuleRecord). Shrink only; this package is strict automatically (absent from the existing-packages manifest), so no published name may be test-only or self-only."
+}

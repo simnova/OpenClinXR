@@ -9,6 +9,7 @@ packages:
   - "packages/openclinxr/stations/*"
   - "packages/openclinxr/stations/*-lib/*"
   - "packages/openclinxr-verification/*"
+  - "packages/openclinxr-verification/*-lib/*"
   - "packages/openclinxr/arena/*"
 
 engineStrict: true

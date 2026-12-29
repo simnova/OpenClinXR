@@ -2,6 +2,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { specifiersInSource, splitBareSpecifier } from "@architecture-rules-lib/source-scan";
+
+export { specifiersInSource } from "@architecture-rules-lib/source-scan";
 
 /**
  * Station role boundary (MADR 0060 decisions 4-5, Phase 0 dependency control).
@@ -104,32 +107,6 @@ export function parseStationManifest(manifestText: string): {
   return out;
 }
 
-const SPECIFIER_PATTERN = /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(["'])([^"']+)\1/gu;
-
-/** Static imports, re-exports, side-effect imports and literal dynamic imports. */
-export function specifiersInSource(text: string): string[] {
-  const out: string[] = [];
-  for (const match of text.matchAll(SPECIFIER_PATTERN)) {
-    const specifier = match[2];
-    if (specifier !== undefined && specifier !== "") out.push(specifier);
-  }
-  return out;
-}
-
-/** Splits `@scope/name[/rest...]`; returns null for relative or unscoped specifiers. */
-export function splitBareSpecifier(specifier: string): {
-  name: string;
-  subpath?: string;
-} | null {
-  if (specifier.startsWith(".") || specifier.startsWith("/")) return null;
-  const match = /^(@[^/]+\/[^/]+)(?:\/(.+))?$/u.exec(specifier);
-  if (match === null) return null;
-  const name = match[1];
-  const rest = match[2];
-  if (name === undefined) return null;
-  if (rest === undefined || rest === "") return { name };
-  return { name, subpath: `./${rest}` };
-}
 
 function toPosixPath(value: string): string {
   return value.split(sep).join("/");

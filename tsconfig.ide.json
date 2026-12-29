@@ -41,6 +41,9 @@
       "path": "./packages/openclinxr-verification/architecture-rules"
     },
     {
+      "path": "./packages/openclinxr-verification/architecture-rules-lib/source-scan"
+    },
+    {
       "path": "./packages/openclinxr/agent-loop"
     },
     {

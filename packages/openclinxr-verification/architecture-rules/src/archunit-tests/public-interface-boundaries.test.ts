@@ -17,7 +17,6 @@ import {
   parseBaselineRows,
   parseExistingPackages,
   parseExtractedPackages,
-  parseModuleStatements,
   scanPublicInterfaces,
   stronglyConnectedComponents,
   testReachesInsideOwnPackageInSource,
@@ -451,35 +450,6 @@ describe("public interfaces (clauses A / B-bare / C1 / C2 / D / E-strict-new-pac
 });
 
 describe("public-interface checker logic (temp fixtures)", () => {
-  it("parses import specifiers from the AST, never from comments or template literals", () => {
-    const text = [
-      `// import { fake } from "@openclinxr/foo/src/fake.js";`,
-      "const fixture = `import { alsoFake } from \"@openclinxr/foo/src/fake2.js\";`;",
-      `import def, { a as b, type T } from "./x.js";`,
-      `import * as ns from "./ns.js";`,
-      `import "./side.js";`,
-      `export { c } from "./re.js";`,
-      `export * from "./star.js";`,
-      `const loaded = import("./dyn.js");`,
-      `void [fixture, ns, def, b, loaded];`,
-    ].join("\n");
-    const statements = parseModuleStatements(text, "fixture.ts");
-    expect(statements.map((s) => `${s.kind}:${s.specifier}`)).toEqual([
-      "import:./x.js",
-      "import:./ns.js",
-      "side-effect:./side.js",
-      "export:./re.js",
-      "export:./star.js",
-      "dynamic:./dyn.js",
-    ]);
-    const first = statements[0];
-    expect(first?.named).toEqual([
-      { imported: "a", localOrExported: "b" },
-      { imported: "T", localOrExported: "T" },
-    ]);
-    expect(first?.defaultImport).toBe(true);
-  });
-
   it("diffs baselines exactly: new rows and stale rows are both reported", () => {
     expect(baselineDrift(["a | x", "b | y"], ["b | y", "c | z"])).toEqual({
       added: ["a | x"],
