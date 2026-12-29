@@ -29,6 +29,9 @@
     },
     {
       "path": "../shared-schemas"
+    },
+    {
+      "path": "../motion-compiler-lib/planted-reds"
     }
   ]
 }

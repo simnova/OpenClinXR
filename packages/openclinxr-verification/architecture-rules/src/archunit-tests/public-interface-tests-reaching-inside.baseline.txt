@@ -50,7 +50,6 @@ packages/openclinxr/graphql/src/the-faculty-disposition-contract-is-append-only.
 packages/openclinxr/graphql/src/the-review-packet-replay-includes-actor-turn-layers.test.ts
 packages/openclinxr/motion-compiler/src/an-action-binds-to-an-authored-source.test.ts
 packages/openclinxr/motion-compiler/src/an-emitted-clip-uses-the-minimum-jerk-profile.test.ts
-packages/openclinxr/motion-compiler/src/test/planted-red-manifest.derived.test.ts
 packages/openclinxr/motion-compiler/src/the-canonical-compile-entry-orchestrates-primitives.test.ts
 packages/openclinxr/motion-compiler/src/the-compiler-surface-carries-region-and-effector.test.ts
 packages/openclinxr/motion-compiler/src/the-contact-constraint-holds-across-its-window.test.ts

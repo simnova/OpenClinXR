@@ -38,7 +38,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { discoverPlantedClauses } from "./src/planted-red-discovery.js";
+import { discoverPlantedClauses } from "@motion-compiler-lib/planted-reds";
 import { INSTRUMENT_FAILURES } from "./src/planted-red-instrument.js";
 import { PLANTED_REDS } from "./src/planted-red-manifest.js";
 

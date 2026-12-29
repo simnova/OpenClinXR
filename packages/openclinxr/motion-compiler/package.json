@@ -25,6 +25,7 @@
     "@openclinxr/shared-schemas": "workspace:*"
   },
   "dependencies": {
+    "@motion-compiler-lib/planted-reds": "workspace:*",
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/review-workflow": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*"

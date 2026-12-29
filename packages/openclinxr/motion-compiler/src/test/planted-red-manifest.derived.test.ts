@@ -7,7 +7,7 @@ import {
 } from "@openclinxr/motion-compiler/planted-red-manifest";
 import { describe, expect, it } from "vitest";import {
   derivePlantedEntries,
-} from "../planted-red-discovery.js";
+} from "@motion-compiler-lib/planted-reds";
 
 /**
  * Retained literal, inlined: the hand-maintained PLANTED_REDS this derivation replaces, as

@@ -32,9 +32,11 @@
  * red — so fingerprints live in the small explicit `RESIDUAL_FINGERPRINTS` table in the
  * discovery module, keyed by `file select`.
  */
-import { derivePlantedEntries, RESIDUAL_FINGERPRINTS } from "./planted-red-discovery.js";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { derivePlantedEntries, RESIDUAL_FINGERPRINTS } from "@motion-compiler-lib/planted-reds";
 
-export { discoverPlantedClauses } from "./planted-red-discovery.js";
+export { discoverPlantedClauses } from "@motion-compiler-lib/planted-reds";
 
 type PlantedRed = {
   file: string;
@@ -55,7 +57,7 @@ export const PLANTED_REDS: readonly PlantedRed[] = deriveManifest();
  */
 function deriveManifest(): readonly PlantedRed[] {
   const fingerprint = new Map(RESIDUAL_FINGERPRINTS.map((entry) => [`${entry.file} ${entry.select}`, entry.expected]));
-  return derivePlantedEntries().map((entry) => ({
+  return derivePlantedEntries(dirname(fileURLToPath(import.meta.url))).map((entry) => ({
     file: entry.file,
     select: entry.title,
     expected: fingerprint.get(`${entry.file} ${entry.title}`) ?? /(?!)UNPROBED - no residual fingerprint for this clause/,

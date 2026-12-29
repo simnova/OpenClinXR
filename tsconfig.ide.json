@@ -329,6 +329,9 @@
       "path": "./packages/openclinxr/model-gateway"
     },
     {
+      "path": "./packages/openclinxr/motion-compiler-lib/planted-reds"
+    },
+    {
       "path": "./packages/openclinxr/motion-compiler"
     },
     {
