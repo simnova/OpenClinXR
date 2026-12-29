@@ -16,8 +16,8 @@ import type { Object3D } from "three";
  * found by bisection (<= 8 steps) on the closed-form flexion-vs-reach curve —
  * and never below the clearance floor (toe Y >= the swing foot's plant-toe
  * datum + 0.008 m, the Winter 1992 minimum mid-swing clearance). If K_max is
- * unreachable without breaking the floor, the floor is kept and the knee
- * reported (floorLimitedSubsteps). Stance legs and pinned feet are untouched;
+ * unreachable without breaking the floor, the floor is kept. Stance legs and
+ * pinned feet are untouched;
  * the caller runs this inside `applyFootBaseStep` for the swing side only,
  * hence behind `footBaseStepIsActive`. Nothing here is package-public.
  */
@@ -25,12 +25,6 @@ import type { Object3D } from "three";
 const KNEE_BUDGET_MARGIN_DEG = 5;
 const KNEE_BUDGET_CLEARANCE_FLOOR_M = 0.008;
 const KNEE_BUDGET_BISECT_STEPS = 8;
-
-export type KneeBudgetRecord = {
-  kMaxDeg: number;
-  clampedSubsteps: number;
-  floorLimitedSubsteps: number;
-};
 
 type KneeBudgetAnchor = { speedMps: number; peakDeg: number };
 const KNEE_BUDGET_ANCHORS: readonly KneeBudgetAnchor[] = [
@@ -92,9 +86,8 @@ function boneWorldOf(bone: Object3D): { x: number; y: number; z: number } {
 /**
  * Budget one swing toe target: unchanged when its hinge flexion is already
  * at or under K_max, otherwise lowered in Y to the K_max height, floored at
- * the clearance floor. Returns the target to solve plus the updated budget
- * record (null record in, null record out until the first clamp) and whether
- * this substep clamped (the caller's hold-exemption signal).
+ * the clearance floor. Returns the target to solve plus whether this
+ * substep clamped (the caller's hold-exemption signal).
  */
 export function budgetSwingTarget(input: {
   chain: { hip: Object3D; knee: Object3D; heel: Object3D };
@@ -105,22 +98,14 @@ export function budgetSwingTarget(input: {
   floorY: number;
   heightDatumM: number;
   walkSpeedMpsRaw: unknown;
-  prevRecord: KneeBudgetRecord | null;
-}): { target: { x: number; y: number; z: number }; record: KneeBudgetRecord | null; clamped: boolean } {
+}): { target: { x: number; y: number; z: number }; clamped: boolean } {
   const kMaxDeg = kneeBudgetKMaxDeg(
     typeof input.walkSpeedMpsRaw === "number" ? input.walkSpeedMpsRaw : Number.NaN,
   );
-  const record = input.prevRecord ?? { kMaxDeg, clampedSubsteps: 0, floorLimitedSubsteps: 0 };
-  record.kMaxDeg = kMaxDeg;
   const settled = (
     target: { x: number; y: number; z: number },
     clamped: boolean,
-    floorLimited: boolean,
-  ): { target: { x: number; y: number; z: number }; record: KneeBudgetRecord | null; clamped: boolean } => {
-    if (clamped) record.clampedSubsteps += 1;
-    if (floorLimited) record.floorLimitedSubsteps += 1;
-    return { target, record: clamped || floorLimited ? record : input.prevRecord, clamped };
-  };
+  ): { target: { x: number; y: number; z: number }; clamped: boolean } => ({ target, clamped });
   // The yaw-stable heel construction the solve itself uses, so the
   // prediction sees the exact heel target the hinge will solve for.
   const heelForToeY = (toeY: number): { x: number; y: number; z: number } => {
@@ -141,18 +126,18 @@ export function budgetSwingTarget(input: {
   const heelW = boneWorldOf(input.chain.heel);
   const thighLen = distXyz(hipW, kneeW);
   const shinLen = distXyz(kneeW, heelW);
-  if (!(thighLen > 1e-6 && shinLen > 1e-6)) return settled(input.toeTargetWorld, false, false);
+  if (!(thighLen > 1e-6 && shinLen > 1e-6)) return settled(input.toeTargetWorld, false);
   const flexAt = (toeY: number): number =>
     kneeFlexionForReachDeg(thighLen, shinLen, distXyz(hipW, heelForToeY(toeY)));
-  if (flexAt(input.toeTargetWorld.y) <= kMaxDeg) return settled(input.toeTargetWorld, false, false);
+  if (flexAt(input.toeTargetWorld.y) <= kMaxDeg) return settled(input.toeTargetWorld, false);
   const floorY = input.floorY + input.heightDatumM + KNEE_BUDGET_CLEARANCE_FLOOR_M;
   // Below the floor already: K_max is unreachable by lowering, so the floor
   // is the answer (it also lifts a dragging natural target to clearance).
   if (input.toeTargetWorld.y <= floorY) {
-    return settled({ ...input.toeTargetWorld, y: floorY }, true, true);
+    return settled({ ...input.toeTargetWorld, y: floorY }, true);
   }
   if (flexAt(floorY) > kMaxDeg) {
-    return settled({ ...input.toeTargetWorld, y: floorY }, true, true);
+    return settled({ ...input.toeTargetWorld, y: floorY }, true);
   }
   // Bisection on toe Y (flexion falls as the heel drops away from the hip):
   // lo feasible (the floor), hi infeasible (the original target).
@@ -163,5 +148,5 @@ export function budgetSwingTarget(input: {
     if (flexAt(midY) <= kMaxDeg) feasibleY = midY;
     else infeasibleY = midY;
   }
-  return settled({ ...input.toeTargetWorld, y: feasibleY }, true, false);
+  return settled({ ...input.toeTargetWorld, y: feasibleY }, true);
 }

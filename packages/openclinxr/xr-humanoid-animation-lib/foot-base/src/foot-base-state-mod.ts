@@ -1,7 +1,6 @@
 import type { BedsideApproachExecution } from "@openclinxr/xr-runtime-state/bedside-approach-execution";
 import type { Object3D } from "three";
 import type { FootBaseSide } from "@xr-humanoid-animation-lib/foot-base-schedule";
-import type { KneeBudgetRecord } from "./foot-base-knee-budget-mod.js";
 import type { FootstepPlanState } from "@xr-humanoid-animation-lib/footstep-amplitude";
 import type { LocomotionStanceLabels } from "@xr-humanoid-animation-lib/locomotion-stance-labels";
 import type { StanceLockState } from "@xr-humanoid-animation-lib/stance-lock-ik";
@@ -10,10 +9,9 @@ import type { StanceLockState } from "@xr-humanoid-animation-lib/stance-lock-ik"
  * Foot-base stride-retarget state (split out of
  * `./foot-base-stride-retarget-mod.js` to hold that file's 500-line zone
  * budget; behaviour is unchanged). This module owns the per-approach walk
- * state: its types, the test read/clear pair, and the pre-solve world
- * readers. The stateful step (`applyFootBaseStep`) stays in the
- * stride-retarget module. Nothing here is package-public: the index
- * re-exports only the test pair beside the step.
+ * state: its types and the pre-solve world readers. The stateful step
+ * (`applyFootBaseStep`) stays in the stride-retarget module. Nothing here
+ * is package-public: the index re-exports only the step.
  */
 
 export type FootBaseApproachState = {
@@ -58,13 +56,6 @@ export type FootBaseState = {
   entryUnwrappedS: number | null;
   /** Post-solve toe world Y per foot, previous substep (footbase-6 band-hold signal). Null until the first solve. */
   lastToeY: Record<FootBaseSide, number | null>;
-  worst: { missM: number; side: FootBaseSide; sub: number } | null;
-  /**
-   * Swing-knee budget record (knee-budget slice): the K_max applied plus how
-   * many swing substeps it lowered and how many hit the clearance floor.
-   * Null until the first budgeted solve.
-   */
-  kneeBudget: KneeBudgetRecord | null;
   /**
    * Swing-knee budget hold exemption (knee-budget slice): per foot, whether
    * the PREVIOUS substep budget-clamped its swing target. A clamped foot
@@ -216,8 +207,6 @@ export function createState(stance: FootBaseSide): FootBaseState {
     lastActionTimeS: null,
     entryUnwrappedS: null,
     lastToeY: { left: null, right: null },
-    worst: null,
-    kneeBudget: null,
     prevClamped: { left: false, right: false },
     rigLengthScale: null,
     firstHandoverSeen: false,

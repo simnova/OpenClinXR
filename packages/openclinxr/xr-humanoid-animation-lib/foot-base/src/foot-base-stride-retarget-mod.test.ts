@@ -165,6 +165,7 @@ describe("foot-base stride retarget", () => {
     // (0.927): stance ends right, having handed over mid-sweep.
     expect(lastSummary?.stanceFoot).toBe("right");
     expect(sawRight).toBe(true);
+    expect(lastSummary).not.toBeNull();
     expect(Number.isFinite(lastSummary?.stanceMissM ?? Number.NaN)).toBe(true);
     // Every foot inside its own contact interval is pinned to its foothold
     // (both in double support); the crown check above names the summary.
@@ -180,6 +181,64 @@ describe("foot-base stride retarget", () => {
         expect(Math.hypot(snap.x - reference.x, snap.z - reference.z)).toBeLessThan(snap.single ? 0.001 : 0.002);
       }
     }
+  });
+
+  it("band-hold consumes the previous substep toe Y: a foot past lift stays pinned while its last toe was in band", () => {
+    setSearch("?footstepPlan=1&fixedClock=1&footBase=1");
+    const { slot, leftToe, rightToe } = buildLeggedRig();
+    const approach = {
+      actorSlot: slot,
+      leftToe,
+      rightToe,
+      floorOriginY: 0,
+      contactBandMeters: 0.06,
+      footstep: { scale: 0.707, steps: 3, bones: [], lastToeSeparationM: null },
+      execution: { phase: "walking", walkSimSubsteps: 0 },
+      lockArmed: true,
+      start: { x: 0, y: 0, z: 0 },
+      lock: { stanceFoot: "left" },
+    };
+    const labels = stanceLabels();
+    // Substep 1 at phase 0.2267: left is in single support deep in stance
+    // (plant-relative 0.30, row height near the stance dip), so its solved
+    // toe sits well inside the 0.06 m contact band. That post-solve toe Y is
+    // the band-hold signal the next substep consumes.
+    const first = applyFootBaseStep({
+      approach: approach as never,
+      routeDx: 0,
+      routeDz: 1.31,
+      routeLength: 1.31,
+      clip: { labels, actionTimeSeconds: 0.2267 * FOOT_BASE_CYCLE_S },
+    });
+    expect(first).not.toBeNull();
+    slot.updateMatrixWorld(true);
+    leftToe.updateWorldMatrix(true, false);
+    const firstLeftToeY = leftToe.matrixWorld.elements[13] ?? Number.NaN;
+    const firstLeftToeX = leftToe.matrixWorld.elements[12] ?? Number.NaN;
+    const firstLeftToeZ = leftToe.matrixWorld.elements[14] ?? Number.NaN;
+    expect(firstLeftToeY).toBeLessThanOrEqual(0.06);
+    // Substep 2 just past the left lift (phase 0.587, plant-relative 0.660
+    // against a 0.640 stance fraction): the schedule alone would swing the
+    // left foot, but the recorded in-band toe Y holds it pinned to its
+    // foothold for this substep (backstop 0.10 past lift).
+    (approach.execution as { walkSimSubsteps: number }).walkSimSubsteps = 1;
+    const second = applyFootBaseStep({
+      approach: approach as never,
+      routeDx: 0,
+      routeDz: 1.31,
+      routeLength: 1.31,
+      clip: { labels, actionTimeSeconds: 0.587 * FOOT_BASE_CYCLE_S },
+    });
+    expect(second).not.toBeNull();
+    expect(second?.stanceFoot).toBe("right");
+    slot.updateMatrixWorld(true);
+    leftToe.updateWorldMatrix(true, false);
+    const secondLeftToeX = leftToe.matrixWorld.elements[12] ?? Number.NaN;
+    const secondLeftToeZ = leftToe.matrixWorld.elements[14] ?? Number.NaN;
+    // Pinned to the foothold named by substep 1 (double-support pin slop
+    // tol as in the stance-pin sweep above); a swing solve would sit the
+    // toe ~14 mm of lateral row travel away from that foothold instead.
+    expect(Math.hypot(secondLeftToeX - firstLeftToeX, secondLeftToeZ - firstLeftToeZ)).toBeLessThan(0.002);
   });
 
   it("no-ops with the flag off and off a plan-accepted route", () => {
@@ -224,6 +283,18 @@ describe("foot-base stride retarget", () => {
         }),
       ).toBeNull();
     }
+    // No state was created by the gated calls above (each returned null
+    // before the step): the same approach object still takes a first active
+    // step and returns its summary.
+    expect(
+      applyFootBaseStep({
+        approach: approach as never,
+        routeDx: 0,
+        routeDz: 1.31,
+        routeLength: 1.31,
+        clip: { labels, actionTimeSeconds: 0.3 },
+      }),
+    ).not.toBeNull();
   });
 
   it("route gate: flag on AND route in [0.8, 6.0] AND plan accepts", () => {
@@ -276,6 +347,7 @@ describe("foot-base stride retarget", () => {
       clip: { labels, actionTimeSeconds: 0.3 },
     });
     expect(summary).not.toBeNull();
+    expect(Number.isFinite(summary?.stanceMissM ?? Number.NaN)).toBe(true);
   });
 
   it("schedule roles: one change per plant boundary, none between, lock flapping ignored", () => {

@@ -32,9 +32,7 @@
  * Linearity assumption travel(s) = s x STEP_TRAVEL_M is superseded for the
  * planner by the per-foot affine model below (M1, stop-any-route): halves
  * ending at R and L travel different affines, and planFootsteps solves the
- * uniform scale from their sum. halfCycleTravelMeters keeps the legacy
- * linear table read (graded by the same gates as before); the planner no
- * longer calls it.
+ * uniform scale from their sum.
  *
  * claimScope: step counts and scales for the physician walk clip.
  * notEvidenceFor: gait realism, other actors/clips, or any route whose plan

@@ -41,8 +41,6 @@ import {
 
 export type SplitStancePin = { side: FootBaseSide; missM: number };
 
-export type SplitStanceCorrection = SplitStancePin & { dx: number; dz: number };
-
 /** Hold band for 2-half plans (+2 mm tolerance); the exact band otherwise. */
 export function splitStanceHoldBandM(contactBandMeters: number, steps: number): number {
   return steps === 2 ? contactBandMeters + 0.002 : contactBandMeters;
@@ -111,8 +109,7 @@ export function restoreSplitStanceAnkle(
  * the re-solve can diverge from a mediocre first solve (13.4 mm refined
  * to 16.9 mm from the unmoved slot). Exact depth ties go
  * schedule-crown-last. Other plans: the untouched miss-order sort, single
- * pass, no refine. Applies the slot translates; returns the applied
- * corrections in pin order.
+ * pass, no refine. Applies the slot translates in pin order.
  */
 export function runSplitStancePinPass(
   slot: Object3D,
@@ -121,7 +118,7 @@ export function runSplitStancePinPass(
   pinQueue: Array<SplitStancePin>,
   steps: number,
   pinTargetFor: (side: FootBaseSide) => { x: number; y: number; z: number },
-): Array<SplitStanceCorrection> {
+): void {
   // Lock-lag hold (2-half only): re-pin the lock-named foot while its
   // CURRENT post-first-solve toe is in band. Uses a local extended queue
   // (the caller's pinQueue is never mutated); the added foot pins last.
@@ -168,7 +165,6 @@ export function runSplitStancePinPass(
         ...queue.filter((e) => e.side === addedLockFoot),
       ]
     : queue;
-  const corrections: Array<SplitStanceCorrection> = [];
   for (const entry of order) {
     const side = entry.side;
     const toeBone = side === "left" ? approach.leftToe : approach.rightToe;
@@ -236,13 +232,11 @@ export function runSplitStancePinPass(
     if (toeNow !== null) {
       const dx = anchor.x - toeNow.x;
       const dz = anchor.z - toeNow.z;
-      corrections.push({ side, missM: entry.missM, dx, dz });
       slot.position.x += dx;
       slot.position.z += dz;
       slot.updateMatrixWorld(true);
     }
   }
-  return corrections;
 }
 
 /**
@@ -252,10 +246,7 @@ export function runSplitStancePinPass(
  * new public symbol.
  *
  * Order is load-bearing and preserved exactly: the pin pass first, then the
- * first-plant seed and the band-hold signal (both read post-pin toes), then
- * the TEMP SPLIT-STANCE TAP record (its foothold snapshot must post-date the
- * seed). The tap itself is geometry-neutral: reads only, no slot/bone
- * writes.
+ * first-plant seed and the band-hold signal (both read post-pin toes).
  */
 export function finishSplitStancePin(input: {
   slot: Object3D;
@@ -264,37 +255,20 @@ export function finishSplitStancePin(input: {
   pinQueue: Array<SplitStancePin>;
   steps: number;
   pinTargetFor: (side: FootBaseSide) => { x: number; y: number; z: number };
-  sub: number;
-  scheduled: FootBaseSide;
-  stance: FootBaseSide;
-  pinned: FootBaseSide[];
-  swingMissM: number | null;
   unitX: number;
   unitZ: number;
   floorY: number;
 }): void {
   const {
     slot, state, approach, pinQueue, steps, pinTargetFor,
-    sub, scheduled, stance, pinned, swingMissM, unitX, unitZ, floorY,
+    unitX, unitZ, floorY,
   } = input;
-  // TEMP SPLIT-STANCE TAP (measurement only, reverted before the fix
-  // commit): geometry-neutral pin-mechanics read (post-solve, pre-pin).
-  // Reads only, no slot/bone writes.
-  const tapPrePin: Record<string, { x: number; y: number; z: number } | null> = {
-    left: toeWorldNow(approach.leftToe),
-    right: toeWorldNow(approach.rightToe),
-  };
-  const tapCorrections: Array<SplitStanceCorrection> = [];
-  const pinTarget = (side: FootBaseSide) => pinTargetFor(side);
-  for (const correction of runSplitStancePinPass(slot, state, approach, pinQueue, steps, pinTarget)) {
-    // THE SLOT PIN is applied in the module; recorded here for the tap only.
-    tapCorrections.push(correction);
-  }
+  runSplitStancePinPass(slot, state, approach, pinQueue, steps, pinTargetFor);
   // First-plant seed (handover slice): snap the provisional grid plant to the
   // actual touchdown once (gated at 1 mm; the miss is re-anchored next plant).
   seedFirstPlantAtTouchdown({
     state,
-    stance,
+    stance: state.stance,
     leftToe: approach.leftToe,
     rightToe: approach.rightToe,
     startX: approach.start.x,
@@ -309,25 +283,4 @@ export function finishSplitStancePin(input: {
     const toe = toeWorldNow(side === "left" ? approach.leftToe : approach.rightToe);
     state.lastToeY[side] = toe?.y ?? null;
   }
-  // TEMP SPLIT-STANCE TAP (measurement only): post-pin toe worlds.
-  const tapHost = globalThis as unknown as { __openClinXrFootBaseTap?: unknown[] };
-  if (!Array.isArray(tapHost.__openClinXrFootBaseTap)) tapHost.__openClinXrFootBaseTap = [];
-  tapHost.__openClinXrFootBaseTap.push({
-      sub,
-      scheduled,
-      stance,
-      lockFoot: approach.lock.stanceFoot,
-      pinned: [...pinned],
-      foothold: {
-        left: { ...state.foothold.left },
-        right: { ...state.foothold.right },
-      },
-      prePin: tapPrePin,
-      corrections: tapCorrections,
-      postPin: {
-        left: toeWorldNow(approach.leftToe),
-        right: toeWorldNow(approach.rightToe),
-      },
-      swingMissM,
-    });
 }

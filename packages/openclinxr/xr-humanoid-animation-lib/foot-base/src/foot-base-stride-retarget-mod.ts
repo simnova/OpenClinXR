@@ -370,7 +370,6 @@ export function applyFootBaseStep(input: {
       + sideZ * (state.sideHome[swing] + rigScaledLateral(swingRow.lateralM)),
   };
 
-  const sub = (approach.execution as { walkSimSubsteps?: number | null }).walkSimSubsteps ?? -1;
   let stanceMissM: number | null = null;
   let swingMissM: number | null = null;
   // Knee-budget hold exemption resets here (it is read above, before the
@@ -422,10 +421,8 @@ export function applyFootBaseStep(input: {
         floorY,
         heightDatumM: rigDatum(side),
         walkSpeedMpsRaw: (approach as { walkSpeedMetersPerSecond?: unknown }).walkSpeedMetersPerSecond,
-        prevRecord: state.kneeBudget,
       });
       toeTarget = budgeted.target;
-      state.kneeBudget = budgeted.record;
       if (budgeted.clamped) state.prevClamped[side] = true;
     }
     const heelTarget = heelTargetForToeTargetStable({
@@ -448,10 +445,6 @@ export function applyFootBaseStep(input: {
     } else {
       swingMissM = solved.missM;
     }
-    const worst = state.worst;
-    if (worst === null || solved.missM > worst.missM) {
-      state.worst = { missM: solved.missM, side, sub };
-    }
   }
   // PIN PASS (step-asym slice): pin in descending miss order (biggest
   // correction first, smallest last). Sequential exact-pins on one rigid slot
@@ -464,11 +457,11 @@ export function applyFootBaseStep(input: {
   // way; all-single-miss ties keep role order (stable sort).
   // Split-stance pins live in `./foot-base-split-stance-mod.js` (2-half only);
   // the whole post-solve pin-phase tail (pin pass, first-plant seed,
-  // band-hold signal, TEMP tap record) lives there too, to hold this file's
+  // band-hold signal) lives there too, to hold this file's
   // 500-line zone budget. Order inside is unchanged.
   finishSplitStancePin({
     slot, state, approach, pinQueue, steps,
-    pinTargetFor, sub, scheduled, stance, pinned, swingMissM,
+    pinTargetFor,
     unitX, unitZ, floorY,
   });
   applyPostPinHeelStrikeCap(slot, swing, swingLinear, floorY, approach.contactBandMeters); // heel-strike: post-pin swing pitch cap + late-landing grace, stance exact

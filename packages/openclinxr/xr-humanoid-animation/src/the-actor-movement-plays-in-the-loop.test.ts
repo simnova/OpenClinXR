@@ -68,6 +68,41 @@ function enqueueTracked(input: Parameters<typeof enqueueActorMovement>[0]): Retu
   return result;
 }
 
+/** Collect every emit by wrapping the public sink itself: a setter on
+ * `globalThis.__openClinXrActorMovement` sees each assignment as it happens,
+ * so two emits inside one enqueue call (replaced, then playing) are both
+ * recorded, unlike polling after the call. Returns a restore function that
+ * puts back a plain value property and clears the polling collector. */
+function collectActorMovementSinkBySetter(events: ActorMovementPlaybackEvent[]): () => void {
+  const host = globalThis as unknown as { __openClinXrActorMovement?: ActorMovementSink };
+  let current: ActorMovementSink | undefined = host.__openClinXrActorMovement;
+  Object.defineProperty(host, "__openClinXrActorMovement", {
+    configurable: true,
+    enumerable: true,
+    get: () => current,
+    set: (value: ActorMovementSink | undefined) => {
+      current = value;
+      if (value === undefined) return;
+      events.push({
+        actorId: String(value.actorId ?? ""),
+        movementId: typeof value.movementId === "string" ? value.movementId : null,
+        playback: String(value.playback ?? ""),
+        ...(typeof value.reason === "string" ? { reason: value.reason } : {}),
+      });
+    },
+  });
+  activeCollectSink = () => {};
+  return () => {
+    Object.defineProperty(host, "__openClinXrActorMovement", {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: current,
+    });
+    activeCollectSink = undefined;
+  };
+}
+
 function quat(axis: THREE.Vector3, deg: number): [number, number, number, number] {
   const q = new THREE.Quaternion().setFromAxisAngle(axis, (deg * Math.PI) / 180);
   return [q.x, q.y, q.z, q.w];
@@ -343,14 +378,22 @@ describe("PHY11 actor movement in the real loop", () => {
 
   it("replacement: a newer clip replaces the running one from the displayed pose, with no step over 6 deg and a replaced event", () => {
     const events: ActorMovementPlaybackEvent[] = [];
-    observeActorMovementSink(events);
-    const built = buildSlot("supine");
-    built.scene.updateMatrixWorld(true);
-    drive(built, 3, 0);
-    enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
-    const firstHalf = drive(built, 30, 3);
-    expect(enqueueTracked({ actorId: "patient-1", movementId: "wave", clip: armClip(-0.9) }).playback).toBe("playing");
-    const secondHalf = drive(built, 200, 33);
+    // Setter-wrapped sink: replaced + playing emit inside one enqueue call,
+    // so polling after the call would surface only the final playing event.
+    const restoreSink = collectActorMovementSinkBySetter(events);
+    let firstHalf: ReturnType<typeof drive>;
+    let secondHalf: ReturnType<typeof drive>;
+    try {
+      const built = buildSlot("supine");
+      built.scene.updateMatrixWorld(true);
+      drive(built, 3, 0);
+      enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
+      firstHalf = drive(built, 30, 3);
+      expect(enqueueTracked({ actorId: "patient-1", movementId: "wave", clip: armClip(-0.9) }).playback).toBe("playing");
+      secondHalf = drive(built, 200, 33);
+    } finally {
+      restoreSink();
+    }
 
     const boundary = angleDeg(
       firstHalf.quats[firstHalf.quats.length - 1]?.get("upperarm01.R") as THREE.Quaternion,
@@ -358,6 +401,7 @@ describe("PHY11 actor movement in the real loop", () => {
     );
     expect(boundary, "jump at replacement").toBeLessThanOrEqual(6);
     expect(Math.max(firstHalf.maxStepDeg, secondHalf.maxStepDeg)).toBeLessThanOrEqual(6);
+    expect(events).toContainEqual(expect.objectContaining({ playback: "replaced", movementId: "raise-right-arm" }));
     expect(events).toContainEqual(expect.objectContaining({ playback: "playing", movementId: "wave" }));
     expect(events.map((e) => e.playback)).toContain("finished");
   });
