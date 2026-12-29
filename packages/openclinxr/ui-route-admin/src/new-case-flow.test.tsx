@@ -235,6 +235,39 @@ describe("NewCaseFlow", () => {
     expect(within(nextSteps).getByText(/draft/i)).toBeInTheDocument();
   }, 30_000);
 
+  it("shows each equipment phrase as found, ambiguous, not available, or deliberately left out", async () => {
+    const loaded: Scenario = {
+      ...edChestPainScenario,
+      scenarioId: "ui_equipment_binding_case_v1",
+      equipment: ["12-lead ECG machine", "monitor", "wall clock", "defibrillator"],
+      assetNeeds: [],
+      equipmentDecisions: { intentionallyAbsentEquipmentIds: ["wall_clock_equipment"] },
+    };
+    render(
+      <MemoryRouter initialEntries={["/authoring/new"]}>
+        <NewCaseFlow apiClient={fakeClient()} initialScenario={loaded} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    const equipmentList = screen.getByLabelText("Equipment in the room");
+    expect(equipmentList.textContent).toContain("12-lead ECG machine — found (ecg_cart_equipment)");
+    expect(equipmentList.textContent).toContain(
+      "monitor — more than one possible item (bedside_monitor_equipment, vital_signs_monitor_equipment)",
+    );
+    expect(equipmentList.textContent).toContain("wall clock — deliberately left out");
+    expect(equipmentList.textContent).toContain("defibrillator — not available");
+
+    // The unresolved phrases are listed among the things to fix before approval.
+    expect(screen.getByRole("link", { name: /no item we can show/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /more than one item/ })).toBeInTheDocument();
+  }, 30_000);
+
   it("opens the advanced editor from Add more detail with every value kept", async () => {
     const client = fakeClient();
     function AdvancedEditorHarness() {

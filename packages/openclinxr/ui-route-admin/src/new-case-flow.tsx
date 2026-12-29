@@ -184,6 +184,14 @@ const NEXT_STEP_BY_BLOCKER: Readonly<Record<string, NextStep>> = {
   },
   environment_metadata_missing: { text: "Choose a room for this case.", section: "environment" },
   equipment_metadata_missing: { text: "Add the equipment that should be in the room.", section: "equipment" },
+  equipment_unavailable: {
+    text: "Some equipment in the room has no item we can show. See the equipment list below.",
+    section: "equipment",
+  },
+  equipment_ambiguous: {
+    text: "Some equipment could mean more than one item. See the equipment list below.",
+    section: "equipment",
+  },
   character_asset_need_missing: { text: "The patient's appearance still needs to be prepared." },
   environment_asset_need_missing: { text: "The room still needs to be prepared." },
 };
@@ -1847,8 +1855,15 @@ function SavedCaseView({
       : null;
   const showTryAfterReviewLine = !savedApprovedComplete && !reopenedApprovedCompleteUnchanged;
 
+  // One projection row carries both the blockers below and the per-phrase
+  // equipment binding shown in the learner preview.
+  const planningRow = useMemo(
+    () => buildDynamicEncounterFactoryPlanningProjection([scenario], scenario.scenarioId).scenarios[0],
+    [scenario],
+  );
+
   const nextSteps = useMemo((): { links: NextStep[]; team: string[]; reviewHref: string | null } => {
-    const row = buildDynamicEncounterFactoryPlanningProjection([scenario], scenario.scenarioId).scenarios[0];
+    const row = planningRow;
     const links: NextStep[] = [];
     const team: string[] = [];
     for (const blocker of row?.factoryPlanningMetadataBlockers ?? []) {
@@ -1879,7 +1894,7 @@ function SavedCaseView({
       ? "The patient's appearance is described; the team still has to build it"
       : `The patient's appearance still needs to be described: missing ${appearanceAssessment.missingEntryItems.join(", ")}.`;
     return { links, team: [appearanceLine, ...team], reviewHref };
-  }, [scenario]);
+  }, [planningRow, scenario]);
 
   return (
     <div>
@@ -1919,6 +1934,30 @@ function SavedCaseView({
             <div className="new-case-summary-row">
               <Typography.Text strong>In the room</Typography.Text>
               <Typography.Paragraph>{equipment.join(", ")}</Typography.Paragraph>
+              {/* One line per authored phrase: found (with its item), more
+                  than one possible item, not available, or deliberately
+                  left out. Nothing is dropped silently. */}
+              <ul className="new-case-summary-list" aria-label="Equipment in the room">
+                {(planningRow?.equipmentBindingRows ?? []).map((row) => (
+                  <li key={row.authoredPhrase}>
+                    {row.authoredPhrase}
+                    {" — "}
+                    {row.status === "found"
+                      ? `found (${row.boundEquipmentId})`
+                      : row.status === "ambiguous"
+                        ? `more than one possible item (${row.candidateEquipmentIds.join(", ")})`
+                        : row.status === "intentionally_absent"
+                          ? "deliberately left out"
+                          : "not available"}
+                  </li>
+                ))}
+              </ul>
+              {(planningRow?.equipmentBindingWarnings ?? []).length > 0 ? (
+                <Typography.Text type="warning" role="status">
+                  Some equipment phrases have no item yet:{" "}
+                  {(planningRow?.equipmentBindingWarnings ?? []).join(", ")}.
+                </Typography.Text>
+              ) : null}
             </div>
           ) : null}
           <Typography.Paragraph type="secondary">
