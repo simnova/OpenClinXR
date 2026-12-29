@@ -6,7 +6,7 @@
  * which already-selected checks start, and settles every one of them.
  *
  * Phases (by check name, never by predicted affected-mode skipping):
- * - "pre": build plus licences/site/assets, which read no build output. A
+ * - "pre": build plus licences/audit/site/pages/workflows/assets, which read no build output. A
  *   barrier waits for every pre check to *settle* (pass or fail, exactly as
  *   the old sequential loop continued after a build failure) before any
  *   dist-reading check starts.
@@ -20,8 +20,9 @@
  *   serialised by the turbo mutex in lib.ts; reading a half-written dist is
  *   prevented by the barrier.
  * - "tail": exam-review (freed-then-rebound ephemeral port TOCTOU),
- *   factory-table (in-process dist import) and references (reads generated
- *   sources the build rewrites), run sequentially after the pool.
+ *   factory-table (in-process dist import), references (reads generated
+ *   sources the build rewrites) and hosted-api (builds the bundles and starts
+ *   servers), run sequentially after the pool.
  *
  * SPINE_CONCURRENCY=1 (or an invalid value) restores the sequential loop in
  * run.ts verbatim; this scheduler is only entered for concurrency >= 2.
@@ -135,12 +136,21 @@ export const SPINE_SHARDS: Readonly<Record<string, readonly string[]>> = {
     "actor",
     "replay",
     "licences",
+    "audit",
     "factory-table",
     "site",
     "references",
     "assets",
   ],
 };
+
+/**
+ * Checks with their own dedicated workflows (azure-api.yml, pages.yml and
+ * actionlint.yml respectively), so they are not in a CI shard: each runs in
+ * the workflow that already triggers on its inputs. They remain in the full
+ * spine list, so a local full run and the pre-push hook run them too.
+ */
+export const DEDICATED_WORKFLOW_CHECKS: readonly string[] = ["hosted-api", "pages", "workflows"];
 
 /** Checks that read workspace dist in full mode (their affected mode builds what it needs itself; full mode relied on the preceding build check). */
 export const CHECKS_NEEDING_BUILD: readonly string[] = ["admin-ui", "actor", "exam-review", "factory-table", "replay"];
@@ -172,14 +182,14 @@ export function withBuildIfNeeded(names: readonly string[]): string[] {
 
 export type SpinePhase = "pre" | "pool" | "tail";
 
-/** Checks that read no build output and may overlap the build itself. */
-export const PRE_PHASE_CHECKS: readonly string[] = ["build", "licences", "site", "assets"];
+/** Checks that read no build output and may overlap the build itself. Audit, pages and workflows read no dist either. */
+export const PRE_PHASE_CHECKS: readonly string[] = ["build", "licences", "audit", "site", "pages", "workflows", "assets"];
 
 /** Pool checks in dispatch order: longest measured CI durations first. */
 export const POOL_DISPATCH_ORDER: readonly string[] = ["unit", "python", "admin-ui", "actor", "replay", "typecheck"];
 
-/** Sequential tail: port TOCTOU, in-process dist import, generated-source reader. */
-export const TAIL_PHASE_CHECKS: readonly string[] = ["exam-review", "factory-table", "references"];
+/** Sequential tail: port TOCTOU, in-process dist import, generated-source reader, and the hosted bundle smokes (they build and start servers). */
+export const TAIL_PHASE_CHECKS: readonly string[] = ["exam-review", "factory-table", "references", "hosted-api"];
 
 export function phaseForCheck(name: string): SpinePhase {
   if (PRE_PHASE_CHECKS.includes(name)) return "pre";
