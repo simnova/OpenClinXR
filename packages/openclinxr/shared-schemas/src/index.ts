@@ -67,7 +67,6 @@ export {
   validateAssetManifest,
   validateCaseEmotionPolicy,
   validateDynamicEncounterFactoryProjectionArtifact,
-  validatePatientNote,
   validateProviderHealth,
   validateReviewPacket,
   validateScenario,

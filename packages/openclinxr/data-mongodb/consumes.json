@@ -135,18 +135,8 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "CanonicalPhaseEventAdmission",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
         "name": "EncounterMaterializationEvidenceRecord",
         "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "MemoryExamRunLedger",
-        "kind": "runtime",
         "via": "own-test"
       },
       {
@@ -205,18 +195,8 @@
         "via": "own-test"
       },
       {
-        "name": "OpenExamRunInput",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
         "name": "ScenarioReviewDecisionRecord",
         "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "createExamRunLedger",
-        "kind": "runtime",
         "via": "own-test"
       },
       {
@@ -230,27 +210,12 @@
         "via": "own-test"
       },
       {
-        "name": "createMongoExamPersistence",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "durableActorTurnPersistenceScope",
         "kind": "runtime",
         "via": "own-test"
       },
       {
         "name": "durableClinicalEventPersistenceScope",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "examRunLedgerClaimBoundary",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "examRunLedgerNotEvidenceFor",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -468,10 +433,6 @@
       {
         "name": "TraceEvent",
         "kind": "type"
-      },
-      {
-        "name": "validatePatientNote",
-        "kind": "runtime"
       },
       {
         "name": "validateReviewPacket",
