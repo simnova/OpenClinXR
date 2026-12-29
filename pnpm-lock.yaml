@@ -250,6 +250,9 @@ importers:
       '@openclinxr/station-mouth-verifier':
         specifier: link:packages/openclinxr/stations/mouth-verifier
         version: link:packages/openclinxr/stations/mouth-verifier
+      '@openclinxr/station-render-parity':
+        specifier: link:packages/openclinxr/stations/render-parity
+        version: link:packages/openclinxr/stations/render-parity
       '@openclinxr/xr-asset-loading':
         specifier: link:packages/openclinxr/xr-asset-loading
         version: link:packages/openclinxr/xr-asset-loading

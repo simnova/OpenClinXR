@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { withPortlessServer } from "./capture-deps.js";
+import { withPortlessServer } from "@openclinxr/station-render-parity";
 
 function stubDeps(stop: () => Promise<void>) {
   const order: string[] = [];

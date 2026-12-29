@@ -20,8 +20,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { CameraRec } from "./capture-args.js";
-import { buildSpec, type SubjectSpec } from "./capture-spec.js";
+import { buildSpec, type CameraRec, type SubjectSpec } from "@openclinxr/station-render-parity";
 
 type SpecLike = {
   parity?: unknown;

@@ -1,8 +1,7 @@
 /** I1: vcross Y-term regression test (through calibSpheres; vcross stays private). */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { CameraRec, Vec3 } from "./capture-args.js";
-import { calibSpheres } from "./capture-spec.js";
+import { calibSpheres, type CameraRec, type Vec3 } from "@openclinxr/station-render-parity";
 
 function vsub(a: Vec3, b: Vec3): Vec3 {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

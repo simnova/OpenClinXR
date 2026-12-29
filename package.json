@@ -191,6 +191,7 @@
     "@openclinxr/shared-schemas": "link:packages/openclinxr/shared-schemas",
     "@openclinxr/station-mouth-registry": "link:packages/openclinxr/stations/mouth-registry",
     "@openclinxr/station-mouth-verifier": "link:packages/openclinxr/stations/mouth-verifier",
+    "@openclinxr/station-render-parity": "link:packages/openclinxr/stations/render-parity",
     "@openclinxr/xr-asset-loading": "link:packages/openclinxr/xr-asset-loading",
     "@openclinxr/xr-capture-evidence": "link:packages/openclinxr/xr-capture-evidence",
     "@openclinxr/xr-dialogue": "link:packages/openclinxr/xr-dialogue",

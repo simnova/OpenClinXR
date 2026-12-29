@@ -1,4 +1,4 @@
 {
-  "ceiling": 0,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 7,
+  "notes": "Raised 0 -> 7 (RI17): published for the production capture scripts in tools/openclinxr/asset-pipeline/hair/render-parity/ — studio-capture.mts consumes loadCameras, buildSpec, calibSpheres, withPortlessServer, CameraRec, Vec3 and SubjectSpec; clinic-capture.mts consumes withPortlessServer. Shrink only."
 }

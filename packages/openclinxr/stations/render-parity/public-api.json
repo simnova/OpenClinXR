@@ -1,5 +1,13 @@
 {
   "entrypoints": {
-    ".": []
+    ".": [
+      "CameraRec",
+      "SubjectSpec",
+      "Vec3",
+      "buildSpec",
+      "calibSpheres",
+      "loadCameras",
+      "withPortlessServer"
+    ]
   }
 }

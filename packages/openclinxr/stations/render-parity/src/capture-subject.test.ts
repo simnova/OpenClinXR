@@ -2,8 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { loadCameras } from "./capture-args.js";
-import { buildSpec, type SubjectSpec } from "./capture-spec.js";
+import { buildSpec, loadCameras, type SubjectSpec } from "@openclinxr/station-render-parity";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
