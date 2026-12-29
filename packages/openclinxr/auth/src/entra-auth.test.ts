@@ -91,6 +91,10 @@ describe("createBearerTokenVerifier with Entra RS256 tokens", () => {
       verify.verify(fake.sign({ tid: otherTenant, iss: `${fake.authorityBaseUrl}/${otherTenant}/v2.0` })),
     ).resolves.toEqual({ ok: false, error: "invalid_claims" });
     await expect(verify.verify(fake.sign({ tid: otherTenant }))).resolves.toEqual({ ok: false, error: "invalid_claims" });
+    await expect(verify.verify(fake.sign({ iss: "https://evil.example.test/tenant/v2.0" }))).resolves.toEqual({
+      ok: false,
+      error: "invalid_claims",
+    });
   });
 
   it("refuses a token minted for another audience and accepts the api:// audience form", async () => {
