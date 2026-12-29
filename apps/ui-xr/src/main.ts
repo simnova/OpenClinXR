@@ -299,7 +299,7 @@ import {
   collectDeclaredEquipmentEvidenceFromScene,
   countEquipmentGeometry,
   // Both factories are exported; this file types against the assembled one.
-  createAssembledStationApiClient as createStationApiClient,
+  createAssembledStationApiClient as createStationApiClient, createExamCodeSignInGate,
   createStationApiPersistenceSink, findProceduralStretcherInSceneOf, isCaptureShadowPath, markActorCastShadow,
   normalizeGltfEquipmentMount,PATIENT_CHAIR_SEAT_HEIGHT_METERS, 
   planStationEquipmentMounts,prepareLoadedEnvironmentShell, 
@@ -1379,7 +1379,7 @@ let conversationHistoryCoverage: HistoryTakingCoverageState = initialHistoryTaki
 );
 let traceActionHandoffActions: XrTraceActionHandoffAction[] = [];
 const configuredApiBaseUrl = typeof import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] === "string" ? import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] : "";
-const stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl, ...(typeof import.meta.env["VITE_OPENCLINXR_API_TOKEN"] === "string" && import.meta.env["VITE_OPENCLINXR_API_TOKEN"].length > 0 ? { accessToken: import.meta.env["VITE_OPENCLINXR_API_TOKEN"] } : {}) }) : undefined;
+const examCodeSignInGate = configuredApiBaseUrl ? createExamCodeSignInGate({ baseUrl: configuredApiBaseUrl }) : undefined, stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl, getAccessToken: () => examCodeSignInGate?.getAccessToken() }) : undefined;
 window.__openClinXrRuntimeSceneManifestEvidence = buildAppRuntimeSceneManifestEvidence(encounterRuntimeAssetBundle);
 let remoteStationRunId: string | undefined;
 const examFlowAdvanceStatus = createExamFlowAdvanceStatus();
@@ -1633,8 +1633,8 @@ const stationClockLabel = requireElement<HTMLElement>("#station-clock-label");
 void (async () => {
   // U7: resolve the explicit case in parallel; on arrival repaint the
   // room panel (a slow API must not leave the previous text behind).
-  void explicitLearnerCase.resolve(configuredApiBaseUrl).then(() => refreshStationContextFromRuntimeBundle());
-  await initializeRemoteTraceSession(stationApi);
+  void Promise.resolve(examCodeSignInGate?.ready).then(() => explicitLearnerCase.resolve(configuredApiBaseUrl)).then(() => refreshStationContextFromRuntimeBundle());
+  await examCodeSignInGate?.ready; await initializeRemoteTraceSession(stationApi);
   await bootLearnerExamFormFromApi({
     baseUrl: configuredApiBaseUrl,
     examRunId,
@@ -4386,7 +4386,7 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
   play: (actorId, caption, emotion) => { dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }, emotion as HumanoidExpressionEmotion, undefined, "plan.dialogueEmotionTo"); }, onLearnerSpeechStart: () => { caseAudio.interrupt(); for (const slot of generatedHumanoidAnimationSlots) if (slot.activeSpeech) cleanupActorTurnLiveSlot(slot); }, onActorTurnInterrupted: () => { for (const slot of generatedHumanoidAnimationSlots) if (slot.activeSpeech) cleanupActorTurnLiveSlot(slot); }, onConnectionState: createEncounterConnectionStatusHandler(syncConnectionStatus),
 }));
 async function bootStationScene(): Promise<void> {
-  await explicitLearnerCase.whenResolved();
+  await examCodeSignInGate?.ready; await explicitLearnerCase.whenResolved();
   const builtOutcome = await builtBundlePlay.initialize({
     apiBaseUrl: configuredApiBaseUrl, scenarioId: selectedScenarioId(), facultyPreview: builtBundlePlay.isFacultyPreview(window.location.search), authored: () => { const r = explicitLearnerCase.resolution(); return r?.kind === "resolved" && r.source === "api_authored"; }, title: () => explicitLearnerCase.resolvedTitle(),
     scenario: () => explicitLearnerCase.scenarioForContext() as unknown as { environment?: { environmentId?: string; name?: string } } | undefined, view: () => explicitLearnerCase.stationContext(), initialDialogueText: () => initialDialogueTextForSelectedScenario(), stationId: () => selectedStationId() ?? `station_${selectedScenarioId()}`,

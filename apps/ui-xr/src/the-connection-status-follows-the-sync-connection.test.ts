@@ -17,9 +17,9 @@ const MAIN_LINES_AT_BASE = 4417;
 const SYNC = "?encounterSync=ws://127.0.0.1:9";
 const flush = async (): Promise<void> => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 
-async function driveWithFakeConnection(search: string): Promise<{ el: { textContent: string | null }; emit: (state: "connected" | "disconnected" | "reconnecting") => void; joined: unknown }> {
+async function driveWithFakeConnection(search: string): Promise<{ el: { textContent: string | null }; emit: (state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere") => void; joined: unknown }> {
   const el: { textContent: string | null } = { textContent: "" };
-  let emitState: ((state: "connected" | "disconnected" | "reconnecting") => void) | undefined;
+  let emitState: ((state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere") => void) | undefined;
   const joined = await startEncounterSyncFromUrl({
     search,
     actorIds: () => [],
@@ -32,7 +32,7 @@ async function driveWithFakeConnection(search: string): Promise<{ el: { textCont
       sessionId: "s",
       sendIntent: async () => ({ status: "ack" }),
       onState: () => () => undefined,
-      onConnectionState: (fn: (state: "connected" | "disconnected" | "reconnecting") => void) => { emitState = fn; return () => undefined; },
+      onConnectionState: (fn: (state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere") => void) => { emitState = fn; return () => undefined; },
       leave: async () => undefined,
     }) as never,
   });
@@ -53,6 +53,12 @@ describe("the connection status follows the sync connection", () => {
 
     emit("connected");
     expect(el.textContent).toBe("Back");
+  });
+
+  it("SIGN3: a learner replaced by a newer sign-in sees the plain other-device line", async () => {
+    const { el, emit } = await driveWithFakeConnection(SYNC);
+    emit("signed-in-elsewhere");
+    expect(el.textContent).toBe("You are signed in on another device.");
   });
 
   it("a connected event with no preceding outage writes nothing (no spurious Back)", async () => {

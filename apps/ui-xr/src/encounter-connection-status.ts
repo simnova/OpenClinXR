@@ -14,11 +14,11 @@ import {
 } from "@openclinxr/xr-runtime-state";
 
 /** Builds the onConnectionState handler that keeps `el` (the station status strip's connection span) current. */
-export function createEncounterConnectionStatusHandler(el: { textContent: string | null }): (state: "connected" | "disconnected" | "reconnecting") => void {
+export function createEncounterConnectionStatusHandler(el: { textContent: string | null }): (state: "connected" | "disconnected" | "reconnecting" | "signed-in-elsewhere") => void {
   const options: SessionRecoveryDiagnosticsOptions = {};
   const diagnostics: SessionRecoveryDiagnostics = createSessionRecoveryDiagnostics(options);
   return (state) => {
-    if (state === "disconnected") {
+    if (state === "signed-in-elsewhere") { el.textContent = "You are signed in on another device."; } else if (state === "disconnected") {
       diagnostics.recordDisconnect("transport");
       el.textContent = "Connection lost";
     } else if (state === "reconnecting") {
