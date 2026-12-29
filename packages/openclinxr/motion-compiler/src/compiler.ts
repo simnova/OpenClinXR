@@ -8,5 +8,6 @@
 export type { CompiledMotionClipV1 } from "./compile-motion-program.js";
 export { compileMotionProgram } from "./compile-motion-program.js";
 export { deriveSkeletonProfileFromRigAsset } from "@motion-compiler-lib/evidence";
+export { deriveSkeletonProfile } from "@motion-compiler-lib/region-anchors";
 export { compileScenarioMotion } from "./program/compile-scenario-motion.js";
 export type { ScenarioMotionCompileInput } from "./program/compile-scenario-motion.js";

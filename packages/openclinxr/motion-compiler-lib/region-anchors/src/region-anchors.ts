@@ -1,6 +1,6 @@
 /**
  * The ANCHOR half of the skeleton profile: `deriveSkeletonProfile` places MotionBodyRegion anchors
- * on the RIG half M1b (`src/derive-skeleton-profile.ts`) produces.
+ * on the RIG half M1b (`@motion-compiler-lib/evidence`) produces.
  *
  * Card tsk_1e0cd3cc7084db02. M1b reads a shipped GLB and returns the rig's bind frame; this module
  * CONSUMES that record (the `RigAsset` shape below) and adds `regionAnchors` in
@@ -16,10 +16,14 @@
  *     `thighL`) to the bone names THIS rig actually carries, and the position is read from the
  *     asset's own bind frame. A rig that cannot carry a region's reference landmark is REFUSED for
  *     that region — never defaulted, because a silent default is a wrong anchor nobody can see.
- *   - SCALE: torso height (chest.y − pelvis.y, spine.y where a rig has no pelvis), shoulder
- *     half-width (|upper_armR.x|), and `bodyExtent.halfDepth` for depth offsets are measured ON
- *     THE ASSET, so an anchor moves with the body it was derived for — a 1.00 and a 0.72 body, or
- *     two rig families, land at different bind-world points.
+ *   - SCALE: torso height (chest.y − pelvis.y, spine.y where a rig has no pelvis),
+ *     `bodyExtent.halfWidth` (the whole bind frame's largest absolute x, supplied by the caller),
+ *     and `bodyExtent.halfDepth` for depth offsets are measured ON THE ASSET, so an anchor moves
+ *     with the body it was derived for — a 1.00 and a 0.72 body, or two rig families, land at
+ *     different bind-world points. The lateral scale is the whole-frame extent, not the shoulder
+ *     position: on the pinned patient that is the scale whose anchors sit closest to the shipped
+ *     mesh surface (RI20 bake-off against the gateway's hand-rolled copy, whose numbers this
+ *     producer now carries).
  *   - REGION: the per-region part is only a DIRECTION (`chest_R` is +x of the chest, `rlq` is +x
  *     and down, ...). A direction is the anatomical knowledge; the distance is the asset's.
  *
@@ -64,7 +68,7 @@ export type ProducedProfile = {
 type AnchorDirection = {
   /** Canonical pose-bone landmark the region is anchored to (`resolvePoseBone` key). */
   landmark: string;
-  /** Signed fractions of the shoulder half-width. */
+  /** Signed fractions of `bodyExtent.halfWidth` (whole-frame lateral extent). */
   dx: number;
   /** Signed fractions of the torso height (chest.y − pelvis/spine.y). Negative is DOWN. */
   dy: number;
@@ -131,8 +135,6 @@ export function deriveSkeletonProfile(asset: RigAsset, regions: readonly string[
     );
   }
   const torsoHeight = chest.y - trunkBase.y;
-  const shoulder = landmarkPosition("upper_armR");
-  const shoulderHalfWidth = shoulder === undefined ? asset.bodyExtent.halfWidth : Math.abs(shoulder.x);
 
   const anchors: Record<string, Vec3> = {};
   for (const region of regions) {
@@ -149,7 +151,7 @@ export function deriveSkeletonProfile(asset: RigAsset, regions: readonly string[
       );
     }
     anchors[region] = {
-      x: reference.x + direction.dx * shoulderHalfWidth,
+      x: reference.x + direction.dx * asset.bodyExtent.halfWidth,
       y: reference.y + direction.dy * torsoHeight,
       z: reference.z + direction.dz * asset.bodyExtent.halfDepth,
     };

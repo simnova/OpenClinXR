@@ -1,4 +1,4 @@
 {
-  "ceiling": 13,
-  "notes": "Raised 9 -> 13 (RI17): ./compiler gains compileScenarioMotion + ScenarioMotionCompileInput (deterministic-planner consumer in-package); ./glb-bake gains readMotionGlb + MotionGlbBakeChecks (capability-gateway readback consumer). Shrink only."
+  "ceiling": 14,
+  "notes": "Raised 9 -> 13 (RI17): ./compiler gains compileScenarioMotion + ScenarioMotionCompileInput (deterministic-planner consumer in-package); ./glb-bake gains readMotionGlb + MotionGlbBakeChecks (capability-gateway readback consumer). Raised 13 -> 14 (RI20): ./compiler gains deriveSkeletonProfile (capability-gateway anchor producer, moved to @motion-compiler-lib/region-anchors). Shrink only."
 }

@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
 import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
 import { deriveSkeletonProfileFromRigAsset } from "@motion-compiler-lib/evidence";
-// The anchor producer stays in this package (no production caller outside the tests
-// yet — see RI17.md); imported statically here, its baseline row remains for this file.
-import { deriveSkeletonProfile } from "./regions/region-anchors.js";
+// The anchor producer lives in this part; production consumes it through the owner's
+// ./compiler subpath (capability-gateway), imported here by this part's public entry.
+import { deriveSkeletonProfile } from "@motion-compiler-lib/region-anchors";
 
 // RI17 way-2: plant fixture constants are the mapper's images of the authored regions.
 const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
@@ -66,7 +66,7 @@ const GUARD_MOTION_REGIONS = [
 /**
  * ## FIXED (tsk_1e0cd3cc7084db02) — clauses (1) through (7) are now live `it` tests.
  *
- * The anchor producer landed at `src/regions/region-anchors.ts` and exports
+ * The anchor producer landed in `@motion-compiler-lib/region-anchors` and exports
  * `deriveSkeletonProfile(asset, regions)` — the ANCHOR half added to the RIG half M1b produces,
  * with no third profile dialect (the produced record forwards the asset's own
  * rigFingerprint/effectorBone/joints/bindFrame and adds `regionAnchorSpace` + `regionAnchors`).
@@ -78,7 +78,10 @@ const GUARD_MOTION_REGIONS = [
  *     A rig that cannot carry a region's reference landmark is REFUSED for that region, never
  *     defaulted.
  *   - Scale is measured ON THE ASSET: torso height (chest.y − pelvis.y, spine.y where a rig has no
- *     pelvis), shoulder half-width (|upper_armR.x|), and `bodyExtent.halfDepth` for depth offsets.
+ *     pelvis), `bodyExtent.halfWidth` (whole-frame lateral extent), and `bodyExtent.halfDepth` for
+ *     depth offsets. The lateral scale changed from shoulder half-width to the whole-frame extent
+ *     in RI20, whose bake-off against the gateway's hand-rolled copy found the whole-frame numbers
+ *     closer to the pinned patient's mesh surface; every clause below still guards the derivation.
  *     The per-region part is only a DIRECTION (chest_R is +x of the chest; rlq is +x and down), so
  *     the same direction lands at different bind-world points on a 1.00 and a 0.72 body and on the
  *     three shipped rig families.
@@ -109,7 +112,7 @@ const GUARD_MOTION_REGIONS = [
  * The module names differ on purpose: `derive-skeleton-profile.js` reads a GLB and returns the RIG
  * half; `region-anchors.js` adds the anchor half. Two modules, one profile shape, no fourth dialect.
  */
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../");
 
 /**
  * A TRACKED rig, measured by the M1b plant: 137 joints, mpfb2 family. Named here rather than
@@ -224,7 +227,7 @@ describe("the region anchors come from a real asset", () => {
     // exists to remove, and it satisfies every presence check ever written.
     expect(
       typeof deriveSkeletonProfile,
-      "./regions/region-anchors.js must export deriveSkeletonProfile — nothing produces regionAnchors today",
+      "@motion-compiler-lib/region-anchors must export deriveSkeletonProfile — nothing produces regionAnchors today",
     ).toBe("function");
     const derive = deriveSkeletonProfile;
 
@@ -255,7 +258,7 @@ describe("the region anchors come from a real asset", () => {
     //
     // Measured from the SHOULDER, not the bind hand: the arm swings about the shoulder, and a
     // hand-relative bound rejects every cross-body target. See `shoulderOf`.
-    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
+    expect(typeof deriveSkeletonProfile, "@motion-compiler-lib/region-anchors must export deriveSkeletonProfile").toBe("function");
 
     for (const asset of [ADULT, CHILD]) {
       const { regionAnchors } = deriveSkeletonProfile(asset, GUARD_MOTION_REGIONS);
@@ -275,7 +278,7 @@ describe("the region anchors come from a real asset", () => {
     // `regionAnchorSpace` is a string until something proves the numbers are in that frame. The
     // discriminator: bind-world anchors sit inside the asset's own body extent, which is expressed in
     // the same frame as `bindFrame`. Chest-relative or node-local values would not.
-    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
+    expect(typeof deriveSkeletonProfile, "@motion-compiler-lib/region-anchors must export deriveSkeletonProfile").toBe("function");
 
     for (const asset of [ADULT, CHILD]) {
       const { regionAnchors } = deriveSkeletonProfile(asset, GUARD_MOTION_REGIONS);
@@ -304,7 +307,7 @@ describe("the region anchors come from a real asset", () => {
   it("(4) RED: a region with no derivable anchor is REFUSED, never defaulted", async () => {
     // A silent default is a WRONG anchor nobody can see: the guard solves cleanly and the hand
     // arrives somewhere else on the body. Refusal is the only outcome a reader can act on.
-    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
+    expect(typeof deriveSkeletonProfile, "@motion-compiler-lib/region-anchors must export deriveSkeletonProfile").toBe("function");
     expect(
       () => deriveSkeletonProfile(ADULT, ["motion_region_that_no_asset_can_place"]),
       "an underivable region returned quietly — a defaulted anchor solves cleanly and puts the hand in the wrong place",
@@ -318,7 +321,7 @@ describe("the region anchors come from a real asset", () => {
     //
     // Left and right chest share `chest` as their nearest joint. If they anchor to the same point,
     // the derivation is reading the skeleton and ignoring the region.
-    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
+    expect(typeof deriveSkeletonProfile, "@motion-compiler-lib/region-anchors must export deriveSkeletonProfile").toBe("function");
 
     const { regionAnchors } = deriveSkeletonProfile(ADULT, [
       MOTION_REGION_GUARD_CHEST_L,
@@ -340,7 +343,7 @@ describe("the region anchors come from a real asset", () => {
     //
     // The rig half must be the ASSET'S OWN, unchanged, so the producer cannot quietly substitute a
     // skeleton of its own while the anchors look right.
-    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
+    expect(typeof deriveSkeletonProfile, "@motion-compiler-lib/region-anchors must export deriveSkeletonProfile").toBe("function");
 
     const profile = deriveSkeletonProfile(ADULT, GUARD_MOTION_REGIONS);
     expect(profile.rigFingerprint, "the produced profile is not for the asset it was given").toBe(ADULT.rigFingerprint);
@@ -369,7 +372,7 @@ describe("the region anchors come from a real asset", () => {
         "@motion-compiler-lib/evidence must export deriveSkeletonProfileFromRigAsset (M1b) — this card cannot place anchors on a rig nothing reads",
       ).toBe("function");
 
-        expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
+        expect(typeof deriveSkeletonProfile, "@motion-compiler-lib/region-anchors must export deriveSkeletonProfile").toBe("function");
 
       const rig = deriveSkeletonProfileFromRigAsset(
         resolve(REPO_ROOT, REAL_RIG),
@@ -449,7 +452,7 @@ describe("the region anchors come from a real asset", () => {
     // appears under another name, or the sanctioned one moving, reds loudly instead of being assumed.
     expect(
       typeof deriveSkeletonProfile,
-      "deriveSkeletonProfile is no longer exported from ./regions/region-anchors.js — the producer this card shipped has moved or been removed",
+      "deriveSkeletonProfile is no longer exported from @motion-compiler-lib/region-anchors — the producer this card shipped has moved or been removed",
     ).toBe("function");
   });
 });
