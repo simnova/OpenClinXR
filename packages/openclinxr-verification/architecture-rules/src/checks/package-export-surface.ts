@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { checkerExportSets, REPO_ROOT } from "./entrypoint-imports-resolve.js";
+import { withLibRoots } from "./owner-lib-packages.js";
 
 /**
  * How many names each workspace package publishes, counted across every entry in its
@@ -41,7 +42,7 @@ import { checkerExportSets, REPO_ROOT } from "./entrypoint-imports-resolve.js";
  * when the exemption was added, and the exemption exists so that lane is never blocked here.
  */
 
-/** Workspace roots that hold packages, mirroring `pnpm-workspace.yaml`. */
+/** Workspace roots that hold packages, mirroring `pnpm-workspace.yaml`; `<owner>-lib` folders are added when scanning. */
 const PACKAGE_ROOTS = [
   "apps",
   "apps/arena",
@@ -95,7 +96,7 @@ export type WorkspacePackage = {
 
 export function workspacePackages(repoRoot: string = REPO_ROOT): WorkspacePackage[] {
   const packages: WorkspacePackage[] = [];
-  for (const root of PACKAGE_ROOTS) {
+  for (const root of withLibRoots(repoRoot, PACKAGE_ROOTS)) {
     const abs = join(repoRoot, root);
     if (!existsSync(abs)) continue;
     for (const entry of readdirSync(abs, { withFileTypes: true })) {

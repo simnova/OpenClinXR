@@ -1,0 +1,41 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/station-mouth-objective",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "Problem",
+        "kind": "type"
+      },
+      {
+        "name": "Solution",
+        "kind": "type"
+      },
+      {
+        "name": "SolverModule",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@station-mouth-registry-lib/solver-closedform",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "mouthClosedformSolver",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

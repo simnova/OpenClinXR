@@ -13,7 +13,7 @@ export const openClinXrAzureFunctionsTsdownConfig = defineConfig({
   outDir: "deploy/dist",
   deps: {
     neverBundle: ["@azure/functions-core"],
-    alwaysBundle: [/^@openclinxr\//, "hono", "graphql"],
+    alwaysBundle: [/^@(?:openclinxr|[\w-]+-lib)\//, "hono", "graphql"],
     onlyBundle: [
       "graphql",
       "@sinclair/typebox",

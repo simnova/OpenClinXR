@@ -29,7 +29,7 @@ import {
 // - tools/.../makeclothes/rim-seat-transfer.ts
 // - tools/.../makeclothes/seat-teeth-on-lip-rim.ts
 // - tools/.../makeclothes/tongue-th-morph.ts
-// - packages/openclinxr/stations/mouth-executor/src/lip-rim.ts (own copy of the old rule)
+// - packages/openclinxr/stations/mouth-registry-lib/executor/src/lip-rim.ts (own copy of the old rule)
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../../../..");
 const SHIPPED = path.join(REPO, "apps/ui-xr/public/generated-humanoids");

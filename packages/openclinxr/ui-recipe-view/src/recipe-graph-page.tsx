@@ -33,7 +33,7 @@ import {
   type MeasuredSize,
   type PreservedFlowState,
   restorePreservedViewport,
-} from "@openclinxr/recipe-graph-layout";
+} from "@ui-recipe-view-lib/graph-layout";
 import {
   edgeSeedByInput,
   formatRecipeValue,

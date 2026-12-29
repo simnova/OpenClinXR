@@ -1,8 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
+import { ownerLibViolations, withLibRoots } from "../checks/owner-lib-packages.js";
+import { workspacePackages } from "../checks/package-export-surface.js";
 import { packageInternalsImports } from "../checks/package-internals-imports.js";
 import {
   baselineDrift,
@@ -47,7 +49,7 @@ import {
  * clause A unused: 8; clause B bare deep/unpublished: 0; clause C2 package cycles: 0
  * in both graphs; clause C2 file cycles: 31 SCCs / 139 files, set-identical to the
  * analysis scanner's production-graph list; strict-package violations: 0; strict
- * packages detected automatically: `@openclinxr/xr-humanoid-eye-schedule` only (the
+ * packages detected automatically: `@xr-humanoid-animation-lib/eye-schedule` only (the
  * one workspace package under `packages/` absent from the 78-name existing manifest).
 
  * The 144/8 differ from the regex analysis (139 test-only / 10 unused) for identified
@@ -100,7 +102,7 @@ import {
  *
  * SPLIT PILOT (functional decomposition, 2026-12-27): the conversational eye schedule
  * moved out of `@openclinxr/xr-humanoid-animation` into the new secondary package
- * `@openclinxr/xr-humanoid-eye-schedule` (declared in
+ * `@xr-humanoid-animation-lib/eye-schedule` (declared in
  * `public-interface-extracted-packages.json`, and — since the correction below —
  * detected as new automatically because it is absent from the existing-packages
  * manifest; no declaration would be needed today). Its entry publishes exactly the four
@@ -198,10 +200,10 @@ import {
  * backup: green again. (2) Added a temporary `tools/is85-probe-deep.ts` importing
  * `@openclinxr/domain/src/station-state.js`: clause B-bare failed naming the file, the
  * specifier, `@openclinxr/domain` and `deep-src-or-dist`. Deleted: green again.
- * (3) Extracted-package probes on `@openclinxr/xr-humanoid-eye-schedule` (follow-up,
+ * (3) Extracted-package probes on `@xr-humanoid-animation-lib/eye-schedule` (follow-up,
  * 2026-12-27): adding `is85ProbeOnlyForTests` to its entry, imported only by its own
  * test, failed clause A and clause E(b) naming
- * `@openclinxr/xr-humanoid-eye-schedule | is85ProbeOnlyForTests
+ * `@xr-humanoid-animation-lib/eye-schedule | is85ProbeOnlyForTests
  * [no-external-production-consumer]`; separately, importing
  * `humanoidGazeBoutDurationMs` from `./conversational-eye-schedule.js` in its test
  * failed clause E(a) naming the test file, the relative specifier and
@@ -414,7 +416,7 @@ describe("public interfaces (clauses A / B-bare / C1 / C2 / D / E-strict-new-pac
     // The split pilot's package is new (absent from the manifest) and must be
     // detected automatically, with no declaration needed; pre-existing packages
     // (including the two pilots, whose test-only symbols are now unpublished) stay non-strict.
-    expect(scan.strictPackages).toContain("@openclinxr/xr-humanoid-eye-schedule");
+    expect(scan.strictPackages).toContain("@xr-humanoid-animation-lib/eye-schedule");
     expect(scan.strictPackages).not.toContain("@openclinxr/session-state");
     expect(scan.strictPackages).not.toContain("@cellix/provider-contracts");
     for (const name of declared) expect(scan.strictPackages).toContain(name);
@@ -1083,4 +1085,83 @@ describe("public-interface checker logic (temp fixtures)", () => {
       rmSync(root, { recursive: true, force: true });
     }
   }, 60_000);
+});
+
+const libTemps: string[] = [];
+
+function libRepo(changes: Record<string, unknown> = {}): { root: string; files: string[] } {
+  const root = mkdtempSync(join(tmpdir(), "owner-lib-"));
+  libTemps.push(root);
+  const all: Record<string, unknown> = {
+    "packages/openclinxr/rooms/package.json": { name: "@openclinxr/rooms", dependencies: { "@rooms-lib/cache": "workspace:*" } },
+    "packages/openclinxr/rooms/src/index.ts": 'import { read } from "@rooms-lib/cache";\n',
+    "packages/openclinxr/rooms-lib/cache/package.json": { name: "@rooms-lib/cache", private: true, dependencies: { "@rooms-lib/keys": "workspace:*" } },
+    "packages/openclinxr/rooms-lib/cache/src/index.ts": 'export * from "@rooms-lib/keys";\n',
+    "packages/openclinxr/rooms-lib/keys/package.json": { name: "@rooms-lib/keys", private: true },
+    "packages/openclinxr/other/package.json": { name: "@openclinxr/other" },
+    ...changes,
+  };
+  const files = Object.keys(all).filter((file) => all[file] !== undefined);
+  for (const file of files) {
+    mkdirSync(join(root, dirname(file)), { recursive: true });
+    const value = all[file];
+    writeFileSync(join(root, file), typeof value === "string" ? value : JSON.stringify(value));
+  }
+  return { root, files };
+}
+const libCheck = (changes?: Record<string, unknown>): string[] => {
+  const { root, files } = libRepo(changes);
+  return ownerLibViolations(root, files);
+};
+
+afterEach(() => {
+  for (const dir of libTemps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("only the owner uses a -lib package", () => {
+  it("holds in this repo, where at least one owner has parts", () => {
+    expect(ownerLibViolations(REPO_ROOT)).toEqual([]);
+    expect(withLibRoots(REPO_ROOT, ["packages/openclinxr"]).length).toBeGreaterThan(1);
+  });
+
+  it("the other package checks see every part", () => {
+    const names = workspacePackages(REPO_ROOT).map((pkg) => pkg.name);
+    expect(names).toContain("@room-building-lib/stage-cache");
+    expect(names).toContain("@station-mouth-registry-lib/executor");
+  });
+
+  it("lets the owner and its other parts use a part", () => {
+    expect(libCheck()).toEqual([]);
+  });
+
+  it("refuses another package that declares or imports a part", () => {
+    expect(libCheck({ "packages/openclinxr/other/package.json": { name: "@openclinxr/other", devDependencies: { "@rooms-lib/cache": "workspace:*" } } }))
+      .toEqual(["packages/openclinxr/other/package.json: uses @rooms-lib/cache, which belongs to @openclinxr/rooms"]);
+    expect(libCheck({ "packages/openclinxr/other/src/a.test.ts": 'const x = await import("@rooms-lib/keys");\n' }))
+      .toEqual(["packages/openclinxr/other/src/a.test.ts: uses @rooms-lib/keys, which belongs to @openclinxr/rooms"]);
+  });
+
+  it("refuses a tool or app that imports a part", () => {
+    expect(libCheck({ "tools/run.mjs": "import { read } from '@rooms-lib/cache';\n", "apps/web/package.json": { name: "@openclinxr/web", dependencies: { "@rooms-lib/keys": "workspace:*" } } }))
+      .toEqual([
+        "apps/web/package.json: uses @rooms-lib/keys, which belongs to @openclinxr/rooms",
+        "tools/run.mjs: uses @rooms-lib/cache, which belongs to @openclinxr/rooms",
+      ]);
+  });
+
+  it("refuses a multi-line import of a part", () => {
+    expect(libCheck({ "tools/run.ts": 'import {\n  read,\n} from "@rooms-lib/cache";\n' })).toHaveLength(1);
+  });
+
+  it("refuses a part with no owner, the wrong name, or that is not private", () => {
+    expect(libCheck({ "packages/openclinxr/lost-lib/a/package.json": { name: "@lost-lib/a", private: true } })).toEqual(["@lost-lib/a: no owner package at packages/openclinxr/lost"]);
+    expect(libCheck({ "packages/openclinxr/rooms-lib/extra/package.json": { name: "@openclinxr/extra", private: true } }))
+      .toEqual(["packages/openclinxr/rooms-lib/extra: named @openclinxr/extra, expected @rooms-lib/extra"]);
+    expect(libCheck({ "packages/openclinxr/rooms-lib/keys/package.json": { name: "@rooms-lib/keys" } })).toEqual(["@rooms-lib/keys: must be private"]);
+  });
+
+  it("refuses a -lib folder that is itself a package", () => {
+    expect(libCheck({ "packages/openclinxr/rooms-lib/package.json": { name: "@openclinxr/rooms-lib" } }))
+      .toEqual(["packages/openclinxr/rooms-lib: a -lib folder only groups parts and must not be a package itself"]);
+  });
 });

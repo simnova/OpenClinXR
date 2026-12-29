@@ -16,8 +16,8 @@ import {
   humanoidEyeSchedulePhaseMs,
   sampleHumanoidBlinkSchedule,
   sampleHumanoidGazeBout,
-} from "@openclinxr/xr-humanoid-eye-schedule";
-import type { HumanoidConversationEyeState } from "@openclinxr/xr-humanoid-eye-schedule";
+} from "@xr-humanoid-animation-lib/eye-schedule";
+import type { HumanoidConversationEyeState } from "@xr-humanoid-animation-lib/eye-schedule";
 import { applyHumanoidEyeBoneGaze } from "./eye-bone-gaze.js";
 import type {
   GeneratedHumanoidAnimationSlot,

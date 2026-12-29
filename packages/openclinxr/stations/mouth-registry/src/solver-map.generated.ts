@@ -5,7 +5,7 @@
  * mouth station to its one exported solver module. The registry is the
  * only package allowed to import solver packages (solver-importer allowlist).
  */
-import { mouthClosedformSolver } from "@openclinxr/station-mouth-solver-closedform";
+import { mouthClosedformSolver } from "@station-mouth-registry-lib/solver-closedform";
 import type { SolverModule } from "@openclinxr/station-mouth-objective";
 
 /** Every mouth-station solver module the registry may resolve by pin. */

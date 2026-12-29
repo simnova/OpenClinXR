@@ -1,0 +1,100 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/compute-slots",
+    "entrypoint": "./slots",
+    "names": [
+      {
+        "name": "withComputeSlotSync",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./runner",
+    "names": [
+      {
+        "name": "repoRoot",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-finish",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "planLightingDesign",
+        "kind": "runtime"
+      },
+      {
+        "name": "planRoomClinicFinish",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-shell",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ROOM_GENERATE_EXTRACT_REL",
+        "kind": "runtime"
+      },
+      {
+        "name": "ROOM_GENERATE_MODULE_REL",
+        "kind": "runtime"
+      },
+      {
+        "name": "planRoomGenerate",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@room-building-lib/stage-cache",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "collectStageKeyInputs",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "lookupStageCache",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "readCachedResult",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "restoreStageCache",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "scrubLightingKeyInput",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "storeStageCache",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

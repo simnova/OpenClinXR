@@ -21,7 +21,7 @@
   "dependencies": {
     "@openclinxr/factory-station-core": "workspace:*",
     "@openclinxr/factory-stations": "workspace:*",
-    "@openclinxr/recipe-graph-layout": "workspace:*",
+    "@ui-recipe-view-lib/graph-layout": "workspace:*",
     "@openclinxr/room-building": "workspace:*",
     "@xyflow/react": "catalog:",
     "antd": "catalog:",

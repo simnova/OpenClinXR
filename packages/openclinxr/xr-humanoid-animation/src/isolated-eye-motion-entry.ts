@@ -1,4 +1,4 @@
-import { sampleHumanoidBlinkSchedule as sampleBlinkSchedule } from "@openclinxr/xr-humanoid-eye-schedule";
+import { sampleHumanoidBlinkSchedule as sampleBlinkSchedule } from "@xr-humanoid-animation-lib/eye-schedule";
 import { applyIsolatedHumanoidEyeMotion } from "./isolated-eye-motion-driver.js";
 import {
   bootIsolatedSubjectEyeMotion,

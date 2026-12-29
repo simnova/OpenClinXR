@@ -10,7 +10,7 @@
     ]
   },
   {
-    "provider": "@openclinxr/station-mouth-executor",
+    "provider": "@station-mouth-registry-lib/executor",
     "entrypoint": ".",
     "names": [
       {
@@ -42,7 +42,7 @@
     ]
   },
   {
-    "provider": "@openclinxr/station-mouth-solver-closedform",
+    "provider": "@station-mouth-registry-lib/solver-closedform",
     "entrypoint": ".",
     "names": [
       {

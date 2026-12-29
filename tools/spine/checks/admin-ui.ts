@@ -15,13 +15,14 @@ import {
   unknownCodeFiles,
   workspacePackagesOrEmpty,
 } from "../lib.js";
+import { failedTaskOutput } from "./unit.js";
 
 const PACKAGES = [
   { name: "@openclinxr/ui-recipe-view", dir: "packages/openclinxr/ui-recipe-view" },
   { name: "@openclinxr/ui-route-admin", dir: "packages/openclinxr/ui-route-admin" },
   { name: "@openclinxr/ui-admin", dir: "apps/ui-admin" },
   { name: "@openclinxr/model-vetting-studio", dir: "apps/arena/model-vetting-studio" },
-  { name: "@openclinxr/recipe-graph-layout", dir: "packages/openclinxr/recipe-graph-layout" },
+  { name: "@ui-recipe-view-lib/graph-layout", dir: "packages/openclinxr/ui-recipe-view-lib/graph-layout" },
 ] as const;
 
 type AdminPackage = (typeof PACKAGES)[number];
@@ -36,11 +37,11 @@ function tsxFiles(dir: string): string[] {
     .sort();
 }
 
-/** jsdom prints this for antd pseudo-elements; it is noise, not a failure. */
+/** jsdom's pseudo-element notice and antd's deprecation notices are noise; hundreds of them hid a failing test's name. */
 function clean(output: string): string {
   return output
     .split("\n")
-    .filter((line) => !line.includes("Not implemented: Window's getComputedStyle()"))
+    .filter((line) => !line.includes("Not implemented: Window's getComputedStyle()") && !/Warning: \[antd: .*deprecated/.test(line))
     .join("\n");
 }
 
@@ -107,7 +108,7 @@ export const adminUiCheck: Check = {
     console.log(`admin-ui: running turbo test:unit for ${PACKAGES.map((p) => p.name).join(", ")} (${mode})`);
     const result = await runCmd("pnpm", turboArgs, { timeoutMs: 900_000, env: turboEnv });
     if (result.code !== 0) {
-      fail(`admin-ui turbo test:unit failed (mode=${mode}, exit=${result.code})\n${tailOf(clean(result.output), 60)}`);
+      fail(`admin-ui turbo test:unit failed (mode=${mode}, exit=${result.code})\n${failedTaskOutput(clean(result.output)) || tailOf(clean(result.output), 60)}`);
     }
     console.log(`admin-ui: turbo test:unit PASS (mode=${mode}, tsxFilesTracked=${allTsxCount})`);
   },

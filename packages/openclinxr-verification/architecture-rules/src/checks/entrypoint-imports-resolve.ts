@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { API } from "typescript-api/sync";
+import { withLibRoots } from "./owner-lib-packages.js";
 
 /**
  * Which test files import a symbol from their OWN package entrypoint that the entrypoint does not
@@ -92,7 +93,7 @@ function walk(dir: string, out: string[]): void {
 /** Every package directory that has both a package.json and a src/index.ts. */
 function packageDirs(repoRoot: string): Map<string, string> {
   const byDir = new Map<string, string>();
-  for (const root of PACKAGE_ROOTS) {
+  for (const root of withLibRoots(repoRoot, PACKAGE_ROOTS)) {
     const abs = join(repoRoot, root);
     if (!existsSync(abs)) continue;
     for (const entry of readdirSync(abs, { withFileTypes: true })) {

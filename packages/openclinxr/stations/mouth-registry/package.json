@@ -20,9 +20,9 @@
     "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/the-pin-is-checked-before-solve.test.ts"
   },
   "dependencies": {
-    "@openclinxr/station-mouth-executor": "workspace:*",
+    "@station-mouth-registry-lib/executor": "workspace:*",
     "@openclinxr/station-mouth-objective": "workspace:*",
-    "@openclinxr/station-mouth-solver-closedform": "workspace:*"
+    "@station-mouth-registry-lib/solver-closedform": "workspace:*"
   },
   "devDependencies": {
     "@cellix/config-typescript": "workspace:*",

@@ -78,7 +78,7 @@
     ]
   },
   {
-    "provider": "@openclinxr/recipe-graph-layout",
+    "provider": "@ui-recipe-view-lib/graph-layout",
     "entrypoint": ".",
     "names": [
       {

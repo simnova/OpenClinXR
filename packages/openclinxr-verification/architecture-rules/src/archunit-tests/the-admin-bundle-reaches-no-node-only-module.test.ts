@@ -94,8 +94,13 @@ function staticSpecifiers(text: string): string[] {
   return specs;
 }
 
+/** `@openclinxr/x` lives in packages/openclinxr/x; a part `@x-lib/y` lives in packages/openclinxr/x-lib/y. */
+function packageDirOf(packageName: string): string {
+  return join(ROOT, "packages/openclinxr", packageName.replace(/^@(?:openclinxr\/)?/, ""));
+}
+
 function readPackageExports(packageName: string): Record<string, string> | null {
-  const pjPath = join(ROOT, "packages/openclinxr", packageName.replace("@openclinxr/", ""), "package.json");
+  const pjPath = join(packageDirOf(packageName), "package.json");
   if (!existsSync(pjPath)) return null;
   const pj = JSON.parse(readFileSync(pjPath, "utf8")) as {
     exports?: Record<string, { default?: string } | string>;
@@ -124,7 +129,7 @@ function distToSrc(packageDir: string, distPath: string): string | null {
 }
 
 function resolveWorkspace(spec: string): string | null {
-  const match = /^(?<pkg>@openclinxr\/[^/]+)(?<sub>\/.*)?$/.exec(spec);
+  const match = /^(?<pkg>@(?:openclinxr|[\w-]+-lib)\/[^/]+)(?<sub>\/.*)?$/.exec(spec);
   if (match?.groups === undefined) return null;
   const pkg = match.groups["pkg"] as string;
   const rawSub = (match.groups["sub"] as string | undefined) ?? ".";
@@ -133,7 +138,7 @@ function resolveWorkspace(spec: string): string | null {
   if (exportsMap === null) return null;
   const distPath = exportsMap[key];
   if (distPath === undefined) return null;
-  const packageDir = join(ROOT, "packages/openclinxr", pkg.replace("@openclinxr/", ""));
+  const packageDir = packageDirOf(pkg);
   return distToSrc(packageDir, distPath);
 }
 
@@ -181,7 +186,7 @@ function walkGraph(entry: string): { files: Map<string, string[]>; parents: Map<
     for (const spec of specs) {
       let next: string | null = null;
       if (spec.startsWith(".")) next = resolveRelative(spec, current);
-      else if (spec.startsWith("@openclinxr/")) next = resolveWorkspace(spec);
+      else if (/^@(?:openclinxr|[\w-]+-lib)\//.test(spec)) next = resolveWorkspace(spec);
       else continue; // third-party: never follow (including node:*, bare builtins, playwright)
       if (next === null || seen.has(next)) continue;
       seen.add(next);

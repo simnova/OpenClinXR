@@ -5,7 +5,7 @@
  * (SP4B): the room_clinic_finish station (deterministic finish recipe,
  * compose.py stage, finish-feature validation) and the lighting_design
  * station (deterministic lighting rig). Consumers outside this package:
- * room-stage-cache (planRoomClinicFinish / planLightingDesign for
+ * room-building-lib/stage-cache (planRoomClinicFinish / planLightingDesign for
  * stage-key file lists), room-building (runRoomClinicFinish,
  * runLightingDesign, validateRoomFinishFeatures in the room chain and
  * recipe registry) and factory-stations (lightingDesignRunner in the

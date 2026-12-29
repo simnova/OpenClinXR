@@ -27,7 +27,7 @@
     "@openclinxr/factory-station-core": "workspace:*",
     "@openclinxr/room-finish": "workspace:*",
     "@openclinxr/room-shell": "workspace:*",
-    "@openclinxr/room-stage-cache": "workspace:*",
+    "@room-building-lib/stage-cache": "workspace:*",
     "@gltf-transform/core": "catalog:",
     "@gltf-transform/extensions": "catalog:",
     "meshoptimizer": "catalog:"

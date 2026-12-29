@@ -5,7 +5,7 @@
  * one registered environment recipe, then reports per-stage material
  * state. The three stage runners live in the lower room layers
  * (`@openclinxr/room-shell`, `@openclinxr/room-finish`) and stage caching
- * in `@openclinxr/room-stage-cache`; this module imports them by package
+ * in `@room-building-lib/stage-cache`; this module imports them by package
  * name. The `./room-chain` entrypoint publishes runRoomChain and
  * ROOM_CHAIN_RECIPES for case runners and promotion.
  *
@@ -43,7 +43,7 @@ import {
   restoreStageCache,
   scrubLightingKeyInput,
   storeStageCache,
-} from "@openclinxr/room-stage-cache";
+} from "@room-building-lib/stage-cache";
 import { occlusionExcludesParam, type RoomChainRecipe, ROOM_CHAIN_RECIPES, roomChainRecipeFor } from "./recipes.js";
 import { isStandardRoomSize, plannedDoorRefusal, plannedDoorWallOffsetM } from "../room_layout/coordinates.js";
 

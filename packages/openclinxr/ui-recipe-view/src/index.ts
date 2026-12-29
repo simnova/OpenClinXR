@@ -11,7 +11,7 @@
  * package only through this public entry. Node, viewer and room-panel
  * helpers stay in their implementation modules unpublished; layout,
  * navigation and preserved-flow helpers live in
- * `@openclinxr/recipe-graph-layout` (SP5B).
+ * `@ui-recipe-view-lib/graph-layout` (SP5B).
  */
 export {
   RecipeChecklistRoute,

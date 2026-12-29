@@ -11,11 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecipeGraphRoute } from "@openclinxr/ui-recipe-view";
 
 const navigationMocks = vi.hoisted(() => ({ fitRecipeNode: vi.fn() }));
-// The navigation collaborator now lives in @openclinxr/recipe-graph-layout
+// The navigation collaborator now lives in @ui-recipe-view-lib/graph-layout
 // (SP5B), so it is mocked by package name; the real layout and preserved-flow
 // exports stay in place so the route renders with measured positions.
-vi.mock("@openclinxr/recipe-graph-layout", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@openclinxr/recipe-graph-layout")>();
+vi.mock("@ui-recipe-view-lib/graph-layout", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@ui-recipe-view-lib/graph-layout")>();
   return { ...actual, fitRecipeNode: navigationMocks.fitRecipeNode };
 });
 

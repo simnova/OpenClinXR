@@ -38,8 +38,8 @@ describe("the wrappers call only their station", () => {
     const stations = stationImports(source);
     expect(stations).toContain("@openclinxr/station-mouth-registry");
     expect(stations).not.toContain("@openclinxr/station-mouth-verifier");
-    expect(stations).not.toContain("@openclinxr/station-mouth-solver-closedform");
-    expect(stations).not.toContain("@openclinxr/station-mouth-executor");
+    expect(stations).not.toContain("@station-mouth-registry-lib/solver-closedform");
+    expect(stations).not.toContain("@station-mouth-registry-lib/executor");
     expect(source).toMatch(/await run\(new Uint8Array\(input\), \{ targetGapMm \}\)/);
   });
 

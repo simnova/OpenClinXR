@@ -1,7 +1,7 @@
 /**
  * Generate src/solver-map.generated.ts for the mouth registry (MADR 0061 d4).
  *
- * Scans the sibling mouth station packages for stationRole solver entries,
+ * Scans the registry's own parts (mouth-registry-lib) for stationRole solver entries,
  * reads each solver's public-api.json "." export (exactly one runtime export
  * per d3: one constant with id, version and solve), and emits the registry's
  * solver map. Run: pnpm exec tsx scripts/generate-solver-map.ts
@@ -11,12 +11,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const STATIONS_DIR = path.resolve(HERE, "..", "..");
+const PARTS_DIR = path.resolve(HERE, "..", "..", "mouth-registry-lib");
 const OUT_REL = path.join("src", "solver-map.generated.ts");
 
 type SolverEntry = { packageName: string; exportName: string };
 
-/** Sibling station packages of the same station carrying stationRole solver. */
+/** Packages in the folder that belong to the station and carry stationRole solver. */
 export function discoverSolverEntries(stationsDir: string, stationId: string): SolverEntry[] {
   const entries: SolverEntry[] = [];
   for (const dirent of readdirSync(stationsDir, { withFileTypes: true }).sort((a, b) =>
@@ -71,7 +71,7 @@ ${items.join("\n")}
 }
 
 const station = process.argv[2] ?? "mouth";
-const solverEntries = discoverSolverEntries(STATIONS_DIR, station);
+const solverEntries = discoverSolverEntries(PARTS_DIR, station);
 if (solverEntries.length === 0) throw new Error(`no solver packages found for station ${station}`);
 const outPath = path.resolve(HERE, "..", OUT_REL);
 writeFileSync(outPath, renderSolverMap(station, solverEntries));

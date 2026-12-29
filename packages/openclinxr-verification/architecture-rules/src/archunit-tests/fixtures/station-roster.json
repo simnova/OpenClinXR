@@ -1,6 +1,6 @@
 [
   {
-    "name": "@openclinxr/station-mouth-executor",
+    "name": "@station-mouth-registry-lib/executor",
     "station": "mouth",
     "stationRole": "executor"
   },
@@ -10,7 +10,7 @@
     "stationRole": "objective"
   },
   {
-    "name": "@openclinxr/station-mouth-solver-closedform",
+    "name": "@station-mouth-registry-lib/solver-closedform",
     "station": "mouth",
     "stationRole": "solver"
   },

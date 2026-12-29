@@ -5449,7 +5449,7 @@
       "rationale": "Package/app-local README or provenance reference; local to its module."
     },
     {
-      "path": "packages/openclinxr/room-stage-cache/src/room_chain/README.md",
+      "path": "packages/openclinxr/room-building-lib/stage-cache/src/room_chain/README.md",
       "authority": "current-reference",
       "agentInstructionWeight": "low",
       "action": "use-as-current",

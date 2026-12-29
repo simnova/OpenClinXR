@@ -5,7 +5,9 @@ packages:
   - "apps/arena/*"
   - "packages/cellix/*"
   - "packages/openclinxr/*"
+  - "packages/openclinxr/*-lib/*"
   - "packages/openclinxr/stations/*"
+  - "packages/openclinxr/stations/*-lib/*"
   - "packages/openclinxr-verification/*"
   - "packages/openclinxr/arena/*"
 

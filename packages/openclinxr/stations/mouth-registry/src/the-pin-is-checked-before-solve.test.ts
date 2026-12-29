@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mouthClosedformSolver } from "@openclinxr/station-mouth-solver-closedform";
+import { mouthClosedformSolver } from "@station-mouth-registry-lib/solver-closedform";
 import { describe, expect, it } from "vitest";
 import { loadPin, loadPinnedSolver, verifySolution } from "./run.js";
 import { mouthSolverModules } from "./solver-map.generated.js";

@@ -294,7 +294,7 @@ function listSourceFiles(dir: string, pattern: RegExp, out: string[]): void {
   }
 }
 
-/** Depth of the station-package walk: packages/openclinxr/<a> plus stations/<b>. */
+/** Depth of the station-package walk: packages/openclinxr/<a> plus stations/<b>. A `<owner>-lib` folder adds one level. */
 export const STATION_SCAN_MAX_DEPTH = 2;
 
 /** Every directory under packagesRoot up to STATION_SCAN_MAX_DEPTH carrying the manifest. */
@@ -322,7 +322,12 @@ export function packageDirsWithManifest(packagesRoot: string, manifestFileName: 
     }
     for (const nested of second) {
       if (!nested.isDirectory() || nested.name === "node_modules" || nested.name === "dist") continue;
-      consider(join(first, nested.name));
+      const nestedDir = join(first, nested.name);
+      consider(nestedDir);
+      if (!nested.name.endsWith("-lib")) continue;
+      for (const part of readdirSync(nestedDir, { withFileTypes: true })) {
+        if (part.isDirectory()) consider(join(nestedDir, part.name));
+      }
     }
   }
   return out;

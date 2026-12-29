@@ -28,7 +28,7 @@
       "path": "../room-shell"
     },
     {
-      "path": "../room-stage-cache"
+      "path": "../room-building-lib/stage-cache"
     }
   ]
 }

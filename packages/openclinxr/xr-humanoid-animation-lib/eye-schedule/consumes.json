@@ -1,0 +1,28 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-humanoid-animation-lib/eye-schedule",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "sampleHumanoidBlinkSchedule",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "sampleHumanoidGazeBout",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

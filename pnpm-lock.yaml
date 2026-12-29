@@ -1481,28 +1481,6 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
-  packages/openclinxr/recipe-graph-layout:
-    dependencies:
-      '@openclinxr/factory-station-core':
-        specifier: workspace:*
-        version: link:../factory-station-core
-      '@xyflow/react':
-        specifier: 'catalog:'
-        version: 12.11.5(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-    devDependencies:
-      '@cellix/config-typescript':
-        specifier: workspace:*
-        version: link:../../cellix/config-typescript
-      '@cellix/config-vitest':
-        specifier: workspace:*
-        version: link:../../cellix/config-vitest
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
-
   packages/openclinxr/rest:
     dependencies:
       '@openclinxr/asset-registry':
@@ -1646,9 +1624,9 @@ importers:
       '@openclinxr/room-shell':
         specifier: workspace:*
         version: link:../room-shell
-      '@openclinxr/room-stage-cache':
+      '@room-building-lib/stage-cache':
         specifier: workspace:*
-        version: link:../room-stage-cache
+        version: link:../room-building-lib/stage-cache
       meshoptimizer:
         specifier: 'catalog:'
         version: 1.0.1
@@ -1659,6 +1637,37 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/room-building-lib/stage-cache:
+    dependencies:
+      '@openclinxr/compute-slots':
+        specifier: workspace:*
+        version: link:../../compute-slots
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../../factory-station-core
+      '@openclinxr/room-finish':
+        specifier: workspace:*
+        version: link:../../room-finish
+      '@openclinxr/room-shell':
+        specifier: workspace:*
+        version: link:../../room-shell
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
       '@types/node':
         specifier: 'catalog:'
         version: 25.6.0
@@ -1736,37 +1745,6 @@ importers:
       '@openclinxr/compute-slots':
         specifier: workspace:*
         version: link:../compute-slots
-      '@types/node':
-        specifier: 'catalog:'
-        version: 25.6.0
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
-
-  packages/openclinxr/room-stage-cache:
-    dependencies:
-      '@openclinxr/compute-slots':
-        specifier: workspace:*
-        version: link:../compute-slots
-      '@openclinxr/factory-station-core':
-        specifier: workspace:*
-        version: link:../factory-station-core
-      '@openclinxr/room-finish':
-        specifier: workspace:*
-        version: link:../room-finish
-      '@openclinxr/room-shell':
-        specifier: workspace:*
-        version: link:../room-shell
-    devDependencies:
-      '@cellix/config-typescript':
-        specifier: workspace:*
-        version: link:../../cellix/config-typescript
-      '@cellix/config-vitest':
-        specifier: workspace:*
-        version: link:../../cellix/config-vitest
       '@types/node':
         specifier: 'catalog:'
         version: 25.6.0
@@ -1982,40 +1960,6 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
-  packages/openclinxr/stations/mouth-executor:
-    dependencies:
-      '@gltf-transform/core':
-        specifier: 'catalog:'
-        version: 4.3.0
-      '@openclinxr/station-mouth-objective':
-        specifier: workspace:*
-        version: link:../mouth-objective
-      '@openclinxr/xr-dialogue':
-        specifier: workspace:*
-        version: link:../../xr-dialogue
-      three:
-        specifier: 0.184.0
-        version: 0.184.0
-    devDependencies:
-      '@cellix/config-typescript':
-        specifier: workspace:*
-        version: link:../../../cellix/config-typescript
-      '@cellix/config-vitest':
-        specifier: workspace:*
-        version: link:../../../cellix/config-vitest
-      '@types/node':
-        specifier: 'catalog:'
-        version: 25.6.0
-      '@types/three':
-        specifier: 'catalog:'
-        version: 0.184.0
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
-
   packages/openclinxr/stations/mouth-objective:
     devDependencies:
       '@cellix/config-typescript':
@@ -2033,15 +1977,15 @@ importers:
 
   packages/openclinxr/stations/mouth-registry:
     dependencies:
-      '@openclinxr/station-mouth-executor':
-        specifier: workspace:*
-        version: link:../mouth-executor
       '@openclinxr/station-mouth-objective':
         specifier: workspace:*
         version: link:../mouth-objective
-      '@openclinxr/station-mouth-solver-closedform':
+      '@station-mouth-registry-lib/executor':
         specifier: workspace:*
-        version: link:../mouth-solver-closedform
+        version: link:../mouth-registry-lib/executor
+      '@station-mouth-registry-lib/solver-closedform':
+        specifier: workspace:*
+        version: link:../mouth-registry-lib/solver-closedform
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -2062,18 +2006,52 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
-  packages/openclinxr/stations/mouth-solver-closedform:
+  packages/openclinxr/stations/mouth-registry-lib/executor:
     dependencies:
+      '@gltf-transform/core':
+        specifier: 'catalog:'
+        version: 4.3.0
       '@openclinxr/station-mouth-objective':
         specifier: workspace:*
-        version: link:../mouth-objective
+        version: link:../../mouth-objective
+      '@openclinxr/xr-dialogue':
+        specifier: workspace:*
+        version: link:../../../xr-dialogue
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
-        version: link:../../../cellix/config-typescript
+        version: link:../../../../cellix/config-typescript
       '@cellix/config-vitest':
         specifier: workspace:*
-        version: link:../../../cellix/config-vitest
+        version: link:../../../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/stations/mouth-registry-lib/solver-closedform:
+    dependencies:
+      '@openclinxr/station-mouth-objective':
+        specifier: workspace:*
+        version: link:../../mouth-objective
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2196,12 +2174,12 @@ importers:
       '@openclinxr/factory-stations':
         specifier: workspace:*
         version: link:../factory-stations
-      '@openclinxr/recipe-graph-layout':
-        specifier: workspace:*
-        version: link:../recipe-graph-layout
       '@openclinxr/room-building':
         specifier: workspace:*
         version: link:../room-building
+      '@ui-recipe-view-lib/graph-layout':
+        specifier: workspace:*
+        version: link:../ui-recipe-view-lib/graph-layout
       '@xyflow/react':
         specifier: 'catalog:'
         version: 12.11.5(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -2248,6 +2226,28 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 29.1.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/ui-recipe-view-lib/graph-layout:
+    dependencies:
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../../factory-station-core
+      '@xyflow/react':
+        specifier: 'catalog:'
+        version: 12.11.5(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2666,15 +2666,15 @@ importers:
       '@openclinxr/xr-dialogue':
         specifier: workspace:*
         version: link:../xr-dialogue
-      '@openclinxr/xr-humanoid-eye-schedule':
-        specifier: workspace:*
-        version: link:../xr-humanoid-eye-schedule
       '@openclinxr/xr-pose':
         specifier: workspace:*
         version: link:../xr-pose
       '@openclinxr/xr-runtime-state':
         specifier: workspace:*
         version: link:../xr-runtime-state
+      '@xr-humanoid-animation-lib/eye-schedule':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/eye-schedule
       three:
         specifier: 0.184.0
         version: 0.184.0
@@ -2720,14 +2720,14 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
-  packages/openclinxr/xr-humanoid-eye-schedule:
+  packages/openclinxr/xr-humanoid-animation-lib/eye-schedule:
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
-        version: link:../../cellix/config-typescript
+        version: link:../../../cellix/config-typescript
       '@cellix/config-vitest':
         specifier: workspace:*
-        version: link:../../cellix/config-vitest
+        version: link:../../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

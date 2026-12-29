@@ -7,7 +7,7 @@
  * caller cannot substitute a pre-tuned solver while the receipt still names
  * the official one [MADR 0061 d4-d7].
  */
-import { apply, buildProblem } from "@openclinxr/station-mouth-executor";
+import { apply, buildProblem } from "@station-mouth-registry-lib/executor";
 import type {
   Problem,
   Solution,

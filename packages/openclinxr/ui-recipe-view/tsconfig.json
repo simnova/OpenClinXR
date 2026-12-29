@@ -36,7 +36,7 @@
       "path": "../factory-stations"
     },
     {
-      "path": "../recipe-graph-layout"
+      "path": "../ui-recipe-view-lib/graph-layout"
     },
     {
       "path": "../room-building"

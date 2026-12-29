@@ -10,7 +10,7 @@ import { validateRoomFinishFeatures } from "@openclinxr/room-finish";
 /**
  * Room-chain recipe registry, cornice/finish validation and CLI parsing,
  * through the published interfaces (SP4B). The stage-cache primitives moved
- * to `@openclinxr/room-stage-cache` with their own test file; what remains
+ * to `@room-building-lib/stage-cache` with their own test file; what remains
  * here is exercised through `@openclinxr/room-building/room-chain`,
  * `@openclinxr/room-finish`'s `validateRoomFinishFeatures`, and the real
  * `cli.ts` as a child process. Accepted chain inputs are driven with a

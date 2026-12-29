@@ -277,7 +277,7 @@
     ]
   },
   {
-    "provider": "@openclinxr/xr-humanoid-eye-schedule",
+    "provider": "@xr-humanoid-animation-lib/eye-schedule",
     "entrypoint": ".",
     "names": [
       {

@@ -110,7 +110,7 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * `apps/arena/`) are listed in that manifest for completeness but are composition
  * roots, not auto-strict library packages. Packages listed in
  * `public-interface-extracted-packages.json` are strict too (the manual declaration
- * is kept, but it is no longer required — e.g. `@openclinxr/xr-humanoid-eye-schedule`
+ * is kept, but it is no longer required — e.g. `@xr-humanoid-animation-lib/eye-schedule`
  * is strict both ways). Strict means: (a) its own tests and every other package's
  * tests may import it only through its public interface (package name or a published
  * `exports` subpath), never its internal files by relative path and never through a

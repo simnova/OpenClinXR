@@ -114,7 +114,7 @@
     ]
   },
   {
-    "provider": "@openclinxr/room-stage-cache",
+    "provider": "@room-building-lib/stage-cache",
     "entrypoint": ".",
     "names": [
       {

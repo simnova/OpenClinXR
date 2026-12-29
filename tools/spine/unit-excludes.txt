@@ -55,7 +55,7 @@ packages/openclinxr/factory-stations/src/the-spawn-blender-fails-closed-on-pytho
 packages/openclinxr/motion-compiler/src/the-primitive-registry-composes-four-behaviours.test.ts python
 packages/openclinxr/service-local-compute/src/local-compute.test.ts blender
 packages/openclinxr/service-local-compute/src/process-cancellation.test.ts blender
-packages/openclinxr/stations/mouth-executor/src/executor.test.ts python
+packages/openclinxr/stations/mouth-registry-lib/executor/src/executor.test.ts python
 packages/openclinxr/stations/render-parity/src/capture-spec.test.ts volumes
 packages/openclinxr/xr-asset-loading/src/a-glb-face-hides-the-placeholder-face-cues.test.ts browser
 packages/openclinxr/xr-capacity/src/stage2/grading/reservations.test.ts python

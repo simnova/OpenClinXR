@@ -50,7 +50,7 @@ that imports it. False premises that cost a full worker run each:
 ## 3. Fixed facts about the parent mouth (as of the station-mouth pilot)
 
 - Lower teeth share the lower-lip inner rim's skinning and per-viseme movement (seat
-  pipeline in `packages/openclinxr/stations/mouth-executor`, via the CLI wrapper
+  pipeline in `packages/openclinxr/stations/mouth-registry-lib/executor`, via the CLI wrapper
   `tools/openclinxr/asset-pipeline/makeclothes/seat-teeth-on-lip-rim.ts` via the
   pinned registry `run`), so the gap stays near-constant by construction: 6.1-6.9 mm on all 124 fixed-capture frames. The rim seat drives to the 3.743 mm directed target, then per-vertex pullback clears the #739 face (560 central lower-front verts, iterated quadratic falloff, worst 5.876 mm) to the cap-median-minus-0.5 mm plane; honest rest gap 6.387 mm. Teeth stay behind the face median at rest and at the runtime cap weight.
 - Upper-lip raise on aa only: mouth-elevation = clamp(2 x viseme_aa, 0, 1) on every mouth-elevation host, the lip seal zeroes it on sealed frames (applyUpperLipRaiseToRoot / UPPER_LIP_RAISE_GAIN in xr-dialogue upper-lip-raise.ts); fitted teeth viseme_aa moves the upper central incisor +4.0 mm z / -3.5 mm y head-local on Aisha, Kevin, physician.

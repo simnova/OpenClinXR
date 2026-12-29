@@ -113,7 +113,7 @@
       "path": "./packages/openclinxr/room-shell"
     },
     {
-      "path": "./packages/openclinxr/room-stage-cache"
+      "path": "./packages/openclinxr/room-building-lib/stage-cache"
     },
     {
       "path": "./packages/openclinxr/scenario-fixtures"
@@ -134,7 +134,7 @@
       "path": "./packages/openclinxr/test-harness"
     },
     {
-      "path": "./packages/openclinxr/recipe-graph-layout"
+      "path": "./packages/openclinxr/ui-recipe-view-lib/graph-layout"
     },
     {
       "path": "./packages/openclinxr/ui-recipe-view"

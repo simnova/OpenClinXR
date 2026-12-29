@@ -87,9 +87,9 @@
     "packages/openclinxr/scenario-runtime/src/runtime-types.ts"
   ],
   [
-    "packages/openclinxr/stations/mouth-executor/src/seat-plan.ts",
-    "packages/openclinxr/stations/mouth-executor/src/seat-write.ts",
-    "packages/openclinxr/stations/mouth-executor/src/tongue-th.ts"
+    "packages/openclinxr/stations/mouth-registry-lib/executor/src/seat-plan.ts",
+    "packages/openclinxr/stations/mouth-registry-lib/executor/src/seat-write.ts",
+    "packages/openclinxr/stations/mouth-registry-lib/executor/src/tongue-th.ts"
   ],
   [
     "packages/openclinxr/voice-gateway/src/actor-turn-cancellation.ts",

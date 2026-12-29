@@ -380,7 +380,7 @@ describe("workspace architecture rules", () => {
     expect(apiPackage.devDependencies?.["tsdown"]).toMatch(/^\d+\.\d+\.\d+/);
     expect(tsdownConfig).toContain("onlyBundle");
     expect(tsdownConfig).toContain("neverBundle: [\"@azure/functions-core\"]");
-    expect(tsdownConfig).toContain("alwaysBundle: [/^@openclinxr\\//, \"hono\", \"graphql\"]");
+    expect(tsdownConfig).toContain("alwaysBundle: [/^@(?:openclinxr|[\\w-]+-lib)\\//, \"hono\", \"graphql\"]");
   });
 
   it("keeps the API runtime posture Bun and Hono primary with an explicit Node fallback", () => {
