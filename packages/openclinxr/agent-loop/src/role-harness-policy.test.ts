@@ -3,29 +3,91 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
-  GROK_WORKER_FALLBACK_MODEL,
-  GROK_WORKER_MODEL,
-  allowedToolsForRole,
-  assertDeliveryRoleMapped,
-  assertTouchedWithinWriteRoots,
-  disallowedToolsForRole,
-  findSoleAuthorLockViolations,
-  formatPathScopeBlock,
-  getRepoRoleHarnessPolicy,
-  getRolePathScope,
-  pathMatchesAnyGlob,
-  PREFERRED_CLI_SOFT_WARN,
-  repoRoleHarnessPolicies,
-  resolveHarnessModelSpec,
-  shouldRecommendMoonbridgeAssist,
-  soleAuthorLocks,
-  VISUAL_MULTIMODAL_ROLE_IDS,
-  type RolePathScope,
-} from "./role-harness-policy.js";
-import {
   buildGrokRepoAgentSpawnSpec,
   buildRepoAgentSpawnPrompt,
-} from "./grok-repo-agent-spawn.js";
+} from "@openclinxr/agent-loop/grok-repo-agent-spawn";
+import {
+  GROK_WORKER_FALLBACK_MODEL,
+  GROK_WORKER_MODEL,
+  getRepoRoleHarnessPolicy,
+  pathMatchesAnyGlob,
+  resolveHarnessModelSpec,
+} from "@openclinxr/agent-loop/role-harness-policy";
+import {
+  verifySliceBrief,
+  type SliceBrief,
+  type SliceHandoff,
+} from "@openclinxr/agent-loop/slice-team";
+
+
+const ROLE_IDS = [
+  "architect",
+  "archivist",
+  "asset-pipeline-lead",
+  "chief-coordinator",
+  "clinical-safety-critic",
+  "hrbp",
+  "implementation-plan-gap-attacker",
+  "imagine-trellis",
+  "implementation-planning-lead",
+  "license-provenance-specialist",
+  "openclaw-drift-police",
+  "pediatrics-physician",
+  "pmo",
+  "productivity-skeptic",
+  "rigging-animation-specialist",
+  "visual-realism-adversary",
+  "vp-engineering-delivery",
+  "xr-systems-architect",
+] as const;
+
+function policies() {
+  return ROLE_IDS.map((roleId) => {
+    const policy = getRepoRoleHarnessPolicy(roleId);
+    if (!policy) throw new Error(`missing policy for ${roleId}`);
+    return policy;
+  });
+}
+
+function scopeOf(roleId: string) {
+  const policy = getRepoRoleHarnessPolicy(roleId);
+  if (!policy) throw new Error(`missing policy for ${roleId}`);
+  return policy.pathScope;
+}
+
+function assertTouchedWithinWriteRoots(touched: string[], scope: { writeRoots: string[] }) {
+  const violations = touched.filter((p) => !pathMatchesAnyGlob(p, scope.writeRoots));
+  return { ok: violations.length === 0, violations };
+}
+
+async function soleAuthorChecks(roleId: string, touched: string[]) {
+  const brief: SliceBrief = {
+    schemaVersion: "openclinxr.slice-brief.v1",
+    id: "test-slice",
+    goal: "",
+    q_gate: "",
+    autonomy: "",
+    roles: {},
+    done_when: [],
+  };
+  const handoff: SliceHandoff = {
+    schemaVersion: "openclinxr.slice-handoff.v1",
+    role: roleId,
+    sliceId: "test-slice",
+    status: "done",
+    touched,
+    evidence: [],
+    blockers: [],
+    recommended_next: null,
+    updatedAt: new Date().toISOString(),
+  };
+  const report = await verifySliceBrief({ repoRoot: process.cwd(), brief, handoffs: { [roleId]: handoff } });
+  return report.checks.filter((c) => c.rule.startsWith("sole-author:"));
+}
+
+function failingLockIds(checks: Array<{ rule: string; passed: boolean }>): string[] {
+  return checks.filter((c) => !c.passed).map((c) => c.rule.split(":")[1]!);
+}
 
 describe("role-harness-policy", () => {
   it("holds DeepSeek and defaults Grok workers to muse-spark-1 with nemotron fallback", () => {
@@ -70,43 +132,17 @@ describe("role-harness-policy", () => {
     });
   });
 
-  it("recommends Moonbridge only for Codex on eligible tiers", () => {
-    const coordinator = getRepoRoleHarnessPolicy("chief-coordinator");
-    const assetLead = getRepoRoleHarnessPolicy("asset-pipeline-lead");
-    expect(coordinator).toBeDefined();
-    expect(assetLead).toBeDefined();
-    expect(shouldRecommendMoonbridgeAssist("codex", coordinator!)).toBe(true);
-    expect(shouldRecommendMoonbridgeAssist("grok", coordinator!)).toBe(false);
-    expect(shouldRecommendMoonbridgeAssist("codex", assetLead!)).toBe(false);
-  });
 
   it("covers all documented active repo roles", () => {
-    const expectedRoles = [
-      "architect",
-      "archivist",
-      "asset-pipeline-lead",
-      "chief-coordinator",
-      "clinical-safety-critic",
-      "hrbp",
-      "implementation-plan-gap-attacker",
-      "imagine-trellis",
-      "implementation-planning-lead",
-      "license-provenance-specialist",
-      "openclaw-drift-police",
-      "pediatrics-physician",
-      "pmo",
-      "productivity-skeptic",
-      "rigging-animation-specialist",
-      "visual-realism-adversary",
-      "vp-engineering-delivery",
-      "xr-systems-architect",
-    ];
-    expect(repoRoleHarnessPolicies.map((policy) => policy.roleId).sort()).toEqual(expectedRoles.sort());
+    for (const roleId of ROLE_IDS) {
+      expect(getRepoRoleHarnessPolicy(roleId)?.roleId, roleId).toBe(roleId);
+    }
+    expect(policies()).toHaveLength(18);
   });
 
   describe("pathScope", () => {
     it("every policy has non-empty writeRoots, readRoots, forbidden, outputRoots", () => {
-      for (const policy of repoRoleHarnessPolicies) {
+      for (const policy of policies()) {
         expect(policy.pathScope, `${policy.roleId}: pathScope must exist`).toBeDefined();
         expect(policy.pathScope.writeRoots.length, `${policy.roleId}: writeRoots must be non-empty`).toBeGreaterThan(0);
         expect(policy.pathScope.readRoots.length, `${policy.roleId}: readRoots must be non-empty`).toBeGreaterThan(0);
@@ -122,11 +158,11 @@ describe("role-harness-policy", () => {
     });
 
     it("role list length is 18 (includes architect + archivist + hrbp + pmo + imagine-trellis)", () => {
-      expect(repoRoleHarnessPolicies.length).toBe(18);
-      expect(repoRoleHarnessPolicies.some((p) => p.roleId === "architect")).toBe(true);
-      expect(repoRoleHarnessPolicies.some((p) => p.roleId === "archivist")).toBe(true);
-      expect(repoRoleHarnessPolicies.some((p) => p.roleId === "hrbp")).toBe(true);
-      expect(repoRoleHarnessPolicies.some((p) => p.roleId === "pmo")).toBe(true);
+      expect(policies().length).toBe(18);
+      expect(policies().some((p) => p.roleId === "architect")).toBe(true);
+      expect(policies().some((p) => p.roleId === "archivist")).toBe(true);
+      expect(policies().some((p) => p.roleId === "hrbp")).toBe(true);
+      expect(policies().some((p) => p.roleId === "pmo")).toBe(true);
     });
 
     it("pmo owns temporal cadence writeRoots and worktree CLI", () => {
@@ -146,10 +182,6 @@ describe("role-harness-policy", () => {
       expect(policy?.pathScope.forbidden).toEqual(
         expect.arrayContaining(["apps/**", "packages/**", "docs/agent-ops/PATH-SCOPE.md"]),
       );
-      const tools = disallowedToolsForRole("pmo", policy!);
-      // Writers keep run_terminal + edit; ban image gen sprawl
-      expect(tools).toEqual(expect.arrayContaining(["image_gen"]));
-      expect(tools).not.toContain("run_terminal_command");
     });
 
     it("archivist is fast_bounded read-only warehouse retrieval", () => {
@@ -169,11 +201,6 @@ describe("role-harness-policy", () => {
       expect(policy?.pathScope.preferredCli).toEqual(
         expect.arrayContaining(["rg"]),
       );
-      const tools = disallowedToolsForRole("archivist", policy!);
-      expect(tools).toEqual(
-        expect.arrayContaining(["search_replace", "write", "workflow", "spawn_subagent", "image_gen"]),
-      );
-      expect(tools).not.toContain("run_terminal_command");
     });
 
     it("architect has composition writeRoots and bans image tools", () => {
@@ -191,16 +218,10 @@ describe("role-harness-policy", () => {
       expect(policy?.pathScope.preferredCli).toEqual(
         expect.arrayContaining(["pnpm -F @openclinxr/architecture-rules", "pnpm boundaries"]),
       );
-      const tools = disallowedToolsForRole("architect", policy!);
-      expect(tools).toEqual(
-        expect.arrayContaining(["image_gen", "image_edit", "workflow", "spawn_subagent"]),
-      );
-      expect(tools).not.toContain("run_terminal_command");
-      expect(tools).not.toContain("search_replace");
     });
 
     it("outputRoots always includes handoff JSON for roleId", () => {
-      for (const policy of repoRoleHarnessPolicies) {
+      for (const policy of policies()) {
         const hasHandoff = policy.pathScope.outputRoots.some((p) =>
           p.includes(policy.roleId),
         );
@@ -209,7 +230,7 @@ describe("role-harness-policy", () => {
     });
 
     it("readRoots includes writeRoots and coordination files", () => {
-      for (const policy of repoRoleHarnessPolicies) {
+      for (const policy of policies()) {
         for (const w of policy.pathScope.writeRoots) {
           expect(policy.pathScope.readRoots, `${policy.roleId}: readRoots must include writeRoot ${w}`).toContain(w);
         }
@@ -250,7 +271,7 @@ describe("role-harness-policy", () => {
   });
 
   describe("assertTouchedWithinWriteRoots", () => {
-    const scope: RolePathScope = {
+    const scope = {
       writeRoots: ["PROJECT_STATUS.md", "docs/openclinxr/**", "operator-*.md"],
       readRoots: [],
       forbidden: ["apps/**"],
@@ -276,9 +297,9 @@ describe("role-harness-policy", () => {
     });
   });
 
-  describe("formatPathScopeBlock", () => {
+  describe("path scope in spawn prompts", () => {
     it("chief-coordinator pathScope covers root README/docs for promote", () => {
-      const scope = getRolePathScope("chief-coordinator");
+      const scope = scopeOf("chief-coordinator");
       expect(scope.writeRoots).toEqual(
         expect.arrayContaining([
           "PROJECT_STATUS.md",
@@ -293,8 +314,12 @@ describe("role-harness-policy", () => {
     });
 
     it("emits PATH SCOPE heading", () => {
-      const scope = getRolePathScope("chief-coordinator");
-      const block = formatPathScopeBlock(scope);
+      const policy = getRepoRoleHarnessPolicy("chief-coordinator")!;
+      const block = buildRepoAgentSpawnPrompt({
+        roleId: "chief-coordinator",
+        roleDir: "agents/coordinator/chief-coordinator",
+        policy,
+      });
       expect(block).toContain("PATH SCOPE");
       expect(block).toContain("Write roots");
       expect(block).toContain("Forbidden");
@@ -304,162 +329,20 @@ describe("role-harness-policy", () => {
     });
 
     it("includes preferred CLI when present", () => {
-      const scope = getRolePathScope("xr-systems-architect");
-      const block = formatPathScopeBlock(scope);
+      const policy = getRepoRoleHarnessPolicy("xr-systems-architect")!;
+      const block = buildRepoAgentSpawnPrompt({
+        roleId: "xr-systems-architect",
+        roleDir: "agents/core/xr-systems-architect",
+        policy,
+      });
       expect(block).toContain("Preferred CLI");
       expect(block).toContain("pnpm --filter @openclinxr/ui-xr");
       // Wave B2 soft-warn
-      expect(block).toContain(PREFERRED_CLI_SOFT_WARN);
       expect(block).toContain("prefer preferredCli filters");
     });
   });
 
-  describe("disallowedToolsForRole (Wave B1)", () => {
-    it("bans image tools for non-visual read-only scout (openclaw-drift-police)", () => {
-      const policy = getRepoRoleHarnessPolicy("openclaw-drift-police")!;
-      const tools = disallowedToolsForRole("openclaw-drift-police", policy);
-      expect(tools).toEqual(
-        expect.arrayContaining([
-          "search_replace",
-          "write",
-          "workflow",
-          "spawn_subagent",
-          "image_gen",
-          "image_edit",
-          "image_to_video",
-          "reference_to_video",
-        ]),
-      );
-      expect(tools).not.toContain("run_terminal_command");
-    });
 
-    it("does not ban image tools for visual multimodal roles", () => {
-      for (const roleId of VISUAL_MULTIMODAL_ROLE_IDS) {
-        const policy = getRepoRoleHarnessPolicy(roleId)!;
-        const tools = disallowedToolsForRole(roleId, policy);
-        expect(tools, roleId).not.toContain("image_gen");
-        expect(tools, roleId).not.toContain("image_edit");
-        expect(tools, roleId).not.toContain("image_to_video");
-        expect(tools, roleId).not.toContain("reference_to_video");
-        expect(tools, roleId).not.toContain("run_terminal_command");
-      }
-    });
-
-    it("bans workflow + spawn for workspace-write writers; keeps shell and write tools", () => {
-      const policy = getRepoRoleHarnessPolicy("asset-pipeline-lead")!;
-      const tools = disallowedToolsForRole("asset-pipeline-lead", policy);
-      expect(tools).toContain("workflow");
-      expect(tools).toContain("spawn_subagent");
-      expect(tools).not.toContain("search_replace");
-      expect(tools).not.toContain("write");
-      expect(tools).not.toContain("run_terminal_command");
-    });
-
-    it("chief-coordinator keeps spawn_subagent but bans write + image tools", () => {
-      const policy = getRepoRoleHarnessPolicy("chief-coordinator")!;
-      const tools = disallowedToolsForRole("chief-coordinator", policy);
-      expect(tools).not.toContain("spawn_subagent");
-      expect(tools).toEqual(
-        expect.arrayContaining([
-          "search_replace",
-          "write",
-          "workflow",
-          "image_gen",
-          "image_edit",
-        ]),
-      );
-    });
-
-    it("non-visual expert_review and frontier ban image tools", () => {
-      for (const roleId of [
-        "pediatrics-physician",
-        "clinical-safety-critic",
-        "license-provenance-specialist",
-        "vp-engineering-delivery",
-        "implementation-planning-lead",
-        "hrbp",
-      ] as const) {
-        const policy = getRepoRoleHarnessPolicy(roleId)!;
-        const tools = disallowedToolsForRole(roleId, policy);
-        expect(tools, roleId).toEqual(
-          expect.arrayContaining(["image_gen", "image_edit", "image_to_video", "reference_to_video"]),
-        );
-      }
-    });
-  });
-
-  describe("allowedToolsForRole (Wave B1.1 positive allowlist)", () => {
-    it("emits read/search/lsp allowlist for read-only scouts without shell or write", () => {
-      const policy = getRepoRoleHarnessPolicy("openclaw-drift-police")!;
-      const tools = allowedToolsForRole("openclaw-drift-police", policy);
-      expect(tools).toBeDefined();
-      expect(tools).toEqual(
-        expect.arrayContaining(["read_file", "grep", "list_dir", "lsp", "web_search", "web_fetch"]),
-      );
-      expect(tools).not.toContain("run_terminal_command");
-      expect(tools).not.toContain("write");
-      expect(tools).not.toContain("search_replace");
-      expect(tools).not.toContain("workflow");
-      expect(tools).not.toContain("spawn_subagent");
-      expect(tools).not.toContain("image_gen");
-    });
-
-    it("chief-coordinator allowlist keeps spawn helpers but not shell/write", () => {
-      const policy = getRepoRoleHarnessPolicy("chief-coordinator")!;
-      const tools = allowedToolsForRole("chief-coordinator", policy);
-      expect(tools).toEqual(
-        expect.arrayContaining([
-          "spawn_subagent",
-          "get_command_or_subagent_output",
-          "kill_command_or_subagent",
-          "read_file",
-          "grep",
-        ]),
-      );
-      expect(tools).not.toContain("run_terminal_command");
-      expect(tools).not.toContain("write");
-      expect(tools).not.toContain("search_replace");
-    });
-
-    it("visual read-only roles keep image tools on the positive allowlist", () => {
-      for (const roleId of ["productivity-skeptic", "visual-realism-adversary"] as const) {
-        const policy = getRepoRoleHarnessPolicy(roleId)!;
-        expect(policy.sandboxMode).toBe("read-only");
-        const tools = allowedToolsForRole(roleId, policy);
-        expect(tools, roleId).toEqual(
-          expect.arrayContaining(["image_gen", "image_edit", "read_file", "grep"]),
-        );
-        expect(tools, roleId).not.toContain("run_terminal_command");
-        expect(tools, roleId).not.toContain("write");
-      }
-    });
-
-    it("workspace-write execute roles get no positive allowlist (keep shell+write)", () => {
-      for (const roleId of [
-        "asset-pipeline-lead",
-        "xr-systems-architect",
-        "rigging-animation-specialist",
-        "architect",
-        "hrbp",
-        "pmo",
-      ] as const) {
-        const policy = getRepoRoleHarnessPolicy(roleId)!;
-        expect(policy.sandboxMode, roleId).toBe("workspace-write");
-        expect(allowedToolsForRole(roleId, policy), roleId).toBeUndefined();
-      }
-    });
-
-    it("every read-only policy role gets an allowlist without shell/write", () => {
-      for (const policy of repoRoleHarnessPolicies) {
-        if (policy.sandboxMode !== "read-only") continue;
-        const tools = allowedToolsForRole(policy.roleId, policy);
-        expect(tools, policy.roleId).toBeDefined();
-        expect(tools, policy.roleId).not.toContain("run_terminal_command");
-        expect(tools, policy.roleId).not.toContain("write");
-        expect(tools, policy.roleId).not.toContain("search_replace");
-      }
-    });
-  });
 
   describe("spawn prompt path scope integration", () => {
     it("spawn prompt includes PATH SCOPE block for chief-coordinator", () => {
@@ -537,7 +420,7 @@ describe("role-harness-policy", () => {
     });
 
     it("spawn spec pathScope is valid for all roles", () => {
-      for (const policy of repoRoleHarnessPolicies) {
+      for (const policy of policies()) {
         const spec = buildGrokRepoAgentSpawnSpec({
           roleId: policy.roleId,
           roleDir: `agents/coordinator/${policy.roleId}`,
@@ -549,135 +432,95 @@ describe("role-harness-policy", () => {
     });
   });
 
-  describe("assertDeliveryRoleMapped (Wave C-arch)", () => {
-    it("accepts registered roles", () => {
-      expect(assertDeliveryRoleMapped("architect").ok).toBe(true);
-      expect(assertDeliveryRoleMapped("asset-pipeline-lead").ok).toBe(true);
-    });
 
-    it("rejects bare general-purpose and empty roleId", () => {
-      const bare = assertDeliveryRoleMapped("general-purpose");
-      expect(bare.ok).toBe(false);
-      if (!bare.ok) {
-        expect(bare.reason).toMatch(/general-purpose|spawn-spec/i);
-      }
-      expect(assertDeliveryRoleMapped("").ok).toBe(false);
-      expect(assertDeliveryRoleMapped("explore").ok).toBe(false);
-    });
+  describe("sole-author locks via verify", () => {
 
-    it("rejects unknown product roles without policy", () => {
-      const unknown = assertDeliveryRoleMapped("silent-fullstack-catch-all");
-      expect(unknown.ok).toBe(false);
-      if (!unknown.ok) {
-        expect(unknown.reason).toMatch(/No RepoRoleHarnessPolicy/);
-      }
-    });
-  });
-
-  describe("soleAuthorLocks", () => {
-    it("soleAuthorLocks has expected entries", () => {
-      const lockIds = soleAuthorLocks.map((l) => l.lockId);
-      expect(lockIds).toContain("agent-roster");
-      expect(lockIds).toContain("protected-blueprint");
-      expect(lockIds).toContain("ceo-voice");
-      expect(lockIds).toContain("path-scope-policy");
-      expect(lockIds).toContain("composition-roots");
-    });
-
-    it("architect owns composition-roots and can touch COMPOSITION-ROOTS + cellix", () => {
-      const violations = findSoleAuthorLockViolations("architect", [
+    it("architect owns composition-roots and can touch COMPOSITION-ROOTS + cellix", async () => {
+      const checks = await soleAuthorChecks("architect", [
         "docs/agent-ops/COMPOSITION-ROOTS.md",
         "packages/cellix/config-typescript/package.json",
         "packages/openclinxr-verification/architecture-rules/src/workspace-architecture.test.ts",
       ]);
-      expect(violations).toEqual([]);
+      expect(checks.filter((c) => !c.passed)).toEqual([]);
     });
 
-    it("other role triggers violation for composition-roots paths", () => {
-      const violations = findSoleAuthorLockViolations("asset-pipeline-lead", [
+    it("other role triggers violation for composition-roots paths", async () => {
+      const checks = await soleAuthorChecks("asset-pipeline-lead", [
         "packages/cellix/config-vitest/package.json",
       ]);
-      expect(violations.some((v) => v.lockId === "composition-roots")).toBe(true);
+      expect(failingLockIds(checks)).toContain("composition-roots");
     });
 
-    it("each lock has non-empty paths and unique lockId", () => {
-      const seen = new Set<string>();
-      for (const lock of soleAuthorLocks) {
-        expect(lock.paths.length, `${lock.lockId}: paths must be non-empty`).toBeGreaterThan(0);
-        expect(seen.has(lock.lockId), `duplicate lockId: ${lock.lockId}`).toBe(false);
-        seen.add(lock.lockId);
-      }
-    });
 
-    it("owner role does not trigger violation for own locked paths", () => {
-      const violations = findSoleAuthorLockViolations("hrbp", [
+    it("owner role does not trigger violation for own locked paths", async () => {
+      const checks = await soleAuthorChecks("hrbp", [
         "docs/agent-ops/roster-review.md",
       ]);
-      expect(violations).toEqual([]);
+      expect(checks.filter((c) => !c.passed)).toEqual([]);
     });
 
-    it("other role triggers violation for locked agent-ops path", () => {
-      const violations = findSoleAuthorLockViolations("asset-pipeline-lead", [
+    it("other role triggers violation for locked agent-ops path", async () => {
+      const checks = await soleAuthorChecks("asset-pipeline-lead", [
         "docs/agent-ops/something.md",
       ]);
-      expect(violations.length).toBeGreaterThanOrEqual(1);
-      const agentRosterViolation = violations.find((v) => v.lockId === "agent-roster");
-      expect(agentRosterViolation).toBeDefined();
-      expect(agentRosterViolation?.ownerRoleId).toBe("hrbp");
+      const failing = checks.filter((c) => !c.passed);
+      expect(failing.length).toBeGreaterThanOrEqual(1);
+      expect(failingLockIds(checks)).toContain("agent-roster");
+      expect(failing[0]!.detail).toContain("locked by hrbp");
     });
 
-    it("other role triggers violation for protected blueprint docs", () => {
-      const violations = findSoleAuthorLockViolations("xr-systems-architect", [
+    it("other role triggers violation for protected blueprint docs", async () => {
+      const checks = await soleAuthorChecks("xr-systems-architect", [
         "docs/openclinxr/blueprint-factory-drift-guardrails-2026-05-27.md",
       ]);
-      expect(violations.length).toBeGreaterThanOrEqual(1);
-      const blueprintViolation = violations.find((v) => v.lockId === "protected-blueprint");
-      expect(blueprintViolation).toBeDefined();
-      expect(blueprintViolation?.ownerRoleId).toBe("openclaw-drift-police");
+      const failing = checks.filter((c) => !c.passed);
+      expect(failing.length).toBeGreaterThanOrEqual(1);
+      expect(failingLockIds(checks)).toContain("protected-blueprint");
+      expect(failing[0]!.detail).toContain("locked by openclaw-drift-police");
     });
 
-    it("openclaw-drift-police owns protected-blueprint and can touch it", () => {
-      const violations = findSoleAuthorLockViolations("openclaw-drift-police", [
+    it("openclaw-drift-police owns protected-blueprint and can touch it", async () => {
+      const checks = await soleAuthorChecks("openclaw-drift-police", [
         "docs/openclinxr/blueprint-factory-drift-guardrails-2026-05-27.md",
         "docs/openclinxr/openclaw-runbook-2026-05-27.md",
       ]);
-      expect(violations).toEqual([]);
+      expect(checks.filter((c) => !c.passed)).toEqual([]);
     });
 
-    it("other role triggers violation for ceo-voice path", () => {
-      const violations = findSoleAuthorLockViolations("rigging-animation-specialist", [
+    it("other role triggers violation for ceo-voice path", async () => {
+      const checks = await soleAuthorChecks("rigging-animation-specialist", [
         "docs/agent-ops/CEO-VOICE.md",
       ]);
-      expect(violations.length).toBeGreaterThanOrEqual(1);
-      const ceoViolation = violations.find((v) => v.lockId === "ceo-voice");
-      expect(ceoViolation).toBeDefined();
+      const failing = checks.filter((c) => !c.passed);
+      expect(failing.length).toBeGreaterThanOrEqual(1);
+      expect(failingLockIds(checks)).toContain("ceo-voice");
     });
 
-    it("other role triggers violation for path-scope-policy file", () => {
-      const violations = findSoleAuthorLockViolations("clinical-safety-critic", [
+    it("other role triggers violation for path-scope-policy file", async () => {
+      const checks = await soleAuthorChecks("clinical-safety-critic", [
         "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
       ]);
-      expect(violations.length).toBeGreaterThanOrEqual(1);
-      const scopeViolation = violations.find((v) => v.lockId === "path-scope-policy");
-      expect(scopeViolation).toBeDefined();
+      const failing = checks.filter((c) => !c.passed);
+      expect(failing.length).toBeGreaterThanOrEqual(1);
+      expect(failingLockIds(checks)).toContain("path-scope-policy");
     });
 
-    it("empty touched returns no violations", () => {
-      const violations = findSoleAuthorLockViolations("asset-pipeline-lead", []);
-      expect(violations).toEqual([]);
+    it("empty touched returns no violations", async () => {
+      const checks = await soleAuthorChecks("asset-pipeline-lead", []);
+      expect(checks).toEqual([]);
     });
 
-    it("touching an unlocked file returns no violations", () => {
-      const violations = findSoleAuthorLockViolations("asset-pipeline-lead", [
+    it("touching an unlocked file returns no violations", async () => {
+      const checks = await soleAuthorChecks("asset-pipeline-lead", [
         "tools/openclinxr/asset-pipeline/generate.ts",
       ]);
-      expect(violations).toEqual([]);
+      expect(checks.filter((c) => !c.passed)).toEqual([]);
     });
   });
 
   describe("coverage-gap admissions (ci-closure-20261020, minimal exact roots)", () => {
     it("architect admits verified-unowned compute infrastructure + lockfile, nothing broad", () => {
-      const scope = getRolePathScope("architect");
+      const scope = scopeOf("architect");
       expect(scope.writeRoots).toEqual(
         expect.arrayContaining([
           "packages/openclinxr/compute-slots/**",
@@ -722,7 +565,7 @@ describe("role-harness-policy", () => {
     });
 
     it("architect admits verified-unowned root package.json, nothing broad", () => {
-      const scope = getRolePathScope("architect");
+      const scope = scopeOf("architect");
       expect(scope.writeRoots).toContain("package.json");
       const admitted = assertTouchedWithinWriteRoots(["package.json"], scope);
       expect(admitted.ok).toBe(true);
@@ -741,7 +584,7 @@ describe("role-harness-policy", () => {
     });
 
     it("architect admits prospective exact root pnpm-workspace.yaml, nothing broad", () => {
-      const scope = getRolePathScope("architect");
+      const scope = scopeOf("architect");
       expect(scope.writeRoots).toContain("pnpm-workspace.yaml");
       // Positive: the exact workspace root only.
       expect(
@@ -783,7 +626,7 @@ describe("role-harness-policy", () => {
     });
 
     it("xr-systems-architect admits mouth-verifier but still refuses the openclaw hook", () => {
-      const scope = getRolePathScope("xr-systems-architect");
+      const scope = scopeOf("xr-systems-architect");
       expect(scope.writeRoots).toContain("packages/openclinxr/stations/mouth-verifier/**");
       const admitted = assertTouchedWithinWriteRoots(
         [
@@ -806,7 +649,7 @@ describe("role-harness-policy", () => {
     });
 
     it("hrbp admits its own roster index but still refuses product packages", () => {
-      const scope = getRolePathScope("hrbp");
+      const scope = scopeOf("hrbp");
       expect(scope.writeRoots).toContain("agents/coordinator/hrbp/index.json");
       expect(
         assertTouchedWithinWriteRoots(
@@ -830,7 +673,7 @@ describe("role-harness-policy", () => {
             "tools/openclinxr/dark-factory/multi-case-runner.ts",
             "packages/openclinxr/factory-stations/package.json",
           ],
-          getRolePathScope("implementation-planning-lead"),
+          scopeOf("implementation-planning-lead"),
         ).ok,
       ).toBe(true);
       expect(
@@ -842,71 +685,67 @@ describe("role-harness-policy", () => {
             "tools/openclinxr/evidence/consumes.json",
             "apps/ui-xr/src/static-assets.test.ts",
           ],
-          getRolePathScope("xr-systems-architect"),
+          scopeOf("xr-systems-architect"),
         ).ok,
       ).toBe(true);
       expect(
         assertTouchedWithinWriteRoots(
           ["tools/openclinxr/evidence/room-ward-finish-chain/sync-static-ward-pin.ts"],
-          getRolePathScope("asset-pipeline-lead"),
+          scopeOf("asset-pipeline-lead"),
         ).ok,
       ).toBe(true);
       expect(
         assertTouchedWithinWriteRoots(
           ["tools/openclinxr/openclaw/known-red-tests.json"],
-          getRolePathScope("chief-coordinator"),
+          scopeOf("chief-coordinator"),
         ).ok,
       ).toBe(true);
       expect(
         assertTouchedWithinWriteRoots(
           ["tools/openclinxr/evidence/check-license-policy.ts"],
-          getRolePathScope("license-provenance-specialist"),
+          scopeOf("license-provenance-specialist"),
         ).ok,
       ).toBe(true);
       expect(
         assertTouchedWithinWriteRoots(
           ["agents/coordinator/pmo/memory.md"],
-          getRolePathScope("pmo"),
+          scopeOf("pmo"),
         ).ok,
       ).toBe(true);
       expect(
         assertTouchedWithinWriteRoots(
           ["agents/coordinator/archivist/index.json"],
-          getRolePathScope("archivist"),
+          scopeOf("archivist"),
         ).ok,
       ).toBe(true);
       expect(
         assertTouchedWithinWriteRoots(
           ["agents/adversarial/openclaw-drift-police/index.json"],
-          getRolePathScope("openclaw-drift-police"),
+          scopeOf("openclaw-drift-police"),
         ).ok,
       ).toBe(true);
     });
 
-    it("path-scope-policy sole-author lock is intact: PL needs HRBP review, no bypass added", () => {
-      // Lock logic untouched: non-owner touching role-harness-policy.ts still violates.
-      const plViolations = findSoleAuthorLockViolations("implementation-planning-lead", [
+    it("path-scope-policy sole-author lock is intact: PL needs HRBP review, no bypass added", async () => {
+      const plChecks = await soleAuthorChecks("implementation-planning-lead", [
         "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
       ]);
+      expect(failingLockIds(plChecks)).toContain("path-scope-policy");
       expect(
-        plViolations.some((v) => v.lockId === "path-scope-policy" && v.ownerRoleId === "hrbp"),
-      ).toBe(true);
-      // Lock owner itself stays clean.
-      expect(
-        findSoleAuthorLockViolations("hrbp", [
-          "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
-        ]),
-      ).toEqual([]);
-      // role-path-scopes.ts (this table) is not lock-covered: PL may author it.
-      expect(
-        findSoleAuthorLockViolations("implementation-planning-lead", [
-          "packages/openclinxr/agent-loop/src/role-path-scopes.ts",
-        ]),
-      ).toEqual([]);
+        plChecks.find((c) => c.rule === "sole-author:path-scope-policy:implementation-planning-lead")!.detail,
+      ).toContain("locked by hrbp");
+      const hrbpChecks = await soleAuthorChecks("hrbp", [
+        "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
+      ]);
+      expect(hrbpChecks.filter((c) => !c.passed)).toEqual([]);
+      const plScopesChecks = await soleAuthorChecks("implementation-planning-lead", [
+        "packages/openclinxr/agent-loop/src/role-path-scopes.ts",
+      ]);
+      expect(plScopesChecks.filter((c) => !c.passed)).toEqual([]);
     });
 
     it("chief still refused protected registries, license tools and foreign agent indexes", () => {
-      const scope = getRolePathScope("chief-coordinator");
+      const scope = scopeOf("chief-coordinator");
       const refused = assertTouchedWithinWriteRoots(
         [
           "docs/openclinxr/doc-authority-registry-2026-05-27.json",
@@ -921,7 +760,7 @@ describe("role-harness-policy", () => {
     });
 
     it("openclaw-drift-police admits exactly 1 doc-authority-registry literal, nothing broad", () => {
-      const scope = getRolePathScope("openclaw-drift-police");
+      const scope = scopeOf("openclaw-drift-police");
       // Positive: the HRBP-approved exact literal admitted
       // (doc-authority-registry/append.ts and append.test.ts never existed;
       // the --append flag lives in build-doc-authority-registry.ts above).
@@ -976,13 +815,13 @@ describe("role-harness-policy", () => {
     const TARGETS = [".github/workflows/ci.yml", "turbo.json", "knip.json"];
 
     it("architect allows the exact 3 CI config literals", () => {
-      const scope = getRolePathScope("architect");
+      const scope = scopeOf("architect");
       for (const t of TARGETS) expect(scope.writeRoots).toContain(t);
       expect(assertTouchedWithinWriteRoots(TARGETS, scope).ok).toBe(true);
     });
 
     it("architect still refuses neighboring roots and broad globs", () => {
-      const scope = getRolePathScope("architect");
+      const scope = scopeOf("architect");
       const refused = assertTouchedWithinWriteRoots(
         [
           ".github/workflows/other.yml",
@@ -1001,7 +840,7 @@ describe("role-harness-policy", () => {
     });
 
     it("admits exact literals only, no wildcard widening", () => {
-      const scope = getRolePathScope("architect");
+      const scope = scopeOf("architect");
       for (const broad of [
         ".github/**",
         "*.json",
@@ -1016,43 +855,34 @@ describe("role-harness-policy", () => {
     });
 
     it("exact 3 are architect-only: every other role still refuses", () => {
-      // Consolidated without the standalone file's role-path-scopes.js import:
-      // repoRoleHarnessPolicies is already imported above and is built from the
-      // same 18-role table; the "covers all documented active repo roles" test
-      // pins that 18-list, so enumerating it here keeps the 17-other check exact.
-      const others = repoRoleHarnessPolicies
+      // The 18-role list above is pinned by the "covers all documented active
+      // repo roles" test, so enumerating it here keeps the 17-other check exact.
+      const others = policies()
         .map((p) => p.roleId)
         .filter((r) => r !== "architect");
-      expect(repoRoleHarnessPolicies.length).toBe(18);
+      expect(policies().length).toBe(18);
       expect(others.length).toBe(17);
       for (const role of others) {
-        const res = assertTouchedWithinWriteRoots(TARGETS, getRolePathScope(role));
+        const res = assertTouchedWithinWriteRoots(TARGETS, scopeOf(role));
         expect(res.ok).toBe(false);
         expect(res.violations.sort()).toEqual([...TARGETS].sort());
       }
       // Pre-existing broad tools/** owner (license-provenance-specialist) still
       // does not cover these repo-root paths.
       expect(
-        assertTouchedWithinWriteRoots(TARGETS, getRolePathScope("license-provenance-specialist"))
+        assertTouchedWithinWriteRoots(TARGETS, scopeOf("license-provenance-specialist"))
           .ok,
       ).toBe(false);
     });
 
-    it("no sole-author lock covers the 3; path-scope-policy lock stays intact", () => {
-      for (const lock of soleAuthorLocks)
-        for (const p of lock.paths)
-          expect(TARGETS).not.toContain(p);
-      expect(
-        findSoleAuthorLockViolations("architect", TARGETS),
-      ).toEqual([]);
-      // Unchanged behavior: non-owner touching the policy file still violates.
-      expect(
-        findSoleAuthorLockViolations("implementation-planning-lead", [
-          "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
-        ]).some((v) => v.lockId === "path-scope-policy"),
-      ).toBe(true);
-      // Architect forbidden range unchanged: product/xr roots still refused.
-      const scope = getRolePathScope("architect");
+    it("no sole-author lock covers the 3; path-scope-policy lock stays intact", async () => {
+      const checks = await soleAuthorChecks("architect", TARGETS);
+      expect(checks.filter((c) => !c.passed)).toEqual([]);
+      const plChecks = await soleAuthorChecks("implementation-planning-lead", [
+        "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
+      ]);
+      expect(failingLockIds(plChecks)).toContain("path-scope-policy");
+      const scope = scopeOf("architect");
       expect(scope.forbidden).toEqual(
         expect.arrayContaining([
           "apps/**",
@@ -1067,23 +897,23 @@ describe("role-harness-policy", () => {
     const TARGET = "tests/openclinxr/helpers/assembled-exam-harness.ts";
 
     it("implementation-planning-lead admits the exact harness literal", () => {
-      const scope = getRolePathScope("implementation-planning-lead");
+      const scope = scopeOf("implementation-planning-lead");
       expect(scope.writeRoots).toContain(TARGET);
       expect(assertTouchedWithinWriteRoots([TARGET], scope).ok).toBe(true);
     });
 
     it("every other role still refuses the harness literal; no tests/** grant", () => {
-      const others = repoRoleHarnessPolicies
+      const others = policies()
         .map((p) => p.roleId)
         .filter((r) => r !== "implementation-planning-lead");
-      expect(repoRoleHarnessPolicies.length).toBe(18);
+      expect(policies().length).toBe(18);
       expect(others.length).toBe(17);
       for (const role of others) {
-        const res = assertTouchedWithinWriteRoots([TARGET], getRolePathScope(role));
+        const res = assertTouchedWithinWriteRoots([TARGET], scopeOf(role));
         expect(res.ok).toBe(false);
         expect(res.violations).toEqual([TARGET]);
       }
-      const pl = getRolePathScope("implementation-planning-lead");
+      const pl = scopeOf("implementation-planning-lead");
       expect(pl.writeRoots).not.toContain("tests/**");
       // Adjacent helper stays unadmitted.
       expect(pl.writeRoots).not.toContain("tests/openclinxr/helpers/assembled-exam-admin.vite.config.ts");
@@ -1095,19 +925,13 @@ describe("role-harness-policy", () => {
       ).toBe(false);
     });
 
-    it("no sole-author lock covers the harness; path-scope-policy lock stays intact", () => {
-      for (const lock of soleAuthorLocks)
-        for (const p of lock.paths)
-          expect(p).not.toBe(TARGET);
-      expect(
-        findSoleAuthorLockViolations("implementation-planning-lead", [TARGET]),
-      ).toEqual([]);
-      // Unchanged behavior: non-owner touching the policy file still violates.
-      expect(
-        findSoleAuthorLockViolations("implementation-planning-lead", [
-          "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
-        ]).some((v) => v.lockId === "path-scope-policy"),
-      ).toBe(true);
+    it("no sole-author lock covers the harness; path-scope-policy lock stays intact", async () => {
+      const checks = await soleAuthorChecks("implementation-planning-lead", [TARGET]);
+      expect(checks.filter((c) => !c.passed)).toEqual([]);
+      const plChecks = await soleAuthorChecks("implementation-planning-lead", [
+        "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
+      ]);
+      expect(failingLockIds(plChecks)).toContain("path-scope-policy");
     });
   });
 
@@ -1118,23 +942,23 @@ describe("role-harness-policy", () => {
     ];
 
     it("implementation-planning-lead admits the capability-gateway package root", () => {
-      const scope = getRolePathScope("implementation-planning-lead");
+      const scope = scopeOf("implementation-planning-lead");
       expect(scope.writeRoots).toContain("packages/openclinxr/capability-gateway/**");
       expect(assertTouchedWithinWriteRoots(TARGETS, scope).ok).toBe(true);
     });
 
-    it("every other role still refuses gateway files; no packages/** grant; neighbors refused", () => {
-      const others = repoRoleHarnessPolicies
+    it("every other role still refuses gateway files; no packages/** grant; neighbors refused", async () => {
+      const others = policies()
         .map((p) => p.roleId)
         .filter((r) => r !== "implementation-planning-lead");
-      expect(repoRoleHarnessPolicies.length).toBe(18);
+      expect(policies().length).toBe(18);
       expect(others.length).toBe(17);
       for (const role of others) {
-        const res = assertTouchedWithinWriteRoots(TARGETS, getRolePathScope(role));
+        const res = assertTouchedWithinWriteRoots(TARGETS, scopeOf(role));
         expect(res.ok).toBe(false);
         expect(res.violations.sort()).toEqual([...TARGETS].sort());
       }
-      const pl = getRolePathScope("implementation-planning-lead");
+      const pl = scopeOf("implementation-planning-lead");
       expect(pl.writeRoots).not.toContain("packages/**");
       // Adjacent unowned packages stay refused by the positive write-root check;
       // the asset-pipeline tool is covered by the forbidden layer (PL owns
@@ -1165,11 +989,11 @@ describe("role-harness-policy", () => {
         ).ok,
       ).toBe(true);
       // HRBP sole-author lock unchanged: PL touching role-harness-policy.ts violates.
-      expect(
-        findSoleAuthorLockViolations("implementation-planning-lead", [
-          "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
-        ]).some((v) => v.lockId === "path-scope-policy" && v.ownerRoleId === "hrbp"),
-      ).toBe(true);
+      const plChecks = await soleAuthorChecks("implementation-planning-lead", [
+        "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
+      ]);
+      expect(failingLockIds(plChecks)).toContain("path-scope-policy");
+      expect(plChecks[0]!.detail).toContain("locked by hrbp");
     });
   });
 
@@ -1177,23 +1001,23 @@ describe("role-harness-policy", () => {
     const TARGET = "tests/openclinxr/assembled-exam-learner-faculty.spec.ts";
 
     it("implementation-planning-lead admits the exact assembled spec literal", () => {
-      const scope = getRolePathScope("implementation-planning-lead");
+      const scope = scopeOf("implementation-planning-lead");
       expect(scope.writeRoots).toContain(TARGET);
       expect(assertTouchedWithinWriteRoots([TARGET], scope).ok).toBe(true);
     });
 
     it("every other role still refuses the spec literal; no tests/** grant", () => {
-      const others = repoRoleHarnessPolicies
+      const others = policies()
         .map((p) => p.roleId)
         .filter((r) => r !== "implementation-planning-lead");
-      expect(repoRoleHarnessPolicies.length).toBe(18);
+      expect(policies().length).toBe(18);
       expect(others.length).toBe(17);
       for (const role of others) {
-        const res = assertTouchedWithinWriteRoots([TARGET], getRolePathScope(role));
+        const res = assertTouchedWithinWriteRoots([TARGET], scopeOf(role));
         expect(res.ok).toBe(false);
         expect(res.violations).toEqual([TARGET]);
       }
-      const pl = getRolePathScope("implementation-planning-lead");
+      const pl = scopeOf("implementation-planning-lead");
       expect(pl.writeRoots).not.toContain("tests/**");
       // Adjacent specs stay unadmitted.
       expect(pl.writeRoots).not.toContain("tests/openclinxr/assembled-exam-admin.spec.ts");
@@ -1205,18 +1029,13 @@ describe("role-harness-policy", () => {
       ).toBe(false);
     });
 
-    it("no sole-author lock covers the spec; path-scope-policy lock stays intact", () => {
-      for (const lock of soleAuthorLocks)
-        for (const p of lock.paths)
-          expect(p).not.toBe(TARGET);
-      expect(
-        findSoleAuthorLockViolations("implementation-planning-lead", [TARGET]),
-      ).toEqual([]);
-      expect(
-        findSoleAuthorLockViolations("implementation-planning-lead", [
-          "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
-        ]).some((v) => v.lockId === "path-scope-policy"),
-      ).toBe(true);
+    it("no sole-author lock covers the spec; path-scope-policy lock stays intact", async () => {
+      const checks = await soleAuthorChecks("implementation-planning-lead", [TARGET]);
+      expect(checks.filter((c) => !c.passed)).toEqual([]);
+      const plChecks = await soleAuthorChecks("implementation-planning-lead", [
+        "packages/openclinxr/agent-loop/src/role-harness-policy.ts",
+      ]);
+      expect(failingLockIds(plChecks)).toContain("path-scope-policy");
     });
   });
 });

@@ -64,7 +64,7 @@ export type SoleAuthorLock = {
   note: string;
 };
 
-export const soleAuthorLocks: SoleAuthorLock[] = [
+const soleAuthorLocks: SoleAuthorLock[] = [
   {
     lockId: "agent-roster",
     paths: ["docs/agent-ops/**", ".grok/agents/**", ".grok/personas/**", ".grok/roles/**"],
@@ -293,104 +293,8 @@ export function assertTouchedWithinWriteRoots(
  * Soft preferredCli guidance (Wave B2). Soft only — never hard-fail CLI choice in verify.
  * Used by formatPathScopeBlock + parent spawn checklist warnings.
  */
-export const PREFERRED_CLI_SOFT_WARN =
+const PREFERRED_CLI_SOFT_WARN =
   "prefer preferredCli filters; avoid root-wide test/typecheck unless slice requires monorepo gate.";
-
-/**
- * Roles that may use image_gen / image_edit / video tools for multimodal evidence.
- * All other generated roles ban those tools (Wave B1).
- */
-export const VISUAL_MULTIMODAL_ROLE_IDS: ReadonlySet<string> = new Set([
-  "productivity-skeptic",
-  "visual-realism-adversary",
-  "asset-pipeline-lead",
-  "xr-systems-architect",
-  "rigging-animation-specialist",
-]);
-
-const IMAGE_GEN_DISALLOWED_TOOLS = [
-  "image_gen",
-  "image_edit",
-  "image_to_video",
-  "reference_to_video",
-] as const;
-
-/**
- * Wave B1: per-role Grok `disallowedTools` for generated `.grok/agents/*.md`.
- *
- * - read-only sandbox: ban search_replace, write, workflow
- * - workspace-write: ban workflow (+ spawn_subagent except chief-coordinator); keep shell
- * - non-visual roles: also ban image_gen / image_edit / video tools
- * - visual multimodal roles: keep image tools
- * - never ban `run_terminal_command` here (shell-bypassable; use positive `tools:` via
- *   `allowedToolsForRole` for real read-only bind — agentic-eval persona-binding)
- * - CEO `orchestrator.md` is hand-written (B3 KEEP write + shell with write-roots discipline)
- */
-export function disallowedToolsForRole(
-  roleId: string,
-  policy: Pick<RepoRoleHarnessPolicy, "sandboxMode" | "policyTier">,
-): string[] {
-  const disallowed: string[] = [];
-  if (policy.sandboxMode === "read-only") {
-    disallowed.push("search_replace", "write", "workflow");
-  } else {
-    // standard_execution / workspace-write: ban orchestration surfaces; keep shell + write tools
-    disallowed.push("workflow");
-  }
-  if (roleId !== "chief-coordinator") {
-    disallowed.push("spawn_subagent");
-  }
-  if (!VISUAL_MULTIMODAL_ROLE_IDS.has(roleId)) {
-    disallowed.push(...IMAGE_GEN_DISALLOWED_TOOLS);
-  }
-  return disallowed;
-}
-
-/**
- * Positive read/search/lsp allowlist for write-restricted roles (sandboxMode === "read-only").
- * Proven (agentic-eval persona-binding): `disallowedTools` is shell-bypassable via
- * `run_terminal_command`; a positive `tools:` frontmatter is the only reliable restriction.
- * Intentionally omits: write, search_replace, run_terminal_command, workflow, monitor, scheduler_*.
- */
-const READ_ONLY_BASE_ALLOWED_TOOLS = [
-  "read_file",
-  "list_dir",
-  "grep",
-  "lsp",
-  "web_search",
-  "web_fetch",
-  "open_page",
-  "open_page_with_find",
-  "memory_search",
-  "memory_get",
-  "todo_write",
-  "ask_user_question",
-  "enter_plan_mode",
-  "exit_plan_mode",
-] as const;
-
-/**
- * Wave B1.1: positive `tools:` allowlist for read-only / scout / review roles.
- * Returns `undefined` for workspace-write execute roles (asset/xr/architect/hrbp/pmo/…)
- * so they keep shell + write without an over-restrictive allowlist.
- */
-export function allowedToolsForRole(
-  roleId: string,
-  policy: Pick<RepoRoleHarnessPolicy, "sandboxMode" | "policyTier">,
-): string[] | undefined {
-  if (policy.sandboxMode !== "read-only") {
-    return undefined;
-  }
-  const tools: string[] = [...READ_ONLY_BASE_ALLOWED_TOOLS];
-  // Coordinator scout may spawn children; still no shell/write (handoffs via parent integrate).
-  if (roleId === "chief-coordinator") {
-    tools.push("spawn_subagent", "get_command_or_subagent_output", "kill_command_or_subagent");
-  }
-  if (VISUAL_MULTIMODAL_ROLE_IDS.has(roleId)) {
-    tools.push(...IMAGE_GEN_DISALLOWED_TOOLS);
-  }
-  return tools;
-}
 
 /**
  * Compact markdown/bullet block for spawn prompts.
@@ -425,7 +329,7 @@ export function formatPathScopeBlock(scope: RolePathScope): string {
 }
 
 /** Resolved once at load, after getRolePathScope is defined (see role-harness-policy-tables.ts). */
-export const repoRoleHarnessPolicies = buildRoleHarnessPolicies();
+const repoRoleHarnessPolicies = buildRoleHarnessPolicies();
 
 const repoRoleHarnessPolicyById = new Map(
   repoRoleHarnessPolicies.map((policy) => [policy.roleId, policy]),
@@ -433,52 +337,6 @@ const repoRoleHarnessPolicyById = new Map(
 
 export function getRepoRoleHarnessPolicy(roleId: string): RepoRoleHarnessPolicy | undefined {
   return repoRoleHarnessPolicyById.get(roleId);
-}
-
-/** Harness built-in type names that must never be used as product-delivery roleIds. */
-const UNMAPPED_DELIVERY_ROLE_IDS = new Set([
-  "general-purpose",
-  "explore",
-  "plan",
-  "composer",
-  "grok-build",
-]);
-
-export type DeliveryRoleMappedResult =
-  | { ok: true; roleId: string }
-  | { ok: false; roleId: string; reason: string };
-
-/**
- * Wave C-arch RIF: product delivery must use a role-mapped agents/** role with
- * RepoRoleHarnessPolicy (pathScope). Bare harness types (general-purpose/explore/plan)
- * without role mapping fail this helper — for CLI/docs/parent checks.
- */
-export function assertDeliveryRoleMapped(roleId: string): DeliveryRoleMappedResult {
-  const trimmed = roleId.trim();
-  if (!trimmed) {
-    return {
-      ok: false,
-      roleId,
-      reason:
-        "Missing roleId: product delivery must use a role-mapped agents/** role (never bare general-purpose).",
-    };
-  }
-  if (UNMAPPED_DELIVERY_ROLE_IDS.has(trimmed)) {
-    return {
-      ok: false,
-      roleId: trimmed,
-      reason: `Never spawn bare harness type "${trimmed}" for product delivery; map to a repo role via pnpm grok:agent:spawn-spec --role <agents/** role>.`,
-    };
-  }
-  const policy = getRepoRoleHarnessPolicy(trimmed);
-  if (!policy) {
-    return {
-      ok: false,
-      roleId: trimmed,
-      reason: `No RepoRoleHarnessPolicy for "${trimmed}"; product write requires registered pathScope (see docs/agent-ops/PATH-SCOPE.md Wave C-arch).`,
-    };
-  }
-  return { ok: true, roleId: trimmed };
 }
 
 export function resolveHarnessModelSpec(
@@ -493,8 +351,4 @@ export function resolveHarnessModelSpec(
     return defaults.codex;
   }
   return defaults.openai;
-}
-
-export function shouldRecommendMoonbridgeAssist(harness: HarnessKind, policy: RepoRoleHarnessPolicy): boolean {
-  return harness === "codex" && policy.moonbridgeAssistOnCodex;
 }
