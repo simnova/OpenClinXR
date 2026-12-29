@@ -13,7 +13,7 @@ export type AudioEvent = {
 
 // shapes below are local structural seams: the freeze gate covers the exact
 // freezeActorTurnPlan container set and the gate wording matches
-// scenario-runtime.ts:379. A barge-in mid-render appends a NEW frozen
+// scenario-runtime.ts. A barge-in mid-render appends a NEW frozen
 // ActorTurnExecution (interruption.kind "truncated") and never mutates the
 // plan: no field write, no aliasing of plan arrays, no hidden freeze.
 

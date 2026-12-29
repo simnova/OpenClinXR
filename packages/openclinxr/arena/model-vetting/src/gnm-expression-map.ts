@@ -43,7 +43,7 @@
  *   `packages/openclinxr/xr-humanoid-animation-lib/face-rig/src/lip-seal-drive.ts`: sealed
  *   tokens are pp/sil/silence/rest/closed.
  * - Jaw cap: `MOUTH_OPEN_CAP = 0.3` at
- *   `packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts:75`
+ *   `packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts`
  *   (re-exported from `packages/openclinxr/xr-dialogue/src/package-viseme.ts`).
  *   The jaw_drop cap here is exactly that value and no higher.
  *
@@ -168,7 +168,7 @@ export type GnmHeadPcaRegionDims = typeof GNM_HEAD_PCA_REGION_DIMS;
 
 /**
  * Repo jaw cap, quoted verbatim: `MOUTH_OPEN_CAP = 0.3` in
- * `packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts:75`.
+ * `packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts`.
  * jaw_drop in every output of this module is capped at this value, so this
  * one constant serves as both the mouth-open cap and the jaw_drop cap (there
  * is no separate jaw-drop cap value).
