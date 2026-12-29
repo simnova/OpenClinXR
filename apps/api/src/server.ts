@@ -78,7 +78,7 @@ async function main(): Promise<void> {
   });
   console.log(`OpenClinXR API listening on http://${config.hostname}:${config.port}`);
   if (examRoom) {
-    console.log(`OpenClinXR exam room enabled at ${examRoom.url}`);
+    console.log(`OpenClinXR exam room enabled under ${EXAM_ROOM_PATH_PREFIX}`);
   }
 }
 
