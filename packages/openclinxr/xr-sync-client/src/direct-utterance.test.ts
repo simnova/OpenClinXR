@@ -1,39 +1,70 @@
 import { describe, expect, it, vi } from "vitest";
-import { gazedActorId, gazeViewOf, type PlacedObject } from "./addressed-actor.js";
-import {
-  type DirectUtteranceCastActor,
-  mountDirectLearnerUtteranceBox,
-  resolveDirectAddressee,
-} from "./direct-utterance.js";
+import { gazedActorId, gazeViewOf } from "@xr-sync-client-lib/addressed-actor";
+import { mountDirectLearnerUtteranceBox } from "@openclinxr/xr-sync-client/headset";
 
-const CAST: DirectUtteranceCastActor[] = [
+type PlacedObject = NonNullable<Parameters<typeof gazeViewOf>[0]>;
+
+const CAST = [
   { actorId: "patient_robert_v1", role: "patient", displayName: "Robert Hayes" },
   { actorId: "nurse_maria_v1", role: "nurse", displayName: "Maria Alvarez" },
   { actorId: "relative_lay2_0", role: "family", displayName: "Lay2 Relative" },
 ];
 
-describe("resolveDirectAddressee (PHY10)", () => {
-  it("full name vocative wins", () => {
-    expect(resolveDirectAddressee("Lay2 Relative, can you raise your right arm?", CAST)).toBe("relative_lay2_0");
+// resolveDirectAddressee stays internal to direct-utterance.ts (only the mounted box calls it);
+// its behaviour is reached through the published box: type a sentence, click Say, see who submit gets.
+describe("direct utterance addressee (PHY10)", () => {
+  const ask = (text: string, cast = CAST, gazedId?: string) => {
+    const submit = vi.fn(async () => undefined);
+    const parent = new FakeElement("div");
+    mountDirectLearnerUtteranceBox({
+      box: { doc: { createElement: (tag: string) => new FakeElement(tag) }, parent } as never,
+      cast: () => cast,
+      submit,
+      ...(gazedId === undefined ? {} : { gazeView: () => ({ eye: { x: 0, y: 1, z: 0 }, forward: { x: 0, y: 0, z: -1 }, actors: [{ actorId: gazedId, x: 0, y: 1, z: -2 }] }) }),
+    });
+    const input = parent.find("direct-utterance-input") as FakeElement;
+    input.value = text;
+    parent.find("direct-utterance-send")?.fire("click");
+    return submit;
+  };
+
+  it("full name vocative wins", async () => {
+    const submit = ask("Lay2 Relative, can you raise your right arm?");
+    await tick();
+    expect(submit).toHaveBeenCalledWith("relative_lay2_0", "Lay2 Relative, can you raise your right arm?");
   });
-  it("first-name vocative wins", () => {
-    expect(resolveDirectAddressee("Maria, what are the vitals?", CAST)).toBe("nurse_maria_v1");
+  it("first-name vocative wins", async () => {
+    const submit = ask("Maria, what are the vitals?");
+    await tick();
+    expect(submit).toHaveBeenCalledWith("nurse_maria_v1", "Maria, what are the vitals?");
   });
-  it("role vocative wins", () => {
-    expect(resolveDirectAddressee("Nurse, please repeat that", CAST)).toBe("nurse_maria_v1");
+  it("role vocative wins", async () => {
+    const submit = ask("Nurse, please repeat that");
+    await tick();
+    expect(submit).toHaveBeenCalledWith("nurse_maria_v1", "Nurse, please repeat that");
   });
-  it("trailing name addresses too", () => {
-    expect(resolveDirectAddressee("can you raise your right arm, Robert?", CAST)).toBe("patient_robert_v1");
+  it("trailing name addresses too", async () => {
+    const submit = ask("can you raise your right arm, Robert?");
+    await tick();
+    expect(submit).toHaveBeenCalledWith("patient_robert_v1", "can you raise your right arm, Robert?");
   });
-  it("no vocative falls back to the patient, then to gaze when given", () => {
-    expect(resolveDirectAddressee("can you raise your right arm?", CAST)).toBe("patient_robert_v1");
-    expect(resolveDirectAddressee("can you raise your right arm?", CAST, "nurse_maria_v1")).toBe("nurse_maria_v1");
+  it("no vocative falls back to the patient, then to gaze when given", async () => {
+    const noGaze = ask("can you raise your right arm?");
+    await tick();
+    expect(noGaze).toHaveBeenCalledWith("patient_robert_v1", "can you raise your right arm?");
+    const gazed = ask("can you raise your right arm?", CAST, "nurse_maria_v1");
+    await tick();
+    expect(gazed).toHaveBeenCalledWith("nurse_maria_v1", "can you raise your right arm?");
   });
-  it("empty cast addresses nobody", () => {
-    expect(resolveDirectAddressee("hello", [])).toBeUndefined();
+  it("empty cast addresses nobody", async () => {
+    const submit = ask("hello", []);
+    await tick();
+    expect(submit).not.toHaveBeenCalled();
   });
-  it("PHY12 fix 7: an unmatched name falls back to the patient", () => {
-    expect(resolveDirectAddressee("Nobody Special, can you raise your right arm?", CAST)).toBe("patient_robert_v1");
+  it("PHY12 fix 7: an unmatched name falls back to the patient", async () => {
+    const submit = ask("Nobody Special, can you raise your right arm?");
+    await tick();
+    expect(submit).toHaveBeenCalledWith("patient_robert_v1", "Nobody Special, can you raise your right arm?");
   });
 });
 

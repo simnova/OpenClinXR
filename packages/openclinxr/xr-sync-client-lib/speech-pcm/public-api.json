@@ -1,0 +1,8 @@
+{
+  "entrypoints": {
+    ".": [
+      "downsampleToPcm16",
+      "pcmRms"
+    ]
+  }
+}

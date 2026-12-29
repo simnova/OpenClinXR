@@ -2,6 +2,15 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-sync-client-lib/speech-pcm"
+    },
+    {
+      "path": "./packages/openclinxr/xr-sync-client-lib/addressed-actor"
+    },
+    {
+      "path": "./packages/openclinxr/xr-sync-client-lib/actor-voice"
+    },
+    {
       "path": "./packages/openclinxr/xr-asset-loading-lib/body-lod"
     },
     {

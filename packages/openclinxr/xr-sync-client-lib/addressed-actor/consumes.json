@@ -1,0 +1,28 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-sync-client-lib/addressed-actor",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "addressTermsForRole",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "vocativeActorId",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

@@ -8,7 +8,7 @@
  */
 
 
-export { addressTermsForRole, gazeViewOf } from "./addressed-actor.js";
+export { addressTermsForRole, gazeViewOf } from "@xr-sync-client-lib/addressed-actor";
 export { mountDirectLearnerUtteranceBox } from "./direct-utterance.js";
 export { formatSyncedTopicsLabel, isEncounterSyncSearch, writeSyncedDoorwayEyebrow } from "./encounter-sync-flags.js";
 export type { EncounterSyncEvidence, UtteranceBoxDeps } from "./encounter-turns.js";

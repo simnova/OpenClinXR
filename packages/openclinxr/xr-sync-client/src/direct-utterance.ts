@@ -10,7 +10,7 @@
  * the same parent the synced box uses, with the shell's keyboard shortcuts
  * suppressed while typing.
  */
-import { addressTermsForRole, type GazeView, gazedActorId as actorInView, vocativeActorId } from "./addressed-actor.js";
+import { addressTermsForRole, type GazeView, gazedActorId as actorInView, vocativeActorId } from "@xr-sync-client-lib/addressed-actor";
 import type { UtteranceBoxDeps, UtteranceBoxElement } from "./encounter-turns.js";
 
 export interface DirectUtteranceCastActor {

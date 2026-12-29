@@ -7,9 +7,9 @@
  * shell's existing actor-turn consumer reads. The shell supplies the player.
  * Lives in the package because apps/ui-xr is under a shrink-only line budget.
  */
-import { type ActorVoice, createActorVoice, type SpokenTurnRecord, type VoiceEngine, type VoiceSink, type VoiceSlot } from "./actor-voice.js";
+import { type ActorVoice, createActorVoice, type SpokenTurnRecord, type VoiceEngine, type VoiceSink, type VoiceSlot } from "@xr-sync-client-lib/actor-voice";
 import { createBrowserVoiceParts } from "./actor-voice-browser.js";
-import { type GazeView, gazedActorId, pickAddressedActor, vocativeActorId } from "./addressed-actor.js";
+import { type GazeView, gazedActorId, pickAddressedActor, vocativeActorId } from "@xr-sync-client-lib/addressed-actor";
 import { createLobbyPicker, type LobbyEvidence } from "./encounter-lobby.js";
 import { mountRoomPanel, type RoomPanel } from "./encounter-room-panel.js";
 import { createBreakAnnouncer, createPhaseAnnouncer, createStationAnnouncer, createTopicMenuAnnouncer, encounterSyncUrl } from "./encounter-sync-flags.js";

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { createActorVoice, createEnvelopeCueBuilder, MESM_VOICE_IDS, resolveActorVoice, speechTextFromCaption, type VoiceEngine, type VoiceSink, type VoiceSlot } from "./actor-voice.js";
+import { createActorVoice, type VoiceEngine, type VoiceSink, type VoiceSlot } from "@xr-sync-client-lib/actor-voice";
+
+const quietSink: VoiceSink = {
+  reset: () => undefined,
+  push: () => undefined,
+  end: () => undefined,
+  onStart: () => undefined,
+  onFinish: () => undefined,
+  positionSeconds: () => null,
+  peakAmplitude: () => 0,
+};
+const quietEngine: VoiceEngine = { synthesize: async () => ({ audioSeconds: 0, computeMs: 0 }) };
 
 // C30 RED (lane manager, 2026-11-05): pure contract of the on-device actor voice (mesm-tts Heart in the shell).
 // Names are the spec. Cue shape matches the shell's PhonemeCue: { phoneme, atSecond, durationSeconds }.
@@ -11,87 +22,126 @@ const silence = (seconds: number): Float32Array => new Float32Array(Math.round(s
 const concat = (...parts: Float32Array[]): Float32Array => { const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 // The shell's rule verbatim (viseme-runtime-wire bakedCuesAdmissible): strict, no tolerance.
 const admissible = (cues: readonly { atSecond: number; durationSeconds: number }[]): boolean => { let end = -Infinity; for (const c of cues) { if (!(c.durationSeconds > 0) || c.atSecond < 0 || c.atSecond < end) return false; end = c.atSecond + c.durationSeconds; } return true; };
-const build = (samples: Float32Array, chunk = samples.length) => { const b = createEnvelopeCueBuilder(RATE); for (let i = 0; i < samples.length; i += chunk) b.push(samples.slice(i, i + chunk)); b.finish(); return b; };
+// The envelope cue builder, voice resolver, caption-text stripper and voice-id list stay internal to
+// actor-voice.ts (only createActorVoice calls them); their behaviour below is reached through
+// createActorVoice turns: engine requests, spoken-turn records, and the slot's bakedCues.
 
 describe("voice ids and caption text", () => {
-  it("lists the ten mesm-tts voices, Heart first", () => {
-    expect([...MESM_VOICE_IDS]).toEqual(["heart", "wren", "everly", "hadley", "bryony", "maeve", "miles", "trevor", "edwin", "hugh"]);
+  const probeVoice = async (requested?: string) => {
+    const voice = createActorVoice({ engine: quietEngine, sink: quietSink, slotFor: () => undefined, voiceFor: () => requested, nowMs: () => 1 });
+    const record = await voice.speakTurn({ actorId: "p", caption: "", turnKey: "k" });
+    return { requested: record.voiceRequested, used: record.voiceUsed, fallback: record.voiceFallback };
+  };
+  it("defaults to Heart; a listed voice the shell does not wire falls back to Heart and says so; an unknown id too", async () => {
+    expect(await probeVoice(undefined)).toEqual({ requested: "heart", used: "heart", fallback: false });
+    expect(await probeVoice("heart")).toEqual({ requested: "heart", used: "heart", fallback: false });
+    expect(await probeVoice("miles")).toEqual({ requested: "miles", used: "heart", fallback: true });
+    expect(await probeVoice("zzz")).toEqual({ requested: "zzz", used: "heart", fallback: true });
   });
-  it("defaults to Heart; a listed voice the shell does not wire falls back to Heart and says so; an unknown id too", () => {
-    expect(resolveActorVoice(undefined)).toEqual({ requested: "heart", used: "heart", fallback: false });
-    expect(resolveActorVoice("heart")).toEqual({ requested: "heart", used: "heart", fallback: false });
-    expect(resolveActorVoice("miles")).toEqual({ requested: "miles", used: "heart", fallback: true });
-    expect(resolveActorVoice("zzz")).toEqual({ requested: "zzz", used: "heart", fallback: true });
-  });
-  it("speaks the line without the caption's '<Name>: ' prefix and trims", () => {
-    expect(speechTextFromCaption("Robert Hayes: It feels heavy.")).toBe("It feels heavy.");
-    expect(speechTextFromCaption("  Dr. Ng: Hello: how are you?  ")).toBe("Hello: how are you?");
-    expect(speechTextFromCaption("No prefix here")).toBe("No prefix here");
-    expect(speechTextFromCaption("")).toBe("");
-    expect(speechTextFromCaption("Robert Hayes:")).toBe("");
+  const spokenText = async (caption: string): Promise<string> => {
+    const requests: Array<[string, string]> = [];
+    const engine: VoiceEngine = { synthesize: async (text, usedVoice) => { requests.push([text, usedVoice]); return { audioSeconds: 0, computeMs: 0 }; } };
+    const voice = createActorVoice({ engine, sink: quietSink, slotFor: () => undefined, voiceFor: () => undefined, nowMs: () => 1 });
+    await voice.speakTurn({ actorId: "p", caption, turnKey: "k" });
+    return requests[0]?.[0] ?? "";
+  };
+  it("speaks the line without the caption's '<Name>: ' prefix and trims", async () => {
+    expect(await spokenText("Robert Hayes: It feels heavy.")).toBe("It feels heavy.");
+    expect(await spokenText("  Dr. Ng: Hello: how are you?  ")).toBe("Hello: how are you?");
+    expect(await spokenText("No prefix here")).toBe("No prefix here");
+    expect(await spokenText("")).toBe("");
+    expect(await spokenText("Robert Hayes:")).toBe("");
   });
 });
 
 describe("envelope cue builder", () => {
-  it("silence gives only sil cues that cover the audio", () => {
-    const b = build(silence(0.5));
-    expect(b.cues.length).toBeGreaterThan(0);
-    expect(b.cues.every((c) => c.phoneme === "sil")).toBe(true);
-    expect(admissible(b.cues)).toBe(true);
-    const last = b.cues.at(-1)!;
+  type Cues = NonNullable<NonNullable<VoiceSlot["activeSpeech"]>["bakedCues"]>;
+  // Plays chunks through one createActorVoice turn; the builder's cues land on the slot's speech
+  // (bakedCues, assigned before synthesis starts) exactly as the shell reads them.
+  const play = async (chunks: Float32Array[], finishOnEnd = true) => {
+    const slot: VoiceSlot = { activeSpeech: { text: "x", startedAtMs: 1000, durationMs: 400, phonemeSequence: ["AA"] } };
+    let during: Cues | undefined;
+    let finishCb: (info: { played: number; underruns: number }) => void = () => undefined;
+    const engine: VoiceEngine = {
+      synthesize: async (_text, _voice, onChunk) => {
+        during = slot.activeSpeech?.bakedCues as Cues | undefined;
+        for (const chunk of chunks) onChunk(chunk);
+        return { audioSeconds: 0.5, computeMs: 5 };
+      },
+    };
+    const sink: VoiceSink = {
+      reset: () => undefined,
+      push: () => undefined,
+      end: () => { if (finishOnEnd) finishCb({ played: 0, underruns: 0 }); },
+      onStart: () => undefined,
+      onFinish: (cb) => { finishCb = cb; },
+      positionSeconds: () => 0,
+      peakAmplitude: () => 0.4,
+    };
+    const voice = createActorVoice({ engine, sink, slotFor: () => slot, voiceFor: () => undefined, nowMs: () => 1 });
+    await voice.speakTurn({ actorId: "p", caption: "A: Hello.", turnKey: "k" });
+    return { cues: (slot.activeSpeech?.bakedCues ?? during) as Cues, during: during as Cues };
+  };
+
+  it("silence gives only sil cues that cover the audio", async () => {
+    const { cues } = await play([silence(0.5)]);
+    expect(cues.length).toBeGreaterThan(0);
+    expect(cues.every((c) => c.phoneme === "sil")).toBe(true);
+    expect(admissible(cues)).toBe(true);
+    const last = cues.at(-1)!;
     expect(last.atSecond + last.durationSeconds).toBeCloseTo(0.5, 1);
   });
-  it("a low loud tone opens the mouth (AA/E/OH), noise hisses (SS), both end at the audio end", () => {
-    const vowel = build(tone(200, 0.5, 0.4));
-    expect(vowel.cues.some((c) => c.phoneme !== "sil")).toBe(true);
-    expect(vowel.cues.filter((c) => c.phoneme !== "sil").every((c) => ["AA", "E", "OH"].includes(c.phoneme))).toBe(true);
-    const hiss = build(noise(0.5, 0.3));
-    expect(hiss.cues.some((c) => c.phoneme === "SS")).toBe(true);
-    for (const b of [vowel, hiss]) {
-      expect(admissible(b.cues)).toBe(true);
-      const last = b.cues.at(-1)!;
+  it("a low loud tone opens the mouth (AA/E/OH), noise hisses (SS), both end at the audio end", async () => {
+    const vowel = (await play([tone(200, 0.5, 0.4)])).cues;
+    expect(vowel.some((c) => c.phoneme !== "sil")).toBe(true);
+    expect(vowel.filter((c) => c.phoneme !== "sil").every((c) => ["AA", "E", "OH"].includes(c.phoneme))).toBe(true);
+    const hiss = (await play([noise(0.5, 0.3)])).cues;
+    expect(hiss.some((c) => c.phoneme === "SS")).toBe(true);
+    for (const cues of [vowel, hiss]) {
+      expect(admissible(cues)).toBe(true);
+      const last = cues.at(-1)!;
       expect(last.atSecond + last.durationSeconds).toBeCloseTo(0.5, 1);
     }
   });
-  it("counterweight: a tone, a gap, a tone yields a closed-mouth cue between two open ones", () => {
-    const b = build(concat(tone(200, 0.25, 0.4), silence(0.25), tone(200, 0.25, 0.4)));
-    const phonemes = b.cues.map((c) => c.phoneme);
+  it("counterweight: a tone, a gap, a tone yields a closed-mouth cue between two open ones", async () => {
+    const { cues } = await play([concat(tone(200, 0.25, 0.4), silence(0.25), tone(200, 0.25, 0.4))]);
+    const phonemes = cues.map((c) => c.phoneme);
     const first = phonemes.findIndex((p) => p !== "sil");
     const gap = phonemes.findIndex((p, i) => i > first && p === "sil");
     const second = phonemes.findIndex((p, i) => i > gap && p !== "sil");
     expect(first).toBeGreaterThanOrEqual(0);
     expect(gap).toBeGreaterThan(first);
     expect(second).toBeGreaterThan(gap);
-    const gapCue = b.cues[gap]!;
+    const gapCue = cues[gap]!;
     expect(gapCue.atSecond).toBeGreaterThan(0.2);
     expect(gapCue.atSecond + gapCue.durationSeconds).toBeLessThan(0.55);
   });
-  it("pushing in odd-sized chunks gives the same cues as one push, and the array identity is stable while it grows", () => {
+  it("pushing in odd-sized chunks gives the same cues as one push, and the array identity is stable while it grows", async () => {
     const audio = concat(tone(200, 0.2, 0.4), noise(0.15, 0.3), silence(0.1), tone(300, 0.2, 0.3));
-    const whole = build(audio);
-    const streamed = createEnvelopeCueBuilder(RATE);
-    const identity = streamed.cues;
-    for (let i = 0; i < audio.length; i += 777) streamed.push(audio.slice(i, i + 777));
-    streamed.finish();
-    expect(streamed.cues).toBe(identity);
-    expect(streamed.cues).toEqual(whole.cues);
+    const whole = (await play([audio])).cues;
+    const slices: Float32Array[] = [];
+    for (let i = 0; i < audio.length; i += 777) slices.push(audio.slice(i, i + 777));
+    const streamed = await play(slices, false);
+    expect(streamed.cues).toBe(streamed.during);
+    expect(streamed.cues).toEqual(whole);
     expect(admissible(streamed.cues)).toBe(true);
   });
-  it("every stream length from 1 sample to 2000 yields strictly admissible cues (a partial last frame included)", () => {
+  it("every stream length from 1 sample to 2000 yields strictly admissible cues (a partial last frame included)", async () => {
     for (let n = 1; n <= 2000; n += 1) {
       const wave = Float32Array.from({ length: n }, (_, i) => (i % 60 < 30 ? 0.3 : 0.001) * Math.sin(i / 3));
-      const b = build(wave);
-      expect(admissible(b.cues), `length ${n}`).toBe(true);
-      expect(b.cues.length, `length ${n}`).toBeGreaterThan(0);
+      const { cues } = await play([wave]);
+      expect(admissible(cues), `length ${n}`).toBe(true);
+      expect(cues.length, `length ${n}`).toBeGreaterThan(0);
     }
-    const tail = build(concat(tone(200, 0.3, 0.4), new Float32Array(1)));
-    expect(admissible(tail.cues)).toBe(true);
-    expect(build(new Float32Array(961)).cues.every((c) => c.durationSeconds > 0)).toBe(true);
+    const tail = (await play([concat(tone(200, 0.3, 0.4), new Float32Array(1))])).cues;
+    expect(admissible(tail)).toBe(true);
+    expect((await play([new Float32Array(961)])).cues.every((c) => c.durationSeconds > 0)).toBe(true);
   });
-  it("no cue is shorter than 40 ms except the last, and seconds counts the audio pushed", () => {
-    const b = build(concat(tone(200, 0.03, 0.4), silence(0.03), tone(200, 0.3, 0.4), noise(0.02, 0.3), silence(0.2)));
-    for (const c of b.cues.slice(0, -1)) expect(c.durationSeconds).toBeGreaterThanOrEqual(0.04 - 0.001);
-    expect(b.seconds).toBeCloseTo(0.58, 2);
+  it("no cue is shorter than 40 ms except the last, and the cues cover the audio pushed", async () => {
+    const { cues } = await play([concat(tone(200, 0.03, 0.4), silence(0.03), tone(200, 0.3, 0.4), noise(0.02, 0.3), silence(0.2))]);
+    for (const c of cues.slice(0, -1)) expect(c.durationSeconds).toBeGreaterThanOrEqual(0.04 - 0.001);
+    const last = cues.at(-1)!;
+    expect(last.atSecond + last.durationSeconds).toBeCloseTo(0.58, 2);
   });
 });
 

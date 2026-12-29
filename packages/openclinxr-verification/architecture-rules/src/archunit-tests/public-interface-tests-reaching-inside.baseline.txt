@@ -207,12 +207,6 @@ packages/openclinxr/xr-dialogue/src/viseme-runtime-wire.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-timeline-drive.test.ts
 packages/openclinxr/xr-dialogue/src/viseme-utterance-hash.test.ts
 packages/openclinxr/xr-runtime-state/src/session-recovery-diagnostics.test.ts
-packages/openclinxr/xr-sync-client/src/actor-voice.test.ts
-packages/openclinxr/xr-sync-client/src/direct-utterance.test.ts
-packages/openclinxr/xr-sync-client/src/disconnect-rejects-pending-intents.test.ts
-packages/openclinxr/xr-sync-client/src/encounter-speech-capture.test.ts
-packages/openclinxr/xr-sync-client/src/encounter-voice.test.ts
-packages/openclinxr/xr-sync-client/src/vocative-addressee.test.ts
 packages/openclinxr/xr-sync-server/src/a-runner-wait-on-a-passed-phase-fails-fast.test.ts
 packages/openclinxr/xr-sync-server/src/encounter-restart-resume.test.ts
 packages/openclinxr/xr-sync-server/src/xr-sync-c15-exam-blueprint.test.ts

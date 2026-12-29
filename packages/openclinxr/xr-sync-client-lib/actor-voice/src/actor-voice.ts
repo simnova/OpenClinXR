@@ -1,5 +1,3 @@
-export const MESM_VOICE_IDS = ["heart", "wren", "everly", "hadley", "bryony", "maeve", "miles", "trevor", "edwin", "hugh"] as const;
-
 export interface MouthCue {
   phoneme: "AA" | "E" | "OH" | "SS" | "sil";
   atSecond: number;

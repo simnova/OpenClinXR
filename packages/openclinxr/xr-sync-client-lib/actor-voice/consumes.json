@@ -1,0 +1,38 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-sync-client-lib/actor-voice",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "createActorVoice",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "VoiceEngine",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "VoiceSink",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "VoiceSlot",
+        "kind": "type",
+        "via": "own-test"
+      }
+    ]
+  }
+]

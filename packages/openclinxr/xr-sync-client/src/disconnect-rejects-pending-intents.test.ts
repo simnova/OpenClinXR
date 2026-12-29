@@ -48,7 +48,7 @@ const sdk = vi.hoisted(() => {
 
 vi.mock("@colyseus/sdk", () => ({ Client: sdk.FakeClient }));
 
-import { connect, SyncDisconnectedError } from "./index.js";
+import { connect, SyncDisconnectedError } from "@openclinxr/xr-sync-client";
 
 describe("intent disconnect handling", () => {
   it("rejects an in-flight and a new intent immediately when the active transport closes", async () => {

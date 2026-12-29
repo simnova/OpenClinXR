@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressTermsForRole, vocativeActorId } from "./addressed-actor.js";
+import { addressTermsForRole, vocativeActorId } from "@xr-sync-client-lib/addressed-actor";
 
 // Vocative addressee, ported from OpenCloudXR's clinical-exam-demo (llm-actor.mjs explicitAddressee):
 // a role word said AS an address ("Nurse, ...", "... nurse?", "hey nurse what ...") picks that actor even

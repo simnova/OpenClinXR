@@ -1,0 +1,12 @@
+{
+  "entrypoints": {
+    ".": [
+      "ActorVoice",
+      "SpokenTurnRecord",
+      "VoiceEngine",
+      "VoiceSink",
+      "VoiceSlot",
+      "createActorVoice"
+    ]
+  }
+}

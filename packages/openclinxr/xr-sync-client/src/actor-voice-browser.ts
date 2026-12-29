@@ -1,4 +1,4 @@
-import type { VoiceEngine, VoiceSink } from "./actor-voice.js";
+import type { VoiceEngine, VoiceSink } from "@xr-sync-client-lib/actor-voice";
 
 interface WorkerLike {
   onmessage: ((event: { data: unknown }) => void) | null;

@@ -17,6 +17,11 @@
         "name": "connect",
         "kind": "runtime",
         "via": "own-test"
+      },
+      {
+        "name": "SyncDisconnectedError",
+        "kind": "runtime",
+        "via": "own-test"
       }
     ]
   },
@@ -25,47 +30,12 @@
     "entrypoint": "./headset",
     "names": [
       {
-        "name": "createActorVoice",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "createEnvelopeCueBuilder",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "downsampleToPcm16",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "EncounterSyncEvidence",
         "kind": "type",
         "via": "own-test"
       },
       {
-        "name": "isEncounterSyncSearch",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "MESM_VOICE_IDS",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "pcmRms",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "resolveActorVoice",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "speechTextFromCaption",
+        "name": "mountDirectLearnerUtteranceBox",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -73,21 +43,81 @@
         "name": "startEncounterSyncFromUrl",
         "kind": "runtime",
         "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-sync-client-lib/actor-voice",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ActorVoice",
+        "kind": "type"
+      },
+      {
+        "name": "createActorVoice",
+        "kind": "runtime"
+      },
+      {
+        "name": "SpokenTurnRecord",
+        "kind": "type"
       },
       {
         "name": "VoiceEngine",
-        "kind": "type",
-        "via": "own-test"
+        "kind": "type"
       },
       {
         "name": "VoiceSink",
-        "kind": "type",
-        "via": "own-test"
+        "kind": "type"
       },
       {
         "name": "VoiceSlot",
-        "kind": "type",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-sync-client-lib/addressed-actor",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "addressTermsForRole",
+        "kind": "runtime"
+      },
+      {
+        "name": "GazeView",
+        "kind": "type"
+      },
+      {
+        "name": "gazeViewOf",
+        "kind": "runtime",
         "via": "own-test"
+      },
+      {
+        "name": "gazedActorId",
+        "kind": "runtime"
+      },
+      {
+        "name": "pickAddressedActor",
+        "kind": "runtime"
+      },
+      {
+        "name": "vocativeActorId",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-sync-client-lib/speech-pcm",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "downsampleToPcm16",
+        "kind": "runtime"
+      },
+      {
+        "name": "pcmRms",
+        "kind": "runtime"
       }
     ]
   }

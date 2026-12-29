@@ -2,7 +2,7 @@
 // room and route the transcript through the C29 speech path. Records hold only
 // counts and statuses, never text or audio.
 import type { UtteranceBoxDeps } from "./encounter-turns.js";
-import { downsampleToPcm16, pcmRms } from "./speech-pcm.js";
+import { downsampleToPcm16, pcmRms } from "@xr-sync-client-lib/speech-pcm";
 
 export interface SpeechRecorder {
   start(): Promise<void>;

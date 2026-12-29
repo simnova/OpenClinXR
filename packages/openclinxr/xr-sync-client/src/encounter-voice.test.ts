@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { VoiceEngine, VoiceSink, VoiceSlot } from "./actor-voice.js";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import type { VoiceEngine, VoiceSink, VoiceSlot } from "@xr-sync-client-lib/actor-voice";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C30 RED: startEncounterSyncFromUrl speaks each captioned server turn through deps.voice AFTER the shell's play(),
 // and publishes evidence.voice.{records, unlock}. deps.voice = { slotFor, voiceFor, assetBase, engine?, sink? } (engine/sink injectable).
