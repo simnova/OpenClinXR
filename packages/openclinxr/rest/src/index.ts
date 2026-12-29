@@ -87,3 +87,4 @@ export {
   createScenarioRuntimeDurableStoreFromApiPersistence,
 } from "./runtime-durable-store.js";
 export { parseStationPayloads } from "./station-payload-validation.js";
+export { authorizeBearerToken, type BearerTokenAuthorization } from "./bearer-authorization.js";

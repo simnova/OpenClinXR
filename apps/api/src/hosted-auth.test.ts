@@ -13,12 +13,14 @@ function stubLocalEnv(): void {
   vi.stubEnv("WEBSITE_SITE_NAME", "");
   vi.stubEnv("FUNCTIONS_WORKER_RUNTIME", "");
   vi.stubEnv("OPENCLINXR_AUTH_SECRET", "");
+  vi.stubEnv("OPENCLINXR_CORS_ALLOWED_ORIGINS", "");
 }
 
 function stubHostedEnv(secret: string = HOSTED_SECRET): void {
   stubLocalEnv();
   vi.stubEnv("OPENCLINXR_HOSTED", "1");
   vi.stubEnv("OPENCLINXR_AUTH_SECRET", secret);
+  vi.stubEnv("OPENCLINXR_CORS_ALLOWED_ORIGINS", "https://admin.example.com");
 }
 
 afterEach(() => {

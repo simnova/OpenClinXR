@@ -19,7 +19,12 @@ export type ApiAuthPosture = {
   readonly secret: string;
   readonly allowDevDefaultIdentity: boolean;
   readonly entra: EntraVerifierSettings | undefined;
+  /** Browser origins answered in hosted mode; empty only in local mode. */
+  readonly corsAllowedOrigins: readonly string[];
 };
+
+const HOSTED_CORS_MESSAGE =
+  "Hosted mode requires OPENCLINXR_CORS_ALLOWED_ORIGINS to name at least one allowed browser origin (comma separated).";
 
 const ENTRA_HALF_CONFIGURED_MESSAGE =
   "Entra sign-in requires both OPENCLINXR_ENTRA_TENANT_ID and OPENCLINXR_ENTRA_API_CLIENT_ID to be set.";
@@ -65,6 +70,7 @@ export function resolveApiAuthPosture(
     readonly secret?: string;
     readonly allowDevDefaultIdentity?: boolean;
     readonly entra?: ApiEntraAuthOptions;
+    readonly corsAllowedOrigins?: readonly string[];
   } = {},
 ): ApiAuthPosture {
   const hosted = isHostedAuthEnvironment(environment);
@@ -77,12 +83,34 @@ export function resolveApiAuthPosture(
     throw new Error(HOSTED_SECRET_MESSAGE);
   }
 
+  const corsAllowedOrigins = resolveCorsAllowedOrigins(environment, options.corsAllowedOrigins);
+  if (hosted && corsAllowedOrigins.length === 0) {
+    throw new Error(HOSTED_CORS_MESSAGE);
+  }
+
   return {
     hosted,
     secret,
     allowDevDefaultIdentity: hosted ? false : options.allowDevDefaultIdentity !== false,
     entra: resolveEntraSettings(environment, options.entra),
+    corsAllowedOrigins,
   };
+}
+
+/**
+ * Allowed browser origins come from the one comma-separated setting
+ * OPENCLINXR_CORS_ALLOWED_ORIGINS; the composition option wins when given.
+ * Entries are trimmed and a trailing slash is dropped, so an origin is
+ * compared exactly as a browser sends it.
+ */
+function resolveCorsAllowedOrigins(
+  environment: ApiAuthPostureEnvironment,
+  option: readonly string[] | undefined,
+): readonly string[] {
+  const raw = option ?? (environment["OPENCLINXR_CORS_ALLOWED_ORIGINS"]?.split(",") ?? []);
+  return raw
+    .map((entry) => entry.trim().replace(/\/$/u, ""))
+    .filter((entry) => entry.length > 0);
 }
 
 /**

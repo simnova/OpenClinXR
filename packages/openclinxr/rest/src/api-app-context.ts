@@ -53,6 +53,8 @@ export type ApiAppContext = {
     readonly defaultIdentity: typeof DEFAULT_DEV_AUTH_IDENTITY;
     /** Bearer verifier for this app instance (own HS256 tokens, plus Entra RS256 when configured). */
     readonly bearerVerifier: ReturnType<typeof createBearerTokenVerifier>;
+    /** Browser origins answered in hosted mode; empty only in local mode. */
+    readonly corsAllowedOrigins: readonly string[];
   };
   /** stationRunId → owner learnerId (attached at session-create). */
   readonly sessionOwners: Map<string, string>;
@@ -129,6 +131,7 @@ export function createApiAppContext(
           ? { allowDevDefaultIdentity: options.auth.allowDevDefaultIdentity }
           : {}),
         ...(options.auth?.entra !== undefined ? { entra: options.auth.entra } : {}),
+        ...(options.auth?.corsAllowedOrigins !== undefined ? { corsAllowedOrigins: options.auth.corsAllowedOrigins } : {}),
       });
       return {
         allowDevDefaultIdentity: posture.allowDevDefaultIdentity,
@@ -139,6 +142,7 @@ export function createApiAppContext(
           secret: posture.secret,
           ...(posture.entra !== undefined ? { entra: posture.entra } : {}),
         }),
+        corsAllowedOrigins: posture.corsAllowedOrigins,
       };
     })(),
     sessionOwners: new Map<string, string>(),

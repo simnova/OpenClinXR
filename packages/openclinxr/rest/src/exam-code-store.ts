@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import type { AuthIdentity } from "@openclinxr/auth";
 import type { ApiAppContext } from "./api-app-context.js";
 import type { ApiExamCodeRecord } from "./api-types.js";
 
@@ -120,6 +121,20 @@ export async function listExamCodes(ctx: ApiAppContext): Promise<ApiExamCodeReco
     return await ctx.persistence.listExamCodes();
   }
   return [...ctx.examCodes.values()];
+}
+
+/**
+ * A token issued by an exam code stays usable only while its code does:
+ * withdrawal, the end of the window, or a missing record stops it where the
+ * token is used (HTTP middleware and the voice WebSocket upgrade gate share
+ * this one check). Tokens without an exam code are unaffected.
+ */
+export async function examCodeLearnerTokenStillValid(ctx: ApiAppContext, identity: AuthIdentity): Promise<boolean> {
+  if (identity.examCodeId === undefined) {
+    return true;
+  }
+  const record = await getExamCodeById(ctx, identity.examCodeId);
+  return record !== undefined && record.withdrawnAt === undefined && Date.now() < Date.parse(record.validUntil);
 }
 
 export async function withdrawExamCode(

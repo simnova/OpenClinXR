@@ -1,4 +1,4 @@
-import { hasFacultyAccess, signExamCodeLearnerToken } from "@openclinxr/auth";
+import { hasFacultyAccess, resolveClientAddressFromForwardedFor, signExamCodeLearnerToken } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import type { Hono } from "hono";
 import type { ApiAppContext } from "../api-app-context.js";
@@ -92,8 +92,11 @@ export function registerExamCodeRoutes(
   const perAddress = new Map<string, FailureWindow>();
   const overall = new Map<string, FailureWindow>();
 
+  // Hosted, the last forwarded entry is the front end's own observation and
+  // earlier entries may be invented; locally the first entry stays the key.
   const clientKey = (context: { req: { header(name: string): string | undefined } }): string =>
-    context.req.header("x-forwarded-for")?.split(",")[0]?.trim() || context.req.header("x-real-ip")?.trim() || "unknown";
+    resolveClientAddressFromForwardedFor(context.req.header("x-forwarded-for"), ctx.auth.hosted)
+    || context.req.header("x-real-ip")?.trim() || "unknown";
 
   const tooManyTries = (key: string, nowMs: number): boolean => {
     for (const [address, window] of perAddress) {

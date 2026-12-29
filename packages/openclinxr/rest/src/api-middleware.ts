@@ -4,7 +4,7 @@ import type { Hono } from "hono";
 import type { ApiAppContext } from "./api-app-context.js";
 import { recordApiRouteSpan } from "@rest-lib/telemetry-spans";
 import type { ApiAppVariables } from "./api-types.js";
-import { getExamCodeById } from "./exam-code-store.js";
+import { authorizeBearerToken } from "./bearer-authorization.js";
 
 /**
  * Core middleware phase: CORS preflight, bearer/dev-identity auth, and per-route telemetry spans.
@@ -14,12 +14,22 @@ import { getExamCodeById } from "./exam-code-store.js";
  */
 export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
   const { telemetry } = ctx;
-  const { allowDevDefaultIdentity, hosted, bearerVerifier, defaultIdentity } = ctx.auth;
+  const { allowDevDefaultIdentity, hosted, corsAllowedOrigins, defaultIdentity } = ctx.auth;
   const healthPath = routeById("health").path;
   const examCodeSignInPath = routeById("sign-in-exam-code").path;
 
   app.use("*", async (context, next) => {
-    context.header("access-control-allow-origin", "*");
+    // Local mode stays open; hosted mode answers only the configured
+    // origins (start-up refuses an empty list there).
+    if (hosted) {
+      const origin = context.req.header("origin");
+      if (origin !== undefined && corsAllowedOrigins.includes(origin)) {
+        context.header("access-control-allow-origin", origin);
+        context.header("vary", "Origin");
+      }
+    } else {
+      context.header("access-control-allow-origin", "*");
+    }
     context.header("access-control-allow-methods", "GET,POST,OPTIONS");
     context.header("access-control-allow-headers", "content-type, authorization");
     if (context.req.method === "OPTIONS") {
@@ -41,31 +51,20 @@ export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>
 
     const bearer = parseBearerAuthorization(context.req.header("authorization"));
     if (bearer) {
-      const verified = await bearerVerifier.verify(bearer);
-      if (!verified.ok) {
+      // One shared bearer decision (also the voice WebSocket upgrade gate):
+      // verifier refusal, plus the exam-code rule that a withdrawn or ended
+      // code stops its token here, where the token is used.
+      const authorized = await authorizeBearerToken(ctx, bearer);
+      if (!authorized.ok) {
         // A valid Entra token without the Faculty or Admin app role is the
         // one refusal answered in plain words; every other refusal keeps
         // the JSON shape. Neither answer carries the token.
-        if (verified.error === "entra_role_required") {
+        if (authorized.error === "entra_role_required") {
           return context.text("This account does not have the Faculty or Admin role.", 403);
         }
-        return context.json({ error: "unauthorized", reason: verified.error }, 401);
+        return context.json({ error: "unauthorized", reason: authorized.error }, 401);
       }
-      // A token issued by an exam code stays valid only while its code does:
-      // withdrawal (or the end of the window) stops an already-signed-in
-      // learner here, where the token is used, not only at sign-in. The
-      // refusal is the plain invalid-token answer.
-      if (verified.identity.examCodeId !== undefined) {
-        const codeRecord = await getExamCodeById(ctx, verified.identity.examCodeId);
-        if (
-          codeRecord === undefined
-          || codeRecord.withdrawnAt !== undefined
-          || Date.now() >= Date.parse(codeRecord.validUntil)
-        ) {
-          return context.json({ error: "unauthorized", reason: "invalid_token" }, 401);
-        }
-      }
-      context.set("identity", verified.identity);
+      context.set("identity", authorized.identity);
       return next();
     }
 

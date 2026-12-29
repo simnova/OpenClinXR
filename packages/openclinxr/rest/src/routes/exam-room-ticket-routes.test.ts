@@ -15,12 +15,14 @@ function stubLocalEnv(): void {
   vi.stubEnv("WEBSITE_SITE_NAME", "");
   vi.stubEnv("FUNCTIONS_WORKER_RUNTIME", "");
   vi.stubEnv("OPENCLINXR_AUTH_SECRET", "");
+  vi.stubEnv("OPENCLINXR_CORS_ALLOWED_ORIGINS", "");
 }
 
 function stubHostedEnv(overrides: Record<string, string> = {}): void {
   stubLocalEnv();
   vi.stubEnv("OPENCLINXR_HOSTED", "1");
   vi.stubEnv("OPENCLINXR_AUTH_SECRET", HOSTED_SECRET);
+  vi.stubEnv("OPENCLINXR_CORS_ALLOWED_ORIGINS", "https://admin.example.com");
   for (const [name, value] of Object.entries(overrides)) {
     vi.stubEnv(name, value);
   }
@@ -353,5 +355,24 @@ describe("hosted mode", () => {
 
     const providers = await app.request("/providers/health");
     expect(providers.status).toBe(401);
+  });
+
+  it("fails hosted start-up when no CORS origin is configured", () => {
+    stubHostedEnv({ OPENCLINXR_CORS_ALLOWED_ORIGINS: "" });
+    expect(() => compose()).toThrow(/OPENCLINXR_CORS_ALLOWED_ORIGINS/);
+  });
+
+  it("answers only the configured origins in hosted mode", async () => {
+    stubHostedEnv({ OPENCLINXR_CORS_ALLOWED_ORIGINS: "https://admin.example.com, https://review.example.com" });
+    const { app } = compose();
+
+    const allowed = await app.request("/health", { headers: { origin: "https://review.example.com" } });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("access-control-allow-origin")).toBe("https://review.example.com");
+
+    const refused = await app.request("/health", { headers: { origin: "https://elsewhere.example.com" } });
+    expect(refused.status).toBe(200);
+    expect(refused.headers.get("access-control-allow-origin")).not.toBe("https://elsewhere.example.com");
+    expect(refused.headers.get("access-control-allow-origin")).toBeNull();
   });
 });

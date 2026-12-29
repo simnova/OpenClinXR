@@ -31,6 +31,7 @@ function stubBaseEnv(): void {
   vi.stubEnv("WEBSITE_SITE_NAME", "");
   vi.stubEnv("FUNCTIONS_WORKER_RUNTIME", "");
   vi.stubEnv("OPENCLINXR_AUTH_SECRET", HOSTED_SECRET);
+  vi.stubEnv("OPENCLINXR_CORS_ALLOWED_ORIGINS", "https://admin.example.com");
   vi.stubEnv("OPENCLINXR_ENTRA_TENANT_ID", fake.tenantId);
   vi.stubEnv("OPENCLINXR_ENTRA_API_CLIENT_ID", fake.apiClientId);
 }

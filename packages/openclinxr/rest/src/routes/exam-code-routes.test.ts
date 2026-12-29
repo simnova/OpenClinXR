@@ -1,7 +1,8 @@
-import { DEFAULT_DEV_AUTH_SECRET, verifyAuthToken } from "@openclinxr/auth";
+import { DEFAULT_DEV_AUTH_SECRET, signExamCodeLearnerToken, verifyAuthToken } from "@openclinxr/auth";
 import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import {
   ApiApplication,
+  authorizeBearerToken,
   registerAssembledExamRunRoutes,
   registerExamCodeRoutes,
   registerExamRoomTicketRoutes,
@@ -41,12 +42,14 @@ function stubLocalEnv(): void {
   vi.stubEnv("WEBSITE_SITE_NAME", "");
   vi.stubEnv("FUNCTIONS_WORKER_RUNTIME", "");
   vi.stubEnv("OPENCLINXR_AUTH_SECRET", "");
+  vi.stubEnv("OPENCLINXR_CORS_ALLOWED_ORIGINS", "");
 }
 
 function stubHostedEnv(): void {
   stubLocalEnv();
   vi.stubEnv("OPENCLINXR_HOSTED", "1");
   vi.stubEnv("OPENCLINXR_AUTH_SECRET", HOSTED_SECRET);
+  vi.stubEnv("OPENCLINXR_CORS_ALLOWED_ORIGINS", "https://admin.example.com");
 }
 
 afterEach(() => {
@@ -306,6 +309,23 @@ describe("POST /exam-codes/sign-in", () => {
     expect(other.status).toBe(200);
   });
 
+  it("hosted: counts wrong tries by the last forwarded entry, not an invented first one", async () => {
+    stubHostedEnv();
+    const { app } = compose();
+    const created = await makeCode(app, {}, bearer(FACULTY, HOSTED_SECRET));
+    // The caller invents a new first entry on every try; the front end's own
+    // entry (last, with its port) stays the same, so the limit still lands.
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const response = await signIn(app, "2222-2222", { "x-forwarded-for": `203.0.113.${attempt + 1}, 198.51.100.77:54321` });
+      expect(response.status).toBe(401);
+    }
+    const limited = await signIn(app, created["code"] as string, { "x-forwarded-for": "203.0.113.250, 198.51.100.77:9999" });
+    expect(limited.status).toBe(429);
+    // A different last entry is a different caller and is unaffected.
+    const other = await signIn(app, created["code"] as string, { "x-forwarded-for": "203.0.113.250, 198.51.100.78:9999" });
+    expect(other.status).toBe(200);
+  });
+
   it("limits wrong tries overall across addresses", async () => {
     stubLocalEnv();
     const { app } = compose();
@@ -365,6 +385,34 @@ describe("withdrawal and exam scope where the token is used", () => {
     expect(missing.status).toBe(404);
     const learnerWithdraw = await postJson(app, `/exam-codes/${created["codeId"]}/withdraw`, {}, bearer(LEARNER));
     expect(learnerWithdraw.status).toBe(403);
+  });
+
+  it("the shared bearer decision refuses withdrawn and ended exam-code tokens and passes live ones", async () => {
+    stubLocalEnv();
+    const composed = compose();
+    const created = await makeCode(composed.app);
+    const { token } = await signInToken(composed.app, created["code"] as string);
+
+    await expect(authorizeBearerToken(composed.context, token)).resolves.toMatchObject({ ok: true });
+
+    const withdrawResponse = await postJson(composed.app, `/exam-codes/${created["codeId"]}/withdraw`, {}, bearer(FACULTY));
+    expect(withdrawResponse.status).toBe(200);
+    await expect(authorizeBearerToken(composed.context, token)).resolves.toEqual({ ok: false, error: "invalid_token" });
+
+    // A token minted for a code whose window has already ended is refused too.
+    const ended = await makeCode(composed.app, {
+      learnerLabel: "Ended seat",
+      validFrom: "2020-01-01T00:00:00.000Z",
+      validUntil: "2020-01-02T00:00:00.000Z",
+    });
+    const endedToken = signExamCodeLearnerToken({
+      secret: DEFAULT_DEV_AUTH_SECRET,
+      learnerId: ended["learnerId"] as string,
+      examFormId: FORM_ID,
+      examCodeId: ended["codeId"] as string,
+      ttlSeconds: 60,
+    }).token;
+    await expect(authorizeBearerToken(composed.context, endedToken)).resolves.toEqual({ ok: false, error: "invalid_token" });
   });
 
   it("moves a code from unused to in-use after its first sign-in", async () => {

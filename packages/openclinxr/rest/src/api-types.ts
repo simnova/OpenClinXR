@@ -751,6 +751,12 @@ export type ApiAuthOptions = {
    * composition code only — never from a request.
    */
   entra?: ApiEntraAuthOptions;
+  /**
+   * Browser origins answered in hosted mode. Normally the one setting
+   * OPENCLINXR_CORS_ALLOWED_ORIGINS (comma separated); hosted start-up
+   * refuses an empty list. Local mode stays open.
+   */
+  corsAllowedOrigins?: readonly string[];
 };
 
 
