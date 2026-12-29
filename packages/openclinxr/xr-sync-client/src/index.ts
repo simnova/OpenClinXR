@@ -223,6 +223,8 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
   const stateListeners = new Set<(snapshot: EncounterSnapshot) => void>();
   const rotationFailedListeners = new Set<(info: { stationId: string }) => void>();
   const connectionStateListeners = new Set<(state: "connected" | "disconnected" | "reconnecting") => void>();
+  /** The caller asked to leave: closing the room is then not an outage. */
+  let leaving = false;
   let lastConnectionState: "connected" | "disconnected" | "reconnecting" | null = null;
   const notifyConnectionState = (state: "connected" | "disconnected" | "reconnecting"): void => {
     if (state === lastConnectionState) return;
@@ -271,11 +273,13 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
     const wasConnected = connected;
     connected = false;
     failRotationQueue(error);
-    if (wasConnected) {
+    if (leaving) return;
+    if (!reconnecting) {
+      // An error or a leave is final, also when it ends the SDK's own retries after a drop.
       notifyConnectionState("disconnected");
-      // A drop leaves the SDK's automatic reconnection pending (onReconnect
-      // fires on recovery); error/leave are terminal until a manual attempt.
-      if (reconnecting) notifyConnectionState("reconnecting");
+    } else if (wasConnected) {
+      notifyConnectionState("disconnected");
+      notifyConnectionState("reconnecting");
     }
   };
 
@@ -487,6 +491,7 @@ function createConnection(url: string, initialClient: Client, initialRoom: Room,
       };
     },
     async leave(consented = true): Promise<void> {
+      leaving = true;
       connected = false;
       failRotationQueue(new SyncDisconnectedError("sync connection left"));
       await room.leave(consented);

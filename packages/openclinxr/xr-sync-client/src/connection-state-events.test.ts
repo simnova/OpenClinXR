@@ -110,4 +110,26 @@ describe("sync connection state events", () => {
     room?.emitLeave();
     expect(states).toEqual(["disconnected"]);
   });
+
+  it("says disconnected when the automatic retries after a drop give up", async () => {
+    const connection = await connect("ws://sync.test");
+    const states: string[] = [];
+    connection.onConnectionState?.((state) => { states.push(state); });
+
+    const room = sdk.rooms[sdk.rooms.length - 1];
+    room?.emitDrop();
+    room?.emitLeave();
+    expect(states).toEqual(["disconnected", "reconnecting", "disconnected"]);
+  });
+
+  it("says nothing when the learner leaves on purpose", async () => {
+    const connection = await connect("ws://sync.test");
+    const states: string[] = [];
+    connection.onConnectionState?.((state) => { states.push(state); });
+
+    const left = connection.leave();
+    sdk.rooms[sdk.rooms.length - 1]?.emitLeave();
+    await left;
+    expect(states).toEqual([]);
+  });
 });
