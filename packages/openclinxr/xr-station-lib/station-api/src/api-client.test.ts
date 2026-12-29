@@ -297,6 +297,29 @@ describe("XR station API client", () => {
     const headers = new Headers(headersSeen[0]);
     expect(headers.get("authorization")).toBe("Bearer dynamic-token");
   });
+
+  it("mints an exam-room ticket through POST /exam-room/tickets with the configured token", async () => {
+    const requests: RecordedRequest[] = [];
+    const headersSeen: Array<ConstructorParameters<typeof Headers>[0]> = [];
+    const recording = recordingFetch(requests, { ticket: "signed-ticket-value", expiresAt: 1_700_000_060 });
+    const client = createStationApiClient({
+      baseUrl: "http://localhost:8787",
+      accessToken: "test-token",
+      fetch: async (input, init) => {
+        headersSeen.push(init?.headers);
+        return recording(input, init);
+      },
+    });
+
+    const issued = await client.createExamRoomTicket({ purpose: "learner", room: "encounter" });
+
+    expect(issued).toEqual({ ticket: "signed-ticket-value", expiresAt: 1_700_000_060 });
+    expect(requests).toEqual([
+      { url: "http://localhost:8787/exam-room/tickets", method: "POST", body: { purpose: "learner", room: "encounter" } },
+    ]);
+    const headers = new Headers(headersSeen[0]);
+    expect(headers.get("authorization")).toBe("Bearer test-token");
+  });
 });
 
 type RecordedRequest = {

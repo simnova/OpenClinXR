@@ -116,6 +116,11 @@
         "kind": "runtime"
       },
       {
+        "name": "createAssembledStationApiClient",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
         "name": "planStationEquipmentMounts",
         "kind": "runtime",
         "via": "own-test"

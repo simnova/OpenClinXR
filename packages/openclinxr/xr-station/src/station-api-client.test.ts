@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   type AssembledStationApiClient,
+  createAssembledStationApiClient,
   syncRemoteAssembledPhase,
 } from "@openclinxr/xr-station";
 
@@ -27,6 +28,34 @@ describe("syncRemoteAssembledPhase", () => {
       atSecond: 42,
       text: "Learner note",
     });
+  });
+
+  it("the assembled client mints exam-room tickets with its configured token", async () => {
+    const seen: Array<{ url: string; authorization: string | null; body: unknown }> = [];
+    const client = createAssembledStationApiClient({
+      baseUrl: "http://localhost:8787",
+      accessToken: "test-token",
+      fetch: async (input, init) => {
+        seen.push({
+          url: input.toString(),
+          authorization: new Headers(init?.headers).get("authorization"),
+          body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        });
+        return new Response(JSON.stringify({ ticket: "signed-ticket-value", expiresAt: 42 }), { status: 200 });
+      },
+    });
+
+    await expect(client.createExamRoomTicket({ purpose: "review", room: "encounter" })).resolves.toEqual({
+      ticket: "signed-ticket-value",
+      expiresAt: 42,
+    });
+    expect(seen).toEqual([
+      {
+        url: "http://localhost:8787/exam-room/tickets",
+        authorization: "Bearer test-token",
+        body: { purpose: "review", room: "encounter" },
+      },
+    ]);
   });
 
   it("reports both failures in attempt order when note-start and submission reject", async () => {

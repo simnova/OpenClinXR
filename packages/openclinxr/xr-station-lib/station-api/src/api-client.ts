@@ -206,6 +206,12 @@ export type StationApiClient = {
   listTraceEvents(stationRunId: string): Promise<TraceEventSummary[]>;
   /** Additive: POST seed station-run-queue snapshot via existing control-plane route. */
   createStationRunQueueSnapshot(input?: StationRunQueueSnapshotRequest): Promise<StationRunQueueSnapshotResponse>;
+  /**
+   * POST /exam-room/tickets: mint a short-lived exam-room ticket for the
+   * signed-in caller (learner scope comes from the caller's token, never the
+   * body). Carries the configured access token like every other request.
+   */
+  createExamRoomTicket(input: { purpose: "learner" | "observer" | "review"; room: string }): Promise<{ ticket: string; expiresAt: number }>;
 };
 
 export type LearnerRuntimeAssetBundleListResponse = {
@@ -274,6 +280,8 @@ export function createStationApiClient(options: StationApiClientOptions): Statio
         input,
         await resolveAuthHeaders(),
       ),
+    createExamRoomTicket: async (input) =>
+      request(fetcher, baseUrl, "/exam-room/tickets", input, await resolveAuthHeaders()),
   };
 }
 
