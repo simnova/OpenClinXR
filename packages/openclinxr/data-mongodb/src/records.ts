@@ -54,26 +54,6 @@ export type ScenarioReviewDecisionRecord = {
   reviewedAt: string;
 };
 
-/**
- * One record per {scenarioId, caseDefVersion, compileVersion} — the unique
- * materialization-evidence key. contentHash is the sha256 of the artifact bytes
- * at the matching compile-node sourceBlobName, or null when the artifact is not
- * yet on disk. Never a placeholder literal.
- */
-export type EncounterMaterializationEvidenceRecord = {
-  scenarioId: string;
-  caseDefVersion: number;
-  compileVersion: number;
-  source: "generated_station_runtime_bundle_materialization_contracts";
-  generatedAt: string;
-  compileNodes: Array<{
-    nodeId: string;
-    family: "ActorVariant" | "EquipVariant";
-    sourceBlobName: string;
-    contentHash: string | null;
-  }>;
-};
-
 export const durableActorTurnPersistenceScope = {
   approvedProposal: "proposals/approved/proposal-durable-actor-turn-persistence-promotion.md",
   actorTurnScope: "conversation_turns_and_emotional_state_timeline_only",
@@ -87,55 +67,6 @@ export const durableActorTurnPersistenceScope = {
     "clinical_record_retention_policy",
   ],
 } as const;
-
-export const actorTurnExecutionClaimScope = "simulated_actor_behavior" as const;
-
-export const actorTurnExecutionNotEvidenceFor = [
-  "clinical_validity",
-  "licensure",
-  "exam_equivalence",
-  "quest_readiness",
-  "hipaa_certification",
-] as const;
-
-/**
- * Append-only rendered actor-turn execution for faculty replay.
- * Distinct from DurableEmotionalStateTimelineRecord (no planId/visemes/droppedTags/truncated)
- * and from the frozen ActorTurnPlan — this record stores execution modalities only.
- */
-export type ActorTurnExecutionRecord = {
-  stationRunId: string;
-  planId: string;
-  turnId: string;
-  actorId: string;
-  spokenText: string;
-  dialogueEmotionFrom: string;
-  dialogueEmotionTo: string;
-  performancePlanId: string;
-  visemeCueCount: number;
-  ttsProviderId: string;
-  truncated: boolean;
-  interruptionKind: string;
-  droppedTags: string[];
-  prosodyNeutralized: boolean;
-  atSecond: number;
-  durableStore: "database_source_of_truth";
-  rawAudioStored: false;
-  claimScope: typeof actorTurnExecutionClaimScope;
-};
-
-export type ActorTurnEmotionalTimelineStep = {
-  planId: string;
-  actorId: string;
-  from: string;
-  to: string;
-  atSecond: number;
-};
-
-export type ActorTurnReplayRestore = {
-  turns: ActorTurnExecutionRecord[];
-  emotionalTimeline: ActorTurnEmotionalTimelineStep[];
-};
 
 export const durableClinicalEventPersistenceScope = {
   approvedProposal: "proposals/approved/proposal-durable-clinical-event-persistence.md",

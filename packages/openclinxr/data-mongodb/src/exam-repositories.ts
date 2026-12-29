@@ -51,13 +51,6 @@ export class MongoExamFormRepository {
     );
   }
 
-  async findById(examFormId: string): Promise<ExamForm | null> {
-    return this.collection.findOne({ examFormId }, { projection: { _id: 0 } });
-  }
-
-  async listByBlueprint(blueprintId: string): Promise<ExamForm[]> {
-    return this.collection.find({ blueprintId }, { projection: { _id: 0 } }).sort({ examFormId: 1 }).toArray();
-  }
 }
 
 export class MongoStationRunQueueRepository {
@@ -81,10 +74,6 @@ export class MongoStationRunQueueRepository {
       { $set: snapshot },
       { upsert: true },
     );
-  }
-
-  async findById(snapshotId: string): Promise<ExamStationRunQueueSnapshot | null> {
-    return this.collection.findOne({ snapshotId }, { projection: { _id: 0 } });
   }
 
   async listByBlueprint(blueprintId: string): Promise<ExamStationRunQueueSnapshot[]> {

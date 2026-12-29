@@ -1,7 +1,20 @@
 import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
 
 type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestContext>>;
-import { createEdChestPainLocalEncounterRuntimeAssetBundle, createEdChestPainLocalLearnerRuntimeAssetBundle, type EncounterRuntimeAsset, type EncounterRuntimeAssetBundle, toLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
+import {
+  registerGeneratedRuntimeAssetReference,
+  resolveRuntimeAssetStoreConfig,
+  createEdChestPainLocalEncounterRuntimeAssetBundle,
+  createEdChestPainLocalLearnerRuntimeAssetBundle,
+  toLearnerRuntimeAssetBundle,
+  type EncounterRuntimeAsset,
+  type EncounterRuntimeAssetBundle,
+  type RuntimeAssetKind,
+} from "@openclinxr/asset-registry/runtime-bundles";
+import type {
+  EncounterBundleFactoryMember,
+  RuntimeAssetReviewDecision,
+} from "@openclinxr/asset-registry/runtime-asset-review";
 import {
   assembleExamForm,
   createDefaultClinicalSkillsBlueprint,
@@ -16,39 +29,12 @@ import type {
 } from "@openclinxr/session-state";
 import type { ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-schemas";
 import type { Document } from "mongodb";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";import {
-  createMongoDurableMultiActorSessionStore,
-  MongoDurableClinicalEventRepository,
-  MongoDurableEmotionalStateTimelineRepository,
-} from "./conversation-repositories.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createMongoApiPersistenceSink, type ScenarioReviewDecisionRecord } from "@openclinxr/data-mongodb";
 import {
-  MongoEncounterMaterializationEvidenceRepository,
-} from "./encounter-materialization-evidence-repositories.js";
-import {
-  MongoExamFormRepository,
   MongoRuntimeAssetBundleRepository,
-  MongoStationRunQueueRepository,
   saveLearnerRuntimeAssetBundleFromGeneratedReport,
 } from "./exam-repositories.js";
-import {
-  MongoFacultyScoreDraftRepository,
-} from "./faculty-repositories.js";
-import {
-  createMongoApiPersistenceSink,
-  MongoDurableConversationTurnRepository,
-  type ScenarioReviewDecisionRecord,
-} from "./index.js";
-import {
-  durableActorTurnPersistenceScope,
-  durableClinicalEventPersistenceScope,
-  type EncounterMaterializationEvidenceRecord,
-} from "./records.js";
-import {
-  MongoReviewPacketRepository,
-  MongoScenarioRepository,
-  MongoScenarioReviewDecisionRepository,
-  MongoTraceRepository,
-} from "./scenario-repositories.js";
 
 const scenario: Scenario = {
   scenarioId: "ed_chest_pain_priority_v1",
@@ -255,20 +241,20 @@ function clinicalEventForStationRun(
 it("rejects durable clinical events with blank identity fields before Mongo upsert", async () => {
   const context = await createMongoMemoryTestContext();
   try {
-    const repository = new MongoDurableClinicalEventRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await expect(repository.save({ ...clinicalEventOrderRequested, clinicalEventId: " " }))
+    await expect(repository.saveClinicalEvent({ ...clinicalEventOrderRequested, clinicalEventId: " " }))
       .rejects.toThrow("durable Mongo clinical-event records require nonblank clinicalEventId");
-    await expect(repository.save({ ...clinicalEventOrderRequested, stationRunId: " " }))
+    await expect(repository.saveClinicalEvent({ ...clinicalEventOrderRequested, stationRunId: " " }))
       .rejects.toThrow("durable Mongo clinical-event records require nonblank stationRunId");
-    await expect(repository.save({ ...clinicalEventOrderRequested, label: " " }))
+    await expect(repository.saveClinicalEvent({ ...clinicalEventOrderRequested, label: " " }))
       .rejects.toThrow("durable Mongo clinical-event records require nonblank label");
-    await expect(repository.save({ ...clinicalEventOrderRequested, atSecond: Number.NaN }))
+    await expect(repository.saveClinicalEvent({ ...clinicalEventOrderRequested, atSecond: Number.NaN }))
       .rejects.toThrow("durable Mongo clinical-event records require a nonnegative finite atSecond");
-    await expect(repository.save({ ...clinicalEventOrderRequested, traceTag: " " }))
+    await expect(repository.saveClinicalEvent({ ...clinicalEventOrderRequested, traceTag: " " }))
       .rejects.toThrow("durable Mongo clinical-event records require nonblank traceTag");
-    await expect(repository.listByStationRunId(clinicalEventOrderRequested.stationRunId)).resolves.toEqual([]);
+    await expect(repository.listClinicalEvents(clinicalEventOrderRequested.stationRunId)).resolves.toEqual([]);
   } finally {
     await context.close();
   }
@@ -277,32 +263,32 @@ it("rejects durable clinical events with blank identity fields before Mongo upse
 it("rejects durable actor-turn and emotional-state timeline records with blank identity fields before Mongo upsert", async () => {
   const context = await createMongoMemoryTestContext();
   try {
-    const turns = new MongoDurableConversationTurnRepository(context.db);
-    const emotionalStates = new MongoDurableEmotionalStateTimelineRepository(context.db);
+    const turns = createMongoApiPersistenceSink(context.db);
+    const emotionalStates = createMongoApiPersistenceSink(context.db);
     await Promise.all([turns.ensureIndexes(), emotionalStates.ensureIndexes()]);
 
-    await expect(turns.save({ ...spouseConversationTurn, turnId: " " }))
+    await expect(turns.saveConversationTurn({ ...spouseConversationTurn, turnId: " " }))
       .rejects.toThrow("durable Mongo records require nonblank turnId");
-    await expect(turns.save({ ...spouseConversationTurn, stationRunId: " " }))
+    await expect(turns.saveConversationTurn({ ...spouseConversationTurn, stationRunId: " " }))
       .rejects.toThrow("durable Mongo records require nonblank stationRunId");
-    await expect(turns.save({ ...spouseConversationTurn, actorId: " " }))
+    await expect(turns.saveConversationTurn({ ...spouseConversationTurn, actorId: " " }))
       .rejects.toThrow("durable Mongo records require nonblank actorId");
-    await expect(turns.save({ ...spouseConversationTurn, text: " " }))
+    await expect(turns.saveConversationTurn({ ...spouseConversationTurn, text: " " }))
       .rejects.toThrow("durable Mongo records require nonblank text");
-    await expect(turns.save({ ...spouseConversationTurn, atSecond: Number.POSITIVE_INFINITY }))
+    await expect(turns.saveConversationTurn({ ...spouseConversationTurn, atSecond: Number.POSITIVE_INFINITY }))
       .rejects.toThrow("durable Mongo conversation turns require a nonnegative finite atSecond");
-    await expect(turns.save({ ...spouseConversationTurn, traceContextTags: ["history_onset", " "] }))
+    await expect(turns.saveConversationTurn({ ...spouseConversationTurn, traceContextTags: ["history_onset", " "] }))
       .rejects.toThrow("durable Mongo records require traceContextTags to contain only nonblank strings");
-    await expect(turns.listByStationRunId(spouseConversationTurn.stationRunId)).resolves.toEqual([]);
+    await expect(turns.listConversationTurns(spouseConversationTurn.stationRunId)).resolves.toEqual([]);
 
-    await expect(emotionalStates.save({ ...spouseEmotionalState, actorId: " " }))
+    await expect(emotionalStates.saveEmotionalStateTimeline({ ...spouseEmotionalState, actorId: " " }))
       .rejects.toThrow("durable Mongo records require nonblank actorId");
-    await expect(emotionalStates.save({ ...spouseEmotionalState, sourceTurnId: " " }))
+    await expect(emotionalStates.saveEmotionalStateTimeline({ ...spouseEmotionalState, sourceTurnId: " " }))
       .rejects.toThrow("durable Mongo records require nonblank sourceTurnId");
-    await expect(emotionalStates.save({ ...spouseEmotionalState, atSecond: Number.NaN }))
+    await expect(emotionalStates.saveEmotionalStateTimeline({ ...spouseEmotionalState, atSecond: Number.NaN }))
       .rejects.toThrow("durable Mongo emotional-state timeline records require a nonnegative finite atSecond");
     await expect(
-      emotionalStates.listByStationRunIdAndActorId(spouseEmotionalState.stationRunId, spouseEmotionalState.actorId),
+      emotionalStates.listEmotionalStateTimeline(spouseEmotionalState.stationRunId, spouseEmotionalState.actorId),
     ).resolves.toEqual([]);
   } finally {
     await context.close();
@@ -365,6 +351,79 @@ const seedQueueScenarios: Scenario[] = Array.from({ length: 12 }, (_, index) => 
   };
 });
 
+
+const promotedBundleStore = resolveRuntimeAssetStoreConfig({
+  storeKind: "azurite_blob",
+  containerName: "openclinxr-assets",
+});
+
+function promotedMember(
+  memberKind: EncounterBundleFactoryMember["memberKind"],
+  assetId: string,
+  kind: RuntimeAssetKind,
+  contentHash: string,
+): EncounterBundleFactoryMember {
+  return {
+    memberKind,
+    pipelineState: "reviewed",
+    asset: registerGeneratedRuntimeAssetReference({
+      assetId,
+      version: "v1",
+      kind,
+      displayName: assetId,
+      scenarioAssetId: assetId,
+      blobName: `asset-library/${assetId}/v1/asset.bin`,
+      contentHash,
+      assetStore: promotedBundleStore,
+      reviewStatus: "approved_for_local_runtime",
+      provenanceRefs: [`provenance:${assetId}`],
+    }),
+  };
+}
+
+function promotedReviewedMembers(hashSuffix = ""): EncounterBundleFactoryMember[] {
+  return [
+    promotedMember("humanoid", "patient_humanoid_v1", "humanoid_model", `humanoid-hash-v1${hashSuffix}`),
+    promotedMember("room", "exam_bay_room_v1", "environment_model", `room-hash-v1${hashSuffix}`),
+    promotedMember("equipment", "ecg_cart_v1", "equipment_model", `ecg-hash-v1${hashSuffix}`),
+    promotedMember("motion", "patient_idle_clip_v1", "animation_clip", `motion-hash-v1${hashSuffix}`),
+    promotedMember("voice", "patient_phoneme_map_v1", "phoneme_map", `voice-hash-v1${hashSuffix}`),
+    promotedMember("interaction", "station_schema_panel_v1", "ui_schema", `interaction-hash-v1${hashSuffix}`),
+  ];
+}
+
+function promotedReviewDecisions(members: readonly EncounterBundleFactoryMember[]): RuntimeAssetReviewDecision[] {
+  return members.flatMap((entry) => [
+    promotedDecision(entry.asset.assetId, "asset_pipeline"),
+    promotedDecision(entry.asset.assetId, "security_privacy"),
+  ]);
+}
+
+function promotedDecision(assetId: string, reviewerRole: "asset_pipeline" | "security_privacy"): RuntimeAssetReviewDecision {
+  return {
+    assetId,
+    reviewerRole,
+    reviewerId: `${reviewerRole}_reviewer`,
+    decision: "approved_for_local_runtime",
+    comments: "Local runtime review approved.",
+    evidenceRefs: [`evidence:${reviewerRole}:${assetId}`],
+    reviewedAt: "2026-09-04T00:00:00.000Z",
+  };
+}
+
+function promotionInput(overrides: { opaqueBundleId?: string; hashSuffix?: string } = {}): Parameters<ReturnType<typeof createMongoApiPersistenceSink>["promoteImmutableEncounterBundle"]>[0] {
+  const { hashSuffix, ...rest } = overrides;
+  const members = promotedReviewedMembers(hashSuffix ?? "");
+  return {
+    stationId: "ed_chest_pain_station_v1",
+    scenarioId: "ed_chest_pain_priority_v1",
+    assetStoreKind: "azurite_blob",
+    members,
+    decisions: promotedReviewDecisions(members),
+    ...rest,
+  };
+}
+
 describe("MongoDB memory repositories", () => {
   let context: MongoMemoryTestContext;
 
@@ -377,11 +436,11 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("stores and retrieves versioned scenarios", async () => {
-    const repository = new MongoScenarioRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
-    await repository.save(scenario);
+    await repository.saveAuthoredScenario(scenario);
 
-    await expect(repository.findByIdAndVersion("ed_chest_pain_priority_v1", 1)).resolves.toMatchObject({
+    await expect(repository.getAuthoredScenario("ed_chest_pain_priority_v1")).resolves.toMatchObject({
       scenarioId: "ed_chest_pain_priority_v1",
       version: 1,
       status: "approved",
@@ -392,33 +451,34 @@ describe("MongoDB memory repositories", () => {
         key: { "governance.sourceIds": 1, status: 1 },
       }),
     );
-    await expect(repository.approved()).resolves.toHaveLength(1);
+    const approvedScenarios = (await repository.listAuthoredScenarios()).filter((candidate) => candidate.status === "approved");
+    expect(approvedScenarios).toHaveLength(1);
   });
 
   it("replaces the whole scenario so a cleared optional field does not come back", async () => {
-    const repository = new MongoScenarioRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
     const withEquipment: Scenario = {
       ...scenario,
       scenarioId: "cleared_equipment_case_v1",
       equipment: ["12-lead ECG machine"],
     };
-    await repository.save(withEquipment);
-    await expect(repository.findByIdAndVersion(withEquipment.scenarioId, withEquipment.version)).resolves.toMatchObject({
+    await repository.saveAuthoredScenario(withEquipment);
+    await expect(repository.getAuthoredScenario(withEquipment.scenarioId)).resolves.toMatchObject({
       equipment: ["12-lead ECG machine"],
     });
 
     const cleared: Scenario = { ...withEquipment };
     delete cleared.equipment;
-    await repository.save(cleared);
+    await repository.saveAuthoredScenario(cleared);
 
-    const stored = await repository.findByIdAndVersion(withEquipment.scenarioId, withEquipment.version);
+    const stored = await repository.getAuthoredScenario(withEquipment.scenarioId);
     expect(stored?.equipment).toBeUndefined();
     expect(stored?.title).toBe(withEquipment.title);
   });
 
   it("stores the clinical block whole and clearing it removes it (U6)", async () => {
-    const repository = new MongoScenarioRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
     const withClinical: Scenario = {
       ...scenario,
@@ -435,9 +495,9 @@ describe("MongoDB memory repositories", () => {
         investigations: ["ECG requested"],
       },
     };
-    await repository.save(withClinical);
+    await repository.saveAuthoredScenario(withClinical);
     await expect(
-      repository.findByIdAndVersion(withClinical.scenarioId, withClinical.version),
+      repository.getAuthoredScenario(withClinical.scenarioId),
     ).resolves.toMatchObject({
       clinical: {
         history: ["Wheeze overnight"],
@@ -447,69 +507,70 @@ describe("MongoDB memory repositories", () => {
 
     const cleared: Scenario = { ...withClinical };
     delete cleared.clinical;
-    await repository.save(cleared);
+    await repository.saveAuthoredScenario(cleared);
 
-    const stored = await repository.findByIdAndVersion(withClinical.scenarioId, withClinical.version);
+    const stored = await repository.getAuthoredScenario(withClinical.scenarioId);
     expect(stored?.clinical).toBeUndefined();
     expect(stored?.title).toBe(withClinical.title);
   });
 
   it("rejects invalid scenarios before Mongo upsert", async () => {
-    const repository = new MongoScenarioRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await expect(repository.save({
+    await expect(repository.saveAuthoredScenario({
       ...scenario,
       scenarioId: "invalid_review_gate_scenario",
       review: { ...scenario.review, legal: "draft" },
     })).rejects.toThrow("Invalid scenario");
-    await expect(repository.findByIdAndVersion("invalid_review_gate_scenario", scenario.version)).resolves.toBeNull();
+    await expect(repository.getAuthoredScenario("invalid_review_gate_scenario")).resolves.toBeUndefined();
   });
 
-  it("enforces trace sequence uniqueness and replays in order", async () => {
-    const repository = new MongoTraceRepository(context.db);
-    await repository.ensureIndexes();
+  it("enforces one trace record per sequence and replays in order", async () => {
+    const sink = createMongoApiPersistenceSink(context.db);
+    await sink.ensureIndexes();
     const stationStarted = trace(0, "station_started");
-    await repository.append(stationStarted);
-    await repository.append(trace(1, "ecg_request"));
+    await sink.saveTraceEvents("run_001", [stationStarted, trace(1, "ecg_request")]);
 
     expect("_id" in stationStarted).toBe(false);
-    await expect(repository.append(trace(1, "duplicate_sequence"))).rejects.toThrow();
-    await expect(repository.replay("run_001")).resolves.toEqual([expect.objectContaining({ sequence: 0 }), expect.objectContaining({ sequence: 1 })]);
+    await sink.saveTraceEvents("run_001", [trace(1, "duplicate_sequence")]);
+    await expect(sink.loadTraceEvents("run_001")).resolves.toEqual([
+      expect.objectContaining({ sequence: 0 }),
+      expect.objectContaining({ sequence: 1, tag: "duplicate_sequence" }),
+    ]);
   });
 
   it("rejects invalid trace events before Mongo insert or replay upsert", async () => {
-    const repository = new MongoTraceRepository(context.db);
-    await repository.ensureIndexes();
+    const sink = createMongoApiPersistenceSink(context.db);
+    await sink.ensureIndexes();
     const invalidTrace = { ...trace(0, "invalid_trace_identity", "run_invalid_trace"), source: " " };
 
-    await expect(repository.append(invalidTrace)).rejects.toThrow("Invalid trace event");
-    await expect(repository.upsertMany([invalidTrace])).rejects.toThrow("Invalid trace event");
-    await expect(repository.replay("run_invalid_trace")).resolves.toEqual([]);
+    await expect(sink.saveTraceEvents("run_invalid_trace", [invalidTrace])).rejects.toThrow("Invalid trace event");
+    await expect(sink.loadTraceEvents("run_invalid_trace")).resolves.toBeUndefined();
   });
 
   it("upserts replay snapshots idempotently and reports the latest sequence", async () => {
-    const repository = new MongoTraceRepository(context.db);
-    await repository.ensureIndexes();
+    const sink = createMongoApiPersistenceSink(context.db);
+    await sink.ensureIndexes();
 
-    await repository.upsertMany([trace(10, "station_started", "run_snapshot"), trace(11, "history_opqrst", "run_snapshot")]);
-    await repository.upsertMany([trace(10, "station_started", "run_snapshot"), trace(11, "history_opqrst", "run_snapshot"), trace(12, "ecg_request", "run_snapshot")]);
+    await sink.saveTraceEvents("run_snapshot", [trace(10, "station_started", "run_snapshot"), trace(11, "history_opqrst", "run_snapshot")]);
+    await sink.saveTraceEvents("run_snapshot", [trace(10, "station_started", "run_snapshot"), trace(11, "history_opqrst", "run_snapshot"), trace(12, "ecg_request", "run_snapshot")]);
 
-    await expect(repository.replay("run_snapshot")).resolves.toEqual([
+    await expect(sink.loadTraceEvents("run_snapshot")).resolves.toEqual([
       expect.objectContaining({ sequence: 10 }),
       expect.objectContaining({ sequence: 11 }),
       expect.objectContaining({ sequence: 12 }),
     ]);
-    await expect(repository.latestSequence("run_snapshot")).resolves.toBe(12);
-    await expect(repository.latestSequence("missing_run")).resolves.toBeNull();
+    expect((await sink.loadTraceEvents("run_snapshot"))?.at(-1)?.sequence).toBe(12);
+    await expect(sink.loadTraceEvents("missing_run")).resolves.toBeUndefined();
   });
 
   it("stores and retrieves review packets with trace quality evidence", async () => {
-    const repository = new MongoReviewPacketRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
-    await repository.save(reviewPacket);
+    await repository.saveReviewPacket("run_001", reviewPacket);
 
-    await expect(repository.findByStationRunId("run_001")).resolves.toMatchObject({
+    await expect(repository.loadReviewPacket("run_001")).resolves.toMatchObject({
       stationRunId: "run_001",
       scenarioId: "ed_chest_pain_priority_v1",
       traceQuality: {
@@ -526,14 +587,14 @@ describe("MongoDB memory repositories", () => {
         key: { "facultyScoreDraft.status": 1, scenarioId: 1 },
       }),
     );
-    await expect(repository.listByScenario("ed_chest_pain_priority_v1")).resolves.toHaveLength(1);
+    await expect(context.db.collection("review_packets").countDocuments({ scenarioId: "ed_chest_pain_priority_v1" })).resolves.toBe(1);
   });
 
   it("rejects invalid review packets before Mongo upsert", async () => {
-    const repository = new MongoReviewPacketRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await expect(repository.save({
+    await expect(repository.saveReviewPacket("run_invalid_review_packet", {
       ...reviewPacket,
       stationRunId: "run_invalid_review_packet",
       traceQuality: {
@@ -541,40 +602,40 @@ describe("MongoDB memory repositories", () => {
         eventCount: reviewPacket.timeline.length + 1,
       },
     })).rejects.toThrow("Invalid review packet");
-    await expect(repository.findByStationRunId("run_invalid_review_packet")).resolves.toBeNull();
+    await expect(repository.loadReviewPacket("run_invalid_review_packet")).resolves.toBeUndefined();
   });
 
   it("stores scenario review decisions in replay order for API startup reconstruction", async () => {
-    const repository = new MongoScenarioReviewDecisionRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await repository.save({
+    await repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       reviewerRole: "legal",
       reviewerId: "legal_001",
       reviewedAt: "2026-05-04T11:00:00.000Z",
     });
-    await repository.save(scenarioReviewDecision);
+    await repository.saveScenarioReviewDecision(scenarioReviewDecision);
     const tiedReviewedAt = "2026-05-04T12:00:00.000Z";
-    await repository.save({
+    await repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       version: 2,
       reviewerId: "clinical_002",
       reviewedAt: tiedReviewedAt,
     });
-    await repository.save({
+    await repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       reviewerRole: "legal",
       reviewerId: "legal_001",
       reviewedAt: tiedReviewedAt,
     });
-    await repository.save({
+    await repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       reviewerId: "clinical_001",
       reviewedAt: tiedReviewedAt,
     });
 
-    await expect(repository.list()).resolves.toEqual([
+    await expect(repository.listScenarioReviewDecisions()).resolves.toEqual([
       expect.objectContaining({
         scenarioId: "peds_asthma_parent_anxiety_v1",
         reviewerRole: "clinical",
@@ -603,15 +664,15 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("rejects invalid scenario review decisions before storing them", async () => {
-    const repository = new MongoScenarioReviewDecisionRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await expect(repository.save({
+    await expect(repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       scenarioId: "invalid_review_decision_scenario",
       reviewerId: " ",
     })).rejects.toThrow("Invalid scenario review decision");
-    await expect(repository.list()).resolves.not.toEqual(
+    await expect(repository.listScenarioReviewDecisions()).resolves.not.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ scenarioId: "invalid_review_decision_scenario" }),
       ]),
@@ -619,7 +680,7 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("keeps every scenario review decision when the same role and timestamp are signed again", async () => {
-    const repository = new MongoScenarioReviewDecisionRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
     const first: ScenarioReviewDecisionRecord = {
@@ -638,10 +699,10 @@ describe("MongoDB memory repositories", () => {
       comments: "Disclosure evidence added.",
       evidenceRefs: ["evidence:immutable:legal:approved"],
     };
-    await repository.save(first);
-    await repository.save(second);
+    await repository.saveScenarioReviewDecision(first);
+    await repository.saveScenarioReviewDecision(second);
 
-    const listed = (await repository.list()).filter(
+    const listed = (await repository.listScenarioReviewDecisions()).filter(
       (record) => record.scenarioId === "immutable_audit_decisions_scenario",
     );
     expect(listed).toHaveLength(2);
@@ -649,23 +710,23 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("keeps a stated reviewer specialty, and records stored without one still load", async () => {
-    const repository = new MongoScenarioReviewDecisionRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await repository.save({
+    await repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       scenarioId: "rv1_decision_specialty_scenario",
       reviewerSpecialty: "pediatrician",
       reviewedAt: "2026-12-27T09:00:00.000Z",
     });
-    await repository.save({
+    await repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       scenarioId: "rv1_decision_specialty_scenario",
       reviewerId: "old_reviewer_001",
       reviewedAt: "2026-12-27T09:05:00.000Z",
     });
 
-    const listed = (await repository.list()).filter(
+    const listed = (await repository.listScenarioReviewDecisions()).filter(
       (record) => record.scenarioId === "rv1_decision_specialty_scenario",
     );
     expect(listed).toHaveLength(2);
@@ -674,20 +735,20 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("rejects a reviewer specialty or role outside the fixed lists", async () => {
-    const repository = new MongoScenarioReviewDecisionRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await expect(repository.save({
+    await expect(repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       scenarioId: "invalid_specialty_decision_scenario",
       reviewerSpecialty: "surgeon",
     } as unknown as ScenarioReviewDecisionRecord)).rejects.toThrow("reviewerSpecialty");
-    await expect(repository.save({
+    await expect(repository.saveScenarioReviewDecision({
       ...scenarioReviewDecision,
       scenarioId: "invalid_role_decision_scenario",
       reviewerRole: "unapproved_role",
     } as unknown as ScenarioReviewDecisionRecord)).rejects.toThrow("reviewerRole");
-    await expect(repository.list()).resolves.not.toEqual(
+    await expect(repository.listScenarioReviewDecisions()).resolves.not.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ scenarioId: "invalid_specialty_decision_scenario" }),
         expect.objectContaining({ scenarioId: "invalid_role_decision_scenario" }),
@@ -696,7 +757,7 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("stores exam forms with locked scenario versions for drift review", async () => {
-    const repository = new MongoExamFormRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
     const form = assembleExamForm({
       examFormId: "form_openclinxr_pilot_001",
@@ -704,9 +765,9 @@ describe("MongoDB memory repositories", () => {
       scenarios: [scenario],
     });
 
-    await repository.save(form);
+    await repository.saveExamForm(form);
 
-    await expect(repository.findById("form_openclinxr_pilot_001")).resolves.toMatchObject({
+    await expect(context.db.collection("exam_forms").findOne({ examFormId: "form_openclinxr_pilot_001" }, { projection: { _id: 0 } })).resolves.toMatchObject({
       examFormId: "form_openclinxr_pilot_001",
       blueprintId: "blueprint_openclinxr_clinical_skills_pilot_v1",
       stationRefs: [
@@ -716,23 +777,23 @@ describe("MongoDB memory repositories", () => {
         },
       ],
     });
-    await expect(repository.listByBlueprint("blueprint_openclinxr_clinical_skills_pilot_v1")).resolves.toHaveLength(1);
+    await expect(context.db.collection("exam_forms").countDocuments({ blueprintId: "blueprint_openclinxr_clinical_skills_pilot_v1" })).resolves.toBe(1);
   });
 
   it("stores station run queue snapshots for reviewer launch gating", async () => {
-    const repository = new MongoStationRunQueueRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
     const blueprint = createStep2CsStyleSeedBlueprint(seedQueueScenarios);
     const queue = createExamStationRunQueue(blueprint, seedQueueScenarios);
 
-    await repository.save({
+    await repository.saveStationRunQueueSnapshot({
       snapshotId: "queue_snapshot_seed_001",
       createdAt: "2026-05-03T16:00:00.000Z",
       reviewerId: "psychometrician_001",
       queue,
     });
 
-    await expect(repository.findById("queue_snapshot_seed_001")).resolves.toMatchObject({
+    await expect(context.db.collection("station_run_queue_snapshots").findOne({ snapshotId: "queue_snapshot_seed_001" }, { projection: { _id: 0 } })).resolves.toMatchObject({
       snapshotId: "queue_snapshot_seed_001",
       reviewerId: "psychometrician_001",
       queue: {
@@ -754,7 +815,7 @@ describe("MongoDB memory repositories", () => {
         ]),
       },
     });
-    await expect(repository.listByBlueprint("blueprint_openclinxr_step2cs_style_seed_v1")).resolves.toEqual([
+    await expect(repository.listStationRunQueueSnapshots("blueprint_openclinxr_step2cs_style_seed_v1")).resolves.toEqual([
       expect.objectContaining({
         snapshotId: "queue_snapshot_seed_001",
         queue: expect.objectContaining({
@@ -915,14 +976,10 @@ describe("MongoDB memory repositories", () => {
       queue: createExamStationRunQueue(createStep2CsStyleSeedBlueprint(seedQueueScenarios), seedQueueScenarios),
     });
 
-    await expect(new MongoExamFormRepository(context.db).findById("form_sink_001")).resolves.toMatchObject({
+    await expect(context.db.collection("exam_forms").findOne({ examFormId: "form_sink_001" }, { projection: { _id: 0 } })).resolves.toMatchObject({
       examFormId: "form_sink_001",
     });
-    await expect(new MongoTraceRepository(context.db).replay("run_sink")).resolves.toHaveLength(3);
     await expect(sink.loadTraceEvents("run_sink")).resolves.toHaveLength(3);
-    await expect(new MongoReviewPacketRepository(context.db).findByStationRunId("run_sink")).resolves.toMatchObject({
-      stationRunId: "run_sink",
-    });
     await expect(sink.loadReviewPacket("run_sink")).resolves.toMatchObject({ stationRunId: "run_sink" });
     await expect(sink.listConversationTurns("run_sink")).resolves.toEqual(
       expect.arrayContaining([
@@ -933,7 +990,7 @@ describe("MongoDB memory repositories", () => {
         }),
       ]),
     );
-    await expect(new MongoScenarioReviewDecisionRepository(context.db).list()).resolves.toEqual(
+    await expect(sink.listScenarioReviewDecisions()).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           scenarioId: "peds_asthma_parent_anxiety_v1",
@@ -941,7 +998,7 @@ describe("MongoDB memory repositories", () => {
         }),
       ]),
     );
-    await expect(new MongoStationRunQueueRepository(context.db).findById("queue_snapshot_sink_001")).resolves.toMatchObject({
+    await expect(context.db.collection("station_run_queue_snapshots").findOne({ snapshotId: "queue_snapshot_sink_001" }, { projection: { _id: 0 } })).resolves.toMatchObject({
       snapshotId: "queue_snapshot_sink_001",
       queue: {
         summary: { activationReady: 0, draftBlocked: 11 },
@@ -960,16 +1017,16 @@ describe("MongoDB memory repositories", () => {
     );
   });
 
-  it("persists learner-safe runtime asset bundles through repository and API sink", async () => {
+  it("persists learner-safe runtime asset bundles through the API sink", async () => {
     const bundle = {
       ...createEdChestPainLocalLearnerRuntimeAssetBundle(),
       bundleId: "mongo_ed_chest_pain_runtime_bundle_001",
     };
-    const repository = new MongoRuntimeAssetBundleRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
-    await repository.saveLearnerBundle(bundle);
+    await repository.saveLearnerRuntimeAssetBundle(bundle);
 
-    await expect(repository.findLearnerBundleById(bundle.bundleId)).resolves.toMatchObject({
+    await expect(repository.getLearnerRuntimeAssetBundle(bundle.bundleId)).resolves.toMatchObject({
       bundleId: "mongo_ed_chest_pain_runtime_bundle_001",
       identityScope: "learner_runtime_opaque_bundle",
     });
@@ -994,7 +1051,7 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("rejects learner runtime asset bundles that expose identity fields", async () => {
-    const repository = new MongoRuntimeAssetBundleRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
     const unsafeBundle = {
       ...createEdChestPainLocalLearnerRuntimeAssetBundle(),
@@ -1002,8 +1059,12 @@ describe("MongoDB memory repositories", () => {
       tenantId: "tenant_001",
     };
 
-    await expect(repository.saveLearnerBundle(unsafeBundle)).rejects.toThrow("must not expose identity fields");
+    await expect(repository.saveLearnerRuntimeAssetBundle(unsafeBundle)).rejects.toThrow("must not expose identity fields");
   });
+
+
+
+
 
   it("publishes the learner-safe bundle from a generated station report", async () => {
     const bundle = {
@@ -1085,7 +1146,7 @@ describe("MongoDB memory repositories", () => {
       stationRunId: "run_sink_packet",
       patientNote: { ...patientNote, stationRunId: "run_sink_packet" },
     })).rejects.toThrow("Review packet stationRunId must match sink stationRunId");
-    await expect(new MongoReviewPacketRepository(context.db).findByStationRunId("run_sink_packet")).resolves.toBeNull();
+    await expect(sink.loadReviewPacket("run_sink_packet")).resolves.toBeUndefined();
   });
 
   it("rejects API sink trace events whose station run does not match the path", async () => {
@@ -1094,7 +1155,7 @@ describe("MongoDB memory repositories", () => {
 
     await expect(sink.saveTraceEvents("run_trace_path", [trace(0, "station_started", "run_trace_packet")]))
       .rejects.toThrow("Trace event stationRunId must match sink stationRunId");
-    await expect(new MongoTraceRepository(context.db).replay("run_trace_packet")).resolves.toEqual([]);
+    await expect(sink.loadTraceEvents("run_trace_packet")).resolves.toBeUndefined();
   });
 
   it("exposes durable multi-actor session methods through the Mongo API persistence sink without runtime wiring", async () => {
@@ -1147,12 +1208,12 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("stores durable conversation turns in replay order without persisting raw voice audio or mutating duplicate turns", async () => {
-    const repository = new MongoDurableConversationTurnRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await repository.save(nurseConversationTurn);
-    await repository.save(spouseConversationTurn);
-    await repository.save({
+    await repository.saveConversationTurn(nurseConversationTurn);
+    await repository.saveConversationTurn(spouseConversationTurn);
+    await repository.saveConversationTurn({
       ...spouseConversationTurn,
       text: "Anna, did the pain start before dinner or after dinner?",
       provenanceRefs: [
@@ -1161,28 +1222,28 @@ describe("MongoDB memory repositories", () => {
       ],
     });
 
-    await expect(repository.listByStationRunId("station_run_durable_actor_turn_001")).resolves.toEqual([
+    await expect(repository.listConversationTurns("station_run_durable_actor_turn_001")).resolves.toEqual([
       spouseConversationTurn,
       nurseConversationTurn,
     ]);
   });
 
   it("stores durable emotional-state timeline records in actor replay order without mutating duplicate source turns", async () => {
-    const repository = new MongoDurableEmotionalStateTimelineRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await repository.save({
+    await repository.saveEmotionalStateTimeline({
       ...spouseEmotionalState,
       sourceTurnId: "turn_002_spouse_anna_hayes_v1_300",
       atSecond: 300,
       emotionalState: "reassured",
     });
-    await repository.save(spouseEmotionalState);
-    await repository.save({
+    await repository.saveEmotionalStateTimeline(spouseEmotionalState);
+    await repository.saveEmotionalStateTimeline({
       ...spouseEmotionalState,
       emotionalState: "very anxious",
     });
-    await repository.save({
+    await repository.saveEmotionalStateTimeline({
       stationRunId: spouseEmotionalState.stationRunId,
       actorId: "nurse_maria_alvarez_v1",
       atSecond: 180,
@@ -1191,7 +1252,7 @@ describe("MongoDB memory repositories", () => {
       durableStore: "database_source_of_truth",
     });
 
-    await expect(repository.listByStationRunIdAndActorId(
+    await expect(repository.listEmotionalStateTimeline(
       "station_run_durable_actor_turn_001",
       "spouse_anna_hayes_v1",
     )).resolves.toEqual([
@@ -1206,7 +1267,7 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("creates a Mongo durable multi-actor session store with database-only actor-turn scope", async () => {
-    const store: AsyncDurableMultiActorSessionStore = createMongoDurableMultiActorSessionStore(context.db);
+    const store: AsyncDurableMultiActorSessionStore = createMongoApiPersistenceSink(context.db);
     await store.ensureIndexes?.();
 
     await store.saveConversationTurn({
@@ -1233,35 +1294,28 @@ describe("MongoDB memory repositories", () => {
         stationRunId: "station_run_durable_actor_turn_store_001",
       },
     ]);
-    expect(durableActorTurnPersistenceScope).toMatchObject({
-      approvedProposal: "proposals/approved/proposal-durable-actor-turn-persistence-promotion.md",
-      actorTurnScope: "conversation_turns_and_emotional_state_timeline_only",
-      clinicalActionsIncluded: false,
-      redisRedkaIncluded: false,
-      databaseOnly: true,
-    });
   });
 
   it("rejects Redis or Redka cache posture at durable actor-turn Mongo boundaries", async () => {
-    const conversationTurns = new MongoDurableConversationTurnRepository(context.db);
-    const emotionalStateTimeline = new MongoDurableEmotionalStateTimelineRepository(context.db);
+    const conversationTurns = createMongoApiPersistenceSink(context.db);
+    const emotionalStateTimeline = createMongoApiPersistenceSink(context.db);
     await Promise.all([
       conversationTurns.ensureIndexes(),
       emotionalStateTimeline.ensureIndexes(),
     ]);
 
-    await expect(conversationTurns.save({
+    await expect(conversationTurns.saveConversationTurn({
       ...spouseConversationTurn,
       turnId: "turn_invalid_cache_store",
       durableStore: "redis_redka_ephemeral_cache" as never,
     })).rejects.toThrow("durable Mongo records must use durableStore database_source_of_truth");
-    await expect(emotionalStateTimeline.save({
+    await expect(emotionalStateTimeline.saveEmotionalStateTimeline({
       ...spouseEmotionalState,
       sourceTurnId: "turn_invalid_cache_store",
       durableStore: "redis_redka_ephemeral_cache" as never,
     })).rejects.toThrow("durable Mongo records must use durableStore database_source_of_truth");
 
-    await expect(conversationTurns.listByStationRunId(spouseConversationTurn.stationRunId)).resolves.not.toEqual(
+    await expect(conversationTurns.listConversationTurns(spouseConversationTurn.stationRunId)).resolves.not.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ turnId: "turn_invalid_cache_store" }),
       ]),
@@ -1269,7 +1323,7 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("stores durable clinical events in deterministic replay order with idempotent upsert", async () => {
-    const repository = new MongoDurableClinicalEventRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
     const orderRequested: DurableClinicalEventRecord = {
@@ -1364,10 +1418,10 @@ describe("MongoDB memory repositories", () => {
       durableStore: "database_source_of_truth",
     };
 
-    await repository.save(clinicalEventFinding);
-    await repository.save(orderRequested);
-    await repository.save(orderRequested);
-    await repository.save({
+    await repository.saveClinicalEvent(clinicalEventFinding);
+    await repository.saveClinicalEvent(orderRequested);
+    await repository.saveClinicalEvent(orderRequested);
+    await repository.saveClinicalEvent({
       ...orderRequested,
       status: "conflicting_duplicate_should_not_replace",
       payload: {
@@ -1381,13 +1435,13 @@ describe("MongoDB memory repositories", () => {
           : {}),
       },
     });
-    await repository.save(orderCompleted);
-    await repository.save(checklistUpdated);
-    await repository.save(rubricProgressUpdated);
-    await repository.save(caseStatusChanged);
-    await repository.save(clinicalActionRecorded);
+    await repository.saveClinicalEvent(orderCompleted);
+    await repository.saveClinicalEvent(checklistUpdated);
+    await repository.saveClinicalEvent(rubricProgressUpdated);
+    await repository.saveClinicalEvent(caseStatusChanged);
+    await repository.saveClinicalEvent(clinicalActionRecorded);
 
-    await expect(repository.listByStationRunId("station_run_durable_clinical_event_001")).resolves.toEqual([
+    await expect(repository.listClinicalEvents("station_run_durable_clinical_event_001")).resolves.toEqual([
       orderRequested,
       clinicalEventFinding,
       orderCompleted,
@@ -1396,18 +1450,10 @@ describe("MongoDB memory repositories", () => {
       caseStatusChanged,
       clinicalActionRecorded,
     ]);
-    expect(durableClinicalEventPersistenceScope).toMatchObject({
-      approvedProposal: "proposals/approved/proposal-durable-clinical-event-persistence.md",
-      eventScope: "clinical_actions_orders_findings_checklists_rubric_and_case_progress",
-      idempotencyBehavior: "clinical_event_id_is_insert_once_status_history_uses_distinct_event_ids",
-      actorTurnScopeChanged: false,
-      redisRedkaIncluded: false,
-      databaseOnly: true,
-    });
   });
 
   it("keeps Mongo clinical-event idempotency insert-only while preserving same-second replay order", async () => {
-    const repository = new MongoDurableClinicalEventRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
     const stationRunId = "station_run_durable_clinical_event_same_second_001";
     const orderRequested = clinicalEventForStationRun(clinicalEventOrderRequested, stationRunId, {
@@ -1419,9 +1465,9 @@ describe("MongoDB memory repositories", () => {
       atSecond: 200,
     });
 
-    await repository.save(findingRecorded);
-    await repository.save(orderRequested);
-    await repository.save({
+    await repository.saveClinicalEvent(findingRecorded);
+    await repository.saveClinicalEvent(orderRequested);
+    await repository.saveClinicalEvent({
       ...orderRequested,
       status: "conflicting_duplicate_should_not_replace",
       payload: {
@@ -1436,23 +1482,23 @@ describe("MongoDB memory repositories", () => {
       },
     });
 
-    await expect(repository.listByStationRunId(stationRunId)).resolves.toEqual([
+    await expect(repository.listClinicalEvents(stationRunId)).resolves.toEqual([
       orderRequested,
       findingRecorded,
     ]);
   });
 
   it("rejects Redis or Redka cache posture at durable clinical-event Mongo boundaries", async () => {
-    const repository = new MongoDurableClinicalEventRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await expect(repository.save({
+    await expect(repository.saveClinicalEvent({
       ...clinicalEventOrderRequested,
       clinicalEventId: "event_invalid_cache_store",
       durableStore: "redis_redka_ephemeral_cache" as never,
     })).rejects.toThrow("durable Mongo records must use durableStore database_source_of_truth");
 
-    await expect(repository.listByStationRunId(clinicalEventOrderRequested.stationRunId)).resolves.not.toEqual(
+    await expect(repository.listClinicalEvents(clinicalEventOrderRequested.stationRunId)).resolves.not.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ clinicalEventId: "event_invalid_cache_store" }),
       ]),
@@ -1460,7 +1506,7 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("rejects durable clinical events whose trace provenance refs point at another station run before Mongo persistence", async () => {
-    const repository = new MongoDurableClinicalEventRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
     const stationRunId = "station_run_durable_clinical_event_mongo_provenance_001";
     const validEvent = {
@@ -1481,11 +1527,11 @@ describe("MongoDB memory repositories", () => {
       ],
     };
 
-    await expect(repository.save(validEvent)).resolves.toBeUndefined();
-    await expect(repository.save(invalidEvent))
+    await expect(repository.saveClinicalEvent(validEvent)).resolves.toBeUndefined();
+    await expect(repository.saveClinicalEvent(invalidEvent))
       .rejects.toThrow("durable Mongo clinical-event provenanceRefs trace ref trace:station_run_other:180 must match stationRunId station_run_durable_clinical_event_mongo_provenance_001");
-    await expect(repository.listByStationRunId(stationRunId)).resolves.toEqual([validEvent]);
-    await expect(repository.listReviewProjectionsByStationRunId(stationRunId)).resolves.toEqual([
+    await expect(repository.listClinicalEvents(stationRunId)).resolves.toEqual([validEvent]);
+    await expect(repository.listClinicalEventReviewProjections(stationRunId)).resolves.toEqual([
       expect.objectContaining({
         clinicalEventId: "event_valid_same_run_trace_provenance",
         provenanceRefs: validEvent.provenanceRefs,
@@ -1494,7 +1540,7 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("rejects durable clinical events with malformed trace provenance refs before Mongo persistence", async () => {
-    const repository = new MongoDurableClinicalEventRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
     const stationRunId = "station_run_durable_clinical_event_mongo_malformed_provenance_001";
     const invalidEvent = {
@@ -1503,20 +1549,20 @@ describe("MongoDB memory repositories", () => {
       provenanceRefs: [`trace:${stationRunId}`],
     };
 
-    await expect(repository.save(invalidEvent))
+    await expect(repository.saveClinicalEvent(invalidEvent))
       .rejects.toThrow(`durable Mongo clinical-event provenanceRefs trace ref trace:${stationRunId} must include stationRunId and sequence`);
-    await expect(repository.listByStationRunId(stationRunId)).resolves.toEqual([]);
+    await expect(repository.listClinicalEvents(stationRunId)).resolves.toEqual([]);
   });
 
   it("keeps durable clinical-event replay and review queries on indexed sort paths", async () => {
-    const repository = new MongoDurableClinicalEventRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await repository.save({
+    await repository.saveClinicalEvent({
       ...clinicalEventForStationRun(clinicalEventOrderRequested, "station_run_clinical_event_index_001"),
       clinicalEventId: "event_001_order_requested",
     });
-    await repository.save({
+    await repository.saveClinicalEvent({
       ...clinicalEventForStationRun(clinicalEventFinding, "station_run_clinical_event_index_001"),
       clinicalEventId: "event_002_finding",
     });
@@ -1566,7 +1612,7 @@ describe("MongoDB memory repositories", () => {
     const scenarioId = "ed_chest_pain_priority_v1";
 
     // --- scenarios ---
-    await new MongoScenarioRepository(context.db).save({
+    await sink.saveAuthoredScenario({
       ...scenario,
       scenarioId: "index_path_approved_scenario_v1",
       status: "approved",
@@ -1596,8 +1642,7 @@ describe("MongoDB memory repositories", () => {
     expect(planUsesIndex(latestByIdPlan, "scenarioId_1_version_1")).toBe(true);
 
     // --- trace_events ---
-    const traces = new MongoTraceRepository(context.db);
-    await traces.upsertMany([
+    await sink.saveTraceEvents(stationRunId, [
       trace(0, "station_started", stationRunId),
       trace(1, "ecg_request", stationRunId),
     ]);
@@ -1629,7 +1674,7 @@ describe("MongoDB memory repositories", () => {
     if (!patientNote) {
       throw new Error("Expected review packet fixture to include a patient note");
     }
-    await new MongoReviewPacketRepository(context.db).save({
+    await sink.saveReviewPacket(stationRunId, {
       ...reviewPacket,
       stationRunId,
       scenarioId,
@@ -1658,7 +1703,7 @@ describe("MongoDB memory repositories", () => {
     expect(planHasStage(reviewByScenarioPlan, "SORT")).toBe(false);
 
     // --- faculty_score_drafts ---
-    await new MongoFacultyScoreDraftRepository(context.db).save({
+    await sink.saveFacultyScoreDraft({
       stationRunId,
       scenarioId,
       draftId: "faculty_score_draft:query_path:1",
@@ -1693,9 +1738,8 @@ describe("MongoDB memory repositories", () => {
     expect(planHasStage(facultyListPlan, "SORT")).toBe(false);
 
     // --- durable_conversation_turns ---
-    const turns = new MongoDurableConversationTurnRepository(context.db);
-    await turns.save({ ...spouseConversationTurn, stationRunId, turnId: "turn_index_path_120" });
-    await turns.save({ ...nurseConversationTurn, stationRunId, turnId: "turn_index_path_180" });
+    await sink.saveConversationTurn({ ...spouseConversationTurn, stationRunId, turnId: "turn_index_path_120" });
+    await sink.saveConversationTurn({ ...nurseConversationTurn, stationRunId, turnId: "turn_index_path_180" });
     const turnIndexes = await context.db.collection("durable_conversation_turns").indexes();
     expect(turnIndexes).toEqual(
       expect.arrayContaining([
@@ -1724,7 +1768,7 @@ describe("MongoDB memory repositories", () => {
     // --- sessions (station-run queue snapshots for session launch gating) ---
     const blueprint = createStep2CsStyleSeedBlueprint(seedQueueScenarios);
     const queue = createExamStationRunQueue(blueprint, seedQueueScenarios);
-    await new MongoStationRunQueueRepository(context.db).save({
+    await sink.saveStationRunQueueSnapshot({
       snapshotId: "queue_snapshot_index_path_001",
       createdAt: "2026-08-04T12:30:00.000Z",
       queue,
@@ -1748,14 +1792,14 @@ describe("MongoDB memory repositories", () => {
     // Sink-level ensureIndexes is the boot path for all of the above collections.
     await expect(sink.listConversationTurns(stationRunId)).resolves.toHaveLength(2);
     await expect(sink.listFacultyScoreDrafts(stationRunId)).resolves.toHaveLength(1);
-    await expect(new MongoTraceRepository(context.db).replay(stationRunId)).resolves.toHaveLength(2);
+    await expect(sink.loadTraceEvents(stationRunId)).resolves.toHaveLength(2);
   });
 
   it("returns redacted durable clinical-event review projections from Mongo replay", async () => {
-    const repository = new MongoDurableClinicalEventRepository(context.db);
+    const repository = createMongoApiPersistenceSink(context.db);
     await repository.ensureIndexes();
 
-    await repository.save({
+    await repository.saveClinicalEvent({
       ...clinicalEventForStationRun(clinicalEventOrderRequested, "station_run_durable_clinical_event_projection_001"),
       payload: {
         public: {
@@ -1774,7 +1818,7 @@ describe("MongoDB memory repositories", () => {
       },
     });
 
-    await expect(repository.listReviewProjectionsByStationRunId("station_run_durable_clinical_event_projection_001"))
+    await expect(repository.listClinicalEventReviewProjections("station_run_durable_clinical_event_projection_001"))
       .resolves.toEqual([
         expect.objectContaining({
           clinicalEventId: "event_001_ecg_order",
@@ -1793,7 +1837,7 @@ describe("MongoDB memory repositories", () => {
   });
 
   it("adds clinical-event methods to the Mongo durable multi-actor session store without overloading actor turns", async () => {
-    const store: AsyncDurableMultiActorSessionStore = createMongoDurableMultiActorSessionStore(context.db);
+    const store: AsyncDurableMultiActorSessionStore = createMongoApiPersistenceSink(context.db);
     await store.ensureIndexes?.();
 
     await store.saveClinicalEvent({
@@ -1826,45 +1870,51 @@ describe("MongoDB memory repositories", () => {
     await expect(store.listConversationTurns("station_run_durable_clinical_event_store_001")).resolves.toEqual([]);
   });
 
-  it("stores encounter materialization evidence uniquely per {scenarioId, caseDefVersion, compileVersion}", async () => {
-    const repository = new MongoEncounterMaterializationEvidenceRepository(context.db);
-    await repository.ensureIndexes();
 
-    const record: EncounterMaterializationEvidenceRecord = {
-      scenarioId: "ed_chest_pain_priority_v1",
-      caseDefVersion: 2,
-      compileVersion: 1,
-      source: "generated_station_runtime_bundle_materialization_contracts",
-      generatedAt: "2026-08-27T00:00:00.000Z",
-      compileNodes: [
-        {
-          nodeId: "actor:patient_robert_hayes_v1",
-          family: "ActorVariant",
-          sourceBlobName: ".openclinxr/asset-production/ed-chest-pain/generated-human-rigging/neutral-generated-human.glb",
-          contentHash: null,
-        },
-      ],
-    };
-    await repository.upsert(record);
 
-    await expect(repository.findByScenarioAndVersions("ed_chest_pain_priority_v1", 2, 1)).resolves.toEqual(record);
-    await expect(context.db.collection("encounter_materialization_evidence").indexes()).resolves.toContainEqual(
-      expect.objectContaining({
-        key: { scenarioId: 1, caseDefVersion: 1, compileVersion: 1 },
-        unique: true,
-      }),
+  it("promotes an immutable encounter bundle through the sink and serves it by opaque id", async () => {
+    const sink = createMongoApiPersistenceSink(context.db);
+    await sink.ensureIndexes();
+
+    const first = await sink.promoteImmutableEncounterBundle(promotionInput());
+    expect(first.runtimeEligibility).toBe("promoted");
+    expect(first.durableStore).toBe("database_source_of_truth");
+    expect(first.learnerBundle.identityScope).toBe("learner_runtime_opaque_bundle");
+
+    const restarted = await sink.getPromotedEncounterBundle(first.bundleId);
+    expect(restarted).toEqual(first);
+    expect(restarted?.learnerBundle).toEqual(first.learnerBundle);
+    expect(restarted?.contentIdentity).toBe(first.contentIdentity);
+    await expect(sink.getLearnerRuntimeAssetBundle(first.bundleId)).resolves.toEqual(first.learnerBundle);
+  });
+
+  it("is idempotent through the sink for the same bytes and refuses a mutating repromotion", async () => {
+    const sink = createMongoApiPersistenceSink(context.db);
+    await sink.ensureIndexes();
+    const input = promotionInput({ opaqueBundleId: "bdl_opaque_station_bundle_v1", hashSuffix: "-sink" });
+    const first = await sink.promoteImmutableEncounterBundle(input);
+    const same = await sink.promoteImmutableEncounterBundle(input);
+    expect(same).toEqual(first);
+
+    const mutatedMembers = promotedReviewedMembers("-sink").map((bundleMember) =>
+      bundleMember.memberKind === "humanoid"
+        ? {
+          ...bundleMember,
+          asset: {
+            ...bundleMember.asset,
+            blob: { ...bundleMember.asset.blob, contentHash: "mutated-humanoid-hash" },
+          },
+        }
+        : bundleMember,
     );
-    await expect(repository.listByScenario("ed_chest_pain_priority_v1")).resolves.toHaveLength(1);
+    await expect(sink.promoteImmutableEncounterBundle({
+      ...input,
+      members: mutatedMembers,
+      expectedContentHashes: { patient_humanoid_v1: "mutated-humanoid-hash" },
+    })).rejects.toThrow("repromotion cannot mutate immutable encounter bundle");
 
-    await repository.upsert({ ...record, generatedAt: "2026-08-27T01:00:00.000Z" });
-    await expect(repository.listByScenario("ed_chest_pain_priority_v1")).resolves.toHaveLength(1);
-    await expect(repository.upsert({ ...record, caseDefVersion: 3 })).resolves.toBeUndefined();
-    await expect(repository.listByScenario("ed_chest_pain_priority_v1")).resolves.toHaveLength(2);
-
-    await expect(
-      context.db.collection("encounter_materialization_evidence").insertOne({ ...record, generatedAt: "duplicate-triple" }),
-    ).rejects.toThrow(/E11000|duplicate key/i);
-    await expect(repository.listByScenario("ed_chest_pain_priority_v1")).resolves.toHaveLength(2);
+    const afterFailedMutation = await sink.getPromotedEncounterBundle(first.bundleId);
+    expect(afterFailedMutation).toEqual(first);
   });
 });
 

@@ -9,7 +9,7 @@ import {
 import type { LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { assertLearnerSafeRuntimeAssetBundle, assertNonblankMongoField } from "./mongo-helpers.js";
 
-export type PromotedEncounterBundleRepositoryBackend = "memory" | "mongodb";
+export type PromotedEncounterBundleRepositoryBackend = "mongodb";
 
 export type PromotedEncounterBundleRecord = {
   bundleId: string;
@@ -82,29 +82,6 @@ class PromotedEncounterBundleRepositoryCore {
   }
 }
 
-export class MemoryPromotedEncounterBundleRepository extends PromotedEncounterBundleRepositoryCore {
-  constructor() {
-    const documents = new Map<string, PromotedEncounterBundleRecord>();
-    super("memory", {
-      async ensureIndexes() {
-        return;
-      },
-      async load(bundleId) {
-        return documents.get(bundleId) ?? null;
-      },
-      async insertFirst(record) {
-        const existing = documents.get(record.bundleId);
-        if (existing) {
-          return cloneJson(existing);
-        }
-        const stored = cloneJson(record);
-        documents.set(record.bundleId, stored);
-        return cloneJson(stored);
-      },
-    });
-  }
-}
-
 export class MongoPromotedEncounterBundleRepository extends PromotedEncounterBundleRepositoryCore {
   constructor(db: Db) {
     const collection = db.collection<PromotedEncounterBundleRecord>("promoted_encounter_bundles");
@@ -136,14 +113,6 @@ export class MongoPromotedEncounterBundleRepository extends PromotedEncounterBun
       },
     });
   }
-}
-
-export function createPromotedEncounterBundleRepository(
-  db?: Db,
-): PromotedEncounterBundleRepositoryCore {
-  return db
-    ? new MongoPromotedEncounterBundleRepository(db)
-    : new MemoryPromotedEncounterBundleRepository();
 }
 
 function cloneJson<T>(value: T): T {

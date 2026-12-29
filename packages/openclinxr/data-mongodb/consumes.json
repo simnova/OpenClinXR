@@ -140,48 +140,8 @@
         "via": "own-test"
       },
       {
-        "name": "createExamRunLedger",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "createMongoApiPersistenceSink",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "createMongoDurableMultiActorSessionStore",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "createMongoExamPersistence",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "durableActorTurnPersistenceScope",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "durableClinicalEventPersistenceScope",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "EncounterMaterializationEvidenceRecord",
         "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "examRunLedgerClaimBoundary",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "examRunLedgerNotEvidenceFor",
-        "kind": "runtime",
         "via": "own-test"
       },
       {
@@ -201,11 +161,6 @@
       },
       {
         "name": "MongoDurableEmotionalStateTimelineRepository",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "MongoEncounterMaterializationEvidenceRepository",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -255,13 +210,53 @@
         "via": "own-test"
       },
       {
-        "name": "saveLearnerRuntimeAssetBundleFromGeneratedReport",
+        "name": "ScenarioReviewDecisionRecord",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "createExamRunLedger",
         "kind": "runtime",
         "via": "own-test"
       },
       {
-        "name": "ScenarioReviewDecisionRecord",
-        "kind": "type",
+        "name": "createMongoApiPersistenceSink",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createMongoDurableMultiActorSessionStore",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createMongoExamPersistence",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "durableActorTurnPersistenceScope",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "durableClinicalEventPersistenceScope",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "examRunLedgerClaimBoundary",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "examRunLedgerNotEvidenceFor",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "saveLearnerRuntimeAssetBundleFromGeneratedReport",
+        "kind": "runtime",
         "via": "own-test"
       }
     ]

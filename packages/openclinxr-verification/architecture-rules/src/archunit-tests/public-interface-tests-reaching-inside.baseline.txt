@@ -14,10 +14,8 @@ packages/openclinxr/arena/physics-touch-contract/src/__tests__/real-engine-loade
 packages/openclinxr/arena/physics-touch-contract/src/physics-touch-contract.test.ts
 packages/openclinxr/asset-registry/src/the-declared-equipment-resolves-a-trellis-bake-url.test.ts
 packages/openclinxr/data-mongodb/src/actor-turn-execution-ledger.test.ts
-packages/openclinxr/data-mongodb/src/actor-turn-execution-repository.test.ts
 packages/openclinxr/data-mongodb/src/exam-run-ledger.test.ts
 packages/openclinxr/data-mongodb/src/mongodb-repositories.integration.test.ts
-packages/openclinxr/data-mongodb/src/promoted-encounter-bundle-repository.test.ts
 packages/openclinxr/data-sources-mongoose-models/src/encounter-asset-generation-job-repository.test.ts
 packages/openclinxr/data-sources-mongoose-models/src/mongoose-memory-context.test.ts
 packages/openclinxr/domain/src/scenario-bank-lifecycle.test.ts

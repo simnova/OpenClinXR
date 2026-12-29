@@ -17,7 +17,7 @@ export class MongoScenarioRepository {
   async ensureIndexes(): Promise<void> {
     await this.collection.createIndex({ scenarioId: 1, version: 1 }, { unique: true });
     await this.collection.createIndex({ status: 1 });
-    // approved() / status-filtered bank list: equality on status + sort scenarioId, version
+    // status-filtered bank list: equality on status + sort scenarioId, version
     await this.collection.createIndex({ status: 1, scenarioId: 1, version: 1 });
     await this.collection.createIndex({ "governance.sourceIds": 1, status: 1 });
   }
@@ -36,14 +36,6 @@ export class MongoScenarioRepository {
       scenario,
       { upsert: true },
     );
-  }
-
-  async findByIdAndVersion(scenarioId: string, version: number): Promise<Scenario | null> {
-    return this.collection.findOne({ scenarioId, version }, { projection: { _id: 0 } });
-  }
-
-  async approved(): Promise<Scenario[]> {
-    return this.collection.find({ status: "approved" }, { projection: { _id: 0 } }).sort({ scenarioId: 1, version: 1 }).toArray();
   }
 
   async listAll(): Promise<Scenario[]> {
@@ -68,11 +60,6 @@ export class MongoTraceRepository {
     await this.collection.createIndex({ stationRunId: 1, tag: 1 });
   }
 
-  async append(event: TraceEvent): Promise<void> {
-    assertValidTraceEvent(event);
-    await this.collection.insertOne(cloneTraceEventForMongo(event));
-  }
-
   async upsertMany(events: TraceEvent[]): Promise<void> {
     if (events.length === 0) {
       return;
@@ -95,10 +82,6 @@ export class MongoTraceRepository {
     return this.collection.find({ stationRunId }, { projection: { _id: 0 } }).sort({ sequence: 1 }).toArray();
   }
 
-  async latestSequence(stationRunId: string): Promise<number | null> {
-    const latest = await this.collection.find({ stationRunId }, { projection: { _id: 0, sequence: 1 } }).sort({ sequence: -1 }).limit(1).next();
-    return latest?.sequence ?? null;
-  }
 }
 
 export class MongoReviewPacketRepository {
@@ -111,7 +94,7 @@ export class MongoReviewPacketRepository {
   async ensureIndexes(): Promise<void> {
     await this.collection.createIndex({ stationRunId: 1 }, { unique: true });
     await this.collection.createIndex({ scenarioId: 1 });
-    // listByScenario: equality on scenarioId + sort stationRunId
+    // scenarioId equality + sort stationRunId
     await this.collection.createIndex({ scenarioId: 1, stationRunId: 1 });
     await this.collection.createIndex({ "facultyScoreDraft.status": 1, scenarioId: 1 });
   }
@@ -133,9 +116,6 @@ export class MongoReviewPacketRepository {
     return this.collection.findOne({ stationRunId }, { projection: { _id: 0 } });
   }
 
-  async listByScenario(scenarioId: string): Promise<ReviewPacket[]> {
-    return this.collection.find({ scenarioId }, { projection: { _id: 0 } }).sort({ stationRunId: 1 }).toArray();
-  }
 }
 
 export class MongoScenarioReviewDecisionRepository {
