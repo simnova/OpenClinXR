@@ -7,6 +7,7 @@ import { ApiApplication, type ApiApp, type ApiAppContext } from "@openclinxr/res
 import { registerReviewRoutes } from "@openclinxr/rest";
 import { registerEncounterSessionRoutes } from "@openclinxr/rest";
 import { registerExamRoomTicketRoutes } from "@openclinxr/rest";
+import { registerExamCodeRoutes } from "@openclinxr/rest";
 import { registerSessionRoutes } from "@openclinxr/rest";
 import { registerCapabilityJobRoutes } from "@openclinxr/rest";
 import { registerAuthoringRoutes } from "@openclinxr/rest";
@@ -123,6 +124,7 @@ function registerAllRoutes(app: ApiApp, ctx: ApiAppContext): void {
   registerDialogueSeedAuthoringRoutes(app, ctx);
   registerCapabilityJobRoutes(app, ctx);
   registerExamRoomTicketRoutes(app, ctx);
+  registerExamCodeRoutes(app, ctx);
   registerSessionRoutes(app, ctx);
   registerEncounterSessionRoutes(app, ctx);
   registerReviewRoutes(app, ctx);

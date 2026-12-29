@@ -83,4 +83,45 @@ describe("API start-up auth posture", () => {
     const body = (await ticket.json()) as { ticket: string; expiresAt: number };
     expect(body.expiresAt).toBeGreaterThan(Math.floor(Date.now() / 1000));
   });
+
+  it("SIGN3: a hosted learner signs in with a faculty-made exam code, and withdrawal stops the token", async () => {
+    stubHostedEnv();
+    const startup = createOpenClinXrApiStartup().startUp();
+    const faculty = { subject: "faculty_1", role: "faculty" } as const;
+    const facultyHeaders = {
+      "content-type": "application/json",
+      authorization: `Bearer ${signAuthToken({ identity: faculty, secret: HOSTED_SECRET })}`,
+    };
+
+    const created = await startup.fetch(new Request("http://localhost/exam-codes", {
+      method: "POST",
+      headers: facultyHeaders,
+      body: JSON.stringify({ examFormId: "form_openclinxr_pilot_001", learnerLabel: "Seat 2" }),
+    }));
+    expect(created.status).toBe(201);
+    const createdBody = (await created.json()) as { code: string; codeId: string };
+
+    const signIn = await startup.fetch(new Request("http://localhost/exam-codes/sign-in", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: createdBody.code.toLowerCase() }),
+    }));
+    expect(signIn.status).toBe(200);
+    const signInBody = (await signIn.json()) as { accessToken: string; learnerId: string };
+    expect(signInBody.learnerId).not.toBe("Seat 2");
+
+    const learnerHeaders = { authorization: `Bearer ${signInBody.accessToken}` };
+    const providers = await startup.fetch(new Request("http://localhost/providers/health", { headers: learnerHeaders }));
+    expect(providers.status).toBe(200);
+
+    const withdrawn = await startup.fetch(new Request(`http://localhost/exam-codes/${createdBody.codeId}/withdraw`, {
+      method: "POST",
+      headers: facultyHeaders,
+      body: "{}",
+    }));
+    expect(withdrawn.status).toBe(200);
+
+    const afterWithdraw = await startup.fetch(new Request("http://localhost/providers/health", { headers: learnerHeaders }));
+    expect(afterWithdraw.status).toBe(401);
+  });
 });
