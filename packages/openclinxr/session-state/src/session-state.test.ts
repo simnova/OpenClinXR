@@ -1,8 +1,7 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { buildActorModelContext, createMultiActorClinicalSession, type DurableClinicalEventRecord, projectDurableClinicalEventForReview, recordClinicalAction, routeActorInteraction } from "./index.js";
+import { buildActorModelContext, createMultiActorClinicalSession, type DurableClinicalEventRecord, projectDurableClinicalEventForReview, recordClinicalAction, routeActorInteraction } from "@openclinxr/session-state";
 import { createActorInteractionRoutedMessage, createActorInteractionRouteMessage, createSessionStateClinicalEventMessage, createSessionStateSnapshotMessage, createSpatialActorTransformMessage, evaluateSessionStateWebSocketMessageDesign } from "./session-messaging.js";
-import type { DurableClinicalEventKind } from "./types.js";
 
 describe("session state", () => {
   it("creates actor state from scenario actors without claiming realtime sync or clinical validity", () => {
@@ -271,7 +270,7 @@ describe("session state", () => {
       ["event_005_case_escalation", "case_status_changed", "escalated"],
       ["event_006_clinical_action", "clinical_action_recorded", "observed"],
     ]);
-    expect(new Set(projections.map((event) => event.eventKind))).toEqual(new Set<DurableClinicalEventKind>([
+    expect(new Set(projections.map((event) => event.eventKind))).toEqual(new Set<DurableClinicalEventRecord["eventKind"]>([
       "clinical_action_recorded",
       "order_status_changed",
       "finding_recorded",
@@ -586,7 +585,7 @@ function clinicalEvent(input: {
   clinicalEventId: string;
   stationRunId: string;
   atSecond: number;
-  eventKind: DurableClinicalEventKind;
+  eventKind: DurableClinicalEventRecord["eventKind"];
   label: string;
   actorId?: string;
   traceTag?: string;

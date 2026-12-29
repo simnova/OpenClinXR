@@ -150,8 +150,6 @@ packages/openclinxr/scenario-runtime/src/exam-run-bridge.test.ts
 packages/openclinxr/scenario-runtime/src/provider-support.test.ts
 packages/openclinxr/scenario-runtime/src/scenario-runtime.test.ts
 packages/openclinxr/scenario-runtime/src/the-assembled-exam-emits-replayable-phase-transitions.test.ts
-packages/openclinxr/session-state/src/attempt-manifest/durable-attempt-manifest.test.ts
-packages/openclinxr/session-state/src/encounter-bundle-selection/durable-pins.test.ts
 packages/openclinxr/session-state/src/session-state.test.ts
 packages/openclinxr/shared-schemas/src/child-safety.test.ts
 packages/openclinxr/shared-schemas/src/face-phenotype/hair-pigment-schema.test.ts

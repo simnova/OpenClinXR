@@ -19,5 +19,4 @@ export {
   createDurableExamFormEncounterBundlePins,
   inspectLaunchCatalog,
   launchPinnedStationAssetsFromPort,
-  LocalTestExamFormEncounterBundlePinStore,
 } from "./durable-pins.js";

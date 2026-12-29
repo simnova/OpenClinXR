@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   createDurableExamFormEncounterBundlePins,
-  LocalTestExamFormEncounterBundlePinStore,
-} from "./durable-pins.js";
-import type { DurablePromotedEncounterBundleLookupEntry } from "./types.js";
+  launchPinnedStationAssetsFromPort,
+} from "@openclinxr/session-state";
+
+type CatalogEntry = Parameters<typeof launchPinnedStationAssetsFromPort>[1]["catalog"][number];
 
 const ED_SCENARIO = "ed_chest_pain_priority_v1";
 const PEDS_SCENARIO = "peds_asthma_parent_anxiety_v1";
@@ -12,28 +13,25 @@ const PEDS_SLOT = "station_002_peds_asthma_parent_anxiety_v1";
 const ED_BUNDLE = "bdl_ed_chest_pain_opaque_v1";
 const PEDS_BUNDLE = "bdl_peds_asthma_opaque_v1";
 
-describe("local test exam-form encounter-bundle pin store", () => {
-  it("persists pins as test_local_memory and never as database_source_of_truth", async () => {
-    const store = new LocalTestExamFormEncounterBundlePinStore();
-    const persisted = await store.persist({
+describe("durable exam-form encounter-bundle pins", () => {
+  it("tags pins as test_local_memory and never as database_source_of_truth", () => {
+    const persisted = createDurableExamFormEncounterBundlePins({
       examFormId: "form_two_archetype_pilot",
       pins: [edPin(), pedsPin()],
-    });
-    expect(store.backend).toBe("test_local_memory");
-    expect(store.durableStore).toBe("test_local_memory");
+    }, "test_local_memory");
     expect(persisted.durableStore).toBe("test_local_memory");
     expect(persisted.pins.every((pin) => pin.durableStore === "test_local_memory")).toBe(true);
     expect(persisted.pins.map((pin) => pin.bundleId)).toEqual([ED_BUNDLE, PEDS_BUNDLE]);
   });
 
   it("fails closed on stale, blocked, missing, and identity-mismatched catalog rows", async () => {
-    const store = new LocalTestExamFormEncounterBundlePinStore();
-    await store.persist({
+    const record = createDurableExamFormEncounterBundlePins({
       examFormId: "form_two_archetype_pilot",
       pins: [edPin(), pedsPin()],
-    });
+    }, "test_local_memory");
+    const port = { load: async () => record };
 
-    const stale = await store.launchPinnedStationAssets({
+    const stale = await launchPinnedStationAssetsFromPort(port, {
       examFormId: "form_two_archetype_pilot",
       slotId: ED_SLOT,
       catalog: [{ ...edCatalog(), contentIdentity: "cid_other" }],
@@ -43,7 +41,7 @@ describe("local test exam-form encounter-bundle pin store", () => {
       expect(stale.blockers).toContain(`station:${ED_SLOT}:stale`);
     }
 
-    const blocked = await store.launchPinnedStationAssets({
+    const blocked = await launchPinnedStationAssetsFromPort(port, {
       examFormId: "form_two_archetype_pilot",
       slotId: ED_SLOT,
       catalog: [{ ...edCatalog(), runtimeEligibility: "blocked" }],
@@ -53,7 +51,7 @@ describe("local test exam-form encounter-bundle pin store", () => {
       expect(blocked.blockers).toContain(`station:${ED_SLOT}:blocked`);
     }
 
-    const missing = await store.launchPinnedStationAssets({
+    const missing = await launchPinnedStationAssetsFromPort(port, {
       examFormId: "form_two_archetype_pilot",
       slotId: ED_SLOT,
       catalog: [pedsCatalog()],
@@ -63,7 +61,7 @@ describe("local test exam-form encounter-bundle pin store", () => {
       expect(missing.blockers).toContain(`station:${ED_SLOT}:missing`);
     }
 
-    const mismatch = await store.launchPinnedStationAssets({
+    const mismatch = await launchPinnedStationAssetsFromPort(port, {
       examFormId: "form_two_archetype_pilot",
       slotId: ED_SLOT,
       catalog: [{ ...edCatalog(), scenarioId: PEDS_SCENARIO }],
@@ -108,7 +106,7 @@ function pedsPin() {
   };
 }
 
-function edCatalog(): DurablePromotedEncounterBundleLookupEntry {
+function edCatalog(): CatalogEntry {
   return {
     bundleId: ED_BUNDLE,
     scenarioId: ED_SCENARIO,
@@ -120,7 +118,7 @@ function edCatalog(): DurablePromotedEncounterBundleLookupEntry {
   };
 }
 
-function pedsCatalog(): DurablePromotedEncounterBundleLookupEntry {
+function pedsCatalog(): CatalogEntry {
   return {
     bundleId: PEDS_BUNDLE,
     scenarioId: PEDS_SCENARIO,

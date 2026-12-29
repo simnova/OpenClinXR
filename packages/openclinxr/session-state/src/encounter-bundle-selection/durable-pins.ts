@@ -81,33 +81,6 @@ export async function launchPinnedStationAssetsFromPort(
   };
 }
 
-/**
- * In-process adapter for package tests. Never a database source of truth.
- */
-export class LocalTestExamFormEncounterBundlePinStore implements ExamFormEncounterBundlePinPersistencePort {
-  readonly backend = "test_local_memory" as const;
-  readonly durableStore = "test_local_memory" as const;
-  private readonly documents = new Map<string, DurableExamFormEncounterBundlePins>();
-
-  async persist(input: PersistExamFormEncounterBundlePinsInput): Promise<DurableExamFormEncounterBundlePins> {
-    const record = createDurableExamFormEncounterBundlePins(input, this.durableStore);
-    if (record.durableStore !== "test_local_memory") {
-      throw new Error("local test pin store must not use database_source_of_truth");
-    }
-    this.documents.set(record.examFormId, cloneJson(record));
-    return cloneJson(record);
-  }
-
-  async load(examFormId: string): Promise<DurableExamFormEncounterBundlePins | null> {
-    const found = this.documents.get(requireNonblank(examFormId, "examFormId"));
-    return found ? cloneJson(found) : null;
-  }
-
-  async launchPinnedStationAssets(input: LaunchPinnedStationAssetsInput): Promise<LaunchPinnedStationAssetsResult> {
-    return launchPinnedStationAssetsFromPort(this, input);
-  }
-}
-
 export function inspectLaunchCatalog(
   pin: DurableExamStationEncounterBundlePin,
   entry: DurablePromotedEncounterBundleLookupEntry,
@@ -177,10 +150,6 @@ function freezeForm(form: DurableExamFormEncounterBundlePins): DurableExamFormEn
     pins: Object.freeze([...form.pins]),
     notEvidenceFor: durableExamStationEncounterBundlePinNotEvidenceFor,
   });
-}
-
-function cloneJson<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
 }
 
 function requireNonblank(value: string, label: string): string {
