@@ -318,15 +318,18 @@ export type RecipeGraph = {
   /**
    * Per-phrase equipment binding for this case (from
    * @openclinxr/equipment-binding): every authored equipment phrase with its
-   * status — found with its item, ambiguous with candidates kept, not
-   * available, or deliberately left out. Unmatched lines are named here
+   * status — found with its item, found but not placed in this room,
+   * ambiguous with candidates kept, not available, or deliberately left
+   * out. Unmatched lines are named here
    * instead of being dropped silently.
    */
   equipmentBinding?: Array<{
     authoredPhrase: string;
-    status: "found" | "ambiguous" | "not_available" | "intentionally_absent";
+    status: "found" | "found_not_placed" | "ambiguous" | "not_available" | "intentionally_absent";
     boundEquipmentId: string | null;
+    boundEquipmentLabel: string | null;
     candidateEquipmentIds: string[];
+    candidateEquipmentLabels: string[];
   }>;
 };
 

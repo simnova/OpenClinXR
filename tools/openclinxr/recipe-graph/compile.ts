@@ -2257,6 +2257,7 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
   // build output instead of vanishing. Node attachment above keeps the
   // factory's exact-subject rule unchanged.
   const equipmentBinding = bindScenarioEquipment({
+    scenarioId,
     equipment: Array.isArray(scenario["equipment"])
       ? (scenario["equipment"] as string[])
       : undefined,

@@ -278,10 +278,11 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
     const bindingByPhrase = new Map(
       (graph.equipmentBinding ?? []).map((row) => [row.authoredPhrase, row]),
     );
-    expect(bindingByPhrase.get("privacy curtain")?.status).toBe("found");
+    expect(bindingByPhrase.get("privacy curtain")?.status).toBe("found_not_placed");
     expect(bindingByPhrase.get("privacy curtain")?.boundEquipmentId).toBe("privacy_curtain_equipment");
     expect(bindingByPhrase.get("OB triage bed")?.boundEquipmentId).toBe("hospital_bed_equipment");
-    expect(bindingByPhrase.get("fetal monitor")?.status).toBe("not_available");
+    expect(bindingByPhrase.get("fetal monitor")?.status).toBe("found_not_placed");
+    expect(bindingByPhrase.get("fetal monitor")?.boundEquipmentId).toBe("fetal_monitor_equipment");
   });
 
   it("G1: no Aisha node has a required arg with a null value", { timeout: 60000 }, async () => {

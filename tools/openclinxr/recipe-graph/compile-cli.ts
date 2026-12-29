@@ -67,6 +67,10 @@ for (const row of graph.equipmentBinding ?? []) {
     process.stderr.write(
       `equipment binding: "${row.authoredPhrase}" — more than one possible item (${row.candidateEquipmentIds.join(", ")})\n`,
     );
+  } else if (row.status === "found_not_placed") {
+    process.stderr.write(
+      `equipment binding: "${row.authoredPhrase}": found, but not placed in this room (${row.boundEquipmentLabel ?? row.boundEquipmentId ?? ""})\n`,
+    );
   }
 }
 process.stdout.write(`${JSON.stringify(graph, null, 2)}\n`);
