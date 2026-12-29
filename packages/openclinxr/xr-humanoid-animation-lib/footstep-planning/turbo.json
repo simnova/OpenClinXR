@@ -1,0 +1,22 @@
+{
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/openclinxr/factory-stations/src/motion_retarget/*.json"
+      ]
+    },
+    "test:unit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/openclinxr/factory-stations/src/motion_retarget/*.json"
+      ]
+    }
+  },
+  "tags": [
+    "internal"
+  ]
+}

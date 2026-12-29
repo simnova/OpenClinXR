@@ -3,7 +3,7 @@ import {
 } from "./arrival-stance-close-mod.js";
 import type { CaseOwnedBedsideApproach } from "./case-owned-approach-runtime-mod.js";
 import { applyFootFlatten } from "./foot-flatten-mod.js";
-import { applySettledPostureCorrection } from "./settled-posture-correction.js";
+import { applySettledPostureCorrection } from "@xr-humanoid-animation-lib/stance-lock";
 import {
   restoreSettlingRestToePose,
 } from "./settling-step-turn-mod.js";

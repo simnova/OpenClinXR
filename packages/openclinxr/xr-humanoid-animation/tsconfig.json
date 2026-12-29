@@ -47,6 +47,36 @@
     },
     {
       "path": "../xr-humanoid-animation-lib/idle-life"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/locomotion-stance-labels"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/stance-lock-ik"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/stance-lock"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/footstep-planning"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/foot-base-schedule"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/footstep-amplitude"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/stepping-turn-plan"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/stepping-turn"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/foot-base"
+    },
+    {
+      "path": "../xr-humanoid-animation-lib/stop-clip"
     }
   ]
 }

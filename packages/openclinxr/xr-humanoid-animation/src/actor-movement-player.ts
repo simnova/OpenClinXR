@@ -36,9 +36,8 @@
  *   clip delta on top of a locomotion take is not safe (the walk clip owns
  *   the upper body through its own claim), so play stands down.
  * - Refusals (wrong actor, stale generation, unknown bone, invalid clip)
- *   write nothing and are reported as evidence events. The default listener
- *   merges into `window.__openClinXrActorMovement`; a listener set with
- *   `setActorMovementEvidenceListener` replaces that (tests).
+ *   write nothing and are reported as evidence events through the default
+ *   sink merged into `window.__openClinXrActorMovement`.
  *
  * Time comes from the loop's clock: `deltaSeconds` accumulated per step.
  * Nothing here reads the wall clock.
@@ -155,13 +154,8 @@ type PlayerState = {
 const states = new Map<string, PlayerState>();
 const rootsByActorId = new Map<string, Object3D>();
 let currentGeneration: string | undefined;
-let evidenceListener: ((event: ActorMovementPlaybackEvent) => void) | undefined;
 
 function emit(event: ActorMovementPlaybackEvent): void {
-  if (evidenceListener !== undefined) {
-    evidenceListener(event);
-    return;
-  }
   const host = globalThis as { __openClinXrActorMovement?: Record<string, unknown> };
   const existing = host.__openClinXrActorMovement;
   host.__openClinXrActorMovement = {
@@ -171,12 +165,6 @@ function emit(event: ActorMovementPlaybackEvent): void {
     playback: event.playback,
     ...(event.reason !== undefined ? { reason: event.reason } : {}),
   };
-}
-
-export function setActorMovementEvidenceListener(
-  listener: ((event: ActorMovementPlaybackEvent) => void) | undefined,
-): void {
-  evidenceListener = listener;
 }
 
 export function setActorMovementGeneration(generation: string): void {
@@ -206,14 +194,6 @@ export function reconcileActorMovementPlayers(
     if (!live.has(actorId)) rootsByActorId.delete(actorId);
   }
   for (const [actorId, root] of live) rootsByActorId.set(actorId, root);
-}
-
-/** Test isolation: drop every queued/playing movement and the scene registry. */
-export function clearActorMovementPlayer(): void {
-  states.clear();
-  rootsByActorId.clear();
-  currentGeneration = undefined;
-  evidenceListener = undefined;
 }
 
 function smoothstep01(u: number): number {

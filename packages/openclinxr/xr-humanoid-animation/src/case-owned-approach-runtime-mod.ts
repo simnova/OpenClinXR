@@ -21,15 +21,16 @@ import {
 } from "./clip-driven-settling-turn-mod.js";
 import type {
   LocomotionStanceLabels,
-} from "./locomotion-stance-labels.js";
-import { resolveToeBones } from "./resolve-toe-bones.js";
+} from "@xr-humanoid-animation-lib/locomotion-stance-labels";
+import { resolveToeBones } from "@xr-humanoid-animation-lib/locomotion-stance-labels";
 import {
   createSettlingStepTurnState,
   type SettlingStepTurnState,
 } from "./settling-step-turn-mod.js";
-import { createStanceLockState, type StanceLockState } from "./stance-lock-mod.js";
-import type { SteppingTurnExecState } from "./stepping-turn-execution-mod.js";
-import type { StopClipWiring } from "./stop-clip-wiring-mod.js";
+import type { StanceLockState } from "@xr-humanoid-animation-lib/stance-lock-ik";
+import { createStanceLockState } from "@xr-humanoid-animation-lib/stance-lock";
+import type { SteppingTurnExecState } from "@xr-humanoid-animation-lib/stepping-turn";
+import type { StopClipWiring } from "@xr-humanoid-animation-lib/stop-clip";
 import type { GeneratedHumanoidAnimationSlot } from "@xr-humanoid-animation-lib/face-rig";
 
 /**
@@ -124,7 +125,7 @@ export type CaseOwnedBedsideApproach = {
   /** Default-off flag: run the stepping turn instead of the clip-driven settling turn. */
   steppingTurnEnabled: boolean;
   ccdStanceLockEnabled: boolean; // Default-off: hinge four-joint stance-leg solve, not two-bone.
-  lastHeelMissM: number | null; closedLoop: import("./closed-loop-root-advance-mod.js").ClosedLoopWalkState | null; footstep: import("./footstep-plan-amplitude-mod.js").FootstepPlanState | null; // heel-miss read-only diagnostic; closedLoop = S1 opt-in advance state; footstep = S2 plan state (inline types: share the line, file at zone budget)
+  lastHeelMissM: number | null; closedLoop: import("./closed-loop-root-advance-mod.js").ClosedLoopWalkState | null; footstep: import("@xr-humanoid-animation-lib/footstep-amplitude").FootstepPlanState | null; // heel-miss read-only diagnostic; closedLoop = S1 opt-in advance state; footstep = S2 plan state (inline types: share the line, file at zone budget)
   /**
    * The actor's own standing pose, snapshotted on the first walking frame while the
    * skeleton still holds the idle pose. Drives the arrived close and the settling

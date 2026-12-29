@@ -1,6 +1,6 @@
 import type { Object3D } from "three";
 import { readClosedLoopWalkEnabled } from "./closed-loop-walk-query-flag-mod.js";
-import { footstepPlanActiveFor } from "./rig-capability-gate-mod.js";
+import { footstepPlanActiveFor } from "@xr-humanoid-animation-lib/footstep-amplitude";
 
 /**
  * Closed-loop root advance for the walking phase (walk-closed-loop stage 2).

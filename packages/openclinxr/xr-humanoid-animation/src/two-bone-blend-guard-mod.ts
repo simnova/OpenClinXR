@@ -1,6 +1,6 @@
 import type { Object3D } from "three";
 import { MathUtils, Quaternion } from "three";
-import { worldXyz } from "./stance-lock-ik.js";
+import { worldXyz } from "@xr-humanoid-animation-lib/stance-lock-ik";
 
 /**
  * Shared revert-on-divergence guard for every caller that blends a two-bone IK solve

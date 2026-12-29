@@ -5,12 +5,12 @@ import {
 import type { OwnedChain } from "@openclinxr/xr-pose";
 import { sampleLocomotionStanceTrack } from "./case-owned-approach-frame-mod.js";
 import { measureStanceGroundAdvance } from "./case-owned-approach-runtime-mod.js";
-import { FOOTSTEP_START_PHASE_S } from "./footstep-plan-schedule.js";
-import { resolveLocomotionStanceLabels } from "./locomotion-stance-labels.js";
+import { FOOTSTEP_START_PHASE_S } from "@xr-humanoid-animation-lib/footstep-planning";
+import { resolveLocomotionStanceLabels } from "@xr-humanoid-animation-lib/locomotion-stance-labels";
 import { resolveHipBone } from "./resolve-hip-bone.js";
-import { resolveToeBones } from "./resolve-toe-bones.js";
-import { footstepPlanActiveFor } from "./rig-capability-gate-mod.js";
-import { STOP_PLAYING_FLAG } from "./stop-clip-playback-mod.js";
+import { resolveToeBones } from "@xr-humanoid-animation-lib/locomotion-stance-labels";
+import { footstepPlanActiveFor } from "@xr-humanoid-animation-lib/footstep-amplitude";
+import { STOP_PLAYING_FLAG } from "@xr-humanoid-animation-lib/stop-clip";
 import type { GeneratedHumanoidAnimationSlot } from "@xr-humanoid-animation-lib/face-rig";
 
 /**

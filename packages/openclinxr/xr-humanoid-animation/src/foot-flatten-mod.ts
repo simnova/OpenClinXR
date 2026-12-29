@@ -1,13 +1,13 @@
 import type { Object3D } from "three";
 import { Quaternion, Vector3 } from "three";
-import { resolveRigFootGeometry } from "./foot-rig-geometry-mod.js";
-import { worldXyz } from "./stance-lock-ik.js";
-import type { StanceFoot } from "./stance-lock-mod.js";
+import { resolveRigFootGeometry } from "@xr-humanoid-animation-lib/stance-lock";
+import { worldXyz } from "@xr-humanoid-animation-lib/stance-lock-ik";
+import type { StanceFoot } from "@xr-humanoid-animation-lib/stance-lock-ik";
 import {
   findSteppingLegChain,
   type SteppingLegChain,
   solveSteppingLegHinge,
-} from "./stepping-turn-leg-ik-mod.js";
+} from "@xr-humanoid-animation-lib/stance-lock";
 
 /**
  * Foot-flatten pass for the STANDING phases (DENSE_v1 flat-stance slice).

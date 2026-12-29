@@ -1,0 +1,41 @@
+{
+  "name": "@xr-humanoid-animation-lib/foot-base",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root .",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/foot-base-stride-retarget-mod.test.ts"
+  },
+  "dependencies": {
+    "@openclinxr/xr-runtime-state": "workspace:*",
+    "@xr-humanoid-animation-lib/foot-base-schedule": "workspace:*",
+    "@xr-humanoid-animation-lib/footstep-amplitude": "workspace:*",
+    "@xr-humanoid-animation-lib/footstep-planning": "workspace:*",
+    "@xr-humanoid-animation-lib/locomotion-stance-labels": "workspace:*",
+    "@xr-humanoid-animation-lib/stance-lock": "workspace:*",
+    "@xr-humanoid-animation-lib/stance-lock-ik": "workspace:*",
+    "three": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*",
+    "@types/three": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

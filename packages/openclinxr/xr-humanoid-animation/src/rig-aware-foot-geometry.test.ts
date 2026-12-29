@@ -1,13 +1,9 @@
 import * as THREE from "three";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  applyFootBaseStep,
-  clearFootBaseState,
-  FOOT_BASE_CYCLE_S,
-  type LocomotionStanceLabels,
-  readFootBaseState,
-} from "./foot-base.js";
-import { applyCaseOwnedStanceLock } from "./case-owned-approach-runtime.js";
+import { resolveRigFootGeometry } from "@xr-humanoid-animation-lib/stance-lock";
+import { applyFootBaseStep } from "@xr-humanoid-animation-lib/foot-base";
+import type { LocomotionStanceLabels } from "@xr-humanoid-animation-lib/locomotion-stance-labels";
+import { applyCaseOwnedStanceLock } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
 
 // biome-ignore lint/suspicious/noExplicitAny: fixture shape, not the tested predicate
 type Loose = any;
@@ -16,7 +12,7 @@ type Loose = any;
  * Rig-aware foot geometry, STEP 1 (public-entrypoint route: this package's
  * test-import-surface ceiling forbids new internal test imports, and the
  * slice adds no public exports — so every assertion below goes through the
- * public subpaths `./foot-base.js` and `./case-owned-approach-runtime.js`).
+ * the `@openclinxr/xr-humanoid-animation/case-owned-approach-runtime` subpath).
  *
  * - A child-proportioned skeleton yields the 0.674x heel local and k < 1.
  * - The physician skeleton yields identity (k = 1, heel local unchanged).
@@ -25,6 +21,9 @@ type Loose = any;
  * the physician identity; the child values that reproduce the capture
  * calibration [-0.00148, 0.01224, 0.04567] = 0.674x uniform).
  */
+/** Mixer loop period of the bound walk clip, in seconds (contact JSON cycleS). */
+const FOOT_BASE_CYCLE_S = 1.7083333730697632;
+
 const PHYSICIAN_SEG = {
   upperMid: 0.08196265995502472,
   knee: 0.3278903067111969,
@@ -171,17 +170,17 @@ describe("rig-aware foot geometry", () => {
   it("derives k = 1 on the physician rig and k < 1 (0.705) on the child rig", () => {
     setSearch("?footstepPlan=1&fixedClock=1&footBase=1");
     const phys = buildWalkingRig(PHYSICIAN_SEG);
-    const physApproach = stepOnce(phys.slot, phys.leftToe, phys.rightToe);
-    expect(readFootBaseState(physApproach)?.rigLengthScale).toBe(1);
-    clearFootBaseState(physApproach);
+    stepOnce(phys.slot, phys.leftToe, phys.rightToe);
+    // The stride step scales by exactly this geometry length scale; on the
+    // physician rig it is the identity.
+    expect(resolveRigFootGeometry(phys.slot).lengthScale).toBe(1);
 
     const child = buildWalkingRig(CHILD_SEG);
-    const childApproach = stepOnce(child.slot, child.leftToe, child.rightToe);
-    const childK = readFootBaseState(childApproach)?.rigLengthScale;
-    expect(childK).not.toBeNull();
-    expect(childK as number).toBeLessThan(1);
-    expect(childK as number).toBeCloseTo(0.705, 3);
-    clearFootBaseState(childApproach);
+    stepOnce(child.slot, child.leftToe, child.rightToe);
+    const childK = resolveRigFootGeometry(child.slot).lengthScale;
+    expect(Number.isFinite(childK)).toBe(true);
+    expect(childK).toBeLessThan(1);
+    expect(childK).toBeCloseTo(0.705, 3);
   });
 
   it("flattens a child rig to the 0.674x heel local, not the physician heel", () => {

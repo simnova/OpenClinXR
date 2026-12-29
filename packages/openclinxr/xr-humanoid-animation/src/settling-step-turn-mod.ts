@@ -1,7 +1,7 @@
 import { boneIsOwned, type OwnedChain } from "@openclinxr/xr-pose";
 import { type Object3D, Vector3 } from "three";
 import { LOCOMOTION_CHAIN_OWNER_ID } from "./locomotion-clip-playback-mod.js";
-import type { StanceFoot } from "./stance-lock-mod.js";
+import type { StanceFoot } from "@xr-humanoid-animation-lib/stance-lock-ik";
 import { ARRIVAL_CLOSE_MAX_STEP_METERS, applyLocal, copyVec, writeToeLocalClamped, type Vec3 } from "./toe-local-write.js";
 
 /**

@@ -1,6 +1,6 @@
 import type { CaseOwnedBedsideApproach } from "./case-owned-approach-runtime-mod.js";
 import { applyHeadGazeLeadYaw } from "./head-gaze-lead-mod.js";
-import { footstepPlanActiveFor } from "./rig-capability-gate-mod.js";
+import { footstepPlanActiveFor } from "@xr-humanoid-animation-lib/footstep-amplitude";
 
 /**
  * Head-lead timed anticipation (module-local timing for the frame module).

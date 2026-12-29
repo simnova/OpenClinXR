@@ -2,6 +2,36 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/stop-clip"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/foot-base"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/stepping-turn"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/stepping-turn-plan"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/footstep-amplitude"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/foot-base-schedule"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/footstep-planning"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/stance-lock"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/stance-lock-ik"
+    },
+    {
+      "path": "./packages/openclinxr/xr-humanoid-animation-lib/locomotion-stance-labels"
+    },
+    {
       "path": "./packages/openclinxr/xr-humanoid-animation-lib/face-rig"
     },
     {

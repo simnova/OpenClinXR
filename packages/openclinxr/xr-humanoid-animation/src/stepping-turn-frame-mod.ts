@@ -1,9 +1,9 @@
 import type { CaseOwnedBedsideApproach } from "./case-owned-approach-runtime-mod.js";
-import { readFootstepTargetShiftM } from "./footstep-probe-target-shift-mod.js";
+import { readFootstepTargetShiftM } from "@xr-humanoid-animation-lib/footstep-planning";
 import {
   advanceSteppingTurn,
   beginSteppingTurn,
-} from "./stepping-turn-execution-mod.js";
+} from "@xr-humanoid-animation-lib/stepping-turn";
 
 /**
  * Settling/arrived call sites for the procedural stepping turn (2026-10-11).

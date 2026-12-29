@@ -269,7 +269,7 @@ describe("repoWideTestFiles", () => {
       // the only `readFileSync(` is a string payload fed to the code under test
       "packages/openclinxr/motion-compiler/src/the-planner-schema-admits-no-unknown-payload.test.ts",
       // motion contact-phases JSON read via a local path const
-      "packages/openclinxr/xr-humanoid-animation/src/foot-base-stride-retarget-mod.test.ts",
+      "packages/openclinxr/xr-humanoid-animation-lib/foot-base/src/foot-base-stride-retarget-mod.test.ts",
     ];
     for (const file of excluded) {
       const source = readFileSync(join(process.cwd(), file), "utf8");

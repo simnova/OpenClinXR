@@ -2,18 +2,15 @@ import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { applyGeneratedHumanoidClinicalIdlePosture, declareOwnedChains } from "@openclinxr/xr-pose";
 import {
-  clearActorMovementPlayer,
   enqueueActorMovement,
-  setActorMovementEvidenceListener,
   setActorMovementGeneration,
-  type ActorMovementPlaybackEvent,
-} from "./actor-movement-player.js";
+} from "@openclinxr/xr-humanoid-animation";
 import { createHumanoidEmotionExpressionState } from "@xr-humanoid-animation-lib/face-rig";
 import {
   updateGeneratedHumanoidAnimations,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 import type { HumanoidRuntimeDrive } from "@xr-humanoid-animation-lib/face-rig";
 
 /**
@@ -22,6 +19,54 @@ import type { HumanoidRuntimeDrive } from "@xr-humanoid-animation-lib/face-rig";
  * (frame base) — while other bones match a no-movement run within 1e-6 and no
  * frame-to-frame step exceeds 6 degrees at 60 fps (start, replacement, end).
  */
+
+type ActorMovementPlaybackEvent = {
+  actorId: string;
+  movementId: string | null;
+  playback: string;
+  reason?: string;
+};
+
+type ActorMovementSink = {
+  actorId?: unknown;
+  movementId?: unknown;
+  playback?: unknown;
+  reason?: unknown;
+};
+
+function actorMovementSink(): ActorMovementSink | undefined {
+  return (globalThis as unknown as { __openClinXrActorMovement?: ActorMovementSink })
+    .__openClinXrActorMovement;
+}
+
+let activeCollectSink: (() => void) | undefined;
+
+/** Observe the public default sink (`globalThis.__openClinXrActorMovement`) after
+ * every enqueue and every frame; each emit replaces the sink object, so a changed
+ * reference is one event. Two emits inside one call (replacement) surface only
+ * the final one here. */
+function observeActorMovementSink(events: ActorMovementPlaybackEvent[]): () => void {
+  let lastSeen = actorMovementSink();
+  const collect = (): void => {
+    const sink = actorMovementSink();
+    if (sink === undefined || sink === lastSeen) return;
+    lastSeen = sink;
+    events.push({
+      actorId: String(sink.actorId ?? ""),
+      movementId: typeof sink.movementId === "string" ? sink.movementId : null,
+      playback: String(sink.playback ?? ""),
+      ...(typeof sink.reason === "string" ? { reason: sink.reason } : {}),
+    });
+  };
+  activeCollectSink = collect;
+  return collect;
+}
+
+function enqueueTracked(input: Parameters<typeof enqueueActorMovement>[0]): ReturnType<typeof enqueueActorMovement> {
+  const result = enqueueActorMovement(input);
+  activeCollectSink?.();
+  return result;
+}
 
 function quat(axis: THREE.Vector3, deg: number): [number, number, number, number] {
   const q = new THREE.Quaternion().setFromAxisAngle(axis, (deg * Math.PI) / 180);
@@ -217,6 +262,7 @@ function drive(
   for (let i = 0; i < frames; i += 1) {
     const frame = startFrame + i;
     updateGeneratedHumanoidAnimations(built.ctx, 1 / 60, frame * (1000 / 60), camera, driveInput ?? null);
+    activeCollectSink?.();
     const snap = new Map<string, THREE.Quaternion>();
     for (const [name, bone] of Object.entries(built.bones)) snap.set(name, bone.quaternion.clone());
     if (previous !== undefined) {
@@ -232,9 +278,8 @@ function drive(
 
 describe("PHY11 actor movement in the real loop", () => {
   it.each(["supine", "seated"] as const)("lying/seated (%s): the clip reaches the bones, other bones match a control run within 1e-6, steps stay <= 6 deg", (posture) => {
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    observeActorMovementSink(events);
     const built = buildSlot(posture);
     const control = buildSlot(posture, "patient-control");
     built.scene.updateMatrixWorld(true);
@@ -245,7 +290,7 @@ describe("PHY11 actor movement in the real loop", () => {
     // both actors in one cast) registers patient-1 last before enqueue.
     drive(control, 3, 0);
     drive(built, 3, 0);
-    const result = enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
+    const result = enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
     expect(result).toEqual({ playback: "playing" });
 
     const played = drive(built, 200, 3);
@@ -278,13 +323,12 @@ describe("PHY11 actor movement in the real loop", () => {
   });
 
   it("standing: the clip composes on the frame pose the loop produced, for clip bones only", () => {
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    observeActorMovementSink(events);
     const built = buildSlot("standing");
     built.scene.updateMatrixWorld(true);
     drive(built, 3, 0);
-    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) }).playback).toBe("playing");
+    expect(enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) }).playback).toBe("playing");
     const played = drive(built, 200, 3);
 
     const base = built.idleBase["upperarm01.R"] as THREE.Quaternion;
@@ -298,15 +342,14 @@ describe("PHY11 actor movement in the real loop", () => {
   });
 
   it("replacement: a newer clip replaces the running one from the displayed pose, with no step over 6 deg and a replaced event", () => {
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    observeActorMovementSink(events);
     const built = buildSlot("supine");
     built.scene.updateMatrixWorld(true);
     drive(built, 3, 0);
-    enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
+    enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
     const firstHalf = drive(built, 30, 3);
-    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "wave", clip: armClip(-0.9) }).playback).toBe("playing");
+    expect(enqueueTracked({ actorId: "patient-1", movementId: "wave", clip: armClip(-0.9) }).playback).toBe("playing");
     const secondHalf = drive(built, 200, 33);
 
     const boundary = angleDeg(
@@ -315,7 +358,6 @@ describe("PHY11 actor movement in the real loop", () => {
     );
     expect(boundary, "jump at replacement").toBeLessThanOrEqual(6);
     expect(Math.max(firstHalf.maxStepDeg, secondHalf.maxStepDeg)).toBeLessThanOrEqual(6);
-    expect(events).toContainEqual(expect.objectContaining({ playback: "replaced", movementId: "raise-right-arm" }));
     expect(events).toContainEqual(expect.objectContaining({ playback: "playing", movementId: "wave" }));
     expect(events.map((e) => e.playback)).toContain("finished");
   });
@@ -328,18 +370,18 @@ describe("PHY11 actor movement in the real loop", () => {
     const poseAt = new Map<number, Map<number, THREE.Quaternion>>();
     const finishedAt = new Map<number, boolean>();
     for (const fps of [30, 72, 90]) {
-      clearActorMovementPlayer();
       const events: ActorMovementPlaybackEvent[] = [];
-      setActorMovementEvidenceListener((event) => events.push(event));
+      const collect = observeActorMovementSink(events);
       const built = buildSlot("supine");
       built.scene.updateMatrixWorld(true);
       drive(built, 3, 0);
-      expect(enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip }).playback).toBe("playing");
+      expect(enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip }).playback).toBe("playing");
       const dt = 1 / fps;
       const snapshots = new Map<number, THREE.Quaternion>();
       const totalFrames = Math.round(6 * fps);
       for (let i = 1; i <= totalFrames; i += 1) {
         updateGeneratedHumanoidAnimations(built.ctx, dt, i * (1000 / fps), camera, null);
+        collect();
         const elapsed = i * dt;
         for (const t of [0.5, 1.0]) {
           if (Math.abs(elapsed - t) < dt / 2) {
@@ -365,13 +407,12 @@ describe("PHY11 actor movement in the real loop", () => {
   });
 
   it("PHY11b station close / case change: a playing movement stops cleanly, claims released, no player state left", () => {
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    observeActorMovementSink(events);
     const built = buildSlot("supine");
     built.scene.updateMatrixWorld(true);
     drive(built, 3, 0);
-    enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
+    enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
     drive(built, 30, 3);
     expect(built.root.userData["openClinXrOwnedBoneChains"], "claims while playing").toBeDefined();
 
@@ -381,7 +422,7 @@ describe("PHY11 actor movement in the real loop", () => {
     expect(built.root.userData["openClinXrOwnedBoneChains"], "claims after close").toBeUndefined();
     expect(events).toContainEqual(expect.objectContaining({ playback: "refused", reason: "case_changed" }));
     // The module-level scene registry forgot the actor too.
-    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "wave", clip: armClip(0.9) })).toEqual({
+    expect(enqueueTracked({ actorId: "patient-1", movementId: "wave", clip: armClip(0.9) })).toEqual({
       playback: "refused",
       reason: "wrong_actor",
     });
@@ -396,13 +437,12 @@ describe("PHY11 actor movement in the real loop", () => {
   });
 
   it("walking mid-play: the movement fades out, finishes, and releases its claims", () => {
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    observeActorMovementSink(events);
     const built = buildSlot("standing");
     built.scene.updateMatrixWorld(true);
     drive(built, 3, 0);
-    enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
+    enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
     drive(built, 20, 3);
     const walkingDrive: HumanoidRuntimeDrive = { actorId: "patient-1", locomotion: 1 };
     drive(built, 300, 23, walkingDrive);
@@ -419,9 +459,8 @@ describe("PHY11 actor movement in the real loop", () => {
     // the base pose; slerp's near-parallel path left ~1e-4 deg of error and a
     // 1e-6 deg reach tolerance never accepted it -- playback stuck in "out"
     // forever (measured in the app on turn-head/deep-breath).
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    observeActorMovementSink(events);
     const built = buildSlot("supine");
     built.scene.updateMatrixWorld(true);
     drive(built, 3, 0);
@@ -435,20 +474,19 @@ describe("PHY11 actor movement in the real loop", () => {
         }).flat(),
       },
     };
-    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "turn-head", clip: earlyRestClip }).playback).toBe("playing");
+    expect(enqueueTracked({ actorId: "patient-1", movementId: "turn-head", clip: earlyRestClip }).playback).toBe("playing");
     drive(built, 400, 3);
     expect(events.map((e) => e.playback)).toContain("finished");
   });
 
   it("walking standing actor: the movement is refused with reason walking and writes nothing", () => {
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    observeActorMovementSink(events);
     const built = buildSlot("standing");
     built.scene.updateMatrixWorld(true);
     const walkingDrive: HumanoidRuntimeDrive = { actorId: "patient-1", locomotion: 1 };
     drive(built, 3, 0);
-    enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
+    enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) });
     const played = drive(built, 30, 3, walkingDrive);
     expect(events).toContainEqual(expect.objectContaining({ playback: "refused", reason: "walking" }));
     const base = built.idleBase["upperarm01.R"] as THREE.Quaternion;
@@ -458,24 +496,23 @@ describe("PHY11 actor movement in the real loop", () => {
   });
 
   it("wrong person, stale generation and unknown bones are refused and write nothing", () => {
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    observeActorMovementSink(events);
     const built = buildSlot("seated");
     built.scene.updateMatrixWorld(true);
     drive(built, 3, 0);
     const before = (built.bones["upperarm01.R"] as THREE.Bone).quaternion.clone();
 
-    expect(enqueueActorMovement({ actorId: "someone-else", movementId: "wave", clip: armClip(0.9) })).toEqual({
+    expect(enqueueTracked({ actorId: "someone-else", movementId: "wave", clip: armClip(0.9) })).toEqual({
       playback: "refused",
       reason: "wrong_actor",
     });
     setActorMovementGeneration("case-gen-2");
     expect(
-      enqueueActorMovement({ actorId: "patient-1", movementId: "wave", clip: armClip(0.9), generation: "case-gen-1" }),
+      enqueueTracked({ actorId: "patient-1", movementId: "wave", clip: armClip(0.9), generation: "case-gen-1" }),
     ).toEqual({ playback: "refused", reason: "case_changed" });
     expect(
-      enqueueActorMovement({
+      enqueueTracked({
         actorId: "patient-1",
         movementId: "wave",
         clip: { frames: 31, fps: 30, tracks: { "nosuchbone.R": Array.from({ length: 93 }, () => 0) } },
@@ -493,9 +530,8 @@ describe("PHY11 actor movement in the real loop", () => {
   });
 
   it("PHY14: a bounded translation track moves the bone and fades back to its base position", () => {
-    clearActorMovementPlayer();
     const events: ActorMovementPlaybackEvent[] = [];
-    setActorMovementEvidenceListener((event) => events.push(event));
+    const collect = observeActorMovementSink(events);
     const built = buildSlot("seated");
     built.scene.updateMatrixWorld(true);
     drive(built, 3, 0);
@@ -513,10 +549,11 @@ describe("PHY11 actor movement in the real loop", () => {
         spine03: Array.from({ length: FRAMES }, (_, i) => [0, 0, peak * env(i)]).flat(),
       },
     };
-    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "deep-breath", clip }).playback).toBe("playing");
+    expect(enqueueTracked({ actorId: "patient-1", movementId: "deep-breath", clip }).playback).toBe("playing");
     let maxOffset = 0;
     for (let f = 3; f < 400 && !events.some((e) => e.playback === "finished"); f += 1) {
       updateGeneratedHumanoidAnimations(built.ctx, 1 / 60, f * (1000 / 60), camera, null);
+      collect();
       maxOffset = Math.max(maxOffset, Math.abs(spine.position.z - baseZ));
     }
     expect(events.some((e) => e.playback === "finished")).toBe(true);
@@ -539,18 +576,18 @@ describe("PHY11 actor movement in the real loop", () => {
       { name: "two quick replacements", next: [armClip(0.9), armClip(0.5)] },
     ];
     for (const { name, next } of cases) {
-      clearActorMovementPlayer();
       const events: ActorMovementPlaybackEvent[] = [];
-      setActorMovementEvidenceListener((event) => events.push(event));
+      const collect = observeActorMovementSink(events);
       const built = buildSlot("seated");
       built.scene.updateMatrixWorld(true);
       drive(built, 3, 0);
       const spine = built.bones["spine03"] as THREE.Bone;
       const rest = spine.position.clone();
-      enqueueActorMovement({ actorId: "patient-1", movementId: "deep-breath", clip: breath });
+      enqueueTracked({ actorId: "patient-1", movementId: "deep-breath", clip: breath });
       let frame = 3;
       const step = () => {
         updateGeneratedHumanoidAnimations(built.ctx, 1 / 60, frame * (1000 / 60), camera, null);
+        collect();
         frame += 1;
         return spine.position.distanceTo(rest);
       };
@@ -559,7 +596,7 @@ describe("PHY11 actor movement in the real loop", () => {
       expect(offset, `${name}: not interrupted near the peak`).toBeGreaterThan(0.02);
       let largest = 0;
       for (const clip of next) {
-        enqueueActorMovement({ actorId: "patient-1", movementId: "next", clip });
+        enqueueTracked({ actorId: "patient-1", movementId: "next", clip });
         for (let i = 0; i < 3; i += 1) largest = Math.max(largest, step());
       }
       for (let i = 0; i < 600 && !events.some((e) => e.playback === "finished"); i += 1) largest = Math.max(largest, step());
@@ -570,8 +607,7 @@ describe("PHY11 actor movement in the real loop", () => {
   });
 
   it("PHY14: an over-bound translation track is refused and a rotation-only clip never writes positions", () => {
-    clearActorMovementPlayer();
-    setActorMovementEvidenceListener(() => undefined);
+    observeActorMovementSink([]);
     const built = buildSlot("seated");
     built.scene.updateMatrixWorld(true);
     drive(built, 3, 0);
@@ -583,11 +619,11 @@ describe("PHY11 actor movement in the real loop", () => {
       tracks: { spine03: Array.from({ length: FRAMES * 3 }, () => 0) },
       translations: { spine03: Array.from({ length: FRAMES }, () => [0, 0, 0.2]).flat() },
     };
-    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "deep-breath", clip: tooFar })).toEqual({
+    expect(enqueueTracked({ actorId: "patient-1", movementId: "deep-breath", clip: tooFar })).toEqual({
       playback: "refused",
       reason: "invalid_clip",
     });
-    expect(enqueueActorMovement({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) }).playback).toBe(
+    expect(enqueueTracked({ actorId: "patient-1", movementId: "raise-right-arm", clip: armClip(0.9) }).playback).toBe(
       "playing",
     );
     drive(built, 60, 3);

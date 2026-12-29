@@ -1,7 +1,8 @@
 import type { Object3D } from "three";
-import { type LocomotionStanceLabels, stanceAtTime } from "./locomotion-stance-labels.js";
-import { computeFootfallBias, findStanceChain, pivotSlotAroundAnchor, worldXyz } from "./stance-lock-ik.js";
-import { createStanceLockState, type StanceFoot, type StanceLockState } from "./stance-lock-mod.js";
+import { type LocomotionStanceLabels, stanceAtTime } from "@xr-humanoid-animation-lib/locomotion-stance-labels";
+import { computeFootfallBias, findStanceChain, pivotSlotAroundAnchor, worldXyz } from "@xr-humanoid-animation-lib/stance-lock-ik";
+import type { StanceFoot, StanceLockState } from "@xr-humanoid-animation-lib/stance-lock-ik";
+import { createStanceLockState } from "@xr-humanoid-animation-lib/stance-lock";
 import {
   applyStanceToeXzPin,
   applySwingFootLiftAssist,

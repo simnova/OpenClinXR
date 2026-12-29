@@ -1,6 +1,6 @@
 import { MathUtils, type Object3D, Quaternion, Vector3 } from "three";
-import { findStanceChain, worldXyz } from "./stance-lock-ik.js";
-import type { StanceFoot } from "./stance-lock-mod.js";
+import { findStanceChain, worldXyz } from "@xr-humanoid-animation-lib/stance-lock-ik";
+import type { StanceFoot } from "@xr-humanoid-animation-lib/stance-lock-ik";
 import { applyGuardedTwoBoneBlend } from "./two-bone-blend-guard-mod.js";
 
 /**

@@ -2874,9 +2874,36 @@ importers:
       '@xr-humanoid-animation-lib/face-rig':
         specifier: workspace:*
         version: link:../xr-humanoid-animation-lib/face-rig
+      '@xr-humanoid-animation-lib/foot-base':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/foot-base
+      '@xr-humanoid-animation-lib/footstep-amplitude':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/footstep-amplitude
+      '@xr-humanoid-animation-lib/footstep-planning':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/footstep-planning
       '@xr-humanoid-animation-lib/idle-life':
         specifier: workspace:*
         version: link:../xr-humanoid-animation-lib/idle-life
+      '@xr-humanoid-animation-lib/locomotion-stance-labels':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/locomotion-stance-labels
+      '@xr-humanoid-animation-lib/stance-lock':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/stance-lock
+      '@xr-humanoid-animation-lib/stance-lock-ik':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/stance-lock-ik
+      '@xr-humanoid-animation-lib/stepping-turn':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/stepping-turn
+      '@xr-humanoid-animation-lib/stepping-turn-plan':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/stepping-turn-plan
+      '@xr-humanoid-animation-lib/stop-clip':
+        specifier: workspace:*
+        version: link:../xr-humanoid-animation-lib/stop-clip
       three:
         specifier: 0.184.0
         version: 0.184.0
@@ -2974,11 +3001,289 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
+  packages/openclinxr/xr-humanoid-animation-lib/foot-base:
+    dependencies:
+      '@openclinxr/xr-runtime-state':
+        specifier: workspace:*
+        version: link:../../xr-runtime-state
+      '@xr-humanoid-animation-lib/foot-base-schedule':
+        specifier: workspace:*
+        version: link:../foot-base-schedule
+      '@xr-humanoid-animation-lib/footstep-amplitude':
+        specifier: workspace:*
+        version: link:../footstep-amplitude
+      '@xr-humanoid-animation-lib/footstep-planning':
+        specifier: workspace:*
+        version: link:../footstep-planning
+      '@xr-humanoid-animation-lib/locomotion-stance-labels':
+        specifier: workspace:*
+        version: link:../locomotion-stance-labels
+      '@xr-humanoid-animation-lib/stance-lock':
+        specifier: workspace:*
+        version: link:../stance-lock
+      '@xr-humanoid-animation-lib/stance-lock-ik':
+        specifier: workspace:*
+        version: link:../stance-lock-ik
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/foot-base-schedule:
+    dependencies:
+      '@xr-humanoid-animation-lib/footstep-planning':
+        specifier: workspace:*
+        version: link:../footstep-planning
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/footstep-amplitude:
+    dependencies:
+      '@openclinxr/asset-registry':
+        specifier: workspace:*
+        version: link:../../asset-registry
+      '@openclinxr/xr-runtime-state':
+        specifier: workspace:*
+        version: link:../../xr-runtime-state
+      '@xr-humanoid-animation-lib/footstep-planning':
+        specifier: workspace:*
+        version: link:../footstep-planning
+      '@xr-humanoid-animation-lib/stance-lock':
+        specifier: workspace:*
+        version: link:../stance-lock
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/footstep-planning:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
   packages/openclinxr/xr-humanoid-animation-lib/idle-life:
     dependencies:
       '@openclinxr/xr-pose':
         specifier: workspace:*
         version: link:../../xr-pose
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/locomotion-stance-labels:
+    dependencies:
+      '@xr-humanoid-animation-lib/face-rig':
+        specifier: workspace:*
+        version: link:../face-rig
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/stance-lock:
+    dependencies:
+      '@openclinxr/xr-pose':
+        specifier: workspace:*
+        version: link:../../xr-pose
+      '@xr-humanoid-animation-lib/locomotion-stance-labels':
+        specifier: workspace:*
+        version: link:../locomotion-stance-labels
+      '@xr-humanoid-animation-lib/stance-lock-ik':
+        specifier: workspace:*
+        version: link:../stance-lock-ik
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/stance-lock-ik:
+    dependencies:
+      '@openclinxr/xr-pose':
+        specifier: workspace:*
+        version: link:../../xr-pose
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/stepping-turn:
+    dependencies:
+      '@xr-humanoid-animation-lib/footstep-amplitude':
+        specifier: workspace:*
+        version: link:../footstep-amplitude
+      '@xr-humanoid-animation-lib/stance-lock':
+        specifier: workspace:*
+        version: link:../stance-lock
+      '@xr-humanoid-animation-lib/stance-lock-ik':
+        specifier: workspace:*
+        version: link:../stance-lock-ik
+      '@xr-humanoid-animation-lib/stepping-turn-plan':
+        specifier: workspace:*
+        version: link:../stepping-turn-plan
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/stepping-turn-plan:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-humanoid-animation-lib/stop-clip:
+    dependencies:
+      '@openclinxr/xr-runtime-state':
+        specifier: workspace:*
+        version: link:../../xr-runtime-state
+      '@xr-humanoid-animation-lib/face-rig':
+        specifier: workspace:*
+        version: link:../face-rig
+      '@xr-humanoid-animation-lib/locomotion-stance-labels':
+        specifier: workspace:*
+        version: link:../locomotion-stance-labels
+      '@xr-humanoid-animation-lib/stance-lock':
+        specifier: workspace:*
+        version: link:../stance-lock
+      '@xr-humanoid-animation-lib/stance-lock-ik':
+        specifier: workspace:*
+        version: link:../stance-lock-ik
       three:
         specifier: 0.184.0
         version: 0.184.0

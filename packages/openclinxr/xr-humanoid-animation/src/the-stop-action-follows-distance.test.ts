@@ -1,14 +1,12 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { STOP_CROSSFADE_SECONDS } from "@openclinxr/xr-humanoid-animation";
 import {
-  STOP_CROSSFADE_SECONDS,
-} from "./index.js";
-import type { StopClipPlaybackState } from "./stop-clip-playback-mod.js";import {
-  blendStopClipPlayback,
   STOP_PLAYING_FLAG,
-  startStopClipPlayback,
   updateStopPlayback,
-} from "./stop-clip-playback-mod.js";
+} from "@xr-humanoid-animation-lib/stop-clip";
+
+type StopClipPlaybackState = Parameters<typeof updateStopPlayback>[0];
 
 /**
  * The stop action is distance-driven: it starts at the entry clip time with timeScale 0, so
@@ -82,7 +80,7 @@ function distanceSlot(): {
 describe("the distance-driven stop action", () => {
   it("starts at the entry time and holds it against mixer integration", () => {
     const { approach, mixer } = distanceSlot();
-    startStopClipPlayback(approach, T0);
+    updateStopPlayback(approach, "walking", 1 / 60, null);
     const wiring = approach.stopWiring;
     if (!wiring) throw new Error("no wiring");
     const action = mixer.existingAction(wiring.noRootClip);
@@ -100,7 +98,7 @@ describe("the distance-driven stop action", () => {
 
   it("sets the clip time explicitly and morphs the weights across the crossfade", () => {
     const { approach, mixer } = distanceSlot();
-    startStopClipPlayback(approach, T0);
+    updateStopPlayback(approach, "walking", 1 / 60, null);
     const wiring = approach.stopWiring;
     if (!wiring || !approach.stanceLabelSlot) throw new Error("no wiring");
     const stopAction = mixer.existingAction(wiring.noRootClip);
@@ -108,7 +106,8 @@ describe("the distance-driven stop action", () => {
     const walkAction = walkClip ? mixer.existingAction(walkClip as THREE.AnimationClip) : null;
     if (!stopAction || !walkAction) throw new Error("no actions");
     approach.execution.stopClipTimeS = T0 + 0.1;
-    blendStopClipPlayback(approach, STOP_CROSSFADE_SECONDS / 2);
+    approach.execution.stopElapsedSeconds = STOP_CROSSFADE_SECONDS / 2;
+    updateStopPlayback(approach, "stopping", 1 / 60, null);
     expect(stopAction.time).toBeCloseTo(T0 + 0.1, 9);
     expect(stopAction.getEffectiveWeight()).toBeCloseTo(0.5, 9);
     expect(walkAction.getEffectiveWeight()).toBeCloseTo(0.5, 9);

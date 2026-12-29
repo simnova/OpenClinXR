@@ -17,7 +17,7 @@ import {
   type OrderRouteVector2,
   planOrderRouteWaypoints,
 } from "./order-route-planner-mod.js";
-import { worldXyz } from "./stance-lock-ik.js";
+import { worldXyz } from "@xr-humanoid-animation-lib/stance-lock-ik";
 import type { GeneratedHumanoidAnimationSlot, HumanoidRuntimeDrive, LocomotionOrderInput } from "@xr-humanoid-animation-lib/face-rig";
 
 /**

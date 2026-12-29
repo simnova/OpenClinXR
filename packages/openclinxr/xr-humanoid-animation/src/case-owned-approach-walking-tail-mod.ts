@@ -1,18 +1,18 @@
 import type { CaseOwnedBedsideApproach } from "./case-owned-approach-runtime-mod.js";
 import { applyClosedLoopWalkStep } from "./closed-loop-root-advance-mod.js";
-import { applyFootBaseStep } from "./foot-base-stride-retarget-mod.js";
+import { applyFootBaseStep } from "@xr-humanoid-animation-lib/foot-base";
 import {
   applyFootstepPlanStep,
   pushFootstepTapRecord,
   snapshotFootstepTapStage,
-} from "./footstep-plan-amplitude-mod.js";
+} from "@xr-humanoid-animation-lib/footstep-amplitude";
 import { readLocoGroundNoStanceLock } from "./loco-ground-tap-mod.js";
-import { footBaseActiveFor, footstepPlanActiveFor } from "./rig-capability-gate-mod.js";
-import { applyStanceLockedGroundAdvance } from "./stance-lock-mod.js";
+import { footBaseActiveFor, footstepPlanActiveFor } from "@xr-humanoid-animation-lib/footstep-amplitude";
+import { applyStanceLockedGroundAdvance } from "@xr-humanoid-animation-lib/stance-lock";
 import {
   resolveClipStanceForFrame,
   resolveStopStanceForFrame,
-} from "./stop-clip-playback-mod.js";
+} from "@xr-humanoid-animation-lib/stop-clip";
 
 /**
  * Walking-phase lock tail of `applyCaseOwnedStanceLock`: the stance lock,

@@ -39,7 +39,7 @@ export {
 /** Walk-to-stop crossfade window in seconds: walk fades 1 to 0 while the stop fades 0 to 1. */
 export {
   STOP_CROSSFADE_SECONDS,
-} from "./stop-clip-wiring-mod.js";
+} from "@xr-humanoid-animation-lib/stop-clip";
 /**
  * The slice of the case-owned approach the stop mixer touches. Narrower than the full
  * approach type, which the frozen surface review keeps off the public surface: tests

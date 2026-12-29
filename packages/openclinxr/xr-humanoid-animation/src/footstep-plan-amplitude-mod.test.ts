@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { applyCaseOwnedStanceLock } from "./case-owned-approach-runtime.js";
+import { applyCaseOwnedStanceLock } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
 import {
   applyFootstepPlanStep,
   captureFootstepRest,
-} from "./footstep-plan.js";
+} from "@xr-humanoid-animation-lib/footstep-amplitude";
 
 // biome-ignore lint/suspicious/noExplicitAny: fixture shape, not the tested predicate
 type Loose = any;

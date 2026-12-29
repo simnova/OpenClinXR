@@ -48,7 +48,7 @@ const PRE_WALK_STEP_MS = 100;
 const STEP_CAP = 1200;
 const DIST_FILES = [
   "packages/openclinxr/xr-humanoid-animation/dist/loco-ground-tap-mod.js",
-  "packages/openclinxr/xr-humanoid-animation/dist/stance-lock-mod.js",
+  "packages/openclinxr/xr-humanoid-animation-lib/stance-lock/dist/stance-lock-mod.js",
   "packages/openclinxr/xr-humanoid-animation/dist/case-owned-approach-frame-mod.js",
   "packages/openclinxr/xr-humanoid-animation/dist/station-bedside-approach-mod.js",
   "packages/openclinxr/xr-humanoid-animation/dist/animation-loop.js",

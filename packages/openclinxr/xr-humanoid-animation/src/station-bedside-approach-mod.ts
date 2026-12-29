@@ -24,12 +24,12 @@ import {
 } from "./case-owned-approach-runtime-mod.js";
 import { resolveLocomotionClipTimeScale } from "./locomotion-clip-playback-mod.js";
 import { observeMountedApproachGeometry } from "./mounted-approach-geometry-mod.js";
-import { resolveToeBones } from "./resolve-toe-bones.js";
+import { resolveToeBones } from "@xr-humanoid-animation-lib/locomotion-stance-labels";
 import { readCcdStanceLockEnabled } from "./ccd-stance-lock-query-flag-mod.js";
 import { commitLocoGroundTapForApproach, extendLocoGroundIntent } from "./loco-ground-tap-mod.js";
-import { readSteppingTurnEnabled } from "./stepping-turn-query-flag-mod.js";
-import { extendFootstepRouteIntent } from "./footstep-plan-amplitude-mod.js";
-import { findStanceChain, worldXyz } from "./stance-lock-ik.js";
+import { readSteppingTurnEnabled } from "@xr-humanoid-animation-lib/stepping-turn-plan";
+import { extendFootstepRouteIntent } from "@xr-humanoid-animation-lib/footstep-amplitude";
+import { findStanceChain, worldXyz } from "@xr-humanoid-animation-lib/stance-lock-ik";
 /**
  * The station's own bedside approach: observed once the physician's skeleton is in the scene, then
  * stepped every frame.
