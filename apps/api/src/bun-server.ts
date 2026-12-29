@@ -1,3 +1,4 @@
+import { parseBearerAuthorization, verifyAuthToken } from "@openclinxr/auth";
 import {
   createBunRealtimeVoiceGatewayPostureInputFromEnvironment,
   createBunServerConfig,
@@ -10,6 +11,7 @@ import { createOpenClinXrApiStartup, type StartedOpenClinXrApi } from "./api-boo
 type BunRuntime = {
   serve: (options: {
     port: number;
+    hostname?: string;
     fetch: (request: Request, server: BunServer) => Response | Promise<Response> | undefined;
     websocket: ReturnType<typeof createBunServerConfig>["websocket"];
   }) => { url?: URL; port?: number; stop(closeActiveConnections?: boolean): void | Promise<void> };
@@ -44,10 +46,21 @@ const main = async (): Promise<void> => {
     port: parsePort(),
     ...(pythonBackendWebSocketUrl ? { pythonBackendWebSocketUrl } : {}),
   });
+  const { hosted, secret } = startup.app.context.auth;
   const server = bun.serve({
     port: config.port,
+    hostname: config.hostname,
     fetch: (request, runningServer) => {
       if (config.canUpgradeWebSocketRequest(request)) {
+        // The upgrade bypasses the HTTP auth middleware, so in hosted mode
+        // it must check the bearer token itself before upgrading.
+        if (hosted) {
+          const bearer = parseBearerAuthorization(request.headers.get("authorization"));
+          const verified = bearer ? verifyAuthToken({ token: bearer, secret }) : undefined;
+          if (!verified?.ok) {
+            return new Response("Unauthorized", { status: 401 });
+          }
+        }
         if (runningServer.upgrade(request)) {
           return undefined;
         }

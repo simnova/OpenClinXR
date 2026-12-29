@@ -69,12 +69,15 @@ export type StartedOpenClinXrApi = {
 export type NodeServerConfig = {
   fetch: (request: Request) => Response | Promise<Response>;
   port: number;
+  /** Loopback in local mode; every interface when hosted. */
+  hostname: string;
 };
 
 export type BunServerConfig = {
   runtime: "bun-hono";
   fetch: (request: Request) => Response | Promise<Response>;
   port: number;
+  hostname: string;
   websocketPath: "/voice/realtime/ws";
   canUpgradeWebSocketRequest: (request: Request) => boolean;
   websocket: BunRealtimeVoiceWebSocketHandler;
@@ -274,6 +277,9 @@ export function createOpenClinXrApiStartup(options: OpenClinXrApiStartupOptions 
    return {
      fetch: startup.fetch,
      port: options.port ?? parsePort(),
+     // The app context already decided local vs hosted at start-up; local
+     // mode (dev identity trusted) must never be reachable off-loopback.
+     hostname: startup.app.context.auth.hosted ? "0.0.0.0" : "127.0.0.1",
    };
  }
 

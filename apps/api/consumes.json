@@ -65,6 +65,14 @@
       {
         "name": "DEFAULT_DEV_AUTH_SECRET",
         "kind": "runtime"
+      },
+      {
+        "name": "parseBearerAuthorization",
+        "kind": "runtime"
+      },
+      {
+        "name": "verifyAuthToken",
+        "kind": "runtime"
       }
     ]
   },
@@ -371,6 +379,10 @@
       },
       {
         "name": "registerExamRoutes",
+        "kind": "runtime"
+      },
+      {
+        "name": "registerExamRoomTicketRoutes",
         "kind": "runtime"
       },
       {

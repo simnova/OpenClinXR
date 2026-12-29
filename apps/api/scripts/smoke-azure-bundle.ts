@@ -1,6 +1,32 @@
+import { createHmac } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
+
+// The bundle decides hosted vs local from the environment at start-up and
+// refuses a missing, short or repo-default secret in hosted mode. Give the
+// smoke its own test secret when none usable is set, then send a matching
+// admin token so the same script passes in local and hosted modes alike.
+const SMOKE_SECRET = "openclinxr-azure-smoke-test-secret-0123456789";
+const configuredSecret = process.env["OPENCLINXR_AUTH_SECRET"];
+if (!configuredSecret || configuredSecret.length < 32 || configuredSecret === "openclinxr-local-dev-hmac-secret-v1") {
+  process.env["OPENCLINXR_AUTH_SECRET"] = SMOKE_SECRET;
+}
+const smokeSecret = process.env["OPENCLINXR_AUTH_SECRET"] as string;
+
+function mintSmokeAdminToken(secret: string): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" }), "utf8").toString("base64url");
+  const payload = Buffer.from(
+    JSON.stringify({ sub: "azure_smoke_admin", role: "admin", learnerId: "learner_001", iat: now, exp: now + 3600 }),
+    "utf8",
+  ).toString("base64url");
+  const signingInput = `${header}.${payload}`;
+  const signature = createHmac("sha256", secret).update(signingInput, "utf8").digest("base64url");
+  return `${signingInput}.${signature}`;
+}
+
+const smokeAuthHeaders = { authorization: `Bearer ${mintSmokeAdminToken(smokeSecret)}` };
 
 type ApiBundle = {
   createOpenClinXrApiStartup: () => {
@@ -16,7 +42,7 @@ const createStationRunQueueSnapshotDocument = adminGraphqlDocumentByOperationNam
 const stationRunQueueSnapshotsDocument = adminGraphqlDocumentByOperationName("StationRunQueueSnapshots").source;
 const bundle = await import(bundleUrl) as ApiBundle;
 const startup = bundle.createOpenClinXrApiStartup().startUp();
-const response = await startup.fetch(new Request("http://localhost/health"));
+const response = await startup.fetch(new Request("http://localhost/health", { headers: smokeAuthHeaders }));
 
 if (response.status !== 200) {
   throw new Error(`Azure bundle smoke expected /health to return 200, got ${response.status}`);
@@ -27,7 +53,7 @@ if (body.ok !== true || body.service !== "openclinxr-api") {
   throw new Error(`Azure bundle smoke received unexpected /health payload: ${JSON.stringify(body)}`);
 }
 
-const timingResponse = await startup.fetch(new Request("http://localhost/exam-blueprints/step2cs-seed/timing-plan"));
+const timingResponse = await startup.fetch(new Request("http://localhost/exam-blueprints/step2cs-seed/timing-plan", { headers: smokeAuthHeaders }));
 if (timingResponse.status !== 200) {
   throw new Error(`Azure bundle smoke expected timing plan to return 200, got ${timingResponse.status}`);
 }
@@ -42,7 +68,7 @@ if (timingPlan.stationWindows?.length !== 12 || timingPlan.breakCheckpoints?.len
   throw new Error(`Azure bundle smoke received unexpected timing plan payload: ${JSON.stringify(timingPlan)}`);
 }
 
-const queueResponse = await startup.fetch(new Request("http://localhost/exam-blueprints/step2cs-seed/station-run-queue"));
+const queueResponse = await startup.fetch(new Request("http://localhost/exam-blueprints/step2cs-seed/station-run-queue", { headers: smokeAuthHeaders }));
 if (queueResponse.status !== 200) {
   throw new Error(`Azure bundle smoke expected station run queue to return 200, got ${queueResponse.status}`);
 }
@@ -67,7 +93,7 @@ if (
 
 const snapshotResponse = await startup.fetch(new Request("http://localhost/exam-blueprints/step2cs-seed/station-run-queue/snapshots", {
   method: "POST",
-  headers: { "content-type": "application/json" },
+  headers: { "content-type": "application/json", ...smokeAuthHeaders },
   body: JSON.stringify({
     snapshotId: "queue_snapshot_azure_smoke_001",
     createdAt: "2026-05-03T17:15:00.000Z",
@@ -96,7 +122,7 @@ if (
   throw new Error(`Azure bundle smoke received unexpected station run queue snapshot payload: ${JSON.stringify(snapshot)}`);
 }
 
-const snapshotsResponse = await startup.fetch(new Request("http://localhost/exam-blueprints/step2cs-seed/station-run-queue/snapshots"));
+const snapshotsResponse = await startup.fetch(new Request("http://localhost/exam-blueprints/step2cs-seed/station-run-queue/snapshots", { headers: smokeAuthHeaders }));
 if (snapshotsResponse.status !== 200) {
   throw new Error(`Azure bundle smoke expected station run queue snapshot list to return 200, got ${snapshotsResponse.status}`);
 }
@@ -108,7 +134,7 @@ if (!Array.isArray(snapshots)) {
 
 const graphqlCreateResponse = await startup.fetch(new Request("http://localhost/admin/graphql", {
   method: "POST",
-  headers: { "content-type": "application/json" },
+  headers: { "content-type": "application/json", ...smokeAuthHeaders },
   body: JSON.stringify({
     query: createStationRunQueueSnapshotDocument,
     operationName: "CreateStationRunQueueSnapshot",
@@ -173,7 +199,7 @@ if (
 
 const graphqlListResponse = await startup.fetch(new Request("http://localhost/admin/graphql", {
   method: "POST",
-  headers: { "content-type": "application/json" },
+  headers: { "content-type": "application/json", ...smokeAuthHeaders },
   body: JSON.stringify({
     query: stationRunQueueSnapshotsDocument,
     operationName: "StationRunQueueSnapshots",

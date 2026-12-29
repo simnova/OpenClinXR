@@ -21,7 +21,8 @@ async function resolveStartup(): Promise<StartedOpenClinXrApi> {
 async function main(): Promise<void> {
   const startup = await resolveStartup();
   await startup.app.start();
-  const server = serve(createNodeServerConfig(startup, { port }));
+  const config = createNodeServerConfig(startup, { port });
+  const server = serve(config);
   registerApiSignalHandlers({
     process,
     app: startup.app,
@@ -29,7 +30,7 @@ async function main(): Promise<void> {
       server.close((error) => error ? reject(error) : resolve());
     }),
   });
-  console.log(`OpenClinXR API listening on http://localhost:${port}`);
+  console.log(`OpenClinXR API listening on http://${config.hostname}:${config.port}`);
 }
 
 await main().catch((error: unknown) => {
