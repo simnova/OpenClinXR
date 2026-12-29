@@ -32,4 +32,3 @@ packages/openclinxr/factory-stations/src/the-station-runners-are-reachable-by-st
 packages/openclinxr/motion-compiler/src/the-region-anchors-come-from-a-real-asset.test.ts
 packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts
 packages/openclinxr/stations/humanoid-lod/src/catalog.test.ts
-packages/openclinxr/ui-route-admin/src/the-dialogue-authoring-workflow-rejects-unsafe-seeds.test.tsx

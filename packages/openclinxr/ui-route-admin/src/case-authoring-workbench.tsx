@@ -18,7 +18,12 @@ import {
   Typography,
 } from "antd";
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from "react";
-import { ActorPhenotypeFields } from "@ui-route-admin-lib/authoring";
+import { ActorPhenotypeFields, DialogueSeedAuthoringPanel } from "@ui-route-admin-lib/authoring";
+import type {
+  AuthoredDialogueSeedDraft,
+  DialogueSeedActor,
+  DialogueSeedCatalogPreviewFn,
+} from "@ui-route-admin-lib/dialogue-preview";
 import { ActorTouchResponseFields } from "./actor-touch-response-fields.js";
 import { AssetNeedsPanel } from "./asset-needs-panel.js";
 import {
@@ -81,6 +86,12 @@ export type CaseAuthoringWorkbenchProps = {
   apiClient?: CaseAuthoringApiClient;
   /** Section to scroll to and focus on open, handed over from the guided flow. */
   initialSection?: "actors" | "dialogue" | "equipment" | "environment" | "rubric";
+  /** Dialogue seeds the deterministic dialogue seed panel starts from. */
+  initialSeeds?: readonly AuthoredDialogueSeedDraft[];
+  /** Dialogue catalog preview transport; defaults to the landed preview route client. */
+  previewCatalog?: DialogueSeedCatalogPreviewFn;
+  claimLiveProvider?: boolean;
+  providerId?: string;
 };
 
 /**
@@ -91,7 +102,7 @@ export type CaseAuthoringWorkbenchProps = {
  * This surface produces case *definitions* only. It is notEvidenceFor clinical
  * validity, exam equivalence, scoring, or learner readiness.
  */
-export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSection }: CaseAuthoringWorkbenchProps): ReactElement {
+export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSection, initialSeeds, previewCatalog, claimLiveProvider = false, providerId }: CaseAuthoringWorkbenchProps): ReactElement {
   const [form] = Form.useForm<ScenarioFormValues>();
   // A fresh session mints a fresh case identity (never the shared placeholder
   // draft id), so two sessions cannot overwrite each other's save. Every
@@ -113,6 +124,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
   const client = apiClient;
 
   const initialValues = useMemo(() => scenarioToFormValues(baseDraft), [baseDraft]);
+  const dialogueActors = useMemo(() => actorsFromScenario(baseDraft), [baseDraft]);
 
   // antd keeps the useForm store across the key remount, so re-apply the loaded
   // case imperatively whenever the base draft changes (Load example / Import / New).
@@ -120,13 +132,12 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
     form.setFieldsValue(scenarioToFormValues(baseDraft));
   }, [baseDraft, form, formKey]);
 
-  // Open at the section the guided flow linked to ("dialogue" has no card of
-  // its own here; the patient's spoken lines live in the actors section).
+  // Open at the section the guided flow linked to.
   useEffect(() => {
     if (!initialSection) {
       return;
     }
-    const sectionId = initialSection === "dialogue" ? "actors" : initialSection;
+    const sectionId = initialSection;
     const element = document.getElementById(`authoring-section-${sectionId}`);
     if (!element) {
       return;
@@ -561,6 +572,19 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
         <LiveAuthoringPreview approved={baseDraft} />
       </Form>
 
+      <div id="authoring-section-dialogue" tabIndex={-1}>
+        <DialogueSeedAuthoringPanel
+          scenarioId={baseDraft.scenarioId}
+          scenarioVersion={baseDraft.version}
+          actors={dialogueActors}
+          disclosurePolicy={baseDraft.governance.hiddenFactPolicy}
+          {...(initialSeeds !== undefined ? { initialSeeds } : {})}
+          claimLiveProvider={claimLiveProvider}
+          {...(providerId !== undefined ? { providerId } : {})}
+          {...(previewCatalog ? { previewCatalog } : {})}
+        />
+      </div>
+
       <div className="case-authoring-output-grid">
         <Card title="Validation" size="small">
           {validation.ok && childProblems.length === 0 ? (
@@ -614,6 +638,26 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
       </div>
     </section>
   );
+}
+
+function actorsFromScenario(scenario: Scenario): DialogueSeedActor[] {
+  return scenario.actors.map((actor) => {
+    const mapped: DialogueSeedActor = {
+      actorId: actor.actorId,
+      displayName: actor.displayName,
+      role: actor.role,
+    };
+    if (typeof actor.phenotype?.age === "number") {
+      mapped.age = actor.phenotype.age;
+    }
+    if (typeof actor.communicationProfile?.intensity === "number") {
+      mapped.communicationIntensity = actor.communicationProfile.intensity;
+    }
+    if (actor.hiddenFacts) {
+      mapped.hiddenFacts = actor.hiddenFacts;
+    }
+    return mapped;
+  });
 }
 
 function ActorPanelLabel({ form, fieldName }: { form: ReturnType<typeof Form.useForm<ScenarioFormValues>>[0]; fieldName: number }): ReactElement {

@@ -12,7 +12,7 @@ import type {
   FrozenActorTurnPlanPreview,
   DialogueSeedActor,
 } from "@ui-route-admin-lib/dialogue-preview";
-import { ScenarioAuthoringWorkspace } from "./scenario-authoring-workspace.js";
+import { CaseAuthoringWorkbench } from "@openclinxr/ui-route-admin/case-authoring-workbench";
 
 /**
  * Author-facing workflow must fail closed before publication using the
@@ -174,7 +174,7 @@ function respondLikeLandedPreviewRoute(
 describe("the dialogue authoring workflow rejects unsafe seeds", () => {
   it("does not pull capability-gateway into the authoring workspace", () => {
     const here = dirname(fileURLToPath(import.meta.url));
-    const workspace = readFileSync(join(here, "scenario-authoring-workspace.tsx"), "utf8");
+    const workspace = readFileSync(join(here, "case-authoring-workbench.tsx"), "utf8");
     expect(workspace).not.toMatch(/capability-gateway/);
   });
 
@@ -182,7 +182,7 @@ describe("the dialogue authoring workflow rejects unsafe seeds", () => {
 
   it("blocks publication when two seeds share scenario, actor, prompt, and actor-local turn", async () => {
     render(
-      <ScenarioAuthoringWorkspace
+      <CaseAuthoringWorkbench
         initialScenario={edChestPainScenario}
         initialSeeds={[
           safeOnset,
@@ -207,7 +207,7 @@ describe("the dialogue authoring workflow rejects unsafe seeds", () => {
 
   it("exposes hidden-fact leakage in authored spoken text before publication", async () => {
     render(
-      <ScenarioAuthoringWorkspace
+      <CaseAuthoringWorkbench
         initialScenario={edChestPainScenario}
         initialSeeds={[
           {
@@ -227,7 +227,7 @@ describe("the dialogue authoring workflow rejects unsafe seeds", () => {
 
   it("rejects unknown actors and fabricated live-provider claims", async () => {
     const { container, rerender } = render(
-      <ScenarioAuthoringWorkspace
+      <CaseAuthoringWorkbench
         initialScenario={edChestPainScenario}
         initialSeeds={[
           {
@@ -249,7 +249,7 @@ describe("the dialogue authoring workflow rejects unsafe seeds", () => {
     expect(publicationGate).toHaveTextContent("blocked");
 
     rerender(
-      <ScenarioAuthoringWorkspace
+      <CaseAuthoringWorkbench
         initialScenario={edChestPainScenario}
         initialSeeds={[safeOnset]}
         claimLiveProvider
@@ -262,7 +262,7 @@ describe("the dialogue authoring workflow rejects unsafe seeds", () => {
     });
 
     rerender(
-      <ScenarioAuthoringWorkspace
+      <CaseAuthoringWorkbench
         initialScenario={edChestPainScenario}
         initialSeeds={[safeOnset]}
         providerId="grok-reasoning-provider"
@@ -280,14 +280,14 @@ describe("the dialogue authoring workflow rejects unsafe seeds", () => {
 
   it("previews the exact frozen ActorTurnPlan for a unique safe seed and keeps existing authoring", async () => {
     render(
-      <ScenarioAuthoringWorkspace
+      <CaseAuthoringWorkbench
         initialScenario={edChestPainScenario}
         initialSeeds={[safeOnset]}
         previewCatalog={async (input) => respondLikeLandedPreviewRoute(input)}
       />,
     );
 
-    expect(screen.getByLabelText("Scenario authoring workspace")).toBeInTheDocument();
+    expect(screen.getByLabelText("Encounter case authoring")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Encounter Case Authoring" })).toBeInTheDocument();
     expect(screen.getByLabelText("Disclosure rules")).toHaveTextContent("redact_hidden_facts");
     await waitFor(() => {
