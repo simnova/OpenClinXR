@@ -1379,7 +1379,7 @@ let conversationHistoryCoverage: HistoryTakingCoverageState = initialHistoryTaki
 );
 let traceActionHandoffActions: XrTraceActionHandoffAction[] = [];
 const configuredApiBaseUrl = typeof import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] === "string" ? import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] : "";
-const stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl }) : undefined;
+const stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl, ...(typeof import.meta.env["VITE_OPENCLINXR_API_TOKEN"] === "string" && import.meta.env["VITE_OPENCLINXR_API_TOKEN"].length > 0 ? { accessToken: import.meta.env["VITE_OPENCLINXR_API_TOKEN"] } : {}) }) : undefined;
 window.__openClinXrRuntimeSceneManifestEvidence = buildAppRuntimeSceneManifestEvidence(encounterRuntimeAssetBundle);
 let remoteStationRunId: string | undefined;
 const examFlowAdvanceStatus = createExamFlowAdvanceStatus();
@@ -4352,7 +4352,7 @@ mountDirectLearnerUtteranceBox({
 });
 // C25: ?encounterSync=ws://... joins the xr-sync room; the server's actor turn plays through the live actor-turn consumer.
 if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-sync-client/headset").then(({ startEncounterSyncFromUrl, writeSyncedDoorwayEyebrow, formatSyncedTopicsLabel }) => startEncounterSyncFromUrl({
-  gazeView: () => gazeViewOf((window as unknown as Record<string, PerspectiveCamera | undefined>)["__openClinXrGazeCamera"], generatedHumanoidActorSlotsByActorId), search: window.location.search, noteText: () => patientNoteText.value, actorIds: () => encounterRuntimeAssetBundle.actors.map((actor) => actor.actorId), actorAddressTerms: () => encounterRuntimeAssetBundle.actors.map((actor) => ({ actorId: actor.actorId, terms: addressTermsForRole(actor.role) })), nowMs: () => performance.now(), speech: { xrSession: () => (window as unknown as Record<string, unknown>)["__openClinXrXrSession"] as never, inject: window.location.search.includes("encounterMicInject=1") }, publish: (evidence) => { window.__openClinXrEncounterSync = evidence; },
+  gazeView: () => gazeViewOf((window as unknown as Record<string, PerspectiveCamera | undefined>)["__openClinXrGazeCamera"], generatedHumanoidActorSlotsByActorId), search: window.location.search, noteText: () => patientNoteText.value, actorIds: () => encounterRuntimeAssetBundle.actors.map((actor) => actor.actorId), actorAddressTerms: () => encounterRuntimeAssetBundle.actors.map((actor) => ({ actorId: actor.actorId, terms: addressTermsForRole(actor.role) })), nowMs: () => performance.now(), speech: { xrSession: () => (window as unknown as Record<string, unknown>)["__openClinXrXrSession"] as never, inject: window.location.search.includes("encounterMicInject=1") }, publish: (evidence) => { window.__openClinXrEncounterSync = evidence; }, getExamRoomTicket: stationApi === undefined ? undefined : (request) => stationApi.createExamRoomTicket(request).then((issued) => issued.ticket),
   utteranceBox: {
     doc: document as never, parent: (dialogueLine.parentElement ?? document.body) as never,
     replayAnchor: (document.querySelector(".ehr-panel") ?? undefined) as never,
