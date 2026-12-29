@@ -900,6 +900,734 @@
       "recipe": []
     },
     {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/base/base-atlas.png",
+      "sha256": "afea5c9e0d46093469ca2294bc81bd5290d6c00ba4a4d00b35fc971ea9de8019",
+      "bytes": 10758307,
+      "gitBlob": "4041995a2e5a5dd1ee84b1b9580594902281b2ab",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/base/base-pick.json",
+      "sha256": "09c55c86cec263f21d9b3ca883ea144137e4235002f499b3657da42b0d19055c",
+      "bytes": 665,
+      "gitBlob": "88d71fd94e2f43c2d5d9e81a092cd1ec762f04c6",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/base/mesh.npz",
+      "sha256": "eab10385825bff109a2537277f3bc4d7dcd248970b11a8c8fc748d688934e326",
+      "bytes": 1058417,
+      "gitBlob": "aa42722a6bdd344e11b0588bef8b2db48e5d3521",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/control/albedo.png",
+      "sha256": "afea5c9e0d46093469ca2294bc81bd5290d6c00ba4a4d00b35fc971ea9de8019",
+      "bytes": 10758307,
+      "gitBlob": "4041995a2e5a5dd1ee84b1b9580594902281b2ab",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/control/minimax_skin_nurse_kevin_lee_v1_control.mhmat",
+      "sha256": "c5f669522215e25b54b5a032e7dc06b58e0a056c71693a4e34c05aba06f1117c",
+      "bytes": 256,
+      "gitBlob": "300457858d9e0044220996b3df4fd64db46b91a0",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/control/normal.png",
+      "sha256": "22ef118e1f734311ef0bb739bac38ca0fe79b6b8aa4c7dab594cfcfd07d3a767",
+      "bytes": 1426462,
+      "gitBlob": "f4d7008a6dbe17799fd842a0bc2227047ce753b6",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/control/roughness.png",
+      "sha256": "1771c323c15d2c4e0b6e163e5ea4d4c25c3bff35574a5233cdb37c55fc3a134f",
+      "bytes": 567762,
+      "gitBlob": "f41ce62f53205093bd2a5d8a927396dc0b197f52",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/plan.json",
+      "sha256": "661e183c4da63cb91785de35ddf504f17289d4f523ca5b21b9e714d13482f5e8",
+      "bytes": 1309,
+      "gitBlob": "22158506b4401d9788f758407f6d9333e989f096",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/body-mask.png",
+      "sha256": "8d5a0a90ca15d756ab4ce5fef37077e409e69bf516114f7819434609489ef92b",
+      "bytes": 50906,
+      "gitBlob": "a101e6cdaa70370a98312fe7ef9b5e68bff6bde6",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/face-mask.png",
+      "sha256": "e7026c8cc1850de7b73b5a1b7adf6ece8df76c543381f4cafe402bdcef45a852",
+      "bytes": 54741,
+      "gitBlob": "487afa164267f28befef5ef2126d8af9f4b9b5ff",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/forearm_hand_L-0-mask.png",
+      "sha256": "cb02e9df371f3bedfe41d7a31fa31ea16b73f0dbbe0c128eaef30b63fe13e5ac",
+      "bytes": 42938,
+      "gitBlob": "4951c3544edebc42f6ce67dc195b932c178f9273",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/forearm_hand_L-1-mask.png",
+      "sha256": "6d68605ebda6f3d9551066c5a55db588440f487aefb9168b0aba9d4df369ea4b",
+      "bytes": 23957,
+      "gitBlob": "7c3d0ba28ef26d78ac4d2796b192d83d86fb4fce",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/forearm_hand_R-0-mask.png",
+      "sha256": "265efe3fbb1f22d658fec7d69c4b59b8c8b95a9ae2b29a907e09ad71760e5787",
+      "bytes": 42205,
+      "gitBlob": "5e0db43636e1eedc00c4204a9c59be59e1d7fdb2",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/forearm_hand_R-1-mask.png",
+      "sha256": "c014090fc23ae2959d53e87663fd88ac63f91d9e66e054b00db5db69551bfb90",
+      "bytes": 23938,
+      "gitBlob": "847fb23a251750571ed82d95b7ec3dfca129846f",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/lips.png",
+      "sha256": "51453c6e957c69ef3d022f0a6b6e78e1d4fcab090fc8f8a29c907a2e6af6254e",
+      "bytes": 21143,
+      "gitBlob": "a28d53889697affbe1d4758fd87937a3dbbdeb32",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/regions.json",
+      "sha256": "9c2308a76e054edf40a3ee3716a14716f4351824ad56809cb584b179ee446d1b",
+      "bytes": 3056,
+      "gitBlob": "cdf0d48ac44bd821d616a06c6b28c1977eca5fed",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/kevin/regions/zones.png",
+      "sha256": "7a8d6e4dfccbb27eda733096837086a5047a53ea4dfdc78926a841d5b8776c82",
+      "bytes": 24344,
+      "gitBlob": "69134d10424bf5918149a48e3114fd63478879b4",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/base/base-atlas.png",
+      "sha256": "28a072c5856aa08b56b3f289937d4f375b69692b203f01a7161d503f78235093",
+      "bytes": 11212903,
+      "gitBlob": "8d75dae3ca58328a89c2f2d54b120d989f7e48cb",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/base/base-pick.json",
+      "sha256": "ae7ca49e4218efde6c549bc03134a3afe0d8a667b2329dfd31e35b5c52454485",
+      "bytes": 652,
+      "gitBlob": "e890668c8756cdcbc2a138d5d54e1b80dc9e28c7",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/base/mesh.npz",
+      "sha256": "ad9982ab3d2c78d60f0ddfae795f0f3acaa19b4e20f84778fed1d837cd11c284",
+      "bytes": 1058630,
+      "gitBlob": "ad8f4ebaa830884f78eefaff03f060b6579f61e8",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/plan.json",
+      "sha256": "953d8106c7f492a5167f012645e9a226d394a91fad2f916094aadffbf4152377",
+      "bytes": 1478,
+      "gitBlob": "7b40ad11eca31a2f7edff16c7679ced43e3f466a",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/body-mask.png",
+      "sha256": "0da85a67989c2471faef7a1f6447b7e1c0eb5ffafffc4e53fb1c2b61d7145ccc",
+      "bytes": 50128,
+      "gitBlob": "745390dd8c6d0669e617db61fa70cddeb9f98624",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/face-mask.png",
+      "sha256": "afdea58bcce52e70487fc2aeef29e0aa51997c65ec571d89474272dc1003e99a",
+      "bytes": 53506,
+      "gitBlob": "16d2e69c5fd6f2e01d5c421f8bc96fa595487a88",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/forearm_hand_L-0-mask.png",
+      "sha256": "cb02e9df371f3bedfe41d7a31fa31ea16b73f0dbbe0c128eaef30b63fe13e5ac",
+      "bytes": 42938,
+      "gitBlob": "4951c3544edebc42f6ce67dc195b932c178f9273",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/forearm_hand_L-1-mask.png",
+      "sha256": "6d68605ebda6f3d9551066c5a55db588440f487aefb9168b0aba9d4df369ea4b",
+      "bytes": 23957,
+      "gitBlob": "7c3d0ba28ef26d78ac4d2796b192d83d86fb4fce",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/forearm_hand_R-0-mask.png",
+      "sha256": "265efe3fbb1f22d658fec7d69c4b59b8c8b95a9ae2b29a907e09ad71760e5787",
+      "bytes": 42205,
+      "gitBlob": "5e0db43636e1eedc00c4204a9c59be59e1d7fdb2",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/forearm_hand_R-1-mask.png",
+      "sha256": "c014090fc23ae2959d53e87663fd88ac63f91d9e66e054b00db5db69551bfb90",
+      "bytes": 23938,
+      "gitBlob": "847fb23a251750571ed82d95b7ec3dfca129846f",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/lips.png",
+      "sha256": "51453c6e957c69ef3d022f0a6b6e78e1d4fcab090fc8f8a29c907a2e6af6254e",
+      "bytes": 21143,
+      "gitBlob": "a28d53889697affbe1d4758fd87937a3dbbdeb32",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/regions.json",
+      "sha256": "066b610bc6db56b281e8d0068e6bd0bc7c7eb325c59ee47550ade0d056b9fb9b",
+      "bytes": 3094,
+      "gitBlob": "545bb23fd78dc8a1bffc801221daf7e8d4ef00ab",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/zones.png",
+      "sha256": "7a8d6e4dfccbb27eda733096837086a5047a53ea4dfdc78926a841d5b8776c82",
+      "bytes": 24344,
+      "gitBlob": "69134d10424bf5918149a48e3114fd63478879b4",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/provider-cache/skin-base/vitruvian/PROVENANCE.json",
+      "sha256": "abd2e68b3ede973ea44eaad82d8f0396eaf4e04d95500e532da2a263b5c1961f",
+      "bytes": 3339,
+      "gitBlob": "7d2dff3e910b393ebc0881a73aa6922d8b7342fd",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/provider-cache/skin-base/vitruvian/xfer/s4096p/normal.png",
+      "sha256": "94ca59866db8f1324d0282eee2988e45f911f48d10a73a8c01fb3e06d9aee15a",
+      "bytes": 23803865,
+      "gitBlob": "ecc6b43a0a6cda7a70997faecf849e5756df0035",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/provider-cache/skin-base/vitruvian/xfer/s4096pm/normal.png",
+      "sha256": "b9e64f3d084cc5075cefe7f3e2608242307253235af9ddb17c9719f4968dc81e",
+      "bytes": 19244437,
+      "gitBlob": "cd36ed0b809403bf6bf67b0e2afe4828fcf4a889",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/base/base-atlas.png",
+      "sha256": "ddd290861e47cb621865ac5b7b6a562efe90ae6f3e362c03e87d4013363feef1",
+      "bytes": 9602257,
+      "gitBlob": "1d1f993eb926d98cab05594c279c72efb1902210",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/base/base-pick.json",
+      "sha256": "cf51b80b0584eeefc10d43383bcf8a9f2637a92008c75ff832c5a5cdf06227bf",
+      "bytes": 676,
+      "gitBlob": "42304fd55363b63850bd066c8dab93cd14afaf59",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/base/mesh.npz",
+      "sha256": "795298d0d6b6505c94368391e042a134993d0d6e60cc1c9a36d97f852a34131d",
+      "bytes": 1058327,
+      "gitBlob": "4d1b6b1ef6238b51d88e87aab719594138447fc8",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/control/albedo.png",
+      "sha256": "ddd290861e47cb621865ac5b7b6a562efe90ae6f3e362c03e87d4013363feef1",
+      "bytes": 9602257,
+      "gitBlob": "1d1f993eb926d98cab05594c279c72efb1902210",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/control/minimax_skin_senior_resident_ward_v1_control.mhmat",
+      "sha256": "d10755ede07eadb20f340d43045984fe171e94b2adf7be8d5752d148e9652be2",
+      "bytes": 261,
+      "gitBlob": "de7f871bf010943ae72bdeb1f4ba1b4731945a90",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/control/normal.png",
+      "sha256": "84cada3826a1013e8c1f8cc6d435a0ad275ea92b1a686442d001490ee8128a16",
+      "bytes": 1271624,
+      "gitBlob": "2d89c5d802688ad7ea9df8ae082d7505f4932bf2",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/control/roughness.png",
+      "sha256": "444c30bd8a06bb3767e7694115e29857f17ac7ebebc733ca5afc7e2bbfc71777",
+      "bytes": 578727,
+      "gitBlob": "91804072ef2ff7e511d8b25d2d9877440effaa94",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/plan.json",
+      "sha256": "7b9ed49c268950e61efd0dbf29cd1252b3191ce32fcf93b59b1c0562ff799b18",
+      "bytes": 1287,
+      "gitBlob": "9a4336f17be2d893b89cf05e385944ac97d19ece",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/body-mask.png",
+      "sha256": "1306264558e76a213cb0ca4b41b3c905c269d6e5c6a1ae24df57df46cd2c2a17",
+      "bytes": 50694,
+      "gitBlob": "1dcab90de8bf4e011eceba1c85173beef5ac2483",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/face-mask.png",
+      "sha256": "1152fb496d602dfc46cce91103c3568cde7fc8f199f321ce383ac7d904023add",
+      "bytes": 58745,
+      "gitBlob": "57fe29fd6b39ad4852c5f25e94e7a63d0cd192b5",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/forearm_hand_L-0-mask.png",
+      "sha256": "cb02e9df371f3bedfe41d7a31fa31ea16b73f0dbbe0c128eaef30b63fe13e5ac",
+      "bytes": 42938,
+      "gitBlob": "4951c3544edebc42f6ce67dc195b932c178f9273",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/forearm_hand_L-1-mask.png",
+      "sha256": "6d68605ebda6f3d9551066c5a55db588440f487aefb9168b0aba9d4df369ea4b",
+      "bytes": 23957,
+      "gitBlob": "7c3d0ba28ef26d78ac4d2796b192d83d86fb4fce",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/forearm_hand_R-0-mask.png",
+      "sha256": "265efe3fbb1f22d658fec7d69c4b59b8c8b95a9ae2b29a907e09ad71760e5787",
+      "bytes": 42205,
+      "gitBlob": "5e0db43636e1eedc00c4204a9c59be59e1d7fdb2",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/forearm_hand_R-1-mask.png",
+      "sha256": "c014090fc23ae2959d53e87663fd88ac63f91d9e66e054b00db5db69551bfb90",
+      "bytes": 23938,
+      "gitBlob": "847fb23a251750571ed82d95b7ec3dfca129846f",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/lips.png",
+      "sha256": "51453c6e957c69ef3d022f0a6b6e78e1d4fcab090fc8f8a29c907a2e6af6254e",
+      "bytes": 21143,
+      "gitBlob": "a28d53889697affbe1d4758fd87937a3dbbdeb32",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/regions.json",
+      "sha256": "9c03f6bc439f720883fb47cf8bb52b0ce54588a144333f9d9a962c8322daff47",
+      "bytes": 3078,
+      "gitBlob": "9e30f1705d3547145f5ec6e5aef585aea0a3d092",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/resident/regions/zones.png",
+      "sha256": "7a8d6e4dfccbb27eda733096837086a5047a53ea4dfdc78926a841d5b8776c82",
+      "bytes": 24344,
+      "gitBlob": "69134d10424bf5918149a48e3114fd63478879b4",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/base/base-atlas.png",
+      "sha256": "db7a52b19a0835f298a0d74d84e9f9cab0abed9d981d986b12ca29ce32d2bd9a",
+      "bytes": 11069806,
+      "gitBlob": "db788fd4536d9900b3eca006448c93d15235e713",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/base/base-pick.json",
+      "sha256": "8e0698158901840de4e918405c08641569f0f02a2a681bc70e1684ce18b0fbd8",
+      "bytes": 685,
+      "gitBlob": "97f4fd87125056e15764f52828bb449b00388bb8",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/base/mesh.npz",
+      "sha256": "395c825519ebc93eeb30de993c0bb1472b250a78767ac2245bbf25bbc95b8b66",
+      "bytes": 1058593,
+      "gitBlob": "349155b1a7e40da19564f579d5ffc31d38b7fa92",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/control/albedo.png",
+      "sha256": "db7a52b19a0835f298a0d74d84e9f9cab0abed9d981d986b12ca29ce32d2bd9a",
+      "bytes": 11069806,
+      "gitBlob": "db788fd4536d9900b3eca006448c93d15235e713",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/control/minimax_skin_robert_reference_control.mhmat",
+      "sha256": "2d0f1f01012f5e198f7ca346ac650ddb0fa0f72da7047effe7ca88096a12917e",
+      "bytes": 254,
+      "gitBlob": "8cabf8e8600043aac21c264736714a45eb044e39",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/control/normal.png",
+      "sha256": "bb2250cbefd0b30f2cd3e9a7c760b3d00b380cdbeb5dccc2563e419a9f141646",
+      "bytes": 1378790,
+      "gitBlob": "3d7397f6aa300dd216c4efc75ccb03d915e626dd",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/control/roughness.png",
+      "sha256": "1fc14987f565ab16229cd81f1e8ad3c849b5cff1afccbbf130113afce810551b",
+      "bytes": 572524,
+      "gitBlob": "dbf96dfe94b4225fad62b7a76b9b45d4697009c6",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/plan.json",
+      "sha256": "d81b1bdcdb966d567849f4e9ec736f3cb516a3e5d25e9a1b64a66d727f08e980",
+      "bytes": 541,
+      "gitBlob": "521697d060c9d5b689aadec98effb447359d2181",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/redit/src/r2-closeup_face.png",
+      "sha256": "22586c5b4534cc2b092b066fdc4a79ae4785685d2b4e0d317c42c56933613a75",
+      "bytes": 1164102,
+      "gitBlob": "dba941faf9b77e6bc7a39ff80f2f4d19d8587a80",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/redit/src/r2-closeup_face34L.png",
+      "sha256": "d730562f34964468ba8d3c5e5da60a03e8083d806597239ba807699ec89f9874",
+      "bytes": 1227969,
+      "gitBlob": "e126b617b173d9b33b14e9f0322bc8690f088c68",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/redit/src/r2-closeup_face34R.png",
+      "sha256": "32c87be65d3798dbb1216165c509941eba245318e2185b25d4a5b60061f6fac4",
+      "bytes": 1222424,
+      "gitBlob": "b96823c768d7690fd3974236808b75aa2b607ccc",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/redit/src/render.json",
+      "sha256": "cfc7e5c1f2033915bbe28a384977b67ad26b91a6b9b1b49e6f4137ccc9334645",
+      "bytes": 970,
+      "gitBlob": "3a35c1b6bd01aa8641c06e8a5ac92103828a03d4",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/redit/verts/closeup_face.npz",
+      "sha256": "3aec6ebeb6b7be1a912f7f7f4803e183252f1ef6d5ca462ca91b64fb65ebad76",
+      "bytes": 396483,
+      "gitBlob": "d5ea5ed71d043d5746ebef23295a3e625c6af465",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/redit/verts/closeup_face34L.npz",
+      "sha256": "da28c5f87f90ce8d642bfb94d7c2ed55816d658a969c3ac256944b92d04815ea",
+      "bytes": 399953,
+      "gitBlob": "418f9cae2a4baf199b50d3187254e8ede7531e3b",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/redit/verts/closeup_face34R.npz",
+      "sha256": "3a090fcc95aa10d3e30f04fe04892e909347a9a2add61715882c92c3f0b845be",
+      "bytes": 398968,
+      "gitBlob": "3fca6cd99a9f6fadaf9de327b85aae8733e9bb98",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/body-mask.png",
+      "sha256": "3e44d2e1911ad7f8118706150fe2e1b04aa5d43c128a1ae3f9815f97b95db5a5",
+      "bytes": 50731,
+      "gitBlob": "81fcaee0a950c24f3fb9f631082785afacc030a2",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/face-mask.png",
+      "sha256": "80f077e708befd76496ce9a6b56af4a8fc9284afa8a7968609a9039e3f1b39c2",
+      "bytes": 61434,
+      "gitBlob": "d5559a4473efb45c7bd163723563d6992a1a6daf",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/forearm_hand_L-0-mask.png",
+      "sha256": "cb02e9df371f3bedfe41d7a31fa31ea16b73f0dbbe0c128eaef30b63fe13e5ac",
+      "bytes": 42938,
+      "gitBlob": "4951c3544edebc42f6ce67dc195b932c178f9273",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/forearm_hand_L-1-mask.png",
+      "sha256": "6d68605ebda6f3d9551066c5a55db588440f487aefb9168b0aba9d4df369ea4b",
+      "bytes": 23957,
+      "gitBlob": "7c3d0ba28ef26d78ac4d2796b192d83d86fb4fce",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/forearm_hand_R-0-mask.png",
+      "sha256": "265efe3fbb1f22d658fec7d69c4b59b8c8b95a9ae2b29a907e09ad71760e5787",
+      "bytes": 42205,
+      "gitBlob": "5e0db43636e1eedc00c4204a9c59be59e1d7fdb2",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/forearm_hand_R-1-mask.png",
+      "sha256": "c014090fc23ae2959d53e87663fd88ac63f91d9e66e054b00db5db69551bfb90",
+      "bytes": 23938,
+      "gitBlob": "847fb23a251750571ed82d95b7ec3dfca129846f",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/lips.png",
+      "sha256": "51453c6e957c69ef3d022f0a6b6e78e1d4fcab090fc8f8a29c907a2e6af6254e",
+      "bytes": 21143,
+      "gitBlob": "a28d53889697affbe1d4758fd87937a3dbbdeb32",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/regions.json",
+      "sha256": "b7292461d57d7dd7da9987ed9fc2b1b8c7cd1e0df1e8c3a4906818976f70431b",
+      "bytes": 3062,
+      "gitBlob": "a34fca8aa2e52e290e297beef528ad75790c1c51",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/robert/regions/zones.png",
+      "sha256": "7a8d6e4dfccbb27eda733096837086a5047a53ea4dfdc78926a841d5b8776c82",
+      "bytes": 24344,
+      "gitBlob": "69134d10424bf5918149a48e3114fd63478879b4",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/base/base-atlas.png",
+      "sha256": "e637b63b8b9883399f549162fafff8a5ea2637627475c526d9e43ba7bd1652d9",
+      "bytes": 8985611,
+      "gitBlob": "5047f2452e8581b18e0543f2b3cf0e87e079daeb",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/base/base-pick.json",
+      "sha256": "e7ac49f67406a0f26b011fd7ece64c2db1ffab84b20658e75b687a902c524251",
+      "bytes": 615,
+      "gitBlob": "1e5fc7c00e50a1052cc372cb6f3733ee6b5c9120",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/base/mesh.npz",
+      "sha256": "ad9982ab3d2c78d60f0ddfae795f0f3acaa19b4e20f84778fed1d837cd11c284",
+      "bytes": 1058630,
+      "gitBlob": "ad8f4ebaa830884f78eefaff03f060b6579f61e8",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/control/albedo.png",
+      "sha256": "e637b63b8b9883399f549162fafff8a5ea2637627475c526d9e43ba7bd1652d9",
+      "bytes": 8985611,
+      "gitBlob": "5047f2452e8581b18e0543f2b3cf0e87e079daeb",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/control/minimax_skin_spouse_anna_hayes_v1_control.mhmat",
+      "sha256": "cc0129460e5c383e20b91139f4dc8d432d394ff363d5ba97d0ed420b60fe5ca6",
+      "bytes": 258,
+      "gitBlob": "081de3e23dc2134e8c9bf9ce309dd517c529752c",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/control/normal.png",
+      "sha256": "fe822c521450d3b166995ffd0a5c687d2f1c22a5e0d78e59be4e62e730268894",
+      "bytes": 1422080,
+      "gitBlob": "c5f860621ee1c76f7c65f00e87597c5ffefd7bb8",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/control/roughness.png",
+      "sha256": "11902e4ef739d2b71a96b273f412b7ed4e5104499f012fc02b0e4ffe17db801f",
+      "bytes": 573862,
+      "gitBlob": "bed7c15b5c2ca5fa6bac7c504078d8a71f36ba3a",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/plan.json",
+      "sha256": "f3663e843e1126221cb41dd748629c3827db47b2375ed2246850cf309f24ca9b",
+      "bytes": 851,
+      "gitBlob": "f872c3dd39acc3deb68f500719f6095e29bcd619",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/body-mask.png",
+      "sha256": "0da85a67989c2471faef7a1f6447b7e1c0eb5ffafffc4e53fb1c2b61d7145ccc",
+      "bytes": 50128,
+      "gitBlob": "745390dd8c6d0669e617db61fa70cddeb9f98624",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/face-mask.png",
+      "sha256": "afdea58bcce52e70487fc2aeef29e0aa51997c65ec571d89474272dc1003e99a",
+      "bytes": 53506,
+      "gitBlob": "16d2e69c5fd6f2e01d5c421f8bc96fa595487a88",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/forearm_hand_L-0-mask.png",
+      "sha256": "cb02e9df371f3bedfe41d7a31fa31ea16b73f0dbbe0c128eaef30b63fe13e5ac",
+      "bytes": 42938,
+      "gitBlob": "4951c3544edebc42f6ce67dc195b932c178f9273",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/forearm_hand_L-1-mask.png",
+      "sha256": "6d68605ebda6f3d9551066c5a55db588440f487aefb9168b0aba9d4df369ea4b",
+      "bytes": 23957,
+      "gitBlob": "7c3d0ba28ef26d78ac4d2796b192d83d86fb4fce",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/forearm_hand_R-0-mask.png",
+      "sha256": "265efe3fbb1f22d658fec7d69c4b59b8c8b95a9ae2b29a907e09ad71760e5787",
+      "bytes": 42205,
+      "gitBlob": "5e0db43636e1eedc00c4204a9c59be59e1d7fdb2",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/forearm_hand_R-1-mask.png",
+      "sha256": "c014090fc23ae2959d53e87663fd88ac63f91d9e66e054b00db5db69551bfb90",
+      "bytes": 23938,
+      "gitBlob": "847fb23a251750571ed82d95b7ec3dfca129846f",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/lips.png",
+      "sha256": "51453c6e957c69ef3d022f0a6b6e78e1d4fcab090fc8f8a29c907a2e6af6254e",
+      "bytes": 21143,
+      "gitBlob": "a28d53889697affbe1d4758fd87937a3dbbdeb32",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/regions.json",
+      "sha256": "b2e3dd9d27fb31881cdac7c3519d22a4386f1b07c701edbab43c560feb459332",
+      "bytes": 3062,
+      "gitBlob": "872ff6d92a0446568b7dc8c34b11d8406dc140a0",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/spouse/regions/zones.png",
+      "sha256": "7a8d6e4dfccbb27eda733096837086a5047a53ea4dfdc78926a841d5b8776c82",
+      "bytes": 24344,
+      "gitBlob": "69134d10424bf5918149a48e3114fd63478879b4",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
       "path": "docs/_archive/high-res-skin-4k/staging-4k/parent/albedo.png",
       "sha256": "438c80d734c4f1ae1b4994f443fa677cf67e3fc3f6974a5b92c5fb1fd11bb5f4",
       "bytes": 10057223,

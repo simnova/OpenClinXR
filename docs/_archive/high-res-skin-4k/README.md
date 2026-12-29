@@ -138,14 +138,11 @@ gitignored, the same way the shipped 4K packs are:
 - `apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/normal.png`
 - `docs/_archive/high-res-skin-4k/staging-4k/{parent,physician,robert}/albedo.png` and `normal.png`
 
-Their bytes were copied into the local store at `/Volumes/files/openclinxr-assets/store`. They were
-**not** published with `pnpm assets:publish-ci`, because that pushes extra
-`refs/openclinxr-assets/<blob>` refs to GitHub and this branch was authorised as the only new ref.
-Until those seven blobs are published, a clone from GitHub gets their manifest entries and SHA-256
-values but not the bytes; `pnpm assets:materialize` can restore them only on a machine whose local
-store already holds them, which today means the M4. Robert's `albedo.webp`, `roughness.png` and
-`manifest.json`, and the three staging `roughness.png` files, are under the limit and committed
-directly.
+Their bytes were copied into the local store at `/Volumes/files/openclinxr-assets/store`. On
+2026-12-29 they were published with `pnpm assets:publish-ci`, which created the seven
+`refs/openclinxr-assets/<blob>` refs on GitHub. A clone from GitHub can restore them with
+`pnpm assets:materialize`. Robert's `albedo.webp`, `roughness.png` and `manifest.json`, and the
+three staging `roughness.png` files, are under the limit and committed directly.
 
 ## How to rebuild or add a pack
 
@@ -172,9 +169,8 @@ textures through the asset store (`pnpm assets:ingest`) as #807 and #810 did, ra
 them. See "Large files and the asset store" above for what that means on this branch.
 
 To regenerate the 4K maps themselves, the station pipeline is in `minimax-h3/` and the recipes are in
-`chains/`. Replay with `python3 -m optimise.redit_chain --run <run> --chain <chain.json> --out <dir>`
-from the station directory, as `optimise/replay.py` does. See the gaps below: the run inputs are not
-on this branch.
+`chains/`. The run inputs are in `chain-inputs/`, stored through the asset store. See
+"From-scratch inputs" below.
 
 ## Why Robert was excluded
 
@@ -216,28 +212,75 @@ is better was **not assessed**. Neither version is copied to this branch.
 - The station's base skin table names MakeHuman skins01, skins02, system assets and Vitruvian
   light/African as CC0.
 - Robert's run1 provenance says the run made no provider calls. Robert's bake candidates are
-  recorded as grok imagine image edits; their licence terms were **not checked**.
+  recorded as grok imagine image edits; their licence terms were **not checked**. They were already
+  on this branch before the from-scratch inputs were added, and they were not published again.
 - The parent t25 chain starts from `redit/skins/t10` with `"source": "h3"`, unlike the other four,
-  which start from `control` with `"source": "cc0"`. Whether t10 contains provider-generated imagery
-  is **unknown**.
+  which start from `control` with `"source": "cc0"`. The t10 `.mhmat` records
+  `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`, so t10 was not uploaded.
+
+## From-scratch inputs
+
+`chain-inputs/` holds the files the five chains read, traced from `minimax-h3/optimise/redit_chain.py`,
+the ops it calls, and the recipes in `chains/`. There are 91 files, 154,444,087 bytes. They are in
+the asset store, with provenance in `chain-inputs/PROVENANCE.md`, and their blobs are published as
+`refs/openclinxr-assets/<blob>` refs. Several files are identical across actors (the forearm masks,
+`lips.png` and `zones.png`, and some control albedos that match the base atlas), so the 91 files are
+60 distinct blobs.
+
+| Directory | Contents |
+|-----------|----------|
+| `chain-inputs/{robert,kevin,resident,spouse}/` | `base/mesh.npz`, `base/base-atlas.png`, `base/base-pick.json`, `control/` (albedo, normal, roughness, `.mhmat`), the nine region files the ops read, and `plan.json` |
+| `chain-inputs/robert/redit/` | `src/` (three Blender renders and `render.json`) and `verts/` (three `.npz`), read by the bake steps |
+| `chain-inputs/parent/` | `base/`, the nine region files, and `plan.json`. The t25 start skin is not included. |
+| `chain-inputs/provider-cache/skin-base/vitruvian/` | `xfer/s4096p/normal.png`, `xfer/s4096pm/normal.png`, and `PROVENANCE.json` |
+
+Left out because the chains do not read them: region `*-alt.png`, `*-crop.png` and `*-guide.png`,
+the parent's `regions/shading-proxy3.npy` (192 MB) and `genital-mask.png`, renders, other candidates,
+intermediate builds, logs, and the original MakeHuman skin PNGs. Each `base-pick.json` records the
+CC0 MakeHuman or Vitruvian skin that actor's base atlas was built from.
+
+Restore, from the repository root, after `pnpm assets:materialize`:
+
+```sh
+A=docs/_archive/high-res-skin-4k/chain-inputs
+mkdir -p .openclinxr-local/provider-cache/skin-base
+cp -R "$A/provider-cache/skin-base/vitruvian" .openclinxr-local/provider-cache/skin-base/
+mkdir -p "$A/robert/redit/candidates"
+cp docs/_archive/high-res-skin-4k/robert-a39-bake-inputs/candidates/*.png "$A/robert/redit/candidates/"
+```
+
+The Vitruvian copy is required because `ops/normal_base.py` reads
+`.openclinxr-local/provider-cache/skin-base/vitruvian/xfer/s4096p/normal.png` under the repository
+root. Robert's three bake candidates are already tracked under `robert-a39-bake-inputs/candidates/`.
+Each actor directory then matches the run layout the chain expects. Replay from
+`docs/_archive/high-res-skin-4k/minimax-h3`:
+
+```sh
+python3 -m optimise.redit_chain \
+  --run ../chain-inputs/robert \
+  --chain ../chains/robert-a39.chain.json \
+  --out /tmp/robert-a39
+```
+
+Use `kevin`, `resident` or `spouse` with `kevin-recipe6.chain.json`,
+`physician-resident-r5.chain.json` or `family-partner-spouse-r4.chain.json`. The parent t25 chain
+cannot be replayed this way, because it starts from `redit/skins/t10`, which was withheld.
+
+The family partner pack's albedo is not the spouse r4 albedo. It is the 2048 albedo embedded in the
+shipped `mpfb-family-partner-adult.glb`, upscaled to 4096. Its normal and roughness do come from the
+spouse r4 chain.
 
 ## Known gaps
 
-The branch alone can rebuild the Robert, physician and Aisha packs byte-for-byte from
-`staging-4k/`, and holds Kevin's and the family partner's packed textures through the asset-store
-refs. It cannot regenerate the 4K maps from scratch, because the chain inputs are not included:
-
-- Run inputs `base/` (including `mesh.npz`), `control/` and `regions/` for each actor, about 10 to
-  17 MB per directory, except the parent run's `regions/`, which is about 207 MB because of
-  `shading-proxy3.npy` (192 MB).
-- The parent chain's start skin `redit/skins/t10/`, about 21 MB.
-- The Vitruvian base normals `s4096p/normal.png` (about 24 MB) and `s4096pm/normal.png` (about 19 MB).
-- MakeHuman base skins under `provider-cache/skins/`.
-- Robert's render sources `redit/src/*.png` (about 3.5 MB), which fed the candidate edits.
-
-Including all of these would push the branch well past 200 MB, so they were left on the M4.
+- The parent t25 start skin `redit/skins/t10/` stays on the M4. Its material file records
+  `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`.
+- Robert's bake candidates are on this branch, but their grok imagine licence terms were not checked.
+- The family partner albedo cannot be regenerated from the spouse chain alone; it is the upscaled
+  2048 map from the shipped GLB.
 
 ## Left only on the M4
+
+The chain inputs listed under From-scratch inputs are now published. What remains only on the M4 is the rest of the station store, including the parent t10 start skin, intermediate builds, renders, logs, and the original MakeHuman skins.
 
 - `/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/.openclinxr-local/minimax-skin-store/`
   (about 77 GB): chain inputs, intermediate steps, renders and candidate sidecars.

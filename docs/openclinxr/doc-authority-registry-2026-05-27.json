@@ -12,7 +12,7 @@
     "protected-policy": 10,
     "agent-memory": 34,
     "generated-evidence": 11,
-    "historical-synthesis": 19,
+    "historical-synthesis": 20,
     "decision-record": 55
   },
   "entries": [
@@ -2990,6 +2990,13 @@
       "agentInstructionWeight": "none",
       "action": "summarize-before-use",
       "rationale": "Docs warehouse cold tier (docs/_archive); open only for archivist/historical tasks — see DOC-WAREHOUSE.md."
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "authority": "historical-synthesis",
+      "agentInstructionWeight": "none",
+      "action": "summarize-before-use",
+      "rationale": "Docs warehouse cold tier (docs/_archive); provenance of the from-scratch chain inputs archived on branch archive/high-res-skin-4k."
     },
     {
       "path": "docs/_archive/high-res-skin-4k/README.md",
