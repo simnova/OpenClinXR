@@ -6,6 +6,11 @@ import { connect, type EncounterSnapshot, type SyncConnection } from "@openclinx
 import { afterEach, describe, expect, it } from "vitest";
 import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
 
+/** Changes the first signature character; the last one has spare bits, so changing it can decode to the same signature. */
+function tamperSignature(token: string): string {
+  return token.replace(/\.([^.])([^.]*)$/u, (_whole, first: string, rest: string) => `.${first === "a" ? "b" : "a"}${rest}`);
+}
+
 // SIGN2: only signed-in people enter the shared exam room. A ticket-mode server (authSecret
 // configured) verifies the exam-room ticket at matchmaking: role and learner come from the
 // ticket, join options can never widen them, each ticket is used once, and rotation /
@@ -130,7 +135,7 @@ describe("SIGN2 ticket-mode live room", () => {
   it("refuses bad-signature, wrong-secret and expired tickets with the same plain line and no ticket in the error", async () => {
     const server = await boot({ authSecret: SECRET });
     const good = mint(ALICE, "learner");
-    const tampered = `${good.slice(0, -1)}${good.endsWith("a") ? "b" : "a"}`;
+    const tampered = tamperSignature(good);
     const now = Math.floor(Date.now() / 1000);
     const cases = [
       tampered,
@@ -281,7 +286,7 @@ describe("SIGN2 ticket-mode live room", () => {
   it("many wrong tickets from one address are slowed down", async () => {
     const server = await boot({ authSecret: SECRET });
     const good = mint(ALICE, "learner");
-    const bad = `${good.slice(0, -1)}${good.endsWith("a") ? "b" : "a"}`;
+    const bad = tamperSignature(good);
     const durations: number[] = [];
     for (let attempt = 0; attempt < 6; attempt += 1) {
       const startedAt = Date.now();

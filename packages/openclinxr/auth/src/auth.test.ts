@@ -14,6 +14,11 @@ import {
 } from "@openclinxr/auth";
 import { signAuthToken } from "../test/test-auth-token.js";
 
+/** Changes the first signature character; the last one has spare bits, so changing it can decode to the same signature. */
+function tamperSignature(token: string): string {
+  return token.replace(/\.([^.])([^.]*)$/u, (_whole, first: string, rest: string) => `.${first === "a" ? "b" : "a"}${rest}`);
+}
+
 describe("@openclinxr/auth HMAC-JWT", () => {
   it("signs and verifies learner identity claims", () => {
     const token = signAuthToken({
@@ -213,7 +218,7 @@ describe("@openclinxr/auth exam-room tickets", () => {
       room: "exam-room-1",
       learnerId: "learner_a",
     });
-    const tampered = `${issued.ticket.slice(0, -1)}${issued.ticket.endsWith("a") ? "b" : "a"}`;
+    const tampered = tamperSignature(issued.ticket);
     expect(verifyExamRoomTicket({ token: tampered, secret: DEFAULT_DEV_AUTH_SECRET })).toEqual({
       ok: false,
       error: "invalid_token",
