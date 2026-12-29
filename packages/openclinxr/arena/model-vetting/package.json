@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/cagematch-report.test.ts src/emotion-transition.test.ts src/gnm-expression-map.test.ts src/gnm-head-benchmark.test.ts src/gnm-head-candidate.test.ts src/model-vetting.test.ts src/morph-index.static-assets.source-contract.test.ts src/pipeline-candidate.test.ts src/the-viseme-timeline-consumes-rhubarb-cues.test.ts src/viseme-timeline.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/cagematch-report.test.ts src/emotion-transition.test.ts src/gnm-head-candidate.test.ts src/model-vetting.test.ts src/morph-index.static-assets.source-contract.test.ts src/pipeline-candidate.test.ts src/viseme-timeline.test.ts"
   },
   "devDependencies": {
     "typescript": "catalog:",
@@ -28,6 +28,9 @@
     "dist"
   ],
   "dependencies": {
+    "@model-vetting-lib/gnm-clinical-expression": "workspace:*",
+    "@model-vetting-lib/gnm-expression-map": "workspace:*",
+    "@model-vetting-lib/gnm-head-benchmark": "workspace:*",
     "@model-vetting-lib/viseme-mapping": "workspace:*",
     "@openclinxr/asset-registry": "workspace:*"
   }

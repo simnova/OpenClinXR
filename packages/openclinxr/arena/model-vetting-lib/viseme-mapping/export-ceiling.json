@@ -1,4 +1,4 @@
 {
-  "ceiling": 4,
-  "notes": "Extracted from @openclinxr/model-vetting with exactly the names its production code uses. Shrink only."
+  "ceiling": 3,
+  "notes": "4 -> 3 in RI19: visemeForRhubarbValue deleted (duplicate of the xr-dialogue cue-prep Rhubarb table). Shrink only."
 }

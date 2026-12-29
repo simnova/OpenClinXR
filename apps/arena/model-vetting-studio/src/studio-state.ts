@@ -1,11 +1,64 @@
 import {
+  ALL_MEASURED_MESH_BASELINES,
+  CANONICAL_EMOTIONS,
+  CANONICAL_VISEMES,
+  CLOUDXR_RUNTIME_BUDGET,
+  GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM,
+  GNM_CLINICAL_EXPRESSION_PRESETS,
+  GNM_CLINICAL_EXPRESSION_STATE_IDS,
+  GNM_CLINICAL_FACIAL_REGIONS,
+  GNM_CLINICAL_TONGUE_CLEARANCE_MIN_MM,
+  GNM_COMPACT_WEBXR_BYTES_PER_MORPH_DELTA,
+  GNM_COMPACT_WEBXR_MAX_RUNTIME_MORPH_TARGETS,
+  GNM_COMPACT_WEBXR_MORPH_TARGETS,
+  GNM_COMPACT_WEBXR_REFERENCE_383_PCA_MB,
+  GNM_COMPACT_WEBXR_REFERENCE_52_MORPH_MB,
+  GNM_HEAD_MEASURED_SAMPLES,
+  GNM_HEAD_PCA_REGION_DIMS,
+  GNM_HEAD_V4_REFERENCE,
+  GNM_LIP_GAP_MM,
+  GNM_LIP_PARTING_SEMANTIC_LABELS,
+  GNM_PREVIOUSLY_REQUIRES_REGIONAL_PCA_FIT_IDS,
+  GNM_SEMANTIC_LABELS,
+  GNM_TONGUE_FRONT_AT_TONGUE_CENTER_1_MM,
+  GNM_TONGUE_FRONT_NEUTRAL_MM,
+  OPENXR_CHANNELS,
+  OPENXR_FACIAL_EXPRESSION_COUNT,
+  QUEST3_WEBXR_RUNTIME_BUDGET,
+  SHIPPED_MPFB_MEASURED_SAMPLES,
+  blendGnmSpeechEmotion,
+  buildCompactWebXrMorphBudget,
+  buildGnmClinicalExpressionCatalog,
+  buildGnmClinicalExpressionPreset,
+  buildModelVettingReportFromAnnyPreflight,
+  estimateGnmLipGapMm,
+  estimateGnmTongueClearanceMm,
+  estimateGnmTongueFrontMm,
+  estimateGnmTongueProtrusionMm,
+  estimateMorphEvaluationMs,
+  estimateMorphPositionBufferBytes,
+  evaluateMeshAgainstRuntimeBudget,
+  gnmExpressionCoverage,
+  interpolateGnmEmotionExpression,
+  validateClinicalExpressionSafety,
   validateModelVettingReport,
+  type AnnyLikePreflightReport,
+  type GnmClinicalExpressionPreset,
+  type GnmClinicalExpressionPresetInput,
+  type GnmClinicalExpressionSafetyCandidate,
+  type GnmClinicalExpressionSafetyReport,
+  type GnmCompactWebXrMorphBudget,
+  type GnmCompactWebXrMorphBudgetInput,
+  type MeasuredMeshBaseline,
+  type MeshRuntimeBudget,
+  type MeshRuntimeEvaluation,
+  type MeshRuntimeInput,
   type ModelVettingCandidate,
   type ModelVettingReport,
 } from "@openclinxr/model-vetting";
 
 export const modelVettingStudioReportUrl = new URL(
-  "../../../../docs/openclinxr/anny-skin-track-a-mit-pbr-model-vetting-report-peds-asthma-parent-anxiety-2026-06-06.json",
+  "../../../../docs/openclinxr/anny-candidate-preflight-peds-asthma-parent-anxiety-2026-06-07.json",
   import.meta.url,
 ).href;
 
@@ -107,6 +160,78 @@ export type ActorPlayerRuntimePreview = {
   notEvidenceFor: string[];
 };
 
+export type GnmExpressionMapCheck = {
+  candidateId: string;
+  safetyOk: boolean;
+  safetyIssueCount: number;
+  coverageTotals: {
+    total: number;
+    emotions: number;
+    visemes: number;
+    clean: number;
+    composite: number;
+    requiresRegionalPcaFit: number;
+  };
+  canonicalEmotionCount: number;
+  canonicalVisemeCount: number;
+  semanticLabelCount: number;
+  openXrChannelCount: number;
+  clinicalStateIds: string[];
+  clinicalRegions: string[];
+  compactMorphTargets: string[];
+  compactMorphCap: number;
+  compactBudgetOk: boolean;
+  compactMorphCount: number;
+  compactEstimatedMb: number;
+  blended: {
+    canonicalEmotion: string;
+    canonicalViseme: string;
+    sealed: boolean;
+    openness: number;
+    estimatedLipGapMm: number;
+    tongueFrontMm: number;
+    tongueClearanceMm: number;
+    tongueProtrusionMm: number;
+  };
+  anxiousPreset: {
+    regions: GnmClinicalExpressionPreset["regions"];
+    estimatedLipGapMm: number;
+    morphTargetCount: number;
+  };
+  sealedLipGapLimitMm: number;
+  tongueClearanceMinimumMm: number;
+  tongueFrontAnchorsMm: { neutral: number; atTongueCenter1: number };
+  previouslyRegionalPcaFitIds: string[];
+  compactBytesPerMorphDelta: number;
+  compactReference52Mb: number;
+  compactReference383Mb: number;
+  clinicalPresetCount: number;
+  pcaRegionDims: Record<string, number>;
+  lipPartingSemanticLabels: string[];
+  lipGapMmByLabel: Record<string, number>;
+  interpolated: {
+    fromCanonicalEmotion: string;
+    toCanonicalEmotion: string;
+    progress: number;
+    jawDrop: number;
+  };
+};
+
+export type GnmHeadBenchmarkCheck = {
+  reference: {
+    vertexCount: number;
+    triangleCount: number;
+    expressionDimension: number;
+    jointCount: number;
+  };
+  openXrMorphs: number;
+  morphBufferBytesAtOpenXrMorphs: number;
+  morphEvalMsAtOpenXrMorphs: number;
+  gnmSampleCount: number;
+  shippedSampleCount: number;
+  verdicts: Array<{ id: string; verdicts: Array<{ budgetId: string; withinBudget: boolean }> }>;
+};
+
 export type ModelVettingStudioEvidence = {
   source: "window.__openClinXrModelVettingStudioEvidence";
   reportUrl: string;
@@ -121,6 +246,8 @@ export type ModelVettingStudioEvidence = {
   fixedCameraPresets: ["front", "side", "three_quarter"];
   videoCapturePresets: ["turntable", "viseme_timeline", "emotion_transition"];
   actorPlayerPreview: ActorPlayerRuntimePreview | null;
+  gnmExpressionMapCheck: GnmExpressionMapCheck;
+  gnmHeadBenchmarkCheck: GnmHeadBenchmarkCheck;
   notEvidenceFor: ModelVettingReport["notEvidenceFor"];
 };
 
@@ -154,9 +281,12 @@ export function buildModelVettingStudioEvidence(
   actorPlayerUrl = actorPlayerRuntimeEvidenceUrl,
   captureManifest: unknown = null,
 ): ModelVettingStudioEvidence {
-  const validation = validateModelVettingReport(value);
+  const reportValue = isAnnyPreflightReport(value)
+    ? buildModelVettingReportFromAnnyPreflight({ sourceReport: value })
+    : value;
+  const validation = validateModelVettingReport(reportValue);
   if (!validation.ok) throw new Error(`Invalid model-vetting report: ${validation.errors.join("; ")}`);
-  const report = value as ModelVettingReport;
+  const report = reportValue as ModelVettingReport;
   const captureSlotLookup = buildCaptureManifestSlotLookup(captureManifest, report.notEvidenceFor);
 
   return {
@@ -173,7 +303,127 @@ export function buildModelVettingStudioEvidence(
     fixedCameraPresets: ["front", "side", "three_quarter"],
     videoCapturePresets: ["turntable", "viseme_timeline", "emotion_transition"],
     actorPlayerPreview: buildActorPlayerRuntimePreview(actorPlayerEvidence, actorPlayerUrl),
+    gnmExpressionMapCheck: buildGnmExpressionMapCheck(report.candidates[0]?.candidateId ?? "unknown_candidate"),
+    gnmHeadBenchmarkCheck: buildGnmHeadBenchmarkCheck(),
     notEvidenceFor: report.notEvidenceFor,
+  };
+}
+
+function isAnnyPreflightReport(value: unknown): value is AnnyLikePreflightReport {
+  return isRecord(value) && value["schemaVersion"] === "openclinxr.anny-candidate-preflight.v1";
+}
+
+function buildGnmExpressionMapCheck(candidateId: string): GnmExpressionMapCheck {
+  const catalog: GnmClinicalExpressionSafetyCandidate[] = buildGnmClinicalExpressionCatalog();
+  const safety: GnmClinicalExpressionSafetyReport = validateClinicalExpressionSafety(catalog);
+  const budgetInput: GnmCompactWebXrMorphBudgetInput = { presets: catalog };
+  const budget: GnmCompactWebXrMorphBudget = buildCompactWebXrMorphBudget(budgetInput);
+  const blend = blendGnmSpeechEmotion({ emotion: "anxious", intensity: 1, viseme: "open" });
+  const anxiousPresetInput: GnmClinicalExpressionPresetInput = { kind: "emotion", name: "anxious" };
+  const anxiousPreset: GnmClinicalExpressionPreset = buildGnmClinicalExpressionPreset(anxiousPresetInput);
+  const interpolated = interpolateGnmEmotionExpression({
+    from: { emotion: "neutral" },
+    to: { emotion: "anxious" },
+    progress: 0.5,
+  });
+  return {
+    candidateId,
+    safetyOk: safety.ok,
+    safetyIssueCount: safety.issues.length,
+    coverageTotals: gnmExpressionCoverage().totals,
+    canonicalEmotionCount: CANONICAL_EMOTIONS.length,
+    canonicalVisemeCount: CANONICAL_VISEMES.length,
+    semanticLabelCount: GNM_SEMANTIC_LABELS.length,
+    openXrChannelCount: OPENXR_CHANNELS.length,
+    clinicalStateIds: [...GNM_CLINICAL_EXPRESSION_STATE_IDS],
+    clinicalRegions: [...GNM_CLINICAL_FACIAL_REGIONS],
+    compactMorphTargets: [...GNM_COMPACT_WEBXR_MORPH_TARGETS],
+    compactMorphCap: GNM_COMPACT_WEBXR_MAX_RUNTIME_MORPH_TARGETS,
+    compactBudgetOk: budget.ok,
+    compactMorphCount: budget.morphTargetCount,
+    compactEstimatedMb: budget.estimatedMorphDeltaMb,
+    blended: {
+      canonicalEmotion: blend.canonicalEmotion,
+      canonicalViseme: blend.canonicalViseme,
+      sealed: blend.sealed,
+      openness: blend.openness,
+      estimatedLipGapMm: estimateGnmLipGapMm(blend.gnmWeights),
+      tongueFrontMm: estimateGnmTongueFrontMm(blend.gnmWeights),
+      tongueClearanceMm: estimateGnmTongueClearanceMm(blend.gnmWeights),
+      tongueProtrusionMm: estimateGnmTongueProtrusionMm(blend.gnmWeights),
+    },
+    anxiousPreset: {
+      regions: anxiousPreset.regions,
+      estimatedLipGapMm: anxiousPreset.estimatedLipGapMm,
+      morphTargetCount: anxiousPreset.morphTargetCount,
+    },
+    sealedLipGapLimitMm: GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM,
+    tongueClearanceMinimumMm: GNM_CLINICAL_TONGUE_CLEARANCE_MIN_MM,
+    tongueFrontAnchorsMm: {
+      neutral: GNM_TONGUE_FRONT_NEUTRAL_MM,
+      atTongueCenter1: GNM_TONGUE_FRONT_AT_TONGUE_CENTER_1_MM,
+    },
+    previouslyRegionalPcaFitIds: [...GNM_PREVIOUSLY_REQUIRES_REGIONAL_PCA_FIT_IDS],
+    compactBytesPerMorphDelta: GNM_COMPACT_WEBXR_BYTES_PER_MORPH_DELTA,
+    compactReference52Mb: GNM_COMPACT_WEBXR_REFERENCE_52_MORPH_MB,
+    compactReference383Mb: GNM_COMPACT_WEBXR_REFERENCE_383_PCA_MB,
+    clinicalPresetCount: GNM_CLINICAL_EXPRESSION_PRESETS.length,
+    pcaRegionDims: { ...GNM_HEAD_PCA_REGION_DIMS },
+    lipPartingSemanticLabels: [...GNM_LIP_PARTING_SEMANTIC_LABELS],
+    lipGapMmByLabel: { ...GNM_LIP_GAP_MM },
+    interpolated: {
+      fromCanonicalEmotion: interpolated.fromCanonicalEmotion,
+      toCanonicalEmotion: interpolated.toCanonicalEmotion,
+      progress: interpolated.progress,
+      jawDrop: interpolated.openxrWeights.jaw_drop ?? 0,
+    },
+  };
+}
+
+function buildGnmHeadBenchmarkCheck(): GnmHeadBenchmarkCheck {
+  const budgets: Array<{ budget: MeshRuntimeBudget }> = [
+    { budget: QUEST3_WEBXR_RUNTIME_BUDGET },
+    { budget: CLOUDXR_RUNTIME_BUDGET },
+  ];
+  const verdicts = ALL_MEASURED_MESH_BASELINES.map((sample: MeasuredMeshBaseline) => {
+    const input: MeshRuntimeInput = {
+      id: sample.id,
+      vertexCount: sample.vertexCount,
+      triangleCount: sample.triangleCount,
+      primitiveCount: sample.primitiveCount,
+      morphTargetCount: sample.morphTargetCount,
+      jointCount: sample.jointCountInGlb,
+      rawBytes: sample.rawBytes,
+      gzipBytes: sample.gzipBytes,
+      morphAffectedVertexCount: sample.morphAffectedVertexCount,
+    };
+    return {
+      id: sample.id,
+      verdicts: budgets.map(({ budget }) => {
+        const evaluation: MeshRuntimeEvaluation = evaluateMeshAgainstRuntimeBudget(input, budget);
+        return { budgetId: budget.id, withinBudget: evaluation.withinBudget };
+      }),
+    };
+  });
+  return {
+    reference: {
+      vertexCount: GNM_HEAD_V4_REFERENCE.vertexCount,
+      triangleCount: GNM_HEAD_V4_REFERENCE.triangleCount,
+      expressionDimension: GNM_HEAD_V4_REFERENCE.expressionDimension,
+      jointCount: GNM_HEAD_V4_REFERENCE.jointCount,
+    },
+    openXrMorphs: OPENXR_FACIAL_EXPRESSION_COUNT,
+    morphBufferBytesAtOpenXrMorphs: estimateMorphPositionBufferBytes({
+      morphAffectedVertexCount: GNM_HEAD_V4_REFERENCE.vertexCount,
+      morphTargetCount: OPENXR_FACIAL_EXPRESSION_COUNT,
+    }),
+    morphEvalMsAtOpenXrMorphs: estimateMorphEvaluationMs({
+      morphAffectedVertexCount: GNM_HEAD_V4_REFERENCE.vertexCount,
+      morphTargetCount: OPENXR_FACIAL_EXPRESSION_COUNT,
+    }),
+    gnmSampleCount: GNM_HEAD_MEASURED_SAMPLES.length,
+    shippedSampleCount: SHIPPED_MPFB_MEASURED_SAMPLES.length,
+    verdicts,
   };
 }
 

@@ -13,7 +13,7 @@ import {
   type MeasuredMeshBaseline,
   type MeshRuntimeBudget,
   type MeshRuntimeInput,
-} from "./gnm-head-benchmark.js";
+} from "@model-vetting-lib/gnm-head-benchmark";
 
 function inputFromBaseline(b: MeasuredMeshBaseline, morphTargetCount = b.morphTargetCount): MeshRuntimeInput {
   return {

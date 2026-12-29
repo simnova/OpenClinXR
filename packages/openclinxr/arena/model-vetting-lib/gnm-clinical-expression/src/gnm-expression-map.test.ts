@@ -1,15 +1,35 @@
 import { describe, expect, it } from "vitest";
 import {
   blendGnmSpeechEmotion,
-  buildCompactWebXrMorphBudget,
-  buildGnmClinicalExpressionCatalog,
-  buildGnmClinicalExpressionPreset,
   CANONICAL_EMOTIONS,
   CANONICAL_VISEMES,
   estimateGnmLipGapMm,
-  estimateGnmTongueClearanceMm,
-  estimateGnmTongueFrontMm,
-  estimateGnmTongueProtrusionMm,
+  GNM_HEAD_PCA_REGION_DIMS,
+  GNM_LIP_GAP_MM,
+  GNM_LIP_PARTING_OPENXR_CHANNELS,
+  GNM_LIP_PARTING_SEMANTIC_LABELS,
+  GNM_MAX_OPENING_CAP_MM,
+  GNM_MOUTH_OPEN_CAP,
+  GNM_SEMANTIC_LABELS,
+  GNM_TONGUE_CENTER_CAP,
+  GNM_TONGUE_OUT_CAP,
+  GNM_TONGUE_OUT_PER_JAW_DROP,
+  gnmCoverageForEmotion,
+  gnmCoverageForViseme,
+  gnmExpressionCoverage,
+  interpolateGnmEmotionExpression,
+  mapGnmEmotion,
+  mapGnmViseme,
+  OPENXR_CHANNELS,
+  resolveGnmEmotion,
+  resolveGnmViseme,
+  type GnmCanonicalEmotion,
+  type OpenXrChannel,
+} from "@model-vetting-lib/gnm-expression-map";
+import {
+  buildCompactWebXrMorphBudget,
+  buildGnmClinicalExpressionCatalog,
+  buildGnmClinicalExpressionPreset,
   GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM,
   GNM_CLINICAL_EXPRESSION_PRESETS,
   GNM_CLINICAL_EXPRESSION_STATE_IDS,
@@ -20,38 +40,21 @@ import {
   GNM_COMPACT_WEBXR_MORPH_TARGETS,
   GNM_COMPACT_WEBXR_REFERENCE_383_PCA_MB,
   GNM_COMPACT_WEBXR_REFERENCE_52_MORPH_MB,
-  GNM_HEAD_PCA_REGION_DIMS,
-  GNM_LIP_GAP_MM,
-  GNM_LIP_PARTING_OPENXR_CHANNELS,
-  GNM_LIP_PARTING_SEMANTIC_LABELS,
-  GNM_MAX_OPENING_CAP_MM,
-  GNM_MOUTH_OPEN_CAP,
   GNM_PREVIOUSLY_REQUIRES_REGIONAL_PCA_FIT_IDS,
-  GNM_REASSURED_ALIAS_SCALE,
-  GNM_SEALED_LIP_GAP_BUDGET_MM,
-  GNM_SEALED_SMILE_CAP,
-  GNM_SEMANTIC_LABELS,
-  GNM_TONGUE_CENTER_CAP,
   GNM_TONGUE_FRONT_AT_TONGUE_CENTER_1_MM,
   GNM_TONGUE_FRONT_NEUTRAL_MM,
-  GNM_TONGUE_OUT_CAP,
-  GNM_TONGUE_OUT_PER_JAW_DROP,
-  GNM_VISEME_OPENNESS,
-  gnmCoverageForEmotion,
-  gnmCoverageForViseme,
-  gnmExpressionCoverage,
-  interpolateGnmEmotionExpression,
-  mapGnmEmotion,
-  mapGnmViseme,
-  OPENXR_CHANNELS,
+  estimateGnmTongueClearanceMm,
+  estimateGnmTongueFrontMm,
+  estimateGnmTongueProtrusionMm,
   validateClinicalExpressionSafety,
-  VISEME_TOKENS,
-  resolveGnmEmotion,
-  resolveGnmViseme,
-  type GnmCanonicalEmotion,
   type GnmClinicalExpressionPreset,
-  type OpenXrChannel,
-} from "./gnm-expression-map.js";
+} from "@model-vetting-lib/gnm-clinical-expression";
+
+/** The 17 viseme tokens under test (same inputs the exported token list carried). */
+const VISEME_TOKENS = [
+  "rest", "sil", "closed", "PP", "teeth", "SS", "FV", "rounded", "OU",
+  "wide", "E", "IH", "mid", "L", "open", "AA", "OH",
+] as const;
 
 const KNOWN_GNM = new Set<string>(GNM_SEMANTIC_LABELS);
 const KNOWN_OPENXR = new Set<string>(OPENXR_CHANNELS);
@@ -232,7 +235,7 @@ describe("closed-viseme seal wins over emotion (both outputs)", () => {
         }
         expect(estimateGnmLipGapMm(combined.gnmWeights)).toBeLessThanOrEqual(0.66);
         expect(estimateGnmLipGapMm(combined.gnmWeights)).toBeLessThanOrEqual(
-          GNM_SEALED_LIP_GAP_BUDGET_MM + 1e-9,
+          0.4 + 1e-9,
         );
         // Only closed/PP gets the active-press OpenXR floors; rest/sil has none.
         if (viseme === "closed" || viseme === "PP") {
@@ -262,11 +265,11 @@ describe("closed-viseme seal wins over emotion (both outputs)", () => {
       const combined = blendGnmSpeechEmotion({ emotion: "happy", intensity: 1, viseme });
       const puller = combined.openxrWeights.lip_corner_puller_l ?? 0;
       expect(puller).toBeGreaterThan(0);
-      expect(puller).toBeLessThanOrEqual(GNM_SEALED_SMILE_CAP);
+      expect(puller).toBeLessThanOrEqual(0.5);
       expect(combined.openxrWeights.lip_corner_puller_r ?? 0).toBe(puller);
       const dimpler = combined.openxrWeights.dimpler_l ?? 0;
       expect(dimpler).toBeGreaterThan(0);
-      expect(dimpler).toBeLessThanOrEqual(GNM_SEALED_SMILE_CAP);
+      expect(dimpler).toBeLessThanOrEqual(0.5);
       // Semantic smile labels part the lips, so sealed GNM suppresses them;
       // the OpenXR smile above is what still reads as happy.
       expect(combined.gnmWeights.happy ?? 0).toBe(0);
@@ -321,7 +324,7 @@ describe("viseme jaw monotonicity with repo openness ordering", () => {
       "open",
     ];
     const jawDrops = ordered.map((viseme) => mapGnmViseme(viseme).openxrWeights.jaw_drop ?? 0);
-    const openness = ordered.map((viseme) => GNM_VISEME_OPENNESS[viseme]);
+    const openness = ordered.map((viseme) => mapGnmViseme(viseme).openness);
     expect(openness).toEqual([0, 0.08, 0.2, 0.34, 0.46, 0.52, 0.78]);
     for (let index = 1; index < jawDrops.length; index += 1) {
       expect(jawDrops[index] ?? 0).toBeGreaterThanOrEqual(jawDrops[index - 1] ?? 0);
@@ -370,7 +373,7 @@ describe("measured lip-gap geometry (GNM Head V4 table)", () => {
     });
     expect(Object.keys(GNM_LIP_GAP_MM).sort()).toEqual([...GNM_SEMANTIC_LABELS].sort());
     expect(GNM_MAX_OPENING_CAP_MM).toBe(16);
-    expect(GNM_SEALED_LIP_GAP_BUDGET_MM).toBeLessThanOrEqual(0.66);
+    expect(estimateGnmLipGapMm(blendGnmSpeechEmotion({ emotion: "happy", intensity: 1, viseme: "closed" }).gnmWeights)).toBeLessThanOrEqual(0.66);
   });
 
   it("estimates the gap as the weighted sum, ignoring non-finite/out-of-range weights", () => {
@@ -389,7 +392,7 @@ describe("measured lip-gap geometry (GNM Head V4 table)", () => {
           const combined = blendGnmSpeechEmotion({ emotion, intensity, viseme });
           expect(combined.sealed).toBe(true);
           expect(estimateGnmLipGapMm(combined.gnmWeights), `${emotion}+${viseme}@${intensity}`).toBeLessThanOrEqual(0.66);
-          expect(estimateGnmLipGapMm(combined.gnmWeights)).toBeLessThanOrEqual(GNM_SEALED_LIP_GAP_BUDGET_MM + 1e-9);
+          expect(estimateGnmLipGapMm(combined.gnmWeights)).toBeLessThanOrEqual(0.4 + 1e-9);
         }
       }
     }
@@ -655,7 +658,7 @@ describe("aliases and fallback", () => {
     expect(resolved.usedFallback).toBe(false);
     const mapped = mapGnmViseme(alias);
     expect(mapped.canonicalViseme).toBe(canonical);
-    expect(mapped.openness).toBe(GNM_VISEME_OPENNESS[resolved.visemeToken]);
+    expect(mapped.openness).toBe(mapGnmViseme(resolved.canonicalViseme).openness);
   });
 
   it("reassured resolves to happy at a soft-smile alias scale, exposed in the result", () => {
@@ -666,9 +669,8 @@ describe("aliases and fallback", () => {
     });
     const reassured = mapGnmEmotion("reassured", 1);
     const happy = mapGnmEmotion("happy", 1);
-    expect(GNM_REASSURED_ALIAS_SCALE).toBe(0.3);
-    expect(reassured.aliasScale).toBe(GNM_REASSURED_ALIAS_SCALE);
-    expect(reassured.appliedScale).toBe(GNM_REASSURED_ALIAS_SCALE);
+    expect(reassured.aliasScale).toBe(0.3);
+    expect(reassured.appliedScale).toBe(0.3);
     expect(happy.aliasScale).toBe(1);
     for (const label of GNM_SEMANTIC_LABELS) {
       expect(reassured.gnmWeights[label] ?? 0).toBeCloseTo((happy.gnmWeights[label] ?? 0) * 0.3, 10);
@@ -680,8 +682,8 @@ describe("aliases and fallback", () => {
     expect(estimateGnmLipGapMm(reassured.gnmWeights)).toBeGreaterThan(0);
     expect(mapGnmEmotion("reassured", 0.5).appliedScale).toBeCloseTo(0.15, 10);
     const blended = blendGnmSpeechEmotion({ emotion: "reassured", intensity: 1, viseme: "wide" });
-    expect(blended.aliasScale).toBe(GNM_REASSURED_ALIAS_SCALE);
-    expect(blended.appliedScale).toBe(GNM_REASSURED_ALIAS_SCALE);
+    expect(blended.aliasScale).toBe(0.3);
+    expect(blended.appliedScale).toBe(0.3);
   });
 
   it("unknown emotion falls back to neutral and is flagged", () => {

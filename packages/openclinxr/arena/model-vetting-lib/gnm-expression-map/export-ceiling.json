@@ -1,0 +1,4 @@
+{
+  "ceiling": 39,
+  "notes": "Split from @openclinxr/model-vetting in RI19 with the names the clinical-expression part, the studio expression panel and the part tests use. Shrink only."
+}

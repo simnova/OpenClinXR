@@ -1,0 +1,4 @@
+{
+  "ceiling": 26,
+  "notes": "Extracted from @openclinxr/model-vetting in RI19. Published names are consumed in production by the model-vetting studio expression-map panel (through the owner index) and by the part tests. Shrink only."
+}

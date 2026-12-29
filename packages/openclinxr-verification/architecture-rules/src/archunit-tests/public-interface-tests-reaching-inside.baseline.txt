@@ -4,11 +4,7 @@ packages/openclinxr/agent-loop/src/grok-tier-routing.test.ts
 packages/openclinxr/agent-loop/src/role-harness-policy.test.ts
 packages/openclinxr/agent-loop/src/slice-team.test.ts
 packages/openclinxr/arena/iwsdk-spike/src/iwsdk-spike-plan.test.ts
-packages/openclinxr/arena/model-vetting/src/gnm-expression-map.test.ts
-packages/openclinxr/arena/model-vetting/src/gnm-head-benchmark.test.ts
 packages/openclinxr/arena/model-vetting/src/gnm-head-candidate.test.ts
-packages/openclinxr/arena/model-vetting/src/model-vetting.test.ts
-packages/openclinxr/arena/model-vetting/src/the-viseme-timeline-consumes-rhubarb-cues.test.ts
 packages/openclinxr/arena/physics-touch-contract/src/__tests__/promotion-gates.test.ts
 packages/openclinxr/arena/physics-touch-contract/src/__tests__/real-engine-loaded.test.ts
 packages/openclinxr/arena/physics-touch-contract/src/physics-touch-contract.test.ts

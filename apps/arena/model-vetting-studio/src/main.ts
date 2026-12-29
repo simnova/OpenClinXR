@@ -185,6 +185,8 @@ function renderStudio(evidence: ModelVettingStudioEvidence): string {
         ${renderDecision(evidence)}
         ${renderActorPlayerPreview(evidence)}
         ${evidence.candidates.map(renderCandidate).join("")}
+        ${renderGnmExpressionMapCheck(evidence)}
+        ${renderGnmHeadBenchmarkCheck(evidence)}
         ${renderBoundary(evidence)}
         <section class="cagematch-report-link-panel" aria-label="Cagematch reports">
           <h2>Cagematch reports</h2>
@@ -360,6 +362,51 @@ function renderCaptureSlot(slot: ModelVettingCaptureSlot): string {
       <strong>${slot.status === "captured" ? "Captured" : "Missing"}</strong>
       <small>${formatToken(slot.mediaKind)} · ${formatToken(slot.deterministicView)}</small>
     </div>
+  `;
+}
+
+function renderGnmExpressionMapCheck(evidence: ModelVettingStudioEvidence): string {
+  const check = evidence.gnmExpressionMapCheck;
+  return `
+    <section class="gnm-expression-map-panel" aria-label="GNM expression map check">
+      <div class="candidate-heading">
+        <div>
+          <p class="eyebrow">GNM expression map</p>
+          <h2>Expression map check</h2>
+        </div>
+        <strong>${check.safetyOk ? "Safe" : "Unsafe"} · ${check.safetyIssueCount} issues</strong>
+      </div>
+      <p class="asset-path">Chosen model ${escapeHtml(check.candidateId)} · ${check.canonicalEmotionCount} emotions · ${check.canonicalVisemeCount} visemes · ${check.semanticLabelCount} GNM labels · ${check.openXrChannelCount} OpenXR channels</p>
+      <p class="asset-path">Coverage ${check.coverageTotals.total} states: ${check.coverageTotals.clean} clean · ${check.coverageTotals.composite} composite · ${check.coverageTotals.requiresRegionalPcaFit} requires regional PCA fit</p>
+      <p class="asset-path">Clinical presets ${check.clinicalStateIds.length} (${escapeHtml(check.clinicalStateIds.join(" · "))}) · regions ${escapeHtml(check.clinicalRegions.join(", "))}</p>
+      <p class="asset-path">Compact WebXR morphs ${check.compactMorphCount}/${check.compactMorphCap} · est. ${check.compactEstimatedMb.toFixed(2)} MB · budget ${check.compactBudgetOk ? "ok" : "over"} · targets ${escapeHtml(check.compactMorphTargets.join(", "))}</p>
+      <p class="asset-path">Anxious + open blend: ${escapeHtml(check.blended.canonicalEmotion)} / ${escapeHtml(check.blended.canonicalViseme)} · sealed ${String(check.blended.sealed)} · openness ${check.blended.openness} · est. lip gap ${check.blended.estimatedLipGapMm.toFixed(2)} mm</p>
+      <p class="asset-path">Neutral → anxious midpoint: jaw drop ${check.interpolated.jawDrop.toFixed(3)} at progress ${check.interpolated.progress}</p>
+      <p class="asset-path">Anxious preset regions brow ${check.anxiousPreset.regions.brow} · eye_lid ${check.anxiousPreset.regions.eye_lid} · cheek_nasolabial ${check.anxiousPreset.regions.cheek_nasolabial} · mouth_jaw ${check.anxiousPreset.regions.mouth_jaw} · est. lip gap ${check.anxiousPreset.estimatedLipGapMm.toFixed(2)} mm · ${check.anxiousPreset.morphTargetCount} morphs</p>
+      <p class="asset-path">Sealed lip-gap limit ${check.sealedLipGapLimitMm} mm · tongue clearance min ${check.tongueClearanceMinimumMm} mm · tongue front anchors ${check.tongueFrontAnchorsMm.neutral} mm neutral → ${check.tongueFrontAnchorsMm.atTongueCenter1} mm at tongue_center 1 · blended tongue front ${check.blended.tongueFrontMm.toFixed(2)} mm · clearance ${check.blended.tongueClearanceMm.toFixed(2)} mm · protrusion ${check.blended.tongueProtrusionMm.toFixed(2)} mm</p>
+      <p class="asset-path">Regional-PCA-fit states ${escapeHtml(check.previouslyRegionalPcaFitIds.join(", "))} · ${check.clinicalPresetCount} clinical presets · compact references ${check.compactReference52Mb} MB (52) · ${check.compactReference383Mb} MB (383 PCA) · ${check.compactBytesPerMorphDelta} bytes per morph delta</p>
+      <p class="asset-path">PCA region dims ${escapeHtml(Object.entries(check.pcaRegionDims).map(([name, value]) => `${name} ${value}`).join(" · "))} · lip-parting semantic labels ${check.lipPartingSemanticLabels.length} · measured lip-gap jaw_drop ${check.lipGapMmByLabel["jaw_drop"] ?? "n/a"} mm</p>
+    </section>
+  `;
+}
+
+function renderGnmHeadBenchmarkCheck(evidence: ModelVettingStudioEvidence): string {
+  const check = evidence.gnmHeadBenchmarkCheck;
+  return `
+    <section class="gnm-head-benchmark-panel" aria-label="GNM head runtime benchmark">
+      <div class="candidate-heading">
+        <div>
+          <p class="eyebrow">GNM Head V4 reference</p>
+          <h2>Runtime benchmark</h2>
+        </div>
+        <strong>${check.verdicts.length} measured meshes</strong>
+      </div>
+      <p class="asset-path">Reference ${check.reference.vertexCount} verts · ${check.reference.triangleCount} tris · ${check.reference.expressionDimension} expression dims · ${check.reference.jointCount} joints · ${check.openXrMorphs} OpenXR morphs est. ${check.morphBufferBytesAtOpenXrMorphs} morph-buffer bytes · ${check.morphEvalMsAtOpenXrMorphs.toFixed(3)} ms eval</p>
+      <p class="asset-path">${check.gnmSampleCount} GNM samples · ${check.shippedSampleCount} shipped MPFB samples · verdicts by measured mesh against each runtime budget</p>
+      <div class="gate-list compact" aria-label="GNM head benchmark verdicts">
+        ${check.verdicts.map((verdict) => `<span>${escapeHtml(verdict.id)}: ${verdict.verdicts.map((entry) => `${escapeHtml(entry.budgetId)} ${entry.withinBudget ? "pass" : "fail"}`).join(" · ")}</span>`).join("")}
+      </div>
+    </section>
   `;
 }
 

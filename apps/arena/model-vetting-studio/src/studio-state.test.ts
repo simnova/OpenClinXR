@@ -98,6 +98,26 @@ describe("model vetting studio state", () => {
   },
   );
 
+  it("builds the report from the tracked Anny preflight file and shows the GNM checks", () => {
+    const preflightPath = docPath("anny-candidate-preflight-peds-asthma-parent-anxiety-2026-06-07.json");
+    const preflight = JSON.parse(readFileSync(preflightPath, "utf8")) as unknown;
+    const evidence = buildModelVettingStudioEvidence(
+      preflight,
+      "docs/openclinxr/anny-candidate-preflight-peds-asthma-parent-anxiety-2026-06-07.json",
+    );
+
+    expect(evidence.reportSchemaVersion).toBe("openclinxr.model-vetting-report.v1");
+    expect(evidence.candidateCount).toBe(3);
+    expect(evidence.gnmExpressionMapCheck.candidateId).toBe(evidence.candidates[0]?.candidateId);
+    expect(evidence.gnmExpressionMapCheck.safetyOk).toBe(true);
+    expect(evidence.gnmExpressionMapCheck.coverageTotals.total).toBe(14);
+    expect(evidence.gnmExpressionMapCheck.compactBudgetOk).toBe(true);
+    expect(evidence.gnmExpressionMapCheck.clinicalStateIds).toHaveLength(14);
+    expect(evidence.gnmHeadBenchmarkCheck.reference.vertexCount).toBe(17821);
+    expect(evidence.gnmHeadBenchmarkCheck.verdicts.length).toBeGreaterThan(0);
+    expect(evidence.gnmHeadBenchmarkCheck.verdicts.every((verdict) => verdict.verdicts.length === 2)).toBe(true);
+  });
+
   it("treats optional Vite HTML fallback sidecars as absent", async () => {
     const response = new Response("<!doctype html><title>fallback</title>", {
       status: 200,

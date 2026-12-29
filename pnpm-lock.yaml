@@ -1066,6 +1066,15 @@ importers:
 
   packages/openclinxr/arena/model-vetting:
     dependencies:
+      '@model-vetting-lib/gnm-clinical-expression':
+        specifier: workspace:*
+        version: link:../model-vetting-lib/gnm-clinical-expression
+      '@model-vetting-lib/gnm-expression-map':
+        specifier: workspace:*
+        version: link:../model-vetting-lib/gnm-expression-map
+      '@model-vetting-lib/gnm-head-benchmark':
+        specifier: workspace:*
+        version: link:../model-vetting-lib/gnm-head-benchmark
       '@model-vetting-lib/viseme-mapping':
         specifier: workspace:*
         version: link:../model-vetting-lib/viseme-mapping
@@ -1079,6 +1088,55 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/arena/model-vetting-lib/gnm-clinical-expression:
+    dependencies:
+      '@model-vetting-lib/gnm-expression-map':
+        specifier: workspace:*
+        version: link:../gnm-expression-map
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/arena/model-vetting-lib/gnm-expression-map:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/arena/model-vetting-lib/gnm-head-benchmark:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

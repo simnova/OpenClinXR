@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  validateModelVettingReport,
-} from "./index.js";import {
   buildModelVettingReportFromAnnyPreflight,
-} from "./logic.js";
-import type {
-  AnnyLikePreflightReport,
-  ModelVettingCaptureArtifacts,
-} from "./types.js";
+  validateModelVettingReport,
+  type AnnyLikePreflightReport,
+  type ModelVettingCaptureArtifacts,
+} from "@openclinxr/model-vetting";
 
 const completeCaptureArtifacts: ModelVettingCaptureArtifacts = {
   fixedCameraScreenshots: [

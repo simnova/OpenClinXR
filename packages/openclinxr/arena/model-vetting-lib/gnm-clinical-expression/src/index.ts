@@ -1,0 +1,31 @@
+/** Public interface of @model-vetting-lib/gnm-clinical-expression, a part of @openclinxr/model-vetting. */
+export type {
+  GnmClinicalExpressionPreset,
+  GnmClinicalExpressionPresetInput,
+  GnmClinicalExpressionSafetyCandidate,
+  GnmClinicalExpressionSafetyReport,
+  GnmCompactWebXrMorphBudget,
+  GnmCompactWebXrMorphBudgetInput,
+} from "./gnm-clinical-expression.js";
+export {
+  GNM_CLINICAL_CLOSED_REST_LIP_GAP_MAX_MM,
+  GNM_CLINICAL_EXPRESSION_PRESETS,
+  GNM_CLINICAL_EXPRESSION_STATE_IDS,
+  GNM_CLINICAL_FACIAL_REGIONS,
+  GNM_CLINICAL_TONGUE_CLEARANCE_MIN_MM,
+  GNM_COMPACT_WEBXR_BYTES_PER_MORPH_DELTA,
+  GNM_COMPACT_WEBXR_MAX_RUNTIME_MORPH_TARGETS,
+  GNM_COMPACT_WEBXR_MORPH_TARGETS,
+  GNM_COMPACT_WEBXR_REFERENCE_383_PCA_MB,
+  GNM_COMPACT_WEBXR_REFERENCE_52_MORPH_MB,
+  GNM_PREVIOUSLY_REQUIRES_REGIONAL_PCA_FIT_IDS,
+  GNM_TONGUE_FRONT_AT_TONGUE_CENTER_1_MM,
+  GNM_TONGUE_FRONT_NEUTRAL_MM,
+  buildCompactWebXrMorphBudget,
+  buildGnmClinicalExpressionCatalog,
+  buildGnmClinicalExpressionPreset,
+  estimateGnmTongueClearanceMm,
+  estimateGnmTongueFrontMm,
+  estimateGnmTongueProtrusionMm,
+  validateClinicalExpressionSafety,
+} from "./gnm-clinical-expression.js";

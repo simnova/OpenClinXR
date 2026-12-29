@@ -245,6 +245,15 @@
       "path": "./packages/openclinxr/arena/model-vetting-lib/viseme-mapping"
     },
     {
+      "path": "./packages/openclinxr/arena/model-vetting-lib/gnm-head-benchmark"
+    },
+    {
+      "path": "./packages/openclinxr/arena/model-vetting-lib/gnm-clinical-expression"
+    },
+    {
+      "path": "./packages/openclinxr/arena/model-vetting-lib/gnm-expression-map"
+    },
+    {
       "path": "./packages/openclinxr/arena/model-vetting"
     },
     {
