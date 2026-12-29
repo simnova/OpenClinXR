@@ -16,7 +16,10 @@ export type {
   ScenarioBankRevision,
 } from "./scenario-bank-lifecycle.js";
 export {
+  forkDraftFromImmutableVersion,
   markScenarioBankReviewReady,
+  scenarioStatusForLifecycle,
+  SCENARIO_BANK_INVALID_TRANSITION_ERROR,
   SCENARIO_BANK_PARTIAL_APPROVAL_ERROR,
   SCENARIO_BANK_STALE_APPROVAL_ERROR,
 } from "./scenario-bank-lifecycle.js";

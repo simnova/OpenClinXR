@@ -1,4 +1,4 @@
 {
-  "ceiling": 19,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 22,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 19 -> 22 on 2026-12-29 (MVP8): forkDraftFromImmutableVersion, scenarioStatusForLifecycle and SCENARIO_BANK_INVALID_TRANSITION_ERROR published from \".\", consumed outside the package by @openclinxr/rest's approved-case lifecycle routes (start a new version) so the sealed-version fork is the production one, not a test-only name."
 }

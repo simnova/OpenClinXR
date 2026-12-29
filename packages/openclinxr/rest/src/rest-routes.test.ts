@@ -25,6 +25,7 @@ describe("OpenClinXR REST route contract", () => {
       "save-authored-scenario",
       "list-authored-scenarios",
       "get-authored-scenario",
+      "start-new-scenario-version",
       "scenario-bank-maturity",
       "scenario-bank-exam-sequence",
       "scenario-bank-dynamic-encounter-factory-planning",

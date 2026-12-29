@@ -148,6 +148,10 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
   const [searchParams] = useSearchParams();
   const version = Number.parseInt(searchParams.get("version") ?? "1", 10);
   const [facultyReloadCount, setFacultyReloadCount] = useState(0);
+  const [pendingStartNewVersion, setPendingStartNewVersion] = useState(false);
+  const [lifecycleBusy, setLifecycleBusy] = useState(false);
+  const [lifecycleNotice, setLifecycleNotice] = useState<string | null>(null);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -575,6 +579,62 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
           );
         }}
       />
+
+      {scenario.status === "APPROVED" ? (
+        <section className="workbench-panel" aria-label="Approved case actions">
+          <Typography.Title level={4}>Approved case</Typography.Title>
+          <Typography.Paragraph>
+            This version is approved. Starting a new version makes the next version a draft you can edit;
+            this approved version stays as it is and stays playable.
+          </Typography.Paragraph>
+          {pendingStartNewVersion ? (
+            <Space wrap>
+              <Typography.Text>
+                {`Start version ${scenario.version + 1} as a new draft from this approved version?`}
+              </Typography.Text>
+              <Button
+                type="primary"
+                loading={lifecycleBusy}
+                onClick={() => {
+                  if (typeof controlPlaneClient.startNewScenarioVersion !== "function") {
+                    setLifecycleError("Starting a new version is not available in this client.");
+                    return;
+                  }
+                  setLifecycleBusy(true);
+                  setLifecycleError(null);
+                  void controlPlaneClient
+                    .startNewScenarioVersion({ scenarioId: scenario.scenarioId, version: scenario.version })
+                    .then((result) => {
+                      setLifecycleNotice(
+                        `Started version ${result.version} as a new draft from version ${result.parentVersion}. ` +
+                          `This approved version stays as it is. Recorded by ${result.recordedBy} at ${result.recordedAt}.`,
+                      );
+                      setPendingStartNewVersion(false);
+                    })
+                    .catch((error: unknown) => {
+                      setLifecycleError(error instanceof Error ? error.message : "Starting a new version failed.");
+                    })
+                    .finally(() => setLifecycleBusy(false));
+                }}
+              >
+                Confirm start new version
+              </Button>
+              <Button onClick={() => setPendingStartNewVersion(false)}>Cancel</Button>
+            </Space>
+          ) : (
+            <Button
+              onClick={() => {
+                setLifecycleError(null);
+                setPendingStartNewVersion(true);
+              }}
+            >
+              Start a new version
+            </Button>
+          )}
+          {lifecycleNotice !== null ? <Alert type="success" title={lifecycleNotice} showIcon /> : null}
+          {lifecycleError !== null ? <Alert type="error" title={lifecycleError} showIcon /> : null}
+        </section>
+      ) : null}
 
       <details className="workbench-panel technical-details">
         <summary>Technical details</summary>

@@ -53,6 +53,7 @@ export const openClinXrRestRoutes = Object.freeze([
   route("save-authored-scenario", "POST", "/admin/authored-scenarios", "control-plane"),
   route("list-authored-scenarios", "GET", "/admin/authored-scenarios", "control-plane"),
   route("get-authored-scenario", "GET", "/admin/authored-scenarios/:scenarioId", "control-plane"),
+  route("start-new-scenario-version", "POST", "/admin/authored-scenarios/:scenarioId/versions/:version/start-new-version", "control-plane"),
   route("scenario-bank-maturity", "GET", "/scenario-bank/maturity", "control-plane"),
   route("scenario-bank-exam-sequence", "GET", "/scenario-bank/exam-sequence", "control-plane"),
   route("scenario-bank-dynamic-encounter-factory-planning", "GET", "/scenario-bank/dynamic-encounter-factory/planning", "control-plane", false, {

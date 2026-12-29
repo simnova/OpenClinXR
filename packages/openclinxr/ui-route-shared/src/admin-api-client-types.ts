@@ -173,6 +173,17 @@ export type AdminControlPlaneClient = {
   saveAuthoredScenario(scenario: Scenario): Promise<unknown>;
   listAuthoredScenarios(): Promise<unknown>;
   getAuthoredScenario(scenarioId: string): Promise<unknown>;
+  /** REST: start the next draft version of a sealed (approved/retired) case version. */
+  startNewScenarioVersion?(input: { scenarioId: string; version: number }): Promise<{
+    started: boolean;
+    action: "start_new_version";
+    scenarioId: string;
+    version: number;
+    parentVersion: number;
+    status: string;
+    recordedBy: string;
+    recordedAt: string;
+  }>;
   previewFacultyEncounterBundlePromotion(
     input: FacultyEncounterBundlePromotionSelection,
   ): Promise<{

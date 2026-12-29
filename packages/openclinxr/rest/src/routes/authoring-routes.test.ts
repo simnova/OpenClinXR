@@ -2,6 +2,8 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { signAuthToken } from "../../test/test-auth-token.js";
 import { ApiApplication } from "@openclinxr/rest";
 import type { ApiPersistenceSink } from "@openclinxr/rest";
 import { routeById } from "@openclinxr/rest/route-catalog";
@@ -151,6 +153,79 @@ describe("authoring routes", () => {
       "proof_case_two_v1",
     ]);
     expect(persistence.stored.size).toBe(2);
+  });
+
+  it("start-new-version: forks an approved case into the next draft version and the approved version stays playable", async () => {
+    const persistence = memoryAuthored();
+    const approved: Scenario = { ...edChestPainScenario, scenarioId: "fork_case_v1" };
+    persistence.stored.set(`${approved.scenarioId}::${approved.version}`, approved);
+    const app = createApp(persistence);
+    const path = routeById("start-new-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(approved.scenarioId))
+      .replace(":version", String(approved.version));
+
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(response.status, await response.clone().text()).toBe(201);
+    const body = (await response.json()) as { started: boolean; version: number; parentVersion: number; status: string; recordedBy: string; recordedAt: string };
+    expect(body).toMatchObject({ started: true, version: 2, parentVersion: 1, status: "draft", recordedBy: "dev_admin" });
+    expect(Date.parse(body.recordedAt)).not.toBeNaN();
+
+    const sealed = persistence.stored.get("fork_case_v1::1");
+    expect(sealed?.status).toBe("approved");
+    const draft = persistence.stored.get("fork_case_v1::2");
+    expect(draft?.status).toBe("draft");
+    expect(draft?.review).toEqual({ clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" });
+    expect(draft?.governance.validationStage).toBe("stage_0_synthetic_draft");
+    expect(draft?.title).toBe(approved.title);
+    expect(draft?.governance.sourceIds.some((id) => id.startsWith(`lifecycle_fork_draft:dev_admin@`))).toBe(true);
+
+    const learnerView = await app.request(`/scenarios/${approved.scenarioId}`);
+    expect(learnerView.status).toBe(200);
+  });
+
+  it("start-new-version: refuses without confirmation, on a draft version, and for a learner identity", async () => {
+    const persistence = memoryAuthored();
+    const approved: Scenario = { ...edChestPainScenario, scenarioId: "fork_refused_v1" };
+    persistence.stored.set(`${approved.scenarioId}::${approved.version}`, approved);
+    const draft: Scenario = { ...approved, scenarioId: "fork_draft_v1", status: "draft" };
+    persistence.stored.set(`${draft.scenarioId}::${draft.version}`, draft);
+    const app = createApp(persistence);
+    const pathFor = (scenarioId: string, version: number) =>
+      routeById("start-new-scenario-version").path
+        .replace(":scenarioId", encodeURIComponent(scenarioId))
+        .replace(":version", String(version));
+
+    const unconfirmed = await app.request(pathFor(approved.scenarioId, approved.version), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(unconfirmed.status).toBe(400);
+    await expect(unconfirmed.json()).resolves.toMatchObject({ error: "confirmation_required" });
+
+    const onDraft = await app.request(pathFor(draft.scenarioId, draft.version), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(onDraft.status).toBe(409);
+    await expect(onDraft.json()).resolves.toMatchObject({ error: "invalid_lifecycle_transition" });
+
+    const learnerToken = signAuthToken({
+      secret: DEFAULT_DEV_AUTH_SECRET,
+      identity: { subject: "learner_9", role: "learner", learnerId: "learner_9" },
+    });
+    const asLearner = await app.request(pathFor(approved.scenarioId, approved.version), {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${learnerToken}` },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(asLearner.status).toBe(403);
+    expect(persistence.stored.has("fork_refused_v1::2")).toBe(false);
   });
 
   it("CH1: saving a child case succeeds with child-safety warnings; an adult case warns nothing", async () => {

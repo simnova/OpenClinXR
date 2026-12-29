@@ -18,7 +18,6 @@ packages/openclinxr/data-mongodb/src/exam-run-ledger.test.ts
 packages/openclinxr/data-mongodb/src/mongodb-repositories.integration.test.ts
 packages/openclinxr/data-sources-mongoose-models/src/encounter-asset-generation-job-repository.test.ts
 packages/openclinxr/data-sources-mongoose-models/src/mongoose-memory-context.test.ts
-packages/openclinxr/domain/src/scenario-bank-lifecycle.test.ts
 packages/openclinxr/factory-station-core/src/post-export-stage-accessor-digest-reader-guard.test.ts
 packages/openclinxr/motion-compiler/src/the-region-anchors-come-from-a-real-asset.test.ts
 packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts

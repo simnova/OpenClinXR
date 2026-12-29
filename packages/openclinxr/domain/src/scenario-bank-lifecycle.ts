@@ -69,8 +69,6 @@ export const SCENARIO_BANK_STALE_APPROVAL_ERROR =
   "Scenario bank approval authored content identity is stale for the revision under review.";
 export const SCENARIO_BANK_PARTIAL_APPROVAL_ERROR =
   "Scenario bank approval requires completed human review for every required gate role.";
-export const SCENARIO_BANK_AUTONOMOUS_APPROVAL_ERROR =
-  "Scenario bank approval refuses autonomous clinical approval or scoring.";
 export const SCENARIO_BANK_INVALID_TRANSITION_ERROR = "Invalid scenario-bank lifecycle transition.";
 
 function isSealedLifecycle(lifecycle: ScenarioBankLifecycleState): boolean {
@@ -157,57 +155,6 @@ export function markScenarioBankReviewReady<TAuthored>(
       from: revision.lifecycle,
       to: "review_ready",
       kind: "mark_review_ready",
-      authoredContentIdentity: revision.authoredContentIdentity,
-      actorId,
-    }),
-  });
-}
-
-function assertCompletedHumanReview(revision: ScenarioBankRevision, review: CompletedHumanReview): void {
-  if (review.autonomousApproval !== false || review.scoringClaimed !== false) {
-    throw new Error(SCENARIO_BANK_AUTONOMOUS_APPROVAL_ERROR);
-  }
-  requireNonEmpty(review.reviewerId, "reviewerId");
-  if (Number.isNaN(Date.parse(review.reviewedAt))) {
-    throw new Error("completed human review requires a parseable reviewedAt");
-  }
-  if (review.authoredContentIdentity !== revision.authoredContentIdentity) {
-    throw new Error(SCENARIO_BANK_STALE_APPROVAL_ERROR);
-  }
-  if (authoredContentIdentity(revision.authoredContent) !== revision.authoredContentIdentity) {
-    throw new Error(SCENARIO_BANK_STALE_APPROVAL_ERROR);
-  }
-  const required = [...new Set(review.requiredGateRoles.map((role) => role.trim()).filter((role) => role.length > 0))];
-  if (required.length === 0) {
-    throw new Error(SCENARIO_BANK_PARTIAL_APPROVAL_ERROR);
-  }
-  const approved = new Set(review.approvedGateRoles);
-  if (required.some((role) => !approved.has(role))) {
-    throw new Error(SCENARIO_BANK_PARTIAL_APPROVAL_ERROR);
-  }
-}
-
-export function approveScenarioBankVersion<TAuthored>(
-  revision: ScenarioBankRevision<TAuthored>,
-  review: CompletedHumanReview,
-  input: ActorClock,
-): ScenarioBankRevision<TAuthored> {
-  if (revision.lifecycle !== "review_ready") {
-    throw new Error(SCENARIO_BANK_INVALID_TRANSITION_ERROR);
-  }
-  assertCompletedHumanReview(revision, review);
-  const actorId = requireNonEmpty(input.actorId, "actorId");
-  const at = atIso(input.now);
-  return freezeRevision({
-    ...revision,
-    lifecycle: "approved_version",
-    claimScope: SCENARIO_BANK_APPROVED_VERSION_CLAIM_SCOPE,
-    notEvidenceFor: SCENARIO_BANK_APPROVED_VERSION_NOT_EVIDENCE_FOR,
-    provenance: appendProvenance(revision.provenance, {
-      at,
-      from: revision.lifecycle,
-      to: "approved_version",
-      kind: "approve_version",
       authoredContentIdentity: revision.authoredContentIdentity,
       actorId,
     }),

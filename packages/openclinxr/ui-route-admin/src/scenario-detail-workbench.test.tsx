@@ -534,4 +534,81 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(screen.queryAllByText(/Readiness could not be read/)).toHaveLength(0);
     expect(screen.queryByText("Built")).not.toBeInTheDocument();
   });
+
+  it("approved case: Start a new version asks for confirmation, then records who started it and when", async () => {
+    const approvedDetail = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        scenario: {
+          ...base.scenario,
+          status: "APPROVED",
+          review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+        },
+      };
+    };
+    const startNewScenarioVersion = vi.fn(async () => ({
+      started: true,
+      action: "start_new_version" as const,
+      scenarioId: FRESH_ID,
+      version: 2,
+      parentVersion: 1,
+      status: "draft",
+      recordedBy: "faculty_1",
+      recordedAt: "2026-12-29T10:00:00.000Z",
+    }));
+    const client = {
+      getScenarioDetail: vi.fn(async () => approvedDetail()),
+      getFacultyScenarioCase: vi.fn(async () => facultyCase()),
+      listScenarioReviewDecisions: vi.fn(async () => []),
+      submitScenarioReview: vi.fn(async () => approvedDetail().scenario),
+      getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+      startNewScenarioVersion,
+    } as unknown as AdminControlPlaneClient;
+    renderDetail(client);
+
+    expect(await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start a new version" }));
+    expect(screen.getByText("Start version 2 as a new draft from this approved version?")).toBeInTheDocument();
+    expect(startNewScenarioVersion).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm start new version" }));
+    expect(await screen.findByText(/Started version 2 as a new draft from version 1/)).toBeInTheDocument();
+    expect(screen.getByText(/Recorded by faculty_1 at 2026-12-29T10:00:00.000Z/)).toBeInTheDocument();
+    expect(startNewScenarioVersion).toHaveBeenCalledWith({ scenarioId: FRESH_ID, version: 1 });
+  });
+
+  it("approved case: cancelling Start a new version calls nothing; a draft case shows no such action", async () => {
+    const approvedDetail = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        scenario: {
+          ...base.scenario,
+          status: "APPROVED",
+          review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+        },
+      };
+    };
+    const startNewScenarioVersion = vi.fn(async () => ({}));
+    const client = {
+      getScenarioDetail: vi.fn(async () => approvedDetail()),
+      getFacultyScenarioCase: vi.fn(async () => facultyCase()),
+      listScenarioReviewDecisions: vi.fn(async () => []),
+      submitScenarioReview: vi.fn(async () => approvedDetail().scenario),
+      getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+      startNewScenarioVersion,
+    } as unknown as AdminControlPlaneClient;
+    const approvedView = renderDetail(client);
+    await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
+    fireEvent.click(screen.getByRole("button", { name: "Start a new version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(startNewScenarioVersion).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Start version 2 as a new draft/)).not.toBeInTheDocument();
+    approvedView.unmount();
+
+    renderDetail(fakeClient());
+    await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
+    expect(screen.queryByRole("button", { name: "Start a new version" })).not.toBeInTheDocument();
+  });
 });
