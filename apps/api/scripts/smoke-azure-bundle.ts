@@ -1,16 +1,17 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 
 // The bundle decides hosted vs local from the environment at start-up and
 // refuses a missing, short or repo-default secret in hosted mode. Give the
-// smoke its own test secret when none usable is set, then send a matching
-// admin token so the same script passes in local and hosted modes alike.
-const SMOKE_SECRET = "openclinxr-azure-smoke-test-secret-0123456789";
+// smoke its own fresh random test secret when none usable is set, then send a
+// matching admin token so the same script passes in local and hosted modes
+// alike. The token is minted and verified inside this one process, so the
+// fallback secret never needs to be a known value.
 const configuredSecret = process.env["OPENCLINXR_AUTH_SECRET"];
 if (!configuredSecret || configuredSecret.length < 32 || configuredSecret === "openclinxr-local-dev-hmac-secret-v1") {
-  process.env["OPENCLINXR_AUTH_SECRET"] = SMOKE_SECRET;
+  process.env["OPENCLINXR_AUTH_SECRET"] = randomBytes(32).toString("hex");
 }
 const smokeSecret = process.env["OPENCLINXR_AUTH_SECRET"] as string;
 

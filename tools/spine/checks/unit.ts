@@ -21,6 +21,8 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/checks/hosted-api.test.ts",
   "tools/spine/checks/pages.test.ts",
   "tools/spine/checks/workflows.test.ts",
+  "tools/spine/checks/sonar.test.ts",
+  "tools/spine/checks/snyk.test.ts",
   "tools/spine/repo-wide-tests.test.ts",
 ]);
 
