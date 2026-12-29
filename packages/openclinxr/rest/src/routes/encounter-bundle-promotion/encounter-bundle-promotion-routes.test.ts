@@ -6,7 +6,6 @@ import type {
 import {
   type EncounterRuntimeAsset,
   type RuntimeAssetKind,
-  type RuntimeAssetReviewStatus,
   registerGeneratedRuntimeAssetReference,
   resolveRuntimeAssetStoreConfig,
 } from "@openclinxr/asset-registry/runtime-bundles";
@@ -191,7 +190,7 @@ function member(
   assetId: string,
   kind: RuntimeAssetKind,
   contentHash: string,
-  reviewStatus: RuntimeAssetReviewStatus = "approved_for_local_runtime",
+  reviewStatus: EncounterRuntimeAsset["reviewStatus"] = "approved_for_local_runtime",
 ): EncounterBundleFactoryMember {
   return {
     memberKind,

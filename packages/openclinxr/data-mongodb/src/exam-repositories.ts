@@ -1,11 +1,9 @@
 import type { Collection, Db } from "mongodb";
 import type { ExamForm } from "@openclinxr/exam-assembly";
-import { promoteEncounterRuntimeAssetBundleForLocalUse } from "@openclinxr/asset-registry/runtime-asset-review";
-import type { EncounterRuntimeAssetBundle, LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
+import type { LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import {
   assertLearnerSafeRuntimeAssetBundle,
   cloneLearnerRuntimeAssetBundleForMongo,
-  isRecord,
 } from "./mongo-helpers.js";
 import type { AssembledExamRunRecord, ExamStationRunQueueSnapshot } from "./records.js";
 
@@ -87,36 +85,6 @@ export class MongoRuntimeAssetBundleRepository {
   async listLearnerBundles(): Promise<LearnerRuntimeAssetBundle[]> {
     return this.collection.find({}, { projection: { _id: 0 } }).sort({ bundleId: 1 }).toArray();
   }
-}
-
-export async function saveLearnerRuntimeAssetBundleFromGeneratedReport(
-  repository: MongoRuntimeAssetBundleRepository,
-  reportValue: unknown,
-): Promise<LearnerRuntimeAssetBundle> {
-  if (!isRecord(reportValue)) {
-    throw new Error("generated runtime bundle report must be an object");
-  }
-  if (reportValue["schemaVersion"] !== "openclinxr.generated-ed-station-runtime-bundle.v1") {
-    throw new Error("generated runtime bundle report schemaVersion is unsupported");
-  }
-  if (reportValue["status"] !== "bundle_ready") {
-    throw new Error(`generated runtime bundle report is not bundle_ready: ${String(reportValue["status"])}`);
-  }
-  if (!isRecord(reportValue["learnerBundle"])) {
-    throw new Error("generated runtime bundle report requires learnerBundle");
-  }
-  if (isRecord(reportValue["bundle"])) {
-    const promotion = promoteEncounterRuntimeAssetBundleForLocalUse({
-      bundle: reportValue["bundle"] as EncounterRuntimeAssetBundle,
-      decisions: Array.isArray(reportValue["runtimeAssetReviewDecisions"]) ? reportValue["runtimeAssetReviewDecisions"] : [],
-    });
-    if (!promotion.promoted) {
-      throw new Error(`generated runtime bundle report did not pass local runtime promotion: ${promotion.blockers.join(", ")}`);
-    }
-  }
-  const learnerBundle = reportValue["learnerBundle"] as LearnerRuntimeAssetBundle;
-  await repository.saveLearnerBundle(learnerBundle);
-  return learnerBundle;
 }
 
 type StoredAssembledExamRun = { examRunId: string; revision: number; record: AssembledExamRunRecord };

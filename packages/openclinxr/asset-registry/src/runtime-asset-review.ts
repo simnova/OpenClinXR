@@ -8,7 +8,6 @@ export {
   immutableEncounterBundleClaimScope,
   immutableEncounterBundleNotEvidenceFor,
   type PromoteReviewedFactoryOutputsInput,
-  promoteEncounterRuntimeAssetBundleForLocalUse,
   promoteReviewedFactoryOutputsToImmutableEncounterBundle,
   type RuntimeAssetReviewDecision,
 } from "./runtime-asset-review-mod.js";
