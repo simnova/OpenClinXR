@@ -1187,7 +1187,7 @@ describe("workspace architecture rules", () => {
   it("reports route telemetry attributes that include station-run identity", () => {
     const violations = findRouteTelemetryIdentityViolations([
       {
-        filePath: "packages/openclinxr/test-harness/src/benchmark-report.ts",
+        filePath: "packages/openclinxr/test-harness-lib/station-simulation/src/benchmark-report.ts",
         sourceText: `
           telemetryRouteAttributes({
             routeId: "actor-response",
@@ -1197,7 +1197,7 @@ describe("workspace architecture rules", () => {
       },
     ]);
 
-    expect(violations).toEqual(["packages/openclinxr/test-harness/src/benchmark-report.ts:telemetryRouteAttributes.stationRunId"]);
+    expect(violations).toEqual(["packages/openclinxr/test-harness-lib/station-simulation/src/benchmark-report.ts:telemetryRouteAttributes.stationRunId"]);
   });
 
   it("keeps runtime route telemetry low-cardinality and free of station-run identity", () => {

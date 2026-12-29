@@ -35,6 +35,9 @@
     },
     {
       "path": "../telemetry"
+    },
+    {
+      "path": "../test-harness-lib/station-simulation"
     }
   ]
 }

@@ -1,0 +1,8 @@
+{
+  "entrypoints": {
+    ".": [
+      "buildMockBenchmarkReport",
+      "runEdChestPainSimulation"
+    ]
+  }
+}

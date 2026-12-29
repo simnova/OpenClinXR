@@ -385,7 +385,7 @@
     "packages/openclinxr/shared-schemas/src/schemas.ts": ["duplicates", "exports", "types"],
     "packages/cellix/provider-contracts/src/index.ts": ["duplicates"],
     "packages/openclinxr/motion-compiler/package.json": ["dependencies"],
-    "packages/openclinxr/test-harness/src/benchmark-report.ts": ["types"],
+    "packages/openclinxr/test-harness-lib/station-simulation/src/benchmark-report.ts": ["types"],
     "tools/**": ["files"]
   }
 }

@@ -10,89 +10,15 @@
     ]
   },
   {
-    "provider": "@openclinxr/model-gateway",
+    "provider": "@test-harness-lib/station-simulation",
     "entrypoint": ".",
     "names": [
       {
-        "name": "buildActorResponseRequestsForDialogueSeeds",
+        "name": "buildMockBenchmarkReport",
         "kind": "runtime"
       },
       {
-        "name": "createDefaultModelGateway",
-        "kind": "runtime"
-      },
-      {
-        "name": "MockModelProviderAdapter",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/review-workflow",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "buildFacultyReviewPath",
-        "kind": "runtime"
-      },
-      {
-        "name": "FacultyReviewPath",
-        "kind": "type"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": "./scenario-bank",
-    "names": [
-      {
-        "name": "scenarioBank",
-        "kind": "runtime"
-      },
-      {
-        "name": "scenarioDialogueSeedBank",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/scenario-runtime",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "createDefaultScenarioRuntime",
-        "kind": "runtime"
-      },
-      {
-        "name": "ProviderHealthSnapshot",
-        "kind": "type"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/shared-schemas",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "ProviderHealth",
-        "kind": "type"
-      },
-      {
-        "name": "ReviewPacket",
-        "kind": "type"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/telemetry",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "openClinXrSpanNames",
-        "kind": "runtime"
-      },
-      {
-        "name": "telemetryRouteAttributes",
+        "name": "runEdChestPainSimulation",
         "kind": "runtime"
       }
     ]

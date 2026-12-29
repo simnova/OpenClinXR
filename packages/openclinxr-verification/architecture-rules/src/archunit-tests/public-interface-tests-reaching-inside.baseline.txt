@@ -187,9 +187,6 @@ packages/openclinxr/telemetry/src/branch-decision/branch-decision.test.ts
 packages/openclinxr/telemetry/src/learner-events/learner-events.test.ts
 packages/openclinxr/telemetry/src/telemetry.test.ts
 packages/openclinxr/telemetry/src/the-clinical-block-stays-out-of-telemetry.test.ts
-packages/openclinxr/test-harness/src/adversarial-report.test.ts
-packages/openclinxr/test-harness/src/benchmark-report.test.ts
-packages/openclinxr/test-harness/src/station-simulation.test.ts
 packages/openclinxr/ui-route-admin/src/blueprint-coverage/blueprint-coverage-panel.test.tsx
 packages/openclinxr/ui-route-admin/src/the-dialogue-authoring-workflow-rejects-unsafe-seeds.test.tsx
 packages/openclinxr/voice-gateway/src/actor-turn-cancellation.test.ts

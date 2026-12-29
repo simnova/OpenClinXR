@@ -1,6 +1,6 @@
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { beforeEach, describe, expect, it } from "vitest";
-import { runEdChestPainSimulation } from "./station-simulation.js";
+import { runEdChestPainSimulation } from "@test-harness-lib/station-simulation";
 
 describe("ED chest pain deterministic simulation", () => {
   beforeEach(() => {

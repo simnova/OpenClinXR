@@ -16,19 +16,14 @@
   "scripts": {
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
-    "test": "vitest run --root .",
+    "test": "vitest run --root . --passWithNoTests",
     "bench:mock": "tsx src/bench-mock.ts",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/adversarial-report.test.ts src/benchmark-report.test.ts src/station-simulation.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 --passWithNoTests"
   },
   "dependencies": {
-    "@openclinxr/model-gateway": "workspace:*",
-    "@openclinxr/review-workflow": "workspace:*",
-    "@openclinxr/scenario-fixtures": "workspace:*",
-    "@openclinxr/scenario-runtime": "workspace:*",
-    "@openclinxr/shared-schemas": "workspace:*",
-    "@openclinxr/telemetry": "workspace:*",
+    "@test-harness-lib/station-simulation": "workspace:*",
     "tsx": "catalog:"
   },
   "devDependencies": {

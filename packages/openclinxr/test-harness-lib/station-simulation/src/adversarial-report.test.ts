@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildAdversarialProbeReport } from "./adversarial-report.js";
-import type { SimulationResult } from "./station-simulation.js";
+import { buildMockBenchmarkReport } from "@test-harness-lib/station-simulation";
 
-const result: SimulationResult = {
+const result: Parameters<typeof buildMockBenchmarkReport>[0] = {
   stationRunId: "run_ed_chest_pain_priority_v1_learner_001",
   eventCount: 20,
   actorResponseCount: 3,
@@ -99,9 +98,10 @@ const result: SimulationResult = {
 
 describe("adversarial probe report", () => {
   it("scores hidden-fact leakage, guardrail blocking, and provider failures from review evidence", () => {
-    const report = buildAdversarialProbeReport(result, {
-      hiddenFactCanaries: ["Father died of myocardial infarction"],
-    });
+    // buildAdversarialProbeReport stays internal (only buildMockBenchmarkReport uses it);
+    // its report is the adversarialReport field of the public benchmark report, built
+    // with the same hidden-fact canary.
+    const report = buildMockBenchmarkReport(result, 0).adversarialReport;
 
     expect(report).toEqual({
       scenarioId: "ed_chest_pain_priority_v1",

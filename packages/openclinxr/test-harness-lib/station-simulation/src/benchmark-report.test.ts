@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildMockBenchmarkReport } from "./benchmark-report.js";
-import type { SimulationResult } from "./station-simulation.js";
+import { buildMockBenchmarkReport } from "@test-harness-lib/station-simulation";
 
-const result: SimulationResult = {
+const result: Parameters<typeof buildMockBenchmarkReport>[0] = {
   stationRunId: "run_ed_chest_pain_priority_v1_learner_001",
   eventCount: 20,
   actorResponseCount: 3,

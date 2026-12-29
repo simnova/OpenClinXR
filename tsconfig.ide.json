@@ -272,6 +272,9 @@
       "path": "./packages/openclinxr/telemetry"
     },
     {
+      "path": "./packages/openclinxr/test-harness-lib/station-simulation"
+    },
+    {
       "path": "./packages/openclinxr/test-harness"
     },
     {
