@@ -1,7 +1,10 @@
 import type { ExamStationRunQueue } from "@openclinxr/exam-assembly";
 import type {
+  COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
+  COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
   FACULTY_SCORE_DRAFT_CLAIM_SCOPE,
   FacultyScoreDraft,
+  ReviewedAlternative,
   ReviewDecisionDraft,
 } from "@openclinxr/review-workflow";
 import type { ReviewerSpecialty } from "@openclinxr/shared-schemas";
@@ -32,6 +35,21 @@ export type FacultyReviewDecisionRecord = {
   scoringValidityClaimed: false;
   notEvidenceFor: readonly string[];
   claimScope: "faculty_local_review_decision_gated_not_score_use";
+};
+
+/** Mirrors the rest ApiCounterfactualAlternativeRecord without importing apps/api or rest. */
+export type CounterfactualAlternativeRecord = {
+  stationRunId: string;
+  scenarioId: string;
+  alternativeId: string;
+  version: number;
+  status: "active" | "withdrawn";
+  authorId: string;
+  savedAt: string;
+  sourceEventSequence: number;
+  alternative: ReviewedAlternative;
+  claimScope: typeof COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE;
+  notEvidenceFor: typeof COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR;
 };
 
 export type ExamStationRunQueueSnapshot = {

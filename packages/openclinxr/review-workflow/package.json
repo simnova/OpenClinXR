@@ -26,7 +26,8 @@
   },
   "dependencies": {
     "@openclinxr/domain": "workspace:*",
-    "@openclinxr/shared-schemas": "workspace:*"
+    "@openclinxr/shared-schemas": "workspace:*",
+    "@review-workflow-lib/counterfactual-debrief": "workspace:*"
   },
   "devDependencies": {
     "@openclinxr/scenario-fixtures": "workspace:*",

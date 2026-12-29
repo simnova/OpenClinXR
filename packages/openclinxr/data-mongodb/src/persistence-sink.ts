@@ -15,10 +15,10 @@ import { emotionalStateForPersistedActorTurn } from "@data-mongodb-lib/actor-tur
 import { MongoExamFormRepository, MongoRuntimeAssetBundleRepository, MongoStationRunQueueRepository } from "./exam-repositories.js";
 import { MongoPromotedEncounterBundleRepository } from "./promoted-encounter-bundle-repository.js";
 import { MongoExamFormEncounterBundlePinRepository } from "./exam-form-encounter-bundle-pin-repository.js";
-import { MongoFacultyReviewDecisionRepository, MongoFacultyScoreDraftRepository } from "./faculty-repositories.js";
+import { MongoCounterfactualAlternativeRepository, MongoFacultyReviewDecisionRepository, MongoFacultyScoreDraftRepository } from "./faculty-repositories.js";
 import { MongoDurableMultiActorSessionStore } from "./conversation-repositories.js";
 import { MongoReviewPacketRepository, MongoScenarioRepository, MongoScenarioReviewDecisionRepository, MongoTraceRepository } from "./scenario-repositories.js";
-import type { ExamStationRunQueueSnapshot, FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
+import type { CounterfactualAlternativeRecord, ExamStationRunQueueSnapshot, FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
 
 export class MongoApiPersistenceSink {
   private readonly examForms: MongoExamFormRepository;
@@ -28,6 +28,7 @@ export class MongoApiPersistenceSink {
   private readonly scenarioReviewDecisions: MongoScenarioReviewDecisionRepository;
   private readonly facultyScoreDrafts: MongoFacultyScoreDraftRepository;
   private readonly facultyReviewDecisions: MongoFacultyReviewDecisionRepository;
+  private readonly counterfactualAlternatives: MongoCounterfactualAlternativeRepository;
   private readonly durableMultiActorSessions: MongoDurableMultiActorSessionStore;
   private readonly runtimeAssetBundles: MongoRuntimeAssetBundleRepository;
   private readonly promotedEncounterBundles: MongoPromotedEncounterBundleRepository;
@@ -42,6 +43,7 @@ export class MongoApiPersistenceSink {
     this.scenarioReviewDecisions = new MongoScenarioReviewDecisionRepository(db);
     this.facultyScoreDrafts = new MongoFacultyScoreDraftRepository(db);
     this.facultyReviewDecisions = new MongoFacultyReviewDecisionRepository(db);
+    this.counterfactualAlternatives = new MongoCounterfactualAlternativeRepository(db);
     this.durableMultiActorSessions = new MongoDurableMultiActorSessionStore(db);
     this.runtimeAssetBundles = new MongoRuntimeAssetBundleRepository(db);
     this.promotedEncounterBundles = new MongoPromotedEncounterBundleRepository(db);
@@ -58,6 +60,7 @@ export class MongoApiPersistenceSink {
       this.scenarioReviewDecisions.ensureIndexes(),
       this.facultyScoreDrafts.ensureIndexes(),
       this.facultyReviewDecisions.ensureIndexes(),
+      this.counterfactualAlternatives.ensureIndexes(),
       this.durableMultiActorSessions.ensureIndexes(),
       this.runtimeAssetBundles.ensureIndexes(),
       this.promotedEncounterBundles.ensureIndexes(),
@@ -249,6 +252,14 @@ export class MongoApiPersistenceSink {
 
   async listFacultyReviewDecisions(stationRunId: string): Promise<FacultyReviewDecisionRecord[]> {
     return this.facultyReviewDecisions.listByStationRunId(stationRunId);
+  }
+
+  async saveCounterfactualAlternative(record: CounterfactualAlternativeRecord): Promise<void> {
+    await this.counterfactualAlternatives.save(record);
+  }
+
+  async listCounterfactualAlternatives(stationRunId: string): Promise<CounterfactualAlternativeRecord[]> {
+    return this.counterfactualAlternatives.listByStationRunId(stationRunId);
   }
 }
 

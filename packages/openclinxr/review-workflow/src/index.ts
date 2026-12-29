@@ -54,6 +54,18 @@ export {
   facultyBranchReplayFromTraceEvents,
 } from "./branch-replay/index.js";
 export type {
+  CounterfactualCheckpoint,
+  CounterfactualReleaseGate,
+  LearnerAttemptRecord,
+  ReviewedAlternative,
+} from "@review-workflow-lib/counterfactual-debrief";
+export {
+  buildCounterfactualCheckpoint,
+  buildCounterfactualDebrief,
+  COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
+  COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
+} from "@review-workflow-lib/counterfactual-debrief";
+export type {
   PublicationTargetUse,
   ReviewerAttestationVerifier,
   ReviewerEvidence,

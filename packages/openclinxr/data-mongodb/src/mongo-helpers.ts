@@ -9,7 +9,11 @@ import {
   FACULTY_SCORE_DRAFT_NOT_EVIDENCE_FOR,
 } from "@openclinxr/review-workflow";
 import { isReviewerSpecialty, type TraceEvent, validateTraceEvent } from "@openclinxr/shared-schemas";
-import type { FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
+import {
+  COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
+  COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
+} from "@openclinxr/review-workflow";
+import type { CounterfactualAlternativeRecord, FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
 
 export function assertValidTraceEvent(event: TraceEvent): void {
   const validation = validateTraceEvent(event);
@@ -78,6 +82,31 @@ export function cloneFacultyReviewDecisionRecord(record: FacultyReviewDecisionRe
     scoringValidityClaimed: false,
     notEvidenceFor: [...record.notEvidenceFor],
     claimScope: "faculty_local_review_decision_gated_not_score_use",
+  };
+}
+
+export function assertValidCounterfactualAlternativeRecord(record: CounterfactualAlternativeRecord): void {
+  const errors = [
+    ...(record.stationRunId.trim().length === 0 ? ["stationRunId is required"] : []),
+    ...(record.scenarioId.trim().length === 0 ? ["scenarioId is required"] : []),
+    ...(record.alternativeId.trim().length === 0 ? ["alternativeId is required"] : []),
+    ...(record.authorId.trim().length === 0 ? ["authorId is required"] : []),
+    ...(record.version < 1 ? ["version must be at least 1"] : []),
+    ...(record.status !== "active" && record.status !== "withdrawn" ? ["status must be active or withdrawn"] : []),
+    ...(record.alternative.hypotheticalConsequence.trim().length === 0 ? ["alternative.hypotheticalConsequence is required"] : []),
+    ...(record.alternative.toBranchId.trim().length === 0 ? ["alternative.toBranchId is required"] : []),
+  ];
+  if (errors.length > 0) {
+    throw new Error(`Invalid counterfactual alternative: ${errors.join("; ")}`);
+  }
+}
+
+export function cloneCounterfactualAlternativeRecord(record: CounterfactualAlternativeRecord): CounterfactualAlternativeRecord {
+  return {
+    ...record,
+    alternative: { ...record.alternative },
+    claimScope: COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
+    notEvidenceFor: [...COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR],
   };
 }
 

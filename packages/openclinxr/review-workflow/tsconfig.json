@@ -26,6 +26,9 @@
     },
     {
       "path": "../shared-schemas"
+    },
+    {
+      "path": "../review-workflow-lib/counterfactual-debrief"
     }
   ]
 }

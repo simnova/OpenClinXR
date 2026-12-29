@@ -65,6 +65,8 @@ describe("OpenClinXR REST route contract", () => {
       "trace-events",
       "save-faculty-score-draft",
       "save-faculty-review-decision",
+      "save-counterfactual-alternative",
+      "list-counterfactual-alternatives",
       "save-faculty-compile-lock",
     ]);
     expect(routeById("actor-response")).toMatchObject({

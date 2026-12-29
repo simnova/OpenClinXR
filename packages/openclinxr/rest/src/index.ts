@@ -17,6 +17,7 @@ export type {
   ApiAssetReleaseLadderReplayProjection,
   ApiAuthOptions,
   ApiClinicalEventReviewProjection,
+  ApiCounterfactualAlternativeRecord,
   ApiFacultyCompileLockRecord,
   ApiFacultyReviewDecisionRecord,
   ApiFacultyScoreDraftRecord,

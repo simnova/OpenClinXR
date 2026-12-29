@@ -383,6 +383,9 @@
       "path": "./packages/openclinxr/review-workflow"
     },
     {
+      "path": "./packages/openclinxr/review-workflow-lib/counterfactual-debrief"
+    },
+    {
       "path": "./packages/openclinxr/room-building"
     },
     {

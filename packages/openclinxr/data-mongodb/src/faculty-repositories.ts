@@ -1,11 +1,13 @@
 import type { Collection, Db } from "mongodb";
 import {
+  assertValidCounterfactualAlternativeRecord,
   assertValidFacultyReviewDecisionRecord,
   assertValidFacultyScoreDraftRecord,
+  cloneCounterfactualAlternativeRecord,
   cloneFacultyReviewDecisionRecord,
   cloneFacultyScoreDraftRecord,
 } from "./mongo-helpers.js";
-import type { FacultyReviewDecisionRecord, FacultyScoreDraftRecord } from "./records.js";
+import type { CounterfactualAlternativeRecord, FacultyReviewDecisionRecord, FacultyScoreDraftRecord } from "./records.js";
 
 export class MongoFacultyScoreDraftRepository {
   private readonly collection: Collection<FacultyScoreDraftRecord>;
@@ -70,5 +72,35 @@ export class MongoFacultyReviewDecisionRepository {
       .sort({ savedAt: 1, decisionId: 1 })
       .toArray();
     return rows.map(cloneFacultyReviewDecisionRecord);
+  }
+}
+
+export class MongoCounterfactualAlternativeRepository {
+  private readonly collection: Collection<CounterfactualAlternativeRecord>;
+
+  constructor(db: Db) {
+    this.collection = db.collection<CounterfactualAlternativeRecord>("faculty_counterfactual_alternatives");
+  }
+
+  async ensureIndexes(): Promise<void> {
+    await this.collection.createIndex({ stationRunId: 1, alternativeId: 1, version: 1 }, { unique: true });
+    await this.collection.createIndex({ stationRunId: 1, savedAt: 1 });
+  }
+
+  async save(record: CounterfactualAlternativeRecord): Promise<void> {
+    assertValidCounterfactualAlternativeRecord(record);
+    const stored = cloneCounterfactualAlternativeRecord(record);
+    await this.collection.updateOne(
+      { stationRunId: stored.stationRunId, alternativeId: stored.alternativeId, version: stored.version },
+      { $set: stored },
+      { upsert: true },
+    );
+  }
+
+  async listByStationRunId(stationRunId: string): Promise<CounterfactualAlternativeRecord[]> {
+    const rows = await this.collection.find({ stationRunId }, { projection: { _id: 0 } })
+      .sort({ savedAt: 1, version: 1 })
+      .toArray();
+    return rows.map(cloneCounterfactualAlternativeRecord);
   }
 }

@@ -101,6 +101,9 @@ export const openClinXrRestRoutes = Object.freeze([
   route("save-faculty-score-draft", "POST", "/sessions/:stationRunId/faculty-score-draft", "control-plane", true),
   /** Faculty Q4 review-decision persistence (local promote/hold only; notEvidenceFor preserved). */
   route("save-faculty-review-decision", "POST", "/sessions/:stationRunId/review-decision", "control-plane", true),
+  /** Faculty "what if" alternative beside a recorded attempt (hypothetical; never changes the attempt or its score). */
+  route("save-counterfactual-alternative", "POST", "/sessions/:stationRunId/counterfactual-alternatives", "control-plane", true),
+  route("list-counterfactual-alternatives", "GET", "/sessions/:stationRunId/counterfactual-alternatives", "control-plane", true),
   /** Faculty compile-lock persistence (local review metadata only; no packet promote). */
   route("save-faculty-compile-lock", "POST", "/internal/faculty-compile-locks", "control-plane"),
 ] as const);

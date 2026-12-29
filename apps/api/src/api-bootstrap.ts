@@ -6,6 +6,7 @@ import { createTelemetryRecorder, type TelemetryRecorder } from "@openclinxr/tel
 import type { RealtimeVoiceGatewayPostureInput } from "@openclinxr/voice-gateway";
 import { createComposedApiApp } from "./app.js";
 import {
+  type ApiCounterfactualAlternativeRecord,
   type ApiFacultyReviewDecisionRecord,
   type ApiFacultyScoreDraftRecord,
   type ApiPersistenceSink,
@@ -332,6 +333,7 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
   /** Faculty score drafts + local review decisions (Q4; gates stay false). */
   const facultyScoreDraftsByStationRunId = new Map<string, ApiFacultyScoreDraftRecord[]>();
   const facultyReviewDecisionsByStationRunId = new Map<string, ApiFacultyReviewDecisionRecord[]>();
+  const counterfactualAlternativesByStationRunId = new Map<string, ApiCounterfactualAlternativeRecord[]>();
 
   return {
     saveExamForm: (form) => {
@@ -426,5 +428,7 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
         },
         notEvidenceFor: [...record.notEvidenceFor],
       })),
+    saveCounterfactualAlternative: (record) => { const records = counterfactualAlternativesByStationRunId.get(record.stationRunId) ?? []; records.push({ ...record, alternative: { ...record.alternative }, notEvidenceFor: [...record.notEvidenceFor] }); counterfactualAlternativesByStationRunId.set(record.stationRunId, records); },
+    listCounterfactualAlternatives: (stationRunId) => (counterfactualAlternativesByStationRunId.get(stationRunId) ?? []).map((record) => ({ ...record, alternative: { ...record.alternative }, notEvidenceFor: [...record.notEvidenceFor] })),
   };
 }

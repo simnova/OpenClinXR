@@ -6,8 +6,13 @@ import type { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gat
 import type { ExamForm, ExamStationRunQueue } from "@openclinxr/exam-assembly";
 import type {
   AssembledExamReviewPacket,
+  buildCounterfactualDebrief,
+  COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
+  COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
+  CounterfactualCheckpoint,
   FACULTY_SCORE_DRAFT_CLAIM_SCOPE,
   FacultyScoreDraft,
+  ReviewedAlternative,
   ReviewDecisionDraft,
 } from "@openclinxr/review-workflow";
 import type { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
@@ -231,6 +236,40 @@ export type ApiFacultyReviewDecisionRecord = {
 };
 
 /**
+ * One saved faculty "what if" version beside a recorded attempt.
+ * A newer version of the same alternativeId supersedes older ones;
+ * a withdrawn latest version hides the alternative. The attempt and
+ * any score are never changed by saving one of these records.
+ */
+export type ApiCounterfactualAlternativeRecord = {
+  stationRunId: string;
+  scenarioId: string;
+  alternativeId: string;
+  version: number;
+  status: "active" | "withdrawn";
+  authorId: string;
+  savedAt: string;
+  sourceEventSequence: number;
+  alternative: ReviewedAlternative;
+  claimScope: typeof COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE;
+  notEvidenceFor: typeof COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR;
+};
+
+export type ApiCounterfactualDebriefResponse = {
+  stationRunId: string;
+  scenarioId: string;
+  checkpoints: readonly CounterfactualCheckpoint[];
+  refusals: ReturnType<typeof buildCounterfactualDebrief>["refusals"];
+  claimScope: typeof COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE;
+  notEvidenceFor: typeof COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR;
+};
+
+export type ApiCounterfactualSaveResponse = {
+  record: ApiCounterfactualAlternativeRecord;
+  checkpoint: CounterfactualCheckpoint | null;
+};
+
+/**
  * Local faculty compile-lock record (persisted under .openclinxr/compile-locks/).
  * Review metadata only: a lock never promotes or publishes a packet.
  */
@@ -317,6 +356,9 @@ export type ApiPersistenceSink = {
   /** Faculty Q4 local review-decision persistence (gates stay false). */
   saveFacultyReviewDecision?: (record: ApiFacultyReviewDecisionRecord) => Promise<void> | void;
   listFacultyReviewDecisions?: (stationRunId: string) => Promise<ApiFacultyReviewDecisionRecord[]> | ApiFacultyReviewDecisionRecord[];
+  /** Faculty "what if" alternative versions beside a recorded attempt (hypothetical; never score-use). */
+  saveCounterfactualAlternative?: (record: ApiCounterfactualAlternativeRecord) => Promise<void> | void;
+  listCounterfactualAlternatives?: (stationRunId: string) => Promise<ApiCounterfactualAlternativeRecord[]> | ApiCounterfactualAlternativeRecord[];
 };
 
 

@@ -1,12 +1,22 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import { buildFacultyScoreDraft, buildReviewDecisionDraft, FACULTY_SCORE_DRAFT_NOT_EVIDENCE_FOR, facultyBranchReplayFromTraceEvents } from "@openclinxr/review-workflow";
+import {
+  buildCounterfactualCheckpoint,
+  buildCounterfactualDebrief,
+  COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
+  COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
+  type CounterfactualCheckpoint,
+  type CounterfactualReleaseGate,
+  type LearnerAttemptRecord,
+  type ReviewedAlternative,
+} from "@openclinxr/review-workflow";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { coerceRubricScores, createApiFacultyScoreDraftRecord, denyIfCannotReadStationRun, persistTraceSnapshot, sessionErrorResponse, summarizeClinicalEventReviewProjections, summarizeReviewReplayReadiness } from "../api-route-support.js";
 import { isRecord, parseStringArray } from "../api-support.js";
-import type { ApiAppVariables, ApiFacultyReviewDecisionRecord, ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "../api-types.js";
+import type { ApiAppVariables, ApiCounterfactualAlternativeRecord, ApiFacultyReviewDecisionRecord, ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "../api-types.js";
 
 async function reviewPacketFor(
   sessionRuntime: ApiAppContext["runtime"],
@@ -37,6 +47,68 @@ async function traceEventsFor(
     if (persisted !== undefined) return persisted;
     throw error;
   }
+}
+
+/** First nonblank string a recorded trace payload carries for `key`, if any. */
+function tracePayloadString(traceEvents: RuntimeTraceEvents, key: string): string | undefined {
+  for (const event of traceEvents) {
+    const value = event.payload?.[key];
+    if (typeof value === "string" && value.trim().length > 0) return value;
+  }
+  return undefined;
+}
+
+/**
+ * The recorded attempt as the counterfactual builder pins it, built from the
+ * review packet timeline the faculty member is looking at. Plain station runs
+ * record no seed/policy/bundle pins, so those stay empty unless a trace payload
+ * carries them; the station run id pins the release gate when no exam run is recorded.
+ */
+function attemptFromPacket(packet: RuntimeReviewPacket, traceEvents: RuntimeTraceEvents): LearnerAttemptRecord {
+  return {
+    attemptId: packet.stationRunId,
+    examRunId: tracePayloadString(traceEvents, "examRunId") ?? packet.stationRunId,
+    stationRunId: packet.stationRunId,
+    scenarioId: packet.scenarioId,
+    seedId: tracePayloadString(traceEvents, "seedId") ?? "",
+    policyVersion: tracePayloadString(traceEvents, "policyVersion") ?? "",
+    encounterBundleId: tracePayloadString(traceEvents, "encounterBundleId") ?? "",
+    timeline: packet.timeline.map((entry) => ({
+      sequence: entry.sequence,
+      eventType: entry.eventType,
+      tag: entry.tag ?? "",
+      atFormSecond: entry.atSecond,
+    })),
+  };
+}
+
+/** Latest version per alternativeId; a withdrawn latest version hides the alternative. */
+function latestCounterfactualRecords(
+  records: readonly ApiCounterfactualAlternativeRecord[],
+): ApiCounterfactualAlternativeRecord[] {
+  const latest = new Map<string, ApiCounterfactualAlternativeRecord>();
+  for (const record of records) {
+    const current = latest.get(record.alternativeId);
+    if (!current || record.version > current.version
+      || (record.version === current.version && record.savedAt > current.savedAt)) {
+      latest.set(record.alternativeId, record);
+    }
+  }
+  return [...latest.values()].sort((left, right) =>
+    left.sourceEventSequence - right.sourceEventSequence || left.savedAt.localeCompare(right.savedAt));
+}
+
+function counterfactualRelease(attempt: LearnerAttemptRecord, releasedAt: string): CounterfactualReleaseGate {
+  return {
+    releaseId: `counterfactual_release:${attempt.stationRunId}`,
+    examRunId: attempt.examRunId,
+    releasedAt,
+    status: "active" as const,
+  };
+}
+
+function stringField(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 /** Review domain routes (composition-root migration). */
@@ -241,6 +313,159 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
       };
       await persistence.saveFacultyReviewDecision?.(decisionRecord);
       return context.json(decisionRecord, 201);
+    } catch (error) {
+      return sessionErrorResponse(context, error);
+    }
+  });
+
+  /**
+   * NEW faculty-only route — a faculty "what if" beside the recorded attempt.
+   * Saving writes a new version through the existing persistence sink; the
+   * attempt, its trace and any score are never changed. No model is run.
+   * Learner-facing display is out of scope: nothing here serves learners.
+   */
+  app.post(routeById("save-counterfactual-alternative").path, async (context) => {
+    if (!hasFacultyAccess(context.get("identity"))) {
+      return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
+    }
+
+    const stationRunId = context.req.param("stationRunId");
+    const body = (await readJsonBody(context)) as {
+      sourceEventSequence?: unknown;
+      alternativeId?: unknown;
+      transitionId?: unknown;
+      toBranchId?: unknown;
+      hypotheticalConsequence?: unknown;
+      authorId?: unknown;
+      status?: unknown;
+    };
+    const sequence = typeof body.sourceEventSequence === "number" && Number.isFinite(body.sourceEventSequence)
+      ? body.sourceEventSequence
+      : undefined;
+    const authorId = stringField(body.authorId) || context.get("identity").subject;
+    const withdrawn = body.status === "withdrawn";
+
+    try {
+      const existing = await persistence.listCounterfactualAlternatives?.(stationRunId) ?? [];
+      const derivedAlternativeId = `counterfactual:${stationRunId}:${sequence ?? "unknown"}`;
+      const alternativeId = stringField(body.alternativeId) || derivedAlternativeId;
+
+      let alternative: ReviewedAlternative;
+      let scenarioId: string;
+      let sourceEventSequence = sequence ?? 0;
+      let checkpoint: CounterfactualCheckpoint | null = null;
+
+      if (withdrawn) {
+        const prior = latestCounterfactualRecords(existing).find((record) => record.alternativeId === alternativeId);
+        if (!prior) {
+          return context.json({ error: "counterfactual_alternative_not_found", alternativeId }, 404);
+        }
+        scenarioId = prior.scenarioId;
+        sourceEventSequence = prior.sourceEventSequence;
+        alternative = { ...prior.alternative, authorId, reviewedAt: new Date().toISOString() };
+      } else {
+        const toBranchId = stringField(body.toBranchId);
+        const hypotheticalConsequence = stringField(body.hypotheticalConsequence);
+        if (sequence === undefined || toBranchId.length === 0 || hypotheticalConsequence.length === 0) {
+          return context.json({
+            error: "counterfactual_input_invalid",
+            reason: sequence === undefined ? "source_event_sequence_required" : "alternative_text_required",
+          }, 400);
+        }
+        const now = new Date().toISOString();
+        alternative = {
+          alternativeId,
+          transitionId: stringField(body.transitionId) || `t_counterfactual_${sequence}`,
+          toBranchId,
+          hypotheticalConsequence,
+          authorId,
+          reviewedAt: now,
+        };
+        const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+        const packet = await reviewPacketFor(sessionRuntime, persistence, stationRunId);
+        scenarioId = packet.scenarioId;
+        let traceEvents: RuntimeTraceEvents;
+        try {
+          traceEvents = await traceEventsFor(sessionRuntime, persistence, stationRunId);
+        } catch {
+          traceEvents = [];
+        }
+        const attempt = attemptFromPacket(packet, traceEvents);
+        const built = buildCounterfactualCheckpoint({
+          attempt,
+          sourceEventSequence: sequence,
+          alternative,
+          release: counterfactualRelease(attempt, now),
+        });
+        if (!built.ok) {
+          return context.json({
+            error: "counterfactual_refusal",
+            reason: built.refusal.reason,
+            ...(built.refusal.releaseStatus ? { releaseStatus: built.refusal.releaseStatus } : {}),
+            ...(built.refusal.releaseId ? { releaseId: built.refusal.releaseId } : {}),
+          }, 400);
+        }
+        checkpoint = built.checkpoint;
+      }
+
+      const version = existing
+        .filter((existingRecord) => existingRecord.alternativeId === alternativeId)
+        .reduce((max, existingRecord) => Math.max(max, existingRecord.version), 0) + 1;
+      const savedRecord: ApiCounterfactualAlternativeRecord = {
+        stationRunId,
+        scenarioId,
+        alternativeId,
+        version,
+        status: withdrawn ? "withdrawn" : "active",
+        authorId,
+        savedAt: alternative.reviewedAt,
+        sourceEventSequence,
+        alternative,
+        claimScope: COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
+        notEvidenceFor: COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
+      };
+      await persistence.saveCounterfactualAlternative?.(savedRecord);
+      return context.json({ record: savedRecord, checkpoint }, withdrawn ? 200 : 201);
+    } catch (error) {
+      return sessionErrorResponse(context, error);
+    }
+  });
+
+  app.get(routeById("list-counterfactual-alternatives").path, async (context) => {
+    const stationRunId = context.req.param("stationRunId");
+    const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
+    if (ownershipDenied) {
+      return context.json(ownershipDenied.body, ownershipDenied.status);
+    }
+
+    try {
+      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+      const packet = await reviewPacketFor(sessionRuntime, persistence, stationRunId);
+      let traceEvents: RuntimeTraceEvents;
+      try {
+        traceEvents = await traceEventsFor(sessionRuntime, persistence, stationRunId);
+      } catch {
+        traceEvents = [];
+      }
+      const attempt = attemptFromPacket(packet, traceEvents);
+      const records = await persistence.listCounterfactualAlternatives?.(stationRunId) ?? [];
+      const visible = latestCounterfactualRecords(records).filter((record) => record.status === "active");
+      const debrief = buildCounterfactualDebrief({
+        attempt,
+        checkpoints: visible.map((record) => ({
+          sourceEventSequence: record.sourceEventSequence,
+          alternative: record.alternative,
+        })),
+        release: counterfactualRelease(attempt, new Date().toISOString()),
+      });
+      return context.json({
+        stationRunId,
+        scenarioId: packet.scenarioId,
+        checkpoints: debrief.checkpoints,
+        refusals: debrief.refusals,
+        claimScope: COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
+        notEvidenceFor: COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
+      });
     } catch (error) {
       return sessionErrorResponse(context, error);
     }
