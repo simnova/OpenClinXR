@@ -17,18 +17,17 @@
     "./base": "./src/configs/base-entry.ts",
     "./node": "./src/configs/node.config.ts",
     "./arch": "./src/configs/arch.config.ts",
-    "./worktree-excludes": "./src/worktree-excludes.ts",
-    "./storybook": "./src/configs/storybook-entry.ts",
-    "./dirname": "./src/utils/dirname-entry.ts"
+    "./worktree-excludes": "./src/worktree-excludes.ts"
   },
   "scripts": {
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.json",
     "test": "vitest run --root .",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/configs/arch.config.test.ts src/configs/base.config.test.ts src/configs/node.config.test.ts src/utils/dirname.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/configs/arch.config.test.ts src/configs/node.config.test.ts"
   },
   "dependencies": {
-    "@cellix/config-typescript": "workspace:*"
+    "@cellix/config-typescript": "workspace:*",
+    "@config-vitest-lib/base": "workspace:*"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "5.1.2",

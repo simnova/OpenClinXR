@@ -1,0 +1,4 @@
+{
+  "ceiling": 3,
+  "notes": "Extracted from @cellix/config-vitest with exactly the names its production code uses. Shrink only."
+}

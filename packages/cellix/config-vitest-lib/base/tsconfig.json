@@ -1,0 +1,11 @@
+{
+  "extends": "@cellix/config-typescript/node",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "rootDir": "src",
+    "types": ["node", "vitest"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts"]
+}

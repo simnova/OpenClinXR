@@ -38,37 +38,10 @@
   },
   {
     "provider": "@cellix/config-vitest",
-    "entrypoint": "./dirname",
-    "names": [
-      {
-        "name": "getDirnameFromImportMetaUrl",
-        "kind": "runtime",
-        "via": "own-test"
-      }
-    ]
-  },
-  {
-    "provider": "@cellix/config-vitest",
     "entrypoint": "./node",
     "names": [
       {
         "name": "nodeConfig",
-        "kind": "runtime",
-        "via": "own-test"
-      }
-    ]
-  },
-  {
-    "provider": "@cellix/config-vitest",
-    "entrypoint": "./storybook",
-    "names": [
-      {
-        "name": "createStorybookVitestConfig",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "getStorybookBrowserApiPort",
         "kind": "runtime",
         "via": "own-test"
       }

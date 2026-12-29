@@ -1,7 +1,12 @@
+import { createRequire } from "node:module";
+import { nodeConfig } from "@cellix/config-vitest/node";
+import { worktreeExcludePatterns } from "@cellix/config-vitest/worktree-excludes";
 import { describe, expect, it } from "vitest";
-import { worktreeExcludePatterns } from "../worktree-excludes.js";
-import { defaultTestIncludePatterns, nativeCompilerPath } from "./base.config.js";
-import { nodeConfig } from "./node.config.js";
+
+// defaultTestIncludePatterns and nativeCompilerPath are not published by this package;
+// both are asserted literally / by independent resolution against the published nodeConfig.
+const defaultTestIncludePatterns = ["**/*.{test,spec}.?(c|m)[jt]s?(x)", "tests/**/*.{test,spec}.?(c|m)[jt]s?(x)"];
+const nativeCompilerPath = createRequire(import.meta.url).resolve("@cellix/config-typescript/compiler");
 
 describe("node Vitest config", () => {
   it("merges base coverage with Node-oriented test defaults", () => {

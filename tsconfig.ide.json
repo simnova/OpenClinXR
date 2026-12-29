@@ -203,6 +203,9 @@
       "path": "./apps/ui-xr"
     },
     {
+      "path": "./packages/cellix/config-vitest-lib/base"
+    },
+    {
       "path": "./packages/cellix/config-vitest"
     },
     {

@@ -1,7 +1,6 @@
 apps/arena/viseme-audio-clock/grok-voice/grok-voice.test.ts writes
 apps/ui-xr/src/the-runtime-reproduces-the-frozen-room-digest.test.ts cwd
 packages/cellix/config-vitest/src/cold-task-graph.test.ts spawn
-packages/cellix/config-vitest/src/configs/storybook.config.test.ts browser
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/workspace-architecture.test.ts python
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/xr-sync-server-has-no-import-cycles.test.ts ratchet
 packages/openclinxr/agent-loop/src/slice-team.test.ts volumes
