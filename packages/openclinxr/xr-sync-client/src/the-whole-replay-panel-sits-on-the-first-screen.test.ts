@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { startEncounterSyncFromUrl } from "./headset.js";
+import { startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C49 RED client: in a replayed station the read-only panel (chips + its Replay label) is the FIRST child of the shell column
 // that holds the replay anchor, above the doorway header. At 800x600 the column starts under a 336 px canvas, so any slot lower

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { applyCaseOwnedStanceLock } from "./case-owned-approach-runtime.js";
+import { applyCaseOwnedStanceLock } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
 
 // The approach shape `applyCaseOwnedStanceLock` reads and mutates. It is a plain data
 // record, not an opaque handle, so the fixture below builds it directly rather than

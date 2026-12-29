@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEncounterSyncSearch } from "./headset.js";
+import { isEncounterSyncSearch } from "@openclinxr/xr-sync-client/headset";
 
 describe("isEncounterSyncSearch", () => {
   it("is true for a sync search", () => {

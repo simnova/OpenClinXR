@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 type Sent = [string, unknown];
 

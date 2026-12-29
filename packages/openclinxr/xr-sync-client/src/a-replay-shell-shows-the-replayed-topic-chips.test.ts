@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C46 RED client: a replay shell (?encounterReplayStation=) shows the replayed station's topic chips read-only.
 //   #room-topics holds one button per snapshot topicMenu entry, data-asked from the latest snapshot, every button disabled, and a click sends nothing.

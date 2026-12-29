@@ -1,8 +1,8 @@
 import { CLINICIAN_WALK_SPEED_MPS } from "@openclinxr/asset-registry/approach-executor";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { playLocomotionClip } from "./locomotion-clip-playback.js";
-import type { GeneratedHumanoidAnimationSlot } from "./index.js";
+import { playLocomotionClip } from "@openclinxr/xr-humanoid-animation/locomotion-clip-playback";
+import type { GeneratedHumanoidAnimationSlot } from "@openclinxr/xr-humanoid-animation";
 
 /** The shape `resolveLocomotionClipTimeScale` caches on the root, read back here rather than
  * calling the (unexported) measurement function a second time. */

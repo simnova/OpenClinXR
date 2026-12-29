@@ -1,6 +1,6 @@
 import { Group, Object3D } from "three";
 import { describe, expect, it } from "vitest";
-import { applyCaseOwnedStanceLock } from "./case-owned-approach-runtime.js";
+import { applyCaseOwnedStanceLock } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
 
 const LEAD_S = 0.25;
 const MAX_YAW = (45 * Math.PI) / 180;

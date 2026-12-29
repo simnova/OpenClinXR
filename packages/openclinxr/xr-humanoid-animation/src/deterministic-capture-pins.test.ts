@@ -4,7 +4,7 @@ import {
   updateGeneratedHumanoidAnimations,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 /**
  * Capture-only determinism seams (hair r1), exercised through the public

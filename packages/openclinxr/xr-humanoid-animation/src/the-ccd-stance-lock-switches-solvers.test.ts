@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { applyCaseOwnedStanceLock } from "./case-owned-approach-runtime.js";
+import { applyCaseOwnedStanceLock } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
 
 /**
  * The CCD stance-lock flag (2026-10-11), driven only through the public

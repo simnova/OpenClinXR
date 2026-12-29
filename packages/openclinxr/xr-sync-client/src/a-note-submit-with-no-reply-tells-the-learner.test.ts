@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C44 RED: a note-submit whose promise rejects (timeout or transport error: the room never replied) shows "Note not sent: no reply from the room"
 //   in #room-refusal, leaves #room-note-status as the snapshot says, is cleared by a later accepted submit, and is ordered by click id like any note outcome.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C32 RED: ?encounterSync=ws://..&encounterReviewLobby=1 joins the review lobby (roomOptions { reviewLobby: true }, no actors).
 // Lobby snapshots (mode "lobby") render a station list in the utteranceBox mount (#review-lobby): one button per station

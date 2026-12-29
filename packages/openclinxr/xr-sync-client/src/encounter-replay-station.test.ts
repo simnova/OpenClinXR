@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C31 RED: ?encounterReplayStation=<id> joins a replay room (roomOptions.replayStationId); the shell speaks the
 // replayed turns through the same path, and mounts no learner input (a replay room rejects every intent).

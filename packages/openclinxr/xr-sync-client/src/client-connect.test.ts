@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connect } from "./index.js";
+import { connect } from "@openclinxr/xr-sync-client";
 
 // Host-only: connecting where nothing listens must reject instead of hanging.
 describe("xr-sync-client connection failure", () => {

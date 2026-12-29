@@ -26,7 +26,7 @@ import {
   orientHumanoidEyeFocusCue,
   orientHumanoidTowardGazeTarget,
   updateGeneratedHumanoidAnimations,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 /** The FACS names a shipped MPFB body carries (measured, not invented). */
 const MPFB_TARGETS = [

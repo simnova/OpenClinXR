@@ -5,7 +5,7 @@ import {
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
   updateGeneratedHumanoidAnimations,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 /**
  * The locomotion drive slid the root and animated nothing.

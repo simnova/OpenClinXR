@@ -4,7 +4,7 @@ import {
   updateGeneratedHumanoidAnimations,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 /**
  * DIAGNOSIS (immutable). `animation-loop.ts`'s standing/idle branch wrote:

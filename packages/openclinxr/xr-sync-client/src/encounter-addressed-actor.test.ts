@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C28 RED: the typed-utterance box addresses the actor the learner is looking at (else the one who spoke last,
 // else the one addressed last, else the first cast actor); Enter submits like the button.

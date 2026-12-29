@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C30 RED (part A): the shell shows a "please repeat" prompt when the server's turn carries intake "speech_low_confidence".
 // Snapshot actors gain intake (string) and retries (number). With the utterance box mounted, #repeat-prompt exists from the start

@@ -4,7 +4,7 @@ import {
   updateGeneratedHumanoidAnimations,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 /**
  * Entry-anchored idle-life phase for driven slots (walk-start slice), exercised

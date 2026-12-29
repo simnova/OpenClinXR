@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
-import { createHumanoidEmotionExpressionState } from "./face-rig.js";
+import { createHumanoidEmotionExpressionState } from "@openclinxr/xr-humanoid-animation";
 import {
   updateGeneratedHumanoidAnimations,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 /**
  * PHY9 C: an actor with a saved settled pose plays that pose as rest. The

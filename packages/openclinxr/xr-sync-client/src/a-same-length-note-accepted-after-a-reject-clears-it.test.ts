@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C42 RED: in the note phase the room panel offers "Submit note", which sends one note-submit {text} with the shell's note text.
 //   An accepted note submit (the ack of that note-submit intent) clears an earlier note reject, including a resubmit of the same length.

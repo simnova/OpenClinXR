@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { applyCaseOwnedStanceLock } from "./case-owned-approach-runtime.js";
+import { applyCaseOwnedStanceLock } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
 
 /**
  * After a completed stop with no meaningful residual yaw, the walk clip's continued

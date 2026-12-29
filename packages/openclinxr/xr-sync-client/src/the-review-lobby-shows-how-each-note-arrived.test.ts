@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C47 RED (lane manager, 2026-11-08): each lobby row shows one note line saying how the note arrived. Exact strings from the card:
 //   noteSource 'explicit'                     -> 'Note N characters, submitted'

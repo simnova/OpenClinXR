@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C33 Part A RED: a lobby-launched replay that ends returns the reviewer to the lobby on the same connection.
 // In a lobby session (?encounterReviewLobby=1) a snapshot with mode "replay" and replayDone true shows #return-to-lobby

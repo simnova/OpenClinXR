@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it, afterEach, beforeEach } from "vitest";
-import { applyCaseOwnedStanceLock } from "./case-owned-approach-runtime.js";
+import { applyCaseOwnedStanceLock } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
 
 /**
  * Footstep-plan S1 (opt-in port of walk-closed-loop stage 2): the slot advances

@@ -31,7 +31,7 @@ const sdk = vi.hoisted(() => {
 
 vi.mock("@colyseus/sdk", () => ({ Client: sdk.FakeClient }));
 
-import { connect } from "./index.js";
+import { connect } from "@openclinxr/xr-sync-client";
 
 const flush = async (): Promise<void> => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
 const readyCount = (room: { sent: string[] }): number => room.sent.filter((type) => type === "ready").length;

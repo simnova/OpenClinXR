@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C37 RED client clause 5: the panel renders the server's topic menu as buttons.
 //   #room-topics holds one <button> per snapshot topicMenu entry {tag, label, labelSource, note, asked}, in snapshot order.

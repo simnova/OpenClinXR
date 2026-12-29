@@ -25,7 +25,7 @@ import {
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
   updateGeneratedHumanoidAnimations,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 function speakingSlot(visemeSequence: string[]): GeneratedHumanoidAnimationSlot {
   const root = new Group();

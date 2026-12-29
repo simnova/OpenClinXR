@@ -2,7 +2,7 @@ import { AnimationClip, AnimationMixer, Bone, Group, LoopOnce, QuaternionKeyfram
 import { describe, expect, it } from "vitest";
 // Own-test binds the public entrypoint by relative path. A self specifier
 // would count this package as another consumer class of the entrypoint.
-import { playManifestMotionClip } from "./manifest-motion-clip-playback.js";
+import { playManifestMotionClip } from "@openclinxr/xr-humanoid-animation/manifest-motion-clip-playback";
 import { applySupinePoseHoldingIncline, boneIsOwned } from "@openclinxr/xr-pose";
 
 function rig() {

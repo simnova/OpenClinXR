@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 const actor = (over: Record<string, unknown> = {}) => ({ id: "a", speaking: false, emotion: "anxious", replyId: "", cueId: "", caption: "", ...over });
 const snap = (turnId: number, actors: Record<string, ReturnType<typeof actor>>, stationId = "slot-a") => ({ serverTick: turnId, phase: "encounter", turnId, turnOwner: "actor", actors, learners: {}, stationId });

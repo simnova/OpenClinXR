@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { advanceCaseOwnedBedsideApproach } from "./case-owned-approach-runtime.js";
+import { advanceCaseOwnedBedsideApproach } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
 
 /**
  * After a distance-indexed stop, the arrived close must converge toward the take's

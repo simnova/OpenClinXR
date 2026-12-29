@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { startEncounterSyncFromUrl } from "./headset.js";
+import { startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C50 RED A: the shell is told the server's station position through onStation(index, count), taken from the snapshot's
 // stationIndex (0-based) and stationCount. It fires on the first snapshot and on every snapshot whose (index, count) differs

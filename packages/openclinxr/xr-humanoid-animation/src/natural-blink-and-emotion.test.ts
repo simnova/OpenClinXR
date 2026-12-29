@@ -11,7 +11,7 @@
 import { applyBlinkClosureToRoot } from "@openclinxr/xr-dialogue/package-viseme";
 import { BoxGeometry, Group, Line, Mesh, MeshBasicMaterial, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
-import { createHumanoidEmotionExpressionState, type GeneratedHumanoidAnimationSlot, type HumanoidAnimationRuntimeContext, startHumanoidEmotionTransition, updateGeneratedHumanoidAnimations, updateHumanoidEmotionExpression } from "./index.js";
+import { createHumanoidEmotionExpressionState, type GeneratedHumanoidAnimationSlot, type HumanoidAnimationRuntimeContext, startHumanoidEmotionTransition, updateGeneratedHumanoidAnimations, updateHumanoidEmotionExpression } from "@openclinxr/xr-humanoid-animation";
 
 function actor(actorId: string) {
   const root = new Group();

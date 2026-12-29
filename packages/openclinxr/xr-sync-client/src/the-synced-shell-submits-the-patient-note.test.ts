@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C41 RED: in the note phase the room panel offers "Submit note", which sends one note-submit {text} with the shell's note text.
 //   #room-note-submit is hidden and disabled outside the note phase, and a click there sends nothing.

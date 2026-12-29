@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C45 RED: the panel sends the typed-but-unsubmitted note as a note-draft intent during the note phase (from render, one per changed text),
 //   compares the text with the last ACKED draft (never the last sent), sends no second draft while one is in flight, backs off the same text after a

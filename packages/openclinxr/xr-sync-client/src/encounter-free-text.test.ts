@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C27 RED: a learner's typed text goes through the room connection as select-actor, utterance-start,
 // utterance-end{text}; the evidence records lengths and statuses, never the text.

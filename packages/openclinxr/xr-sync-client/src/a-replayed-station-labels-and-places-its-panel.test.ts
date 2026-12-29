@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { startEncounterSyncFromUrl } from "./headset.js";
+import { startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C48 RED client: a replayed station (?encounterReplayStation=)
 //   (1) tells the shell it is a replay once, through onReplay (the shell has no second URL parse);

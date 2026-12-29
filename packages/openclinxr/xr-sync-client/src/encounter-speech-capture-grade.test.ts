@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 type SpeechRecorder = { start(): Promise<void>; stop(): Promise<{ chunks: Float32Array[]; sampleRate: number }> };
 

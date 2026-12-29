@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { startEncounterSyncFromUrl } from "./headset.js";
+import { startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // B'' RED A: the shell is told the station's topic menu through onTopicMenu(menu), taken
 // from the snapshot's topicMenu. It fires on the first snapshot carrying a topicMenu and

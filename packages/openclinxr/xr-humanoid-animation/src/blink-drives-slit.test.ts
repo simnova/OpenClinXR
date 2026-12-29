@@ -16,7 +16,7 @@ import {
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
   updateGeneratedHumanoidAnimations,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 const TARGETS = ["eye-left-closure", "eye-right-closure", "eye-left-slit", "eye-right-slit"];
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 // C29 RED: recognized speech goes through the room connection as select-actor, utterance-start,
 // utterance-end{text, modality:'speech', confidence}; evidence.speechUtterances records length, confidence and statuses, never the text.

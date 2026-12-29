@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startEncounterSyncFromUrl } from "./headset.js";
+import { startEncounterSyncFromUrl } from "@openclinxr/xr-sync-client/headset";
 
 afterEach(() => {
   vi.useRealTimers();

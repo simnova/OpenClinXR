@@ -17,7 +17,7 @@ import {
   applyHumanoidMorphTargetCue,
   createHumanoidEmotionExpressionState,
   type GeneratedHumanoidAnimationSlot,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 const PROMOTED_LIB_NAMES = [
   "eye-left-closure",

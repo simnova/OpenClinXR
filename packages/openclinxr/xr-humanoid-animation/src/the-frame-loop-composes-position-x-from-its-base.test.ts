@@ -4,7 +4,7 @@ import {
   updateGeneratedHumanoidAnimations,
   type GeneratedHumanoidAnimationSlot,
   type HumanoidAnimationRuntimeContext,
-} from "./index.js";
+} from "@openclinxr/xr-humanoid-animation";
 
 // OBSERVABLE: animation-loop.ts:156 writes
 //   slot.root.position.x = emotionalSway + dialogueWeightShift
