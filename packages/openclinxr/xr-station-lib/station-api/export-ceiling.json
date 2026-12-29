@@ -1,4 +1,4 @@
 {
-  "ceiling": 12,
-  "notes": "12 (SIGN3, 2026-12-29): +createExamCodeSignInGate, createExamCodeTokenStore and their 3 types, consumed in production by @openclinxr/xr-station (re-exported for apps/ui-xr). Previously 7: exactly the names its production code uses. Shrink only."
+  "ceiling": 10,
+  "notes": "10 (SIGN3, 2026-12-29): +createExamCodeSignInGate, createExamCodeTokenStore and the ExamCodeSignInGate type, consumed in production by @openclinxr/xr-station (re-exported for apps/ui-xr); the options/store types stay module-internal. Previously 7. Shrink only."
 }

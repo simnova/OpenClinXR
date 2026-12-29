@@ -299,7 +299,7 @@ import {
   collectDeclaredEquipmentEvidenceFromScene,
   countEquipmentGeometry,
   // Both factories are exported; this file types against the assembled one.
-  createAssembledStationApiClient as createStationApiClient, createExamCodeSignInGate,
+  createAssembledStationApiClient as createStationApiClient, createExamCodeSignInGate, createExamCodeTokenStore,
   createStationApiPersistenceSink, findProceduralStretcherInSceneOf, isCaptureShadowPath, markActorCastShadow,
   normalizeGltfEquipmentMount,PATIENT_CHAIR_SEAT_HEIGHT_METERS, 
   planStationEquipmentMounts,prepareLoadedEnvironmentShell, 
@@ -1379,7 +1379,7 @@ let conversationHistoryCoverage: HistoryTakingCoverageState = initialHistoryTaki
 );
 let traceActionHandoffActions: XrTraceActionHandoffAction[] = [];
 const configuredApiBaseUrl = typeof import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] === "string" ? import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] : "";
-const examCodeSignInGate = configuredApiBaseUrl ? createExamCodeSignInGate({ baseUrl: configuredApiBaseUrl }) : undefined, stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl, getAccessToken: () => examCodeSignInGate?.getAccessToken() }) : undefined;
+const examCodeSignInGate = configuredApiBaseUrl ? createExamCodeSignInGate({ baseUrl: configuredApiBaseUrl, store: createExamCodeTokenStore() }) : undefined, stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl, getAccessToken: () => examCodeSignInGate?.getAccessToken() }) : undefined;
 window.__openClinXrRuntimeSceneManifestEvidence = buildAppRuntimeSceneManifestEvidence(encounterRuntimeAssetBundle);
 let remoteStationRunId: string | undefined;
 const examFlowAdvanceStatus = createExamFlowAdvanceStatus();

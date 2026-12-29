@@ -1,4 +1,4 @@
 {
-  "ceiling": 49,
-  "notes": "47 -> 50 on 2026-12-26: ActorMovementSummary, createDirectActorUtteranceSubmit and directUtteranceCast, consumed by apps/ui-xr/src/main.ts (typed questions). 47 -> 49 on 2026-12-29 (SIGN3): createExamCodeSignInGate and ExamCodeSignInGate, consumed by apps/ui-xr/src/main.ts."
+  "ceiling": 50,
+  "notes": "50 (SIGN3, 2026-12-29): +createExamCodeSignInGate, createExamCodeTokenStore and ExamCodeSignInGate, consumed by apps/ui-xr/src/main.ts. Previously 47."
 }

@@ -8,6 +8,7 @@
 
 export {
   createExamCodeSignInGate,
+  createExamCodeTokenStore,
   createStationApiPersistenceSink,
 } from "@xr-station-lib/station-api";
 export type {
