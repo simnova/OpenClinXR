@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { failedTaskOutput, failingTestNames } from "./unit.js";
+import { failedTaskOutput, failingTestNames, includedTestFiles, wallClockLimits } from "./unit.js";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -17,6 +17,25 @@ describe("failingTestNames", () => {
     ];
     expect(failingTestNames([...failed, ...passing].join("\n"))).toEqual(failed);
     expect(failingTestNames(passing.join("\n"))).toEqual([]);
+  });
+});
+
+describe("speed tests stay out of the pull request run", () => {
+  it("finds a limit on elapsed real time, written inline or through a variable", () => {
+    const limit = (value: string) => `expect(${value}).toBeLessThan(500);`;
+    const inline = limit("performance.now() - started");
+    const named = limit("Math.abs(tookMs - 1000)");
+    expect(wallClockLimits(["const started = performance.now();", inline].join("\n"))).toEqual([inline]);
+    expect(wallClockLimits(["const tookMs = Date.now() - started;", named].join("\n"))).toEqual([named]);
+  });
+
+  it("allows a lower bound and a limit on a value the code returns", () => {
+    const source = ["const tookMs = Date.now() - started;", "expect(tookMs).toBeGreaterThanOrEqual(900);", "expect(clip.durationMs).toBeLessThan(1000);"];
+    expect(wallClockLimits(source.join("\n"))).toEqual([]);
+  });
+
+  it("does not run perf or stress files", () => {
+    expect(includedTestFiles().filter((file) => /\.(perf|stress)\./.test(file))).toEqual([]);
   });
 });
 

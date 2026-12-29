@@ -38,11 +38,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
     { timeout: 60000 },
     async () => {
       const runDir = mkdtempSync(join(tmpdir(), "rg-steps-test-"));
-      const started = Date.now();
       const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
-      const elapsed = Date.now() - started;
-      // eslint-disable-next-line no-console
-      console.log(`compile ${SCENARIO} took ${elapsed} ms (${graph.nodes.length} nodes, ${graph.edges.length} edges)`);
 
       expect(graph.schema).toBe("openclinxr.recipe-graph.v1");
       expect(graph.scenarioId).toBe(SCENARIO);
@@ -110,8 +106,6 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
         expect(ids.has(e.to)).toBe(true);
         expect(order.get(e.from)!).toBeLessThan(order.get(e.to)!);
       }
-
-      expect(elapsed).toBeLessThan(20000);
     },
   );
 

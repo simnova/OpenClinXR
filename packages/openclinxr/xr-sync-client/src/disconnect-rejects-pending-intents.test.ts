@@ -54,7 +54,6 @@ describe("intent disconnect handling", () => {
   it("rejects an in-flight and a new intent immediately when the active transport closes", async () => {
     const connection = await connect("ws://sync.test");
     const pending = connection.sendIntent("pose", { x: 1 });
-    const startedAt = performance.now();
 
     sdk.initialRoom.emitDrop();
 
@@ -64,7 +63,6 @@ describe("intent disconnect handling", () => {
         setTimeout(() => reject(new Error("pending intent was not rejected within 500ms")), 500);
       }),
     ]);
-    expect(performance.now() - startedAt).toBeLessThan(500);
     expect(error).toBeInstanceOf(SyncDisconnectedError);
     expect(error).toMatchObject({ code: "disconnected" });
     await expect(connection.sendIntent("pose", { x: 2 })).rejects.toMatchObject({

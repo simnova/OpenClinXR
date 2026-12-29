@@ -20,6 +20,19 @@ const TOOLS_TESTS_IN_UNIT = new Set([
 
 const ARCH_RULES_PREFIX = "packages/openclinxr-verification/architecture-rules/";
 
+/** Tests of speed (`pnpm test:perf`) and of repeated load. Neither runs on a pull request. */
+const SPEED_TEST = /\.(perf|stress)\.test\.tsx?$/;
+
+const CLOCK = String.raw`(?:performance\.now|Date\.now|process\.hrtime(?:\.bigint)?)\(\)`;
+
+/** Lines that fail when real time runs over a limit, so a busy machine fails them. */
+export function wallClockLimits(source: string): string[] {
+  const measured = [...source.matchAll(new RegExp(String.raw`(\w+)\s*=\s*[^=\n]*${CLOCK}\s*-`, "g"))].map((match) => match[1]);
+  const elapsed = [String.raw`[^;\n]*${CLOCK}\s*-`, ...measured.map((name) => String.raw`(?:Math\.\w+\()?${name}\b`)].join("|");
+  const limit = new RegExp(String.raw`expect\((?:${elapsed})[^;\n]*\.toBeLessThan`);
+  return source.split("\n").map((line) => line.trim()).filter((line) => limit.test(line));
+}
+
 const PLANTED_FILE = "planted-failure.test.ts";
 
 export function includedTestFiles(): string[] {
@@ -37,7 +50,7 @@ export function includedTestFiles(): string[] {
     .filter((file) => file.startsWith("packages/") || file.startsWith("apps/") || TOOLS_TESTS_IN_UNIT.has(file))
     .filter((file) => !file.includes("tools/openclinxr/evidence/"))
     .filter((file) => !/stations\/[^/]*-evidence\//.test(file))
-    .filter((file) => !excluded.has(file));
+    .filter((file) => !SPEED_TEST.test(file) && !excluded.has(file));
 }
 
 /** Slow-runner-safe worker count: all local cores up to 8. */
@@ -138,6 +151,11 @@ export const unitCheck: Check = {
 
     // Automated parity check: per-package test:unit union + Lane B == includedTestFiles()
     assertFileSetParity(files);
+
+    const timed = files.flatMap((file) => wallClockLimits(readFileSync(join(REPO, file), "utf8")).map((line) => `${file}: ${line}`));
+    if (timed.length > 0) {
+      fail(`unit: a functional test must not fail on elapsed real time. Use a fake clock or the test's own timeout, or move it to a *.perf.test.ts file:\n${timed.join("\n")}`);
+    }
 
     const laneB = laneBTestFiles(files);
     if (laneB.length === 0) fail("unit: Lane B selected 0 files; refusing to skip architecture-rules/tools tests");

@@ -57,6 +57,10 @@ pnpm install
 
 Open a **new** terminal tab after changing `~/.zshenv` / `~/.zshrc`, or run `exec zsh -l`.
 
+## Speed tests
+
+A test that a slow machine can fail does not run on a pull request. Put a limit on elapsed time in a `*.perf.test.ts` file and run it with `pnpm test:perf`. Repeated-load tests are named `*.stress.test.ts` and run by path. The CI unit check refuses a limit on elapsed real time in any other test it runs.
+
 ## Symptoms
 
 1. `node: command not found` / `env: node: No such file or directory`  

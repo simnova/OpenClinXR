@@ -70,12 +70,9 @@ describe("python runAll", () => {
       const a = hangingFile(dir, "a_hang_test.py", "a.pid");
       const b = hangingFile(dir, "b_hang_test.py", "b.pid");
       writeFileSync(join(dir, "c_never_test.py"), "from pathlib import Path\nPath('c-started').write_text('started')\n");
-      const started = Date.now();
       await expect(runAll(["python3"], [a, b, "c_never_test.py"], dir, { timeoutMs: 3_000, concurrency: 2 })).rejects.toThrow(
         /timed out after 3000ms/,
       );
-      // The whole runAll settled around the timeout, not around the 60 s sleeps.
-      expect(Date.now() - started).toBeLessThan(15_000);
       // The third file was never started by a sibling loop.
       await sleep(300);
       expect(existsSync(join(dir, "c-started"))).toBe(false);
@@ -87,6 +84,7 @@ describe("python runAll", () => {
         expect(pidAlive(pid), `${name} pid=${pid}`).toBe(false);
       }
     },
+    // Below the 60 s the two files sleep: waiting for them instead of stopping them fails here.
     20_000,
   );
 });

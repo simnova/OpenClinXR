@@ -219,12 +219,18 @@ describe("grok voice replay through the public factory", () => {
   it("paces replay with the recorded latency unless emulateLatency is false", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "grok-voice-"));
     seedCache(dir, "Give the albuterol now.", FIXTURE_WORDS);
-    const t0 = performance.now();
-    await collectVoiceStream(replayGateway(dir).synthesize(synthInput("Give the albuterol now.")));
-    expect(performance.now() - t0).toBeGreaterThanOrEqual(30);
-    const t1 = performance.now();
-    await collectVoiceStream(replayGateway(dir, [], false).synthesize(synthInput("Give the albuterol now.")));
-    expect(performance.now() - t1).toBeLessThan(30);
+    const timer = vi.spyOn(globalThis, "setTimeout");
+    const waitedMs = async (emulateLatency: boolean) => {
+      timer.mockClear();
+      await collectVoiceStream(replayGateway(dir, [], emulateLatency).synthesize(synthInput("Give the albuterol now.")));
+      return timer.mock.calls.reduce((sum, [, ms]) => sum + (ms ?? 0), 0);
+    };
+    try {
+      expect(await waitedMs(true)).toBeGreaterThanOrEqual(30);
+      expect(await waitedMs(false)).toBe(0);
+    } finally {
+      timer.mockRestore();
+    }
   });
 
   it("a miss is a stable code and never reaches the network", async () => {

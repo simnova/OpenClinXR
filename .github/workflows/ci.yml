@@ -6,7 +6,7 @@
 # (`pnpm spine --shard ...`); overlapping heavy checks inside one 4-vCPU
 # runner does not help on GitHub CI (PR #814 run 52211896743 was slower and
 # admin-ui flaked under load). Budget: 30 min per shard job on push.
-# Slow suites (browser/python/SC-10 store/sampled tests) live in nightly.yml, non-blocking.
+# Tests of speed (*.perf.test.ts, `pnpm test:perf`) and load (*.stress.test.ts) do not run here.
 # Hosted-runner-safe subset of `pnpm verify`.
 # Pull requests run affected-only spine checks (SPINE_AFFECTED_BASE = PR
 # merge-base, resolved in each job below; a missing/unusable base runs the
