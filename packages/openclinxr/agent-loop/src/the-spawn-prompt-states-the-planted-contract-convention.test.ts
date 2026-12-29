@@ -82,8 +82,8 @@ const ROLES = [
 ] as const;
 
 async function prompts(): Promise<Record<string, string>> {
-  const s = await import("./grok-repo-agent-spawn.js");
-  const p = await import("./role-harness-policy.js");
+  const s = await import("@openclinxr/agent-loop/grok-repo-agent-spawn");
+  const p = await import("@openclinxr/agent-loop/role-harness-policy");
   const out: Record<string, string> = {};
   for (const role of ROLES) {
     const policy = (p as { getRepoRoleHarnessPolicy: (r: string) => unknown }).getRepoRoleHarnessPolicy(role);
@@ -118,7 +118,7 @@ describe("#511 the spawn prompt states the planted-contract convention", () => {
   });
 
   it("(3) COUNTERWEIGHT: the four existing directives are not cannibalised to make room", async () => {
-    const d = await import("./worker-directives.js") as Record<string, string>;
+    const d = await import("@agent-loop-lib/worker-directives") as Record<string, string>;
     for (const key of ["WORKER_TONE_DIRECTIVE", "WORKER_OUTPUT_BUDGET_DIRECTIVE",
       "WORKER_SHARED_TREE_DIRECTIVE", "WORKER_STATUS_REPORTING_DIRECTIVE"]) {
       expect(typeof d[key], `${key} must still exist`).toBe("string");

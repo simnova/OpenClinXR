@@ -53,7 +53,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assertWorkerReported } from "../integrate.js";
 
-const DIRECTIVE_SRC = "packages/openclinxr/agent-loop/src/worker-directives.ts";
+const DIRECTIVE_SRC = "packages/openclinxr/agent-loop-lib/worker-directives/src/worker-directives.ts";
 const REQUIRED = ["IN-SCOPE:", "OUT-OF-SCOPE:", "CLAIM:", "NOT TESTED:"] as const;
 
 /** Real comment bodies, copied from the shapes measured on the live board. */

@@ -56,5 +56,8 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "dependencies": {
+    "@agent-loop-lib/worker-directives": "workspace:*"
+  }
 }

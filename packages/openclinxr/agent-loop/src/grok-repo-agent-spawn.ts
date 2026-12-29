@@ -32,7 +32,7 @@ import {
   WORKER_SHARED_TREE_DIRECTIVE,
   WORKER_STATUS_REPORTING_DIRECTIVE,
   WORKER_TONE_DIRECTIVE,
-} from "./worker-directives.js";
+} from "@agent-loop-lib/worker-directives";
 
 export type GrokRepoAgentSpawnSurface = "grok_native_spawn_subagent" | "composer_main_thread";
 
@@ -94,7 +94,7 @@ export {
   WORKER_SHARED_TREE_DIRECTIVE,
   WORKER_STATUS_REPORTING_DIRECTIVE,
   WORKER_TONE_DIRECTIVE,
-} from "./worker-directives.js";
+} from "@agent-loop-lib/worker-directives";
 export {
   GROK_SUBAGENTS_ENV,
   LARGE_TASK_ORCHESTRATION_SKILL,

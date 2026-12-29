@@ -126,7 +126,7 @@ const REPO_ROOT = join(HERE, "../../../..");
 const DISPATCH = join(REPO_ROOT, "tools/openclinxr/openclaw/dispatch-worker.ts");
 const INTEGRATE = join(REPO_ROOT, "tools/openclinxr/openclaw/integrate.ts");
 const BOARD_CLI = join(REPO_ROOT, "tools/openclinxr/openclaw/board-cli.ts");
-const DIRECTIVES = join(REPO_ROOT, "packages/openclinxr/agent-loop/src/worker-directives.ts");
+const DIRECTIVES = join(REPO_ROOT, "packages/openclinxr/agent-loop-lib/worker-directives/src/worker-directives.ts");
 
 const BLOCK = /\/\*[\s\S]*?\*\//gu;
 const LINE = /^[ \t]*\/\/.*$/gmu;

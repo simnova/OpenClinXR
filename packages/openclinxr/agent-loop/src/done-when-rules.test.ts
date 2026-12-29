@@ -7,10 +7,17 @@ import {
   evaluateDoneWhenRule,
   parseRunArgv,
   partitionDoneWhen,
-  SLICE_BASELINE_SCHEMA,
   writeBaselineHashes,
-  type SliceBaselineHashes,
-} from "./done-when-rules.js";
+} from "@openclinxr/agent-loop/done-when-rules";
+
+type SliceBaselineHashes = {
+  schemaVersion: "openclinxr.slice-baseline.v1";
+  sliceId: string;
+  recordedAt: string;
+  treeRoot: string;
+  targets: string[];
+  files: Record<string, string>;
+};
 
 function tmpTree(prefix: string): string {
   return mkdtempSync(path.join(tmpdir(), prefix));
@@ -22,7 +29,7 @@ function writeBaseline(
 ): void {
   mkdirSync(baselineDir, { recursive: true });
   const record: SliceBaselineHashes = {
-    schemaVersion: SLICE_BASELINE_SCHEMA,
+    schemaVersion: "openclinxr.slice-baseline.v1",
     sliceId: partial.sliceId ?? "slice-x",
     recordedAt: partial.recordedAt ?? new Date().toISOString(),
     treeRoot: partial.treeRoot ?? "/tree",
@@ -245,7 +252,7 @@ describe("writeBaselineHashes", () => {
     expect(result.targets).toEqual(["changed:a.ts"]);
     expect(result.fileCount).toBe(1);
     const written = JSON.parse(readFileSync(result.path, "utf8")) as SliceBaselineHashes;
-    expect(written.schemaVersion).toBe(SLICE_BASELINE_SCHEMA);
+    expect(written.schemaVersion).toBe("openclinxr.slice-baseline.v1");
     expect(written.targets).toEqual(["changed:a.ts"]);
     expect(written.files["a.ts"]).toMatch(/^[a-f0-9]{64}$/);
   });

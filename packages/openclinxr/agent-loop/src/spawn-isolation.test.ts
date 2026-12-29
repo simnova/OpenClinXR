@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertWriterIsolation,
   buildParentSpawnChecklist,
-} from "./spawn-isolation.js";
+} from "@openclinxr/agent-loop/spawn-isolation";
 
 describe("spawn-isolation", () => {
   describe("assertWriterIsolation", () => {

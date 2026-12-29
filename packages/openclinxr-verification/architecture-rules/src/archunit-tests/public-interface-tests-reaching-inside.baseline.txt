@@ -5,17 +5,11 @@ packages/cellix/config-vitest/src/utils/dirname.test.ts
 packages/cellix/provider-contracts/src/index.test.ts
 packages/cellix/server-mongodb-memory-mock/src/index.test.ts
 packages/cellix/trace-ledger/src/in-memory-trace-ledger.test.ts
-packages/openclinxr/agent-loop/src/a-live-rule-refuses-an-unflipped-plant.test.ts
 packages/openclinxr/agent-loop/src/agent-loop.test.ts
-packages/openclinxr/agent-loop/src/done-when-rules-directory-target.test.ts
-packages/openclinxr/agent-loop/src/done-when-rules.test.ts
 packages/openclinxr/agent-loop/src/grok-repo-agent-spawn.test.ts
 packages/openclinxr/agent-loop/src/grok-tier-routing.test.ts
-packages/openclinxr/agent-loop/src/measured-before-rule.test.ts
 packages/openclinxr/agent-loop/src/role-harness-policy.test.ts
 packages/openclinxr/agent-loop/src/slice-team.test.ts
-packages/openclinxr/agent-loop/src/spawn-isolation.test.ts
-packages/openclinxr/agent-loop/src/the-spawn-prompt-states-the-planted-contract-convention.test.ts
 packages/openclinxr/arena/iwsdk-spike/src/iwsdk-spike-plan.test.ts
 packages/openclinxr/arena/model-vetting/src/gnm-expression-map.test.ts
 packages/openclinxr/arena/model-vetting/src/gnm-head-benchmark.test.ts

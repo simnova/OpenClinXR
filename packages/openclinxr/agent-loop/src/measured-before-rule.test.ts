@@ -6,9 +6,16 @@ import {
   DONE_WHEN_RULE_VOCABULARY,
   evaluateDoneWhenRule,
   isKnownDoneWhenRule,
-  SLICE_BASELINE_SCHEMA,
-  type SliceBaselineHashes,
-} from "./done-when-rules.js";
+} from "@openclinxr/agent-loop/done-when-rules";
+
+type SliceBaselineHashes = {
+  schemaVersion: "openclinxr.slice-baseline.v1";
+  sliceId: string;
+  recordedAt: string;
+  treeRoot: string;
+  targets: string[];
+  files: Record<string, string>;
+};
 
 /**
  * #177: seven workers have independently asked for the pre-fix measurement to be GATED, and it is
@@ -112,7 +119,7 @@ function stampMtime(file: string, epochSeconds: number): void {
 function writeBaseline(baselineDir: string, files: Record<string, string>, targets: string[]): void {
   mkdirSync(baselineDir, { recursive: true });
   const record: SliceBaselineHashes = {
-    schemaVersion: SLICE_BASELINE_SCHEMA,
+    schemaVersion: "openclinxr.slice-baseline.v1",
     sliceId: "slice-177",
     recordedAt: new Date(0).toISOString(),
     treeRoot: "/tree",

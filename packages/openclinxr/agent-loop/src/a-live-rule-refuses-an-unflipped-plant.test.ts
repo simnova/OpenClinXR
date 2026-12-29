@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONE_WHEN_RULE_VOCABULARY, evaluateDoneWhenRule, isKnownDoneWhenRule } from "./done-when-rules.js";
+import { DONE_WHEN_RULE_VOCABULARY, evaluateDoneWhenRule, isKnownDoneWhenRule } from "@openclinxr/agent-loop/done-when-rules";
 
 /**
  * OBSERVABLE: a slice's `done_when` can require that its planted REDs actually went green.

@@ -58,7 +58,7 @@ import { describe, expect, it } from "vitest";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = pathResolve(HERE, "../../../..");
-const DIRECTIVES = join(REPO_ROOT, "packages/openclinxr/agent-loop/src/worker-directives.ts");
+const DIRECTIVES = join(REPO_ROOT, "packages/openclinxr/agent-loop-lib/worker-directives/src/worker-directives.ts");
 const DISPATCHER = join(REPO_ROOT, "tools/openclinxr/openclaw/dispatch-worker.ts");
 /** Computed so a not-yet-exported symbol cannot break compilation (SS383/SS352). */
 const SPECIFIER = ["../dispatch", "worker.js"].join("-");

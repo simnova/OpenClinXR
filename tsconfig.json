@@ -233,6 +233,9 @@
       "path": "./packages/openclinxr-verification/architecture-rules-lib/source-scan"
     },
     {
+      "path": "./packages/openclinxr/agent-loop-lib/worker-directives"
+    },
+    {
       "path": "./packages/openclinxr/agent-loop"
     },
     {
