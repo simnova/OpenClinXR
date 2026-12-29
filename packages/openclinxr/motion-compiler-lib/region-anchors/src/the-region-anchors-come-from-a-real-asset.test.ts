@@ -455,4 +455,16 @@ describe("the region anchors come from a real asset", () => {
       "deriveSkeletonProfile is no longer exported from @motion-compiler-lib/region-anchors — the producer this card shipped has moved or been removed",
     ).toBe("function");
   });
+
+  it("(8) both upper belly regions sit at one height, above both lower ones, left mirrored from right", () => {
+    // The left upper quadrant once carried the left lower quadrant's numbers, so its guard went too low.
+    const region = (id: string) => motionBodyRegionForComplianceRegion(id);
+    const ids = ["abdomen_ruq", "abdomen_luq", "abdomen_rlq", "abdomen_llq"].map(region);
+    const [ruq, luq, rlq, llq] = ids.map((id) => deriveSkeletonProfile(ADULT, ids).regionAnchors[id]!) as [Vec3, Vec3, Vec3, Vec3];
+
+    expect(luq.y).toBeCloseTo(ruq.y, 6);
+    expect(llq.y).toBeCloseTo(rlq.y, 6);
+    expect(luq.x).toBeCloseTo(-ruq.x, 6);
+    expect(luq.y - llq.y, "the left upper belly is the left lower belly's spot again").toBeGreaterThan(0.04);
+  });
 });

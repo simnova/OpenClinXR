@@ -86,7 +86,7 @@ type AnchorDirection = {
  */
 const REGION_ANCHOR_DIRECTIONS: Readonly<Record<MotionBodyRegion, AnchorDirection>> = {
   motion_guard_abdomen_rlq: { landmark: "chest", dx: 0.3, dy: -0.55, dz: 0 },
-  motion_guard_abdomen_luq: { landmark: "chest", dx: -0.3, dy: -0.55, dz: 0 },
+  motion_guard_abdomen_luq: { landmark: "chest", dx: -0.3, dy: -0.3, dz: 0 },
   motion_guard_abdomen_ruq: { landmark: "chest", dx: 0.3, dy: -0.3, dz: 0 },
   motion_guard_abdomen_llq: { landmark: "chest", dx: -0.3, dy: -0.55, dz: 0 },
   motion_guard_abdomen_epigastric: { landmark: "chest", dx: 0, dy: -0.25, dz: 0 },
