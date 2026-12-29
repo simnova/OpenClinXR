@@ -57,7 +57,7 @@ export const referencesCheck: Check = {
     const files = new Map<string, string>();
     for (const path of tracked) {
       if (!/^(?:tools|apps|packages)\/.*\.(?:ts|tsx|mjs|py|sh)$/.test(path)) continue;
-      if (/\.(?:test|spec)\.|fixtures?\/|\/architecture-rules\/|^tools\/spine\//.test(path)) continue;
+      if (/\.(?:test|spec)\.|fixtures?\/|\/architecture-rules(?:-lib)?\/|^tools\/spine\//.test(path)) continue;
       files.set(path, readFileSync(join(REPO, path), "utf8"));
     }
     const removed = git("log", "--diff-filter=D", "--no-renames", "--format=", "--name-only", "--", "*.py");

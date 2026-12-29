@@ -14,6 +14,9 @@ packages:
 
 engineStrict: true
 
+# A dependency that two or more packages use takes its version from this list; an architecture
+# test enforces it. `prefer` makes `pnpm add` use a version from here when there is one.
+catalogMode: prefer
 catalog:
   typescript: "6.0.3"
   vitest: "5.1.2"

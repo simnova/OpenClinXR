@@ -804,6 +804,28 @@ describe("workspace architecture rules", () => {
     expect(rootTasks.filter((task) => !(task in scripts)), "a root task needs a root script").toEqual([]);
   });
 
+  it("takes the version of every shared dependency from the pnpm catalog", () => {
+    const usesByDependency = new Map<string, { manifestPath: string; version: string }[]>();
+    for (const manifestPath of trackedWorkspaceFiles().filter((file) => /^(?:(?:apps|packages)\/.+\/)?package\.json$/.test(file))) {
+      const manifest = JSON.parse(readFileSync(join(workspaceRoot, manifestPath), "utf8")) as Record<string, Record<string, string> | undefined>;
+      // Peer dependencies are ranges that a package accepts, so they stay as written.
+      for (const field of ["dependencies", "devDependencies", "optionalDependencies"]) {
+        for (const [name, version] of Object.entries(manifest[field] ?? {})) {
+          if (/^(?:workspace|link):/.test(version)) continue;
+          usesByDependency.set(name, [...(usesByDependency.get(name) ?? []), { manifestPath, version }]);
+        }
+      }
+    }
+    expect(usesByDependency.get("typescript")?.length).toBeGreaterThan(50);
+
+    const violations = [...usesByDependency].flatMap(([name, uses]) =>
+      uses.some((use) => use.version === "catalog:") || new Set(uses.map((use) => use.manifestPath)).size > 1
+        ? uses.filter((use) => use.version !== "catalog:").map((use) => `${use.manifestPath}: ${name} ${use.version}`)
+        : [],
+    );
+    expect(violations, 'Put the version in the catalog of pnpm-workspace.yaml and write "catalog:" here.').toEqual([]);
+  });
+
   it("passes Turborepo's boundary check: imports stay inside a package or name a declared dependency", () => {
     const result = spawnSync("pnpm", ["exec", "turbo", "boundaries"], { cwd: workspaceRoot, encoding: "utf8" });
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
