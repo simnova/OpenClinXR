@@ -10,7 +10,11 @@
 #
 # HOST1: the build job also builds and smokes the Azure App Service bundle
 # (deploy-node, `node dist/server.js`, exam room on the same port) and uploads
-# it as azure-api-node-bundle. The deploy-app-service job runs only on manual
+# it as azure-api-node-bundle. HOST1B: that smoke runs the copied bundle
+# against an in-memory MongoDB (@cellix/server-mongodb-memory-mock); the
+# mongod binary comes from the pnpm install step below (the
+# mongodb-memory-server postinstall, as in ci.yml) and is cached under
+# ~/.cache/mongodb-binaries. The deploy-app-service job runs only on manual
 # dispatch with the `deploy` input set; it signs in with OIDC using repository
 # variables AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and
 # AZURE_WEBAPP_NAME (no values are written in this file). It never runs on push.
@@ -64,6 +68,14 @@ jobs:
           key: turbo-azure-${{ github.sha }}
           restore-keys: |
             turbo-azure-
+
+      - name: Cache MongoDB binary for the bundle smoke
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            mongodb-binaries-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

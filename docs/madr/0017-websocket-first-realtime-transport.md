@@ -53,6 +53,32 @@ One tenant is used for both registrations. The server settings are `OPENCLINXR_E
 14. Check one faculty account end to end: sign in with Microsoft in the admin app, confirm the name shows, then make an exam code. An account that Microsoft signs in but that has no Faculty or Admin assignment (step 7) gets `This account does not have the Faculty or Admin role.` from the API — that is the intended refusal, not a fault.
 15. Nothing else is needed: no certificates, no client secrets, no federation, and no per-user settings in this app. Roles follow the assignments in step 7; the person's email address and name never decide access.
 
+## Dated note — 2026-12-29 (HOST1B): the deployment folder and its App Service settings
+
+The folder made by `package:azure-node` runs on its own: it holds `dist/` (the server and the MongoDB boot file) and a `package.json` with no dependencies to install, and no `node_modules`. Copy it anywhere and start it there. App Service provides the `PORT` setting itself; nothing needs to be entered for it.
+
+Settings a person must enter on the App Service (Configuration → Application settings):
+
+| Setting | What it is for | Example |
+|---|---|---|
+| `OPENCLINXR_HOSTED` | Turns hosted mode on: tokens are required and only the listed browser origins are answered. | `1` |
+| `NODE_ENV` | Marks the process as production, which also counts as hosted. | `production` |
+| `OPENCLINXR_AUTH_SECRET` | The secret that signs the API's own tokens. Make up a long random value of at least 32 characters; the local development value is refused. Never reuse a value from anywhere else. | a long random value you make yourself |
+| `OPENCLINXR_CORS_ALLOWED_ORIGINS` | The browser origins the API answers, separated by commas. Hosted start refuses to begin while this is empty. | `https://admin.example.com` |
+| `OPENCLINXR_EXAM_ROOM` | Turns the shared exam room on, on the same port as the API. | `1` |
+| `OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR` | The folder where the room saves learner progress when the server stops. On App Service this must be a folder under `/home`, because each deployment replaces the deployed folder and it can be read-only. Hosted start with the room on refuses to begin while this is not set. | `/home/exam-room-checkpoints` |
+| `OPENCLINXR_PERSISTENCE` | Where exam codes and records are kept. Set this to keep them across restarts; without it the server uses memory storage, prints a warning at start, and exam codes and records are lost when the server stops. | `mongodb` |
+| `MONGODB_URI` | The address of the MongoDB server to keep records in. Needed only when `OPENCLINXR_PERSISTENCE` is `mongodb`. | `mongodb://your-mongo-host:27017` |
+| `OPENCLINXR_MONGODB_DB` | The database name inside that MongoDB. Optional: the server uses `openclinxr` when this is not set. | `openclinxr` |
+| `OPENCLINXR_ENTRA_TENANT_ID` | The Microsoft tenant for faculty sign-in. Optional: set it only when Microsoft sign-in is wanted, and then set the next one too. The steps above say where it comes from. | the tenant ID from the Entra overview page |
+| `OPENCLINXR_ENTRA_API_CLIENT_ID` | The API app registration for Microsoft sign-in. Optional, and set only together with the tenant ID above. | the API application's client ID |
+
+Do not set `OPENCLINXR_PERSISTENCE_ALLOW_MEMORY_FALLBACK` on App Service: it lets the server fall back to memory storage when MongoDB cannot be reached, and hosted records must never silently fall back to that.
+
+Start command (Configuration → General settings → Startup Command): `node dist/server.js`
+
+On the same General settings page, turn WebSockets on. Keep the scale-out setting at one instance. Turn Always On on in the plan settings, so the server does not stop between uses and lose anything held in memory.
+
 ## Sources
 
 - `src-mdn-webtransport-2026`
