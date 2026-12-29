@@ -470,6 +470,9 @@ describe("AdminApp", () => {
     render(<AdminApp initialPath="/reviews?stationRunId=run_ed_chest_pain_priority_v1_learner_001" controlPlaneClient={client} />);
 
     expect(await screen.findByRole("heading", { name: "Review Replay" })).toBeInTheDocument();
+    // The heading shows before the replay and its readiness summary have loaded.
+    await screen.findByLabelText("Review flags");
+    await screen.findByLabelText("Review replay readiness summary");
     expect(getReviewPacketReplay).toHaveBeenCalledWith({ stationRunId: "run_ed_chest_pain_priority_v1_learner_001" });
     expect(getReviewReplayReadinessSummary).toHaveBeenCalledWith({ stationRunId: "run_ed_chest_pain_priority_v1_learner_001" });
     // Emission bind panel (always visible) + packet both surface scenario id
@@ -602,7 +605,7 @@ describe("AdminApp", () => {
     render(<AdminApp initialPath="/reviews?stationRunId=run_ed_chest_pain_priority_v1_learner_001" controlPlaneClient={client} />);
 
     expect(await screen.findByRole("heading", { name: "Review Replay" })).toBeInTheDocument();
-    expect(within(screen.getByLabelText("Review flags")).getByText("unsafe_discharge_reassurance")).toBeInTheDocument();
+    expect(within(await screen.findByLabelText("Review flags")).getByText("unsafe_discharge_reassurance")).toBeInTheDocument();
   });
 
   it("creates a local seed replay from the review route", async () => {
