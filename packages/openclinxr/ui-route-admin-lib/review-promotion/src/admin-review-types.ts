@@ -69,6 +69,16 @@ export type AdminControlPlaneClient = {
   saveAuthoredScenario(scenario: import("@openclinxr/shared-schemas").Scenario): Promise<unknown>;
   listAuthoredScenarios(): Promise<unknown>;
   getAuthoredScenario(scenarioId: string): Promise<unknown>;
+  /** REST: submit a draft case version for review (records who/when; never approves). */
+  submitScenarioForReview?(input: { scenarioId: string; version: number }): Promise<{
+    submitted: boolean;
+    action: "submit_for_review";
+    scenarioId: string;
+    version: number;
+    status: string;
+    recordedBy: string;
+    recordedAt: string;
+  }>;
   /** REST: start the next draft version of a sealed (approved/retired) case version. */
   startNewScenarioVersion?(input: { scenarioId: string; version: number }): Promise<{
     started: boolean;

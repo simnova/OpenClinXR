@@ -40,7 +40,8 @@
       "compareActorTurnExecutionRecords",
       "evaluateScenarioPublicationReadiness",
       "facultyBranchReplayFromTraceEvents",
-      "stripPrivateHiddenFactPayload"
+      "stripPrivateHiddenFactPayload",
+      "submitScenarioBankForReview"
     ]
   }
 }

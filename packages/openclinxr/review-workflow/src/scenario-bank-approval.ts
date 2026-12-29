@@ -1,104 +1,17 @@
 import {
-  authoredContentIdentityFromEvidenceRefs,
   markScenarioBankReviewReady,
-  SCENARIO_BANK_PARTIAL_APPROVAL_ERROR,
-  SCENARIO_BANK_STALE_APPROVAL_ERROR,
-  type CompletedHumanReview,
   type ScenarioBankRevision,
 } from "@openclinxr/domain";
-import type { ReviewerAttestationVerifier, ReviewerEvidence } from "./scenario-publication.js";
-
-export {
-  SCENARIO_BANK_PARTIAL_APPROVAL_ERROR,
-  SCENARIO_BANK_STALE_APPROVAL_ERROR,
-};
-
-export type BindScenarioBankHumanReviewInput<TAuthored> = {
-  revision: ScenarioBankRevision<TAuthored>;
-  reviewerEvidence: readonly ReviewerEvidence[];
-  requiredGateRoles: readonly string[];
-  attestationVerifier?: ReviewerAttestationVerifier;
-};
-
-function shapeValidApprovals(reviewerEvidence: readonly ReviewerEvidence[]): ReviewerEvidence[] {
-  return reviewerEvidence
-    .filter((evidence) => evidence.decision === "approved")
-    .filter((evidence) => evidence.reviewerId.trim().length > 0)
-    .filter((evidence) => evidence.comments.trim().length > 0)
-    .filter((evidence) => evidence.evidenceRefs.length > 0 && evidence.evidenceRefs.every((ref) => ref.trim().length > 0))
-    .filter((evidence) => !Number.isNaN(Date.parse(evidence.reviewedAt)));
-}
-
-/**
- * Completed human review for one revision. Roles come from the trusted verifier, never from the
- * evidence row's self-declared `reviewerRole`. Absence of a verifier credits no roles (fail closed).
- * Stale identity bindings are refused rather than reused against later authored content.
- */
-export function bindCompletedHumanReview<TAuthored>(
-  input: BindScenarioBankHumanReviewInput<TAuthored>,
-): CompletedHumanReview {
-  const required = [...new Set(input.requiredGateRoles.map((role) => role.trim()).filter((role) => role.length > 0))];
-  if (required.length === 0) {
-    throw new Error(SCENARIO_BANK_PARTIAL_APPROVAL_ERROR);
-  }
-
-  const shapeValid = shapeValidApprovals(input.reviewerEvidence);
-  const boundIdentities = shapeValid
-    .map((evidence) => authoredContentIdentityFromEvidenceRefs(evidence.evidenceRefs))
-    .filter((identity): identity is string => identity !== undefined && identity.length > 0);
-
-  if (boundIdentities.some((identity) => identity !== input.revision.authoredContentIdentity)) {
-    throw new Error(SCENARIO_BANK_STALE_APPROVAL_ERROR);
-  }
-  if (shapeValid.length > 0 && boundIdentities.length === 0) {
-    throw new Error(SCENARIO_BANK_STALE_APPROVAL_ERROR);
-  }
-
-  const currentIdentityEvidence = shapeValid.filter(
-    (evidence) => authoredContentIdentityFromEvidenceRefs(evidence.evidenceRefs) === input.revision.authoredContentIdentity,
-  );
-
-  const approvedRoles = new Set<string>();
-  if (input.attestationVerifier) {
-    for (const evidence of currentIdentityEvidence) {
-      const principal = input.attestationVerifier({
-        scenarioId: input.revision.scenarioId,
-        scenarioVersion: input.revision.version,
-        reviewerId: evidence.reviewerId,
-        assertedRole: evidence.reviewerRole,
-        decision: evidence.decision,
-        evidenceId: evidence.evidenceRefs.join("|"),
-      });
-      if (principal.verified && principal.roles.includes(evidence.reviewerRole)) {
-        approvedRoles.add(evidence.reviewerRole);
-      }
-    }
-  }
-
-  if (required.some((role) => !approvedRoles.has(role))) {
-    throw new Error(SCENARIO_BANK_PARTIAL_APPROVAL_ERROR);
-  }
-
-  const latest = currentIdentityEvidence[currentIdentityEvidence.length - 1];
-  if (!latest) {
-    throw new Error(SCENARIO_BANK_PARTIAL_APPROVAL_ERROR);
-  }
-
-  return {
-    authoredContentIdentity: input.revision.authoredContentIdentity,
-    reviewedAt: latest.reviewedAt,
-    reviewerId: latest.reviewerId,
-    requiredGateRoles: required,
-    approvedGateRoles: [...approvedRoles],
-    autonomousApproval: false,
-    scoringClaimed: false,
-  };
-}
 
 function withOptionalNow(actorId: string, now: string | undefined): { actorId: string; now?: string } {
   return now === undefined ? { actorId } : { actorId, now };
 }
 
+/**
+ * Mark a draft revision review-ready, recording who submitted it and when in
+ * the revision provenance. Submitting never approves: the lifecycle stays a
+ * draft for status purposes, and approval remains the four-gate sign-off.
+ */
 export function submitScenarioBankForReview<TAuthored>(
   revision: ScenarioBankRevision<TAuthored>,
   input: { actorId: string; now?: string },

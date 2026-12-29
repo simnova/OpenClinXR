@@ -12,7 +12,6 @@ export {
   authoredContentIdentityFromEvidenceRefs,
 } from "@domain-lib/authored-content";
 export type {
-  CompletedHumanReview,
   ScenarioBankRevision,
 } from "./scenario-bank-lifecycle.js";
 export {
@@ -21,8 +20,6 @@ export {
   retireScenarioBankVersion,
   scenarioStatusForLifecycle,
   SCENARIO_BANK_INVALID_TRANSITION_ERROR,
-  SCENARIO_BANK_PARTIAL_APPROVAL_ERROR,
-  SCENARIO_BANK_STALE_APPROVAL_ERROR,
 } from "./scenario-bank-lifecycle.js";
 export type {
   ScheduledEvent,

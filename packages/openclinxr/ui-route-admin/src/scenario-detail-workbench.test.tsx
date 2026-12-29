@@ -535,6 +535,65 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(screen.queryByText("Built")).not.toBeInTheDocument();
   });
 
+  it("draft case: Submit for review asks for confirmation, then records who submitted it and when", async () => {
+    const submitScenarioForReview = vi.fn(async () => ({
+      submitted: true,
+      action: "submit_for_review" as const,
+      scenarioId: FRESH_ID,
+      version: 1,
+      status: "draft",
+      recordedBy: "faculty_1",
+      recordedAt: "2026-12-29T10:00:00.000Z",
+    }));
+    const client = {
+      getScenarioDetail: vi.fn(async () => notPreparedDetail()),
+      getFacultyScenarioCase: vi.fn(async () => facultyCase()),
+      listScenarioReviewDecisions: vi.fn(async () => []),
+      submitScenarioReview: vi.fn(async () => notPreparedDetail().scenario),
+      getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+      submitScenarioForReview,
+    } as unknown as AdminControlPlaneClient;
+    renderDetail(client);
+
+    expect(await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    expect(screen.getByText("Submit version 1 for review?")).toBeInTheDocument();
+    expect(submitScenarioForReview).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm submit for review" }));
+    expect(await screen.findByText(/Submitted for review by faculty_1 at 2026-12-29T10:00:00.000Z/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is approved by submitting/)).toBeInTheDocument();
+    expect(submitScenarioForReview).toHaveBeenCalledWith({ scenarioId: FRESH_ID, version: 1 });
+  });
+
+  it("draft case: a case already submitted shows who submitted it and when", async () => {
+    const base = notPreparedDetail();
+    const submittedDetail = {
+      ...base,
+      scenario: {
+        ...base.scenario,
+        governance: {
+          ...base.scenario.governance,
+          sourceIds: [
+            ...base.scenario.governance.sourceIds,
+            "lifecycle_submit_for_review:faculty_2@2026-12-28T09:30:00.000Z",
+          ],
+        },
+      },
+    };
+    const client = {
+      getScenarioDetail: vi.fn(async () => submittedDetail),
+      getFacultyScenarioCase: vi.fn(async () => facultyCase()),
+      listScenarioReviewDecisions: vi.fn(async () => []),
+      submitScenarioReview: vi.fn(async () => submittedDetail.scenario),
+      getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+      submitScenarioForReview: vi.fn(async () => ({})),
+    } as unknown as AdminControlPlaneClient;
+    renderDetail(client);
+
+    expect(await screen.findByText("Submitted for review by faculty_2 at 2026-12-28T09:30:00.000Z.")).toBeInTheDocument();
+  });
+
   it("approved case: Start a new version asks for confirmation, then records who started it and when", async () => {
     const approvedDetail = () => {
       const base = notPreparedDetail();

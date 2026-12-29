@@ -307,6 +307,72 @@ describe("authoring routes", () => {
     expect(persistence.stored.get("retire_refused_v1::1")?.status).toBe("approved");
   });
 
+  it("submit-for-review: records who submitted a draft and when, and approves nothing", async () => {
+    const persistence = memoryAuthored();
+    const draft: Scenario = { ...edChestPainScenario, scenarioId: "submit_case_v1", status: "draft" };
+    persistence.stored.set(`${draft.scenarioId}::${draft.version}`, draft);
+    const app = createApp(persistence);
+    const path = routeById("submit-scenario-for-review").path
+      .replace(":scenarioId", encodeURIComponent(draft.scenarioId))
+      .replace(":version", String(draft.version));
+
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = (await response.json()) as { submitted: boolean; status: string; recordedBy: string; recordedAt: string };
+    expect(body).toMatchObject({ submitted: true, action: "submit_for_review", status: "draft", recordedBy: "dev_admin" });
+    expect(Date.parse(body.recordedAt)).not.toBeNaN();
+
+    const stored = persistence.stored.get("submit_case_v1::1");
+    expect(stored?.status).toBe("draft");
+    expect(stored?.governance.sourceIds.some((id) => id.startsWith("lifecycle_submit_for_review:dev_admin@"))).toBe(true);
+    expect(stored?.review).toEqual(draft.review);
+  });
+
+  it("submit-for-review: refuses without confirmation, on an approved version, and for a learner identity", async () => {
+    const persistence = memoryAuthored();
+    const draft: Scenario = { ...edChestPainScenario, scenarioId: "submit_refused_v1", status: "draft" };
+    persistence.stored.set(`${draft.scenarioId}::${draft.version}`, draft);
+    const approved: Scenario = { ...draft, scenarioId: "submit_approved_v1", status: "approved" };
+    persistence.stored.set(`${approved.scenarioId}::${approved.version}`, approved);
+    const app = createApp(persistence);
+    const pathFor = (scenarioId: string, version: number) =>
+      routeById("submit-scenario-for-review").path
+        .replace(":scenarioId", encodeURIComponent(scenarioId))
+        .replace(":version", String(version));
+
+    const unconfirmed = await app.request(pathFor(draft.scenarioId, draft.version), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(unconfirmed.status).toBe(400);
+    await expect(unconfirmed.json()).resolves.toMatchObject({ error: "confirmation_required" });
+
+    const onApproved = await app.request(pathFor(approved.scenarioId, approved.version), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(onApproved.status).toBe(409);
+    await expect(onApproved.json()).resolves.toMatchObject({ error: "invalid_lifecycle_transition" });
+
+    const learnerToken = signAuthToken({
+      secret: DEFAULT_DEV_AUTH_SECRET,
+      identity: { subject: "learner_9", role: "learner", learnerId: "learner_9" },
+    });
+    const asLearner = await app.request(pathFor(draft.scenarioId, draft.version), {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${learnerToken}` },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(asLearner.status).toBe(403);
+    expect(persistence.stored.get("submit_refused_v1::1")?.governance.sourceIds.some((id) => id.startsWith("lifecycle_submit_for_review:"))).toBe(false);
+  });
+
   it("retire: retiring version 2 also retires every earlier approved version and returns them", async () => {
     const persistence = memoryAuthored();
     const v1: Scenario = { ...edChestPainScenario, scenarioId: "retire_cascade_v1" };
