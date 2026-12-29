@@ -268,4 +268,3 @@ packages/openclinxr/xr-sync-server/src/xr-sync-c4-conversation-trace.test.ts
 packages/openclinxr/xr-sync-server/src/xr-sync-c6-server-config.test.ts
 packages/openclinxr/xr-sync-server/src/xr-sync-c7-station-isolation.test.ts
 packages/openclinxr/xr-sync-server/src/xr-sync-server.test.ts
-packages/openclinxr/xr-trace-readiness/src/trace-readiness.test.ts

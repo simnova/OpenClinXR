@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  formatEnvironmentRoomSummary,
-  ROOM_ENVIRONMENTAL_REALISM_CUE_IDS,
-  updateEnvironmentStateForTrace,
-} from "./environment-trace.js";
-import {
   applyPedsActorPlayerSequenceListenerCues,
+  createTraceSelectLatencyRecorder,
   formatActorPlayerRuntimeMetadataSummary,
-  listenerEmotionForSequence,
+  formatEnvironmentRoomSummary,
+  formatMaterializationAttachmentSummary,
+  formatRemainingRuntimeBlockerReasons,
+  formatTraceInteractionEvidenceSummary,
   pedsActorPlayerRuntimeTurns,
   recordPedsActorPlayerRuntimePlaybackEvidence,
-} from "./peds-actor-playback.js";
-import { createTraceSelectLatencyRecorder, formatMaterializationAttachmentSummary, formatRemainingRuntimeBlockerReasons, formatTraceInteractionEvidenceSummary, updateTraceReadiness } from "./trace-panels.js";
+  ROOM_ENVIRONMENTAL_REALISM_CUE_IDS,
+  updateEnvironmentStateForTrace,
+  updateTraceReadiness,
+} from "@openclinxr/xr-trace-readiness";
 
 describe("xr-trace-readiness recorders", () => {
   it("U7b: a case with zero required trace tags shows no Trace 0/0 summary", () => {
@@ -84,8 +85,44 @@ describe("xr-trace-readiness recorders", () => {
   });
 
   it("maps listener emotion from the active turn", () => {
-    expect(listenerEmotionForSequence({ emotion: "pain" })).toBe("concerned");
-    expect(listenerEmotionForSequence({ emotion: "reassured" })).toBe("reassured");
+    const listenerEmotionFor = (emotion: string) => {
+      const captured: string[] = [];
+      const vector = (x: number, y: number, z: number) => ({ x, y, z });
+      const listenerSlot = {
+        root: { worldToLocal: (v: { x: number; y: number; z: number }) => v, userData: {} as Record<string, unknown> },
+        gazeCue: { geometry: { setFromPoints: () => {} }, visible: false },
+        expressionCue: { visible: false, scale: { set: () => {} } },
+        sourceComparatorFreezeEnabled: false,
+      };
+      const activeSlot = { getWorldPosition: (v: { x: number; y: number; z: number }) => v };
+      applyPedsActorPlayerSequenceListenerCues(
+        {
+          actorSlotsByActorId: new Map([["patient", activeSlot]]),
+          animationSlotsByActorId: new Map([["listener", listenerSlot]]),
+          orientEyeFocusCue: () => {},
+          orientTowardGazeTarget: () => {},
+          startEmotionTransition: (_slot: unknown, e: string) => {
+            captured.push(e);
+          },
+          updateEmotionExpression: () => ({
+            targetEmotion: "concerned",
+            weights: { mouthOpen: 0, cheekTension: 0, browConcern: 0 },
+          }),
+          applyMorphTargetCue: () => {},
+          createVector: vector,
+        } as never,
+        { actorId: "patient", emotion },
+        {
+          sequenceId: "seq",
+          traceTag: "tag",
+          turns: [{ actorId: "patient" }, { actorId: "listener" }],
+        } as never,
+        0,
+      );
+      return captured[0];
+    };
+    expect(listenerEmotionFor("pain")).toBe("concerned");
+    expect(listenerEmotionFor("reassured")).toBe("reassured");
   });
 
   it("short-circuits listener cues without a multi-turn sequence", () => {
