@@ -88,12 +88,15 @@ export const DynamicEncounterFactoryScenarioSchema = Type.Object({
     authoredPhrase: Type.String({ minLength: 1 }),
     status: Type.Union([
       Type.Literal("found"),
+      Type.Literal("found_not_placed"),
       Type.Literal("ambiguous"),
       Type.Literal("not_available"),
       Type.Literal("intentionally_absent"),
     ]),
     boundEquipmentId: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
+    boundEquipmentLabel: Type.Optional(Type.Union([Type.String({ minLength: 1 }), Type.Null()])),
     candidateEquipmentIds: Type.Array(Type.String({ minLength: 1 })),
+    candidateEquipmentLabels: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
     precedence: Type.Union([
       Type.Literal("authored_asset_need_id"),
       Type.Literal("reviewed_alias"),

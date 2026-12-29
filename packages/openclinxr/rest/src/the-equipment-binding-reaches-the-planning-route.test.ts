@@ -52,7 +52,8 @@ describe("equipment binding on the factory planning route", () => {
     expect(ed.equipmentBindingRows).toHaveLength(6);
     const byPhrase = new Map((ed.equipmentBindingRows ?? []).map((row) => [row.authoredPhrase, row]));
     expect(byPhrase.get("12-lead ECG machine")?.boundEquipmentId).toBe("ecg_cart_equipment");
-    expect(byPhrase.get("oxygen nasal cannula")?.status).toBe("not_available");
+    expect(byPhrase.get("12-lead ECG machine")?.status).toBe("found");
+    expect(byPhrase.get("oxygen nasal cannula")?.status).toBe("found_not_placed");
 
     const stepdown = body.scenarios.find((s) => s.scenarioId === "stepdown_sepsis_nurse_escalation_v1")!;
     const monitor = (stepdown.equipmentBindingRows ?? []).find((row) => row.authoredPhrase === "monitor");
@@ -60,6 +61,7 @@ describe("equipment binding on the factory planning route", () => {
     expect(monitor?.candidateEquipmentIds).toEqual([
       "bedside_monitor_equipment",
       "vital_signs_monitor_equipment",
+      "monitor_equipment",
     ]);
   });
 
@@ -73,7 +75,9 @@ describe("equipment binding on the factory planning route", () => {
       expect(scenario.factoryPlanningMetadataBlockers).not.toContain("equipment_ambiguous");
     }
     const ed = body.scenarios.find((s) => s.scenarioId === "ed_chest_pain_priority_v1")!;
-    expect(ed.equipmentBindingWarnings).toContain("oxygen nasal cannula");
+    expect(ed.equipmentBindingWarnings).not.toContain("oxygen nasal cannula");
+    const ward = body.scenarios.find((s) => s.scenarioId === "ward_delirium_med_rec_v1")!;
+    expect(ward.equipmentBindingWarnings).toContain("EHR laptop");
   });
 
   it("(3) refuses a write on a read-only planning route", async () => {

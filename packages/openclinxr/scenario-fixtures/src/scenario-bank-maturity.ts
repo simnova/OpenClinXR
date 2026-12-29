@@ -146,9 +146,12 @@ export type DynamicEncounterFactoryPlanningScenario = {
   factoryPlanningMetadataComplete: boolean;
   factoryPlanningMetadataBlockers: string[];
   /**
-   * One row per authored equipment phrase: found (with the item), ambiguous
-   * (candidates kept), not available, or deliberately left out. An item a
-   * case asks for is never dropped silently.
+   * One row per authored equipment phrase: found (with the item, placed in
+   * this room), found but not placed in this room, ambiguous (candidates
+   * kept), not available, or deliberately left out. An item a case asks for
+   * is never dropped silently. Found but not placed is a system placement
+   * gap shown on the row, not an author blocker: the room can draw the item
+   * and the author asked for a drawable thing.
    */
   equipmentBindingRows: EquipmentBindingRow[];
   /**
