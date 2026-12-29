@@ -9,9 +9,10 @@
  * names that artifact. Nothing here reads or prints environment values; the
  * only text used is test/command output, as already shown in the step log.
  */
+
+import { AsyncLocalStorage } from "node:async_hooks";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AsyncLocalStorage } from "node:async_hooks";
 
 export const REPORT_BEGIN = "=== CI FAILURE REPORT ===";
 export const REPORT_END = "=== END CI FAILURE REPORT ===";
@@ -612,7 +613,8 @@ function writeFullLog(outcomes: readonly CheckOutcome[], logDir: string): string
     if (outcome.fullOutput !== undefined && outcome.fullOutput.length > 0) parts.push(`--- command output ---\n${outcome.fullOutput}`);
     return parts.join("\n");
   });
-  writeFileSync(path, `${sections.join("\n\n")}\n`);
+  // GitHub masks secrets in its logs, not in uploaded files: redact here too.
+  writeFileSync(path, `${sections.join("\n\n").replace(SECRET_ASSIGNMENT, "$1<redacted>")}\n`);
   return path;
 }
 

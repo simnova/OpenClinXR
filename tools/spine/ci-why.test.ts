@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { failedCheckLines, formatRunReport, pickRun, type CiRun } from "./ci-why.js";
+import { type CiRun, failedCheckLines, formatRunReport, judgeRuns } from "./ci-why.js";
 import { REPORT_BEGIN, REPORT_END } from "./report.js";
 
 const run = (overrides: Partial<CiRun>): CiRun => ({
@@ -11,12 +11,31 @@ const run = (overrides: Partial<CiRun>): CiRun => ({
   ...overrides,
 });
 
-describe("pickRun", () => {
-  it("prefers the run at the requested sha, else the newest completed", () => {
-    const runs = [run({ databaseId: 2, headSha: "other" }), run({ databaseId: 1, headSha: "abc123def456" }), run({ databaseId: 3, conclusion: "success" })];
-    expect(pickRun(runs, { headSha: "abc123def456" })?.databaseId).toBe(1);
-    expect(pickRun(runs)?.databaseId).toBe(2);
-    expect(pickRun([run({ status: "in_progress", conclusion: undefined })])).toBeUndefined();
+describe("judgeRuns", () => {
+  const ci = run({ databaseId: 1, workflowName: "CI", conclusion: "failure" });
+  const codeql = run({ databaseId: 2, workflowName: "CodeQL", conclusion: "success" });
+  const running = run({ databaseId: 3, workflowName: "CI", status: "in_progress", conclusion: "" });
+
+  it("one failed workflow fails the commit, even when a newer one passed", () => {
+    expect(judgeRuns([codeql, ci])).toMatchObject({ state: "failed", run: { databaseId: 1 }, names: ["CI"] });
+    const both = judgeRuns([run({ databaseId: 4, workflowName: "Deploy Pages", conclusion: "cancelled" }), ci]);
+    expect(both).toMatchObject({ state: "failed", run: { databaseId: 1 }, names: ["Deploy Pages", "CI"] });
+  });
+
+  it("a run in progress is neither a failure nor a pass", () => {
+    expect(judgeRuns([running, codeql])).toMatchObject({ state: "running", names: ["CI"] });
+  });
+
+  it("a newer run of the same workflow replaces the older one", () => {
+    expect(judgeRuns([run({ databaseId: 5, workflowName: "CI", conclusion: "success" }), codeql, ci]))
+      .toMatchObject({ state: "passed", names: ["CI", "CodeQL"] });
+  });
+
+  it("judges the requested commit, else the newest one with runs", () => {
+    const other = run({ databaseId: 6, workflowName: "CI", conclusion: "success", headSha: "other" });
+    expect(judgeRuns([other, ci], { headSha: "abc123def456" })?.run.databaseId).toBe(1);
+    expect(judgeRuns([other, ci], { headSha: "never-pushed" })?.run.databaseId).toBe(6);
+    expect(judgeRuns([])).toBeUndefined();
   });
 });
 

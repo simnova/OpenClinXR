@@ -1,10 +1,10 @@
 /**
  * `pnpm ci:why [pull request number | run id]` — the short CI failure report
- * for the newest failed run (default: the current branch), through `gh`.
+ * for the newest commit with runs (default: the current branch), through `gh`.
  * Prints the report block spine wrote into the step log when it is there;
  * older runs (and failures before spine ran) fall back to parsing the failed
  * log with the same failure extractor. Output is capped at 40 lines, shows
- * "all checks pass" when the newest completed run succeeded, and never
+ * "all checks pass" only when every workflow on the commit succeeded, and never
  * prints environment values — only log text GitHub already exposed.
  */
 import { execFileSync } from "node:child_process";
@@ -12,14 +12,14 @@ import { pathToFileURL } from "node:url";
 import { workspacePackagesOrEmpty } from "./lib.js";
 import {
   buildReport,
+  type CheckOutcome,
   extractFailures,
   extractReportBlocks,
+  type PackageRef,
   REPORT_MAX_LINES,
   sanitizeLine,
   stripAnsi,
   stripGhLogPrefix,
-  type CheckOutcome,
-  type PackageRef,
 } from "./report.js";
 
 export type CiRun = {
@@ -36,25 +36,39 @@ export type CiRun = {
 const RUN_FIELDS = "databaseId,conclusion,status,headBranch,headSha,workflowName,createdAt,event";
 
 function gh(args: string[]): string {
-  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 }
 
 function ghJson<T>(args: string[]): T {
   return JSON.parse(gh(args)) as T;
 }
 
-/** Newest completed run first; `runs` arrive newest-first from `gh run list`. */
-export function pickRun(runs: readonly CiRun[], opts: { headSha?: string } = {}): CiRun | undefined {
-  const completed = runs.filter((run) => run.status === "completed" || typeof run.conclusion === "string");
-  if (opts.headSha !== undefined) {
-    const atSha = completed.find((run) => run.headSha === opts.headSha);
-    if (atSha !== undefined) return atSha;
-  }
-  return completed[0];
-}
+export type Verdict = { state: "failed" | "running" | "passed"; run: CiRun; names: string[] };
 
-function isPassed(run: CiRun): boolean {
-  return run.conclusion === "success";
+const HARMLESS = new Set(["success", "skipped", "neutral"]);
+
+/**
+ * One verdict for a commit, from the newest run of every workflow on it:
+ * one failed workflow is a failure, whatever the others say, and nothing
+ * passes while a workflow still runs. The commit is `headSha` when it has
+ * runs, else the one of the newest run (`runs` arrive newest first).
+ */
+export function judgeRuns(runs: readonly CiRun[], opts: { headSha?: string } = {}): Verdict | undefined {
+  const sha = runs.some((run) => run.headSha === opts.headSha) ? opts.headSha : runs[0]?.headSha;
+  const newest = new Map<string, CiRun>();
+  for (const run of runs) {
+    const name = run.workflowName ?? "";
+    if (run.headSha === sha && !newest.has(name)) newest.set(name, run);
+  }
+  const all = [...newest.values()];
+  const verdict = (state: Verdict["state"], of: CiRun[]): Verdict | undefined => {
+    const run = of.find((candidate) => candidate.workflowName === "CI") ?? of[0];
+    return run === undefined ? undefined : { state, run, names: of.map((candidate) => candidate.workflowName ?? String(candidate.databaseId)) };
+  };
+  const done = all.filter((run) => run.status === "completed");
+  return verdict("failed", done.filter((run) => !HARMLESS.has(run.conclusion ?? "")))
+    ?? verdict("running", all.filter((run) => run.status !== "completed"))
+    ?? verdict("passed", done);
 }
 
 /** Failed `name FAIL ...` check lines in a log, for the no-report fallback. */
@@ -137,46 +151,45 @@ function runsForBranch(branch: string): CiRun[] {
   return ghJson<CiRun[]>(["run", "list", "--branch", branch, "--limit", "30", "--json", RUN_FIELDS]);
 }
 
-function resolveRun(arg: string | undefined): { run: CiRun | undefined; note?: string } {
-  if (arg !== undefined && /^\d+$/.test(arg)) {
+function resolveVerdict(arg: string | undefined): { verdict: Verdict | undefined; subject: string } {
+  if (arg !== undefined) {
+    if (!/^\d+$/.test(arg)) throw new Error(`expected a pull request number or a run id, got ${arg}`);
+    let run: CiRun | undefined;
     try {
-      return { run: ghJson<CiRun>(["run", "view", arg, "--json", RUN_FIELDS]) };
+      run = ghJson<CiRun>(["run", "view", arg, "--json", RUN_FIELDS]);
     } catch {
-      // Not a run id: treat it as a pull request number.
-      const pr = ghJson<{ headRefName: string; headRefOid: string }>(["pr", "view", arg, "--json", "headRefName,headRefOid"]);
-      const runs = runsForBranch(pr.headRefName);
-      return { run: pickRun(runs, { headSha: pr.headRefOid }) };
+      // Not a run id: a pull request number.
     }
+    if (run !== undefined) return { verdict: judgeRuns([run]), subject: `run ${arg}` };
+    const pr = ghJson<{ headRefName: string; headRefOid: string }>(["pr", "view", arg, "--json", "headRefName,headRefOid"]);
+    return { verdict: judgeRuns(runsForBranch(pr.headRefName), { headSha: pr.headRefOid }), subject: `pull request ${arg}` };
   }
   const { branch, sha } = currentBranchAndSha();
-  if (branch.length === 0) {
-    const runs = ghJson<CiRun[]>(["run", "list", "--limit", "50", "--json", RUN_FIELDS]);
-    return { run: pickRun(runs.filter((run) => run.headSha === sha)) };
-  }
-  const runs = runsForBranch(branch);
-  const picked = pickRun(runs, sha.length > 0 ? { headSha: sha } : {});
-  return { run: picked ?? pickRun(runs), note: branch };
+  const runs = branch.length > 0 ? runsForBranch(branch) : ghJson<CiRun[]>(["run", "list", "--commit", sha, "--limit", "30", "--json", RUN_FIELDS]);
+  return { verdict: judgeRuns(runs, { headSha: sha }), subject: branch.length > 0 ? `branch ${branch}` : `commit ${sha.slice(0, 10)}` };
 }
 
 export function main(argv: string[]): number {
-  const arg = argv[0];
-  let resolved: { run: CiRun | undefined; note?: string };
+  let resolved: ReturnType<typeof resolveVerdict>;
   try {
-    resolved = resolveRun(arg);
+    resolved = resolveVerdict(argv[0]);
   } catch (error) {
     const first = stripAnsi(String(error)).split("\n").find((line) => line.trim().length > 0) ?? "unknown gh error";
     console.error(`ci:why: could not resolve a CI run through gh (${sanitizeLine(first, 200)})`);
     return 1;
   }
-  const { run, note } = resolved;
-  if (run === undefined) {
-    console.log(arg !== undefined ? `no completed CI run found for ${/^\d+$/.test(arg) ? `that number` : arg}` : `no completed CI run found for branch ${note ?? "HEAD"}`);
+  const { verdict, subject } = resolved;
+  if (verdict === undefined) {
+    console.log(`no CI run found for ${subject}`);
     return 0;
   }
-  if (isPassed(run)) {
-    console.log(`all checks pass (run ${run.databaseId}${run.headBranch !== undefined ? `, branch ${run.headBranch}` : ""})`);
+  const { run, state, names } = verdict;
+  const at = `${subject}, commit ${(run.headSha ?? "unknown").slice(0, 10)}`;
+  if (state !== "failed") {
+    console.log(state === "passed" ? `all checks pass (${at}: ${names.join(", ")})` : `nothing failed so far; still running: ${names.join(", ")} (${at})`);
     return 0;
   }
+  if (names.length > 1) console.log(`failed workflows: ${names.join(", ")}; showing ${run.workflowName ?? run.databaseId}`);
   let logText = "";
   try {
     logText = gh(["run", "view", String(run.databaseId), "--log-failed"]);

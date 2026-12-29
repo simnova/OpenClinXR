@@ -5,15 +5,15 @@ import { describe, expect, it } from "vitest";
 import {
   annotationLines,
   buildReport,
+  type CheckOutcome,
   emitReport,
   extractFailures,
   extractReportBlocks,
   formatPassLine,
+  type PackageRef,
   parseTurboCacheStats,
   REPORT_BEGIN,
   REPORT_END,
-  type CheckOutcome,
-  type PackageRef,
 } from "./report.js";
 
 /** file:line:col built at runtime so sample diagnostics stay sample data. */
@@ -248,7 +248,7 @@ describe("emitReport", () => {
   it("writes the full log and job summary, prints markers, and gates annotations", () => {
     const dir = mkdtempSync(join(tmpdir(), "spine-report-"));
     const printed: string[] = [];
-    const report = emitReport([outcome({ name: "unit", error: VITEST_SAMPLE, fullOutput: "FULL OUTPUT MARKER" })], {
+    const report = emitReport([outcome({ name: "unit", error: VITEST_SAMPLE, fullOutput: "FULL OUTPUT MARKER PLANTED_TOKEN=abc123value" })], {
       packages: PACKAGES,
       logDir: join(dir, "logs"),
       fullLogLabel: "spine-unit-log-1",
@@ -260,6 +260,7 @@ describe("emitReport", () => {
     expect(printed.at(-1)).toContain("::error");
     expect(printed[printed.indexOf(REPORT_END) - 1]).toContain("run:");
     expect(readFileSync(join(dir, "logs", "spine.log"), "utf8")).toContain("FULL OUTPUT MARKER");
+    expect(readFileSync(join(dir, "logs", "spine.log"), "utf8")).not.toContain("abc123value");
     expect(readFileSync(join(dir, "summary.md"), "utf8")).toContain("CI failures:");
     expect(report.lines[1]).toContain("spine-unit-log-1");
   });
