@@ -16,10 +16,6 @@ Example (peds case):
     --params-json '{"age": 8, "body_profile": "pediatric_school_age", "phenotype": {"skin_tone": "warm_light_child", "build": "slender_asthma"}}' \
     --output-glb .openclinxr/asset-production/peds-asthma/patient_robert_hayes.glb
 
-You can also run it as a tiny FastAPI service (if fastapi/uvicorn installed):
-  uvicorn orchestrate_character:app --port 8765
-  curl -X POST http://localhost:8765/generate -d '{...}'
-
 The orchestrator is deliberately thin so it can be called from the TS asset worker
 (via child_process.execFile or a local HTTP capability adapter) for the
 "character-generation" / "role_specific_humanoid_glb" materialization work orders.
@@ -793,59 +789,6 @@ def main() -> None:
     )
     print("ORCHESTRATE_SUCCESS")
     print(json.dumps(out))
-
-
-# --- Optional FastAPI (for web API / worker HTTP call) ---
-try:
-    from fastapi import FastAPI
-    from pydantic import BaseModel
-
-    app = FastAPI(title="OpenClinXR Anny Character Generator")
-
-    class GenerateRequest(BaseModel):
-        case_id: Optional[str] = None
-        actor_role: Optional[str] = None
-        params: Optional[Dict[str, Any]] = None
-        params_file: Optional[str] = None
-        output_glb: Optional[str] = None
-        output_dir: Optional[str] = None
-        case_actor_preset: Optional[str] = None
-        use_comfy: bool = False
-        mpfb2_eye_rig: bool = False
-        garment_source_geometry_hint: bool = False  # legacy (hint aborted); real garment region now driven by phenotype.garmentLayers (short_sleeve_exam_tshirt etc) in apply_role_clothing_material_regions; patient preset re-orchestrated for v2 obvious sleeves (Q1)
-        comfy_url: str = "http://127.0.0.1:8188"
-        optimize_meshopt: bool = False
-        simplify_ratio: Optional[float] = None  # #695 decimation ratio — must pair with simplify_error
-        simplify_error: Optional[float] = None  # #695 decimation error bound — a ratio without it is not reproducible
-
-    @app.post("/generate")
-    def generate_endpoint(req: GenerateRequest):
-        namespace = argparse.Namespace(
-            case_id=req.case_id,
-            actor_role=req.actor_role,
-            params_json=json.dumps(req.params) if req.params is not None else None,
-            params_file=req.params_file,
-            output_glb=req.output_glb,
-            output_dir=req.output_dir,
-            case_actor_preset=req.case_actor_preset,
-            garment_source_geometry_hint=getattr(req, "garment_source_geometry_hint", False),  # legacy only
-        )
-        params, case_id, actor_role, output_glb, phenotype_source = resolve_generation_inputs(namespace)
-        out = generate(
-            params, case_id, actor_role, output_glb,
-            use_comfy=req.use_comfy,
-            comfy_url=req.comfy_url,
-            optimize_meshopt=req.optimize_meshopt,
-            simplify_ratio=getattr(req, "simplify_ratio", None),
-            simplify_error=getattr(req, "simplify_error", None),
-            mpfb2_eye_rig=getattr(req, "mpfb2_eye_rig", False),
-            garment_source_geometry_hint=getattr(req, "garment_source_geometry_hint", False),  # legacy only
-            phenotype_source=phenotype_source,
-        )
-        return {"ok": True, "glb": out.get("glb"), "report": out.get("report"), "provenance": out.get("provenance"), "bundle": out.get("bundle")}
-
-except ImportError:
-    app = None  # FastAPI not installed; CLI still works
 
 
 if __name__ == "__main__":

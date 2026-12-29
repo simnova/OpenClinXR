@@ -25,8 +25,10 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createLocalComputeServices } from "@openclinxr/service-local-compute/local";
 import { chromium, type Page } from "../../../evidence/lib/slotted-playwright.js";
+import { resolveInsideDir } from "./static-path.js";
 
 type HeadlessBrowser = {
   newPage(options?: { viewport: { width: number; height: number }; deviceScaleFactor?: number }): Promise<Page>;
@@ -57,21 +59,35 @@ const MIME: Record<string, string> = {
   ".html": "text/html",
 };
 
-function startStatic(): Promise<{ server: Server; port: number }> {
+export function startStatic(): Promise<{ server: Server; port: number }> {
   return new Promise((resolve) => {
     const server = createServer(async (req, res) => {
       try {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
-        if (url.pathname === "/") {
+        let pathname: string;
+        try {
+          pathname = decodeURIComponent(url.pathname);
+        } catch {
+          res.writeHead(404);
+          res.end("no");
+          return;
+        }
+        if (pathname === "/") {
           res.writeHead(200, { "content-type": "text/html" });
           res.end(PAGE_HTML);
           return;
         }
         let file: string;
-        if (url.pathname === "/subject.glb") {
-          file = path.join(REPO, GLB_ARG);
-        } else if (url.pathname.startsWith("/three/")) {
-          file = path.join(REPO, "node_modules/three", url.pathname.slice("/three/".length));
+        if (pathname === "/subject.glb") {
+          file = path.resolve(REPO, GLB_ARG);
+        } else if (pathname.startsWith("/three/")) {
+          const resolved = resolveInsideDir(path.join(REPO, "node_modules/three"), pathname.slice("/three/".length));
+          if (resolved === null) {
+            res.writeHead(404);
+            res.end("no");
+            return;
+          }
+          file = resolved;
         } else {
           res.writeHead(404);
           res.end("no");
@@ -289,4 +305,5 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+const isDirectRun = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) await main();

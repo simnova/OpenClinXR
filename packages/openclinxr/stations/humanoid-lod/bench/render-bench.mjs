@@ -7,7 +7,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const require = createRequire(import.meta.url);
@@ -16,7 +17,6 @@ const args = process.argv.slice(2);
 const catalogs = args.flatMap((value, index) => (args[index - 1] === "--catalog" ? [resolve(value)] : []));
 const out = resolve(args[args.indexOf("--out") + 1] ?? "render-bench-out");
 const seconds = Number(args.includes("--seconds") ? args[args.indexOf("--seconds") + 1] : 10);
-if (!catalogs.length || !args.includes("--out")) throw new Error("usage: --catalog <dir> [...] --out <dir>");
 export const DISTANCES_M = (process.env.BENCH_DISTANCES ?? "1.5,2.5,4,5,6,8,10,12").split(",").map(Number);
 const THRESHOLDS_M = [3, 7];
 const tierFor = (distance) => (distance < THRESHOLDS_M[0] ? "full" : distance < THRESHOLDS_M[1] ? "approach" : "room");
@@ -89,9 +89,46 @@ function frame() {
 requestAnimationFrame(frame);
 </script></body></html>`;
 
-let glbBytesServed = 0;
-async function runMode(browser, port, mode) {
-  glbBytesServed = 0;
+/** Resolve a request remainder under a served folder, or null when it leaves it. */
+export function resolveInsideDir(baseDir, rest) {
+  if (rest.includes("\0") || rest.includes("\\")) return null;
+  const file = resolve(baseDir, rest);
+  const rel = relative(resolve(baseDir), file);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
+  return file;
+}
+
+export function createBenchServer(catalogDirs) {
+  const state = { glbBytesServed: 0 };
+  const server = createServer(async (req, res) => {
+    let reqPath;
+    try {
+      reqPath = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    } catch {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    const match = /^\/catalog\/(\d+)\/(.+)$/u.exec(reqPath);
+    const catalogIndex = match ? Number(match[1]) : -1;
+    const file = reqPath.startsWith("/three/")
+      ? resolveInsideDir(threeRoot, reqPath.slice(7))
+      : match && catalogDirs[catalogIndex] !== undefined
+        ? resolveInsideDir(catalogDirs[catalogIndex], match[2])
+        : null;
+    try {
+      if (reqPath === "/") { res.writeHead(200, { "content-type": "text/html" }); res.end(page); return; }
+      if (!file) throw new Error("not found");
+      const body = await readFile(file);
+      if (file.endsWith(".glb")) state.glbBytesServed += body.length;
+      res.writeHead(200, { "content-type": file.endsWith(".js") ? "text/javascript" : "model/gltf-binary" }); res.end(body);
+    } catch { res.writeHead(404); res.end(); }
+  });
+  return { server, state };
+}
+
+async function runMode(browser, port, mode, state) {
+  state.glbBytesServed = 0;
   const actors = DISTANCES_M.map((distance, i) => {
     const tier = mode === "auto" ? tierFor(distance) : mode;
     return { distance, tier, catalog: catalogs[i % catalogs.length], url: `/catalog/${i % catalogs.length}/tiers/${tier}.glb` };
@@ -104,41 +141,36 @@ async function runMode(browser, port, mode) {
   await tab.addInitScript((bench) => { window.__bench = bench; }, { actors: actors.map(({ url, distance }) => ({ url, distance })), seconds });
   await tab.goto(`http://127.0.0.1:${port}/`);
   await tab.waitForFunction(() => window.__benchResult, null, { timeout: (seconds + 240) * 1000 });
-  const result = { ...(await tab.evaluate(() => window.__benchResult)), glbBytesFetched: glbBytesServed };
+  const result = { ...(await tab.evaluate(() => window.__benchResult)), glbBytesFetched: state.glbBytesServed };
   await tab.screenshot({ path: join(out, `${mode}.png`) });
   await context.close();
   return { mode, actors: actors.map(({ distance, tier, catalog }) => ({ distance, tier, catalog })), ...result };
 }
 
-await mkdir(out, { recursive: true });
-// Local HTTP, not page.route: a fulfilled GLB body travels base64 over the DevTools pipe, which closes past 100 MB.
-const server = createServer(async (req, res) => {
-  const path = new URL(req.url ?? "/", "http://x").pathname;
-  const match = /^\/catalog\/(\d+)\/(.+)$/u.exec(path);
-  const file = path.startsWith("/three/") ? join(threeRoot, path.slice(7)) : match ? join(catalogs[Number(match[1])], match[2]) : null;
+async function main() {
+  if (!catalogs.length || !args.includes("--out")) throw new Error("usage: --catalog <dir> [...] --out <dir>");
+  await mkdir(out, { recursive: true });
+  // Local HTTP, not page.route: a fulfilled GLB body travels base64 over the DevTools pipe, which closes past 100 MB.
+  const { server, state } = createBenchServer(catalogs);
+  const port = await new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
+  const browser = await chromium.launch({
+    args: [...(process.platform === "darwin" ? ["--use-angle=metal"] : []), ...(process.env.BENCH_VSYNC ? [] : ["--disable-gpu-vsync", "--disable-frame-rate-limit"])],
+  });
   try {
-    if (path === "/") { res.writeHead(200, { "content-type": "text/html" }); res.end(page); return; }
-    if (!file) throw new Error("not found");
-    const body = await readFile(file);
-    if (file.endsWith(".glb")) glbBytesServed += body.length;
-    res.writeHead(200, { "content-type": file.endsWith(".js") ? "text/javascript" : "model/gltf-binary" }); res.end(body);
-  } catch { res.writeHead(404); res.end(); }
-});
-const port = await new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
-const browser = await chromium.launch({
-  args: [...(process.platform === "darwin" ? ["--use-angle=metal"] : []), ...(process.env.BENCH_VSYNC ? [] : ["--disable-gpu-vsync", "--disable-frame-rate-limit"])],
-});
-try {
-  const results = [];
-  for (const mode of (process.env.BENCH_MODES ?? "full,auto,full,auto").split(",")) {
-    process.stdout.write(`render-bench: ${mode}\n`);
-    results.push(await runMode(browser, port, mode));
+    const results = [];
+    for (const mode of (process.env.BENCH_MODES ?? "full,auto,full,auto").split(",")) {
+      process.stdout.write(`render-bench: ${mode}\n`);
+      results.push(await runMode(browser, port, mode, state));
+    }
+    await writeFile(join(out, "render-bench.json"), `${JSON.stringify({ seconds, thresholdsM: THRESHOLDS_M, results }, null, 2)}\n`);
+    for (const r of results) {
+      process.stdout.write(`${r.mode} ttff ${r.timeToFirstFrameMs?.toFixed(0)}ms fetched ${(r.glbBytesFetched / 1e6).toFixed(0)}MB cpu ${r.cpuFrameMs?.median.toFixed(2)}/${r.cpuFrameMs?.p95.toFixed(2)} gpu ${r.gpuMs?.median.toFixed(2) ?? "n/a"}/${r.gpuMs?.p95.toFixed(2) ?? "n/a"} tris ${r.triangles} bytes ${(r.gpuBytesEstimate / 1e6).toFixed(0)}MB\n`);
+    }
+  } finally {
+    await browser.close();
+    server.close();
   }
-  await writeFile(join(out, "render-bench.json"), `${JSON.stringify({ seconds, thresholdsM: THRESHOLDS_M, results }, null, 2)}\n`);
-  for (const r of results) {
-    process.stdout.write(`${r.mode} ttff ${r.timeToFirstFrameMs?.toFixed(0)}ms fetched ${(r.glbBytesFetched / 1e6).toFixed(0)}MB cpu ${r.cpuFrameMs?.median.toFixed(2)}/${r.cpuFrameMs?.p95.toFixed(2)} gpu ${r.gpuMs?.median.toFixed(2) ?? "n/a"}/${r.gpuMs?.p95.toFixed(2) ?? "n/a"} tris ${r.triangles} bytes ${(r.gpuBytesEstimate / 1e6).toFixed(0)}MB\n`);
-  }
-} finally {
-  await browser.close();
-  server.close();
 }
+
+const isDirectRun = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) await main();

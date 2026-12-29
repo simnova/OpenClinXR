@@ -3,7 +3,7 @@
  * commands are `node -e` scripts writing their output files.
  */
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1324,5 +1324,178 @@ describe("CH2b: recipe still route refuses a child's undressed GLB before render
     const res = await handler(new Request(stillUrl(maya)));
     expect(res.status).toBe(200);
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("png:maya-front");
+  });
+});
+
+describe("recipe server path safety", () => {
+  it.each([
+    "%2e%2e%2f%2e%2e%2fetc",
+    "..%5c..%5cetc",
+    "a%00b",
+    "%2fetc%2fhosts",
+  ])("refuses a traversal scenarioId (%s) on the graph route with 400", async (badId) => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-scan1-scenario-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const { handler } = makeFixture(graphs, tmp);
+    const res = await handler(new Request(`http://x/api/recipe/${badId}/graph`));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain("scenario");
+  });
+
+  it("refuses a traversal runId with 400 and does not read the planted state outside the runs folder", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-scan1-runid-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const secretDir = join(tmp, "secret-state");
+    mkdirSync(secretDir, { recursive: true });
+    writeFileSync(
+      join(secretDir, "state.json"),
+      JSON.stringify({
+        runId: "../../secret-state",
+        scenarioId: "chain",
+        runDir,
+        order: ["n1"],
+        status: "ok",
+        nodes: [{ nodeId: "n1", status: "ok", exitCode: 0, startedAt: null, endedAt: null }],
+      }),
+    );
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const { handler } = makeFixture(graphs, tmp);
+    const res = await handler(new Request("http://x/api/recipe/chain/run/%2e%2e%2f%2e%2e%2fsecret-state"));
+    expect(res.status).toBe(400);
+    const body = await res.text();
+    expect(body).not.toContain("secret-state");
+  });
+
+  it("refuses a bad nodeId in run and param bodies with 400 and writes nothing", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-scan1-nodeid-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const { handler, caseFile } = makeFixture(graphs, tmp);
+    const caseBefore = readFileSync(caseFile, "utf8");
+    const runRes = await handler(
+      new Request("http://x/api/recipe/chain/run", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId: "../../evil" }),
+      }),
+    );
+    expect(runRes.status).toBe(400);
+    const paramRes = await handler(
+      new Request("http://x/api/recipe/chain/param", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId: "..%5cevil", dest: "seed", value: 1 }),
+      }),
+    );
+    expect(paramRes.status).toBe(400);
+    expect(readFileSync(caseFile, "utf8")).toBe(caseBefore);
+    expect(existsSync(join(tmp, "chain.recipe.json"))).toBe(false);
+  });
+
+  it("refuses a persisted record whose nodeId traverses, instead of reading the outside log", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-scan1-log-"));
+    const runDir = join(tmp, "run");
+    const runId = "run_0123456789ab";
+    mkdirSync(join(runDir, "runs", runId), { recursive: true });
+    writeFileSync(join(runDir, "secret.log"), "outside-log-marker");
+    writeFileSync(
+      join(runDir, "runs", runId, "state.json"),
+      JSON.stringify({
+        runId,
+        scenarioId: "chain",
+        runDir,
+        order: ["../../secret"],
+        status: "failed",
+        nodes: [{ nodeId: "../../secret", status: "failed", exitCode: 1, startedAt: null, endedAt: null }],
+      }),
+    );
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const { handler } = makeFixture(graphs, tmp);
+    const res = await handler(new Request(`http://x/api/recipe/chain/run/${runId}`));
+    expect(res.status).toBe(400);
+    expect(await res.text()).not.toContain("outside-log-marker");
+  });
+
+  it("file route refuses a symlink inside an allowed folder that leaves it, and still serves a link between allowed folders", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-scan1-filelink-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const { handler } = makeFixture(graphs, tmp);
+    const graph = await handler(new Request("http://x/api/recipe/chain/graph"));
+    expect(graph.status).toBe(200);
+    const outside = join(tmp, "outside-secret.txt");
+    writeFileSync(outside, "outside-secret");
+    symlinkSync(outside, join(runDir, "link-out.txt"));
+    const refused = await handler(
+      new Request(`http://x/api/recipe/file?path=${encodeURIComponent(join(runDir, "link-out.txt"))}`),
+    );
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).not.toContain("outside-secret");
+
+    writeFileSync(join(runDir, "real-probe.txt"), "real-probe-data");
+    const publicDir = join(tmp, "apps", "ui-xr", "public");
+    symlinkSync(join(runDir, "real-probe.txt"), join(publicDir, "link-in.txt"));
+    const served = await handler(
+      new Request(`http://x/api/recipe/file?path=${encodeURIComponent(join(publicDir, "link-in.txt"))}`),
+    );
+    expect(served.status).toBe(200);
+    expect(await served.text()).toBe("real-probe-data");
+  });
+
+  it("still route refuses a symlink that leaves the allowed folders and never renders it", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-scan1-stilllink-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const publicDir = join(tmp, "apps", "ui-xr", "public");
+    mkdirSync(publicDir, { recursive: true });
+    const outsideGlb = join(tmp, "outside-secret.glb");
+    writeFileSync(outsideGlb, "outside-glb-bytes");
+    symlinkSync(outsideGlb, join(publicDir, "link-out.glb"));
+    const calls: string[] = [];
+    const handler = createRecipeServer({
+      compile: async (id: string) => {
+        const graph = graphs[id as keyof typeof graphs];
+        if (graph === undefined) throw new Error(`unknown scenario ${id}`);
+        return graph;
+      },
+      scenarioFile: () => join(tmp, "case.ts"),
+      overridesFile: (id: string) => join(tmp, `${id}.recipe.json`),
+      listScenarios: async () => [{ scenarioId: "chain", title: "Chain" }],
+      repoRoot: tmp,
+      stillsDir: join(tmp, "stills"),
+      renderStill: async (glbPath: string, outDir: string) => {
+        calls.push(glbPath);
+        mkdirSync(outDir, { recursive: true });
+        for (const view of ["front", "side", "three_quarter_left", "three_quarter_right"]) {
+          writeFileSync(join(outDir, `${view}.png`), "png");
+        }
+      },
+    });
+    const graph = await handler(new Request("http://x/api/recipe/chain/graph"));
+    expect(graph.status).toBe(200);
+    const res = await handler(
+      new Request(`http://x/api/recipe/still?path=${encodeURIComponent(join(publicDir, "link-out.glb"))}&view=front`),
+    );
+    expect(res.status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it("still serves a good run by its real runId and by latest", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-scan1-goodrun-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const { handler } = makeFixture(graphs, tmp);
+    const started = await postRun(handler, "chain", "n2");
+    const done = await pollRun(handler, "chain", started.runId);
+    expect(done.status).toBe("ok");
+    const latest = await handler(new Request("http://x/api/recipe/chain/run/latest"));
+    expect(latest.status).toBe(200);
   });
 });

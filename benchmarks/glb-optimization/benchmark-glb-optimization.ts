@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { NodeIO, type Document } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRDracoMeshCompression, KHRTextureBasisu } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
@@ -635,7 +636,16 @@ ${report.notEvidenceFor.map((item) => `- ${item}`).join("\n")}
 `;
 }
 
-async function startStaticServer(port: number): Promise<http.Server> {
+/** The repo file for a decoded request path, or null when it leaves the repo root (including a sibling folder). */
+export function resolveServableFile(decodedPath: string): string | null {
+  if (decodedPath.includes("\0") || decodedPath.includes("\\")) return null;
+  const filePath = path.resolve(ROOT, `.${decodedPath.startsWith("/") ? decodedPath : `/${decodedPath}`}`);
+  const rel = path.relative(ROOT, filePath);
+  if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
+  return filePath;
+}
+
+export async function startStaticServer(port: number): Promise<http.Server> {
   const server = http.createServer(async (request, response) => {
     const requestUrl = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
     if (requestUrl.pathname === "/__openclinxr_glb_benchmark_viewer.html") {
@@ -643,8 +653,15 @@ async function startStaticServer(port: number): Promise<http.Server> {
       response.end(viewerHtml());
       return;
     }
-    const filePath = path.normalize(path.join(ROOT, decodeURIComponent(requestUrl.pathname)));
-    if (!filePath.startsWith(ROOT)) {
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(requestUrl.pathname);
+    } catch {
+      response.writeHead(403).end("Forbidden");
+      return;
+    }
+    const filePath = resolveServableFile(decodedPath);
+    if (filePath === null) {
       response.writeHead(403).end("Forbidden");
       return;
     }
@@ -733,7 +750,10 @@ declare global {
   }
 }
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.stack ?? error.message : String(error));
-  process.exitCode = 1;
-});
+const isDirectRun = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) {
+  main().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.stack ?? error.message : String(error));
+    process.exitCode = 1;
+  });
+}

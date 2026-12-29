@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, resolve as resolvePath } from "node:path";
 import type { CompiledMotionClipV1 } from "@openclinxr/motion-compiler/compiler";
 import type { MotionGlbBakeClip } from "@openclinxr/motion-compiler/glb-bake";
@@ -22,6 +22,7 @@ import type {
   AssetGenerationProvenance,
   AssetGenerationWorkerAdapter,
 } from "./asset-generation-jobs.js";
+import { assertSafePathSegment, isPathInsideDir, resolvePathInsideDir } from "./path-safety.js";
 
 /**
  * The pinned ED touch row this publication routes. Read from the bank at runtime —
@@ -93,6 +94,8 @@ export type MotionPublicationOutput = {
  * inputs, and the real path must not accept a caller-supplied clip identity.
  */
 export function publishMotionManifest(input: MotionPublicationInput): MotionPublicationOutput {
+  assertSafePathSegment("clipId", input.clipId);
+  assertSafePathSegment("jobId", input.jobId);
   const clip: MotionGlbBakeClip = bakeClipFromPayload(input);
   const glbBytes = bakeMotionProgramToGlb(clip);
   const readback = readMotionGlb(glbBytes);
@@ -104,9 +107,9 @@ export function publishMotionManifest(input: MotionPublicationInput): MotionPubl
     throw new Error(`GLB readback clipId mismatch: expected ${clip.clipId}, got ${readbackClipId}`);
   }
 
-  const glbFileName = `${input.clipId}.glb`;
-  const glbPath = resolvePath(input.sandboxWorkdir, input.jobId, glbFileName);
-  const manifestPath = resolvePath(input.sandboxWorkdir, input.jobId, "animation-generation-manifest.json");
+  const jobDir = resolvePathInsideDir(input.sandboxWorkdir, input.jobId);
+  const glbPath = resolvePathInsideDir(jobDir, `${input.clipId}.glb`);
+  const manifestPath = resolvePathInsideDir(jobDir, "animation-generation-manifest.json");
   mkdirSync(dirname(glbPath), { recursive: true });
   writeFileSync(glbPath, glbBytes);
 
@@ -156,6 +159,7 @@ export function publishMotionManifest(input: MotionPublicationInput): MotionPubl
  * region + actorGlbPath.
  */
 export function publishRealTouchMotion(input: RealTouchPublicationInput): RealTouchPublicationOutput {
+  assertSafePathSegment("jobId", input.jobId);
   if (input.scenarioId !== PINNED_SCENARIO_ID || input.actorId !== PINNED_ACTOR_ID) {
     throw new Error(
       `publishRealTouchMotion: pinned to ${PINNED_SCENARIO_ID} / ${PINNED_ACTOR_ID}, got ${input.scenarioId} / ${input.actorId}`,
@@ -173,7 +177,7 @@ export function publishRealTouchMotion(input: RealTouchPublicationInput): RealTo
     touchResponses: [row],
     placement: { supportSurface: PINNED_SUPPORT_SURFACE },
   });
-  const rig = deriveSkeletonProfileFromRigAsset(resolveRepositoryGlb(input.actorGlbPath), [...ARM_LANDMARKS]);
+  const rig = deriveSkeletonProfileFromRigAsset(resolveRepositoryGlb(input.actorGlbPath, input.sandboxWorkdir), [...ARM_LANDMARKS]);
   const profile = profileWithAnchors(rig);
   const clip = compileMotionProgram({ program, skeletonProfile: profile });
   if (clip.clipId !== row.responseClip) {
@@ -309,10 +313,32 @@ type AuthoredTouchRow = {
   traceTag: string;
 };
 
-function resolveRepositoryGlb(actorGlbPath: string): string {
-  const absolute = resolvePath(repositoryRoot(), actorGlbPath);
-  if (existsSync(absolute)) return absolute;
-  throw new Error(`publishRealTouchMotion: actor GLB ${actorGlbPath} is not on disk — missing profile refuses`);
+function resolveRepositoryGlb(actorGlbPath: string, sandboxWorkdir: string): string {
+  if (actorGlbPath.includes("\0")) {
+    throw new Error("publishRealTouchMotion: actorGlbPath must be a plain path inside the public asset folder or the sandbox");
+  }
+  const root = repositoryRoot();
+  const absolute = resolvePath(root, actorGlbPath);
+  const publicDir = resolvePath(root, "apps/ui-xr/public");
+  const sandboxDir = resolvePath(sandboxWorkdir);
+  if (!isPathInsideDir(publicDir, absolute) && !isPathInsideDir(sandboxDir, absolute)) {
+    throw new Error("publishRealTouchMotion: actorGlbPath must stay inside the public asset folder or the sandbox");
+  }
+  if (!existsSync(absolute)) {
+    throw new Error(`publishRealTouchMotion: actor GLB ${actorGlbPath} is not on disk — missing profile refuses`);
+  }
+  const realAbsolute = realpathSync(absolute);
+  const realRoots = [publicDir, sandboxDir].map((dir) => {
+    try {
+      return realpathSync(dir);
+    } catch {
+      return dir;
+    }
+  });
+  if (!realRoots.some((dir) => isPathInsideDir(dir, realAbsolute))) {
+    throw new Error("publishRealTouchMotion: actorGlbPath must stay inside the public asset folder or the sandbox");
+  }
+  return absolute;
 }
 
 /**
@@ -361,11 +387,12 @@ function writeRealTouchSidecar(input: {
   jobId: string;
   sandboxWorkdir: string;
 }): RealTouchPublicationOutput {
-  const glbFileName = `${input.clip.clipId}.glb`;
-  const clipFileName = `${input.clip.clipId}.compiled-motion-clip.v1.json`;
-  const glbPath = resolvePath(input.sandboxWorkdir, input.jobId, glbFileName);
-  const clipPath = resolvePath(input.sandboxWorkdir, input.jobId, clipFileName);
-  const manifestPath = resolvePath(input.sandboxWorkdir, input.jobId, "animation-generation-manifest.json");
+  assertSafePathSegment("jobId", input.jobId);
+  assertSafePathSegment("clipId", input.clip.clipId);
+  const jobDir = resolvePathInsideDir(input.sandboxWorkdir, input.jobId);
+  const glbPath = resolvePathInsideDir(jobDir, `${input.clip.clipId}.glb`);
+  const clipPath = resolvePathInsideDir(jobDir, `${input.clip.clipId}.compiled-motion-clip.v1.json`);
+  const manifestPath = resolvePathInsideDir(jobDir, "animation-generation-manifest.json");
   mkdirSync(dirname(glbPath), { recursive: true });
   writeFileSync(glbPath, input.glbBytes);
   const clipRecord = {

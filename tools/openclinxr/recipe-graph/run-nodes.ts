@@ -52,11 +52,45 @@ export function isInside(root: string, child: string): boolean {
   return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
 }
 
+/**
+ * The plain-name shapes this code itself creates: scenario ids are
+ * letters, digits, underscores, and hyphens, node ids are slug-built stems
+ * joined to step ids (allowing an internal dot from an authored plain id),
+ * and a run id is run_ plus twelve hex characters.
+ * Anything else — separators, dots, percent or backslash forms, NUL, or an
+ * absolute path — is refused instead of being joined into a path.
+ */
+const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+// Node ids interpolate authored environment and equipment ids, so an internal
+// dot from one of those plain ids stays a plain file name; separators, percent
+// and backslash forms, NUL, and a leading dot still refuse.
+const SAFE_NODE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const SAFE_RUN_ID = /^run_[0-9a-f]{12}$/;
+
+export function isSafeRecipeId(value: string): boolean {
+  return SAFE_SEGMENT.test(value);
+}
+
+export function isSafeNodeId(value: string): boolean {
+  return SAFE_NODE_ID.test(value);
+}
+
+export function assertSafeRunId(runId: string): void {
+  if (!SAFE_RUN_ID.test(runId)) throw new RunError(400, "invalid run id");
+}
+
+export function assertSafeNodeId(nodeId: string): void {
+  if (!SAFE_NODE_ID.test(nodeId)) throw new RunError(400, "invalid node id");
+}
+
 export function runLogPath(runDir: string, runId: string, nodeId: string): string {
+  assertSafeRunId(runId);
+  assertSafeNodeId(nodeId);
   return join(runDir, "runs", runId, `${nodeId}.log`);
 }
 
 export function runStatePath(runDir: string, runId: string): string {
+  assertSafeRunId(runId);
   return join(runDir, "runs", runId, "state.json");
 }
 
@@ -159,6 +193,7 @@ function hashesEqual(a: Record<string, string>, b: Record<string, string>): bool
 
 async function readStamp(runDir: string, nodeId: string): Promise<Stamp | undefined> {
   try {
+    assertSafeNodeId(nodeId);
     const stamp = JSON.parse(await readFile(join(runDir, "stamps", `${nodeId}.json`), "utf8")) as Stamp;
     return stamp.nodeId === nodeId ? stamp : undefined;
   } catch {
@@ -505,6 +540,7 @@ export class RunManager {
     const node = graph.nodes.find((candidate) => candidate.nodeId === nr.nodeId);
     if (!node || !nr.endedAt || (nr.status !== "ok" && nr.status !== "failed" && nr.status !== "reused")) return;
     try {
+      assertSafeNodeId(nr.nodeId);
       const logTail = nr.status === "failed" ? await readLogTail(runLogPath(record.runDir, record.runId, nr.nodeId), 2048) : undefined;
       await mkdir(join(record.runDir, "stamps"), { recursive: true });
       await writeFile(join(record.runDir, "stamps", `${nr.nodeId}.json`), `${JSON.stringify({
