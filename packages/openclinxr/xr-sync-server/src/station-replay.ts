@@ -55,7 +55,7 @@ export { REPLAY_READ_ONLY_REASON } from "./faculty-score.js";
 
 import { parseEncounterRole } from "./observer.js";
 import type { EncounterRoomOptions } from "./room-types.js";
-import { authenticateRoomTicket, type RoomTicketAuthState } from "./room-auth.js";
+import { authenticateRoomTicket, roomTicketFailureKey, type RoomTicketAuthState } from "./room-auth.js";
 import {
   handleScenarioScoreIntent,
   readScenarioLobbyScores,
@@ -132,7 +132,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
       if (ticketAuth.secret === null) {
         return true;
       }
-      return authenticateRoomTicket(ticketAuth, token, options, "replay", context.ip);
+      return authenticateRoomTicket(ticketAuth, token, options, "replay", roomTicketFailureKey(context, ticketAuth.hosted));
     }
 
     override async onCreate(options?: EncounterRoomOptions): Promise<void> {

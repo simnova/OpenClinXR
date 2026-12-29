@@ -1,5 +1,7 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { Server as NodeHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import type { ExamBlueprint, Scenario } from "@openclinxr/shared-schemas";
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { type AuthContext, Server } from "@colyseus/core";
@@ -28,8 +30,8 @@ import type { SpeechRecognizer } from "./speech-audio.js";
 import { snapshotState } from "@xr-sync-server-lib/topic-menu";
 import type { ConversationTrace } from "@xr-sync-server-lib/conversation-trace";
 import { applyDialogueSeeds } from "@xr-sync-server-lib/topic-menu";
-import type { EncounterCheckpointStore } from "./encounter-checkpoint.js";
-import { authenticateRoomTicket, createRoomTicketAuth } from "./room-auth.js";
+import { FileEncounterCheckpointStore, type EncounterCheckpointStore } from "./encounter-checkpoint.js";
+import { authenticateRoomTicket, createRoomTicketAuth, roomTicketFailureKey } from "./room-auth.js";
 
 /** Options for booting an in-process encounter server. */
 export interface EncounterServerOptions {
@@ -135,6 +137,30 @@ export interface EncounterServerOptions {
   speechRecognizer?: SpeechRecognizer;
   /** Active-room checkpoint port. Reuse the same instance across in-process restarts. */
   checkpointStore?: EncounterCheckpointStore;
+  /**
+   * Folder holding the file checkpoint store (active-encounter-checkpoints.json
+   * inside it), kept across restarts so learners resume. Used when
+   * checkpointStore is not supplied.
+   */
+  checkpointDir?: string;
+  /**
+   * Shared-host mode: an HTTP server this call does not own and must not
+   * close, plus the one prefix its room paths live under (for example
+   * "/exam-room"). Matchmaking requests under `<pathPrefix>/matchmake/...`
+   * and WebSocket upgrades to `<pathPrefix>/<processId>/<roomId>` are taken
+   * by this server; every other request and upgrade is left to the host's
+   * own listeners. The host's request listeners must be registered before
+   * this call and skip the prefixed paths. `port`/`host` do not bind here.
+   */
+  httpServer?: NodeHttpServer;
+  /** Path prefix for the shared host (required with httpServer, refused without it). */
+  pathPrefix?: string;
+  /**
+   * Hosted deployment: wrong-ticket failures are keyed by the last
+   * x-forwarded-for entry (the front end's own) instead of the framework's
+   * first-hop resolution. Defaults to local behaviour.
+   */
+  hosted?: boolean;
 }
 
 /** Handle to a running encounter server with its bound address. */
@@ -174,7 +200,20 @@ export async function createEncounterServer(
   const ticketSecret = typeof suppliedSecret === "string" && suppliedSecret.trim().length > 0 ? suppliedSecret : null;
   const loopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
   const realSecret = ticketSecret !== null && ticketSecret.length >= 32 && ticketSecret !== DEFAULT_DEV_AUTH_SECRET;
-  if (!loopbackHost && !realSecret) {
+  // Shared-host mode: the owner binds the server, so the loopback gate on
+  // our own bind does not apply (ticket mode still follows the secret).
+  const externalServer = options.httpServer ?? null;
+  const pathPrefix = options.pathPrefix ?? null;
+  if (externalServer !== null && pathPrefix === null) {
+    throw new Error("bad-pathPrefix: pathPrefix is required with a shared httpServer");
+  }
+  if (externalServer === null && pathPrefix !== null) {
+    throw new Error("bad-pathPrefix: pathPrefix needs a shared httpServer");
+  }
+  if (pathPrefix !== null && !/^\/[A-Za-z0-9][A-Za-z0-9_-]*(?:\/[A-Za-z0-9][A-Za-z0-9_-]*)*$/u.test(pathPrefix)) {
+    throw new Error("bad-pathPrefix: pathPrefix must be plain path segments starting with /");
+  }
+  if (externalServer === null && !loopbackHost && !realSecret) {
     throw new Error(
       "refusing to start: a non-loopback xr-sync server needs OPENCLINXR_AUTH_SECRET (at least 32 characters, not the local development default)",
     );
@@ -186,8 +225,19 @@ export async function createEncounterServer(
   const ticketAuth = createRoomTicketAuth({
     secret: ticketSecret,
     examRoomName,
+    hosted: options.hosted ?? false,
     ...(options.ticketNow === undefined ? {} : { nowSeconds: options.ticketNow }),
   });
+  if (options.checkpointDir !== undefined && (typeof options.checkpointDir !== "string" || options.checkpointDir.trim().length === 0)) {
+    throw new Error("bad-checkpointDir: checkpointDir must be a non-empty folder path");
+  }
+  const checkpointStore: EncounterCheckpointStore | null = options.checkpointStore
+    ?? (options.checkpointDir !== undefined
+      ? new FileEncounterCheckpointStore(join(options.checkpointDir, "active-encounter-checkpoints.json"))
+      : null);
+  // Standalone mode binds this server; shared-host mode keeps matchmaking
+  // routes on a private server that never listens on the network and
+  // forwards only the prefixed matchmaking requests to it.
   const httpServer = createServer();
   // C15: the session boots from the factory blueprint when given (stations,
   // timing, and labels all derive from it); inline stations/timing keep the
@@ -255,7 +305,7 @@ export async function createEncounterServer(
     protected override stationTraceDir = traceDir;
     protected override stationNoteMaxChars = noteMaxChars;
     protected override stationBinding: StationBinding = binding;
-    protected override encounterCheckpointStore = options.checkpointStore ?? null;
+    protected override encounterCheckpointStore = checkpointStore;
 
     // SIGN2: the ticket-mode static gate (runs at matchmaking, before a seat
     // is reserved). Ticket-less servers return true here; the
@@ -265,15 +315,16 @@ export async function createEncounterServer(
       if (ticketAuth.secret === null) {
         return true;
       }
-      return authenticateRoomTicket(ticketAuth, token, joinOptions, "live", context.ip);
+      return authenticateRoomTicket(ticketAuth, token, joinOptions, "live", roomTicketFailureKey(context, ticketAuth.hosted));
     }
   }
+  const transport = new WebSocketTransport({ server: httpServer, maxPayload: 1024 * 1024 });
   const server = new Server({
     // dev-server.ts owns SIGTERM/SIGINT. Prevent each in-process server
     // instance from registering another set of process signal listeners.
     gracefullyShutdown: false,
-    // C33 speech-audio carries up to 480000 PCM bytes per intent; the transport default (4 KB) would drop the room.
-    transport: new WebSocketTransport({ server: httpServer, maxPayload: 1024 * 1024 }),
+    ...(externalServer !== null ? { greet: false } : {}),
+    transport,
   });
   if (replayDir !== null) {
     // C10 faculty replay server: the C9 review index + traces are loaded and
@@ -322,14 +373,46 @@ export async function createEncounterServer(
   } else {
     server.define(ENCOUNTER_ROOM_NAME, ConfiguredEncounterRoom);
   }
+  // Shared-host forwarding: only matchmaking under the prefix is handed to
+  // the private server (prefix stripped); the host's own listeners keep
+  // every other route, including API routes under the same prefix.
+  const forwardRoomMatchmake = (request: IncomingMessage, response: ServerResponse): void => {
+    if (externalServer === null || pathPrefix === null || !isRoomMatchmakePath(request.url, pathPrefix)) {
+      return;
+    }
+    const url = request.url ?? "/";
+    const queryAt = url.indexOf("?");
+    const pathname = queryAt >= 0 ? url.slice(0, queryAt) : url;
+    const query = queryAt >= 0 ? url.slice(queryAt) : "";
+    request.url = `${pathname.slice(pathPrefix.length)}${query}`;
+    httpServer.emit("request", request, response);
+  };
+  if (externalServer !== null && pathPrefix !== null) {
+    await server.serverless();
+    transport.attachToServer(externalServer, {
+      filter: (request) => isRoomWebSocketUpgrade(request.url, pathPrefix),
+    });
+    externalServer.on("request", forwardRoomMatchmake);
+  }
+  const removeRoomForwarder = (): void => {
+    if (externalServer !== null) {
+      externalServer.removeListener("request", forwardRoomMatchmake);
+    }
+  };
+
   // Loopback by default: a wildcard bind lets another process take
   // 127.0.0.1:<port> on macOS and answer this server's clients. A configured
   // host is bound as given (the SIGN2 gate above refuses a non-loopback
   // host without a real ticket secret).
-  await server.listen(options.port ?? 0, host);
-  const address = httpServer.address() as AddressInfo | null;
+  if (externalServer === null) {
+    await server.listen(options.port ?? 0, host);
+  }
+  const boundServer = externalServer ?? httpServer;
+  const address = boundServer.address() as AddressInfo | null;
   const port = address?.port ?? options.port ?? 0;
-  const urlHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+  const boundHost = typeof address?.address === "string" && address.address.length > 0 ? address.address : host;
+  const urlHost = boundHost === "0.0.0.0" || boundHost === "::" ? "127.0.0.1" : boundHost;
+  const roomUrl = `ws://${urlHost}:${port}${pathPrefix ?? ""}`;
 
   // C11: on a replay-only server there is no live room by construction (the
   // replay rooms hold no live state). Name the replay server in the error so
@@ -341,7 +424,7 @@ export async function createEncounterServer(
     return {
       port,
       host,
-      url: `ws://${urlHost}:${port}`,
+      url: roomUrl,
       getStateJSON(): string {
         throw new Error(replayError);
       },
@@ -358,6 +441,7 @@ export async function createEncounterServer(
         return [...bootTrace];
       },
       async close(): Promise<void> {
+        removeRoomForwarder();
         await server.gracefullyShutdown(false);
       },
     };
@@ -366,7 +450,7 @@ export async function createEncounterServer(
   return {
     port,
     host,
-    url: `ws://${urlHost}:${port}`,
+    url: roomUrl,
     getStateJSON(): string {
       const room = getLatestRoom();
       if (!room?.state) {
@@ -400,8 +484,28 @@ export async function createEncounterServer(
       const room = getLatestRoom();
       room?.flushConversationTrace();
       await room?.flushCheckpoint();
+      removeRoomForwarder();
       await server.gracefullyShutdown(false);
-      await options.checkpointStore?.flush?.();
+      await checkpointStore?.flush?.();
     },
   };
+}
+
+function pathnameOf(url: string | undefined): string {
+  try {
+    return new URL(url ?? "/", "http://localhost").pathname;
+  } catch {
+    return "/";
+  }
+}
+
+/** Matchmaking lives at `<prefix>/matchmake/<method>/<roomName>`; nothing else under the prefix is the room's. */
+function isRoomMatchmakePath(url: string | undefined, pathPrefix: string): boolean {
+  return pathnameOf(url).startsWith(`${pathPrefix}/matchmake/`);
+}
+
+/** The SDK joins at `<prefix>/<processId>/<roomId>`; other upgrades stay with the host. */
+function isRoomWebSocketUpgrade(url: string | undefined, pathPrefix: string): boolean {
+  const rest = pathnameOf(url).slice(pathPrefix.length);
+  return /^\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/u.test(rest);
 }

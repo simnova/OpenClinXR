@@ -15,7 +15,7 @@
  * verified claims as their auth data instead of a fresh ticket, which is how
  * a station move or a lobby launch works without a new sign-in.
  */
-import { verifyExamRoomTicket } from "@openclinxr/auth";
+import { resolveClientAddressFromForwardedFor, verifyExamRoomTicket } from "@openclinxr/auth";
 
 /** The one plain line a refused join carries back to the client. */
 export const ROOM_AUTH_REFUSED_MESSAGE = "You are not signed in for this exam." as const;
@@ -38,6 +38,8 @@ export interface RoomTicketAuthState {
   usedJti: Map<string, number>;
   failures: Map<string, { windowStartedAtMs: number; count: number }>;
   nowSeconds: () => number;
+  /** Hosted servers key failures by the front end's own forwarded entry (the last one). */
+  hosted: boolean;
 }
 
 const FAILURE_WINDOW_MS = 60_000;
@@ -54,6 +56,7 @@ export function createRoomTicketAuth(options: {
   secret: string | null;
   examRoomName: string;
   nowSeconds?: () => number;
+  hosted?: boolean;
 }): RoomTicketAuthState {
   return {
     secret: options.secret,
@@ -61,7 +64,23 @@ export function createRoomTicketAuth(options: {
     usedJti: new Map(),
     failures: new Map(),
     nowSeconds: options.nowSeconds ?? (() => Math.floor(Date.now() / 1000)),
+    hosted: options.hosted ?? false,
   };
+}
+
+/**
+ * Failure-counter key for one matchmaking attempt. Locally the framework's
+ * resolved client address stands (today's behaviour); hosted, the last
+ * forwarded entry wins so an invented first entry cannot rotate the key.
+ */
+export function roomTicketFailureKey(context: { ip: string | undefined; headers: Headers }, hosted: boolean): string {
+  if (hosted) {
+    const forwarded = resolveClientAddressFromForwardedFor(context.headers.get("x-forwarded-for"), true);
+    if (forwarded !== undefined) {
+      return forwarded;
+    }
+  }
+  return context.ip ?? "unknown";
 }
 
 /** Structural guard for verified claims carried on a server-side client. */
