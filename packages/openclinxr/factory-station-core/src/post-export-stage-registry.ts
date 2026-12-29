@@ -8,6 +8,7 @@ export interface PostExportStage {
 
 import { readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { glbGeometryDigest, glbGeometryDigestExcludingJoints } from "./glb-geometry-digest.js";
 import { mintPostExportConsumers } from "./post-export-stage-mint.js";
@@ -479,4 +480,11 @@ function registryCliMain(): void {
   }
 }
 
-if (process.argv[1] != null && import.meta.url === pathToFileURL(process.argv[1]).href) registryCliMain();
+// Entry guard by file name as well as URL: when this module is bundled into
+// a server entry, import.meta.url is the bundle's URL and would otherwise
+// look like this module was invoked directly.
+if (
+  process.argv[1] != null
+  && basename(process.argv[1]).startsWith("post-export-stage-registry.")
+  && import.meta.url === pathToFileURL(process.argv[1]).href
+) registryCliMain();
