@@ -4,7 +4,7 @@
  */
 import { Value } from "@sinclair/typebox/value";
 import { describe, expect, it } from "vitest";
-import { ActorPhenotypeSchema } from "./actor-phenotype.js";
+import { ActorPhenotypeSchema } from "@shared-schemas-lib/actor-phenotype";
 
 describe("ActorPhenotypeSchema hair_pigment (A26)", () => {
   it("accepts a valid melanin record with provenance and keeps hair_color", () => {

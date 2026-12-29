@@ -7,7 +7,7 @@ import {
   detectSensitiveExamRequest,
   isChildActor,
   validateScenario,
-} from "./index.js";
+} from "@openclinxr/shared-schemas";
 
 /** A complete child case that passes every CH1 rule. Mutations break one rule at a time. */
 function passingChildScenario() {

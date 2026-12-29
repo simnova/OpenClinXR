@@ -14,7 +14,10 @@ import { describe, expect, it } from "vitest";
  */
 
 const SRC = dirname(fileURLToPath(import.meta.url));
-const PHENO = readFileSync(join(SRC, "actor-phenotype.ts"), "utf8");
+const PHENO = readFileSync(
+  join(SRC, "..", "..", "..", "shared-schemas-lib", "actor-phenotype", "src", "face-phenotype", "actor-phenotype.ts"),
+  "utf8",
+);
 const SLICE = PHENO.slice(PHENO.indexOf("export const ActorPhenotypeSchema"));
 const SCHEMAS = readFileSync(join(SRC, "..", "schemas.ts"), "utf8");
 
@@ -36,7 +39,7 @@ describe("the face phenotype fields are declared", () => {
   });
 
   it("(4) COUNTERWEIGHT: schemas.ts still re-exports ActorPhenotypeSchema", () => {
-    expect(SCHEMAS).toMatch(/import \{ ActorPhenotypeSchema \} from "\.\/face-phenotype\/actor-phenotype\.js"/);
+    expect(SCHEMAS).toMatch(/import \{ ActorPhenotypeSchema \} from "@shared-schemas-lib\/actor-phenotype"/);
     expect(SCHEMAS).toMatch(/export \{ ActorPhenotypeSchema \};/);
   });
 });

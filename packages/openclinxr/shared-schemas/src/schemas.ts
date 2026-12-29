@@ -251,10 +251,11 @@ export const ActorPlacementSchema = Type.Object({
   besideActorId: Type.Optional(Type.String()),
 });
 
-// ActorPhenotypeSchema lives in ./face-phenotype/actor-phenotype.js: this file
-// is at its 500-line zone budget, so the phenotype (with its face keys) moved
+// ActorPhenotypeSchema lives in @shared-schemas-lib/actor-phenotype
+// (packages/openclinxr/shared-schemas-lib/actor-phenotype/src/face-phenotype/actor-phenotype.ts):
+// this file is at its 500-line zone budget, so the phenotype (with its face keys) moved
 // out instead of growing here. Re-exported so existing import sites keep working.
-import { ActorPhenotypeSchema } from "./face-phenotype/actor-phenotype.js";
+import { ActorPhenotypeSchema } from "@shared-schemas-lib/actor-phenotype";
 
 export { ActorPhenotypeSchema };
 

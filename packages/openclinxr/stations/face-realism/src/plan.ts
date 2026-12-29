@@ -10,7 +10,7 @@
 //   - lash post-step: tools/openclinxr/asset-pipeline/makeclothes/eye-lash/lash_blink_follow.py
 //   - shell flags (--eye-occlusion-shell --eye-tearline): graded not shippable
 //     as-is, replayed OFF by default
-//   - phenotype fields: packages/openclinxr/shared-schemas/src/face-phenotype/actor-phenotype.ts
+//   - phenotype fields: packages/openclinxr/shared-schemas-lib/actor-phenotype/src/face-phenotype/actor-phenotype.ts
 //     (skin_asset_id, face_targets, lip_tone, reference_portrait)
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

@@ -10,7 +10,7 @@ import {
   isReviewerSpecialty,
   pediatricianClinicalSignoffProblem,
   REVIEWER_SPECIALTIES,
-} from "./index.js";
+} from "@openclinxr/shared-schemas";
 
 function scenarioWith(actors: unknown[]) {
   return { scenarioId: "rv1_case", version: 1, title: "RV1 case", actors };

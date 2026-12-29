@@ -3,20 +3,15 @@ import * as ajvFormatsModule from "ajv-formats";
 import { childSafetyProblems } from "./child-safety.js";
 import { clinicalBlockSemanticErrors } from "./clinical-block.js";
 import {
-  DynamicEncounterFactoryPlanningProjectionSchema,
   DynamicEncounterFactoryProjectionArtifactSchema,
   PatientNoteSchema,
   ProviderHealthSchema,
   ReviewPacketExportSchema,
-  SharedAssetLibraryReuseSchema,
-  StationRunSchema,
   TraceEventSchema,
 } from "./runtime-schemas.js";
 import {
-  ActorCardSchema,
   AssetManifestSchema,
   CaseEmotionPolicySchema,
-  ExamBlueprintSchema,
   ScenarioSchema,
 } from "./schemas.js";
 
@@ -28,17 +23,12 @@ const addFormats = ("default" in ajvFormatsModule ? ajvFormatsModule.default : a
 const ajv = new Ajv2020({ allErrors: true });
 addFormats(ajv);
 
-const actorCardValidator = ajv.compile(ActorCardSchema);
 const assetManifestValidator = ajv.compile(AssetManifestSchema);
-const examBlueprintValidator = ajv.compile(ExamBlueprintSchema);
 const scenarioValidator = ajv.compile(ScenarioSchema);
 const traceEventValidator = ajv.compile(TraceEventSchema);
 const patientNoteValidator = ajv.compile(PatientNoteSchema);
-const stationRunValidator = ajv.compile(StationRunSchema);
 const reviewPacketValidator = ajv.compile(ReviewPacketExportSchema);
 const providerHealthValidator = ajv.compile(ProviderHealthSchema);
-const sharedAssetLibraryReuseValidator = ajv.compile(SharedAssetLibraryReuseSchema);
-const dynamicEncounterFactoryPlanningProjectionValidator = ajv.compile(DynamicEncounterFactoryPlanningProjectionSchema);
 const dynamicEncounterFactoryProjectionArtifactValidator = ajv.compile(DynamicEncounterFactoryProjectionArtifactSchema);
 const caseEmotionPolicyValidator = ajv.compile(CaseEmotionPolicySchema);
 
@@ -57,9 +47,6 @@ function validateWith(validate: ValidateFunction, value: unknown): ValidationRes
   return toResult(validate(value), validate.errors);
 }
 
-export function validateActorCard(value: unknown): ValidationResult {
-  return validateWith(actorCardValidator, value);
-}
 
 export function validateAssetManifest(value: unknown): ValidationResult {
   const structural = validateWith(assetManifestValidator, value);
@@ -108,9 +95,6 @@ export function validateAssetManifest(value: unknown): ValidationResult {
   return errors.length > 0 ? { ok: false, errors } : { ok: true };
 }
 
-export function validateExamBlueprint(value: unknown): ValidationResult {
-  return validateWith(examBlueprintValidator, value);
-}
 
 export function validateScenario(value: unknown): ValidationResult {
   // U6: plain-word clinical content errors (blank lines, implausible vitals)
@@ -363,34 +347,8 @@ export function validatePatientNote(value: unknown): ValidationResult {
   return errors.length > 0 ? { ok: false, errors } : { ok: true };
 }
 
-export function validateStationRun(value: unknown): ValidationResult {
-  const structural = validateWith(stationRunValidator, value);
-  if (!structural.ok) {
-    return structural;
-  }
 
-  const stationRun = value as { stationRunId: string; note?: { stationRunId: string } };
-  const noteErrors = stationRun.note ? patientNoteSemanticErrors(stationRun.note as { stationRunId: string; text: string }) : [];
-  if (noteErrors.length > 0) {
-    return { ok: false, errors: noteErrors };
-  }
-  if (stationRun.note && stationRun.note.stationRunId !== stationRun.stationRunId) {
-    return {
-      ok: false,
-      errors: ["station run note must belong to the same stationRunId"],
-    };
-  }
 
-  return { ok: true };
-}
-
-export function validateSharedAssetLibraryReuse(value: unknown): ValidationResult {
-  return validateWith(sharedAssetLibraryReuseValidator, value);
-}
-
-export function validateDynamicEncounterFactoryPlanningProjection(value: unknown): ValidationResult {
-  return validateWith(dynamicEncounterFactoryPlanningProjectionValidator, value);
-}
 
 export function validateDynamicEncounterFactoryProjectionArtifact(value: unknown): ValidationResult {
   return validateWith(dynamicEncounterFactoryProjectionArtifactValidator, value);

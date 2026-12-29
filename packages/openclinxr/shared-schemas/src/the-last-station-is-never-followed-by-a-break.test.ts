@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import * as entrypoint from "./index.js";
+import * as entrypoint from "@openclinxr/shared-schemas";
 
 // C56 RED: one rule for "no break after the last station", exported from the package entrypoint.
 const effectiveBreakAfterStationOrders = (entrypoint as unknown as {

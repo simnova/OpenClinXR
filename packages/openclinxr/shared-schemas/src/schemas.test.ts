@@ -1,6 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validatePatientNote, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent } from "./index.js";
-import { validateActorCard, validateDynamicEncounterFactoryPlanningProjection, validateExamBlueprint, validateSharedAssetLibraryReuse, validateStationRun } from "./validators.js";
+import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncounterFactoryProjectionArtifact, validatePatientNote, validateProviderHealth, validateReviewPacket, validateScenario, validateTraceEvent } from "@openclinxr/shared-schemas";
+
+/**
+ * Actor-card shape is judged by the published scenario validator: the same
+ * card nested as the scenario's only actor, every other field valid (the
+ * approved shape from the first case below), so ok/not-ok is the card's.
+ */
+function validateActorCardAsScenario(actorCard: unknown) {
+  return validateScenario({
+    scenarioId: "ed_chest_pain_priority_v1",
+    version: 1,
+    title: "ED Chest Pain With Nurse Interruption",
+    status: "approved",
+    review: {
+      clinical: "approved",
+      psychometric: "approved",
+      legal: "approved",
+      simulationQa: "approved",
+    },
+    clinicalObjectives: ["Recognize possible ACS", "Escalate care"],
+    actors: [actorCard],
+    requiredTraceTags: ["ecg_request"],
+    eventSchedule: [{ eventId: "nurse_vitals_change", atSecond: 420, actorId: "nurse_maria_alvarez_v1", tag: "vitals_review" }],
+    reviewRubric: [{ rubricId: "urgent_recognition", label: "Urgent recognition", requiredTraceTags: ["ecg_request"] }],
+    governance: {
+      scoreUseLabel: "formative_local_only",
+      syntheticCaseDisclosure: "Synthetic training case for local formative review only.",
+      validationStage: "stage_1_expert_reviewed",
+      validationLimitations: ["No outcomes validity evidence yet."],
+      requiredReviewerRoles: ["clinician", "psychometrician", "legal", "simulation_qa"],
+      sourceIds: ["src-step2cs-public-archive"],
+      safetyCriticalTraceTags: ["ecg_request"],
+      hiddenFactPolicy: {
+        learnerView: "redact_hidden_facts",
+        disclosureRequiresTrigger: true,
+      },
+    },
+  });
+}
 
 describe("OpenClinXR shared schemas", () => {
   it("accepts a reviewed ED chest pain scenario shape", () => {
@@ -39,62 +76,20 @@ describe("OpenClinXR shared schemas", () => {
   });
 
   it("CH5: an actor placement may state the chair they sit beside (besideActorId)", () => {
-    const ok = validateActorCard({
+    const ok = validateActorCardAsScenario({
       actorId: "mother_a",
       role: "family",
       displayName: "Mother",
       placement: { supportSurface: "chair", besideActorId: "patient_a" },
     });
     expect(ok.ok).toBe(true);
-    const wrongType = validateActorCard({
+    const wrongType = validateActorCardAsScenario({
       actorId: "mother_a",
       role: "family",
       displayName: "Mother",
       placement: { supportSurface: "chair", besideActorId: 7 },
     });
     expect(wrongType.ok).toBe(false);
-  });
-
-  it("validates clinical skills exam blueprints with timing and station slots", () => {
-    expect(
-      validateExamBlueprint({
-        blueprintId: "blueprint_openclinxr_clinical_skills_pilot_v1",
-        title: "OpenClinXR Clinical Skills Pilot",
-        stationSlots: [
-          {
-            slotId: "station_001_ed_urgent_recognition",
-            order: 1,
-            label: "Emergency department urgent recognition and communication",
-            requiredEnvironmentIds: ["ed_exam_bay_v1"],
-            requiredTraceTags: ["ecg_request"],
-          },
-        ],
-        timing: {
-          doorwaySeconds: 60,
-          encounterSeconds: 900,
-          noteSeconds: 600,
-          breakAfterStationOrders: [3, 6, 9],
-        },
-        requiredTraceTags: ["ecg_request"],
-        requiredSafetyCriticalTraceTags: ["ecg_request"],
-      }).ok,
-    ).toBe(true);
-
-    expect(
-      validateExamBlueprint({
-        blueprintId: "blueprint_openclinxr_clinical_skills_pilot_v1",
-        title: "OpenClinXR Clinical Skills Pilot",
-        stationSlots: [],
-        timing: {
-          doorwaySeconds: 60,
-          encounterSeconds: 900,
-          noteSeconds: 600,
-          breakAfterStationOrders: [0],
-        },
-        requiredTraceTags: ["ecg_request"],
-        requiredSafetyCriticalTraceTags: ["ecg_request"],
-      }).ok,
-    ).toBe(false);
   });
 
   it("rejects summative score-use claims before validation evidence exists", () => {
@@ -386,50 +381,6 @@ describe("OpenClinXR shared schemas", () => {
     });
   });
 
-  it("validates station runs through doorway, encounter, note, and review phases", () => {
-    expect(
-      validateStationRun({
-        stationRunId: "run_ed_chest_pain_priority_v1_learner_001",
-        scenarioId: "ed_chest_pain_priority_v1",
-        learnerId: "learner_001",
-        phase: "review",
-        startedAtSecond: 0,
-        encounterStartedAtSecond: 60,
-        encounterEndedAtSecond: 960,
-        note: {
-          stationRunId: "run_ed_chest_pain_priority_v1_learner_001",
-          submittedAtSecond: 1260,
-          text: "Concern for ACS. ECG requested.",
-        },
-      }).ok,
-    ).toBe(true);
-
-    expect(
-      validateStationRun({
-        stationRunId: "run_ed_chest_pain_priority_v1_learner_001",
-        scenarioId: "ed_chest_pain_priority_v1",
-        learnerId: "learner_001",
-        phase: "scoring",
-        startedAtSecond: 0,
-      }).ok,
-    ).toBe(false);
-
-    expect(
-      validateStationRun({
-        stationRunId: "run_ed_chest_pain_priority_v1_learner_001",
-        scenarioId: "ed_chest_pain_priority_v1",
-        learnerId: "learner_001",
-        phase: "review",
-        startedAtSecond: 0,
-        note: {
-          stationRunId: "run_other_station",
-          submittedAtSecond: 1260,
-          text: "Concern for ACS. ECG requested.",
-        },
-      }).ok,
-    ).toBe(false);
-  });
-
   it("validates actor cards, patient notes, and review packets", () => {
     const communicationProfile = {
       styleFamily: "satir",
@@ -444,13 +395,13 @@ describe("OpenClinXR shared schemas", () => {
       culturalLanguageNotes: ["plain English", "avoid caricature"],
     };
 
-    expect(validateActorCard({
+    expect(validateActorCardAsScenario({
       actorId: "nurse_maria_alvarez_v1",
       role: "nurse",
       displayName: "Maria Alvarez",
       communicationProfile: { ...communicationProfile, intensity: 1.5 },
     }).ok).toBe(false);
-    expect(validateActorCard({
+    expect(validateActorCardAsScenario({
       actorId: "nurse_maria_alvarez_v1",
       role: "nurse",
       displayName: "Maria Alvarez",
@@ -458,7 +409,7 @@ describe("OpenClinXR shared schemas", () => {
     }).ok).toBe(true);
     // Additive optional bodyMechanics: multi-region clinical-touch map (not clinical validity).
     expect(
-      validateActorCard({
+      validateActorCardAsScenario({
         actorId: "patient_robert_hayes_v1",
         role: "patient",
         displayName: "Robert Hayes",
@@ -501,16 +452,16 @@ describe("OpenClinXR shared schemas", () => {
     ).toBe(true);
     // Actors without bodyMechanics remain valid (optional field).
     expect(
-      validateActorCard({
+      validateActorCardAsScenario({
         actorId: "patient_no_touch_v1",
         role: "patient",
         displayName: "No Touch Patient",
       }).ok,
     ).toBe(true);
-    expect(validateActorCard({ actorId: "neurology_consultant_phone_v1", role: "consultant", displayName: "Neurology Consultant" }).ok).toBe(true);
-    expect(validateActorCard({ actorId: "remote_interpreter_tablet_v1", role: "interpreter", displayName: "Remote Interpreter" }).ok).toBe(true);
-    expect(validateActorCard({ actorId: "medical_assistant_jones_v1", role: "medical_assistant", displayName: "Medical Assistant Jones" }).ok).toBe(true);
-    expect(validateActorCard({ actorId: "respiratory_therapist_ng_v1", role: "respiratory_therapist", displayName: "Respiratory Therapist Ng" }).ok).toBe(true);
+    expect(validateActorCardAsScenario({ actorId: "neurology_consultant_phone_v1", role: "consultant", displayName: "Neurology Consultant" }).ok).toBe(true);
+    expect(validateActorCardAsScenario({ actorId: "remote_interpreter_tablet_v1", role: "interpreter", displayName: "Remote Interpreter" }).ok).toBe(true);
+    expect(validateActorCardAsScenario({ actorId: "medical_assistant_jones_v1", role: "medical_assistant", displayName: "Medical Assistant Jones" }).ok).toBe(true);
+    expect(validateActorCardAsScenario({ actorId: "respiratory_therapist_ng_v1", role: "respiratory_therapist", displayName: "Respiratory Therapist Ng" }).ok).toBe(true);
     expect(validatePatientNote({ stationRunId: "run_001", submittedAtSecond: 1260, text: "Concern for ACS. ECG requested." }).ok).toBe(true);
     expect(validatePatientNote({ stationRunId: " ", submittedAtSecond: 1260, text: " " })).toEqual({
       ok: false,
@@ -758,117 +709,6 @@ describe("OpenClinXR shared schemas", () => {
         "review packet traceQuality.voiceAudioEventCount must match voice.audio.generated timeline events",
       ],
     });
-  });
-
-  it("validates shared asset library reuse envelope", () => {
-    expect(
-      validateSharedAssetLibraryReuse({
-        lookupKey: "semantic::environment::ed_chest_pain_priority_v1",
-        lookupKeySource: "encounter_definition_semantic_requirements",
-        cacheDisposition: "lookup_before_generate",
-        sharedLibraryRefs: {
-          blobPrefix: "shared-assets/envs",
-          mongooseCollectionName: "shared_encounter_asset_library",
-        },
-        lruCache: {
-          enabled: true,
-          maxEntries: 16,
-          evictionPolicy: "least_recently_used",
-          reuseRequiresEvidenceGateCompatibility: true,
-          updateRecencyOnHit: true,
-        },
-      }).ok,
-    ).toBe(true);
-
-    expect(
-      validateSharedAssetLibraryReuse({
-        lookupKey: "semantic::environment::ed_chest_pain_priority_v1",
-        lookupKeySource: "invalid_source",
-        cacheDisposition: "lookup_before_generate",
-        sharedLibraryRefs: {
-          blobPrefix: "shared-assets/envs",
-          mongooseCollectionName: "shared_encounter_asset_library",
-        },
-        lruCache: {
-          enabled: true,
-          maxEntries: 16,
-          evictionPolicy: "least_recently_used",
-          reuseRequiresEvidenceGateCompatibility: true,
-          updateRecencyOnHit: true,
-        },
-      }).ok,
-    ).toBe(false);
-  });
-
-  it("validates dynamic encounter factory planning projection envelopes", () => {
-    expect(
-      validateDynamicEncounterFactoryPlanningProjection({
-        source: "scenario_bank_dynamic_encounter_factory_planning",
-        claimBoundary: "review_gated_factory_metadata_only",
-        anchorScenarioId: "ed_chest_pain_priority_v1",
-        nextFactoryPlanningScenarioId: "clinic_abdominal_pain_interpreter_v1",
-        nextFactoryPlanningScenarioSelectionMode: "approved_encounter_variant",
-        learnerUseBoundary: "activation_ready_only",
-        scenarios: [
-          {
-            factoryPlanningOrder: 2,
-            scenarioId: "peds_asthma_parent_anxiety_v1",
-            title: "Pediatric Asthma With Parent Anxiety",
-            status: "draft",
-            validationStage: "stage_0_synthetic_draft",
-            actorRoles: ["family", "nurse", "patient"],
-            actorCount: 3,
-            multiActorReady: true,
-            dialogueSeedCount: 4,
-            dialogueSeedReady: true,
-            traceabilityReady: true,
-            requiredTraceTagCount: 9,
-            eventScheduleCount: 1,
-            environmentId: "pediatric_urgent_care_bay_v1",
-            equipmentCount: 6,
-            assetNeedTypes: ["character", "environment", "equipment"],
-            factoryPlanningMetadataComplete: true,
-            factoryPlanningMetadataBlockers: [],
-            encounterFactoryInputSummary: {
-              source: "scenario_definition_and_dialogue_seed_bank",
-              scenarioBankOrder: 2,
-              factorySelectionRole: "next_factory_planning_scenario",
-              factorySelectionMode: "approved_encounter_variant",
-              factorySelectionClaimBoundary: "review_gated_factory_metadata_only",
-              actorAssetWorkOrderCount: 3,
-              environmentAssetWorkOrderCount: 1,
-              equipmentAssetWorkOrderCount: 6,
-              sharedAssetLookupKeys: [
-                "semantic::actor::family::parent_tara_johnson_v1",
-                "semantic::actor::nurse::nurse_kevin_lee_v1",
-                "semantic::actor::patient::patient_maya_johnson_v1",
-                "semantic::environment::pediatric_urgent_care_bay_v1",
-                "semantic::equipment::nebulizer_mask",
-              ],
-              dynamicBehaviorTraceTags: ["oxygen_request", "parent_communication", "urgent_escalation"],
-            },
-            safetyCriticalTraceTagCount: 2,
-            rubricCount: 4,
-            requiredReviewerRoleCount: 4,
-            activationEligible: false,
-            learnerUseBoundary: "draft_review_required",
-            reviewBlockers: ["scenario_status:draft"],
-            recommendedNextAction: "complete_required_review_gates",
-          },
-        ],
-      }).ok,
-    ).toBe(true);
-
-    expect(
-      validateDynamicEncounterFactoryPlanningProjection({
-        source: "scenario_bank_dynamic_encounter_factory_planning",
-        claimBoundary: "review_gated_factory_metadata_only",
-        anchorScenarioId: "ed_chest_pain_priority_v1",
-        nextFactoryPlanningScenarioId: "clinic_abdominal_pain_interpreter_v1",
-        nextFactoryPlanningScenarioSelectionMode: "approved_encounter_variant",
-        learnerUseBoundary: "activation_ready_only",
-      }).ok,
-    ).toBe(false);
   });
 
   it("validates dynamic encounter factory projection artifact slices", () => {
@@ -1148,32 +988,5 @@ describe("OpenClinXR shared schemas", () => {
         },
       }).ok,
     ).toBe(true);
-  });
-});
-
-// C53: ExamBlueprintTimingSchema carries an optional break length in whole seconds beside the other phase seconds.
-// Absent stays valid, so every existing blueprint still validates; a negative or fractional length does not.
-function breakTimingBlueprint(timing: Record<string, unknown>): unknown {
-  return {
-    blueprintId: "bp-fixture-c53",
-    title: "Fixture form",
-    stationSlots: [{ slotId: "slot-a", order: 1, label: "A", requiredEnvironmentIds: [], requiredTraceTags: [] }],
-    timing: { doorwaySeconds: 60, encounterSeconds: 900, noteSeconds: 600, breakAfterStationOrders: [1], ...timing },
-    requiredTraceTags: [],
-    requiredSafetyCriticalTraceTags: [],
-  };
-}
-
-describe("a blueprint timing carries an optional break length (C53)", () => {
-  it("accepts breakSeconds 0 and 300, and a blueprint without it", () => {
-    expect(validateExamBlueprint(breakTimingBlueprint({ breakSeconds: 0 })).ok).toBe(true);
-    expect(validateExamBlueprint(breakTimingBlueprint({ breakSeconds: 300 })).ok).toBe(true);
-    expect(validateExamBlueprint(breakTimingBlueprint({})).ok).toBe(true);
-  });
-
-  it("refuses a negative, fractional or non-numeric breakSeconds", () => {
-    expect(validateExamBlueprint(breakTimingBlueprint({ breakSeconds: -1 })).ok).toBe(false);
-    expect(validateExamBlueprint(breakTimingBlueprint({ breakSeconds: 1.5 })).ok).toBe(false);
-    expect(validateExamBlueprint(breakTimingBlueprint({ breakSeconds: "300" })).ok).toBe(false);
   });
 });
