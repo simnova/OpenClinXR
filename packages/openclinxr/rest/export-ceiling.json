@@ -1,4 +1,4 @@
 {
-  "ceiling": 83,
-  "notes": "83 (held): F4's registerBuiltBundleRoutes root export (84) was folded into registerAuthoringRoutes on 2026-12-25 (P1), so the composition root gains no new name for built-bundle play."
+  "ceiling": 79,
+  "notes": "79 (SP3, 2026-12-28): authoredScenarioContentIdentity, AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX, MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR and STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR moved to @openclinxr/case-approval, which is now their one publisher; rest no longer publishes them. Previously 83 (held): F4's registerBuiltBundleRoutes root export (84) was folded into registerAuthoringRoutes on 2026-12-25 (P1), so the composition root gains no new name for built-bundle play."
 }

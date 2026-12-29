@@ -6,10 +6,6 @@
       {
         "name": "authoredContentIdentity",
         "kind": "runtime"
-      },
-      {
-        "name": "authoredContentIdentityEvidenceRef",
-        "kind": "runtime"
       }
     ]
   },
@@ -270,6 +266,100 @@
     ]
   },
   {
+    "provider": "@openclinxr/case-approval",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "BundleFileRef",
+        "kind": "type"
+      },
+      {
+        "name": "LEARNER_NOT_READY_MESSAGE",
+        "kind": "runtime"
+      },
+      {
+        "name": "LOD_TIERS",
+        "kind": "runtime"
+      },
+      {
+        "name": "PRECISE_REFUSAL_MESSAGES",
+        "kind": "runtime"
+      },
+      {
+        "name": "Resolution",
+        "kind": "type"
+      },
+      {
+        "name": "ResolvedActor",
+        "kind": "type"
+      },
+      {
+        "name": "ServedLayout",
+        "kind": "type"
+      },
+      {
+        "name": "authoredScenarioContentIdentity",
+        "kind": "runtime"
+      },
+      {
+        "name": "bindBuiltBundleIdentityToReviewDecision",
+        "kind": "runtime"
+      },
+      {
+        "name": "bindScenarioReviewDecisionToAuthoredIdentity",
+        "kind": "runtime"
+      },
+      {
+        "name": "childSafetyApprovalProblems",
+        "kind": "runtime"
+      },
+      {
+        "name": "coerceAuthoredScenarioWrite",
+        "kind": "runtime"
+      },
+      {
+        "name": "coerceAuthoredScenarioWriteAgainstStore",
+        "kind": "runtime"
+      },
+      {
+        "name": "completeBundleIdentityForScenario",
+        "kind": "runtime"
+      },
+      {
+        "name": "pediatricianClinicalApprovalCounts",
+        "kind": "runtime"
+      },
+      {
+        "name": "pediatricianSignoffProblemForScenario",
+        "kind": "runtime"
+      },
+      {
+        "name": "persistAuthoredScenarioReviewPromotion",
+        "kind": "runtime"
+      },
+      {
+        "name": "pinFromDecisions",
+        "kind": "runtime"
+      },
+      {
+        "name": "projectLodManifestForLearner",
+        "kind": "runtime"
+      },
+      {
+        "name": "resolveBundleForScenario",
+        "kind": "runtime"
+      },
+      {
+        "name": "runsDirOf",
+        "kind": "runtime"
+      },
+      {
+        "name": "verifyRef",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/exam-assembly",
     "entrypoint": ".",
     "names": [
@@ -461,16 +551,6 @@
       {
         "name": "ApiScenarioReviewDecisionRecord",
         "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "authoredScenarioContentIdentity",
-        "kind": "runtime",
         "via": "own-test"
       },
       {

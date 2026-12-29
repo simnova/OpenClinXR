@@ -6,7 +6,7 @@ import type { Context, Hono } from "hono";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { readJsonBody } from "../json-body.js";
-import { coerceAuthoredScenarioWriteAgainstStore, pediatricianClinicalApprovalCounts } from "../scenario-review-promotion.js";
+import { coerceAuthoredScenarioWriteAgainstStore, pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
 import { registerBuiltBundleRoutes } from "./built-bundle-routes.js";
 import { registerScenarioProposalRoutes } from "./scenario-proposal/index.js";
 

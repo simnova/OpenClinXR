@@ -4,10 +4,7 @@ import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { signAuthToken } from "../test/test-auth-token.js";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
-import {
-  AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
-  authoredScenarioContentIdentity,
-} from "@openclinxr/rest";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
@@ -192,7 +189,7 @@ async function approveEveryGate(app: ApiApp, scenarioId: string): Promise<Scenar
             comments: `${reviewerRole} gate approved for the SC-01 synthetic scene-closure draft (local formative only; not clinical validity).`,
             evidenceRefs: [
               `evidence:sc-01:${scenarioId}:${reviewerRole}`,
-              `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${listingIdentity(current)}`,
+              `authoredContentIdentity:${listingIdentity(current)}`,
             ],
           },
         },

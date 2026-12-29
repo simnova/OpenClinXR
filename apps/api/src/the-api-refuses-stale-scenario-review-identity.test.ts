@@ -1,10 +1,7 @@
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
-import { 
-  AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
-  authoredScenarioContentIdentity,
-  MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR,
-  STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR,toAdminGraphqlScenario, } from "@openclinxr/rest";
+import { toAdminGraphqlScenario } from "@openclinxr/rest";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
@@ -17,6 +14,15 @@ import { createApiApp } from "./index.js";
  * keys (`review`, `status`, nested `__typename`). Direct GraphQL callers must not promote
  * an obsolete review by omitting that bind. Promotion copies only current-identity gates.
  */
+
+// Golden strings for the identity-bind refusals and evidence prefix: these
+// constants are internal to the approval rules, so this test pins their
+// exact values instead of importing them.
+const AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX = "authoredContentIdentity:";
+const STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR =
+  "Scenario review decision authored content identity is stale for the persisted scenario.";
+const MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR =
+  "Scenario review decision requires authoredContentIdentity evidence for the persisted scenario.";
 
 const GATES = ["clinical", "psychometric", "legal", "simulationQa"] as const;
 const SCENARIO_ID = "stale_identity_case_v1";

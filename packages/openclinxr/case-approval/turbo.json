@@ -1,0 +1,14 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "cache": false,
+      "description": "cache:false (fail-closed): a moved test reads shipped manifests and run-store files outside this package; fail-closed"
+    },
+    "test:unit": {
+      "cache": false,
+      "description": "cache:false (fail-closed): a moved test reads shipped manifests and run-store files outside this package; fail-closed"
+    }
+  },
+  "tags": ["internal"]
+}

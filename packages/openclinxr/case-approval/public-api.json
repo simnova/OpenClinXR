@@ -1,0 +1,28 @@
+{
+  "entrypoints": {
+    ".": [
+      "BundleFileRef",
+      "LEARNER_NOT_READY_MESSAGE",
+      "LOD_TIERS",
+      "PRECISE_REFUSAL_MESSAGES",
+      "Resolution",
+      "ResolvedActor",
+      "ServedLayout",
+      "authoredScenarioContentIdentity",
+      "bindBuiltBundleIdentityToReviewDecision",
+      "bindScenarioReviewDecisionToAuthoredIdentity",
+      "childSafetyApprovalProblems",
+      "coerceAuthoredScenarioWrite",
+      "coerceAuthoredScenarioWriteAgainstStore",
+      "completeBundleIdentityForScenario",
+      "pediatricianClinicalApprovalCounts",
+      "pediatricianSignoffProblemForScenario",
+      "persistAuthoredScenarioReviewPromotion",
+      "pinFromDecisions",
+      "projectLodManifestForLearner",
+      "resolveBundleForScenario",
+      "runsDirOf",
+      "verifyRef"
+    ]
+  }
+}

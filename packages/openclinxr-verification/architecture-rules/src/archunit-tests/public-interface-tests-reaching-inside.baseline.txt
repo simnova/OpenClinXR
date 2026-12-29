@@ -155,8 +155,6 @@ packages/openclinxr/rest/src/routes/encounter-bundle-promotion/encounter-bundle-
 packages/openclinxr/rest/src/routes/the-built-bundle-plays-for-the-approved-case.test.ts
 packages/openclinxr/rest/src/runtime-durable-store.test.ts
 packages/openclinxr/rest/src/telemetry-failure-signals.test.ts
-packages/openclinxr/rest/src/the-projected-lod-catalog-keeps-valid-quest-tiers.test.ts
-packages/openclinxr/rest/src/the-projected-lod-catalog-keeps-valid-values.test.ts
 packages/openclinxr/rest/src/voice-replay-unexpected-error.test.ts
 packages/openclinxr/review-workflow/src/assembled-actor-turn-replay.test.ts
 packages/openclinxr/review-workflow/src/branch-replay/branch-replay.test.ts

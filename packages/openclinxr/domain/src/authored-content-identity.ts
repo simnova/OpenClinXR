@@ -1,7 +1,7 @@
 /**
  * Canonical authored-content identity.
  *
- * Same complete recursive canonicalize as `apps/api/src/scenario-review-promotion.ts`:
+ * Same complete recursive canonicalize as `scenario-review-promotion` in `@openclinxr/case-approval`:
  * omit documented non-authored/transient root keys (`review`, `status`) and the nested
  * GraphQL transport key (`__typename`). Do not replace this with a hand-picked field subset.
  */

@@ -37,12 +37,11 @@ import { signAuthToken } from "../test/test-auth-token.js";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import {
   ApiApplication,
   type ApiPersistenceSink,
   type ApiScenarioReviewDecisionRecord,
-  AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
-  authoredScenarioContentIdentity,
   registerAdminGraphqlRoutes,
   registerAuthoringRoutes,
 } from "@openclinxr/rest";
@@ -233,7 +232,7 @@ async function approveLatest(app: ReturnType<typeof compose>, scenarioId: string
             reviewerId: `reviewer_${reviewerRole}`,
             decision: "APPROVED",
             comments: "Whole case read (U6b secrecy test).",
-            evidenceRefs: [`${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${identity}`],
+            evidenceRefs: [`authoredContentIdentity:${identity}`],
           },
         },
       }),

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { type Scenario, validateScenario } from "@openclinxr/shared-schemas";
-import { coerceAuthoredScenarioWrite } from "../../scenario-review-promotion.js";
+import { coerceAuthoredScenarioWrite } from "@openclinxr/case-approval";
 import { getByPath, setByPath, sameJson } from "./field-paths.js";
 import {
   HIGH_UNCERTAINTY_REQUIRES_PATCH,

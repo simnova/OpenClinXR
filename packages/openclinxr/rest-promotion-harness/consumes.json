@@ -20,6 +20,16 @@
     ]
   },
   {
+    "provider": "@openclinxr/case-approval",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "authoredScenarioContentIdentity",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/rest",
     "entrypoint": ".",
     "names": [
@@ -30,10 +40,6 @@
       {
         "name": "ApiScenarioReviewDecisionRecord",
         "kind": "type"
-      },
-      {
-        "name": "authoredScenarioContentIdentity",
-        "kind": "runtime"
       },
       {
         "name": "toAdminGraphqlScenario",

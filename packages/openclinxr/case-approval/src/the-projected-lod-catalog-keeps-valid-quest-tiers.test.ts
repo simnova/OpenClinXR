@@ -9,7 +9,7 @@
  * it when absent so older/built manifests are unchanged.
  */
 import { describe, expect, it } from "vitest";
-import { projectLodManifestForLearner } from "./built-bundle-resolution.js";
+import { projectLodManifestForLearner } from "@openclinxr/case-approval";
 
 const SOURCE_SHA = "a".repeat(64);
 

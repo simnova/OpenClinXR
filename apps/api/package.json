@@ -42,6 +42,7 @@
     "tsx": "catalog:"
   },
   "devDependencies": {
+    "@openclinxr/case-approval": "workspace:*",
     "@openclinxr/config-rolldown": "workspace:*",
     "@openclinxr/rest-promotion-harness": "workspace:*",
     "bun-types": "^1.3.14",

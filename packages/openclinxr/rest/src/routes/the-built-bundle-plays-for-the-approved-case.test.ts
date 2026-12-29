@@ -26,7 +26,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiApplication } from "../api-application.js";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "../api-types.js";
 import { createBuiltActorResolver } from "../motion-service-port.js";
-import { authoredScenarioContentIdentity } from "../scenario-review-promotion.js";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { registerAdminGraphqlRoutes } from "./admin-graphql-routes.js";
 import { registerAuthoringRoutes } from "./authoring-routes.js";
 import { routeById } from "../route-catalog-entry.js";

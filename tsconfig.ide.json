@@ -59,6 +59,9 @@
       "path": "./packages/openclinxr/capability-gateway"
     },
     {
+      "path": "./packages/openclinxr/case-approval"
+    },
+    {
       "path": "./packages/openclinxr/case-authoring"
     },
     {

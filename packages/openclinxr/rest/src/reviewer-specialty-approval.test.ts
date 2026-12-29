@@ -17,7 +17,7 @@ import { buildExamAssemblyScenarioPool } from "./exam-assembly-pool.js";
 import { routeById } from "./route-catalog.js";
 import { registerAdminGraphqlRoutes } from "./routes/admin-graphql-routes.js";
 import { registerAuthoringRoutes } from "./routes/authoring-routes.js";
-import { authoredScenarioContentIdentity } from "./scenario-review-promotion.js";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 
 const GRAPHQL_PATH = routeById("admin-graphql-execute").path;
 

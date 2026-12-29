@@ -60,7 +60,7 @@ import {
   writeLipSyncFixtureWav,
 } from "@openclinxr/factory-stations";
 import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/room-chain";
-import { authoredScenarioContentIdentity } from "@openclinxr/rest";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";

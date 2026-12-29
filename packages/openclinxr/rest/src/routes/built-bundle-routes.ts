@@ -2,7 +2,7 @@
  * P1 — play routes for an approved case's built bundle (server side).
  *
  * Resolution, identity and approval-time snapshotting live in
- * `../built-bundle-resolution.ts`; this file is only the HTTP contract:
+ * `@openclinxr/case-approval`; this file is only the HTTP contract:
  * - learner answers on refusal carry only "This case is not ready yet.
  *   Ask your faculty." — the precise reason (missing/damaged/older) goes
  *   to faculty preview and the server log (`console.warn` below);
@@ -35,10 +35,8 @@ import {
   verifyRef,
   type BundleFileRef,
   type Resolution,
-} from "../built-bundle-resolution.js";
-import { pediatricianClinicalApprovalCounts } from "../scenario-review-promotion.js";
-
-export { BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX } from "../built-bundle-resolution.js";
+} from "@openclinxr/case-approval";
+import { pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
 
 const SCENARIO_SLUG = /^[a-z0-9][a-z0-9_-]{0,127}$/u;
 

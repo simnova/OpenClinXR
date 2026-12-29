@@ -31,7 +31,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RUNS_DIR, projectLodManifestForLearner } from "./built-bundle-resolution.js";
+import { projectLodManifestForLearner, runsDirOf } from "@openclinxr/case-approval";
 
 const SOURCE_SHA = "a".repeat(64);
 
@@ -73,10 +73,10 @@ describe("projectLodManifestForLearner (P3)", () => {
     }
   });
 
-  it.skipIf(!existsSync(join(DEFAULT_RUNS_DIR, "g1_unknown_proof_v1", "g1_unknown_proof_v1__v1__patient_g1_proof_v1", "humanoid_lod", "catalog", "manifest.json")))(
+  it.skipIf(!existsSync(join(runsDirOf({}), "g1_unknown_proof_v1", "g1_unknown_proof_v1__v1__patient_g1_proof_v1", "humanoid_lod", "catalog", "manifest.json")))(
     "the G1 bundle manifest projects to itself, so the loader result is identical before and after",
     () => {
-      const path = join(DEFAULT_RUNS_DIR, "g1_unknown_proof_v1", "g1_unknown_proof_v1__v1__patient_g1_proof_v1", "humanoid_lod", "catalog", "manifest.json");
+      const path = join(runsDirOf({}), "g1_unknown_proof_v1", "g1_unknown_proof_v1__v1__patient_g1_proof_v1", "humanoid_lod", "catalog", "manifest.json");
       const manifest = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
       expect(projectLodManifestForLearner(manifest)).toEqual(manifest);
     },
@@ -132,11 +132,46 @@ describe("projectLodManifestForLearner (P3)", () => {
       ["unavailable duplicates a region", (c) => { c["unavailableRegions"] = [{ name: "face", fallbackTier: "full", reason: "regional-build-unavailable" }]; }],
       ["roomSatisfied duplicate", (c) => { c["roomSatisfiedRegions"] = ["hand", "hand"]; }],
       ["missing tiers.room", (c) => { delete (c["tiers"] as Record<string, unknown>)["room"]; }],
+      ["anatomyProfile number", (c) => { c["anatomyProfile"] = 7; }],
+      ["source and full bytes zero", (c) => { (c["source"] as Record<string, unknown>)["bytes"] = 0; ((c["tiers"] as Record<string, Record<string, unknown>>)["full"]!)["bytes"] = 0; }],
+      ["source sha256 not hex64", (c) => { (c["source"] as Record<string, unknown>)["sha256"] = "xyz"; }],
+      ["source not a record", (c) => { c["source"] = "person.glb"; }],
+      ["tiers.full sha differs from source", (c) => { ((c["tiers"] as Record<string, Record<string, unknown>>)["full"]!)["sha256"] = "f".repeat(64); }],
+      ["tier triangles non-integer", (c) => { ((c["tiers"] as Record<string, Record<string, unknown>>)["room"]!)["triangles"] = 1.5; }],
+      ["region url wrong", (c) => { ((c["regions"] as Record<string, Record<string, unknown>>)["face"]!)["url"] = "regions/evil.bin"; }],
+      ["region bytes zero", (c) => { ((c["regions"] as Record<string, Record<string, unknown>>)["face"]!)["bytes"] = 0; }],
+      ["region sha256 not hex64", (c) => { ((c["regions"] as Record<string, Record<string, unknown>>)["face"]!)["sha256"] = "xyz"; }],
+      ["region entry not a record", (c) => { (c["regions"] as Record<string, unknown>)["face"] = "regions/face.bin"; }],
+      ["regions not a record", (c) => { c["regions"] = []; }],
+      ["roomSatisfiedRegions not an array", (c) => { c["roomSatisfiedRegions"] = "hand"; }],
+      ["roomSatisfiedRegions secret token", (c) => { c["roomSatisfiedRegions"] = ["SENTINELP3SECRET"]; }],
+      ["unavailableRegions not an array", (c) => { c["unavailableRegions"] = { name: "foot" }; }],
+      ["unavailable fallbackTier room", (c) => { ((c["unavailableRegions"] as Array<Record<string, unknown>>)[0]!)["fallbackTier"] = "room"; }],
+      ["unavailable name secret token", (c) => { ((c["unavailableRegions"] as Array<Record<string, unknown>>)[0]!)["name"] = "SENTINELP3SECRET"; }],
+      ["unavailable duplicates roomSatisfied", (c) => { c["unavailableRegions"] = [{ name: "hand", fallbackTier: "full", reason: "regional-build-unavailable" }]; }],
+      ["unavailable entry not a record", (c) => { c["unavailableRegions"] = ["foot"]; }],
     ];
     for (const [label, mutate] of cases) {
       const catalog = validCatalog();
       mutate(catalog);
       expect(() => projectLodManifestForLearner(catalog), label).toThrow();
+    }
+  });
+
+  it("runsDirOf uses the explicit dir, then the env override, then the default runs directory", () => {
+    const saved = process.env["OPENCLINXR_RECIPE_RUNS_DIR"];
+    try {
+      delete process.env["OPENCLINXR_RECIPE_RUNS_DIR"];
+      expect(runsDirOf({})).toBe("/Volumes/files/openclinxr-assets/store/recipe-runs");
+      process.env["OPENCLINXR_RECIPE_RUNS_DIR"] = "/tmp/sp3-runs";
+      expect(runsDirOf({})).toBe("/tmp/sp3-runs");
+      expect(runsDirOf({ runsDir: "/tmp/sp3-explicit" })).toBe("/tmp/sp3-explicit");
+    } finally {
+      if (saved === undefined) {
+        delete process.env["OPENCLINXR_RECIPE_RUNS_DIR"];
+      } else {
+        process.env["OPENCLINXR_RECIPE_RUNS_DIR"] = saved;
+      }
     }
   });
 });

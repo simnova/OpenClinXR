@@ -163,6 +163,7 @@
     "@openclinxr/api": "link:apps/api",
     "@openclinxr/asset-registry": "link:packages/openclinxr/asset-registry",
     "@openclinxr/capability-gateway": "link:packages/openclinxr/capability-gateway",
+    "@openclinxr/case-approval": "link:packages/openclinxr/case-approval",
     "@openclinxr/compute-slots": "link:packages/openclinxr/compute-slots",
     "@openclinxr/data-mongodb": "link:packages/openclinxr/data-mongodb",
     "@openclinxr/data-sources-mongoose-models": "link:packages/openclinxr/data-sources-mongoose-models",

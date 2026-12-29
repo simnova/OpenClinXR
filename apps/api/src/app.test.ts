@@ -13,7 +13,8 @@ import type {
   ApiScenarioReviewDecisionRecord,
   ApiStationRunQueueSnapshot,
 } from "@openclinxr/rest";
-import { authoredScenarioContentIdentity, createOpenClinXrApiProtocolPosture } from "@openclinxr/rest";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
+import { createOpenClinXrApiProtocolPosture } from "@openclinxr/rest";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import {
@@ -5650,13 +5651,13 @@ describe("a scenario becomes exam-eligible only by passing review, never by asse
 
 describe("promotion does not advance a governance claim without recording its basis (#42)", () => {
   /**
-   * PLANTED CONTRACTS (#42). `validationStage` is CLAIM-BEARING: `claim-language.ts:68`
-   * renders `stage_1_expert_reviewed` to a learner-visible "Expert reviewed for prototype use."
+   * PLANTED CONTRACTS (#42). `validationStage` is CLAIM-BEARING: the claim-language
+   * module renders `stage_1_expert_reviewed` to a learner-visible "Expert reviewed for prototype use."
    *
-   * `persistAuthoredScenarioReviewPromotion` advances stage_0 → stage_1 as a side effect of a status
-   * transition (`scenario-review-promotion.ts:75-78`). It is there for a real reason: `validators.ts`
-   * :157-161 refuses an approved scenario still at stage_0, so without the bump a legitimately
-   * reviewed case cannot be persisted approved at all.
+   * `persistAuthoredScenarioReviewPromotion` (in `@openclinxr/case-approval`) advances
+   * stage_0 → stage_1 as a side effect of a status transition. It is there for a real
+   * reason: the scenario validators refuse an approved scenario still at stage_0, so
+   * without the bump a legitimately reviewed case cannot be persisted approved at all.
    *
    * The objection is NOT that the value is wrong. Four named reviewers approving four gates is a
    * defensible basis for that copy, and since #41 the gates cannot be client-asserted, so an advance

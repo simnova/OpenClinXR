@@ -11,7 +11,7 @@
  * holds (its `casePointer`) edits that case field; anything else upserts
  * a pick with source "person".
  */
-import { authoredScenarioContentIdentity } from "@openclinxr/rest";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { caseFieldForFactoryRecipePick, caseValueHoldsFactoryRecipePick } from "@openclinxr/shared-schemas";
 import type { FactoryRecipePick, Scenario } from "@openclinxr/shared-schemas";
 import { WriteBackError } from "./write-back.js";

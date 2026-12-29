@@ -1,0 +1,124 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/asset-registry",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "resolveEnvironmentShellDescriptor",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/case-approval",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "projectLodManifestForLearner",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "runsDirOf",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/domain",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "authoredContentIdentity",
+        "kind": "runtime"
+      },
+      {
+        "name": "authoredContentIdentityEvidenceRef",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-stations",
+    "entrypoint": "./room-layout",
+    "names": [
+      {
+        "name": "RoomGlbFrame",
+        "kind": "type"
+      },
+      {
+        "name": "RoomLayoutPlan",
+        "kind": "type"
+      },
+      {
+        "name": "measureRoomGlbFrame",
+        "kind": "runtime"
+      },
+      {
+        "name": "roomLayoutCoordinates",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/graphql",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AdminGraphqlScenario",
+        "kind": "type"
+      },
+      {
+        "name": "AdminGraphqlScenarioStatus",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./scenario-bank",
+    "names": [
+      {
+        "name": "scenarioBank",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/shared-schemas",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ReviewerSpecialty",
+        "kind": "type"
+      },
+      {
+        "name": "Scenario",
+        "kind": "type"
+      },
+      {
+        "name": "caseNeedsPediatricianClinicalSignoff",
+        "kind": "runtime"
+      },
+      {
+        "name": "childSafetyProblems",
+        "kind": "runtime"
+      },
+      {
+        "name": "pediatricianClinicalSignoffProblem",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

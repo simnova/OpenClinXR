@@ -1,7 +1,6 @@
 {
   "entrypoints": {
     ".": [
-      "AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX",
       "ApiApp",
       "ApiAppContext",
       "ApiAppOptions",
@@ -39,13 +38,10 @@
       "ApiUiXrRuntimeEvidenceConsumerWorkflowSummary",
       "FACTORY_RUN_ROLLUP_REL",
       "FACULTY_COMPILE_LOCKS_DIR",
-      "MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR",
       "OpenClinXrApiProtocolPosture",
       "OpenClinXrApiProtocolSupport",
       "RuntimeReviewPacket",
       "RuntimeTraceEvents",
-      "STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR",
-      "authoredScenarioContentIdentity",
       "compileLocksPathFor",
       "createBunRealtimeVoiceGatewayPostureInputFromEnvironment",
       "createBunServerConfig",

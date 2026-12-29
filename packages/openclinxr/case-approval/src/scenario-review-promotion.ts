@@ -3,18 +3,45 @@ import {
   type AdminGraphqlScenario,
   AdminGraphqlScenarioStatus,
 } from "@openclinxr/graphql";
-import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   caseNeedsPediatricianClinicalSignoff,
   childSafetyProblems,
   pediatricianClinicalSignoffProblem,
+  type ReviewerSpecialty,
   type Scenario,
 } from "@openclinxr/shared-schemas";
 import {
   BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX,
   snapshotCompleteBundleForScenario,
 } from "./built-bundle-resolution.js";
+
+/**
+ * The only decision-record fields and store methods these rules read or
+ * write. A caller's own record/store type (for example rest's persistence
+ * sink) satisfies these shapes structurally, with no cast: extra fields
+ * and methods on the caller's types are simply not named here.
+ */
+export type CaseApprovalReviewerRole = "clinical" | "psychometric" | "legal" | "simulationQa";
+
+export type CaseApprovalReviewDecisionRecord = {
+  scenarioId: string;
+  version: number;
+  reviewerRole: CaseApprovalReviewerRole;
+  reviewerId: string;
+  reviewerSpecialty?: ReviewerSpecialty;
+  decision: "approved" | "changes_requested";
+  evidenceRefs: string[];
+  reviewedAt: string;
+  authoredContentIdentity?: string;
+};
+
+export type CaseApprovalPersistenceSink = {
+  listAuthoredScenarios?: () => Promise<Scenario[]> | Scenario[];
+  getAuthoredScenario?: (scenarioId: string) => Promise<Scenario | undefined> | Scenario | undefined;
+  listScenarioReviewDecisions?: () => Promise<CaseApprovalReviewDecisionRecord[]> | CaseApprovalReviewDecisionRecord[];
+  saveAuthoredScenario?: (scenario: Scenario) => Promise<void> | void;
+};
 
 /**
  * Canonical authored-content identity is the one shared function in
@@ -43,21 +70,21 @@ export function authoredContentIdentityFromEvidenceRefs(evidenceRefs: readonly s
 }
 
 export function authoredContentIdentityFromDecision(
-  record: ApiScenarioReviewDecisionRecord,
+  record: CaseApprovalReviewDecisionRecord,
 ): string | undefined {
   const fromRefs = authoredContentIdentityFromEvidenceRefs(record.evidenceRefs);
   if (fromRefs !== undefined) {
     return fromRefs;
   }
-  const extra = (record as { authoredContentIdentity?: unknown }).authoredContentIdentity;
+  const extra = record.authoredContentIdentity;
   return typeof extra === "string" && extra.length > 0 ? extra : undefined;
 }
 
-export async function bindScenarioReviewDecisionToAuthoredIdentity(
-  record: ApiScenarioReviewDecisionRecord,
+export async function bindScenarioReviewDecisionToAuthoredIdentity<TRecord extends CaseApprovalReviewDecisionRecord>(
+  record: TRecord,
   listedScenario: AdminGraphqlScenario,
-  persistence: ApiPersistenceSink,
-): Promise<ApiScenarioReviewDecisionRecord> {
+  persistence: CaseApprovalPersistenceSink,
+): Promise<TRecord> {
   const persisted = await findAuthoredScenarioDocument(
     persistence,
     listedScenario.scenarioId,
@@ -92,10 +119,10 @@ export async function bindScenarioReviewDecisionToAuthoredIdentity(
  * behaviour: the case-text approval stands and play refuses until a
  * reviewed build exists.
  */
-export async function bindBuiltBundleIdentityToReviewDecision(
-  record: ApiScenarioReviewDecisionRecord,
-  persistence: ApiPersistenceSink,
-): Promise<ApiScenarioReviewDecisionRecord> {
+export async function bindBuiltBundleIdentityToReviewDecision<TRecord extends CaseApprovalReviewDecisionRecord>(
+  record: TRecord,
+  persistence: CaseApprovalPersistenceSink,
+): Promise<TRecord> {
   record.evidenceRefs = record.evidenceRefs.filter(
     (ref) => !ref.startsWith(BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX),
   );
@@ -138,7 +165,7 @@ function scenarioStatusForReview(review: AdminGraphqlScenario["review"]): AdminG
 }
 
 function gateLabelForCurrentIdentityDecision(
-  latest: ApiScenarioReviewDecisionRecord | undefined,
+  latest: CaseApprovalReviewDecisionRecord | undefined,
   fallback: string,
 ): string {
   if (latest !== undefined) {
@@ -149,7 +176,7 @@ function gateLabelForCurrentIdentityDecision(
 
 export function applyIdentityBoundReviewGates(
   scenario: AdminGraphqlScenario,
-  records: readonly ApiScenarioReviewDecisionRecord[],
+  records: readonly CaseApprovalReviewDecisionRecord[],
   currentIdentity: string,
 ): AdminGraphqlScenario {
   const matching = records
@@ -158,7 +185,7 @@ export function applyIdentityBoundReviewGates(
     .slice()
     .sort((left, right) => Date.parse(left.reviewedAt) - Date.parse(right.reviewedAt));
 
-  const latestByRole = new Map<ApiScenarioReviewDecisionRecord["reviewerRole"], ApiScenarioReviewDecisionRecord>();
+  const latestByRole = new Map<CaseApprovalReviewDecisionRecord["reviewerRole"], CaseApprovalReviewDecisionRecord>();
   for (const record of matching) {
     latestByRole.set(record.reviewerRole, record);
   }
@@ -226,9 +253,9 @@ export type ValidationStageBasis = {
     "exam_equivalence",
   ];
   justifyingDecisions: ReadonlyArray<{
-    reviewerRole: ApiScenarioReviewDecisionRecord["reviewerRole"];
+    reviewerRole: CaseApprovalReviewDecisionRecord["reviewerRole"];
     reviewerId: string;
-    reviewerSpecialty?: ApiScenarioReviewDecisionRecord["reviewerSpecialty"];
+    reviewerSpecialty?: CaseApprovalReviewDecisionRecord["reviewerSpecialty"];
     decision: "approved";
     reviewedAt: string;
     evidenceRefs: readonly string[];
@@ -260,11 +287,11 @@ function toDomainReviewGate(state: string): DomainReviewGate {
 }
 
 async function findAuthoredScenarioDocument(
-  persistence: Pick<ApiPersistenceSink, "listAuthoredScenarios" | "getAuthoredScenario">,
+  persistence: Pick<CaseApprovalPersistenceSink, "listAuthoredScenarios" | "getAuthoredScenario">,
   scenarioId: string,
   version: number,
 ): Promise<Scenario | undefined> {
-  const listed = (await Promise.resolve(persistence.listAuthoredScenarios?.() ?? [])) as Scenario[];
+  const listed = await Promise.resolve(persistence.listAuthoredScenarios?.() ?? []);
   const exact = listed.find((candidate) => candidate.scenarioId === scenarioId && candidate.version === version);
   if (exact) return exact;
   // Fallback: latest by id when list is sparse (some sinks only implement getAuthoredScenario).
@@ -279,7 +306,7 @@ async function findAuthoredScenarioDocument(
  * stage_1 with an empty or partial basis.
  */
 async function buildStage1ValidationStageBasis(
-  persistence: Pick<ApiPersistenceSink, "listScenarioReviewDecisions">,
+  persistence: Pick<CaseApprovalPersistenceSink, "listScenarioReviewDecisions">,
   scenarioId: string,
   version: number,
   currentIdentity: string,
@@ -297,13 +324,13 @@ async function buildStage1ValidationStageBasis(
     .sort((left, right) => Date.parse(left.reviewedAt) - Date.parse(right.reviewedAt));
 
   // Latest approved decision per gate role (re-review after changes_requested is allowed).
-  const latestByRole = new Map<ApiScenarioReviewDecisionRecord["reviewerRole"], ApiScenarioReviewDecisionRecord>();
+  const latestByRole = new Map<CaseApprovalReviewDecisionRecord["reviewerRole"], CaseApprovalReviewDecisionRecord>();
   for (const record of records) {
     latestByRole.set(record.reviewerRole, record);
   }
 
   const justifyingDecisions = STAGE1_GATE_ROLES.map((role) => latestByRole.get(role)).filter(
-    (record): record is ApiScenarioReviewDecisionRecord => record !== undefined,
+    (record): record is CaseApprovalReviewDecisionRecord => record !== undefined,
   );
   if (justifyingDecisions.length !== STAGE1_GATE_ROLES.length) {
     return undefined;
@@ -347,7 +374,7 @@ async function buildStage1ValidationStageBasis(
  * No basis ⇒ no advance (do not invent attribution).
  */
 async function nextGovernanceForPromotion(
-  persistence: ApiPersistenceSink,
+  persistence: CaseApprovalPersistenceSink,
   base: Scenario,
   domainStatus: DomainScenarioStatus,
   currentIdentity: string,
@@ -398,7 +425,7 @@ function findBankFixtureScenario(scenarioId: string, version: number): Scenario 
  * saving only warns.
  */
 export async function childSafetyApprovalProblems(
-  persistence: ApiPersistenceSink,
+  persistence: CaseApprovalPersistenceSink,
   listedScenario: { scenarioId: string; version: number } & Record<string, unknown>,
 ): Promise<string[]> {
   const complete =
@@ -417,7 +444,7 @@ export async function childSafetyApprovalProblems(
  * in shared-schemas.
  */
 export async function pediatricianSignoffProblemForScenario(
-  persistence: ApiPersistenceSink,
+  persistence: CaseApprovalPersistenceSink,
   listedScenario: { scenarioId: string; version: number } & Record<string, unknown>,
   reviewerSpecialty: unknown,
 ): Promise<string | undefined> {
@@ -438,7 +465,7 @@ export async function pediatricianSignoffProblemForScenario(
  */
 export function pediatricianClinicalApprovalCounts(
   scenario: Scenario,
-  records: readonly ApiScenarioReviewDecisionRecord[],
+  records: readonly CaseApprovalReviewDecisionRecord[],
 ): boolean {
   if (!caseNeedsPediatricianClinicalSignoff(scenario)) return true;
   const identity = authoredContentIdentity(scenario);
@@ -457,7 +484,7 @@ export function pediatricianClinicalApprovalCounts(
  * Clone-on-first-review for bank fixtures; no-op when save is unavailable or no base exists.
  */
 export async function persistAuthoredScenarioReviewPromotion(
-  persistence: ApiPersistenceSink,
+  persistence: CaseApprovalPersistenceSink,
   nextScenario: AdminGraphqlScenario,
 ): Promise<AdminGraphqlScenario> {
   const records = await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? []);
@@ -588,7 +615,7 @@ function identityIgnoringValidationClaim(scenario: Scenario): string {
  * that copy is exactly this content once the validation claim is removed.
  */
 export async function coerceAuthoredScenarioWriteAgainstStore(
-  persistence: Pick<ApiPersistenceSink, "listAuthoredScenarios" | "getAuthoredScenario">,
+  persistence: Pick<CaseApprovalPersistenceSink, "listAuthoredScenarios" | "getAuthoredScenario">,
   scenario: Scenario,
 ): Promise<Scenario> {
   if (!clientClaimsValidationStage(scenario)) {

@@ -78,14 +78,14 @@ import type {
   RuntimeReviewPacket,
   RuntimeTraceEvents,
 } from "./api-types.js";
-import { completeBundleIdentityForScenario } from "./built-bundle-resolution.js";
+import { completeBundleIdentityForScenario } from "@openclinxr/case-approval";
 import {
   appendAssembledExamFacultyDispositionCommand,
   facultyDispositionConflictBody,
   facultyDispositionStores,
   readAssembledExamFacultyDisposition,
 } from "./routes/faculty-disposition-service/index.js";
-import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, childSafetyApprovalProblems, pediatricianSignoffProblemForScenario, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
+import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, childSafetyApprovalProblems, pediatricianSignoffProblemForScenario, persistAuthoredScenarioReviewPromotion } from "@openclinxr/case-approval";
 
 /** Route-level helpers shared by the per-domain route modules (composition-root migration). */
 

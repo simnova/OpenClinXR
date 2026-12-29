@@ -26,7 +26,7 @@ import { join } from "node:path";
 
 import type { Scenario } from "@openclinxr/shared-schemas";
 import type { ApiPersistenceSink } from "./api-types.js";
-import { pinFromDecisions, type Resolution, type ResolvedActor, type ServedLayout, resolveBundleForScenario, runsDirOf } from "./built-bundle-resolution.js";
+import { pinFromDecisions, type Resolution, type ResolvedActor, type ServedLayout, resolveBundleForScenario, runsDirOf } from "@openclinxr/case-approval";
 import type { ExamMovementId, ExamRequestPosture } from "./exam-request-detection.js";
 
 export type MotionPosture = ExamRequestPosture;

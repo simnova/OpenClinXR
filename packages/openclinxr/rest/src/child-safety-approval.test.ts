@@ -14,7 +14,7 @@ import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openc
 import { routeById } from "@openclinxr/rest/route-catalog";
 import { registerAdminGraphqlRoutes } from "@openclinxr/rest";
 import { registerAuthoringRoutes } from "@openclinxr/rest";
-import { authoredScenarioContentIdentity } from "@openclinxr/rest";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 
 const PROPOSALS_PATH = "/internal/scenario-proposals";
 const NOW = "2026-12-27T12:00:00.000Z";

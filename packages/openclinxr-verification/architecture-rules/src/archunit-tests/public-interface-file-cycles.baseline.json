@@ -57,19 +57,13 @@
     "packages/openclinxr/rest/src/routes/admin-graphql-routes.ts",
     "packages/openclinxr/rest/src/routes/assembled-exam-review-routes.ts",
     "packages/openclinxr/rest/src/routes/assembled-exam-run-routes.ts",
-    "packages/openclinxr/rest/src/routes/authoring-routes.ts",
-    "packages/openclinxr/rest/src/routes/built-bundle-routes.ts",
     "packages/openclinxr/rest/src/routes/capability-job-routes.ts",
     "packages/openclinxr/rest/src/routes/encounter-session-routes.ts",
     "packages/openclinxr/rest/src/routes/exam-routes.ts",
     "packages/openclinxr/rest/src/routes/review-routes.ts",
     "packages/openclinxr/rest/src/routes/runtime-evidence-routes.ts",
-    "packages/openclinxr/rest/src/routes/scenario-proposal/approve.ts",
-    "packages/openclinxr/rest/src/routes/scenario-proposal/index.ts",
-    "packages/openclinxr/rest/src/routes/scenario-proposal/routes.ts",
     "packages/openclinxr/rest/src/routes/scenario-scene-generation-routes.ts",
-    "packages/openclinxr/rest/src/routes/session-routes.ts",
-    "packages/openclinxr/rest/src/scenario-review-promotion.ts"
+    "packages/openclinxr/rest/src/routes/session-routes.ts"
   ],
   [
     "packages/openclinxr/rest/src/api-types.ts",

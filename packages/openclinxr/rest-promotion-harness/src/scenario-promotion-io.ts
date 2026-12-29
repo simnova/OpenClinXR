@@ -13,7 +13,7 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import { isRecord, reviewStatesFromRecord } from "./promotion-io-validation.js";
 import { authoredContentIdentityEvidenceRef } from "@openclinxr/domain";
-import { authoredScenarioContentIdentity } from "@openclinxr/rest";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 
 export const BLUEPRINT_ID = "step2cs-seed";
 export const IN_PROCESS_ORIGIN = "http://in-process.openclinxr.local";

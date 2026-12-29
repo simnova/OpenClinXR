@@ -1,9 +1,8 @@
 import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import { createActorDialogueModelGateway } from "@openclinxr/model-gateway";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { 
-  AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
-  authoredScenarioContentIdentity,
   createBunRealtimeVoiceGatewayPostureInputFromEnvironment,
   createBunServerConfig,
   createOpenClinXrApiProtocolPostureFromEnvironment,
@@ -651,7 +650,7 @@ describe("OpenClinXR API startup", () => {
             comments: "Clinical review recorded in the default startup sink.",
             evidenceRefs: [
               "evidence:peds:clinical:startup",
-              `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${startupReviewIdentity()}`,
+              `authoredContentIdentity:${startupReviewIdentity()}`,
             ],
           },
         },

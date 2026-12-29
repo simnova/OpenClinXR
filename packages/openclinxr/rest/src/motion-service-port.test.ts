@@ -1,7 +1,6 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it, vi } from "vitest";
-import type { ResolvedActor } from "./built-bundle-resolution.js";
-import type { ServedLayout } from "./built-bundle-resolution.js";
+import type { ResolvedActor, ServedLayout } from "@openclinxr/case-approval";
 import {
   createHttpMotionServicePort,
   createRestingPosePort,

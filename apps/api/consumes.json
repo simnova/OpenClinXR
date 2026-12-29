@@ -79,6 +79,17 @@
     ]
   },
   {
+    "provider": "@openclinxr/case-approval",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "authoredScenarioContentIdentity",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/config-rolldown",
     "entrypoint": ".",
     "names": [
@@ -263,14 +274,6 @@
         "kind": "type"
       },
       {
-        "name": "AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX",
-        "kind": "runtime"
-      },
-      {
-        "name": "authoredScenarioContentIdentity",
-        "kind": "runtime"
-      },
-      {
         "name": "compileLocksPathFor",
         "kind": "runtime"
       },
@@ -304,10 +307,6 @@
       },
       {
         "name": "isApiFetchRequestLike",
-        "kind": "runtime"
-      },
-      {
-        "name": "MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR",
         "kind": "runtime"
       },
       {
@@ -417,10 +416,6 @@
       {
         "name": "RuntimeTraceEvents",
         "kind": "type"
-      },
-      {
-        "name": "STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR",
-        "kind": "runtime"
       },
       {
         "name": "toAdminGraphqlScenario",

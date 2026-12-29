@@ -36,13 +36,12 @@ import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documen
 import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import {
-  AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
   ApiApplication,
   type ApiPersistenceSink,
   type ApiScenarioReviewDecisionRecord,
   type ApiScenarioReviewerRole,
-  authoredScenarioContentIdentity,
   registerAdminGraphqlRoutes,
   registerAuthoringRoutes,
   registerExamRoutes,
@@ -380,7 +379,7 @@ describe("a model proposal reaches authoring only after faculty approval", () =>
               comments: `${reviewerRole} gate approved for local formative review.`,
               evidenceRefs: [
                 `evidence:proposal:${reviewerRole}`,
-                `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${identity}`,
+                `authoredContentIdentity:${identity}`,
               ],
             },
           },

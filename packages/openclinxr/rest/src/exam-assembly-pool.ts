@@ -1,7 +1,7 @@
 import type { ApiPersistenceSink } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
-import { pediatricianClinicalApprovalCounts } from "./scenario-review-promotion.js";
+import { pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
 
 /**
  * Assembly pool = fixture bank UNION persisted authored scenarios.
