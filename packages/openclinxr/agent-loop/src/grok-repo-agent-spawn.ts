@@ -3,7 +3,6 @@
  * using role-harness-policy model tiers (continuously synced via pnpm agent:harness:sync).
  */
 
-import type { GrokSubagentType } from "./grok-tier-routing.js";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +12,6 @@ import {
   GROK_WORKER_MODEL,
   getRepoRoleHarnessPolicy,
   getRolePathScope,
-  repoRoleHarnessPolicies,
   resolveHarnessModelSpec,
   type BackgroundAgentPolicyTier,
   type BackgroundAgentReasoningEffort,
@@ -33,6 +31,8 @@ import {
   WORKER_STATUS_REPORTING_DIRECTIVE,
   WORKER_TONE_DIRECTIVE,
 } from "@agent-loop-lib/worker-directives";
+
+export type GrokSubagentType = "explore" | "plan" | "general-purpose";
 
 export type GrokRepoAgentSpawnSurface = "grok_native_spawn_subagent" | "composer_main_thread";
 
@@ -77,17 +77,6 @@ export type GrokRepoAgentSpawnSpec = {
   multimodal?: boolean;
 };
 
-export type GrokRepoAgentSpawnRegistryReport = {
-  schemaVersion: "openclinxr.grok-repo-agent-spawn-registry.v1";
-  generatedAt: string;
-  harness: "grok_only";
-  posture: "aligned" | "degraded" | "blocked";
-  roleCount: number;
-  policiesCount: number;
-  checks: Array<{ checkId: string; passed: boolean; note: string }>;
-  agents: GrokRepoAgentSpawnSpec[];
-};
-
 export {
   WORKER_OUTPUT_BUDGET_DIRECTIVE,
   WORKER_PLANTED_CONTRACT_DIRECTIVE,
@@ -95,16 +84,6 @@ export {
   WORKER_STATUS_REPORTING_DIRECTIVE,
   WORKER_TONE_DIRECTIVE,
 } from "@agent-loop-lib/worker-directives";
-export {
-  GROK_SUBAGENTS_ENV,
-  LARGE_TASK_ORCHESTRATION_SKILL,
-  WORKER_HEADLESS_DISPATCH_FLAGS,
-  formatWorkerHeadlessDispatchFlags,
-  formatWorkerHeadlessEnvPrefix,
-  looksLikeLargeParallelTask,
-  OPENCLINXR_JOB_TMP_CONVENTION,
-  OPENCLINXR_WORKER_ENV,
-} from "./worker-launch-config.js";
 import {
   GROK_SUBAGENTS_ENV,
   LARGE_TASK_ORCHESTRATION_SKILL,
@@ -113,10 +92,10 @@ import {
   OPENCLINXR_WORKER_ENV,
 } from "./worker-launch-config.js";
 
-export const GROK_REPO_AGENT_SPAWN_SAFEGUARDS = [
+const GROK_REPO_AGENT_SPAWN_SAFEGUARDS = [
   "Spawn only repo-defined roles from agents/** with charter.md + memory.md + index.json.",
   "Never use Cursor Task for repo-agent consults; use native spawn_subagent with role-mapped subagent_type.",
-  "Never spawn bare harness general-purpose/explore/plan for product delivery without a mapped repo role (assertDeliveryRoleMapped); use pnpm grok:agent:spawn-spec --role <roleId>.",
+  "Never spawn bare harness general-purpose/explore/plan for product delivery without a mapped repo role; use pnpm grok:agent:spawn-spec --role <roleId>.",
   "Regenerate pointers after policy changes: pnpm agent:harness:sync.",
   "Frontier roles (vp-engineering-delivery) stay on Composer/grok-build — do not spawn as cheap subagents.",
   "After spawn, run pnpm grok:tier:post-slice and pnpm agent:memory:append when the role learns something durable.",
@@ -133,28 +112,6 @@ const skillPaths: Record<RepoWorkflowSkillId, string> = {
   "ant-design-cli-skill": ".agents/skills/antd/SKILL.md",
 };
 
-export const GROK_REPO_AGENT_CONSULT_DEFAULTS: Record<string, string[]> = {
-  orchestration: ["chief-coordinator"],
-  drift: ["openclaw-drift-police", "implementation-plan-gap-attacker"],
-  planning: ["implementation-planning-lead"],
-  xr: ["xr-systems-architect"],
-  assets: ["asset-pipeline-lead", "rigging-animation-specialist"],
-  clinical: ["pediatrics-physician", "clinical-safety-critic"],
-  license: ["license-provenance-specialist"],
-  realism: ["visual-realism-adversary", "productivity-skeptic"],
-  leadership: ["vp-engineering-delivery"],
-  architecture: ["architect"],
-  topology: ["architect"],
-  docs_warehouse: ["archivist"],
-  archive: ["archivist"],
-  pmo: ["pmo"],
-  temporal: ["pmo"],
-  hygiene: ["pmo"],
-  cadence: ["pmo", "hrbp"],
-  temporal_decision: ["pmo"],
-  temporal_review: ["pmo", "openclaw-drift-police"],
-  workaround: ["pmo", "openclaw-drift-police"],
-};
 
 export function resolveGrokSpawnSurfaceForPolicy(policy: RepoRoleHarnessPolicy): {
   grokSubagentType: GrokSubagentType | null;
@@ -289,17 +246,14 @@ export function buildRepoAgentSpawnPrompt(input: {
  * even with an empty task string — measured 2026-09-01: text-only DeepSeek flash
  * 400 "This model does not support image". DeepSeek HOLD 2026-09-10. Never nemotron.
  */
-export const VISION_INFER_ROLE_IDS: ReadonlySet<string> = new Set([
+const VISION_INFER_ROLE_IDS: ReadonlySet<string> = new Set([
   "visual-realism-adversary",
   "productivity-skeptic",
   "imagine-trellis",
   "implementation-plan-gap-attacker",
 ]);
 
-/** @deprecated DeepSeek HOLD 2026-09-10. Vision stays on GROK_WORKER_MODEL. */
-export const DEEPSEEK_FLASH_VISION_MODEL = GROK_WORKER_MODEL;
-
-export function requiresMultimodalReasoning(roleId: string, task?: string, files?: readonly string[]): boolean {
+function requiresMultimodalReasoning(roleId: string, task?: string, files?: readonly string[]): boolean {
   if (VISION_INFER_ROLE_IDS.has(roleId)) {
     return true;
   }
@@ -408,90 +362,4 @@ export function buildGrokRepoAgentSpawnSpec(input: {
     safeguards: GROK_REPO_AGENT_SPAWN_SAFEGUARDS,
     multimodal: isMultimodal,
   };
-}
-
-export function recommendRepoAgentsForConsult(consultKind: keyof typeof GROK_REPO_AGENT_CONSULT_DEFAULTS): string[] {
-  return GROK_REPO_AGENT_CONSULT_DEFAULTS[consultKind] ?? ["chief-coordinator"];
-}
-
-export function buildGrokRepoAgentSpawnRegistry(input: {
-  roles: Array<{ roleId: string; roleDir: string; group: string }>;
-  generatedAt?: string;
-}): GrokRepoAgentSpawnRegistryReport {
-  const agents = input.roles.map((role) => buildGrokRepoAgentSpawnSpec(role));
-  const policyIds = new Set(repoRoleHarnessPolicies.map((p) => p.roleId));
-  const roleIds = new Set(input.roles.map((r) => r.roleId));
-  const missingPolicy = input.roles.filter((r) => !policyIds.has(r.roleId)).map((r) => r.roleId);
-  const orphanPolicies = repoRoleHarnessPolicies.filter((p) => !roleIds.has(p.roleId)).map((p) => p.roleId);
-  const frontierOnSubagent = agents.filter(
-    (a) => a.policyTier === "frontier_thinking" && a.spawnSubagentCall !== null,
-  );
-
-  const checks = [
-    {
-      checkId: "all_roles_have_policy",
-      passed: missingPolicy.length === 0,
-      note: missingPolicy.length === 0 ? "ok" : `Missing policy: ${missingPolicy.join(", ")}`,
-    },
-    {
-      checkId: "all_policies_have_role_dir",
-      passed: orphanPolicies.length === 0,
-      note: orphanPolicies.length === 0 ? "ok" : `Orphan policies: ${orphanPolicies.join(", ")}`,
-    },
-    {
-      checkId: "frontier_not_spawned_cheap",
-      passed: frontierOnSubagent.length === 0,
-      note: frontierOnSubagent.length === 0 ? "ok" : `Frontier roles incorrectly spawnable: ${frontierOnSubagent.map((a) => a.roleId).join(", ")}`,
-    },
-    {
-      checkId: "scouts_use_appropriate_model",
-      passed: agents
-        .filter((a) => a.policyTier === "fast_bounded")
-        .every((a) => a.grokSubagentType === "explore" && a.model === GROK_WORKER_MODEL),
-      note: "fast_bounded must use explore + muse-spark-1 (DeepSeek HOLD; nemotron is text-only fallback, never the vision default)",
-    },
-    {
-      checkId: "multimodal_uses_deepseek_vision",
-      passed: agents
-        .filter((a) => a.multimodal)
-        .every((a) => a.model === GROK_WORKER_MODEL),
-      note: "Multimodal-reasoning must resolve to muse-spark-1 (vision OK). Never nemotron (text-only) or DeepSeek (HOLD 402). grok-4.6 is escalate only.",
-    },
-  ];
-
-  const failed = checks.filter((c) => !c.passed);
-  const posture: GrokRepoAgentSpawnRegistryReport["posture"] =
-    failed.some((c) => c.checkId === "all_roles_have_policy" || c.checkId === "frontier_not_spawned_cheap")
-      ? "blocked"
-      : failed.length > 0
-        ? "degraded"
-        : "aligned";
-
-  return {
-    schemaVersion: "openclinxr.grok-repo-agent-spawn-registry.v1",
-    generatedAt: input.generatedAt ?? new Date().toISOString(),
-    harness: "grok_only",
-    posture,
-    roleCount: agents.length,
-    policiesCount: repoRoleHarnessPolicies.length,
-    checks,
-    agents,
-  };
-}
-
-export function formatGrokRepoAgentSpawnBrief(spec: GrokRepoAgentSpawnSpec): string {
-  const call = spec.spawnSubagentCall;
-  if (!call) {
-    return `${spec.roleId}: Composer/grok-build only (${spec.model}) — ${spec.writeScopeNote}`;
-  }
-  const iso = call.isolation === "worktree" ? " isolation=worktree" : "";
-  const checklist =
-    spec.parentChecklist.mustPassIsolationToHarness
-      ? " parentChecklist.mustPassIsolationToHarness=true"
-      : "";
-  const worker =
-    call.capability_mode === "read-write"
-      ? ` headlessEnv=${OPENCLINXR_WORKER_ENV.headlessPrefix} ${GROK_SUBAGENTS_ENV.headlessPrefix}`
-      : "";
-  return `${spec.roleId}: spawn_subagent ${call.subagent_type} (${call.capability_mode})${iso}${checklist}${worker} model=${spec.model} — ${spec.policyTier}`;
 }

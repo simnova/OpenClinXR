@@ -42,7 +42,7 @@ Do **not** set `[subagents] default_model` in project config — it overrides pe
 
 ### Tiered delegation ladder (Grok-only)
 
-Full policy: `agents/rules/grok-tier-routing.md` + `packages/openclinxr/agent-loop/src/grok-tier-routing.ts`.
+Full policy: `agents/rules/grok-tier-routing.md`.
 
 | Tier | Model | Surface |
 | --- | --- | --- |

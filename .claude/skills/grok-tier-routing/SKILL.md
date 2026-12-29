@@ -8,7 +8,7 @@ title: Grok Tiered Model Routing and Delegation Safeguards
 authority: agent-methodology
 scope: grok-harness-only
 last-updated: 2026-08-04
-relates-to: .grok/config.toml, agents/rules/grok-harness-usage.md, agents/rules/agent-consult.md, packages/openclinxr/agent-loop/src/grok-tier-routing.ts, agentic-eval docs/CONFIDENCE.md
+relates-to: .grok/config.toml, agents/rules/grok-harness-usage.md, agents/rules/agent-consult.md, agentic-eval docs/CONFIDENCE.md
 ---
 
 # Grok Tiered Model Routing (Harness-Only)
@@ -110,7 +110,7 @@ Work orders embed `repoAgentSpawns` with full `spawn_subagent` payloads.
 
 ## Upgrade triggers (automatic evaluation)
 
-The module `packages/openclinxr/agent-loop/src/grok-tier-routing.ts` encodes triggers including:
+Upgrade triggers include (the former `grok-tier-routing.ts` module was deleted on 2026-12-29; it remains in git history):
 
 - Flash scout returns generic advice without repo paths → tier 2 pro plan
 - Scout omits blueprint-factory Q1/Q4/Q5 language → tier 2
