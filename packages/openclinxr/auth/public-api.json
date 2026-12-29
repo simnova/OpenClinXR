@@ -8,6 +8,7 @@
       "hasFacultyAccess",
       "parseBearerAuthorization",
       "resolveSessionLearnerId",
+      "signExamRoomTicket",
       "verifyAuthToken"
     ]
   }

@@ -1,4 +1,4 @@
 {
-  "ceiling": 8,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 9,
+  "notes": "9 (SIGN1, 2026-12-29): +signExamRoomTicket, consumed in production by @openclinxr/rest (POST /exam-room/tickets). Previously 8, measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
 }

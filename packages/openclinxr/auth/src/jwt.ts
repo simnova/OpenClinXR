@@ -1,7 +1,88 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { AuthIdentity, AuthRole, VerifyTokenInput, VerifyTokenResult } from "./types.js";
 
 const DEFAULT_CLOCK_TOLERANCE_SECONDS = 30;
+
+/** Audience carried only by exam-room tickets; API tokens never carry an audience. */
+const EXAM_ROOM_TICKET_AUDIENCE = "openclinxr-exam-room";
+
+const EXAM_ROOM_TICKET_TTL_SECONDS = 60;
+
+export type ExamRoomTicketPurpose = "learner" | "observer" | "review";
+
+export type SignExamRoomTicketInput = {
+  secret: string;
+  identity: AuthIdentity;
+  purpose: ExamRoomTicketPurpose;
+  room: string;
+  /** Learner scope for the ticket, resolved by the caller from the identity (never from a request body). */
+  learnerId: string;
+  /** Optional issued-at override (unix seconds), for tests. */
+  now?: number;
+};
+
+export type SignExamRoomTicketResult = {
+  ticket: string;
+  /** Expiry as unix seconds (the `exp` claim), 60 seconds after issue. */
+  expiresAt: number;
+};
+
+/**
+ * Sign a short-lived exam-room ticket (HS256, same construction the API token
+ * verifier accepts). The verifier for tickets is deliberately not published
+ * here yet; the room side adds it with its real consumer. Error messages are
+ * fixed codes and never include the secret or the ticket.
+ */
+export function signExamRoomTicket(input: SignExamRoomTicketInput): SignExamRoomTicketResult {
+  const secret = requireNonEmptySecret(input.secret);
+  const subject = typeof input.identity.subject === "string" ? input.identity.subject.trim() : "";
+  if (subject.length === 0) {
+    throw new Error("auth_identity_subject_required");
+  }
+  if (!isAuthRole(input.identity.role)) {
+    throw new Error("auth_identity_role_invalid");
+  }
+  if (!isExamRoomTicketPurpose(input.purpose)) {
+    throw new Error("exam_room_ticket_purpose_invalid");
+  }
+  if ((input.purpose === "observer" || input.purpose === "review") && !hasFacultyAccess(input.identity)) {
+    throw new Error("exam_room_ticket_faculty_role_required");
+  }
+  const room = typeof input.room === "string" ? input.room.trim() : "";
+  if (room.length === 0) {
+    throw new Error("exam_room_ticket_room_required");
+  }
+  const learnerId = typeof input.learnerId === "string" ? input.learnerId.trim() : "";
+  if (learnerId.length === 0) {
+    throw new Error("exam_room_ticket_learner_id_required");
+  }
+  const iat = input.now ?? Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(iat)) {
+    throw new Error("exam_room_ticket_now_invalid");
+  }
+  const exp = iat + EXAM_ROOM_TICKET_TTL_SECONDS;
+  const encodedHeader = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" }), "utf8").toString("base64url");
+  const encodedPayload = Buffer.from(
+    JSON.stringify({
+      aud: EXAM_ROOM_TICKET_AUDIENCE,
+      jti: randomUUID(),
+      sub: subject,
+      role: input.identity.role,
+      learnerId,
+      purpose: input.purpose,
+      room,
+      iat,
+      exp,
+    }),
+    "utf8",
+  ).toString("base64url");
+  const signingInput = `${encodedHeader}.${encodedPayload}`;
+  return { ticket: `${signingInput}.${hmacSha256Base64Url(signingInput, secret)}`, expiresAt: exp };
+}
+
+function isExamRoomTicketPurpose(value: unknown): value is ExamRoomTicketPurpose {
+  return value === "learner" || value === "observer" || value === "review";
+}
 
 /**
  * Verify compact HMAC-SHA256 JWT and extract identity claims.
@@ -37,6 +118,11 @@ export function verifyAuthToken(input: VerifyTokenInput): VerifyTokenResult {
     return { ok: false, error: "invalid_token" };
   }
   if (!isRecord(payload)) {
+    return { ok: false, error: "invalid_claims" };
+  }
+  // API tokens carry no audience. A token with one (an exam-room ticket) is
+  // for the room only and must never be honoured as an API bearer token.
+  if (payload["aud"] !== undefined) {
     return { ok: false, error: "invalid_claims" };
   }
 
