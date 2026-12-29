@@ -4,7 +4,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { REGION_ANCHOR_SPACE } from "./plant-motion-regions.js";
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import { deriveSkeletonProfileFromRigAsset } from "@motion-compiler-lib/evidence";
 
 /**
  * **OBSERVABLE: every `SkeletonProfile` in this package is CONSTRUCTED, and shipped rigs that could
@@ -173,12 +174,6 @@ import { REGION_ANCHOR_SPACE } from "./plant-motion-regions.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "../../../..");
 
-const PRODUCER_MODULE = "./derive-skeleton-profile.js";
-
-/** Resolve to an ABSOLUTE url so an absent module reports its real path, not a mangled one. */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
 
 /**
  * The bind frame and the region anchors are ONE space, declared once in `plant-motion-regions.ts`.
@@ -225,30 +220,12 @@ type DerivedSkeletonProfile = {
   landmarks: Readonly<Record<string, DerivedLandmark>>;
 };
 
-type ProducerModule = {
-  deriveSkeletonProfileFromRigAsset?: (
-    glbPath: string,
-    landmarks: readonly string[],
-  ) => DerivedSkeletonProfile;
-};
-
-async function loadProducer(): Promise<ProducerModule | undefined> {
-  try {
-    return (await import(/* @vite-ignore */ plantModule(PRODUCER_MODULE))) as ProducerModule;
-  } catch {
-    return undefined;
-  }
-}
-
-async function requireDeriver(): Promise<
-  NonNullable<ProducerModule["deriveSkeletonProfileFromRigAsset"]>
-> {
-  const producer = await loadProducer();
+function requireDeriver() {
   expect(
-    typeof producer?.deriveSkeletonProfileFromRigAsset,
-    `${PRODUCER_MODULE} must export deriveSkeletonProfileFromRigAsset — nothing in this package reads a rig today`,
+    typeof deriveSkeletonProfileFromRigAsset,
+    "@motion-compiler-lib/evidence must export deriveSkeletonProfileFromRigAsset — nothing in this package reads a rig today",
   ).toBe("function");
-  return producer!.deriveSkeletonProfileFromRigAsset!;
+  return deriveSkeletonProfileFromRigAsset;
 }
 
 // -- the shipped rigs under test ---------------------------------------------------------------
@@ -848,7 +825,7 @@ describe("the skeleton profile comes from a real rig", () => {
     // it is the ONLY one: no product source here hardcodes the shipped rig directory; paths come
     // from callers. The scan half below is unchanged.
     expect(
-      typeof (await loadProducer())?.deriveSkeletonProfileFromRigAsset,
+      typeof deriveSkeletonProfileFromRigAsset,
       "derive-skeleton-profile.js no longer exports deriveSkeletonProfileFromRigAsset — the M1b deriver has been removed",
     ).toBe("function");
 

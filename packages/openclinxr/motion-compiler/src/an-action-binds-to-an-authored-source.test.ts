@@ -3,10 +3,10 @@ import {
 } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { motionBodyRegionForComplianceRegion } from "./motion-body-region.js";
-import { validateMotionProgram } from "./motion-program.js";
-import { RESPONSE_KIND_TO_PRIMITIVE } from "./program/compile-scenario-motion.js";
-import { validateLLMScenarioMotionProgram } from "./program/llm-scenario-motion-planner.js";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { validateMotionProgram } from "@motion-compiler-lib/program";
+import { RESPONSE_KIND_TO_PRIMITIVE, validateAuthoredSourceBinding } from "@motion-compiler-lib/program";
+import { validateLLMScenarioMotionProgram } from "@motion-compiler-lib/program";
 
 /**
  * PLANTED RED — BothyBoard tsk_7f2c889c39d8e43b (authored-source binding). IMMUTABLE HEADER.
@@ -83,7 +83,6 @@ import { validateLLMScenarioMotionProgram } from "./program/llm-scenario-motion-
  */
 
 const CLAIM_BOUNDARY = "motion_plan_not_animation_or_clinical_validity_evidence";
-const PRODUCT_MODULE = "./program/authored-source-binding.js";
 const FABRICATED_APPENDICITIS_REF = "clinical_touch_appendicitis_v1";
 
 type MotionValidation = { ok: boolean; errors: string[] };
@@ -114,10 +113,6 @@ type FixtureActor = {
 };
 
 const SHIPPED_ACTORS: readonly FixtureActor[] = (edChestPainScenario.actors ?? []) as FixtureActor[];
-
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
 
 function deriveAuthoredSourceFacts(): AuthoredSourceFacts {
   const visibleSources: VisibleAuthoredSource[] = [];
@@ -311,17 +306,6 @@ function oracleBind(program: Record<string, unknown>, facts: AuthoredSourceFacts
   return { ok: errors.length === 0, errors };
 }
 
-async function loadProductBinder(): Promise<(program: unknown, facts: AuthoredSourceFacts) => MotionValidation> {
-  const mod = (await import(/* @vite-ignore */ plantModule(PRODUCT_MODULE))) as Record<string, unknown>;
-  const fn = mod["validateAuthoredSourceBinding"];
-  if (typeof fn !== "function") {
-    throw new Error(
-      "validateAuthoredSourceBinding is not exported from ./program/authored-source-binding.js — authored-source binding is absent",
-    );
-  }
-  return fn as (program: unknown, facts: AuthoredSourceFacts) => MotionValidation;
-}
-
 describe("every motion action binds to learner-visible authored source", () => {
   it("(0) LIVE: visible authored evidence is derived from the shipped case and is disjoint from hiddenFacts", () => {
     const facts = deriveAuthoredSourceFacts();
@@ -432,7 +416,6 @@ describe("every motion action binds to learner-visible authored source", () => {
   });
 
   it("(1) RED: the product binder refuses a missing action source ref", async () => {
-    const bind = await loadProductBinder();
     const facts = deriveAuthoredSourceFacts();
     const program = honestProgram({
       actions: [
@@ -443,13 +426,12 @@ describe("every motion action binds to learner-visible authored source", () => {
       ],
     });
     expect(validateLLMScenarioMotionProgram(program, m5Facts()).ok, "M5 still admits a missing ref").toBe(true);
-    const result = bind(program, facts);
+    const result = validateAuthoredSourceBinding(program, facts);
     expect(result.ok).toBe(false);
     expect(result.errors.join(" | ")).toMatch(/missing source ref|trigger\.ref/);
   });
 
   it("(2) RED: the product binder refuses a fabricated appendicitis source ref", async () => {
-    const bind = await loadProductBinder();
     const facts = deriveAuthoredSourceFacts();
     const program = honestProgram({
       actions: [
@@ -460,13 +442,12 @@ describe("every motion action binds to learner-visible authored source", () => {
       ],
     });
     expect(validateLLMScenarioMotionProgram(program, m5Facts()).ok, "M5 still admits a fabricated ref").toBe(true);
-    const result = bind(program, facts);
+    const result = validateAuthoredSourceBinding(program, facts);
     expect(result.ok).toBe(false);
     expect(result.errors.join(" | ")).toContain(FABRICATED_APPENDICITIS_REF);
   });
 
   it("(3) RED: hidden diagnosis cannot authorize clutch/guard — hiddenFact as trigger.ref is refused", async () => {
-    const bind = await loadProductBinder();
     const facts = deriveAuthoredSourceFacts();
     const hiddenToken = facts.hiddenTokens[0]!;
     const program = honestProgram({
@@ -478,13 +459,12 @@ describe("every motion action binds to learner-visible authored source", () => {
       ],
     });
     expect(validateLLMScenarioMotionProgram(program, m5Facts()).ok, "M5 still admits a hiddenFact ref").toBe(true);
-    const result = bind(program, facts);
+    const result = validateAuthoredSourceBinding(program, facts);
     expect(result.ok).toBe(false);
     expect(result.errors.join(" | ")).toContain(hiddenToken);
   });
 
   it("(4) RED: a constraint whose body_region target is not the bound authored source is refused", async () => {
-    const bind = await loadProductBinder();
     const facts = deriveAuthoredSourceFacts();
     const rlq = rlqRow();
     expect(rlq).toBeDefined();
@@ -500,14 +480,13 @@ describe("every motion action binds to learner-visible authored source", () => {
     expect(validateLLMScenarioMotionProgram(program, m5Facts()).ok, "M5 admits any authored region on a constraint").toBe(
       true,
     );
-    const result = bind(program, facts);
+    const result = validateAuthoredSourceBinding(program, facts);
     expect(result.ok).toBe(false);
     expect(result.errors.join(" | ")).toMatch(/constraint/);
     expect(result.errors.join(" | ")).toContain(rlqMotion);
   });
 
   it("(5) RED: clutch_body_region is refused when the bound visible source authored guarding only", async () => {
-    const bind = await loadProductBinder();
     const facts = deriveAuthoredSourceFacts();
     const program = honestProgram({
       actions: [
@@ -520,16 +499,15 @@ describe("every motion action binds to learner-visible authored source", () => {
     expect(validateLLMScenarioMotionProgram(program, m5Facts()).ok, "M5 does not bind primitive to the source row").toBe(
       true,
     );
-    const result = bind(program, facts);
+    const result = validateAuthoredSourceBinding(program, facts);
     expect(result.ok).toBe(false);
     expect(result.errors.join(" | ")).toMatch(/clutch_body_region/);
   });
 
   it("(6) RED: the exact approved touchResponse source is admitted by the product binder (anti-blanket-refusal)", async () => {
-    const bind = await loadProductBinder();
     const facts = deriveAuthoredSourceFacts();
     const program = honestProgram();
-    const result = bind(program, facts);
+    const result = validateAuthoredSourceBinding(program, facts);
     expect(result.ok, result.errors.join(" | ")).toBe(true);
     expect(result.errors).toEqual([]);
   });

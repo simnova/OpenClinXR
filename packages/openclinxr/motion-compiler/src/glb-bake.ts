@@ -4,5 +4,5 @@
  * Narrow re-export — only the symbols real consumers bind. readMotionGlb
  * and its auxiliary types stay internal to the bake module.
  */
-export { bakeMotionProgramToGlb, readMotionGlbClipId } from "./motion-glb-bake.js";
-export type { MotionGlbBakeClip } from "./motion-glb-bake.js";
+export { bakeMotionProgramToGlb, readMotionGlb, readMotionGlbClipId } from "./motion-glb-bake.js";
+export type { MotionGlbBakeChecks, MotionGlbBakeClip } from "./motion-glb-bake.js";

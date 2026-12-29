@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { MOTION_REGION_GUARD_RLQ, REGION_ANCHOR_SPACE } from "./plant-motion-regions.js";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import { compileMotionProgram } from "@openclinxr/motion-compiler/compiler";
+import { resolvePrimitive } from "@motion-compiler-lib/primitives";
+
+// RI17 way-2: plant fixture constant is the mapper's image of the authored region.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
 import {
   violationsInTracks,
   type CompiledMotionFragment,
   type CompiledMotionTrack,
   type PrimitiveRequest,
   type QuatTuple,
-} from "./canonical-motion-contract.js";
+} from "@motion-compiler-lib/trajectory";
 
 /**
  * Emitted-track trajectory: minimum-jerk approach, flat contact hold, minimum-jerk release.
@@ -153,24 +159,15 @@ function guardProgram() {
 type CompiledClip = { durationSeconds: number; tracks: CompiledMotionTrack[] };
 
 async function compileGuardThroughEntry(): Promise<CompiledClip> {
-  const mod = (await import("./compile-motion-program.js")) as Record<string, unknown>;
-  const compile = mod["compileMotionProgram"] as (input: {
-    program: unknown;
-    skeletonProfile: unknown;
-  }) => CompiledClip;
-  expect(typeof compile, "compile-motion-program must export compileMotionProgram").toBe("function");
-  return compile({ program: guardProgram(), skeletonProfile: structuredClone(PROFILE) });
+  expect(typeof compileMotionProgram, "compileMotionProgram must be exported from the compiler subpath").toBe("function");
+  return compileMotionProgram({ program: guardProgram(), skeletonProfile: structuredClone(PROFILE) });
 }
 
 async function compilePrimitive(
   primitiveId: string,
   request: PrimitiveRequest,
 ): Promise<CompiledMotionFragment> {
-  const mod = (await import("./primitive-registry.js")) as Record<string, unknown>;
-  const resolve = mod["resolvePrimitive"] as (
-    id: string,
-  ) => { compile: (r: PrimitiveRequest) => CompiledMotionFragment } | undefined;
-  const primitive = resolve(primitiveId);
+  const primitive = resolvePrimitive(primitiveId);
   expect(primitive, `registry does not resolve ${primitiveId}`).toBeDefined();
   return primitive!.compile(request);
 }

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import {
-MOTION_REGION_GUARD_CHEST_L,  MOTION_REGION_GUARD_RLQ,  REGION_ANCHOR_SPACE,
-} from "./plant-motion-regions.js";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import { compileMotionProgram } from "@openclinxr/motion-compiler/compiler";
+import { resolvePrimitive } from "@motion-compiler-lib/primitives";
 
-import { planted } from "./planted.js";
+// RI17 way-2: plant fixture constants are the mapper's images of the authored regions.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
+const MOTION_REGION_GUARD_CHEST_L = motionBodyRegionForComplianceRegion("chest_L");
+
+import { planted } from "./planted.test-support.js";
 
 import {
   violationsInTracks,
@@ -12,7 +17,7 @@ import {
   type CompiledMotionTrack,
   type PrimitiveRequest,
   type QuatTuple,
-} from "./canonical-motion-contract.js";
+} from "@motion-compiler-lib/trajectory";
 
 /**
  * **OBSERVABLE: `ContactConstraint` is declared in three plants and enforced by none.**
@@ -106,17 +111,6 @@ import {
  */
 
 const PROGRAM_SCHEMA = "openclinxr.motion-program.v1";
-const ENTRY_MODULE = "./compile-motion-program.js";
-const REGISTRY_MODULE = "./primitive-registry.js";
-
-/**
- * Resolve to an ABSOLUTE url before the deferred import. A bare `./x.js` in a variable is resolved
- * natively and reports a MANGLED path when the module is absent, which reads as a broken test rather
- * than the missing module this RED demands.
- */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
 
 type Vec3 = { x: number; y: number; z: number };
 type Quat = { x: number; y: number; z: number; w: number };
@@ -130,27 +124,6 @@ type CompiledClip = {
 };
 
 type CompileEntry = (input: { program: unknown; skeletonProfile: unknown }) => CompiledClip;
-
-type RegistryModule = {
-  resolvePrimitive?: (id: string) => { compile: (r: PrimitiveRequest) => CompiledMotionFragment } | undefined;
-};
-
-async function loadRegistry(): Promise<RegistryModule | undefined> {
-  try {
-    return (await import(/* @vite-ignore */ plantModule(REGISTRY_MODULE))) as RegistryModule;
-  } catch {
-    return undefined;
-  }
-}
-
-async function loadEntry(): Promise<CompileEntry | undefined> {
-  try {
-    const mod = (await import(/* @vite-ignore */ plantModule(ENTRY_MODULE))) as Record<string, unknown>;
-    return mod["compileMotionProgram"] as CompileEntry | undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * NO INJECTED PRIMITIVE HERE, and that is the point.
@@ -410,8 +383,7 @@ function sampleTimes(duration: number, count: number): number[] {
 
 describe("the contact constraint holds across its window", () => {
   it("(1) RED: inside the window the effector holds contact on every sampled frame, not only at the keys", async () => {
-    const compileMotionProgram = await loadEntry();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+    expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
 
     const clip = compileMotionProgram!({ program: contactProgram(true), skeletonProfile: structuredClone(PROFILE) });
 
@@ -450,12 +422,10 @@ describe("the contact constraint holds across its window", () => {
       //
       // So this asserts the join directly: compile with NO primitives override, and require the clip
       // to carry the fragment the REGISTERED guard produces for the same action.
-      const compileMotionProgram = await loadEntry();
-      const registry = await loadRegistry();
-      expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+              expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
       expect(
-        typeof registry?.resolvePrimitive,
-        `${REGISTRY_MODULE} must export resolvePrimitive — the entry has to have a registry to consult`,
+        typeof resolvePrimitive,
+        "@motion-compiler-lib/primitives must export resolvePrimitive — the entry has to have a registry to consult",
       ).toBe("function");
 
       const program = contactProgram(true);
@@ -482,7 +452,7 @@ describe("the contact constraint holds across its window", () => {
       expect(program.actions.length, "this comparison assumes one action, so one seed").toBe(1);
 
       // What the REGISTERED primitive produces under THAT SAME seed.
-      const registered = registry!.resolvePrimitive!(action.primitiveId)!.compile({
+      const registered = resolvePrimitive(action.primitiveId)!.compile({
         action,
         skeletonProfile: structuredClone(PROFILE),
         seed: seed as string,
@@ -520,8 +490,7 @@ describe("the contact constraint holds across its window", () => {
   );
 
   it("(2) RED: outside the window the effector MOVES — a hand parked on the target is not a guard", async () => {
-    const compileMotionProgram = await loadEntry();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+    expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
 
     const clip = compileMotionProgram!({ program: contactProgram(true), skeletonProfile: structuredClone(PROFILE) });
     const times = sampleTimes(clip.durationSeconds, 24);
@@ -565,8 +534,7 @@ describe("the contact constraint holds across its window", () => {
       // So: two contacts on one effector, 0.21 m apart against a 0.03 m tolerance, with overlapping
       // windows. Inside the overlap they are mutually unsatisfiable. With the first releasable, the
       // second must win; with both preserved, the program is unbuildable and must be REFUSED.
-      const compileMotionProgram = await loadEntry();
-      expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+        expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
 
       // FIXTURE CHECK, before either assertion: if the points were close enough to satisfy together,
       // everything below would pass on a solver that ignores the flag entirely.

@@ -2,13 +2,23 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import {
-  GUARD_MOTION_REGIONS,
-  MOTION_REGION_GUARD_CHEST_L,
-  MOTION_REGION_GUARD_CHEST_R,
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import { deriveSkeletonProfileFromRigAsset } from "@motion-compiler-lib/evidence";
+// The anchor producer stays in this package (no production caller outside the tests
+// yet — see RI17.md); imported statically here, its baseline row remains for this file.
+import { deriveSkeletonProfile } from "./regions/region-anchors.js";
+
+// RI17 way-2: plant fixture constants are the mapper's images of the authored regions.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
+const MOTION_REGION_GUARD_CHEST_L = motionBodyRegionForComplianceRegion("chest_L");
+const MOTION_REGION_GUARD_CHEST_R = motionBodyRegionForComplianceRegion("chest_R");
+const GUARD_MOTION_REGIONS = [
   MOTION_REGION_GUARD_RLQ,
-  REGION_ANCHOR_SPACE,
-} from "./plant-motion-regions.js";
+  motionBodyRegionForComplianceRegion("abdomen_luq"),
+  MOTION_REGION_GUARD_CHEST_R,
+  MOTION_REGION_GUARD_CHEST_L,
+] as const;
 
 /**
  * **OBSERVABLE: M2 consumes `SkeletonProfile.regionAnchors` and nothing produces them.**
@@ -92,7 +102,6 @@ import {
  * exam_equivalence, scoring, learner_readiness.
  */
 
-const PRODUCER_MODULE = "./regions/region-anchors.js";
 
 /**
  * M1b's producer, which this card CONSUMES. Clause (7) is the join.
@@ -100,7 +109,6 @@ const PRODUCER_MODULE = "./regions/region-anchors.js";
  * The module names differ on purpose: `derive-skeleton-profile.js` reads a GLB and returns the RIG
  * half; `region-anchors.js` adds the anchor half. Two modules, one profile shape, no fourth dialect.
  */
-const RIG_PRODUCER_MODULE = "./derive-skeleton-profile.js";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 /**
@@ -109,11 +117,6 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../.."
  */
 const REAL_RIG = "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb";
 const REAL_RIG_LANDMARKS = ["upper_armR", "forearmR", "handR"] as const;
-
-/** Resolve to an ABSOLUTE url so an absent module reports its real path, not a mangled one. */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
 
 type Vec3 = { x: number; y: number; z: number };
 
@@ -154,18 +157,6 @@ type ProducedProfile = {
   regionAnchorSpace: string;
   regionAnchors: Readonly<Record<string, Vec3>>;
 };
-
-type ProducerModule = {
-  deriveSkeletonProfile?: (asset: RigAsset, regions: readonly string[]) => ProducedProfile;
-};
-
-async function loadProducer(): Promise<ProducerModule | undefined> {
-  try {
-    return (await import(/* @vite-ignore */ plantModule(PRODUCER_MODULE))) as ProducerModule;
-  } catch {
-    return undefined;
-  }
-}
 
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
 
@@ -231,12 +222,11 @@ describe("the region anchors come from a real asset", () => {
   it("(1) RED: anchors are DERIVED FROM THE ASSET — two sizes give two answers", async () => {
     // The whole point. A hardcoded table keyed by region id is the per-region pose table this factory
     // exists to remove, and it satisfies every presence check ever written.
-    const producer = await loadProducer();
     expect(
-      typeof producer?.deriveSkeletonProfile,
-      `${PRODUCER_MODULE} must export deriveSkeletonProfile — nothing produces regionAnchors today`,
+      typeof deriveSkeletonProfile,
+      "./regions/region-anchors.js must export deriveSkeletonProfile — nothing produces regionAnchors today",
     ).toBe("function");
-    const derive = producer!.deriveSkeletonProfile!;
+    const derive = deriveSkeletonProfile;
 
     const adult = derive(ADULT, GUARD_MOTION_REGIONS);
     const child = derive(CHILD, GUARD_MOTION_REGIONS);
@@ -265,11 +255,10 @@ describe("the region anchors come from a real asset", () => {
     //
     // Measured from the SHOULDER, not the bind hand: the arm swings about the shoulder, and a
     // hand-relative bound rejects every cross-body target. See `shoulderOf`.
-    const producer = await loadProducer();
-    expect(typeof producer?.deriveSkeletonProfile, `${PRODUCER_MODULE} must export deriveSkeletonProfile`).toBe("function");
+    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
 
     for (const asset of [ADULT, CHILD]) {
-      const { regionAnchors } = producer!.deriveSkeletonProfile!(asset, GUARD_MOTION_REGIONS);
+      const { regionAnchors } = deriveSkeletonProfile(asset, GUARD_MOTION_REGIONS);
       const reach = armReach(asset);
       const from = shoulderOf(asset);
       for (const region of GUARD_MOTION_REGIONS) {
@@ -286,11 +275,10 @@ describe("the region anchors come from a real asset", () => {
     // `regionAnchorSpace` is a string until something proves the numbers are in that frame. The
     // discriminator: bind-world anchors sit inside the asset's own body extent, which is expressed in
     // the same frame as `bindFrame`. Chest-relative or node-local values would not.
-    const producer = await loadProducer();
-    expect(typeof producer?.deriveSkeletonProfile, `${PRODUCER_MODULE} must export deriveSkeletonProfile`).toBe("function");
+    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
 
     for (const asset of [ADULT, CHILD]) {
-      const { regionAnchors } = producer!.deriveSkeletonProfile!(asset, GUARD_MOTION_REGIONS);
+      const { regionAnchors } = deriveSkeletonProfile(asset, GUARD_MOTION_REGIONS);
       const e = asset.bodyExtent;
       for (const region of GUARD_MOTION_REGIONS) {
         const a = regionAnchors[region]!;
@@ -316,10 +304,9 @@ describe("the region anchors come from a real asset", () => {
   it("(4) RED: a region with no derivable anchor is REFUSED, never defaulted", async () => {
     // A silent default is a WRONG anchor nobody can see: the guard solves cleanly and the hand
     // arrives somewhere else on the body. Refusal is the only outcome a reader can act on.
-    const producer = await loadProducer();
-    expect(typeof producer?.deriveSkeletonProfile, `${PRODUCER_MODULE} must export deriveSkeletonProfile`).toBe("function");
+    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
     expect(
-      () => producer!.deriveSkeletonProfile!(ADULT, ["motion_region_that_no_asset_can_place"]),
+      () => deriveSkeletonProfile(ADULT, ["motion_region_that_no_asset_can_place"]),
       "an underivable region returned quietly — a defaulted anchor solves cleanly and puts the hand in the wrong place",
     ).toThrow();
   });
@@ -331,10 +318,9 @@ describe("the region anchors come from a real asset", () => {
     //
     // Left and right chest share `chest` as their nearest joint. If they anchor to the same point,
     // the derivation is reading the skeleton and ignoring the region.
-    const producer = await loadProducer();
-    expect(typeof producer?.deriveSkeletonProfile, `${PRODUCER_MODULE} must export deriveSkeletonProfile`).toBe("function");
+    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
 
-    const { regionAnchors } = producer!.deriveSkeletonProfile!(ADULT, [
+    const { regionAnchors } = deriveSkeletonProfile(ADULT, [
       MOTION_REGION_GUARD_CHEST_L,
       MOTION_REGION_GUARD_CHEST_R,
       MOTION_REGION_GUARD_RLQ,
@@ -354,10 +340,9 @@ describe("the region anchors come from a real asset", () => {
     //
     // The rig half must be the ASSET'S OWN, unchanged, so the producer cannot quietly substitute a
     // skeleton of its own while the anchors look right.
-    const producer = await loadProducer();
-    expect(typeof producer?.deriveSkeletonProfile, `${PRODUCER_MODULE} must export deriveSkeletonProfile`).toBe("function");
+    expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
 
-    const profile = producer!.deriveSkeletonProfile!(ADULT, GUARD_MOTION_REGIONS);
+    const profile = deriveSkeletonProfile(ADULT, GUARD_MOTION_REGIONS);
     expect(profile.rigFingerprint, "the produced profile is not for the asset it was given").toBe(ADULT.rigFingerprint);
     expect(profile.effectorBone, "the produced profile names a different effector").toBe(ADULT.effectorBone);
     expect(profile.joints, "the produced profile does not carry the asset's own joint chain").toEqual(ADULT.joints);
@@ -379,18 +364,14 @@ describe("the region anchors come from a real asset", () => {
       //
       // The join runs in the real direction: M1b reads a tracked GLB and returns the RIG half of the
       // profile; this card's producer adds the ANCHOR half to THAT record.
-      const rigProducer = (await import(/* @vite-ignore */ plantModule(RIG_PRODUCER_MODULE)).catch(
-        () => undefined,
-      )) as { deriveSkeletonProfileFromRigAsset?: (glb: string, landmarks: readonly string[]) => Record<string, unknown> } | undefined;
       expect(
-        typeof rigProducer?.deriveSkeletonProfileFromRigAsset,
-        `${RIG_PRODUCER_MODULE} must export deriveSkeletonProfileFromRigAsset (M1b) — this card cannot place anchors on a rig nothing reads`,
+        typeof deriveSkeletonProfileFromRigAsset,
+        "@motion-compiler-lib/evidence must export deriveSkeletonProfileFromRigAsset (M1b) — this card cannot place anchors on a rig nothing reads",
       ).toBe("function");
 
-      const producer = await loadProducer();
-      expect(typeof producer?.deriveSkeletonProfile, `${PRODUCER_MODULE} must export deriveSkeletonProfile`).toBe("function");
+        expect(typeof deriveSkeletonProfile, "./regions/region-anchors.js must export deriveSkeletonProfile").toBe("function");
 
-      const rig = rigProducer!.deriveSkeletonProfileFromRigAsset!(
+      const rig = deriveSkeletonProfileFromRigAsset(
         resolve(REPO_ROOT, REAL_RIG),
         REAL_RIG_LANDMARKS,
       ) as unknown as {
@@ -425,7 +406,7 @@ describe("the region anchors come from a real asset", () => {
         bindFrame: rig.bindFrame,
         bodyExtent,
       };
-      const placed = producer!.deriveSkeletonProfile!(asset, GUARD_MOTION_REGIONS);
+      const placed = deriveSkeletonProfile(asset, GUARD_MOTION_REGIONS);
 
       // (a) The anchors belong to THIS rig, not to a fixture the producer kept.
       expect(
@@ -454,7 +435,7 @@ describe("the region anchors come from a real asset", () => {
       // COUNTERWEIGHT: a producer ignoring the rig and returning constants satisfies (a) and (b) if
       // the constants happen to fall inside one body. The anchors must differ from those the SAME
       // producer places on the synthetic adult, whose extent differs from this rig's.
-      const synthetic = producer!.deriveSkeletonProfile!(ADULT, GUARD_MOTION_REGIONS);
+      const synthetic = deriveSkeletonProfile(ADULT, GUARD_MOTION_REGIONS);
       expect(
         distance(placed.regionAnchors[MOTION_REGION_GUARD_RLQ]!, synthetic.regionAnchors[MOTION_REGION_GUARD_RLQ]!),
         "the real rig and the synthetic adult got the same anchor — the producer is not reading the asset it was handed",
@@ -467,8 +448,8 @@ describe("the region anchors come from a real asset", () => {
     // false BY DESIGN, because this card is the producer. The clause stays live so a producer that
     // appears under another name, or the sanctioned one moving, reds loudly instead of being assumed.
     expect(
-      typeof (await loadProducer())?.deriveSkeletonProfile,
-      "deriveSkeletonProfile is no longer exported from PRODUCER_MODULE — the producer this card shipped has moved or been removed",
+      typeof deriveSkeletonProfile,
+      "deriveSkeletonProfile is no longer exported from ./regions/region-anchors.js — the producer this card shipped has moved or been removed",
     ).toBe("function");
   });
 });

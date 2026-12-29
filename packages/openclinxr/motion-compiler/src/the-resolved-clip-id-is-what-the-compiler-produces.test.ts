@@ -1,6 +1,8 @@
 // By package name through scenario-fixtures' exports map (the package declares the dependency
 // for these plants): the plants read the shipped bank, the compiler must not.
-import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { responseClipForBodyRegion, scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { compileMotionProgram } from "@openclinxr/motion-compiler/compiler";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -8,7 +10,7 @@ import type {
   CompiledMotionTrack,
   PrimitiveRequest,
   QuatTuple,
-} from "./canonical-motion-contract.js";
+} from "@motion-compiler-lib/trajectory";
 
 /**
  * **OBSERVABLE: nothing connects the clip a case ASKS FOR to the clip the factory can PRODUCE.**
@@ -68,8 +70,6 @@ import type {
  */
 
 const PROGRAM_SCHEMA = "openclinxr.motion-program.v1";
-const ENTRY_MODULE = "./compile-motion-program.js";
-const REGION_MODULE = "./motion-body-region.js";
 /**
  * The resolver is read through the package INDEX, as a plain literal import.
  *
@@ -82,7 +82,6 @@ const REGION_MODULE = "./motion-body-region.js";
  * Reading the index also states the requirement correctly: this is the package's PUBLIC surface, and
  * a resolver a consumer cannot import is not wired.
  */
-const RESOLVER_MODULE = "../../scenario-fixtures/src/scenario-bank.js";
 
 /**
  * TWO VOCABULARIES, HELD APART ON PURPOSE — corrected 2026-08-30 after this file was found erasing
@@ -109,49 +108,6 @@ const SHIPPED_REGION = "abdomen_rlq";
 const CONTRAST_REGION = "chest_L";
 
 type CompiledClip = { clipId: string; tracks: CompiledMotionTrack[] };
-
-/**
- * Resolve a plant's module specifier to an ABSOLUTE url before the deferred import.
- *
- * Added 2026-08-30. A bare `./x.js` in a path VARIABLE under `@vite-ignore` is resolved natively, and
- * when the module is absent the native resolver reports the MANGLED path — `/src/motion-program.js`,
- * `/scenario-fixtures/src/...` — which reads as a broken test rather than as the missing module the
- * RED is demanding. One instance of this had M1's clauses (1) and (2) failing on a fixture path bug
- * instead of on the absent planner, since d1ad5063, invisibly, because `it.fails` hides the reason.
- */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
-
-async function loadEntry(): Promise<
-  | ((input: {
-      program: unknown;
-      skeletonProfile: unknown;
-      primitives?: Record<string, (r: PrimitiveRequest) => CompiledMotionFragment>;
-    }) => CompiledClip)
-  | undefined
-> {
-  try {
-    const mod = (await import(/* @vite-ignore */ plantModule(ENTRY_MODULE))) as Record<string, unknown>;
-    return mod["compileMotionProgram"] as never;
-  } catch {
-    return undefined;
-  }
-}
-
-async function loadRegionMapper(): Promise<((region: string) => string) | undefined> {
-  try {
-    const mod = (await import(/* @vite-ignore */ plantModule(REGION_MODULE))) as Record<string, unknown>;
-    return mod["motionBodyRegionForComplianceRegion"] as ((region: string) => string) | undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-async function loadResolver(): Promise<((region: string) => string) | undefined> {
-  const mod = (await import("@openclinxr/scenario-fixtures/scenario-bank")) as Record<string, unknown>;
-  return mod["responseClipForBodyRegion"] as ((region: string) => string) | undefined;
-}
 
 /** What the shipped case data names for a region, read from the bank rather than restated. */
 function bankClipForRegion(region: string): string[] {
@@ -239,13 +195,12 @@ function recordingPrimitives(seen: PrimitiveRequest[]) {
 
 describe("the resolved clip id is what the compiler produces", () => {
   it("(1) RED: the canonical action reaches the primitive unchanged, through the canonical entry", async () => {
-    const compileMotionProgram = await loadEntry();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+    expect(typeof compileMotionProgram, "compileMotionProgram must be exported from the compiler subpath").toBe("function");
 
-    const toMotionRegion = await loadRegionMapper();
+    const toMotionRegion = motionBodyRegionForComplianceRegion;
     expect(
       typeof toMotionRegion,
-      `${REGION_MODULE} must export motionBodyRegionForComplianceRegion (M1 clause 2) — it does not exist yet`,
+      "@motion-compiler-lib/program must export motionBodyRegionForComplianceRegion (M1 clause 2)",
     ).toBe("function");
 
     const seen: PrimitiveRequest[] = [];
@@ -267,18 +222,17 @@ describe("the resolved clip id is what the compiler produces", () => {
   it("(2) RED: the compiled clipId IS the clip the case asks for — bank, resolver and compiler agree", async () => {
     // THE SEAM. Without this, a resolver may return ten invented strings that name nothing the
     // factory can produce, and every clause of the routing plant still passes.
-    const compileMotionProgram = await loadEntry();
-    const resolve = await loadResolver();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+    const resolve = responseClipForBodyRegion;
+    expect(typeof compileMotionProgram, "compileMotionProgram must be exported from the compiler subpath").toBe("function");
     expect(
       typeof resolve,
-      `${RESOLVER_MODULE} must export responseClipForBodyRegion (card tsk_ae6a9530ba63a68b) — it does not exist yet`,
+      "scenario-fixtures must export responseClipForBodyRegion (card tsk_ae6a9530ba63a68b)",
     ).toBe("function");
 
-    const toMotionRegion = await loadRegionMapper();
+    const toMotionRegion = motionBodyRegionForComplianceRegion;
     expect(
       typeof toMotionRegion,
-      `${REGION_MODULE} must export motionBodyRegionForComplianceRegion (M1 clause 2) — it does not exist yet`,
+      "@motion-compiler-lib/program must export motionBodyRegionForComplianceRegion (M1 clause 2)",
     ).toBe("function");
 
     // THE HOP IS EXPLICIT. `compiled` takes a COMPLIANCE region, maps it, and compiles the motion

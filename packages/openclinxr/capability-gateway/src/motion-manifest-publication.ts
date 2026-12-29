@@ -5,6 +5,7 @@ import type { CompiledMotionClipV1 } from "@openclinxr/motion-compiler/compiler"
 import type { MotionGlbBakeClip } from "@openclinxr/motion-compiler/glb-bake";
 import {
   bakeMotionProgramToGlb,
+  readMotionGlb,
   readMotionGlbClipId,
 } from "@openclinxr/motion-compiler/glb-bake";
 import {
@@ -93,6 +94,10 @@ export type MotionPublicationOutput = {
 export function publishMotionManifest(input: MotionPublicationInput): MotionPublicationOutput {
   const clip: MotionGlbBakeClip = bakeClipFromPayload(input);
   const glbBytes = bakeMotionProgramToGlb(clip);
+  const readback = readMotionGlb(glbBytes);
+  if (readback.channels.length === 0) {
+    throw new Error("GLB readback carries no animation channels — refusing to publish an empty bake");
+  }
   const readbackClipId = readMotionGlbClipId(glbBytes);
   if (readbackClipId !== clip.clipId) {
     throw new Error(`GLB readback clipId mismatch: expected ${clip.clipId}, got ${readbackClipId}`);
@@ -179,7 +184,12 @@ export function publishRealTouchMotion(input: RealTouchPublicationInput): RealTo
     clipId: clip.clipId,
     compileIdentity: clip.compileIdentity,
     tracks: clip.tracks,
+    checks: clip.checks,
   });
+  const readback = readMotionGlb(glbBytes);
+  if (readback.channels.length === 0) {
+    throw new Error("GLB readback carries no animation channels — refusing to publish an empty bake");
+  }
   const readbackClipId = readMotionGlbClipId(glbBytes);
   if (readbackClipId !== clip.clipId) {
     throw new Error(`GLB readback clipId mismatch: expected ${clip.clipId}, got ${readbackClipId}`);
@@ -484,6 +494,7 @@ function bakeClipFromPayload(input: MotionPublicationInput): MotionGlbBakeClip {
       {
         property: "rotationAbsoluteNodeLocal",
         boneName: "upper_armR",
+        canonicalLandmark: "upper_arm_r",
         interpolation: "LINEAR",
         times: [0, 0.5, 1],
         values: [

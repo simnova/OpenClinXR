@@ -135,12 +135,12 @@ describe("the entrypoint publishes only what a consumer imports", () => {
 
   // (3) COUNTERWEIGHT — and the value exports must still be callable, not merely present as text.
   it("(3) the consumed value exports remain callable through their entrypoints", async () => {
-    const root = (await import("./index.js")) as Record<string, unknown>;
+    const root = (await import("@openclinxr/motion-compiler")) as Record<string, unknown>;
     expect(typeof root.planMotionProgram, "planMotionProgram must stay callable").toBe("function");
-    const compiler = (await import("./compiler.js")) as Record<string, unknown>;
+    const compiler = (await import("@openclinxr/motion-compiler/compiler")) as Record<string, unknown>;
     expect(typeof compiler.compileMotionProgram, "compileMotionProgram must stay callable").toBe("function");
     expect(typeof compiler.deriveSkeletonProfileFromRigAsset, "deriveSkeletonProfileFromRigAsset must stay callable").toBe("function");
-    const bake = (await import("./glb-bake.js")) as Record<string, unknown>;
+    const bake = (await import("@openclinxr/motion-compiler/glb-bake")) as Record<string, unknown>;
     expect(typeof bake.bakeMotionProgramToGlb, "bakeMotionProgramToGlb must stay callable").toBe("function");
     expect(typeof bake.readMotionGlbClipId, "readMotionGlbClipId must stay callable").toBe("function");
   });

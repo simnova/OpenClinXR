@@ -1,0 +1,4 @@
+{
+  "ceiling": 23,
+  "notes": "Extracted from @openclinxr/motion-compiler (RI17) with exactly the names production code outside this part uses (owner compile entry, deterministic planner, CLI-free seed identity). Shrink only."
+}

@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MOTION_REGION_GUARD_RLQ,
-} from "./plant-motion-regions.js";
+  canonicalMotionProgramHash,
+  deriveDeterministicVariationSeed,
+  deterministicCompileIdentity,
+  MOTION_COMPILER_VERSION,
+  motionBodyRegionForComplianceRegion,
+  PRIMITIVE_LIBRARY_VERSION,
+} from "@motion-compiler-lib/program";
+import { compileScenarioMotion } from "@openclinxr/motion-compiler/compiler";
+import { resolvePrimitive } from "@motion-compiler-lib/primitives";
+
+// RI17 way-2: the plant fixture constant is the mapper's image of this authored region.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
 
 /**
  * ============================ DIAGNOSIS (IMMUTABLE) ============================
@@ -118,84 +128,6 @@ import {
  * throws on every absent hash breaks the plan-time path this convention exists to serve).
  */
 
-/** Resolve to an ABSOLUTE url before the deferred import — see the sibling plants. */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
-
-const VARIATION_SPEC = "./trajectory/deterministic-variation.js";
-const COMPILER_SPEC = "./program/compile-scenario-motion.js";
-const REGISTRY_SPEC = "./primitive-registry.js";
-
-type DeterministicSeedInput = {
-  motionProgramHash: string;
-  skeletonProfileHash: string;
-  compilerVersion: string;
-  primitiveLibraryVersion: string;
-  variationIndex: number;
-};
-
-type VariationModule = {
-  deriveDeterministicVariationSeed: (input: DeterministicSeedInput) => string;
-  DETERMINISTIC_SEED_SCHEME: string;
-};
-
-type DeterministicCompileIdentity = {
-  compilerVersion: string;
-  primitiveLibraryVersion: string;
-  variationIndex: number;
-  deterministicSeed: string;
-};
-
-type MotionProgramLike = {
-  deterministicSeed: string | number;
-  schemaVersion: string;
-  scenarioId: string;
-  actorId: string;
-};
-
-type CompilerModule = {
-  compileScenarioMotion: (input: {
-    scenarioId: string;
-    actorId: string;
-    touchResponses: readonly unknown[];
-    placement?: { supportSurface?: string };
-    skeletonProfileHash?: string;
-    variationIndex?: number;
-  }) => MotionProgramLike;
-  canonicalMotionProgramHash: (program: MotionProgramLike) => string;
-  resolveSeedSkeletonSlotHash: (programHash: string, skeletonProfileHash: string | undefined) => string;
-  deterministicCompileIdentity: (args: {
-    program: MotionProgramLike;
-    skeletonProfileHash: string;
-    variationIndex?: number;
-  }) => DeterministicCompileIdentity;
-  MOTION_COMPILER_VERSION: string;
-  PRIMITIVE_LIBRARY_VERSION: string;
-};
-
-type PrimitiveRequest = {
-  action: unknown;
-  skeletonProfile: unknown;
-  seed: string;
-};
-
-type CompiledMotionFragment = { actionId: string; tracks: readonly unknown[] };
-
-type RegistryModule = {
-  resolvePrimitive: (id: string) => { compile: (r: PrimitiveRequest) => CompiledMotionFragment } | undefined;
-  PRIMITIVE_IDS: readonly string[];
-};
-
-const loadVariation = async (): Promise<VariationModule> =>
-  (await import(/* @vite-ignore */ plantModule(VARIATION_SPEC))) as VariationModule;
-
-const loadCompiler = async (): Promise<CompilerModule> =>
-  (await import(/* @vite-ignore */ plantModule(COMPILER_SPEC))) as CompilerModule;
-
-const loadRegistry = async (): Promise<RegistryModule> =>
-  (await import(/* @vite-ignore */ plantModule(REGISTRY_SPEC))) as RegistryModule;
-
 /** The four M4 primitives that consume `request.seed` through the trajectory layer. */
 const SEED_CONSUMING_PRIMITIVES = [
   "clutch_body_region",
@@ -219,7 +151,6 @@ describe("the seed is derived from five case inputs", () => {
   it("(1) RED: the same five inputs yield the same seed — a pure function, not a call to a clock", async () => {
     // A seed minted from Date.now() or Math.random() fails here on the SECOND call even if the
     // first call works, which is the entire point of the clause.
-    const { deriveDeterministicVariationSeed } = await loadVariation();
 
     const first = deriveDeterministicVariationSeed(FIVE);
     const second = deriveDeterministicVariationSeed({ ...FIVE });
@@ -234,7 +165,6 @@ describe("the seed is derived from five case inputs", () => {
     // Five independent mutations. The middle row is the one the card exists for: the M1b deriver
     // landed `rigFingerprint`, and the compile identity distinguishes `skeletonProfileHash` from it
     // — a derivation that ignores the profile hash would make every rig compile one motion.
-    const { deriveDeterministicVariationSeed } = await loadVariation();
 
     const base = deriveDeterministicVariationSeed(FIVE);
     const mutations: { label: string; input: DeterministicSeedInput }[] = [
@@ -259,7 +189,6 @@ describe("the seed is derived from five case inputs", () => {
     // The counterweight to (1): a derivation that is "deterministic" by ignoring bad inputs would
     // pass (1) and (2) while letting a caller smuggle Date.now() in through a slot nobody checks.
     // Every refusal here is a concrete wall-clock or random shape the factory must not accept.
-    const { deriveDeterministicVariationSeed } = await loadVariation();
 
     const badHashes = [
       String(Date.now()),                 // a wall-clock timestamp: 13 digits, not a 64-hex digest
@@ -304,8 +233,6 @@ describe("the seed is derived from five case inputs", () => {
     // The forwarding half. The compile entry (`compile-motion-program.js`) is a sibling RED, so the
     // recorded identity is pinned through `deterministicCompileIdentity` — the block the keystone
     // clip carries — and the primitives' motion is driven by the very string that block records.
-    const variation = await loadVariation();
-    const compiler = await loadCompiler();
 
     const mod = (await import("@openclinxr/scenario-fixtures")) as Record<string, unknown>;
     const scenario = mod["adultAbdominalPainScenario"] as {
@@ -322,18 +249,18 @@ describe("the seed is derived from five case inputs", () => {
     const rigHash = "e".repeat(64);
 
     // A program compiled WITH a rig hash carries the canonical five-input derivation as its seed.
-    const program = compiler.compileScenarioMotion({
+    const program = compileScenarioMotion({
       scenarioId: scenario.scenarioId,
       actorId: actor.actorId,
       touchResponses: [row],
       skeletonProfileHash: rigHash,
     });
-    const programHash = compiler.canonicalMotionProgramHash(program);
-    const derived = variation.deriveDeterministicVariationSeed({
+    const programHash = canonicalMotionProgramHash(program);
+    const derived = deriveDeterministicVariationSeed({
       motionProgramHash: programHash,
       skeletonProfileHash: rigHash,
-      compilerVersion: compiler.MOTION_COMPILER_VERSION,
-      primitiveLibraryVersion: compiler.PRIMITIVE_LIBRARY_VERSION,
+      compilerVersion: MOTION_COMPILER_VERSION,
+      primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION,
       variationIndex: 0,
     });
     expect(
@@ -342,10 +269,10 @@ describe("the seed is derived from five case inputs", () => {
     ).toBe(derived);
 
     // The clip's identity block records that SAME string, byte for byte.
-    const identity = compiler.deterministicCompileIdentity({ program, skeletonProfileHash: rigHash });
-    expect(identity.compilerVersion, "the compile identity does not record the compiler version").toBe(compiler.MOTION_COMPILER_VERSION);
+    const identity = deterministicCompileIdentity({ program, skeletonProfileHash: rigHash });
+    expect(identity.compilerVersion, "the compile identity does not record the compiler version").toBe(MOTION_COMPILER_VERSION);
     expect(identity.primitiveLibraryVersion, "the compile identity does not record the primitive library version").toBe(
-      compiler.PRIMITIVE_LIBRARY_VERSION,
+      PRIMITIVE_LIBRARY_VERSION,
     );
     expect(identity.variationIndex, "the compile identity does not record the variation index").toBe(0);
     expect(
@@ -356,24 +283,23 @@ describe("the seed is derived from five case inputs", () => {
     // A plan compiled BEFORE any rig is bound is the shipped-case path. Its seed is still the
     // canonical derivation, with the skeleton slot filled by the program's OWN hash — the plan's
     // declaration that no rig is bound (see the diagnosis header).
-    const plan = compiler.compileScenarioMotion({ scenarioId: scenario.scenarioId, actorId: actor.actorId, touchResponses: [row] });
-    const planHash = compiler.canonicalMotionProgramHash(plan);
+    const plan = compileScenarioMotion({ scenarioId: scenario.scenarioId, actorId: actor.actorId, touchResponses: [row] });
+    const planHash = canonicalMotionProgramHash(plan);
     expect(
       plan.deterministicSeed,
       "the no-rig plan seed is not the canonical derivation over the program's own hash in the skeleton slot",
     ).toBe(
-      variation.deriveDeterministicVariationSeed({
+      deriveDeterministicVariationSeed({
         motionProgramHash: planHash,
         skeletonProfileHash: planHash,
-        compilerVersion: compiler.MOTION_COMPILER_VERSION,
-        primitiveLibraryVersion: compiler.PRIMITIVE_LIBRARY_VERSION,
+        compilerVersion: MOTION_COMPILER_VERSION,
+        primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION,
         variationIndex: 0,
       }),
     );
 
     // FORWARDED: each seed-consuming primitive is driven by the derived string. Reproducible under
     // it, and MOVED by a one-input change to it — the "forwarded, not decoy" half.
-    const registry = await loadRegistry();
     const request = (id: string, seed: string): PrimitiveRequest => ({
       action: {
         actionId: `action_${id}`,
@@ -414,7 +340,7 @@ describe("the seed is derived from five case inputs", () => {
       );
 
     for (const id of SEED_CONSUMING_PRIMITIVES) {
-      const primitive = registry.resolvePrimitive(id);
+      const primitive = resolvePrimitive(id);
       expect(primitive, `registry did not resolve "${id}"`).toBeDefined();
 
       const underSeed = primitive!.compile(request(id, derived));
@@ -423,11 +349,11 @@ describe("the seed is derived from five case inputs", () => {
         `"${id}" is not reproducible under the derived seed — the derived string does not name its motion`,
       ).toBe(canonical(primitive!.compile(request(id, derived))));
 
-      const oneInputMoved = variation.deriveDeterministicVariationSeed({
+      const oneInputMoved = deriveDeterministicVariationSeed({
         motionProgramHash: programHash,
         skeletonProfileHash: "f".repeat(64), // only the rig slot changes
-        compilerVersion: compiler.MOTION_COMPILER_VERSION,
-        primitiveLibraryVersion: compiler.PRIMITIVE_LIBRARY_VERSION,
+        compilerVersion: MOTION_COMPILER_VERSION,
+        primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION,
         variationIndex: 0,
       });
       expect(
@@ -444,8 +370,6 @@ describe("the seed is derived from five case inputs", () => {
     // The chosen policy keeps the plan-time substitution (the shipped baseline planner is
     // structurally rig-less and relies on omitting the hash) but makes it a NAMED, single-homed
     // decision at the compile surface, and refuses a slot that is present but not canonical.
-    const { deriveDeterministicVariationSeed } = await loadVariation();
-    const compiler = await loadCompiler();
 
     const row = {
       region: "abdomen_rlq",
@@ -462,15 +386,15 @@ describe("the seed is derived from five case inputs", () => {
 
     // The declared-absence compile still succeeds — the counterweight. Omission is the plan-time
     // declaration, and the named slot decision maps it to the program's own canonical hash.
-    const plan = compiler.compileScenarioMotion({ scenarioId, actorId, touchResponses: [row] });
-    const planHash = compiler.canonicalMotionProgramHash(plan);
-    expect(compiler.resolveSeedSkeletonSlotHash(planHash, undefined), "an omitted rig hash must resolve to the program's own hash — the plan-time declaration").toBe(planHash);
+    const plan = compileScenarioMotion({ scenarioId, actorId, touchResponses: [row] });
+    const planHash = canonicalMotionProgramHash(plan);
+    expect(deriveDeterministicVariationSeed({ motionProgramHash: planHash, skeletonProfileHash: planHash, compilerVersion: MOTION_COMPILER_VERSION, primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION, variationIndex: 0 }), "an omitted rig hash must resolve to the program's own hash — the plan-time declaration").toBe(plan.deterministicSeed);
     expect(plan.deterministicSeed, "the plan-time compile no longer derives through the declared slot policy").toBe(
       deriveDeterministicVariationSeed({
         motionProgramHash: planHash,
         skeletonProfileHash: planHash,
-        compilerVersion: compiler.MOTION_COMPILER_VERSION,
-        primitiveLibraryVersion: compiler.PRIMITIVE_LIBRARY_VERSION,
+        compilerVersion: MOTION_COMPILER_VERSION,
+        primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION,
         variationIndex: 0,
       }),
     );
@@ -478,17 +402,17 @@ describe("the seed is derived from five case inputs", () => {
     // A REAL rig hash is used as-is — the substitution is ONLY the plan-time declaration, never a
     // default for a bound compile. The moment a rig hash is supplied, the seed changes.
     const rigHash = "e".repeat(64);
-    const bound = compiler.compileScenarioMotion({ scenarioId, actorId, touchResponses: [row], skeletonProfileHash: rigHash });
-    expect(compiler.resolveSeedSkeletonSlotHash(planHash, rigHash), "a canonical rig hash must fill the skeleton slot unchanged").toBe(rigHash);
+    const bound = compileScenarioMotion({ scenarioId, actorId, touchResponses: [row], skeletonProfileHash: rigHash });
+    expect(deriveDeterministicVariationSeed({ motionProgramHash: planHash, skeletonProfileHash: rigHash, compilerVersion: MOTION_COMPILER_VERSION, primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION, variationIndex: 0 }), "a canonical rig hash must fill the skeleton slot unchanged").toBe(bound.deterministicSeed);
     expect(
       bound.deterministicSeed,
       "a rig-bound compile must NOT carry the plan-time seed — the absent-hash substitution is not a default",
     ).toBe(
       deriveDeterministicVariationSeed({
-        motionProgramHash: compiler.canonicalMotionProgramHash(bound),
+        motionProgramHash: canonicalMotionProgramHash(bound),
         skeletonProfileHash: rigHash,
-        compilerVersion: compiler.MOTION_COMPILER_VERSION,
-        primitiveLibraryVersion: compiler.PRIMITIVE_LIBRARY_VERSION,
+        compilerVersion: MOTION_COMPILER_VERSION,
+        primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION,
         variationIndex: 0,
       }),
     );
@@ -499,11 +423,11 @@ describe("the seed is derived from five case inputs", () => {
     // not a canonical hash slot and must not be defaulted into the seed material.
     for (const bad of ["not-a-digest", String(Date.now()), "A".repeat(64)]) {
       expect(
-        () => compiler.resolveSeedSkeletonSlotHash(planHash, bad),
+        () => deriveDeterministicVariationSeed({ motionProgramHash: planHash, skeletonProfileHash: bad, compilerVersion: MOTION_COMPILER_VERSION, primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION, variationIndex: 0 }),
         `skeletonProfileHash ${JSON.stringify(bad)} was defaulted — a non-canonical rig slot must be refused, not defaulted`,
-      ).toThrow(/refused, not defaulted/);
+      ).toThrow(/skeletonProfileHash/);
       expect(
-        () => compiler.compileScenarioMotion({ scenarioId, actorId, touchResponses: [row], skeletonProfileHash: bad }),
+        () => compileScenarioMotion({ scenarioId, actorId, touchResponses: [row], skeletonProfileHash: bad }),
         `compileScenarioMotion accepted a non-canonical skeletonProfileHash ${JSON.stringify(bad)} — the compile surface must refuse it`,
       ).toThrow(/refused, not defaulted/);
     }

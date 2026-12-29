@@ -6,11 +6,15 @@
     "./compiler": [
       "CompiledMotionClipV1",
       "compileMotionProgram",
-      "deriveSkeletonProfileFromRigAsset"
+      "compileScenarioMotion",
+      "deriveSkeletonProfileFromRigAsset",
+      "ScenarioMotionCompileInput"
     ],
     "./glb-bake": [
+      "MotionGlbBakeChecks",
       "MotionGlbBakeClip",
       "bakeMotionProgramToGlb",
+      "readMotionGlb",
       "readMotionGlbClipId"
     ],
     "./planted-red-manifest": [

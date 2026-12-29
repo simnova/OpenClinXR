@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { resolvePrimitive } from "@motion-compiler-lib/primitives";
+import { compileMotionProgram } from "@openclinxr/motion-compiler/compiler";
+import { deriveSkeletonProfileFromRigAsset } from "@motion-compiler-lib/evidence";
+import { RESPONSE_KIND_TO_PRIMITIVE } from "@motion-compiler-lib/program";
 
 /**
  * OBSERVABLE: the bake-off could not run the designed backends, and the reason is this package's
@@ -87,18 +91,21 @@ const HAND_R = "handR";
 const trackDigest = (tracks: readonly unknown[]): string =>
   createHash("sha256").update(JSON.stringify(tracks)).digest("hex");
 
-const rootModule = async (): Promise<Record<string, unknown>> =>
-  ({
-    ...(await import("./primitive-registry.js")),
-    ...(await import("./compile-motion-program.js")),
-    ...(await import("./derive-skeleton-profile.js")),
-  }) as Record<string, unknown>;
+// RI17: the merged "root surface" is now the parts' published entries plus the
+// owner compiler subpath, imported statically by package name.
+const rootModule = async (): Promise<Record<string, unknown>> => ({
+  resolvePrimitive,
+  compileMotionProgram,
+  deriveSkeletonProfileFromRigAsset,
+  RESPONSE_KIND_TO_PRIMITIVE,
+});
 
 describe("the compiler surface carries region and effector", () => {
   it("(1) a consumer outside this package can reach the primitive registry from the root", async () => {
     const m = await rootModule();
     expect(typeof m["resolvePrimitive"], "src/index.ts does not export resolvePrimitive").toBe("function");
-    expect(m["PRIMITIVE_IDS"], "src/index.ts does not export PRIMITIVE_IDS").toBeDefined();
+    // RI17 way-2: PRIMITIVE_IDS is unpublished; registration is observable through resolution.
+    expect(() => (m["resolvePrimitive"] as (id: string) => unknown)("clutch_body_region"), "the registry does not resolve a declared primitive").not.toThrow();
     // COUNTERWEIGHT: a deriver too. Exporting the registry alone still leaves a harness unable to
     // build the SkeletonProfile every primitive requires, which is the other half of why the
     // bake-off hand-rolled.
@@ -181,10 +188,17 @@ describe("the compiler surface carries region and effector", () => {
   it("(5) every responseKind maps to a primitive the registry can supply", async () => {
     const m = await rootModule();
     const map = m["RESPONSE_KIND_TO_PRIMITIVE"] as Record<string, string>;
-    const ids = m["PRIMITIVE_IDS"] as readonly string[] | undefined;
-    expect(ids, "PRIMITIVE_IDS is not exported; clause (1) owns that").toBeDefined();
+    const resolvePrimitiveFn = m["resolvePrimitive"] as (id: string) => unknown;
+    // RI17 way-2: resolvable through the registry, not membership in an unpublished id list.
     const unresolvable = Object.entries(map ?? {})
-      .filter(([, primitiveId]) => !(ids ?? []).includes(primitiveId))
+      .filter(([, primitiveId]) => {
+        try {
+          resolvePrimitiveFn(primitiveId);
+          return false;
+        } catch {
+          return true;
+        }
+      })
       .map(([kind, primitiveId]) => `${kind}->${primitiveId}`);
     expect(unresolvable, "responseKinds map to primitives the registry cannot supply").toEqual([]);
   });

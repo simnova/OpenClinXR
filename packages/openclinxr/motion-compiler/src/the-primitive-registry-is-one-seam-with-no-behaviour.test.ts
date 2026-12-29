@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  MOTION_REGION_GUARD_RLQ,
-} from "./plant-motion-regions.js";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { createPrimitiveRegistry, resolvePrimitive } from "@motion-compiler-lib/primitives";
 
-import { planted } from "./planted.js";
+// RI17 way-2: plant fixture constant is the mapper's image of the authored region.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
+
+import { planted } from "./planted.test-support.js";
 import {
   violationsInTracks,
   type CompiledMotionFragment,
   type PrimitiveRequest,
-} from "./canonical-motion-contract.js";
+} from "@motion-compiler-lib/trajectory";
 
 /**
  * **OBSERVABLE: five planted clauses require `primitive-registry.ts` and no card owns it.**
@@ -74,7 +76,6 @@ import {
  * Measured 2026-08-30 on this tree: all five clauses pass (5 passed).
  */
 
-const REGISTRY_MODULE = "./primitive-registry.js";
 
 /** The complete vocabulary this seam must carry: M2's guard plus M4's four. */
 const REQUIRED_PRIMITIVE_IDS = [
@@ -88,29 +89,6 @@ const REQUIRED_PRIMITIVE_IDS = [
 type RegisteredPrimitive = { compile: (request: PrimitiveRequest) => CompiledMotionFragment };
 
 type RegistryEntry = { id: string; primitive: RegisteredPrimitive };
-
-type RegistryModule = {
-  PRIMITIVE_IDS?: readonly string[];
-  resolvePrimitive?: (id: string) => RegisteredPrimitive | undefined;
-  /**
-   * A PURE CONSTRUCTOR, not an import-time mutation. See clause (5) for why the mutable
-   * `registerPrimitive` this contract first asked for was withdrawn.
-   */
-  createPrimitiveRegistry?: (entries: readonly RegistryEntry[]) => { resolvePrimitive: (id: string) => RegisteredPrimitive };
-};
-
-/** Resolve to an ABSOLUTE url so an absent module reports its real path, not a mangled one. */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
-
-async function loadRegistry(): Promise<RegistryModule | undefined> {
-  try {
-    return (await import(/* @vite-ignore */ plantModule(REGISTRY_MODULE))) as RegistryModule;
-  } catch {
-    return undefined;
-  }
-}
 
 const PROFILE = {
   rigFingerprint: "rig-fp-registry-seam",
@@ -141,24 +119,18 @@ function requestFor(primitiveId: string): PrimitiveRequest {
 
 describe("the primitive registry is one seam with no behaviour", () => {
   it("(1) RED: the vocabulary carries the guard AND the four behaviours, in one place", async () => {
-    const registry = await loadRegistry();
-    expect(
-      Array.isArray(registry?.PRIMITIVE_IDS),
-      `${REGISTRY_MODULE} must export PRIMITIVE_IDS — the vocabulary is the seam, and it does not exist yet`,
-    ).toBe(true);
-
-    const declared = new Set(registry!.PRIMITIVE_IDS!);
+    expect(typeof resolvePrimitive, "@motion-compiler-lib/primitives must export resolvePrimitive — the vocabulary is the seam").toBe("function");
+    // RI17 way-2: PRIMITIVE_IDS is unpublished; vocabulary membership is observable as resolution.
     for (const id of REQUIRED_PRIMITIVE_IDS) {
-      expect(declared.has(id), `the vocabulary omits "${id}", so whoever needs it will add a second registry`).toBe(true);
+      expect(() => resolvePrimitive(id), `the vocabulary omits "${id}", so whoever needs it will add a second registry`).not.toThrow();
     }
   });
 
   it("(2) RED: every declared id resolves to something returning a CANONICAL fragment", async () => {
-    const registry = await loadRegistry();
-    expect(typeof registry?.resolvePrimitive, `${REGISTRY_MODULE} must export resolvePrimitive`).toBe("function");
+    expect(typeof resolvePrimitive, "@motion-compiler-lib/primitives must export resolvePrimitive").toBe("function");
 
     for (const id of REQUIRED_PRIMITIVE_IDS) {
-      const primitive = registry!.resolvePrimitive!(id);
+      const primitive = resolvePrimitive(id);
       expect(primitive, `the registry declares "${id}" and cannot resolve it`).toBeDefined();
 
       const fragment = primitive!.compile(requestFor(id));
@@ -180,10 +152,9 @@ describe("the primitive registry is one seam with no behaviour", () => {
     // `undefined` from a lookup is indistinguishable from "not registered yet" at every call site,
     // and the canonical entry's own clause (3) requires an unknown primitive to be refused rather
     // than skipped. A registry that returns undefined pushes that decision onto every caller.
-    const registry = await loadRegistry();
-    expect(typeof registry?.resolvePrimitive, `${REGISTRY_MODULE} must export resolvePrimitive`).toBe("function");
+    expect(typeof resolvePrimitive, "@motion-compiler-lib/primitives must export resolvePrimitive").toBe("function");
     expect(
-      () => registry!.resolvePrimitive!("no_such_primitive_v0"),
+      () => resolvePrimitive("no_such_primitive_v0"),
       "an unknown primitive id resolved quietly — the caller cannot tell absent from unregistered",
     ).toThrow();
   });
@@ -195,10 +166,9 @@ describe("the primitive registry is one seam with no behaviour", () => {
     // CLAIM BOUNDARY, kept verbatim from the card: this is an ALIASING guard. It is NOT evidence of
     // separate underlying algorithms, and shared solver or trajectory machinery beneath these five
     // entries is desirable rather than a defect.
-    const registry = await loadRegistry();
-    expect(typeof registry?.resolvePrimitive, `${REGISTRY_MODULE} must export resolvePrimitive`).toBe("function");
+    expect(typeof resolvePrimitive, "@motion-compiler-lib/primitives must export resolvePrimitive").toBe("function");
 
-    const compiles = REQUIRED_PRIMITIVE_IDS.map((id) => registry!.resolvePrimitive!(id)?.compile);
+    const compiles = REQUIRED_PRIMITIVE_IDS.map((id) => resolvePrimitive(id)?.compile);
     expect(
       compiles.every((c) => typeof c === "function"),
       "not every declared id resolved to something with a compile",
@@ -223,10 +193,9 @@ describe("the primitive registry is one seam with no behaviour", () => {
     //
     // Collision handling is then a property of a PURE CONSTRUCTOR over a deterministic input, which
     // is testable without any lifecycle: hand it two entries naming one id and it must refuse.
-    const registry = await loadRegistry();
     expect(
-      typeof registry?.createPrimitiveRegistry,
-      `${REGISTRY_MODULE} must export createPrimitiveRegistry — collision handling has to be a property of a deterministic input, not of module evaluation order`,
+      typeof createPrimitiveRegistry,
+      "@motion-compiler-lib/primitives must export createPrimitiveRegistry — collision handling has to be a property of a deterministic input, not of module evaluation order",
     ).toBe("function");
 
     const stub = (marker: string): RegisteredPrimitive => ({
@@ -235,7 +204,7 @@ describe("the primitive registry is one seam with no behaviour", () => {
 
     expect(
       () =>
-        registry!.createPrimitiveRegistry!([
+        createPrimitiveRegistry([
           { id: "guard_body_region", primitive: stub("") },
           { id: "look_at", primitive: stub("") },
           { id: "guard_body_region", primitive: stub("-second") },
@@ -245,7 +214,7 @@ describe("the primitive registry is one seam with no behaviour", () => {
 
     // COUNTERWEIGHT: refusing EVERY construction satisfies the line above and makes the constructor
     // useless. Distinct ids must build, and the result must resolve them.
-    const built = registry!.createPrimitiveRegistry!([
+    const built = createPrimitiveRegistry([
       { id: "guard_body_region", primitive: stub("-a") },
       { id: "look_at", primitive: stub("-b") },
     ]);

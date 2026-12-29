@@ -3,23 +3,30 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import {
-  GUARD_MOTION_REGIONS,
-  MOTION_REGION_GUARD_CHEST_L,
-  MOTION_REGION_GUARD_CHEST_R,
-  MOTION_REGION_GUARD_FLANK_R,
-  MOTION_REGION_GUARD_LUQ,
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import { resolvePrimitive } from "@motion-compiler-lib/primitives";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+
+// RI17 way-2: plant fixture constants are the mapper's images of the authored regions.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
+const MOTION_REGION_GUARD_LUQ = motionBodyRegionForComplianceRegion("abdomen_luq");
+const MOTION_REGION_GUARD_CHEST_R = motionBodyRegionForComplianceRegion("chest_R");
+const MOTION_REGION_GUARD_CHEST_L = motionBodyRegionForComplianceRegion("chest_L");
+const MOTION_REGION_GUARD_FLANK_R = "motion_guard_flank_r";
+const GUARD_MOTION_REGIONS = [
   MOTION_REGION_GUARD_RLQ,
-  REGION_ANCHOR_SPACE,
-  type RegionAnchorSpace,
-} from "./plant-motion-regions.js";
+  MOTION_REGION_GUARD_LUQ,
+  MOTION_REGION_GUARD_CHEST_R,
+  MOTION_REGION_GUARD_CHEST_L,
+] as const;
 
 import { violationsInTracks,
   type CompiledMotionFragment,
   type PrimitiveRequest,
   type CompiledMotionTrack,
   type QuatTuple,
-} from "./canonical-motion-contract.js";
+} from "@motion-compiler-lib/trajectory";
 
 /**
  * **OBSERVABLE: one hand-authored RLQ euler table is replayed for every guarding region on every
@@ -235,7 +242,7 @@ type SkeletonProfile = {
    * field name; this does the same for positions, and clause (1) REFUSES a space it does not
    * implement before it measures anything.
    */
-  regionAnchorSpace: RegionAnchorSpace;
+  regionAnchorSpace: typeof REGION_ANCHOR_SPACE;
 };
 
 
@@ -411,48 +418,6 @@ function derivedEffectorPoint(clip: ObservedGuardResult, profile: SkeletonProfil
  * a point on a given skeleton. The four measurement cases are fixtures and stay here. The guard is
  * reached through the registry like every other primitive.
  */
-
-/**
- * Computed so TypeScript cannot resolve a not-yet-written module at compile time, and so the
- * failure below is MODULE ABSENT rather than a transform error (repo idiom:
- * `a-gitignored-proof-target-is-caught-before-the-worker-runs.test.ts:112`).
- */
-const GUARD_SPECIFIER = ["./guard", "body", "region.js"].join("-");
-
-/**
- * Kept only for clause (4)'s source scan, which reads the guard module's TEXT to check it does not
- * name `CCDIKSolver` directly. Nothing in this file requires an EXPORT from it any more.
- */
-async function _loadGuard(): Promise<Record<string, unknown> | undefined> {
-  return (await import(GUARD_SPECIFIER).catch(() => undefined)) as Record<string, unknown> | undefined;
-}
-
-type RegistryModule = {
-  resolvePrimitive?: (id: string) => { compile: (r: PrimitiveRequest) => CompiledMotionFragment } | undefined;
-};
-
-/**
- * The canonical entry's own registry, so clause (2b) can prove the guard is reachable from it.
- *
- * The specifier is assembled the same way `GUARD_SPECIFIER` is: a literal would make tsc resolve a
- * module that does not exist yet and fail the plants typecheck, and the URL keeps the native
- * resolver from reporting a mangled path if the import throws.
- */
-const REGISTRY_SPECIFIER = ["./primitive", "registry.js"].join("-");
-
-async function loadRegistry(): Promise<RegistryModule | undefined> {
-  const href = new URL(REGISTRY_SPECIFIER, import.meta.url).href;
-  return (await import(/* @vite-ignore */ href).catch(() => undefined)) as RegistryModule | undefined;
-}
-
-/** The bank, loaded by package name (motion-compiler declares scenario-fixtures). */
-async function loadScenarioBank(): Promise<Record<string, unknown>[]> {
-  const mod = (await import("@openclinxr/scenario-fixtures/scenario-bank").catch(() => undefined)) as
-    | { scenarioBank?: Record<string, unknown>[] }
-    | undefined;
-  expect(Array.isArray(mod?.scenarioBank), "scenario-fixtures scenarioBank must load").toBe(true);
-  return mod!.scenarioBank!;
-}
 
 // --- rig fixtures: real bone names (pose-bone-resolver.ts), illustrative positions -------------
 
@@ -693,14 +658,13 @@ describe("the guard primitive hits four targets on three rigs", () => {
 
   /** Resolve the registered guard, or fail with the reason the registry is the only path. */
   const registeredGuard = async (): Promise<(request: PrimitiveRequest) => CompiledMotionFragment> => {
-    const registry = await loadRegistry();
     expect(
-      typeof registry?.resolvePrimitive,
+      typeof resolvePrimitive,
       "primitive-registry must export resolvePrimitive — the guard is reachable ONLY through the registry, by design",
     ).toBe("function");
-    const primitive = registry!.resolvePrimitive!("guard_body_region");
+    const primitive = resolvePrimitive("guard_body_region");
     expect(primitive, "the registry does not resolve guard_body_region").toBeDefined();
-    return primitive!.compile;
+    return primitive.compile;
   };
 
   it("(0) LIVE: every rig fixture declares the anchor space this file measures in", () => {
@@ -734,7 +698,7 @@ describe("the guard primitive hits four targets on three rigs", () => {
       const compile = await registeredGuard();
       const foreign = {
         ...ANNY_23_BONE,
-        regionAnchorSpace: "chest_local_metres" as unknown as RegionAnchorSpace,
+        regionAnchorSpace: "chest_local_metres" as unknown as typeof REGION_ANCHOR_SPACE,
       };
       expect(
         () =>
@@ -932,13 +896,12 @@ describe("the guard primitive hits four targets on three rigs", () => {
       // must satisfy the CANONICAL clip contract and must be attributed to the action that asked for
       // it. Those are wire-format properties, not reach properties, and a guard that reaches
       // perfectly while returning an unattributed or malformed fragment is unusable at composition.
-      const registry = await loadRegistry();
       expect(
-        typeof registry?.resolvePrimitive,
+        typeof resolvePrimitive,
         "primitive-registry must export resolvePrimitive — the guard has to be reachable from the canonical entry",
       ).toBe("function");
 
-      const primitive = registry!.resolvePrimitive!("guard_body_region");
+      const primitive = resolvePrimitive("guard_body_region");
       expect(primitive, "the registry does not resolve guard_body_region").toBeDefined();
 
       const profile = ANNY_23_BONE;
@@ -1002,7 +965,7 @@ describe("the guard primitive hits four targets on three rigs", () => {
     // LIVE COUNTERWEIGHT. Passes on arrival and fails independently of (1) and (2). It exists
     // because §6p's failure is deletion-without-replacement: generalising the producer must not
     // quietly drop the one clip 24 shipped touch responses already name.
-    const bank = await loadScenarioBank();
+    const bank = scenarioBank as unknown as Record<string, unknown>[];
     expect(bank.length, "the shipped bank measured 14 scenarios").toBeGreaterThanOrEqual(14);
 
     type TouchResponse = {
@@ -1145,7 +1108,10 @@ describe("the guard primitive hits four targets on three rigs", () => {
     ).toBe(false);
 
     const selfPath = fileURLToPath(import.meta.url);
-    const sources = listPackageSources(HERE, selfPath);
+    // RI17: the primitive layer now lives in @motion-compiler-lib/primitives; scan it too
+    // (solve-chain.ts there is the sanctioned seam, filtered out below by name).
+    const primitivesSrc = resolve(HERE, "../../motion-compiler-lib/primitives/src");
+    const sources = [...listPackageSources(HERE, selfPath), ...listPackageSources(primitivesSrc, selfPath)];
     const offenders = sources
       .filter((path) => !path.endsWith("solve-chain.ts"))
       .filter((path) => namesTheSolverDirectly(readFileSync(path, "utf8")));

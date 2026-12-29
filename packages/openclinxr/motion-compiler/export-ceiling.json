@@ -1,4 +1,4 @@
 {
-  "ceiling": 9,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 13,
+  "notes": "Raised 9 -> 13 (RI17): ./compiler gains compileScenarioMotion + ScenarioMotionCompileInput (deterministic-planner consumer in-package); ./glb-bake gains readMotionGlb + MotionGlbBakeChecks (capability-gateway readback consumer). Shrink only."
 }

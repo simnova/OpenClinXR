@@ -29,8 +29,8 @@
  * body; what a SURFACE adds on top of a point is deliberately out of scope here.
  */
 import { resolvePoseBone } from "@openclinxr/asset-registry";
-import type { MotionBodyRegion } from "../motion-body-region.js";
-import { REGION_ANCHOR_SPACE } from "../regions/region-anchor-space.js";
+import type { MotionBodyRegion } from "@motion-compiler-lib/program";
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
 
 export type Vec3 = { x: number; y: number; z: number };
 export type Quat = { x: number; y: number; z: number; w: number };

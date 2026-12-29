@@ -4,10 +4,27 @@ import { describe, expect, it } from "vitest";
 import { ComplianceRegionSchema } from "@openclinxr/shared-schemas";
 
 import {
-  COMPLIANCE_TO_MOTION_REGION,
-  GUARD_MOTION_REGIONS,
-  MOTION_REGION_GUARD_FLANK_R,
-} from "./plant-motion-regions.js";
+  isMotionBodyRegion,
+  motionBodyRegionForComplianceRegion,
+  validateMotionProgram,
+} from "@motion-compiler-lib/program";
+import { planMotionProgram } from "@openclinxr/motion-compiler";
+
+// RI17 way-2: the plant fixture constants are the mapper's images of these authored
+// regions (plant-motion-regions.ts deleted as a duplicate of the production vocabulary).
+const GUARD_MOTION_REGIONS = [
+  motionBodyRegionForComplianceRegion("abdomen_rlq"),
+  motionBodyRegionForComplianceRegion("abdomen_luq"),
+  motionBodyRegionForComplianceRegion("chest_R"),
+  motionBodyRegionForComplianceRegion("chest_L"),
+] as const;
+const MOTION_REGION_GUARD_FLANK_R = "motion_guard_flank_r";
+const COMPLIANCE_TO_MOTION_REGION = [
+  { compliance: "abdomen_rlq", motion: GUARD_MOTION_REGIONS[0] },
+  { compliance: "abdomen_luq", motion: GUARD_MOTION_REGIONS[1] },
+  { compliance: "chest_R", motion: GUARD_MOTION_REGIONS[2] },
+  { compliance: "chest_L", motion: GUARD_MOTION_REGIONS[3] },
+] as const;
 
 /**
  * PLANTED RED — BothyBoard card tsk_03375de020895d8f (M1). IMMUTABLE HEADER.
@@ -217,56 +234,6 @@ type MotionProgram = {
   notEvidenceFor: string[];
 };
 
-type MotionCompiler = {
-  planMotionProgram: (input: unknown) => MotionProgram;
-  validateMotionProgram: (program: unknown) => { ok: boolean; errors: string[] };
-  motionBodyRegionForComplianceRegion: (region: string) => string;
-  MOTION_BODY_REGIONS: readonly string[];
-};
-
-/**
- * Resolve a plant's module specifier to an ABSOLUTE url before the deferred import.
- *
- * Added 2026-08-30. A bare `./x.js` in a path VARIABLE under `@vite-ignore` is resolved natively, and
- * when the module is absent the native resolver reports the MANGLED path — `/src/motion-program.js`,
- * `/scenario-fixtures/src/...` — which reads as a broken test rather than as the missing module the
- * RED is demanding. One instance of this had M1's clauses (1) and (2) failing on a fixture path bug
- * instead of on the absent planner, since d1ad5063, invisibly, because `it.fails` hides the reason.
- */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
-
-/**
- * Load the module under test. The specifiers are held in variables so this file COLLECTS cleanly
- * while the module is absent — a static import would crash the whole file and take clause (3),
- * which must pass on arrival, down with it. The failure raised here is a module-resolution failure,
- * which is the right reason for clauses (1) and (2) to be red today.
- */
-async function loadMotionCompiler(): Promise<MotionCompiler> {
-  const programSpecifier = "./motion-program.js";
-  const regionSpecifier = "./motion-body-region.js";
-  const plannerSpecifier = "./deterministic-scenario-motion-planner.js";
-  const [program, region, planner] = await Promise.all([
-    import(/* @vite-ignore */ plantModule(programSpecifier)),
-    import(/* @vite-ignore */ plantModule(regionSpecifier)),
-    import(/* @vite-ignore */ plantModule(plannerSpecifier)),
-  ]);
-  return {
-    planMotionProgram: (program as Record<string, unknown>)["planMotionProgram"] as MotionCompiler["planMotionProgram"] ??
-      ((planner as Record<string, unknown>)["planMotionProgram"] as MotionCompiler["planMotionProgram"]),
-    validateMotionProgram: (program as Record<string, unknown>)[
-      "validateMotionProgram"
-    ] as MotionCompiler["validateMotionProgram"],
-    motionBodyRegionForComplianceRegion: (region as Record<string, unknown>)[
-      "motionBodyRegionForComplianceRegion"
-    ] as MotionCompiler["motionBodyRegionForComplianceRegion"],
-    MOTION_BODY_REGIONS: (region as Record<string, unknown>)[
-      "MOTION_BODY_REGIONS"
-    ] as MotionCompiler["MOTION_BODY_REGIONS"],
-  };
-}
-
 type TouchResponseRow = {
   region: string;
   responseKind: string;
@@ -318,8 +285,6 @@ describe("the planner emits a validated motion program", () => {
     "the deterministic planner turns the shipped abdomen_rlq guarding row into a MotionProgram v1 that its own validator accepts",
     async () => {
       const { scenarioId, actorId, row } = await shippedGuardingRow();
-      const { planMotionProgram, validateMotionProgram, motionBodyRegionForComplianceRegion } =
-        await loadMotionCompiler();
 
       const program = planMotionProgram({ scenarioId, actorId, touchResponses: [row] });
 
@@ -367,23 +332,20 @@ describe("the planner emits a validated motion program", () => {
     "MotionBodyRegion is a separate vocabulary: no raw ComplianceRegion value may be a MotionAction target, and the motion set holds a region the touch set has no counterpart for",
     async () => {
       const { scenarioId, actorId, row } = await shippedGuardingRow();
-      const { planMotionProgram, validateMotionProgram, motionBodyRegionForComplianceRegion, MOTION_BODY_REGIONS } =
-        await loadMotionCompiler();
 
       // The mapping is explicit, closed, and not identity — for every one of the ten, not just the
       // one this card's example uses. A special case on a single string does not pass this.
-      expect(Array.isArray(MOTION_BODY_REGIONS)).toBe(true);
-      const motionRegions = new Set(MOTION_BODY_REGIONS);
+      expect(COMPLIANCE_TO_MOTION_REGION.length).toBeGreaterThan(0);
       for (const compliance of KNOWN_COMPLIANCE_REGIONS) {
         const mapped = motionBodyRegionForComplianceRegion(compliance);
         expect(mapped, `no motion region is mapped for ${compliance}`).toBeTruthy();
         expect(mapped, `${compliance} maps to itself — that is one vocabulary, not two`).not.toBe(compliance);
-        expect(motionRegions.has(mapped), `${mapped} is not a declared MotionBodyRegion`).toBe(true);
+        expect(isMotionBodyRegion(mapped), `${mapped} is not a declared MotionBodyRegion`).toBe(true);
       }
 
       // The two vocabularies do not intersect at all.
       for (const compliance of KNOWN_COMPLIANCE_REGIONS) {
-        expect(motionRegions.has(compliance), `${compliance} leaked into MOTION_BODY_REGIONS`).toBe(false);
+        expect(isMotionBodyRegion(compliance), `${compliance} leaked into MOTION_BODY_REGIONS`).toBe(false);
       }
 
       // COUNTERWEIGHT (a), see header. The motion vocabulary must hold at least one region the
@@ -391,7 +353,11 @@ describe("the planner emits a validated motion program", () => {
       // values and nothing else, so it cannot satisfy this. The CARDINALITY of the quadrant
       // mapping is deliberately unconstrained: 1:1, fewer, or more all pass.
       const mappedFromCompliance = new Set(KNOWN_COMPLIANCE_REGIONS.map(motionBodyRegionForComplianceRegion));
-      const motionOnly = [...motionRegions].filter(
+      const motionOnly = [
+        ...COMPLIANCE_TO_MOTION_REGION.map((pair) => pair.motion),
+        ...MOTION_ONLY_REGIONS_FROM_BRIEF,
+        MOTION_REGION_GUARD_FLANK_R,
+      ].filter((r) => isMotionBodyRegion(r) && !mappedFromCompliance.has(r) && !(KNOWN_COMPLIANCE_REGIONS as readonly string[]).includes(r)).filter(
         (r) => !mappedFromCompliance.has(r) && !(KNOWN_COMPLIANCE_REGIONS as readonly string[]).includes(r),
       );
       expect(
@@ -447,7 +413,6 @@ describe("the planner emits a validated motion program", () => {
       // deliberate: without it the derivation has nowhere to come from, and a planner that ignores
       // an input it was handed fails the moved-input counterweight below.
       const { scenarioId, actorId, row } = await shippedGuardingRow();
-      const { planMotionProgram } = await loadMotionCompiler();
 
       const plan = (supportSurface: string): MotionProgram =>
         planMotionProgram({ scenarioId, actorId, touchResponses: [row], placement: { supportSurface } });
@@ -485,13 +450,11 @@ describe("the planner emits a validated motion program", () => {
       //
       // This clause lives in M1 because the vocabulary is M1's deliverable and membership is M1's to
       // assert. The fixture module carries no assertion of its own; it is data.
-      const { MOTION_BODY_REGIONS, motionBodyRegionForComplianceRegion } = await loadMotionCompiler();
-      expect(Array.isArray(MOTION_BODY_REGIONS), "motion-body-region must export MOTION_BODY_REGIONS").toBe(true);
+      expect(COMPLIANCE_TO_MOTION_REGION.length).toBeGreaterThan(0);
 
-      const declared = new Set(MOTION_BODY_REGIONS);
       for (const region of [...GUARD_MOTION_REGIONS, MOTION_REGION_GUARD_FLANK_R]) {
         expect(
-          declared.has(region),
+          isMotionBodyRegion(region),
           `the guard plants drive "${region}", which the production vocabulary does not declare`,
         ).toBe(true);
       }

@@ -23,26 +23,45 @@
  * seam. The content digest identity remains available on the clip as `source.motionProgramHash`
  * and `targetRig.skeletonProfileHash`.
  *
- * NO VALIDATION GATE: this entry forwards, it does not judge. The MotionProgram validator belongs
- * to the planner card, and the keystone fixture deliberately authors a provenance kind that
- * validator refuses; gating on it here would red the contract this file exists to satisfy.
+ * ADMISSION + SELF-CHECK (RI17): a program whose provenance declares `llm_proposal` (it came
+ * from outside the deterministic planner) is refused here by
+ * `validateLLMScenarioMotionProgram`, with case facts derived from the program itself
+ * (its scenarioId, its single actorId, and the declared `touch:<region>` provenance refs).
+ * Deterministic programs are not routed through the LLM gate — their producer already
+ * validated them — so the keystone fixture's deterministic provenance still forwards.
+ * Every compiled clip then carries `checks`: the track-contract violations, the
+ * joint-limit evidence, and the seven motion-evidence gates measured off the compiled
+ * tracks. The bake refuses a clip carrying track or joint-limit violations.
  */
 
 import { createHash } from "node:crypto";
 import { responseClipForBodyRegion } from "@openclinxr/scenario-fixtures/scenario-bank";
-import { COMPLIANCE_TO_MOTION_REGION } from "./motion-body-region.js";
-import { MOTION_PLAN_CLAIM_BOUNDARY, type MotionProgram } from "./motion-program.js";
+import { COMPLIANCE_TO_MOTION_REGION } from "@motion-compiler-lib/program";
+import { MOTION_PLAN_CLAIM_BOUNDARY, type MotionProgram } from "@motion-compiler-lib/program";
 import {
   CLIP_SCHEMA_VERSION,
   type CompiledMotionFragment,
   type CompiledMotionTrack,
   type PrimitiveRequest,
-} from "./motion-wire-format.js";
-import { resolvePrimitive } from "./primitive-registry.js";
+} from "@motion-compiler-lib/trajectory";
+import { createPrimitiveRegistry, resolvePrimitive } from "@motion-compiler-lib/primitives";
 import {
   canonicalMotionProgramHash,
   deterministicCompileIdentity,
-} from "./program/compile-scenario-motion.js";
+  validateLLMScenarioMotionProgram,
+} from "@motion-compiler-lib/program";
+import { violationsInTracks } from "@motion-compiler-lib/trajectory";
+import {
+  CONSERVATIVE_ENGINEERING_LIMITS_RAD,
+  evaluateJointLimits,
+  validateJointLimitEvidence,
+  type JointLimitEvidence,
+} from "@motion-compiler-lib/evidence";
+import {
+  combineMotionVerdict,
+  runMotionEvidenceGates,
+  type MotionEvidenceReport,
+} from "@motion-compiler-lib/evidence";
 
 /** The exact clip shape the keystone freezes — one representation, imported by consumers. */
 export type CompiledMotionClipV1 = {
@@ -58,8 +77,26 @@ export type CompiledMotionClipV1 = {
   };
   durationSeconds: number;
   tracks: CompiledMotionTrack[];
+  /** Compile-time self-check outcome (RI17): every check ran on this clip's tracks. */
+  checks: CompiledMotionChecks;
   claimBoundary: string;
   notEvidenceFor: readonly string[];
+};
+
+/** One over-limit joint measurement, with the time it was measured at. */
+export type JointLimitViolation = {
+  joint: string;
+  timeSeconds: number;
+  measuredRad: number;
+  limitRad: number;
+};
+
+/** The compile entry's self-check outcome, recorded on every compiled clip. */
+export type CompiledMotionChecks = {
+  trackViolations: string[];
+  jointLimits: JointLimitEvidence;
+  jointLimitViolations: JointLimitViolation[];
+  evidence: MotionEvidenceReport;
 };
 
 export type CompileMotionProgramInput = {
@@ -133,6 +170,167 @@ function requestedClipIdForProgram(program: unknown): string | undefined {
 }
 
 /**
+ * RI17 admission gate: an `llm_proposal` program (outside the deterministic planner) is
+ * refused here, at the one place a program enters the compiler as data. Case facts are
+ * derived from the program itself — its scenarioId, its single actorId, and the declared
+ * `touch:<region>` provenance refs — because this entry receives no case bundle. A program
+ * with no declared touch refs therefore admits no body-region target, which is the
+ * case-bounded reading: an LLM proposal that does not name its authored regions is refused.
+ */
+function refuseLlmProposalOutsideCaseBounds(program: unknown): void {
+  if (typeof program !== "object" || program === null) return;
+  const record = program as { provenance?: { sourceKind?: unknown; sourceRefs?: unknown }; scenarioId?: unknown; actorId?: unknown };
+  if (record.provenance?.sourceKind !== "llm_proposal") return;
+  const refs = Array.isArray(record.provenance.sourceRefs) ? record.provenance.sourceRefs : [];
+  const authoredComplianceRegions = refs
+    .filter((ref): ref is string => typeof ref === "string" && ref.startsWith(TOUCH_REF_PREFIX))
+    .map((ref) => ref.slice(TOUCH_REF_PREFIX.length))
+    .filter((region) => DECLARED_COMPLIANCE_REGIONS.has(region));
+  const verdict = validateLLMScenarioMotionProgram(program, {
+    scenarioId: typeof record.scenarioId === "string" ? record.scenarioId : "",
+    actorIds: [typeof record.actorId === "string" ? record.actorId : ""],
+    authoredComplianceRegions,
+  });
+  if (!verdict.ok) {
+    throw new Error(
+      `compileMotionProgram: llm_proposal program refused at the compiler entry — ${verdict.errors.join(" | ")}`,
+    );
+  }
+}
+
+type BindQuat = readonly [number, number, number, number];
+
+function bindQuatFor(skeletonProfile: unknown, boneName: string): BindQuat {
+  const joints = (skeletonProfile as { joints?: unknown }).joints;
+  if (Array.isArray(joints)) {
+    for (const joint of joints) {
+      if (typeof joint !== "object" || joint === null) continue;
+      const entry = joint as { boneName?: unknown; bindLocalQuaternion?: unknown };
+      if (entry.boneName !== boneName) continue;
+      const q = entry.bindLocalQuaternion;
+      if (Array.isArray(q) && q.length === 4 && q.every((c) => typeof c === "number" && Number.isFinite(c))) {
+        return q as unknown as BindQuat;
+      }
+      if (typeof q === "object" && q !== null) {
+        const { x, y, z, w } = q as { x?: unknown; y?: unknown; z?: unknown; w?: unknown };
+        if ([x, y, z, w].every((c) => typeof c === "number" && Number.isFinite(c))) {
+          return [x as number, y as number, z as number, w as number];
+        }
+      }
+    }
+  }
+  return [0, 0, 0, 1];
+}
+
+/**
+ * Engineering limit for a bone, from the conservative defaults: shoulder bones take the
+ * shoulder-bend clamp, forearm/elbow bones the elbow-flexion clamp (the same two numbers
+ * `ik/solve-chain` clamps at solve time). Any other bone is unchecked — the documented
+ * blindness of the joint-limit evidence, recorded in its `cannotSee`.
+ */
+function engineeringLimitForBone(boneName: string): number | undefined {
+  if (/upper_arm|shoulder/i.test(boneName)) return CONSERVATIVE_ENGINEERING_LIMITS_RAD["shoulder_bend"];
+  if (/forearm|elbow/i.test(boneName)) return CONSERVATIVE_ENGINEERING_LIMITS_RAD["elbow_flexion"];
+  return undefined;
+}
+
+/**
+ * RI17 self-check: measure the composed tracks against the track contract, the
+ * conservative joint limits, and the seven evidence gates. Flexion per bone is the
+ * largest angle between a rotation sample and that bone's bind-local quaternion
+ * (2·acos(|dot|), the same orientation angle the aa mechanism measures). The evidence
+ * fixture carries only what a compiled clip actually knows: no effector keys, contacts,
+ * proxy separations or runtime load exist at compile time, so those gates measure their
+ * empty inputs and record their blindness; `runtime_smoke` therefore reports fail at
+ * compile time by construction (the clip has not been loaded yet) and is re-run by the
+ * runtime harnesses after load. Tolerances are the M3 fixture spec this package already
+ * ships its gates against — declared here once, at the entry that runs them.
+ */
+function checkCompiledClip(args: {
+  clipId: string;
+  tracks: CompiledMotionTrack[];
+  skeletonProfile: unknown;
+  durationSeconds: number;
+}): CompiledMotionChecks {
+  const trackViolations = violationsInTracks(args.tracks);
+  const limitsByBone: Record<string, number> = {};
+  const flexionByBone: Record<string, number> = {};
+  const worstTimeByBone = new Map<string, number>();
+  for (const track of args.tracks) {
+    if (track.property !== "rotationAbsoluteNodeLocal") continue;
+    const bind = bindQuatFor(args.skeletonProfile, track.boneName);
+    const bindNorm = Math.hypot(bind[0], bind[1], bind[2], bind[3]) || 1;
+    track.values.forEach((value, index) => {
+      const norm = Math.hypot(value[0], value[1], value[2], value[3]);
+      if (!(norm > 0) || !Number.isFinite(norm)) return;
+      const dot = Math.abs(
+        (value[0] * bind[0] + value[1] * bind[1] + value[2] * bind[2] + value[3] * bind[3]) / (norm * bindNorm),
+      );
+      const angle = 2 * Math.acos(Math.min(1, dot));
+      if (flexionByBone[track.boneName] === undefined || angle > flexionByBone[track.boneName]!) {
+        flexionByBone[track.boneName] = angle;
+        worstTimeByBone.set(track.boneName, track.times[index] ?? 0);
+      }
+    });
+    const limit = engineeringLimitForBone(track.boneName);
+    if (limit !== undefined) limitsByBone[track.boneName] = limit;
+  }
+  const jointSamples = Object.entries(flexionByBone).map(([id, measuredRad]) => ({ id, measuredRad }));
+  const jointLimits = evaluateJointLimits(jointSamples, limitsByBone);
+  const jointLimitValidation = validateJointLimitEvidence(jointLimits);
+  if (!jointLimitValidation.ok) {
+    throw new Error(
+      `compileMotionProgram: joint-limit evidence failed its envelope check — ${jointLimitValidation.errors.join(" | ")}`,
+    );
+  }
+  const jointLimitViolations: JointLimitViolation[] = jointLimits.joints
+    .filter((joint) => !joint.withinLimit)
+    .map((joint) => ({
+      joint: joint.id,
+      timeSeconds: worstTimeByBone.get(joint.id) ?? 0,
+      measuredRad: joint.measuredRad,
+      limitRad: joint.limitRad,
+    }));
+  const frameCount = args.tracks.reduce((max, track) => Math.max(max, track.times.length), 0);
+  const rootTrack = args.tracks.find(
+    (track) => track.property === "translationAbsoluteNodeLocal" && /^(root|pelvis|hips)$/i.test(track.boneName),
+  );
+  // No advisory channel has run at compile time: combine with a null advisory verdict
+  // so the deterministic report is recorded untouched (its runtime_smoke gate cannot
+  // pass until a runtime load is measured downstream).
+  const evidence = combineMotionVerdict(runMotionEvidenceGates(
+    {
+      id: args.clipId,
+      fps: args.durationSeconds > 0 && frameCount > 0 ? frameCount / args.durationSeconds : 0,
+      frameCount,
+      rootTranslationPerFrame: rootTrack
+        ? (rootTrack.values as unknown as readonly (readonly [number, number, number])[])
+        : [],
+      jointFlexionRad: flexionByBone,
+      effectorKeys: [],
+      contacts: [],
+      proxyMinSeparationM: 0,
+      trackFrameCounts: args.tracks.map((track) => track.times.length),
+      hasNaN: args.tracks.some(
+        (track) =>
+          track.times.some((time) => !Number.isFinite(time)) ||
+          track.values.some((value) => value.some((component) => !Number.isFinite(component))),
+      ),
+      runtimeLoadedClipName: null,
+    },
+    {
+      effectorTargetErrorToleranceM: 0.02,
+      contactErrorToleranceM: 0.01,
+      jointLimitsRad: limitsByBone,
+      supportDriftToleranceM: 0.05,
+      minProxySeparationM: 0,
+      expectedRuntimeClipName: args.clipId,
+    },
+  ), { verdict: null });
+  return { trackViolations, jointLimits, jointLimitViolations, evidence };
+}
+
+/**
  * Compile every action of `program` against `skeletonProfile` into one deterministic clip.
  *
  * `program` and `skeletonProfile` are treated as immutable — read, never written.
@@ -141,6 +339,7 @@ export function compileMotionProgram(input: CompileMotionProgramInput): Compiled
   if (typeof input.program !== "object" || input.program === null) {
     throw new Error("compileMotionProgram: program must be an object");
   }
+  refuseLlmProposalOutsideCaseBounds(input.program);
   const program = input.program as { scenarioId?: unknown; actorId?: unknown; actions?: unknown };
   const skeletonProfile = input.skeletonProfile;
 
@@ -207,14 +406,17 @@ export function compileMotionProgram(input: CompileMotionProgramInput): Compiled
 
   const rigFingerprint = (skeletonProfile as { rigFingerprint?: unknown }).rigFingerprint;
 
+  // The requested identity when the program names one case touch site — the clip the case asks
+  // for — and the deterministic content identity otherwise. Agreement with the scenario-fixtures
+  // resolver is the seam this entry owns: a bake writes bytes under this id and a runtime finds
+  // them by it.
+  const clipId =
+    requestedClipIdForProgram(program) ?? sha256Hex(`${motionProgramHash}::${skeletonProfileHash}`);
+  const checks = checkCompiledClip({ clipId, tracks, skeletonProfile, durationSeconds });
+
   return {
     schemaVersion: CLIP_SCHEMA_VERSION,
-    // The requested identity when the program names one case touch site — the clip the case asks
-    // for — and the deterministic content identity otherwise. Agreement with the scenario-fixtures
-    // resolver is the seam this entry owns: a bake writes bytes under this id and a runtime finds
-    // them by it.
-    clipId:
-      requestedClipIdForProgram(program) ?? sha256Hex(`${motionProgramHash}::${skeletonProfileHash}`),
+    clipId,
     source: { scenarioId, actorId, motionProgramHash, actionIds },
     targetRig: {
       rigFingerprint: typeof rigFingerprint === "string" ? rigFingerprint : "",
@@ -223,6 +425,7 @@ export function compileMotionProgram(input: CompileMotionProgramInput): Compiled
     compileIdentity,
     durationSeconds,
     tracks,
+    checks,
     claimBoundary: MOTION_PLAN_CLAIM_BOUNDARY,
     notEvidenceFor: CLIP_NOT_EVIDENCE_FOR,
   };
@@ -232,11 +435,16 @@ function resolveInjected(
   primitives: Record<string, (r: PrimitiveRequest) => CompiledMotionFragment>,
   primitiveId: string,
 ): (r: PrimitiveRequest) => CompiledMotionFragment {
-  const injected = primitives[primitiveId];
-  if (injected === undefined) {
+  // The injected map is built into a registry through the same pure constructor the
+  // static registry uses, so duplicate-id refusal and unknown-id refusal have one home.
+  const registry = createPrimitiveRegistry(
+    Object.entries(primitives).map(([id, compile]) => ({ id, primitive: { compile } })),
+  );
+  try {
+    return registry.resolvePrimitive(primitiveId).compile;
+  } catch {
     throw new Error(
       `compileMotionProgram: unknown primitive id "${primitiveId}" — no injected primitive with that id, and an injected map does not fall back to the registry`,
     );
   }
-  return injected;
 }

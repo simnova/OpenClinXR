@@ -1,13 +1,13 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { motionBodyRegionForComplianceRegion } from "./motion-body-region.js";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
 import {
   canonicalMotionProgramHash,
+  deriveDeterministicVariationSeed,
   MOTION_COMPILER_VERSION,
   PRIMITIVE_LIBRARY_VERSION,
-} from "./program/compile-scenario-motion.js";
-import { validateLLMScenarioMotionProgram } from "./program/llm-scenario-motion-planner.js";
-import { deriveDeterministicVariationSeed } from "./trajectory/deterministic-variation.js";
+  validateLLMScenarioMotionProgram,
+} from "@motion-compiler-lib/program";
 
 /**
  * PLANTED RED — BothyBoard tsk_306eadc3d520fc22 (instrument for dormant

@@ -332,6 +332,21 @@
       "path": "./packages/openclinxr/motion-compiler-lib/planted-reds"
     },
     {
+      "path": "./packages/openclinxr/motion-compiler-lib/program"
+    },
+    {
+      "path": "./packages/openclinxr/motion-compiler-lib/trajectory"
+    },
+    {
+      "path": "./packages/openclinxr/motion-compiler-lib/regions"
+    },
+    {
+      "path": "./packages/openclinxr/motion-compiler-lib/primitives"
+    },
+    {
+      "path": "./packages/openclinxr/motion-compiler-lib/evidence"
+    },
+    {
       "path": "./packages/openclinxr/motion-compiler"
     },
     {

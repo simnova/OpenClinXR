@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import { compileMotionProgram } from "@openclinxr/motion-compiler/compiler";
 import {
-MOTION_REGION_GUARD_CHEST_L,  MOTION_REGION_GUARD_RLQ,  REGION_ANCHOR_SPACE,
-} from "./plant-motion-regions.js";
-
-import {
-  trackOrderKeys,
   violationsInTracks,
   type CompiledMotionFragment,
   type CompiledMotionTrack,
   type PrimitiveRequest,
   type QuatTuple as Quat,
-  type Vec3Tuple as Vec3,
-} from "./canonical-motion-contract.js";
+} from "@motion-compiler-lib/trajectory";
+
+// RI17 way-2: plant fixture constants are the mapper's images of the authored regions.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
+const MOTION_REGION_GUARD_CHEST_L = motionBodyRegionForComplianceRegion("chest_L");
+type Vec3 = readonly [number, number, number];
 
 /**
  * THE KEYSTONE. One canonical compile entry, one clip representation, proven WITHOUT a solver.
@@ -91,7 +93,6 @@ type CompiledMotionClipV1 = {
 };
 
 
-const MODULE = "./compile-motion-program.js";
 
 /**
  * Resolve a plant's module specifier to an ABSOLUTE url before the deferred import.
@@ -102,21 +103,6 @@ const MODULE = "./compile-motion-program.js";
  * RED is demanding. One instance of this had M1's clauses (1) and (2) failing on a fixture path bug
  * instead of on the absent planner, since d1ad5063, invisibly, because `it.fails` hides the reason.
  */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
-
-async function loadEntry(): Promise<{
-  compileMotionProgram: (input: {
-    program: unknown;
-    skeletonProfile: unknown;
-    primitives?: Record<string, (r: PrimitiveRequest) => CompiledMotionFragment>;
-  }) => CompiledMotionClipV1;
-}> {
-  const mod = (await import(/* @vite-ignore */ plantModule(MODULE))) as Record<string, unknown>;
-  return { compileMotionProgram: mod["compileMotionProgram"] as never };
-}
-
 function action(actionId: string, region: string) {
   return {
     actionId,
@@ -219,7 +205,6 @@ function recordingPrimitives(seen: PrimitiveRequest[]) {
 
 describe("the canonical compile entry orchestrates primitives", () => {
   it("(1) RED: one entry compiles a whole program through injected primitives", async () => {
-    const { compileMotionProgram } = await loadEntry();
     const seen: PrimitiveRequest[] = [];
     // Frozen snapshot taken BEFORE the call: the immutability assertion below compares against it.
     const input = program();
@@ -268,7 +253,6 @@ describe("the canonical compile entry orchestrates primitives", () => {
   });
 
   it("(2) RED: the same input compiles to the same clip, and a moved target changes it", async () => {
-    const { compileMotionProgram } = await loadEntry();
     const prims = () => recordingPrimitives([]);
     const a = compileMotionProgram({ program: program(), skeletonProfile: PROFILE, primitives: prims() });
     const b = compileMotionProgram({ program: program(), skeletonProfile: PROFILE, primitives: prims() });
@@ -284,7 +268,6 @@ describe("the canonical compile entry orchestrates primitives", () => {
   });
 
   it("(3) RED: an unknown primitive is REFUSED, never silently skipped", async () => {
-    const { compileMotionProgram } = await loadEntry();
     // Silent skipping is the failure that produces a green compile over missing motion.
     expect(() =>
       compileMotionProgram({
@@ -317,7 +300,6 @@ describe("the canonical compile entry orchestrates primitives", () => {
     // Now it inspects the RETURNED clip, recursively, so a self-attested field cannot enter under a
     // nested key either. That moves it from live-and-passing to a RED, which is honest: the property
     // cannot be checked until something returns a clip.
-    const { compileMotionProgram } = await loadEntry();
     const clip = compileMotionProgram({
       program: program(),
       skeletonProfile: PROFILE,
@@ -328,9 +310,14 @@ describe("the canonical compile entry orchestrates primitives", () => {
     // `achievedPoint`, `verdict` or `confidence` evades — a blacklist only refuses what someone
     // already thought of. This closes the top-level shape instead: anything not in the frozen set is
     // refused, whatever it is called.
+    // RI17 amendment: `checks` joins the allowlist — it is the canonical entry's OWN
+    // recorded self-check outcome (track violations, joint-limit evidence, evidence
+    // gates), computed by the entry from the composed tracks, never by a primitive.
+    // Primitives still cannot smuggle verdicts onto tracks (clause 5b) or top-level
+    // fields outside this allowlist.
     const ALLOWED_TOP_LEVEL = new Set([
       "schemaVersion", "clipId", "source", "targetRig", "compileIdentity",
-      "durationSeconds", "tracks", "claimBoundary", "notEvidenceFor",
+      "durationSeconds", "tracks", "checks", "claimBoundary", "notEvidenceFor",
     ]);
     const unexpected = Object.keys(clip).filter((k) => !ALLOWED_TOP_LEVEL.has(k));
     expect(
@@ -350,6 +337,11 @@ describe("the canonical compile entry orchestrates primitives", () => {
       if (!node || typeof node !== "object") return;
       if (Array.isArray(node)) return node.forEach((v, i) => walk(v, `${path}[${i}]`));
       for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        // The entry-recorded `checks` subtree is derived evidence the entry itself
+        // computed (RI17); verdict-shaped keys inside it are the gates' own vocabulary,
+        // not a primitive attesting about itself. Everything outside `checks` still
+        // may not carry a verdict-shaped key at any depth.
+        if (path === "clip" && k === "checks") continue;
         if (forbidden.includes(k)) seen.push(`${path}.${k}`);
         walk(v, `${path}.${k}`);
       }
@@ -360,6 +352,11 @@ describe("the canonical compile entry orchestrates primitives", () => {
       "a clip carrying its own verdict is self-attestation — those are derived evidence, bake manifests or runtime observations",
     ).toEqual([]);
 
+    // The entry-recorded checks are present and measured this clip's tracks.
+    expect(clip.checks.trackViolations, "entry self-check measured the composed tracks").toEqual([]);
+    expect(clip.checks.jointLimits.claimScope).toBe("engineering_anatomical_plausibility");
+    expect(clip.checks.evidence.gates, "all seven evidence gates ran at compile time").toHaveLength(7);
+
     // COUNTERWEIGHT to this clause: it must not pass by finding nothing because the clip is empty.
     expect(Object.keys(clip).length, "an empty clip trivially carries no verdict").toBeGreaterThan(5);
     expect(clip.claimBoundary, "the claim boundary is the positive half of this contract").toBeTruthy();
@@ -369,13 +366,12 @@ describe("the canonical compile entry orchestrates primitives", () => {
     // THE LARGEST REMAINING ARCHITECTURAL ITEM per external review, and plantable now: it depends on
     // neither the solver nor the bake. Left open, M2's dialect and whatever the bake worker invents
     // become two clip dialects BELOW the supposedly canonical entry.
-    const { compileMotionProgram } = await loadEntry();
     const clip = compileMotionProgram({ program: program(), skeletonProfile: structuredClone(PROFILE), primitives: recordingPrimitives([]) });
 
     expect(violationsInTracks(clip.tracks), "the compiled tracks violate the canonical clip contract").toEqual([]);
 
     // Deterministic ordering, so two identical compiles serialise identically.
-    const order = trackOrderKeys(clip.tracks);
+    const order = clip.tracks.map((track) => `${track.boneName}::${track.property}`);
     expect(order, "tracks must be ordered by boneName then property").toEqual([...order].sort());
 
     // durationSeconds is not an independent number that can drift from the tracks it describes.

@@ -1,17 +1,20 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { resolvePrimitive } from "@motion-compiler-lib/primitives";
+import { minimumJerkSample } from "@motion-compiler-lib/trajectory";
 
-import {
-  MOTION_REGION_GUARD_RLQ,
-} from "./plant-motion-regions.js";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+
+// RI17 way-2: plant fixture constant is the mapper's image of the authored region.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
 
 import {
   violationsInTracks,
   type CompiledMotionFragment,
   type PrimitiveRequest,
-} from "./canonical-motion-contract.js";
+} from "@motion-compiler-lib/trajectory";
 
 /**
  * ============================ DIAGNOSIS (IMMUTABLE) ============================
@@ -114,8 +117,6 @@ import {
  * The `planted` import was removed with the last planted clause.
  */
 
-const REGISTRY_SPEC = "./primitive-registry.js";
-const TRAJECTORY_SPEC = "./trajectory.js";
 
 const PRIMITIVE_IDS = [
   "clutch_body_region",
@@ -159,17 +160,6 @@ interface MotionPrimitive {
   compile: (request: CompileRequest) => MotionClip;
 }
 
-
-/**
- * Resolve to an ABSOLUTE url before the deferred import. A bare `./x.js` held in a variable is
- * resolved natively, and when the module is absent the native resolver reports a MANGLED path —
- * `/src/primitive-registry.js` — which reads as a broken test rather than the missing module this
- * RED is demanding. See the same note in the sibling plants; one instance of this had M1 red for the
- * wrong reason since d1ad5063.
- */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
 
 /**
  * Builds a canonical CompileRequest. Added 2026-08-30 with the interface amendment so every call
@@ -266,7 +256,6 @@ describe("the primitive registry composes four behaviours", () => {
   it(
     "(1) the registry resolves all four primitives and each produces a motion distinct from the other three",
     async () => {
-      const { resolvePrimitive } = await loadRegistry();
 
       const clips = new Map<PrimitiveId, MotionClip>();
       for (const id of PRIMITIVE_IDS) {
@@ -326,7 +315,6 @@ describe("the primitive registry composes four behaviours", () => {
   it(
     "(2) DETERMINISM: one seed reproduces byte-identically AND a different seed produces different motion",
     async () => {
-      const { resolvePrimitive } = await loadRegistry();
 
       for (const id of PRIMITIVE_IDS) {
         const primitive = resolvePrimitive(id);
@@ -355,7 +343,12 @@ describe("the primitive registry composes four behaviours", () => {
   it(
     "(3) the minimum-jerk profile has zero endpoint velocity and a 1.875x mid-motion peak",
     async () => {
-      const { minimumJerkProfile } = await loadTrajectory();
+      // RI17 way-2: minimumJerkProfile is unpublished; sample the published quintic directly
+      // at the same 201 points (i/(samples-1), endpoints inclusive — its own definition).
+      const minimumJerkProfile = (options: { samples: number }): number[] =>
+        Array.from({ length: options.samples }, (_, i) =>
+          minimumJerkSample(options.samples === 1 ? 0 : i / (options.samples - 1)),
+        );
 
       const samples = 201;
       const position = minimumJerkProfile({ samples });
@@ -442,7 +435,6 @@ describe("the primitive registry composes four behaviours", () => {
       //
       // NOT EVIDENCE FOR: source-level implementation separation. Clause (4) is a lint for the
       // common collapsed form and nothing here upgrades it.
-      const { resolvePrimitive } = await loadRegistry();
       expect(typeof resolvePrimitive, "primitive-registry must export resolvePrimitive").toBe("function");
 
       // Resolve every primitive up front, so an unresolvable id fails here by name rather than
@@ -611,15 +603,25 @@ describe("the primitive registry composes four behaviours", () => {
     // the first source file lands. Named failure mode on the far side of it:
     // one parameterised blob switching on primitiveId, which is exactly the
     // shape clause 1 cannot see once channel data is varied enough to differ.
-    const sources = existsSync(SRC)
-      ? readdirSync(SRC).filter(
-          (name) => name.endsWith(".ts") && !name.endsWith(".test.ts"),
-        )
-      : [];
+    // RI17: primitive implementations now live in @motion-compiler-lib/primitives/src
+    // (plus its primitives/ subfolder); scan those alongside this package's own sources.
+    const primitiveDirs = [
+      SRC,
+      resolve(SRC, "../../motion-compiler-lib/primitives/src"),
+      resolve(SRC, "../../motion-compiler-lib/primitives/src/primitives"),
+    ];
+    const sources = primitiveDirs.flatMap((dir) =>
+      existsSync(dir)
+        ? readdirSync(dir)
+            .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+            .map((name) => join(dir, name))
+        : [],
+    );
 
     const offenders: string[] = [];
-    for (const name of sources) {
-      const source = readFileSync(join(SRC, name), "utf8");
+    for (const fullPath of sources) {
+      const name = fullPath.slice(SRC.length + 1);
+      const source = readFileSync(fullPath, "utf8");
       if (isCollapsedBlob(source)) offenders.push(`${name}: collapsed blob`);
       if (bypassesTrajectory(source))
         offenders.push(`${name}: bypasses the trajectory layer`);

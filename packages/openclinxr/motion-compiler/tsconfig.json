@@ -32,6 +32,21 @@
     },
     {
       "path": "../motion-compiler-lib/planted-reds"
+    },
+    {
+      "path": "../motion-compiler-lib/program"
+    },
+    {
+      "path": "../motion-compiler-lib/trajectory"
+    },
+    {
+      "path": "../motion-compiler-lib/regions"
+    },
+    {
+      "path": "../motion-compiler-lib/primitives"
+    },
+    {
+      "path": "../motion-compiler-lib/evidence"
     }
   ]
 }

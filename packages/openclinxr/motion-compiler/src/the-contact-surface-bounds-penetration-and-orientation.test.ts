@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  MOTION_REGION_GUARD_RLQ,
-  REGION_ANCHOR_SPACE,
-} from "./plant-motion-regions.js";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import { compileMotionProgram } from "@openclinxr/motion-compiler/compiler";
+
+// RI17 way-2: plant fixture constant is the mapper's image of the authored region.
+const MOTION_REGION_GUARD_RLQ = motionBodyRegionForComplianceRegion("abdomen_rlq");
 import {
   violationsInTracks,
   type CompiledMotionTrack,
   type QuatTuple,
-} from "./canonical-motion-contract.js";
+} from "@motion-compiler-lib/trajectory";
 
 /**
  * **OBSERVABLE: `ContactConstraint` declares `penetrationToleranceMeters` and
@@ -129,16 +131,6 @@ import {
  */
 
 const PROGRAM_SCHEMA = "openclinxr.motion-program.v1";
-const ENTRY_MODULE = "./compile-motion-program.js";
-
-/**
- * Resolve to an ABSOLUTE url before the deferred import. A bare `./x.js` in a variable is resolved
- * natively and reports a MANGLED path when the module is absent, which reads as a broken test rather
- * than the missing module this RED demands.
- */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
 
 type Vec3 = { x: number; y: number; z: number };
 type Quat = { x: number; y: number; z: number; w: number };
@@ -150,15 +142,6 @@ type CompiledClip = {
 };
 
 type CompileEntry = (input: { program: unknown; skeletonProfile: unknown }) => CompiledClip;
-
-async function loadEntry(): Promise<CompileEntry | undefined> {
-  try {
-    const mod = (await import(/* @vite-ignore */ plantModule(ENTRY_MODULE))) as Record<string, unknown>;
-    return mod["compileMotionProgram"] as CompileEntry | undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 // ── the fixture rig ────────────────────────────────────────────────────────────────────────────
 // The same 3-joint right arm the sibling contract's oracle walks; bind rotations are identity, so
@@ -392,8 +375,7 @@ describe("the contact surface bounds penetration and orientation", () => {
       "the penetration tolerance is not smaller than the anchor's depth inside the surface — reaching the anchor would not penetrate",
     ).toBeLessThan(ANCHOR_DEPTH_M);
 
-    const compileMotionProgram = await loadEntry();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+    expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
 
     const clip = compileMotionProgram!({ program: contactProgram(), skeletonProfile: structuredClone(PROFILE) });
     expect(violationsInTracks(clip.tracks), "the compiled tracks violate the canonical clip contract").toEqual([]);
@@ -421,8 +403,7 @@ describe("the contact surface bounds penetration and orientation", () => {
       "the position tolerance is not smaller than the anchor's depth inside the surface — a wrist on the buried anchor would count as contact",
     ).toBeLessThan(ANCHOR_DEPTH_M);
 
-    const compileMotionProgram = await loadEntry();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+    expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
 
     const clip = compileMotionProgram!({ program: contactProgram(), skeletonProfile: structuredClone(PROFILE) });
     expect(violationsInTracks(clip.tracks), "the compiled tracks violate the canonical clip contract").toEqual([]);
@@ -450,8 +431,7 @@ describe("the contact surface bounds penetration and orientation", () => {
       "the orientation tolerance is at or above a right angle — a perpendicular or wrong-facing effector would satisfy it",
     ).toBeLessThan(Math.PI / 2);
 
-    const compileMotionProgram = await loadEntry();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+    expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
 
     const clip = compileMotionProgram!({ program: contactProgram(), skeletonProfile: structuredClone(PROFILE) });
     expect(violationsInTracks(clip.tracks), "the compiled tracks violate the canonical clip contract").toEqual([]);
@@ -488,8 +468,7 @@ describe("the contact surface bounds penetration and orientation", () => {
     ).toBeGreaterThan(0);
     expect(dot3(flipped, toSurface), "the flipped normal is not inward — the two fixtures do not differ in facing").toBeLessThan(0);
 
-    const compileMotionProgram = await loadEntry();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
+    expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
 
     expect(
       () =>

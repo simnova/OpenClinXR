@@ -5,6 +5,7 @@ export {
   readMotionGlbClipId,
 } from "./bake/motion-glb-bake.js";
 export type {
+  MotionGlbBakeChecks,
   MotionGlbBakeClip,
   MotionGlbBakeTrack,
   MotionGlbReadback,

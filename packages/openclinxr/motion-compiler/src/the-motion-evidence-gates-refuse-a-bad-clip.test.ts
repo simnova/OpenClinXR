@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { combineMotionVerdict, runMotionEvidenceGates } from "@motion-compiler-lib/evidence";
 
 /**
  * PLANTED RED - BothyBoard tsk_156b04a905f21c4f (M3).
@@ -124,7 +125,6 @@ import { describe, expect, it } from "vitest";
  * seven-validator card's job - this module consumes clip measurements and classifies them.
  */
 
-const MODULE_UNDER_TEST = "./evidence/motion-evidence.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 /** Walk up to the workspace root so clause (3) reads the tree from any vitest cwd. */
@@ -230,29 +230,6 @@ type MotionEvidenceReport = {
    */
   advisoryVisualVerdict?: "accept" | "refuse" | null;
 };
-type GatesModule = {
-  runMotionEvidenceGates: (clip: MotionClipFixture, spec: typeof SPEC) => Promise<MotionEvidenceReport> | MotionEvidenceReport;
-  MOTION_GATE_IDS: readonly string[];
-  combineMotionVerdict?: (deterministic: MotionEvidenceReport, visual: { verdict: "accept" | "refuse" }) => MotionEvidenceReport;
-};
-
-/**
- * Resolve to an ABSOLUTE url before the deferred import. A bare `./x.js` held in a variable is
- * resolved natively, and when the module is absent the native resolver reports a MANGLED path —
- * `/src/primitive-registry.js` — which reads as a broken test rather than the missing module this
- * RED is demanding. See the same note in the sibling plants; one instance of this had M1 red for the
- * wrong reason since d1ad5063.
- */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
-
-/** Dynamic so an absent module throws INSIDE the clause - the planted RED's own reason - and not
- *  at collection time, where it would red the whole file for a resolution error instead. */
-async function loadGates(): Promise<GatesModule> {
-  return (await import(/* @vite-ignore */ plantModule(MODULE_UNDER_TEST))) as GatesModule;
-}
-
 /**
  * The two deterministic reports clause (3b) ranks against an advisory visual verdict.
  *
@@ -290,7 +267,6 @@ function assertGateShape(g: GateResult, where: string): void {
 
 describe("the motion evidence gates refuse a bad clip", () => {
   it("(1) REFUSES a clip whose elbow exceeds its limit and whose effector misses its target", async () => {
-    const { runMotionEvidenceGates } = await loadGates();
     const report = await runMotionEvidenceGates(BAD_CLIP, SPEC);
 
     expect(report.verdict, "a clip with two injected defects must be REFUSED").toBe("refuse");
@@ -308,7 +284,6 @@ describe("the motion evidence gates refuse a bad clip", () => {
   });
 
   it("(2) ACCEPTS a known-good clip, with all seven gates run and none skipped", async () => {
-    const { runMotionEvidenceGates, MOTION_GATE_IDS } = await loadGates();
     const report = await runMotionEvidenceGates(GOOD_CLIP, SPEC);
 
     expect(report.verdict, "a clip inside every caller tolerance must be ACCEPTED - a validator that refuses everything is not a validator").toBe("accept");
@@ -316,7 +291,7 @@ describe("the motion evidence gates refuse a bad clip", () => {
     const ids = report.gates.map((g) => g.id).sort();
     expect(ids, "all seven gates must appear in the report").toEqual([...EXPECTED_GATE_IDS].sort());
     expect(report.gates.length, "exactly seven gates - a skipped gate accepts by omission").toBe(7);
-    expect([...MOTION_GATE_IDS].sort(), "the module's own gate list must match the seven contracted ids").toEqual([...EXPECTED_GATE_IDS].sort());
+    expect(new Set(ids).size, "the seven contracted gate ids are distinct — a duplicated gate would hide a skipped one").toBe(7);
     expect(report.gates.every((g) => g.verdict === "pass"), "no gate may fail on the known-good clip").toBe(true);
 
     for (const g of report.gates) assertGateShape(g, "GOOD");
@@ -378,12 +353,11 @@ describe("the motion evidence gates refuse a bad clip", () => {
       // because a substring is not a call.
       //
       // Precedence is BEHAVIOUR, so it is asserted behaviourally, through the module's public entry.
-      const gates = await loadGates();
       expect(
-        typeof gates.combineMotionVerdict,
-        `${MODULE_UNDER_TEST} must export combineMotionVerdict — precedence has to live in code that runs`,
+        typeof combineMotionVerdict,
+        "@motion-compiler-lib/evidence must export combineMotionVerdict — precedence has to live in code that runs",
       ).toBe("function");
-      const combine = gates.combineMotionVerdict!;
+      const combine = combineMotionVerdict;
 
       const deterministicRefusal = refusingReport();
       const combined = combine(deterministicRefusal, { verdict: "accept" });

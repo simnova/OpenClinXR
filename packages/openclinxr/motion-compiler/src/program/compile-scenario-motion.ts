@@ -32,92 +32,23 @@
  * primitive the registry cannot supply.
  */
 
-import { createHash } from "node:crypto";
-import { motionBodyRegionForComplianceRegion } from "../motion-body-region.js";
-import { MOTION_PLAN_CLAIM_BOUNDARY, MOTION_PROGRAM_SCHEMA_VERSION, type MotionAction, type MotionEffector, type MotionProgram, type MotionTargetKind } from "../motion-program.js";
-import { deriveDeterministicVariationSeed, HASH_DIGEST } from "../trajectory/deterministic-variation.js";
+import { motionBodyRegionForComplianceRegion } from "@motion-compiler-lib/program";
+import { canonicalMotionProgramHash, deriveDeterministicVariationSeed, HASH_DIGEST, MOTION_COMPILER_VERSION, MOTION_PLAN_CLAIM_BOUNDARY, MOTION_PROGRAM_SCHEMA_VERSION, PRIMITIVE_LIBRARY_VERSION, type MotionAction, type MotionEffector, type MotionProgram, type MotionTargetKind } from "@motion-compiler-lib/program";
 import {
   type AuthoredSourceFacts,
   type VisibleAuthoredSource,
   validateAuthoredSourceBinding,
-} from "./authored-source-binding.js";
+} from "@motion-compiler-lib/program";
 import {
   RESPONSE_KIND_TO_BASE_DURATION_MS,
   RESPONSE_KIND_TO_PRIMITIVE,
-} from "./response-kind-to-primitive.js";
+} from "@motion-compiler-lib/program";
 
-export { validateAuthoredSourceBinding } from "./authored-source-binding.js";
+export { validateAuthoredSourceBinding } from "@motion-compiler-lib/program";
 export {
   RESPONSE_KIND_TO_BASE_DURATION_MS,
   RESPONSE_KIND_TO_PRIMITIVE,
-} from "./response-kind-to-primitive.js";
-
-/**
- * The compiler identity versions. Part of the five-input seed material (card tsk_89fca85c7700ae13):
- * bumping either is a deliberate seed-changing edit, so the seed a clip was compiled under names
- * the exact compiler and primitive library that produced it.
- */
-export const MOTION_COMPILER_VERSION = "openclinxr.motion-compiler.v1";
-export const PRIMITIVE_LIBRARY_VERSION = "openclinxr.primitive-library.v1";
-
-/** The exact `compileIdentity` block the canonical clip carries (keystone shape, field for field). */
-export type DeterministicCompileIdentity = {
-  compilerVersion: string;
-  primitiveLibraryVersion: string;
-  variationIndex: number;
-  deterministicSeed: string;
-};
-
-/**
- * Canonical JSON: recursive key-sorted serialisation, so the same object hashes identically
- * regardless of the order its keys were created in.
- */
-function canonicalJson(value: unknown): string {
-  if (value === undefined) return "null";
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value !== null && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    const keys = Object.keys(record).sort();
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
-/**
- * The canonical hash of a MotionProgram's stable content. The deterministicSeed is EXCLUDED: the
- * seed is derived FROM this hash (self-reference would be circular), and it is itself a pure
- * function of the stable content, so two valid programs cannot differ only in seed.
- */
-export function canonicalMotionProgramHash(program: MotionProgram): string {
-  const { deterministicSeed: _seed, ...stable } = program;
-  return createHash("sha256").update(canonicalJson(stable)).digest("hex");
-}
-
-/**
- * The compile identity for a program compiled against a rig: the exact `compileIdentity` block the
- * clip carries, seeded by the canonical five-input derivation. The compile entry consumes this so
- * the string recorded on the clip is the SAME string each primitive receives via
- * `PrimitiveRequest.seed`.
- */
-export function deterministicCompileIdentity(args: {
-  program: MotionProgram;
-  skeletonProfileHash: string;
-  variationIndex?: number;
-}): DeterministicCompileIdentity {
-  const variationIndex = args.variationIndex ?? 0;
-  return {
-    compilerVersion: MOTION_COMPILER_VERSION,
-    primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION,
-    variationIndex,
-    deterministicSeed: deriveDeterministicVariationSeed({
-      motionProgramHash: canonicalMotionProgramHash(args.program),
-      skeletonProfileHash: args.skeletonProfileHash,
-      compilerVersion: MOTION_COMPILER_VERSION,
-      primitiveLibraryVersion: PRIMITIVE_LIBRARY_VERSION,
-      variationIndex,
-    }),
-  };
-}
+} from "@motion-compiler-lib/program";
 
 /**
  * The authored row shape this compiler consumes. Mirrors the SHIPPED

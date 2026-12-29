@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { compileMotionProgram } from "@openclinxr/motion-compiler/compiler";
+import { bakeMotionProgramToGlb, readMotionGlb, readMotionGlbClipId } from "@openclinxr/motion-compiler/glb-bake";
 
 import { planMotionProgram } from "@openclinxr/motion-compiler";
 
@@ -52,8 +54,6 @@ import { planMotionProgram } from "@openclinxr/motion-compiler";
  * which is the absent module the header names. Normal mode is unchanged: 1 expected fail.
  */
 
-const ENTRY_MODULE = "./compile-motion-program.js";
-const BAKE_MODULE = "./motion-glb-bake.js";
 
 type PrimitiveRequestLike = { action: unknown; skeletonProfile: unknown; seed: string };
 type TrackLike = {
@@ -70,56 +70,6 @@ type ClipLike = {
   compileIdentity: { deterministicSeed: string };
   tracks: readonly TrackLike[];
 };
-
-/**
- * Resolve a plant's module specifier to an ABSOLUTE url before the deferred import, so a
- * missing module reports its real path rather than a mangled one.
- */
-function plantModule(specifier: string): string {
-  return new URL(specifier, import.meta.url).href;
-}
-
-async function loadCompileEntry(): Promise<
-  | ((input: {
-      program: unknown;
-      skeletonProfile: unknown;
-      primitives?: Record<string, (r: PrimitiveRequestLike) => FragmentLike>;
-    }) => ClipLike)
-  | undefined
-> {
-  try {
-    const mod = (await import(/* @vite-ignore */ plantModule(ENTRY_MODULE))) as Record<string, unknown>;
-    return mod["compileMotionProgram"] as never;
-  } catch {
-    return undefined;
-  }
-}
-
-async function loadBake(): Promise<
-  {
-    bakeMotionProgramToGlb: (clip: ClipLike) => Uint8Array;
-    readMotionGlbClipId: (bytes: Uint8Array) => string;
-    readMotionGlb: (bytes: Uint8Array) => {
-      channels: unknown[];
-      samplers: Array<{ interpolation: string }>;
-      rotations: Array<{ values: Array<readonly [number, number, number, number]> }>;
-    };
-  } | undefined
-> {
-  try {
-    return (await import(/* @vite-ignore */ plantModule(BAKE_MODULE))) as {
-      bakeMotionProgramToGlb: (clip: ClipLike) => Uint8Array;
-      readMotionGlbClipId: (bytes: Uint8Array) => string;
-      readMotionGlb: (bytes: Uint8Array) => {
-        channels: unknown[];
-        samplers: Array<{ interpolation: string }>;
-        rotations: Array<{ values: Array<readonly [number, number, number, number]> }>;
-      };
-    };
-  } catch {
-    return undefined;
-  }
-}
 
 const PROFILE = {
   rigFingerprint: "rig-fp-bake-red",
@@ -170,28 +120,26 @@ describe("the bake produces a GLB the runtime loads", () => {
       ],
     });
 
-    const compileMotionProgram = await loadCompileEntry();
-    expect(typeof compileMotionProgram, `${ENTRY_MODULE} must export compileMotionProgram`).toBe("function");
-    const clip = compileMotionProgram!({ program, skeletonProfile: PROFILE, primitives: recordingPrimitives() });
+    expect(typeof compileMotionProgram, "@openclinxr/motion-compiler/compiler must export compileMotionProgram").toBe("function");
+    const clip = compileMotionProgram({ program, skeletonProfile: PROFILE, primitives: recordingPrimitives() });
 
-    const bake = await loadBake();
-    expect(typeof bake?.bakeMotionProgramToGlb, `${BAKE_MODULE} must export bakeMotionProgramToGlb`).toBe("function");
+    expect(typeof bakeMotionProgramToGlb, "@openclinxr/motion-compiler/glb-bake must export bakeMotionProgramToGlb").toBe("function");
 
-    const first = bake!.bakeMotionProgramToGlb(clip);
-    const second = bake!.bakeMotionProgramToGlb(clip);
+    const first = bakeMotionProgramToGlb(clip);
+    const second = bakeMotionProgramToGlb(clip);
 
     // GLB magic, little-endian "glTF".
     const view = new DataView(first.buffer, first.byteOffset, first.byteLength);
     expect(view.getUint32(0, true)).toBe(0x46546c67);
 
     // The bytes carry the clip: readback identity IS the compiled identity.
-    expect(bake!.readMotionGlbClipId(first)).toBe(clip.clipId);
+    expect(readMotionGlbClipId(first)).toBe(clip.clipId);
 
     // Deterministic: the same clip bakes to byte-identical output.
     expect(second).toEqual(first);
     expect(clip.compileIdentity.deterministicSeed.length).toBeGreaterThan(0);
 
-    const readback = bake!.readMotionGlb(first);
+    const readback = readMotionGlb(first);
     expect(readback.channels.length, "readback must prove animation channels").toBeGreaterThan(0);
     expect(readback.samplers.every((s) => s.interpolation === "LINEAR")).toBe(true);
     for (const rotation of readback.rotations) {
@@ -200,12 +148,12 @@ describe("the bake produces a GLB the runtime loads", () => {
       }
     }
 
-    const seedMutated = bake!.bakeMotionProgramToGlb({
+    const seedMutated = bakeMotionProgramToGlb({
       ...clip,
       compileIdentity: { ...clip.compileIdentity, deterministicSeed: `${clip.compileIdentity.deterministicSeed}::mutated` },
     });
     expect(seedMutated).not.toEqual(first);
-    const clipMutated = bake!.bakeMotionProgramToGlb({ ...clip, clipId: `${clip.clipId}::other` });
+    const clipMutated = bakeMotionProgramToGlb({ ...clip, clipId: `${clip.clipId}::other` });
     expect(clipMutated).not.toEqual(first);
   });
 });

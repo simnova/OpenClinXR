@@ -1,3 +1,5 @@
+import { violationsInTracks } from "@motion-compiler-lib/trajectory";
+
 const GLB_MAGIC = 0x46546c67; // "glTF" little-endian
 const GLB_VERSION = 2;
 const CHUNK_TYPE_JSON = 0x4e4f534a; // "JSON" little-endian
@@ -7,9 +9,21 @@ const COMPONENT_TYPE_FLOAT = 5126;
 export type MotionGlbBakeTrack = {
   property: "rotationAbsoluteNodeLocal" | "translationAbsoluteNodeLocal";
   boneName: string;
+  canonicalLandmark?: string;
   interpolation: "LINEAR";
   times: readonly number[];
   values: readonly (readonly number[])[];
+};
+
+/** The violation outcome a compiled clip carries from the canonical entry's self-check. */
+export type MotionGlbBakeChecks = {
+  trackViolations: readonly string[];
+  jointLimitViolations: readonly {
+    joint: string;
+    timeSeconds: number;
+    measuredRad: number;
+    limitRad: number;
+  }[];
 };
 
 /**
@@ -20,6 +34,8 @@ export type MotionGlbBakeClip = {
   clipId: string;
   compileIdentity: { deterministicSeed: string };
   tracks: readonly MotionGlbBakeTrack[];
+  /** Optional carried self-check outcome; when present its violations refuse the bake. */
+  checks?: MotionGlbBakeChecks;
 };
 
 export type MotionGlbReadback = {
@@ -57,7 +73,52 @@ type GLTF = {
  * Bakes a compiled clip into a GLB with animation channels/samplers.
  * Same clip → byte-identical output. Seed or clipId mutation changes bytes.
  */
+/**
+ * RI17 bake refusal: a clip with track-contract violations or over-limit joints is
+ * refused, naming the joint and the time. Track violations are re-measured here from
+ * the tracks themselves (a hand-built bake clip carries no compile checks); joint-limit
+ * violations ride in from the canonical entry's recorded checks.
+ */
+function refuseViolatingClip(clip: MotionGlbBakeClip): void {
+  const trackViolations = violationsInTracks(clip.tracks as unknown[]);
+  const firstTrackViolation = trackViolations[0] ?? clip.checks?.trackViolations[0];
+  if (firstTrackViolation !== undefined) {
+    const located = locateViolation(firstTrackViolation, clip.tracks);
+    throw new Error(
+      `bakeMotionProgramToGlb: clip "${clip.clipId}" refused — violation at joint "${located.bone}" ` +
+        `time ${located.timeSeconds}s: ${firstTrackViolation}`,
+    );
+  }
+  const jointViolation = clip.checks?.jointLimitViolations[0];
+  if (jointViolation !== undefined) {
+    throw new Error(
+      `bakeMotionProgramToGlb: clip "${clip.clipId}" refused — joint "${jointViolation.joint}" ` +
+        `at ${jointViolation.timeSeconds}s measured ${jointViolation.measuredRad} rad exceeds limit ${jointViolation.limitRad} rad`,
+    );
+  }
+}
+
+function locateViolation(
+  violation: string,
+  tracks: readonly MotionGlbBakeTrack[],
+): { bone: string; timeSeconds: number } {
+  const trackIndex = /^track (\d+):/u.exec(violation)?.[1];
+  const keyBone = violation.split("::")[0];
+  const track =
+    (trackIndex !== undefined ? tracks[Number(trackIndex)] : undefined) ??
+    tracks.find((candidate) => candidate.boneName === keyBone);
+  const bone = track?.boneName ?? keyBone ?? "unknown";
+  const sampleIndex =
+    /sample (\d+)/u.exec(violation)?.[1] ?? /samples (\d+) and/u.exec(violation)?.[1] ?? /at (\d+)$/u.exec(violation)?.[1];
+  const timeSeconds =
+    sampleIndex !== undefined
+      ? (track?.times[Number(sampleIndex)] ?? track?.times[0] ?? 0)
+      : (track?.times[0] ?? 0);
+  return { bone, timeSeconds };
+}
+
 export function bakeMotionProgramToGlb(clip: MotionGlbBakeClip): Uint8Array {
+  refuseViolatingClip(clip);
   const boneNames = [...new Set(clip.tracks.map((t) => t.boneName))].sort();
   const boneToNodeIndex = new Map<string, number>();
   for (let idx = 0; idx < boneNames.length; idx += 1) {
