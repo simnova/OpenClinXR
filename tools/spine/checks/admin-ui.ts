@@ -99,7 +99,8 @@ export const adminUiCheck: Check = {
       fail(`suspiciously few .test.tsx files listed: ${allTsxCount} (full mode needs at least 50)`);
     }
 
-    const turboArgs = ["exec", "turbo", "run", "test:unit", ...PACKAGES.flatMap((pkg) => ["--filter", pkg.name]), "--concurrency", "4"];
+    // Failed suites only: runCmd keeps the last 60,000 characters, and passing suites pushed the error out.
+    const turboArgs = ["exec", "turbo", "run", "test:unit", "--output-logs=errors-only", ...PACKAGES.flatMap((pkg) => ["--filter", pkg.name]), "--concurrency", "4"];
     const turboEnv: Record<string, string> = { TURBO_CACHE_DIR: turboCacheDir() };
     if (useAffected && ctx.base !== undefined) {
       turboArgs.push("--affected");
