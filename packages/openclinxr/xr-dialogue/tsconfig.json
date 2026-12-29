@@ -35,6 +35,27 @@
     },
     {
       "path": "../shared-schemas"
+    },
+    {
+      "path": "../xr-dialogue-lib/viseme-core"
+    },
+    {
+      "path": "../xr-dialogue-lib/cue-prep"
+    },
+    {
+      "path": "../xr-dialogue-lib/viseme-runtime"
+    },
+    {
+      "path": "../xr-dialogue-lib/live-stt"
+    },
+    {
+      "path": "../xr-dialogue-lib/actor-turn-playback"
+    },
+    {
+      "path": "../xr-dialogue-lib/gnm-runtime"
+    },
+    {
+      "path": "../xr-dialogue-lib/gnm-expression"
     }
   ]
 }

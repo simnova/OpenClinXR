@@ -2,20 +2,16 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { jawOpenRadiansForPhoneme } from "./viseme-timeline.js";
+import { jawOpenRadiansForPhoneme } from "@openclinxr/xr-dialogue/viseme-timeline";
 import {
   applyDialogueVisemeTimelineToRoot,
   applyGeneratedScalarVisemeToRoot,
   applyNamedSpeechVisemes,
-  collectMorphTargetNames,
-  JAW_OPEN_TEETH_CLEAR_RADIANS,
   JAW_TEETH_GAIN,
-  LIP_VISEME_GAIN,
-  mapDialoguePhonemeToArkit,
-  mouthCuesToPhonemeCues,
-  sampleLiveVisemeInfluencesFromRoot,
-} from "./viseme-runtime-wire.js";
-import { applyUpperLipRaiseToRoot, UPPER_LIP_RAISE_GAIN } from "./upper-lip-raise.js";
+} from "@xr-dialogue-lib/viseme-runtime";
+import { applyUpperLipRaiseToRoot } from "@xr-dialogue-lib/viseme-core";
+import { JAW_OPEN_TEETH_CLEAR_RADIANS, LIP_VISEME_GAIN, mapDialoguePhonemeToArkit } from "@xr-dialogue-lib/viseme-core";
+import { mouthCuesToPhonemeCues } from "@xr-dialogue-lib/cue-prep";
 
 /** Mirrors shipped peds_patient_child.glb: viseme_* not at index 0. */
 function meshLike() {
@@ -188,10 +184,11 @@ describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  i
     expect(later.activeTargetName).toMatch(/^viseme_/);
     expect(later.activeTargetName).not.toBe(mid.activeTargetName);
 
-    const live = sampleLiveVisemeInfluencesFromRoot(root);
-    const hot = live.filter((s) => s.influence >= 0.5);
+    const hot = Object.entries(mesh.morphTargetDictionary).filter(
+      ([targetName, index]) => targetName.startsWith("viseme_") && (mesh.morphTargetInfluences[index] ?? 0) >= 0.5,
+    );
     expect(hot.length).toBeGreaterThan(0);
-    expect(hot[0]?.targetName.startsWith("viseme_")).toBe(true);
+    expect(hot[0]?.[0].startsWith("viseme_")).toBe(true);
   });
 
   it("plays body visemes, teeth visemes, and the jaw bone at half strength", () => {
@@ -237,8 +234,7 @@ describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  i
   it("named speech path advances with progress and collects mesh target names", () => {
     const mesh = meshLike();
     const root = rootWith(mesh);
-    const names = collectMorphTargetNames(root);
-    expect(names).toContain("viseme_AA");
+    expect(Object.keys(mesh.morphTargetDictionary)).toContain("viseme_AA");
 
     const result = applyNamedSpeechVisemes(
       {
@@ -740,7 +736,6 @@ describe("upper-lip raise (upper-incisor-show P2) — mouth-elevation follows th
   });
 
   it("(i) held aa at w_aa 0.25 writes 0.5 and the direct wire routes aa", () => {
-    expect(UPPER_LIP_RAISE_GAIN).toBe(2);
     const direct = raiseRoot();
     applyUpperLipRaiseToRoot(direct.root, { viseme_aa: 0.25 });
     expect(elevationOf(direct.first)).toBe(0.5);

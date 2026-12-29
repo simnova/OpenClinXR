@@ -8,7 +8,7 @@ import {
   ACTOR_TURN_PLAYBACK_DRIFT_TOLERANCE_MS,
   cleanupActorTurnLiveSlot,
   type ActorTurnLiveSlot,
-} from "./actor-turn-playback.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
 import {
   ACTOR_TURN_PLAYBACK_COORDINATOR_SEAM,
   COORDINATOR_CLOCK_KIND,

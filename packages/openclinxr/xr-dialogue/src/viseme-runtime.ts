@@ -9,4 +9,4 @@ export {
   applyDialogueVisemeTimelineToRoot,
   applyJawOpenToRoot,
   JAW_TEETH_GAIN,
-} from "./viseme-runtime-wire.js";
+} from "@xr-dialogue-lib/viseme-runtime";

@@ -26,7 +26,7 @@ describe("repo-wide derivation: disk reads of source and invariant files", () =>
       `readFileSync(SRC + "main.ts", "utf8")`,
       // biome-ignore lint/suspicious/noTemplateCurlyInString: synthetic source text under test
       "readFileSync(`${SRC}main.ts`, \"utf8\")",
-      `readFileSync(new URL("../../../packages/openclinxr/xr-dialogue/src/actor-turn-player.ts", import.meta.url), "utf8")`,
+      `readFileSync(new URL("../../../packages/openclinxr/xr-dialogue-lib/actor-turn-playback/src/actor-turn-player.ts", import.meta.url), "utf8")`,
       `readFileSync(SRC + "main.ts", "utf8"); readFileSync(SRC + name, "utf8")`,
     ];
     for (const src of sources) {
@@ -242,7 +242,8 @@ describe("repoWideTestFiles", () => {
       "packages/openclinxr/scenario-runtime/src/branch-scheduler/the-scheduler-is-reachable-from-the-composition-root.test.ts",
       "packages/openclinxr/stations/render-parity/src/capture-subject.test.ts",
       "packages/openclinxr/stations/render-parity/src/deps-boundary.test.ts",
-      "packages/openclinxr/xr-dialogue/src/lip-sync-tier-select.test.ts",
+      "packages/openclinxr/xr-dialogue-lib/live-stt/src/s2-port-provenance.test.ts",
+      "packages/openclinxr/xr-dialogue-lib/actor-turn-playback/src/player-baked-intake.source-contract.test.ts",
     ];
     for (const file of genuine) {
       const source = readFileSync(join(process.cwd(), file), "utf8");

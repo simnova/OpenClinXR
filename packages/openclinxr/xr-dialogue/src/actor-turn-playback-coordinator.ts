@@ -18,7 +18,7 @@ import {
   type ActorTurnLiveSlot,
   type ActorTurnPlayback,
   type ActorTurnPlaybackAdapters,
-} from "./actor-turn-playback.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
 import {
   playIdentityBoundActorTurn,
   type ActorTurnExecutionArtifacts,
@@ -26,7 +26,7 @@ import {
   type ActorTurnPlayerBlockReason,
   type ActorTurnPlayerResult,
   type GazeTargetKind,
-} from "./actor-turn-player.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
 
 export const ACTOR_TURN_PLAYBACK_COORDINATOR_SEAM = "coordinateActorTurnPlayback";
 

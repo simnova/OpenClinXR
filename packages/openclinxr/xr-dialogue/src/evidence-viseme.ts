@@ -9,4 +9,4 @@
  */
 export {
   JAW_OPEN_TEETH_CLEAR_RADIANS,
-} from "./viseme-timeline-drive.js";
+} from "@xr-dialogue-lib/viseme-core";

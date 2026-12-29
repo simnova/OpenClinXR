@@ -27,10 +27,10 @@ export default {
     "playback": "tools/openclinxr/evidence/audible-lip-sync-proof/playback.mjs",
     "capturePage": "tools/openclinxr/evidence/audible-lip-sync-proof/capture-page.mjs",
     "audioTap": "tools/openclinxr/evidence/audible-lip-sync-proof/audio-tap.mjs",
-    "admittedRig": "packages/openclinxr/xr-dialogue/src/viseme-runtime-wire.ts",
+    "admittedRig": "packages/openclinxr/xr-dialogue-lib/viseme-runtime/src/viseme-runtime-wire.ts",
     "consumedHost": "apps/ui-xr/src/main.ts",
     "preparedAudio": "packages/openclinxr/xr-dialogue/src/actor-audio-runtime.ts",
-    "lateCueJoin": "packages/openclinxr/xr-dialogue/src/viseme-baked-cues.ts",
+    "lateCueJoin": "packages/openclinxr/xr-dialogue-lib/cue-prep/src/viseme-baked-cues.ts",
     "asset": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb"
   },
   "frozenSourceHashes": {

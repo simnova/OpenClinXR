@@ -26,7 +26,7 @@ import type { PremiseProbeRow } from "./verifier-types.js";
  * The runtime path (evaluate) never needs it: the prepared playback applies it internally.
  */
 const JAW_TEETH_GAIN = (() => {
-  const source = readFileSync(new URL("../../../xr-dialogue/src/viseme-morph-apply.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../../xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts", import.meta.url), "utf8");
   const match = /export const JAW_TEETH_GAIN = ([0-9.]+);/u.exec(source);
   if (!match?.[1]) throw new Error("mouth-verifier: JAW_TEETH_GAIN literal not found in viseme-morph-apply.ts");
   return Number(match[1]);

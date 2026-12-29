@@ -324,6 +324,9 @@
     },
     "packages/openclinxr/xr-sync-server": {
       "entry": ["src/dev-server.ts"]
+    },
+    "packages/openclinxr/xr-dialogue": {
+      "entry": ["src/cli/live-stt-bake.ts"]
     }
   },
   "ignore": [

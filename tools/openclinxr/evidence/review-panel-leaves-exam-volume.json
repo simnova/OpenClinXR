@@ -55,7 +55,7 @@
     "subjectAssetSha256": "0bbc575f063e5abe60095a57f118d7cdd010bdaa4decd81c49e19e824a13ddf6",
     "dictKeysSha256": "6a6082196390c4931bedff7eacf2f53740596393fda0df1cd79f56d43dbf9fae",
     "targetCount": 47,
-    "sourceFile": "packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts",
+    "sourceFile": "packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts",
     "sourceSha256": "88f9a7a055daa9599f35b5aeb70ba15f1060bb39247059554a57ebadc68b4811",
     "collectorSourceFile": "tools/openclinxr/evidence/viseme-drive/epoch-profile-evidence.ts",
     "collectorSourceSha256": "361280e58c8336728c00c9a028cd27ae9779bd2c49ad348a3742dc07c9637260",

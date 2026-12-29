@@ -94,8 +94,8 @@
     "packages/openclinxr/voice-gateway/src/carry-learner-stt-interruption.ts"
   ],
   [
-    "packages/openclinxr/xr-dialogue/src/live-stt-audio-condition.ts",
-    "packages/openclinxr/xr-dialogue/src/live-stt-plan.ts"
+    "packages/openclinxr/xr-dialogue-lib/live-stt/src/live-stt-audio-condition.ts",
+    "packages/openclinxr/xr-dialogue-lib/live-stt/src/live-stt-plan.ts"
   ],
   [
     "packages/openclinxr/xr-humanoid-animation/src/case-owned-approach-arrived-mod.ts",

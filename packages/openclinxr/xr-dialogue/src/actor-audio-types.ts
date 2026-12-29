@@ -1,5 +1,5 @@
 import type { createPlayback, createAudioSpeechClock, SpeechLike } from "./actor-audio-playback-clock.js";
-import type { PlaybackBuffer, DiagnosticMouthCue } from "./actor-audio-prepared-data.js";
+import type { PlaybackBuffer, DiagnosticMouthCue } from "@xr-dialogue-lib/cue-prep";
 export type PreparedIdentity = {
   scenarioId: string;
   actorId: string;

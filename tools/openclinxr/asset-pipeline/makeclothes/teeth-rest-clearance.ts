@@ -17,7 +17,7 @@
  * Matches any mesh whose name contains `teeth`, translates every POSITION vertex by -delta
  * on z, and rewrites the GLB. Dry-run prints the report without writing. Probe prints the
  * #739 band measurement (teeth AABB y/x, skin median at MOUTH_OPEN_CAP read from
- * `packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts`) without writing.
+ * `packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts`) without writing.
  */
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -25,7 +25,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { translateMeshZInPlace } from "./glb-in-place-translate.js";
 
-const CAP_SOURCE = "packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts";
+const CAP_SOURCE = "packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts";
 const TEETH_RE = /teeth/i;
 
 function runtimeCap(): number {

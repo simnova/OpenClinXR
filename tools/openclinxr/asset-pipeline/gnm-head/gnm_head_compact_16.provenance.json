@@ -3,7 +3,7 @@
   "asset": "gnm_head_compact_16.glb",
   "declarationOnly": false,
   "runtimeRole": "inspection_fixture",
-  "runtimeRoleWhy": "Opt-in inspection head for ?gnmExpressionMode=1, loaded by packages/openclinxr/xr-dialogue/src/gnm-expression-runtime-bridge.ts. Never cast; the cast resolver does not name it. Anny remains the phenotype source of truth.",
+  "runtimeRoleWhy": "Opt-in inspection head for ?gnmExpressionMode=1, loaded by packages/openclinxr/xr-dialogue-lib/gnm-expression/src/gnm-expression-runtime-bridge.ts. Never cast; the cast resolver does not name it. Anny remains the phenotype source of truth.",
   "assetPath": "apps/ui-xr/public/generated-humanoids/gnm_head_compact_16.glb",
   "outputSha256": "344a3a74ddc6ac6b067b5547e3df04e2ba6831df05dabf3b5e8506ee064832e1",
   "outputBytes": 4528468,

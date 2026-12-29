@@ -15,22 +15,22 @@ export {
   consumeLiveActorTurn,
   liveActorTurnFromPayload,
   registerLiveActorTurn,
-} from "./actor-turn-plan-consumption.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
 export type {
   ActorTurnLiveSlot,
   ActorTurnPlaybackAdapters,
-} from "./actor-turn-playback.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
 export {
   playFrozenActorTurn,
-} from "./actor-turn-playback.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
 export type {
   ActorTurnExecutionArtifacts,
   ActorTurnPlayerAdapters,
-} from "./actor-turn-player.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
 export {
   digestActorTurnPlan,
   playIdentityBoundActorTurn,
-} from "./actor-turn-player.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
 export { isPedsAsthmaScenario } from "./peds-scenario-validation.js";
 export {
   initSpeakFixtureBridge,
@@ -42,5 +42,5 @@ export {
 export {
   loadBakedMouthCuesForUtterance,
   mouthCuesToPhonemeCues,
-} from "./viseme-baked-cues.js";
-export { resolveMorphIndex } from "./viseme-morph-apply.js";
+} from "@xr-dialogue-lib/cue-prep";
+export { resolveMorphIndex } from "@xr-dialogue-lib/viseme-core";

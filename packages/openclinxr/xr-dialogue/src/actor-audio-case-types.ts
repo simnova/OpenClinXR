@@ -1,6 +1,6 @@
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
 import type { LearnerRuntimeAssetBundle, EncounterRuntimeDialogueTurn } from "@openclinxr/asset-registry/runtime-bundles";
-import type { ActorTurnPlayerResult } from "./actor-turn-player.js";
+import type { ActorTurnPlayerResult } from "@xr-dialogue-lib/actor-turn-playback";
 import type { PreparedActorStartContext } from "./actor-audio-types.js";
 export type CaseAudioEvidence = NonNullable<EncounterRuntimeDialogueTurn["actorAudio"]>;
 export type CaseAudioApprovalRequest = Omit<CaseAudioEvidence, "plan" | "execution" | "artifacts"> & {

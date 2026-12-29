@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActorTurnPlan } from "@openclinxr/shared-schemas";
-import { createActorAudioRuntime } from "./actor-audio-runtime.js";
+import { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 import {
   digestActorTurnPlan,
   playIdentityBoundActorTurn,
   type ActorTurnExecutionArtifacts,
-} from "./actor-turn-player.js";
-import { playFrozenActorTurn } from "./actor-turn-playback.js";
-import { requestUnscriptedLiveTurn } from "./live-voice-turn-client.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
+import { playFrozenActorTurn } from "@xr-dialogue-lib/actor-turn-playback";
+import { requestUnscriptedLiveTurn } from "@openclinxr/xr-dialogue/package-actor-turn";
 
 type LiveVoiceSocket = ReturnType<Parameters<typeof requestUnscriptedLiveTurn>[0]["openSocket"]>;
-import { attachBakedCuesToSpeech, type BakedSpeechSlotLike } from "./viseme-baked-cues.js";
+import { attachBakedCuesToSpeech } from "@openclinxr/xr-dialogue/package-actor-turn";
+
+type BakedSpeechSlotLike = Parameters<typeof attachBakedCuesToSpeech>[0];
 
 let planCounter = 0;
 

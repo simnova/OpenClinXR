@@ -85,7 +85,7 @@ import { repoRoot } from "@openclinxr/factory-station-core/runner";
 
 const REPO_ROOT = repoRoot();
 const DIR = join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids");
-const CAP_SOURCE = join(REPO_ROOT, "packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts");
+const CAP_SOURCE = join(REPO_ROOT, "packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts");
 
 /** The runtime's morph weight, read from source so a re-sweep binds automatically. */
 function runtimeCap(): number {

@@ -9,30 +9,30 @@
 export type {
   UiXrExpressionEmotion,
   UiXrExpressionWeights,
-} from "./actor-turn-plan-consumption.js";
-export { expressionWeightsForEmotion } from "./actor-turn-plan-consumption.js";
-export { applyBlinkClosureToRoot } from "./blink-runtime-wire.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
+export { expressionWeightsForEmotion } from "@xr-dialogue-lib/actor-turn-playback";
+export { applyBlinkClosureToRoot } from "@xr-dialogue-lib/viseme-runtime";
 export { applyGazeToHumanoid } from "./gaze-drives-eyes.js";
-export { applyLipBoneRoundingToRoot, lipRoundingScales } from "./lip-bone-rounding.js";
+export { applyLipBoneRoundingToRoot, lipRoundingScales } from "@xr-dialogue-lib/viseme-core";
 export {
   lipPurseActorIdOf,
   lipPurseWeights,
-} from "./lip-purse-rounding.js";
+} from "@xr-dialogue-lib/viseme-core";
 export {
   createGnmExpressionBridge,
   type GnmExpressionBridge,
   type GnmExpressionBridgeOptions,
   type GnmExpressionBridgeUpdate,
-} from "./gnm-expression-runtime-bridge.js";
-export { cachedDictLowerSet, cachedDictNames, cachedResolveMorphTarget } from "./morph-dict-cache.js";
-export { actorRigIndex } from "./rig-index-scope.js";
+} from "@xr-dialogue-lib/gnm-expression";
+export { cachedDictLowerSet, cachedDictNames, cachedResolveMorphTarget } from "@xr-dialogue-lib/viseme-core";
+export { actorRigIndex } from "@xr-dialogue-lib/viseme-core";
 export {
   collectResolvedMorphTargets,
   MOUTH_OPEN_CAP,
-} from "./viseme-morph-apply.js";
-export type { SpeechSlotLike } from "./viseme-runtime-wire.js";
+} from "@xr-dialogue-lib/viseme-core";
+export type { SpeechSlotLike } from "@xr-dialogue-lib/viseme-runtime";
 export {
   applyGeneratedScalarVisemeToRoot,
   applyNamedSpeechVisemes,
-} from "./viseme-runtime-wire.js";
-export type { PhonemeCue } from "./viseme-timeline-drive.js";
+} from "@xr-dialogue-lib/viseme-runtime";
+export type { PhonemeCue } from "@xr-dialogue-lib/viseme-core";

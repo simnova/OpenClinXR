@@ -2,6 +2,27 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-dialogue-lib/gnm-expression"
+    },
+    {
+      "path": "./packages/openclinxr/xr-dialogue-lib/gnm-runtime"
+    },
+    {
+      "path": "./packages/openclinxr/xr-dialogue-lib/actor-turn-playback"
+    },
+    {
+      "path": "./packages/openclinxr/xr-dialogue-lib/live-stt"
+    },
+    {
+      "path": "./packages/openclinxr/xr-dialogue-lib/viseme-runtime"
+    },
+    {
+      "path": "./packages/openclinxr/xr-dialogue-lib/cue-prep"
+    },
+    {
+      "path": "./packages/openclinxr/xr-dialogue-lib/viseme-core"
+    },
+    {
       "path": "./packages/openclinxr/xr-sync-server-lib/conversation-trace"
     },
     {

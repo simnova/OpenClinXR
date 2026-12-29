@@ -20,9 +20,9 @@ import {
   digestActorTurnPlan,
   playIdentityBoundActorTurn,
   type ActorTurnPlayerAdapters,
-} from "./actor-turn-player.js";
-import { bakeLiveSttCueTrack } from "./live-stt-plan.js";
-import { DIALOGUE_PRONUNCIATIONS } from "./dialogue-pronunciations.js";
+} from "@xr-dialogue-lib/actor-turn-playback";
+import { bakeLiveSttCueTrack } from "@xr-dialogue-lib/live-stt";
+import { DIALOGUE_PRONUNCIATIONS } from "@xr-dialogue-lib/actor-turn-playback";
 import type { ActorTurnPlan } from "@openclinxr/shared-schemas";
 
 export type LiveVoiceSttWord = { word: string; start: number; end: number };

@@ -6,14 +6,14 @@
  * Apps/ui-xr keeps "."; tools and evidence use their own entrypoints.
  */
 
-export type { LiveActorTurnConsumption } from "./actor-turn-plan-consumption.js";
-export { resolveLiveActorTurnForTrace } from "./actor-turn-plan-consumption.js";
-export type { ActorTurnPlayback } from "./actor-turn-playback.js";
-export { playFrozenActorTurnOnSlot } from "./actor-turn-playback.js";
-export { phonemesForText, visemesForText } from "./dialogue-visemes.js";
-export type { InitialDialogueScenarioInput } from "./initial-dialogue-text.js";
-export { initialDialogueTextForScenario } from "./initial-dialogue-text.js";
-export type { SttWord } from "./live-stt-plan.js";
-export { buildPhonePlan } from "./live-stt-plan.js";
+export type { LiveActorTurnConsumption } from "@xr-dialogue-lib/actor-turn-playback";
+export { resolveLiveActorTurnForTrace } from "@xr-dialogue-lib/actor-turn-playback";
+export type { ActorTurnPlayback } from "@xr-dialogue-lib/actor-turn-playback";
+export { playFrozenActorTurnOnSlot } from "@xr-dialogue-lib/actor-turn-playback";
+export { phonemesForText, visemesForText } from "@xr-dialogue-lib/actor-turn-playback";
+export type { InitialDialogueScenarioInput } from "@xr-dialogue-lib/actor-turn-playback";
+export { initialDialogueTextForScenario } from "@xr-dialogue-lib/actor-turn-playback";
+export type { SttWord } from "@xr-dialogue-lib/live-stt";
+export { buildPhonePlan } from "@xr-dialogue-lib/live-stt";
 export { requestUnscriptedLiveTurn } from "./live-voice-turn-client.js";
-export { attachBakedCuesToSpeech } from "./viseme-baked-cues.js";
+export { attachBakedCuesToSpeech } from "@xr-dialogue-lib/cue-prep";

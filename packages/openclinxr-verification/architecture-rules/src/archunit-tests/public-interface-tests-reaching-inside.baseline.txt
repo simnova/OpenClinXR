@@ -157,17 +157,4 @@ packages/openclinxr/voice-gateway/src/actor-turn-cancellation.test.ts
 packages/openclinxr/voice-gateway/src/actor-turn-execution.test.ts
 packages/openclinxr/voice-gateway/src/carry-learner-stt-interruption.test.ts
 packages/openclinxr/xr-dialogue/src/actor-turn-playback-coordinator.test.ts
-packages/openclinxr/xr-dialogue/src/failure-distinction.test.ts
-packages/openclinxr/xr-dialogue/src/gnm-anny-expression-transfer.test.ts
-packages/openclinxr/xr-dialogue/src/gnm-expression-runtime.test.ts
-packages/openclinxr/xr-dialogue/src/lip-purse-rounding.test.ts
-packages/openclinxr/xr-dialogue/src/lip-sync-tier-select.test.ts
-packages/openclinxr/xr-dialogue/src/live-stt-bake-cli.test.ts
-packages/openclinxr/xr-dialogue/src/live-stt-rate-independence.test.ts
-packages/openclinxr/xr-dialogue/src/the-resolved-case-speaks-first.test.ts
-packages/openclinxr/xr-dialogue/src/viseme-cue-track.test.ts
-packages/openclinxr/xr-dialogue/src/viseme-morph-apply.test.ts
-packages/openclinxr/xr-dialogue/src/viseme-runtime-wire.test.ts
-packages/openclinxr/xr-dialogue/src/viseme-timeline-drive.test.ts
-packages/openclinxr/xr-dialogue/src/viseme-utterance-hash.test.ts
 packages/openclinxr/xr-runtime-state/src/session-recovery-diagnostics.test.ts

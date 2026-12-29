@@ -9,7 +9,7 @@ rail) has none, so when an emotion drives a brow action unit the skin under the
 eyebrow deforms while the eyebrow mesh itself stays rigid — the brow appears to float
 in place. This module gives the fitted mesh the SAME-NAMED shape keys so
 `applyVisemeWeights` (the runtime's per-mesh, per-name morph applier — see
-`packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts`) drives it identically to
+`packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts`) drives it identically to
 the body.
 
 MECHANISM (VERIFIED by reading MPFB's own source,

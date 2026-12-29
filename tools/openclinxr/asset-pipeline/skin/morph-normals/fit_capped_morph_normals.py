@@ -39,7 +39,7 @@ def fail(message: str) -> None:
 
 
 def default_cap_source() -> Path:
-    return Path(__file__).resolve().parents[5] / "packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts"
+    return Path(__file__).resolve().parents[5] / "packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts"
 
 
 def parse_cap_source(path: Path) -> tuple[float, str]:

@@ -3,8 +3,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";import { bakeLiveSttCueTrack } from "./live-stt-plan.js";
-import type { SttWord } from "./package-actor-turn.js";
+import { describe, expect, it } from "vitest";import { bakeLiveSttCueTrack } from "@xr-dialogue-lib/live-stt";
+import type { SttWord } from "@openclinxr/xr-dialogue/package-actor-turn";
 
 /**
  * Decode-rate independence (card tsk_9e638e9b4448672e).

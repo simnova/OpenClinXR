@@ -1729,8 +1729,8 @@ export async function runVisemeCapture(): Promise<void> {
         subjectAssetSha256: fingerprintOf(subjectGlbRepoPath).sha256,
         dictKeysSha256: createHash("sha256").update(JSON.stringify(dictKeys)).digest("hex"),
         targetCount: dictKeys.length,
-        sourceFile: "packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts",
-        sourceSha256: fingerprintOf("packages/openclinxr/xr-dialogue/src/viseme-morph-apply.ts").sha256,
+        sourceFile: "packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts",
+        sourceSha256: fingerprintOf("packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-morph-apply.ts").sha256,
         collectorSourceFile: "tools/openclinxr/evidence/viseme-drive/epoch-profile-evidence.ts",
         collectorSourceSha256: fingerprintOf("tools/openclinxr/evidence/viseme-drive/epoch-profile-evidence.ts").sha256,
       });

@@ -1,5 +1,5 @@
 // ## THE DEFECT, MEASURED - IMMUTABLE. Flip it.fails to it and append ## FIXED below; do not rewrite these.
-// Rhubarb mouth shapes become runtime tokens in packages/openclinxr/xr-dialogue/src/viseme-baked-cues.ts
+// Rhubarb mouth shapes become runtime tokens in packages/openclinxr/xr-dialogue-lib/cue-prep/src/viseme-baked-cues.ts
 // (RHUBARB_SHAPE_TO_TOKEN: A->AA, B->E, C->IH, D->OH, E->OU, F->FV, G->L, H->OU, X->sil).
 // Tokens resolve to morph names via resolveVisemeTarget (xr-dialogue/src/viseme-timeline-drive.ts)
 // which falls through to resolveMorphTarget in packages/openclinxr/asset-registry/src/morph-target-resolver.ts

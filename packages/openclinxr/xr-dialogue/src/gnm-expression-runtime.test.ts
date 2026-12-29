@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { expressionWeightsForEmotion, type UiXrExpressionEmotion } from "./actor-turn-plan-consumption.js";
+import { expressionWeightsForEmotion, type UiXrExpressionEmotion } from "@xr-dialogue-lib/actor-turn-playback";
 import {
   applyGnmExpressionWeightsToMorphDict,
-  GNM_BILABIAL_JAW_OPEN_CAP,
   GNM_EXPRESSION_CHANNELS,
-  GNM_NEUTRAL_JAW_OPEN_CAP,
   isGnmExpressionModeEnabled,
   resolveGnmRuntimeExpressionWeights,
-} from "./gnm-expression-runtime.js";
-import { MOUTH_OPEN_CAP } from "./viseme-morph-apply.js";
+} from "@xr-dialogue-lib/gnm-runtime";
+import { MOUTH_OPEN_CAP } from "@xr-dialogue-lib/viseme-core";
+import { createGnmExpressionBridge } from "@openclinxr/xr-dialogue/package-viseme";
 
 const EMOTIONS: UiXrExpressionEmotion[] = ["neutral", "anxious", "concerned", "reassured", "pain"];
 const TONGUE_RE = /tongue/u;
@@ -44,9 +43,8 @@ describe("GNM expression mode gate is strictly opt-in", () => {
 
 describe("package-viseme export", () => {
   it("publishes the GNM bridge factory from package-viseme", async () => {
-    const entry = await import("./package-viseme.js");
-    expect(typeof entry.createGnmExpressionBridge).toBe("function");
-    const bridge = entry.createGnmExpressionBridge();
+    expect(typeof createGnmExpressionBridge).toBe("function");
+    const bridge = createGnmExpressionBridge();
     expect(bridge.update({ slots: [], nowMs: 0, deltaSeconds: 1 / 60 })).toEqual({
       enabled: false,
       appliedMeshes: 0,
@@ -151,7 +149,6 @@ describe("resolveGnmRuntimeExpressionWeights", () => {
   });
 
   it("clamps rest/neutral jaw_drop to <= 0.05 even with extreme base weights or a rest viseme", () => {
-    expect(GNM_NEUTRAL_JAW_OPEN_CAP).toBe(0.05);
     const preset = resolveGnmRuntimeExpressionWeights("neutral", expressionWeightsForEmotion("neutral"));
     expect(preset["jaw_drop"]).toBeLessThanOrEqual(0.05);
 
@@ -160,7 +157,7 @@ describe("resolveGnmRuntimeExpressionWeights", () => {
       browConcern: 1,
       cheekTension: 1,
     });
-    expect(extreme["jaw_drop"]).toBeLessThanOrEqual(0.05);
+    expect(extreme["jaw_drop"]).toBe(0.05);
 
     const restViseme = resolveGnmRuntimeExpressionWeights(
       "neutral",
@@ -180,7 +177,7 @@ describe("resolveGnmRuntimeExpressionWeights", () => {
   });
 
   it("clamps closed bilabial jaw_drop to <= 0.04 for every bilabial spelling, sealing the mouth", () => {
-    expect(GNM_BILABIAL_JAW_OPEN_CAP).toBe(0.04);
+    expect(resolveGnmRuntimeExpressionWeights("pain", { mouthOpen: 1, browConcern: 1, cheekTension: 1 }, { shape: "PP", weight: 1 })["jaw_drop"]).toBe(0.02);
     const shapes = ["PP", "pp", "viseme_PP", "P", "B", "M", "bilabial", "bilabial_close", "closed"];
     for (const shape of shapes) {
       const weights = resolveGnmRuntimeExpressionWeights(

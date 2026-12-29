@@ -1,14 +1,14 @@
 import { createCaseAudioController } from "./actor-audio-case-controller.js";
 import type { CaseAudioOptions } from "./actor-audio-case-types.js";
 import { createAudioSpeechClock, createPlayback } from "./actor-audio-playback-clock.js";
-import type { DiagnosticMouthCue, PlaybackContext } from "./actor-audio-prepared-data.js";
-import { cuesAdmissible, decodePcm16MonoWav as decodePcm16MonoWavPure, hasPreparedEntry } from "./actor-audio-prepared-data.js";
+import type { DiagnosticMouthCue, PlaybackContext } from "@xr-dialogue-lib/cue-prep";
+import { cuesAdmissible, decodePcm16MonoWav as decodePcm16MonoWavPure, hasPreparedEntry } from "@xr-dialogue-lib/cue-prep";
 import type { Host, LiveSlot, OwnedSession, PreparedActorStartContext, PreparedEntry, PreparedIdentity } from "./actor-audio-types.js";
-import { mapRhubarbTrack } from "./viseme-cue-track.js";
-import { applyNamedSpeechVisemes } from "./viseme-runtime-wire.js";
+import { mapRhubarbTrack } from "@xr-dialogue-lib/cue-prep";
+import { applyNamedSpeechVisemes } from "@xr-dialogue-lib/viseme-runtime";
 
 export { createAudioSpeechClock, createPlayback } from "./actor-audio-playback-clock.js";
-export { convertRhubarb, cuesAdmissible, decodePcm16MonoWav } from "./actor-audio-prepared-data.js";
+export { convertRhubarb, cuesAdmissible, decodePcm16MonoWav } from "@xr-dialogue-lib/cue-prep";
 
 export function createActorAudioRuntime(options: { developmentFixture?: boolean; fixtureSearch?: string; caseAudio?: CaseAudioOptions } = {}) {
 const host: Host = {};

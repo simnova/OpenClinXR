@@ -4,4 +4,4 @@
  *
  * Narrow re-export — only the symbol real consumers bind.
  */
-export { applyVisemeWeights } from "./viseme-morph-apply.js";
+export { applyVisemeWeights } from "@xr-dialogue-lib/viseme-core";

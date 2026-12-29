@@ -13,7 +13,7 @@
  *
  * Restoration (only if the producer approach is ever abandoned): reinstate
  * setPreparedTeethVisemeScales/resetPreparedTeethVisemeScales in
- * packages/openclinxr/xr-dialogue/src/viseme-lip-dynamics.ts plus the two
+ * packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-lip-dynamics.ts plus the two
  * diagnostics passthrough methods in actor-audio-runtime.ts, with NO export
  * changes. Do NOT widen it instead (e.g. per-vertex scales or a jaw-gain
  * override): any runtime-side scalar still spans both arches through the
@@ -27,7 +27,7 @@ import { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-run
 import { describe, expect, it } from "vitest";
 
 const LIP_DYNAMICS_SRC = new URL(
-  "../../../packages/openclinxr/xr-dialogue/src/viseme-lip-dynamics.ts",
+  "../../../packages/openclinxr/xr-dialogue-lib/viseme-core/src/viseme-lip-dynamics.ts",
   import.meta.url,
 ).pathname;
 const RUNTIME_SRC = new URL(

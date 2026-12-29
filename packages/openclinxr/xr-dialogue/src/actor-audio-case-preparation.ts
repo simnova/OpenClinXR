@@ -1,5 +1,5 @@
 import type { CaseAudioEvidence, CaseAudioOptions } from "./actor-audio-case-types.js";
-import { convertRhubarb, cuesAdmissible, decodePcm16MonoWav } from "./actor-audio-prepared-data.js";
+import { convertRhubarb, cuesAdmissible, decodePcm16MonoWav } from "@xr-dialogue-lib/cue-prep";
 export type VerifiedCaseBytes = { decoded: ReturnType<typeof decodePcm16MonoWav>; cues: ReturnType<typeof convertRhubarb> };
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes).buffer);

@@ -1,4 +1,4 @@
-import type { PlaybackIdentity, PlaybackContext, PlaybackBuffer, PlaybackSource } from "./actor-audio-prepared-data.js";
+import type { PlaybackIdentity, PlaybackContext, PlaybackBuffer, PlaybackSource } from "@xr-dialogue-lib/cue-prep";
 export function createPlayback({
   context,
   buffer,

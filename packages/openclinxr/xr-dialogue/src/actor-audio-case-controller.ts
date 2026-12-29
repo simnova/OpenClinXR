@@ -2,8 +2,8 @@ import type { ActorTurnPlan, ActorTurnExecution } from "@openclinxr/shared-schem
 import type { CaseAudioController, CaseAudioOptions, CaseAudioEvidence, CaseAudioOutcome } from "./actor-audio-case-types.js";
 import { prepareCaseBytes, type VerifiedCaseBytes } from "./actor-audio-case-preparation.js";
 import { caseEvidenceMatches } from "./actor-audio-case-admission.js";
-import { playIdentityBoundActorTurn } from "./actor-turn-player.js";
-import { registerOwnedLiveActorTurn, unregisterOwnedLiveActorTurn } from "./actor-turn-plan-consumption.js";
+import { playIdentityBoundActorTurn } from "@xr-dialogue-lib/actor-turn-playback";
+import { registerOwnedLiveActorTurn, unregisterOwnedLiveActorTurn } from "@xr-dialogue-lib/actor-turn-playback";
 export type CaseAudioOwner = {
   activate(): Promise<void>;
   install(evidence: CaseAudioEvidence, bytes: VerifiedCaseBytes): object | null;

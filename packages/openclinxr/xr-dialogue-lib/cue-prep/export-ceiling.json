@@ -1,0 +1,4 @@
+{
+  "ceiling": 20,
+  "notes": "Extracted from @openclinxr/xr-dialogue with exactly the names its production code uses, plus jaw dynamics moved in (consumed by the owner prepared-jaw path). Shrink only."
+}

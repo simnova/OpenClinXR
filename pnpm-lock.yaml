@@ -3688,6 +3688,27 @@ importers:
       '@openclinxr/xr-pose':
         specifier: workspace:*
         version: link:../xr-pose
+      '@xr-dialogue-lib/actor-turn-playback':
+        specifier: workspace:*
+        version: link:../xr-dialogue-lib/actor-turn-playback
+      '@xr-dialogue-lib/cue-prep':
+        specifier: workspace:*
+        version: link:../xr-dialogue-lib/cue-prep
+      '@xr-dialogue-lib/gnm-expression':
+        specifier: workspace:*
+        version: link:../xr-dialogue-lib/gnm-expression
+      '@xr-dialogue-lib/gnm-runtime':
+        specifier: workspace:*
+        version: link:../xr-dialogue-lib/gnm-runtime
+      '@xr-dialogue-lib/live-stt':
+        specifier: workspace:*
+        version: link:../xr-dialogue-lib/live-stt
+      '@xr-dialogue-lib/viseme-core':
+        specifier: workspace:*
+        version: link:../xr-dialogue-lib/viseme-core
+      '@xr-dialogue-lib/viseme-runtime':
+        specifier: workspace:*
+        version: link:../xr-dialogue-lib/viseme-runtime
       three:
         specifier: 0.184.0
         version: 0.184.0
@@ -3701,6 +3722,171 @@ importers:
       '@types/three':
         specifier: 'catalog:'
         version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-dialogue-lib/actor-turn-playback:
+    dependencies:
+      '@openclinxr/scenario-fixtures':
+        specifier: workspace:*
+        version: link:../../scenario-fixtures
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:../../shared-schemas
+      '@xr-dialogue-lib/cue-prep':
+        specifier: workspace:*
+        version: link:../cue-prep
+      '@xr-dialogue-lib/viseme-core':
+        specifier: workspace:*
+        version: link:../viseme-core
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-dialogue-lib/cue-prep:
+    dependencies:
+      '@xr-dialogue-lib/viseme-core':
+        specifier: workspace:*
+        version: link:../viseme-core
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-dialogue-lib/gnm-expression:
+    dependencies:
+      '@xr-dialogue-lib/actor-turn-playback':
+        specifier: workspace:*
+        version: link:../actor-turn-playback
+      '@xr-dialogue-lib/gnm-runtime':
+        specifier: workspace:*
+        version: link:../gnm-runtime
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-dialogue-lib/gnm-runtime:
+    dependencies:
+      '@xr-dialogue-lib/actor-turn-playback':
+        specifier: workspace:*
+        version: link:../actor-turn-playback
+      '@xr-dialogue-lib/viseme-core':
+        specifier: workspace:*
+        version: link:../viseme-core
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-dialogue-lib/live-stt:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-dialogue-lib/viseme-core:
+    dependencies:
+      '@openclinxr/asset-registry':
+        specifier: workspace:*
+        version: link:../../asset-registry
+      '@openclinxr/xr-pose':
+        specifier: workspace:*
+        version: link:../../xr-pose
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-dialogue-lib/viseme-runtime:
+    dependencies:
+      '@xr-dialogue-lib/cue-prep':
+        specifier: workspace:*
+        version: link:../cue-prep
+      '@xr-dialogue-lib/viseme-core':
+        specifier: workspace:*
+        version: link:../viseme-core
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@openclinxr/asset-registry':
+        specifier: workspace:*
+        version: link:../../asset-registry
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
