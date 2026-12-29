@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { assertUsableAuditJson, auditRelevantFile } from "./audit.js";
+import { assertUsableAuditJson } from "./audit.js";
 
 describe("assertUsableAuditJson (the fail-closed gate from the CI audit step)", () => {
   it("rejects empty output at any exit status", () => {
@@ -22,24 +23,9 @@ describe("assertUsableAuditJson (the fail-closed gate from the CI audit step)", 
   });
 });
 
-describe("auditRelevantFile", () => {
-  it("runs for manifests, the lockfile, the workspace file and the policy's own inputs", () => {
-    for (const file of [
-      "pnpm-lock.yaml",
-      "pnpm-workspace.yaml",
-      "package.json",
-      "apps/api/package.json",
-      "packages/openclinxr/rest/package.json",
-      "tools/openclinxr/evidence/check-security-audit-policy.ts",
-      "docs/openclinxr/security-audit-exceptions.md",
-    ]) {
-      expect(auditRelevantFile(file), file).toBe(true);
-    }
-  });
-
-  it("does not run for source or docs changes", () => {
-    for (const file of ["apps/api/src/index.ts", "packages/openclinxr/rest/src/index.ts", "docs/progress.html", "tools/spine/checks/audit.ts"]) {
-      expect(auditRelevantFile(file), file).toBe(false);
-    }
+describe("auditCheck", () => {
+  it("never decides from the changed files, so no pull request skips it", () => {
+    const source = readFileSync(new URL("./audit.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/affectedContext|"skipped"/);
   });
 });
