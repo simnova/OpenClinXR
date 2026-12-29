@@ -9,8 +9,7 @@
     "outDir": "dist"
   },
   "include": [
-    "src/**/*.ts",
-    "src/pin.json"
+    "src/**/*.ts"
   ],
   "exclude": [
     "**/*.test.ts",

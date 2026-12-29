@@ -17,10 +17,11 @@
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
     "solver-map": "tsx scripts/generate-solver-map.ts",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/the-pin-is-checked-before-solve.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/public-api-surface.test.ts"
   },
   "dependencies": {
     "@station-mouth-registry-lib/executor": "workspace:*",
+    "@station-mouth-registry-lib/pin-resolver": "workspace:*",
     "@openclinxr/station-mouth-objective": "workspace:*",
     "@station-mouth-registry-lib/solver-closedform": "workspace:*"
   },

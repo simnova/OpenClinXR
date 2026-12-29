@@ -10,20 +10,6 @@
     ]
   },
   {
-    "provider": "@station-mouth-registry-lib/executor",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "apply",
-        "kind": "runtime"
-      },
-      {
-        "name": "buildProblem",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/station-mouth-objective",
     "entrypoint": ".",
     "names": [
@@ -38,6 +24,34 @@
       {
         "name": "SolverModule",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@station-mouth-registry-lib/executor",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "apply",
+        "kind": "runtime"
+      },
+      {
+        "name": "buildProblem",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@station-mouth-registry-lib/pin-resolver",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "loadPin",
+        "kind": "runtime"
+      },
+      {
+        "name": "loadPinnedSolver",
+        "kind": "runtime"
       }
     ]
   },

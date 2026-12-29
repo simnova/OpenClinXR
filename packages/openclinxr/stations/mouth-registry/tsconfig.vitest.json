@@ -5,8 +5,7 @@
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.tsx",
-    "src/pin.json"
+    "src/**/*.tsx"
   ],
   "exclude": [
     "dist"

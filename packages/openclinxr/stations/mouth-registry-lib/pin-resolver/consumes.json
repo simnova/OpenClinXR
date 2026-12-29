@@ -1,0 +1,38 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/station-mouth-objective",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "SolverModule",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@station-mouth-registry-lib/pin-resolver",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "loadPin",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "loadPinnedSolver",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]
