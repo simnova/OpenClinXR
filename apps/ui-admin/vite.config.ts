@@ -16,6 +16,8 @@ export function createOpenClinXrApiProxy(apiTarget = process.env['OPENCLINXR_API
     // covered by the "/admin" prefix above; /scenarios stays an SPA page
     // route, so it is deliberately never proxied.
     "/exam-blueprints": localApiProxyTarget(apiTarget),
+    // Only this API address: /exam-forms itself is a page of this app.
+    "/exam-forms/rehearsal": localApiProxyTarget(apiTarget),
     "/sessions": localApiProxyTarget(apiTarget),
     "/api/recipe": localApiProxyTarget(recipeApiTarget),
   });

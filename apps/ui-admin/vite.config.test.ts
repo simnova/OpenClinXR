@@ -14,6 +14,8 @@ describe("ui-admin Vite local API proxy", () => {
       "/voice": { target: "http://localhost:3000", changeOrigin: true },
     });
     expect(openClinXrApiProxy).not.toHaveProperty("/scenarios");
+    expect(openClinXrApiProxy).toHaveProperty(["/exam-forms/rehearsal"]);
+    expect(openClinXrApiProxy, "the exam forms page itself").not.toHaveProperty(["/exam-forms"]);
   });
 
   it("proxies authored-scenario persistence via the /admin prefix, never /scenarios", () => {

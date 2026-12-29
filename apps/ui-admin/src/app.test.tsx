@@ -639,6 +639,37 @@ describe("AdminApp", () => {
     expect(within(snapshotHistory).getByText("1 activation-ready / 11 blocked")).toBeInTheDocument();
   });
 
+  it.each([
+    {
+      outcome: "lists the stations",
+      status: 200,
+      body: { stations: [{ scenarioId: "case_a_v1", stationOrder: 1, phaseTransitions: [{ eventType: "encounter.started" }, { eventType: "note.submitted" }] }] },
+      shown: /case_a_v1.*encounter\.started.*note\.submitted/,
+    },
+    {
+      outcome: "names the case that stops it",
+      status: 400,
+      body: { error: "unknown_scenario", scenarioId: "draft_scenario_2" },
+      shown: "unknown_scenario: draft_scenario_2",
+    },
+  ])("rehearses the queued cases and $outcome", async ({ status, body, shown }) => {
+    const sent: unknown[] = [];
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (url !== "/exam-forms/rehearsal") return new Response("{}", { status: 404 });
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify(body), { status });
+    });
+    try {
+      render(<AdminApp initialPath="/exam-forms" controlPlaneClient={fakeControlPlaneClient()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Rehearse" }));
+
+      expect(await screen.findByText(shown)).toBeInTheDocument();
+      expect(sent).toEqual([{ scenarioIds: expect.arrayContaining(["ed_chest_pain_priority_v1", "draft_scenario_2"]) }]);
+    } finally {
+      request.mockRestore();
+    }
+  });
+
   it("creates a review snapshot from the station run queue", async () => {
     const client = fakeControlPlaneClient();
     const savedSnapshots: Awaited<ReturnType<typeof client.createStep2CsSeedStationRunQueueSnapshot>>[] = [];
