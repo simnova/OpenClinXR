@@ -41,7 +41,11 @@ retrievable from GitHub, not only from the local asset store.
 | `mpfb-peds-parent-aisha` | Aisha, peds parent | shipped, in index | `m4-minimax-skin-station-parent-t25-4k-cc0-pore-relief` | 0.18 / 0.44 | 981,662 + 14,456,508 + 2,843,961 |
 | `mpfb-gown-ed-robert-hayes` | Robert Hayes, ED gown patient | **on this branch only, not in index** | `m4-minimax-skin-station-robert-a39-4k-cc0-pore-relief` | 0.18 / 0.44 | 1,298,180 + 14,330,628 + 3,122,279 |
 
-All maps are 4096x4096 (checked with `sips`). Every manifest records licence `CC0-1.0`.
+All maps are 4096x4096 (checked with `sips`). On this branch, the Aisha manifest records
+`licence: CC0 base, modified with MiniMax H3 Image, AI-generated`, and the Robert manifest
+records `licence: CC0 base; AI-generated, Created with Grok`. Kevin, the physician and Anna
+Hayes still record `CC0-1.0`. Their chains start from `control` with `"source": "cc0"` and
+have no bake step, and their runs have no provider call records. Main still labels Aisha `CC0-1.0`.
 
 Robert's pack was uncommitted in the M4 worktree `/Volumes/files/src/ocl-skin-high-more`. It is
 added here at its runtime path (its normal map through the asset store, see below), but it is deliberately **not** listed in
@@ -154,11 +158,12 @@ Rebuild Robert's pack from the archived staging inputs and confirm it matches:
 mise exec -- python3 tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py \
   --src docs/_archive/high-res-skin-4k/staging-4k/robert \
   --out /tmp/robert-skin-high --stem mpfb-gown-ed-robert-hayes \
-  --source-label m4-minimax-skin-station-robert-a39-4k-cc0-pore-relief
+  --source-label m4-minimax-skin-station-robert-a39-4k-cc0-pore-relief \
+  --licence "CC0 base; AI-generated, Created with Grok"
 cmp /tmp/robert-skin-high/normal.png apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/normal.png
 ```
 
-Use `staging-4k/parent` for Aisha with label `m4-minimax-skin-station-parent-t25-4k-cc0-pore-relief`.
+Use `staging-4k/parent` for Aisha with label `m4-minimax-skin-station-parent-t25-4k-cc0-pore-relief` and `--licence "CC0 base, modified with MiniMax H3 Image, AI-generated"`. Without `--licence`, the packer still writes `CC0-1.0`.
 For the physician, use `staging-4k/physician`, label
 `m4-minimax-skin-station-resident-r5-4k-cc0-pore-relief-matte`, and add
 `--matte 0.28 --min-roughness 0.54 --env-map-intensity 0.82`.
@@ -207,7 +212,7 @@ is better was **not assessed**. Neither version is copied to this branch.
 
 ## Provenance and licences
 
-- Every skin-high manifest records `licence: CC0-1.0`.
+- On this branch, Aisha's skin-high manifest records `licence: CC0 base, modified with MiniMax H3 Image, AI-generated`, and Robert's records `licence: CC0 base; AI-generated, Created with Grok`. Kevin, the physician and Anna Hayes still record `CC0-1.0`, because their records show no AI image edits. Main's Aisha manifest still records `CC0-1.0`.
 - The station's Vitruvian base normal, used by `ops/normal_base.py` (`s4096p`, and `s4096pm` for the
   body), comes from the Vitruvian Project and Antonia mesh, both recorded as CC0-1.0 in the station's
   local `provider-cache/skin-base/vitruvian/PROVENANCE.json`.
@@ -219,24 +224,26 @@ is better was **not assessed**. Neither version is copied to this branch.
   inputs were added, and they were not published again.
 - The parent t25 chain starts from `redit/skins/t10` with `"source": "h3"`, unlike the other four,
   which start from `control` with `"source": "cc0"`. The t10 `.mhmat` records
-  `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`, so t10 was not uploaded.
-  The suggested label for Aisha's output is **CC0 base, modified with MiniMax H3 Image, AI-generated**.
-  The manifests still say `CC0-1.0`. See [IMAGE-TERMS.md](IMAGE-TERMS.md).
+  `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`. That file is kept unchanged.
+  The corrected label, **CC0 base, modified with MiniMax H3 Image, AI-generated**, is beside it in
+  `chain-inputs/parent/redit/skins/t10/LICENCE.txt`. On December 29, 2026 Patrick decided to include
+  t10 on this branch. Whether the hosted OpenRouter route or the MiniMax-H3-Image Community License
+  governs that output is still open, and MiniMax has not been asked. See [IMAGE-TERMS.md](IMAGE-TERMS.md).
 
 ## From-scratch inputs
 
 `chain-inputs/` holds the files the five chains read, traced from `minimax-h3/optimise/redit_chain.py`,
-the ops it calls, and the recipes in `chains/`. There are 91 files, 154,444,087 bytes. They are in
+the ops it calls, and the recipes in `chains/`. There are 101 files, 176,364,240 bytes. They are in
 the asset store, with provenance in `chain-inputs/PROVENANCE.md`, and their blobs are published as
 `refs/openclinxr-assets/<blob>` refs. Several files are identical across actors (the forearm masks,
-`lips.png` and `zones.png`, and some control albedos that match the base atlas), so the 91 files are
-60 distinct blobs.
+`lips.png` and `zones.png`, and some control albedos that match the base atlas), so the 101 files are
+70 distinct blobs.
 
 | Directory | Contents |
 |-----------|----------|
 | `chain-inputs/{robert,kevin,resident,spouse}/` | `base/mesh.npz`, `base/base-atlas.png`, `base/base-pick.json`, `control/` (albedo, normal, roughness, `.mhmat`), the nine region files the ops read, and `plan.json` |
 | `chain-inputs/robert/redit/` | `src/` (three Blender renders and `render.json`) and `verts/` (three `.npz`), read by the bake steps |
-| `chain-inputs/parent/` | `base/`, the nine region files, and `plan.json`. The t25 start skin is not included. |
+| `chain-inputs/parent/` | `base/`, the nine region files, `plan.json`, and `redit/skins/t10/`, the t25 start skin (10 original files plus `LICENCE.txt`) |
 | `chain-inputs/provider-cache/skin-base/vitruvian/` | `xfer/s4096p/normal.png`, `xfer/s4096pm/normal.png`, and `PROVENANCE.json` |
 
 Left out because the chains do not read them: region `*-alt.png`, `*-crop.png` and `*-guide.png`,
@@ -269,7 +276,7 @@ python3 -m optimise.redit_chain \
 
 Use `kevin`, `resident` or `spouse` with `kevin-recipe6.chain.json`,
 `physician-resident-r5.chain.json` or `family-partner-spouse-r4.chain.json`. The parent t25 chain
-cannot be replayed this way, because it starts from `redit/skins/t10`, which was withheld.
+can be replayed the same way with `parent` and `peds-parent-t25.chain.json`, because t10 is now under `chain-inputs/parent/redit/skins/t10/`.
 
 The family partner pack's albedo is not the spouse r4 albedo. It is the 2048 albedo embedded in the
 shipped `mpfb-family-partner-adult.glb`, upscaled to 4096. Its normal and roughness do come from the
@@ -277,15 +284,17 @@ spouse r4 chain.
 
 ## Known gaps
 
-- The parent t25 start skin `redit/skins/t10/` stays on the M4. Its material file records
-  `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`.
+- The parent t25 start skin `redit/skins/t10/` is on this branch, included at Patrick's decision on
+  December 29, 2026. Its material file still records
+  `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`. The hosted-versus-community-licence
+  question is still open, and MiniMax has not been asked.
 - Robert's bake candidates are on this branch. Their suggested label is **CC0 base; AI-generated, Created with Grok**. See [IMAGE-TERMS.md](IMAGE-TERMS.md).
 - The family partner albedo cannot be regenerated from the spouse chain alone; it is the upscaled
   2048 map from the shipped GLB.
 
 ## Left only on the M4
 
-The chain inputs listed under From-scratch inputs are now published. What remains only on the M4 is the rest of the station store, including the parent t10 start skin, intermediate builds, renders, logs, and the original MakeHuman skins.
+The chain inputs listed under From-scratch inputs are now published. What remains only on the M4 is the rest of the station store, including intermediate builds, renders, logs, raw call records, the other H3 candidates, and the original MakeHuman skins. The parent t10 start skin is now on this branch.
 
 - `/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/.openclinxr-local/minimax-skin-store/`
   (about 77 GB): chain inputs, intermediate steps, renders and candidate sidecars.

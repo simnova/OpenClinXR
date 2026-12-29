@@ -121,6 +121,9 @@ def main() -> None:
     ap.add_argument("--albedo-format", choices=("webp", "png"), default="webp")
     ap.add_argument("--webp-quality", type=int, default=95)
     ap.add_argument("--source-label", default=None, help="optional provenance note")
+    ap.add_argument("--licence", default="CC0-1.0",
+                    help="provenance.licence written to manifest.json (default CC0-1.0). "
+                         "Use the recorded label when the maps were edited with an AI image model.")
     ap.add_argument("--update-index", default=None,
                     help="optional path to skin-high/index.json to add stem sorted & deduplicated")
     a = ap.parse_args()
@@ -168,7 +171,7 @@ def main() -> None:
             "envMapIntensity": float(a.env_map_intensity),
         },
         "provenance": {
-            "licence": "CC0-1.0",
+            "licence": a.licence,
             "matte": float(a.matte),
             "minRoughness": float(a.min_roughness),
             "maxRoughness": float(a.max_roughness),

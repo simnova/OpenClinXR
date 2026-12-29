@@ -1068,6 +1068,86 @@
       "recipe": []
     },
     {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/albedo.png",
+      "sha256": "c02faf6c0655dea0d96261993c5dff9720cf7d7426e0ff062063010ab9123a1a",
+      "bytes": 12300835,
+      "gitBlob": "decfc6265031e1b2283a94a1883d04700e798a5e",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/coverage.png",
+      "sha256": "336ee80f77407ecd8f49a60d283838e656b1e61967c2280659d3cbc7e3191082",
+      "bytes": 373404,
+      "gitBlob": "c0e7786adc8f3d082e91156b39814157529f462d",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/fade-L.png",
+      "sha256": "70ff307c26b2afce08c39d64ca9292f230ad850aa511f7d6bcbc4066d7422262",
+      "bytes": 50441,
+      "gitBlob": "2c820b69a03a5a1a2e8d96093b26d8b49f98cc1c",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/fade-R.png",
+      "sha256": "8540166eaa009bd3b27ee899931ffcdfdf41d121eea1b5c03d9730c68f304e7b",
+      "bytes": 50062,
+      "gitBlob": "ba5f61116403061db076e0dfd8c66e6b62f6a1bc",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/lip-fields.png",
+      "sha256": "11322d2a74ff590146e7f6823b2d7635bb19f2a7fd01c71e063403b61f509105",
+      "bytes": 67340,
+      "gitBlob": "391ce3193f4960f04885f8206e8a247efae655f4",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/minimax_skin_parent_tara_johnson_v1_E4r.mhmat",
+      "sha256": "f9e1d36978796f8f34227f8af69052d4a639f90f8d2b3fab02d274d9b4812689",
+      "bytes": 305,
+      "gitBlob": "a072194bc94f7b8a89c1a8053d232fddfa6191cd",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/normal.png",
+      "sha256": "7d96ea7a5a29ffb19a9b119cce4270d3f0215d6070b0cc1e70edfb9f198b54b1",
+      "bytes": 6089134,
+      "gitBlob": "879233a8bf648893a86fdddb84d5387f0f48acd0",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/redit-weight.png",
+      "sha256": "93daca22850342e3c7a9d0e5bbc2c87675762e8aab8736963a4814d8dda219ff",
+      "bytes": 158501,
+      "gitBlob": "44f800de241e3d6c1f74b0c5f066ccb49c177988",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/roughness.png",
+      "sha256": "a4239fe034864338150844fca649ef0130688a3ae01f92893a82140529c433d8",
+      "bytes": 2625574,
+      "gitBlob": "68aa0b5b5a3602eb9c9010f0a706f4c82ce0289a",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
+      "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/redit/skins/t10/tzone.png",
+      "sha256": "653dbf1d42a8c6e54a9c73cc70b33766aabf6fc07c1548ccf837079b129c4d40",
+      "bytes": 204557,
+      "gitBlob": "cf546bf533206d757093613ad83219485d4cb7bf",
+      "provenance": "docs/_archive/high-res-skin-4k/chain-inputs/PROVENANCE.md",
+      "recipe": []
+    },
+    {
       "path": "docs/_archive/high-res-skin-4k/chain-inputs/parent/regions/body-mask.png",
       "sha256": "0da85a67989c2471faef7a1f6447b7e1c0eb5ffafffc4e53fb1c2b61d7145ccc",
       "bytes": 50128,

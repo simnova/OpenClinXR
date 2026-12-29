@@ -1,0 +1,13 @@
+Corrected licence label for this directory
+
+The original material file minimax_skin_parent_tara_johnson_v1_E4r.mhmat is unchanged.
+Its line reads: license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4).
+
+Corrected label: CC0 base, modified with MiniMax H3 Image, AI-generated
+
+t10 is Aisha's start skin for the t25 chain. It is deterministic post-processing of t4,
+which baked MiniMax H3 Image edits made through OpenRouter on November 20, 2026.
+
+Included on archive/high-res-skin-4k at Patrick's decision on December 29, 2026.
+Whether the hosted OpenRouter route or the MiniMax-H3-Image Community License governs
+this output is still open. MiniMax has not been asked.

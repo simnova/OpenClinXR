@@ -14,7 +14,7 @@ Traced from `minimax-h3/optimise/redit_chain.py`, the ops it calls, and the five
 | Kevin recipe6 | `control` | `kevin/base`, `kevin/control`, `kevin/regions`, `kevin/plan.json` |
 | Resident r5 | `control` | `resident/base`, `resident/control`, `resident/regions`, `resident/plan.json` |
 | Spouse r4 | `control` | `spouse/base`, `spouse/control`, `spouse/regions`, `spouse/plan.json` |
-| Parent t25 | `redit/skins/t10` | `parent/base`, `parent/regions`, `parent/plan.json` only. The t10 start skin is withheld (see below). |
+| Parent t25 | `redit/skins/t10` | `parent/base`, `parent/regions`, `parent/plan.json`, and `parent/redit/skins/t10/` |
 
 Shared: `provider-cache/skin-base/vitruvian/xfer/s4096p/normal.png` (default base of `ops/normal_base.py`) and `xfer/s4096pm/normal.png` (the `body_base` every chain names).
 
@@ -40,9 +40,14 @@ Not included, because the chains do not read them: region `*-alt.png`, `*-crop.p
 - Robert's `redit/src` renders are Blender renders (`render.json`, stage `render`). The recorded render command used skin `run1/skins/recipe-vh`, whose chain starts from `control` with `"source": "cc0"` and has no bake step. Robert's run1 provenance says the run made no provider calls.
 - Robert's three bake candidates are grok imagine image edits. The suggested label is **CC0 base; AI-generated, Created with Grok**. See [IMAGE-TERMS.md](../IMAGE-TERMS.md). They were not added again here. They were already committed earlier under `../robert-a39-bake-inputs/candidates/`.
 
-## Withheld
+## Parent t10
 
-- Parent `redit/skins/t10/`, the start skin of the t25 chain. Its `.mhmat` records `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`. t10 stays on the M4 pending MiniMax's answer on the hosted-service terms. The suggested label for Aisha's output is **CC0 base, modified with MiniMax H3 Image, AI-generated**. See [IMAGE-TERMS.md](../IMAGE-TERMS.md).
+Parent `redit/skins/t10/`, the start skin of the t25 chain, is included at Patrick's decision on December 29, 2026. The ten files are the ones the t25 chain copies forward from the start skin: `albedo.png`, `normal.png`, `roughness.png`, `coverage.png`, `fade-L.png`, `fade-R.png`, `lip-fields.png`, `redit-weight.png`, `tzone.png`, and `minimax_skin_parent_tara_johnson_v1_E4r.mhmat`. `lip-fields.png` is also read by the vermilion `normal_lowband` step. Raw call records, session paths, the other H3 candidates and the rest of the station store are not included.
+
+The `.mhmat` is unchanged and still records `license CC0 base + MiniMax H3 output (terms UNKNOWN, see Q4)`. The corrected label, **CC0 base, modified with MiniMax H3 Image, AI-generated**, is in `LICENCE.txt` beside it. The question of whether the hosted OpenRouter route or the MiniMax-H3-Image Community License governs this output is still open, and MiniMax has not been asked. See [IMAGE-TERMS.md](../IMAGE-TERMS.md).
+
+## Not included
+
 - The original MakeHuman source skin PNGs, because the chains do not read them.
 
 ## Restore
