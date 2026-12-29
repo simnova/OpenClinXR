@@ -44,6 +44,9 @@
     },
     {
       "path": "../shared-schemas"
+    },
+    {
+      "path": "../data-mongodb-lib/actor-turn-emotion"
     }
   ]
 }

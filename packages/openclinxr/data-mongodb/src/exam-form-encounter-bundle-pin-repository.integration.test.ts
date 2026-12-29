@@ -2,9 +2,9 @@ import { assembleExamFormWithPinnedEncounterBundles, type ExamBlueprint } from "
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+import { createMongoApiPersistenceSink } from "@openclinxr/data-mongodb";
 
 type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestContext>>;
-import { MongoExamFormEncounterBundlePinRepository } from "./exam-form-encounter-bundle-pin-repository.js";
 
 const ED_SCENARIO = "ed_chest_pain_priority_v1";
 const PEDS_SCENARIO = "peds_asthma_parent_anxiety_v1";
@@ -40,10 +40,11 @@ describe("MongoExamFormEncounterBundlePinRepository integration", () => {
       throw new Error(assembled.blockers.join(", "));
     }
 
-    const first = new MongoExamFormEncounterBundlePinRepository(context.db);
+    // MongoExamFormEncounterBundlePinRepository is unpublished; its persist/load/launch
+    // behaviour is observed through the published persistence sink that delegates to it.
+    const first = createMongoApiPersistenceSink(context.db);
     await first.ensureIndexes();
-    expect(first.durableStore).toBe("database_source_of_truth");
-    const persisted = await first.persist({
+    const persisted = await first.saveExamFormEncounterBundlePins({
       examFormId: assembled.form.examFormId,
       pins: assembled.pins,
     });
@@ -51,8 +52,8 @@ describe("MongoExamFormEncounterBundlePinRepository integration", () => {
     expect(persisted.pins.every((pin) => pin.durableStore === "database_source_of_truth")).toBe(true);
     expect(persisted.pins.map((pin) => pin.bundleId)).toEqual([ED_BUNDLE, PEDS_BUNDLE]);
 
-    const restarted = new MongoExamFormEncounterBundlePinRepository(context.db);
-    const loaded = await restarted.load(FORM_ID);
+    const restarted = createMongoApiPersistenceSink(context.db);
+    const loaded = await restarted.getExamFormEncounterBundlePins(FORM_ID);
     expect(loaded?.pins.map((pin) => pin.bundleId)).toEqual([ED_BUNDLE, PEDS_BUNDLE]);
     expect(loaded?.pins.map((pin) => pin.contentIdentity)).toEqual([
       "cid_ed_chest_pain_v1",
@@ -60,12 +61,12 @@ describe("MongoExamFormEncounterBundlePinRepository integration", () => {
     ]);
 
     const catalog = [edCatalog(), pedsCatalog()];
-    const edLaunch = await restarted.launchPinnedStationAssets({
+    const edLaunch = await restarted.launchPinnedExamStation({
       examFormId: FORM_ID,
       slotId: ED_SLOT,
       catalog,
     });
-    const pedsLaunch = await restarted.launchPinnedStationAssets({
+    const pedsLaunch = await restarted.launchPinnedExamStation({
       examFormId: FORM_ID,
       slotId: PEDS_SLOT,
       catalog,
@@ -78,7 +79,7 @@ describe("MongoExamFormEncounterBundlePinRepository integration", () => {
       expect(edLaunch.bundleId).not.toBe(pedsLaunch.bundleId);
     }
 
-    const stale = await restarted.launchPinnedStationAssets({
+    const stale = await restarted.launchPinnedExamStation({
       examFormId: FORM_ID,
       slotId: ED_SLOT,
       catalog: [{ ...edCatalog(), contentIdentity: "cid_rebuilt_after_pin" }],
@@ -88,7 +89,7 @@ describe("MongoExamFormEncounterBundlePinRepository integration", () => {
       expect(stale.blockers).toContain(`station:${ED_SLOT}:stale`);
     }
 
-    const blocked = await restarted.launchPinnedStationAssets({
+    const blocked = await restarted.launchPinnedExamStation({
       examFormId: FORM_ID,
       slotId: ED_SLOT,
       catalog: [{ ...edCatalog(), runtimeEligibility: "blocked" }],
@@ -98,7 +99,7 @@ describe("MongoExamFormEncounterBundlePinRepository integration", () => {
       expect(blocked.blockers).toContain(`station:${ED_SLOT}:blocked`);
     }
 
-    const mismatch = await restarted.launchPinnedStationAssets({
+    const mismatch = await restarted.launchPinnedExamStation({
       examFormId: FORM_ID,
       slotId: ED_SLOT,
       catalog: [{ ...edCatalog(), scenarioId: PEDS_SCENARIO }],
@@ -108,14 +109,14 @@ describe("MongoExamFormEncounterBundlePinRepository integration", () => {
       expect(mismatch.blockers).toContain(`station:${ED_SLOT}:identity_mismatch:${ED_BUNDLE}`);
     }
 
-    await expect(restarted.persist({
+    await expect(restarted.saveExamFormEncounterBundlePins({
       examFormId: FORM_ID,
       pins: assembled.pins.map((pin, index) => index === 0
         ? { ...pin, contentIdentity: "cid_mutated" }
         : pin),
     })).rejects.toThrow("repersist cannot mutate immutable exam-form encounter-bundle pins");
 
-    await expect(restarted.persist({
+    await expect(restarted.saveExamFormEncounterBundlePins({
       examFormId: FORM_ID,
       pins: assembled.pins.map((pin, index) => index === 0
         ? { ...pin, scenarioVersion: 2 }

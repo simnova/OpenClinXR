@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emotionalStateForPersistedActorTurn } from "./actor-turn-emotion.js";
+import { emotionalStateForPersistedActorTurn } from "@data-mongodb-lib/actor-turn-emotion";
 
 describe("emotionalStateForPersistedActorTurn", () => {
   it("prefers affect over currentEmotion", () => {

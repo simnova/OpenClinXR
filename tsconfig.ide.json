@@ -284,6 +284,9 @@
       "path": "./packages/openclinxr/conversation-policy"
     },
     {
+      "path": "./packages/openclinxr/data-mongodb-lib/actor-turn-emotion"
+    },
+    {
       "path": "./packages/openclinxr/data-mongodb"
     },
     {

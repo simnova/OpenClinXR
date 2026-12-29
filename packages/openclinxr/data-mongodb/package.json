@@ -17,9 +17,10 @@
     "test:integration": "vitest run --root . --config vitest.integration.config.ts integration.test",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-turn-emotion.test.ts src/actor-turn-execution-ledger.test.ts src/actor-turn-execution-repository.test.ts src/exam-run-ledger.test.ts src/persistence-sink.integration.test.ts src/promoted-encounter-bundle-repository.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-turn-execution-ledger.test.ts src/actor-turn-execution-repository.test.ts src/exam-run-ledger.test.ts src/persistence-sink.integration.test.ts src/promoted-encounter-bundle-repository.test.ts"
   },
   "dependencies": {
+    "@data-mongodb-lib/actor-turn-emotion": "workspace:*",
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/review-workflow": "workspace:*",
