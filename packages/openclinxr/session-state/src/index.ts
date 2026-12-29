@@ -28,13 +28,21 @@ export {
 } from "./encounter-bundle-selection/index.js";
 export {
   projectDurableClinicalEventForReview,
-} from "./internal.js";
+} from "@session-state-lib/session-records";
 export {
   buildActorModelContext,
   createMultiActorClinicalSession,
   recordClinicalAction,
   routeActorInteraction,
 } from "./session-core.js";
+export {
+  createActorInteractionRouteMessage,
+  createActorInteractionRoutedMessage,
+  createSessionStateClinicalEventMessage,
+  createSessionStateSnapshotMessage,
+  createSpatialActorTransformMessage,
+  evaluateSessionStateWebSocketMessageDesign,
+} from "@session-state-lib/session-messaging";
 export type {
   ActorModelContext,
   AsyncDurableMultiActorSessionStore,
@@ -46,4 +54,4 @@ export type {
   MultiActorClinicalSession,
   RecordClinicalActionInput,
   RouteActorInteractionInput,
-} from "./types.js";
+} from "@session-state-lib/session-records";

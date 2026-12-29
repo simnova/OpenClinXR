@@ -50,7 +50,7 @@ import type {
   MultiActorPersistencePhase2Strategy,
   RecordClinicalActionInput,
   UpdateActorSpatialStateInput,
-} from "./types.js";
+} from "@session-state-lib/session-records";
 import {
   projectDurableClinicalEventForReview,
   durableClinicalEventKindList,
@@ -103,7 +103,7 @@ import {
   cloneRealtimeSessionCacheSnapshot,
   cloneActorTransforms,
   assertFiniteActorTransform,
-} from "./internal.js";
+} from "@session-state-lib/session-records";
 
 export function createMultiActorClinicalSession(
   input: CreateMultiActorClinicalSessionInput,

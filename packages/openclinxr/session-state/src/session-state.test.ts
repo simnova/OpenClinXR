@@ -1,7 +1,7 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
 import { buildActorModelContext, createMultiActorClinicalSession, type DurableClinicalEventRecord, projectDurableClinicalEventForReview, recordClinicalAction, routeActorInteraction } from "@openclinxr/session-state";
-import { createActorInteractionRoutedMessage, createActorInteractionRouteMessage, createSessionStateClinicalEventMessage, createSessionStateSnapshotMessage, createSpatialActorTransformMessage, evaluateSessionStateWebSocketMessageDesign } from "./session-messaging.js";
+import { createActorInteractionRoutedMessage, createActorInteractionRouteMessage, createSessionStateClinicalEventMessage, createSessionStateSnapshotMessage, createSpatialActorTransformMessage, evaluateSessionStateWebSocketMessageDesign } from "@session-state-lib/session-messaging";
 
 describe("session state", () => {
   it("creates actor state from scenario actors without claiming realtime sync or clinical validity", () => {

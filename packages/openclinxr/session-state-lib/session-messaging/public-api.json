@@ -1,0 +1,12 @@
+{
+  "entrypoints": {
+    ".": [
+      "createActorInteractionRouteMessage",
+      "createActorInteractionRoutedMessage",
+      "createSessionStateClinicalEventMessage",
+      "createSessionStateSnapshotMessage",
+      "createSpatialActorTransformMessage",
+      "evaluateSessionStateWebSocketMessageDesign"
+    ]
+  }
+}

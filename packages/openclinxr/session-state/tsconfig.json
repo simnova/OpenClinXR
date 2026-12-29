@@ -23,6 +23,12 @@
     },
     {
       "path": "../shared-schemas"
+    },
+    {
+      "path": "../session-state-lib/session-records"
+    },
+    {
+      "path": "../session-state-lib/session-messaging"
     }
   ]
 }

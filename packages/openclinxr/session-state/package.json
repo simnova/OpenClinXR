@@ -24,7 +24,9 @@
     "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/accepted-scene-plan.source-contract.test.ts src/encounter-bundle-selection/durable-pins.test.ts src/session-state.test.ts"
   },
   "dependencies": {
-    "@openclinxr/shared-schemas": "workspace:*"
+    "@openclinxr/shared-schemas": "workspace:*",
+    "@session-state-lib/session-messaging": "workspace:*",
+    "@session-state-lib/session-records": "workspace:*"
   },
   "devDependencies": {
     "@openclinxr/scenario-fixtures": "workspace:*",

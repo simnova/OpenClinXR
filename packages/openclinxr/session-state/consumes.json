@@ -68,5 +68,445 @@
         "kind": "runtime"
       }
     ]
+  },
+  {
+    "provider": "@session-state-lib/session-records",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ActorInteractionRouteMessage",
+        "kind": "type"
+      },
+      {
+        "name": "ActorInteractionRoutedMessage",
+        "kind": "type"
+      },
+      {
+        "name": "ActorInteractionState",
+        "kind": "type"
+      },
+      {
+        "name": "ActorMemory",
+        "kind": "type"
+      },
+      {
+        "name": "ActorModelContext",
+        "kind": "type"
+      },
+      {
+        "name": "ActorRuntimeState",
+        "kind": "type"
+      },
+      {
+        "name": "ActorTransformState",
+        "kind": "type"
+      },
+      {
+        "name": "AsyncDurableMultiActorSessionStore",
+        "kind": "type"
+      },
+      {
+        "name": "ClinicalEventAppendedMessage",
+        "kind": "type"
+      },
+      {
+        "name": "ClinicalOrderState",
+        "kind": "type"
+      },
+      {
+        "name": "CreateMultiActorClinicalSessionInput",
+        "kind": "type"
+      },
+      {
+        "name": "DurableClinicalEventKind",
+        "kind": "type"
+      },
+      {
+        "name": "DurableClinicalEventPayload",
+        "kind": "type"
+      },
+      {
+        "name": "DurableClinicalEventRecord",
+        "kind": "type"
+      },
+      {
+        "name": "DurableClinicalEventReviewProjection",
+        "kind": "type"
+      },
+      {
+        "name": "DurableClinicalEventReviewProjectionSummary",
+        "kind": "type"
+      },
+      {
+        "name": "DurableConversationTurnRecord",
+        "kind": "type"
+      },
+      {
+        "name": "DurableEmotionalStateTimelineRecord",
+        "kind": "type"
+      },
+      {
+        "name": "DurableMultiActorSessionStore",
+        "kind": "type"
+      },
+      {
+        "name": "DurableStorePosture",
+        "kind": "type"
+      },
+      {
+        "name": "InMemoryDurableMultiActorSessionStore",
+        "kind": "runtime"
+      },
+      {
+        "name": "InMemoryRealtimeSessionCache",
+        "kind": "runtime"
+      },
+      {
+        "name": "InteractionLogEntry",
+        "kind": "type"
+      },
+      {
+        "name": "InteractionRoutingReason",
+        "kind": "type"
+      },
+      {
+        "name": "InteractionTurnSource",
+        "kind": "type"
+      },
+      {
+        "name": "MultiActorClinicalSession",
+        "kind": "type"
+      },
+      {
+        "name": "MultiActorPersistencePhase2Strategy",
+        "kind": "type"
+      },
+      {
+        "name": "PersistenceSpikeStores",
+        "kind": "type"
+      },
+      {
+        "name": "RealtimeCacheStorePosture",
+        "kind": "type"
+      },
+      {
+        "name": "RealtimeSessionCache",
+        "kind": "type"
+      },
+      {
+        "name": "RealtimeSessionCacheSnapshot",
+        "kind": "type"
+      },
+      {
+        "name": "RealtimeSessionCacheTurnRef",
+        "kind": "type"
+      },
+      {
+        "name": "RecordClinicalActionInput",
+        "kind": "type"
+      },
+      {
+        "name": "RouteActorInteractionInput",
+        "kind": "type"
+      },
+      {
+        "name": "RouteActorInteractionResult",
+        "kind": "type"
+      },
+      {
+        "name": "RouteActorInteractionSourceInput",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateEvidenceBoundary",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateSnapshotActor",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateSnapshotMessage",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateWebSocketEvidenceBoundary",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateWebSocketMessage",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateWebSocketMessageBase",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateWebSocketMessageDesignPosture",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateWebSocketMessageDirection",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateWebSocketMessageTransport",
+        "kind": "type"
+      },
+      {
+        "name": "SessionStateWebSocketMessageType",
+        "kind": "type"
+      },
+      {
+        "name": "SpatialActorTransformMessage",
+        "kind": "type"
+      },
+      {
+        "name": "TextInteractionSource",
+        "kind": "type"
+      },
+      {
+        "name": "UpdateActorSpatialStateInput",
+        "kind": "type"
+      },
+      {
+        "name": "Vector3",
+        "kind": "type"
+      },
+      {
+        "name": "VoiceTranscriptInteractionSource",
+        "kind": "type"
+      },
+      {
+        "name": "WriteRealtimeCacheSnapshotInput",
+        "kind": "type"
+      },
+      {
+        "name": "assertDurableActorTurnStorePosture",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertDurableClinicalEventProvenanceRefsMatchStationRun",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertDurableClinicalEventStorePosture",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertFiniteActorTransform",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertNonblankDurableActorTurnArray",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertNonblankDurableActorTurnField",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertNonblankDurableClinicalEventField",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertValidDurableClinicalEventRecord",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertValidDurableConversationTurnRecord",
+        "kind": "runtime"
+      },
+      {
+        "name": "assertValidDurableEmotionalStateTimelineRecord",
+        "kind": "runtime"
+      },
+      {
+        "name": "baseWebSocketMessage",
+        "kind": "runtime"
+      },
+      {
+        "name": "buildRealtimeCacheSnapshot",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneActorTransform",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneActorTransforms",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneClinicalEventPrivatePayload",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneClinicalEventRecord",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneClinicalState",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneConversationTurn",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneEmotionalStateRecord",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneJsonRecord",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneRealtimeSessionCacheSnapshot",
+        "kind": "runtime"
+      },
+      {
+        "name": "cloneSpatialState",
+        "kind": "runtime"
+      },
+      {
+        "name": "countClinicalEventKinds",
+        "kind": "runtime"
+      },
+      {
+        "name": "countProjectionStatuses",
+        "kind": "runtime"
+      },
+      {
+        "name": "createActorRuntimeState",
+        "kind": "runtime"
+      },
+      {
+        "name": "decideActorRoute",
+        "kind": "runtime"
+      },
+      {
+        "name": "durableClinicalEventKindList",
+        "kind": "runtime"
+      },
+      {
+        "name": "durableClinicalEventKinds",
+        "kind": "runtime"
+      },
+      {
+        "name": "emotionalStateFromDemeanor",
+        "kind": "runtime"
+      },
+      {
+        "name": "emotionalStateTimelineKey",
+        "kind": "runtime"
+      },
+      {
+        "name": "initialActorTransform",
+        "kind": "runtime"
+      },
+      {
+        "name": "interactionRoutingReasons",
+        "kind": "runtime"
+      },
+      {
+        "name": "interactionTurnSourceKinds",
+        "kind": "runtime"
+      },
+      {
+        "name": "isPrivateReviewPayloadKey",
+        "kind": "runtime"
+      },
+      {
+        "name": "projectDurableClinicalEventForReview",
+        "kind": "runtime"
+      },
+      {
+        "name": "projectionPayloadIsReviewSafe",
+        "kind": "runtime"
+      },
+      {
+        "name": "redactReviewPayload",
+        "kind": "runtime"
+      },
+      {
+        "name": "redactReviewPayloadValue",
+        "kind": "runtime"
+      },
+      {
+        "name": "relationshipForRole",
+        "kind": "runtime"
+      },
+      {
+        "name": "requireActor",
+        "kind": "runtime"
+      },
+      {
+        "name": "requireActorTransform",
+        "kind": "runtime"
+      },
+      {
+        "name": "reviewPayloadRequiresRedaction",
+        "kind": "runtime"
+      },
+      {
+        "name": "roleKeywords",
+        "kind": "runtime"
+      },
+      {
+        "name": "routeActorInteractionPayload",
+        "kind": "runtime"
+      },
+      {
+        "name": "sessionStateWebSocketEvidenceBoundary",
+        "kind": "runtime"
+      },
+      {
+        "name": "summarizeDurableClinicalEventReviewProjections",
+        "kind": "runtime"
+      },
+      {
+        "name": "unique",
+        "kind": "runtime"
+      },
+      {
+        "name": "uniqueProjectionValues",
+        "kind": "runtime"
+      },
+      {
+        "name": "withOptionalSource",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@session-state-lib/session-messaging",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "createActorInteractionRouteMessage",
+        "kind": "runtime"
+      },
+      {
+        "name": "createActorInteractionRoutedMessage",
+        "kind": "runtime"
+      },
+      {
+        "name": "createSessionStateClinicalEventMessage",
+        "kind": "runtime"
+      },
+      {
+        "name": "createSessionStateSnapshotMessage",
+        "kind": "runtime"
+      },
+      {
+        "name": "createSpatialActorTransformMessage",
+        "kind": "runtime"
+      },
+      {
+        "name": "evaluateSessionStateWebSocketMessageDesign",
+        "kind": "runtime"
+      }
+    ]
   }
 ]
