@@ -107,14 +107,23 @@ export type FaceRealismManifest = {
  * in the sibling asset-store-gate.json data file (this station's G4 rule
  * refuses case-id literals in non-test .ts), loaded once at module load.
  * Adding a file requires editing that data file (the ratchet): an unlisted
- * caller of skipIfStoreAbsent fails loudly instead of skipping.
+ * caller of skipIfStoreAbsent fails loudly instead of skipping. Outside a
+ * repo checkout (a deployed bundle) there is no workspace root to read the
+ * table from; the table is then empty and the gate stays test-only there.
  */
-export const GATED_FILES: Record<string, string | readonly string[]> = JSON.parse(
-  readFileSync(
-    path.join(repoRoot(), "packages/openclinxr/stations/face-realism/src/asset-store-gate.json"),
-    "utf8",
-  ),
-) as Record<string, string | readonly string[]>;
+export const GATED_FILES: Record<string, string | readonly string[]> = loadGatedFiles();
+
+function loadGatedFiles(): Record<string, string | readonly string[]> {
+  let root: string;
+  try {
+    root = repoRoot();
+  } catch {
+    return {};
+  }
+  return JSON.parse(
+    readFileSync(path.join(root, "packages/openclinxr/stations/face-realism/src/asset-store-gate.json"), "utf8"),
+  ) as Record<string, string | readonly string[]>;
+}
 
 const STORE_ENV_VAR = "OPENCLINXR_ASSET_STORE";
 const STORE_REQUIRE_ENV_VAR = "OPENCLINXR_REQUIRE_ASSET_STORE";
