@@ -8,10 +8,10 @@ import {
   planEquipmentGenerate,
   planClothingConsume,
   planBodyParam,
-  planRoomGenerate,
   planMotionRetarget,
   applyStationPayloadToCompileSpec,
 } from "./index.js";
+import { planRoomGenerate } from "@openclinxr/room-shell";
 import { runDialogueRuntime } from "./dialogue_runtime/run.js";
 import { planStaging } from "./staging/run.js";
 import { planLipSync } from "./lip_sync/run.js";
@@ -229,8 +229,8 @@ describe("the factory station schemas validate", () => {
         "tools/openclinxr/asset-pipeline/makeclothes/motion_bind_stage.py",
       ],
       [
-        "room_generate/run.ts",
-        "packages/openclinxr/factory-stations/src/room_generate/room-occlusion-bake.py",
+        "../../../../packages/openclinxr/room-shell/src/room_generate/run.ts",
+        "packages/openclinxr/room-shell/src/room_generate/room-occlusion-bake.py",
         "tools/openclinxr/asset-pipeline/environment/room-occlusion-bake.py",
       ],
       [
@@ -274,7 +274,9 @@ describe("the factory station schemas validate", () => {
     ];
     for (const [symbol, rel] of consumers) {
       const src = readFileSync(join(root, rel), "utf8");
-      expect(src, rel).toContain('from "@openclinxr/factory-stations"');
+      // SP4B: planRoomGenerate lives in @openclinxr/room-shell with room_generate.
+      const specifier = symbol === "planRoomGenerate" ? 'from "@openclinxr/room-shell"' : 'from "@openclinxr/factory-stations"';
+      expect(src, rel).toContain(specifier);
       expect(src, rel).toContain(symbol);
     }
   });

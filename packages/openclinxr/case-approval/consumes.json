@@ -50,7 +50,7 @@
     ]
   },
   {
-    "provider": "@openclinxr/factory-stations",
+    "provider": "@openclinxr/room-building",
     "entrypoint": "./room-layout",
     "names": [
       {

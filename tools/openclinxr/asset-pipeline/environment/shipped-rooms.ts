@@ -5,7 +5,7 @@ import {
   type RoomChainEnvironmentId,
   type RoomChainRecipe,
   roomChainRecipeFor,
-} from "@openclinxr/factory-stations/room-chain";
+} from "@openclinxr/room-building/room-chain";
 import { INFINIGEN_ENVIRONMENT_ASSETS } from "@openclinxr/xr-runtime-state";
 
 export type ShippedRoomEnvironment = {

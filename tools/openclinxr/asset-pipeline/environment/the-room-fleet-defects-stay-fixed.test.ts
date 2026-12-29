@@ -2,7 +2,7 @@ import path from "node:path";
 import { type Node, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
-import { ROOM_CHAIN_RECIPES } from "@openclinxr/factory-stations/room-chain";
+import { ROOM_CHAIN_RECIPES } from "@openclinxr/room-building/room-chain";
 import { afterEach, describe, expect, it } from "vitest";
 import { decodePng } from "../../evidence/decode-png.js";
 import { deriveRoomEvidencePosesFromGeometry, type RoomEvidencePoseArtifact } from "./derive-room-evidence-poses.js";

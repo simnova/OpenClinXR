@@ -71,12 +71,6 @@ export {
   sampleWalkClip,
 } from "./motion_retarget/walk_symmetry_gate.js";
 export {
-  planRoomGenerate,
-  ROOM_ALBEDO_REL,
-  ROOM_OCCLUSION_REL,
-  runRoomGenerate,
-} from "./room_generate/run.js";
-export {
   runStaging,
 } from "./staging/run.js";
 export {
@@ -85,3 +79,7 @@ export {
 } from "./hair_generate/run.js";
 // G1: HAIR_LABELS and the rest of the hair menu publish from ./hair-menu
 // only (pure data, browser-safe for the admin list), not from this root.
+// SP4B: room_generate lives in `@openclinxr/room-shell`, lighting_design in
+// `@openclinxr/room-finish`, and the room chain + room-layout planner in
+// `@openclinxr/room-building`; this root publishes none of them
+// (station-runners.ts imports the two runners from the layer packages).

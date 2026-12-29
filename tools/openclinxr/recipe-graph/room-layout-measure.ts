@@ -8,7 +8,7 @@
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { roomLayoutCoordinates } from "@openclinxr/factory-stations/room-layout";
+import { roomLayoutCoordinates } from "@openclinxr/room-building/room-layout";
 
 const { ITEM_FRONT_LOCAL_AXIS, SUPPORT_HEAD_LOCAL_AXIS } = roomLayoutCoordinates;
 
@@ -209,7 +209,7 @@ export const ROOM_LAYOUT_GLB_PATHS: Readonly<Record<string, string>> = {
 /**
  * LAY2: measured size plus the GLB's head/front local axis, recorded beside
  * the size it was measured from. The axis record itself lives once in
- * factory-stations' room_layout/coordinates.ts (from renders of these
+ * room-building's room_layout/coordinates.ts (from renders of these
  * GLBs: bed head +x, stretcher head −z, exam head −x; chair/monitor/ecg/iv
  * fronts +z); this only attaches it where the size is measured.
  */

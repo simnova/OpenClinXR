@@ -220,6 +220,12 @@ importers:
       '@openclinxr/rest':
         specifier: link:packages/openclinxr/rest
         version: link:packages/openclinxr/rest
+      '@openclinxr/room-building':
+        specifier: link:packages/openclinxr/room-building
+        version: link:packages/openclinxr/room-building
+      '@openclinxr/room-shell':
+        specifier: link:packages/openclinxr/room-shell
+        version: link:packages/openclinxr/room-shell
       '@openclinxr/scenario-fixtures':
         specifier: link:packages/openclinxr/scenario-fixtures
         version: link:packages/openclinxr/scenario-fixtures
@@ -1051,12 +1057,12 @@ importers:
       '@openclinxr/domain':
         specifier: workspace:*
         version: link:../domain
-      '@openclinxr/factory-stations':
-        specifier: workspace:*
-        version: link:../factory-stations
       '@openclinxr/graphql':
         specifier: workspace:*
         version: link:../graphql
+      '@openclinxr/room-building':
+        specifier: workspace:*
+        version: link:../room-building
       '@openclinxr/scenario-fixtures':
         specifier: workspace:*
         version: link:../scenario-fixtures
@@ -1335,24 +1341,21 @@ importers:
       '@gltf-transform/functions':
         specifier: 'catalog:'
         version: 4.3.0(@types/node@25.6.0)
-      '@openclinxr/compute-services-spec':
-        specifier: workspace:*
-        version: link:../compute-services-spec
       '@openclinxr/compute-slots':
         specifier: workspace:*
         version: link:../compute-slots
       '@openclinxr/factory-station-core':
         specifier: workspace:*
         version: link:../factory-station-core
-      '@openclinxr/service-local-compute':
+      '@openclinxr/room-finish':
         specifier: workspace:*
-        version: link:../service-local-compute
+        version: link:../room-finish
+      '@openclinxr/room-shell':
+        specifier: workspace:*
+        version: link:../room-shell
       '@openclinxr/station-face-realism':
         specifier: workspace:*
         version: link:../stations/face-realism
-      meshoptimizer:
-        specifier: 'catalog:'
-        version: 1.0.1
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -1554,6 +1557,9 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      '@openclinxr/room-building':
+        specifier: workspace:*
+        version: link:../room-building
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1616,6 +1622,154 @@ importers:
       '@openclinxr/scenario-fixtures':
         specifier: workspace:*
         version: link:../scenario-fixtures
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/room-building:
+    dependencies:
+      '@gltf-transform/core':
+        specifier: 'catalog:'
+        version: 4.3.0
+      '@gltf-transform/extensions':
+        specifier: 'catalog:'
+        version: 4.3.0
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../factory-station-core
+      '@openclinxr/room-finish':
+        specifier: workspace:*
+        version: link:../room-finish
+      '@openclinxr/room-shell':
+        specifier: workspace:*
+        version: link:../room-shell
+      '@openclinxr/room-stage-cache':
+        specifier: workspace:*
+        version: link:../room-stage-cache
+      meshoptimizer:
+        specifier: 'catalog:'
+        version: 1.0.1
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/room-finish:
+    dependencies:
+      '@gltf-transform/core':
+        specifier: 'catalog:'
+        version: 4.3.0
+      '@gltf-transform/extensions':
+        specifier: 'catalog:'
+        version: 4.3.0
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../factory-station-core
+      '@openclinxr/room-shell':
+        specifier: workspace:*
+        version: link:../room-shell
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../cellix/config-vitest
+      '@openclinxr/compute-slots':
+        specifier: workspace:*
+        version: link:../compute-slots
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/room-shell:
+    dependencies:
+      '@gltf-transform/core':
+        specifier: 'catalog:'
+        version: 4.3.0
+      '@gltf-transform/extensions':
+        specifier: 'catalog:'
+        version: 4.3.0
+      '@gltf-transform/functions':
+        specifier: 'catalog:'
+        version: 4.3.0(@types/node@25.6.0)
+      '@openclinxr/compute-services-spec':
+        specifier: workspace:*
+        version: link:../compute-services-spec
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../factory-station-core
+      '@openclinxr/service-local-compute':
+        specifier: workspace:*
+        version: link:../service-local-compute
+      meshoptimizer:
+        specifier: 'catalog:'
+        version: 1.0.1
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../cellix/config-vitest
+      '@openclinxr/compute-slots':
+        specifier: workspace:*
+        version: link:../compute-slots
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/room-stage-cache:
+    dependencies:
+      '@openclinxr/compute-slots':
+        specifier: workspace:*
+        version: link:../compute-slots
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../factory-station-core
+      '@openclinxr/room-finish':
+        specifier: workspace:*
+        version: link:../room-finish
+      '@openclinxr/room-shell':
+        specifier: workspace:*
+        version: link:../room-shell
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2045,6 +2199,9 @@ importers:
       '@openclinxr/recipe-graph-layout':
         specifier: workspace:*
         version: link:../recipe-graph-layout
+      '@openclinxr/room-building':
+        specifier: workspace:*
+        version: link:../room-building
       '@xyflow/react':
         specifier: 'catalog:'
         version: 12.11.5(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

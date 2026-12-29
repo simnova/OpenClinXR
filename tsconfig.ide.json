@@ -35,10 +35,10 @@
       "path": "./packages/cellix/trace-ledger"
     },
     {
-      "path": "./packages/openclinxr/agent-loop"
+      "path": "./packages/openclinxr-verification/architecture-rules"
     },
     {
-      "path": "./packages/openclinxr-verification/architecture-rules"
+      "path": "./packages/openclinxr/agent-loop"
     },
     {
       "path": "./packages/openclinxr/arena/iwsdk-spike"
@@ -65,13 +65,13 @@
       "path": "./packages/openclinxr/case-authoring"
     },
     {
+      "path": "./packages/openclinxr/compute-slots"
+    },
+    {
       "path": "./packages/openclinxr/config-rolldown"
     },
     {
       "path": "./packages/openclinxr/conversation-policy"
-    },
-    {
-      "path": "./packages/openclinxr/compute-slots"
     },
     {
       "path": "./packages/openclinxr/data-mongodb"
@@ -102,6 +102,18 @@
     },
     {
       "path": "./packages/openclinxr/review-workflow"
+    },
+    {
+      "path": "./packages/openclinxr/room-building"
+    },
+    {
+      "path": "./packages/openclinxr/room-finish"
+    },
+    {
+      "path": "./packages/openclinxr/room-shell"
+    },
+    {
+      "path": "./packages/openclinxr/room-stage-cache"
     },
     {
       "path": "./packages/openclinxr/scenario-fixtures"

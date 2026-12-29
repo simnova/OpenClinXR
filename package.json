@@ -175,6 +175,8 @@
     "@openclinxr/physics-touch-contract": "link:packages/openclinxr/arena/physics-touch-contract",
     "@openclinxr/png-measure": "link:packages/openclinxr/png-measure",
     "@openclinxr/rest": "link:packages/openclinxr/rest",
+    "@openclinxr/room-building": "link:packages/openclinxr/room-building",
+    "@openclinxr/room-shell": "link:packages/openclinxr/room-shell",
     "@openclinxr/scenario-fixtures": "link:packages/openclinxr/scenario-fixtures",
     "@openclinxr/scenario-runtime": "link:packages/openclinxr/scenario-runtime",
     "@openclinxr/service-local-compute": "link:packages/openclinxr/service-local-compute",

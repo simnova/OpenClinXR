@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { ROOM_CHAIN_RECIPES } from "@openclinxr/factory-stations/room-chain";
+import { ROOM_CHAIN_RECIPES } from "@openclinxr/room-building/room-chain";
 import { describe, expect, it } from "vitest";
 import { deriveRoomEvidencePosesFromGeometry, type RoomEvidencePoseArtifact } from "./derive-room-evidence-poses.js";
 

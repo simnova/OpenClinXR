@@ -1,0 +1,23 @@
+{
+  "entrypoints": {
+    "./room-chain": [
+      "ROOM_CHAIN_RECIPES",
+      "RoomChainEnvironmentId",
+      "RoomChainRecipe",
+      "occlusionExcludesParam",
+      "roomChainRecipeFor",
+      "runRoomChain"
+    ],
+    "./room-layout": [
+      "RoomGlbFrame",
+      "RoomLayoutCaseInput",
+      "RoomLayoutPlan",
+      "RoomLayoutPlacedItem",
+      "checkRoomLayoutPlan",
+      "deriveWorkingSpaces",
+      "measureRoomGlbFrame",
+      "planRoomLayout",
+      "roomLayoutCoordinates"
+    ]
+  }
+}

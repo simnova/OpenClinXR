@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 
-import { planRoomLayout, type RoomLayoutCaseInput } from "@openclinxr/factory-stations/room-layout";
+import { planRoomLayout, type RoomLayoutCaseInput } from "@openclinxr/room-building/room-layout";
 
 const USAGE = "usage: room-layout-cli.ts --input <input.json> --out <plan.json> --seed <int> [--input-sha256 <hex>] [--plan-sha256 <hex>]\n";
 

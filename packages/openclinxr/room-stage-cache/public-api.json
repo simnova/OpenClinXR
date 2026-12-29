@@ -1,0 +1,14 @@
+{
+  "entrypoints": {
+    ".": [
+      "CollectStageKeyResult",
+      "RoomChainCacheStage",
+      "collectStageKeyInputs",
+      "lookupStageCache",
+      "readCachedResult",
+      "restoreStageCache",
+      "scrubLightingKeyInput",
+      "storeStageCache"
+    ]
+  }
+}

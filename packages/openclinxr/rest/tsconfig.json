@@ -47,6 +47,9 @@
       "path": "../review-workflow"
     },
     {
+      "path": "../room-building"
+    },
+    {
       "path": "../scenario-fixtures"
     },
     {

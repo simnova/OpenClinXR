@@ -1,0 +1,154 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./runner",
+    "names": [
+      {
+        "name": "repoRoot",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-building",
+    "entrypoint": "./room-chain",
+    "names": [
+      {
+        "name": "ROOM_CHAIN_RECIPES",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "occlusionExcludesParam",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "runRoomChain",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-building",
+    "entrypoint": "./room-layout",
+    "names": [
+      {
+        "name": "RoomGlbFrame",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "RoomLayoutCaseInput",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "checkRoomLayoutPlan",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "deriveWorkingSpaces",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "measureRoomGlbFrame",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "planRoomLayout",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "roomLayoutCoordinates",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-finish",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "RoomFinishFeatures",
+        "kind": "type"
+      },
+      {
+        "name": "runLightingDesign",
+        "kind": "runtime"
+      },
+      {
+        "name": "runRoomClinicFinish",
+        "kind": "runtime"
+      },
+      {
+        "name": "validateRoomFinishFeatures",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-shell",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "runRoomGenerate",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-stage-cache",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "CollectStageKeyResult",
+        "kind": "type"
+      },
+      {
+        "name": "RoomChainCacheStage",
+        "kind": "type"
+      },
+      {
+        "name": "collectStageKeyInputs",
+        "kind": "runtime"
+      },
+      {
+        "name": "lookupStageCache",
+        "kind": "runtime"
+      },
+      {
+        "name": "readCachedResult",
+        "kind": "runtime"
+      },
+      {
+        "name": "restoreStageCache",
+        "kind": "runtime"
+      },
+      {
+        "name": "scrubLightingKeyInput",
+        "kind": "runtime"
+      },
+      {
+        "name": "storeStageCache",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

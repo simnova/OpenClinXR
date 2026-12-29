@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/room-chain";
+import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/room-building/room-chain";
 import { decodePng } from "../../evidence/decode-png.js";
 import { writeRoomEvidencePoses } from "./derive-room-evidence-poses.js";
 

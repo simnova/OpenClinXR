@@ -22,7 +22,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { ROOM_ALBEDO_REL, runRoomGenerate } from "@openclinxr/factory-stations";
+import { ROOM_ALBEDO_REL, runRoomGenerate } from "@openclinxr/room-shell";
 
 export const ROOM_BAKE_SCHEMA_VERSION = "openclinxr.room-bake.v1";
 export const ROOM_BAKE_EVIDENCE_DIR = ".openclinxr/evidence/room-bake";

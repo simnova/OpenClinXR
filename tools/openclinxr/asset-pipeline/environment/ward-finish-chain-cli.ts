@@ -1,8 +1,8 @@
 /**
  * Ward finish chain CLI (thin shell, ward-finish-chain slice).
  *
- * The chain itself lives INSIDE `@openclinxr/factory-stations` at
- * `packages/openclinxr/factory-stations/src/room_chain/` (package-internal
+ * The chain itself lives INSIDE `@openclinxr/room-building` at
+ * `packages/openclinxr/room-building/src/room_chain/` (package-internal
  * module, not on the reviewed public surface). Chain execution is forwarded
  * across a process boundary to the package-internal entrypoint; this wrapper
  * validates selection against the tools-owned shipped-room intersection first.
@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { requireShippedRoomEnvironment, shippedRoomEnvironments } from "./shipped-rooms.js";
 
-const CHAIN_CLI_REL = "packages/openclinxr/factory-stations/src/room_chain/cli.ts";
+const CHAIN_CLI_REL = "packages/openclinxr/room-building/src/room_chain/cli.ts";
 const HELP_TEXT = [
   "Usage: tsx tools/openclinxr/asset-pipeline/environment/ward-finish-chain-cli.ts [options]",
   "  --seed <n>             Deterministic room seed (default: recipe seed)",

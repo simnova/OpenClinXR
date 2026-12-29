@@ -1,0 +1,94 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/compute-slots",
+    "entrypoint": "./slots",
+    "names": [
+      {
+        "name": "withComputeSlot",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./catalog",
+    "names": [
+      {
+        "name": "factoryStationSchemas",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./runner",
+    "names": [
+      {
+        "name": "StandardFailureResult",
+        "kind": "type"
+      },
+      {
+        "name": "StandardResult",
+        "kind": "type"
+      },
+      {
+        "name": "StationPlanResult",
+        "kind": "type"
+      },
+      {
+        "name": "StationRunner",
+        "kind": "type"
+      },
+      {
+        "name": "repoRoot",
+        "kind": "runtime"
+      },
+      {
+        "name": "spawnBlenderProcess",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-finish",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "lightingDesignRunner",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "planRoomClinicFinish",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "runRoomClinicFinish",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-shell",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "canonicalizeRoomDoors",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

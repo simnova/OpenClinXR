@@ -4,7 +4,11 @@
     "rootDir": "src",
     "outDir": "dist",
     "jsx": "react-jsx",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "types": [
       "node",
       "vitest"
@@ -56,10 +60,10 @@
       "path": "../shared-schemas"
     },
     {
-      "path": "../ui-shared"
+      "path": "../ui-route-shared"
     },
     {
-      "path": "../ui-route-shared"
+      "path": "../ui-shared"
     },
     {
       "path": "../xr-sync-client"

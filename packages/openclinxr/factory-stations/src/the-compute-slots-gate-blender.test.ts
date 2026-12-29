@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { readComputeSlotsStatus, withComputeSlot } from "@openclinxr/compute-slots/slots";
-import { runRoomGenerate } from "@openclinxr/factory-stations";
+import { runRoomGenerate } from "@openclinxr/room-shell";
 
 let root: string | null = null;
 const priorRoot = process.env["OPENCLINXR_LOCK_ROOT"];

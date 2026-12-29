@@ -8,7 +8,7 @@ import {
   registerGeneratedRuntimeAssetReference,
   resolveRuntimeAssetStoreConfig,
 } from "@openclinxr/asset-registry/runtime-bundles";
-import { ROOM_ALBEDO_REL, ROOM_OCCLUSION_REL, runRoomGenerate } from "@openclinxr/factory-stations";
+import { ROOM_ALBEDO_REL, ROOM_OCCLUSION_REL, runRoomGenerate } from "@openclinxr/room-shell";
 import { createLocalComputeServices } from "@openclinxr/service-local-compute/local";
 import { prepareBlenderReadableGlb } from "./environment-artifacts/prepare-blender-input.js";
 

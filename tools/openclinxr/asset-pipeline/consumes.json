@@ -36,9 +36,15 @@
         "kind": "runtime"
       },
       {
-        "name": "planRoomGenerate",
+        "name": "runEquipmentGenerate",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-shell",
+    "entrypoint": ".",
+    "names": [
       {
         "name": "ROOM_ALBEDO_REL",
         "kind": "runtime"
@@ -48,7 +54,7 @@
         "kind": "runtime"
       },
       {
-        "name": "runEquipmentGenerate",
+        "name": "planRoomGenerate",
         "kind": "runtime"
       },
       {
@@ -58,11 +64,23 @@
     ]
   },
   {
-    "provider": "@openclinxr/factory-stations",
+    "provider": "@openclinxr/room-building",
     "entrypoint": "./room-chain",
     "names": [
       {
         "name": "ROOM_CHAIN_RECIPES",
+        "kind": "runtime"
+      },
+      {
+        "name": "RoomChainEnvironmentId",
+        "kind": "type"
+      },
+      {
+        "name": "RoomChainRecipe",
+        "kind": "type"
+      },
+      {
+        "name": "roomChainRecipeFor",
         "kind": "runtime"
       },
       {

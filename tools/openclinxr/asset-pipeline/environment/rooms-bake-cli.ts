@@ -39,7 +39,7 @@ import {
   ROOM_ALBEDO_REL,
   ROOM_OCCLUSION_REL,
   runRoomGenerate,
-} from "@openclinxr/factory-stations";
+} from "@openclinxr/room-shell";
 import { decodePng } from "../../evidence/decode-png.js";
 import {
   requireShippedRoomEnvironment,

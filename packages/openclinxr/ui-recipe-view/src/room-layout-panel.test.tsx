@@ -5,7 +5,7 @@
  * the wall reports its cut-off working space.
  */
 import type { RecipeGraph, RecipeNode, RecipeParamView } from "@openclinxr/factory-station-core/recipe-graph";
-import { planRoomLayout, type RoomLayoutPlan } from "@openclinxr/factory-stations/room-layout";
+import { planRoomLayout, type RoomLayoutPlan } from "@openclinxr/room-building/room-layout";
 import { RecipeChecklistRoute } from "@openclinxr/ui-recipe-view";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";

@@ -690,6 +690,28 @@
     ]
   },
   {
+    "provider": "@openclinxr/room-building",
+    "entrypoint": "./room-layout",
+    "names": [
+      {
+        "name": "RoomGlbFrame",
+        "kind": "type"
+      },
+      {
+        "name": "RoomLayoutPlan",
+        "kind": "type"
+      },
+      {
+        "name": "measureRoomGlbFrame",
+        "kind": "runtime"
+      },
+      {
+        "name": "roomLayoutCoordinates",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/scenario-fixtures",
     "entrypoint": ".",
     "names": [

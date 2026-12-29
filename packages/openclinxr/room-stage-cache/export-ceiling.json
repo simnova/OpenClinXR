@@ -1,0 +1,4 @@
+{
+  "ceiling": 8,
+  "notes": "Created 2026-12-28 (SP4B): extracted from @openclinxr/room-building with exactly the names non-test code outside this package consumes - collectStageKeyInputs, lookupStageCache, readCachedResult, restoreStageCache, scrubLightingKeyInput, storeStageCache, CollectStageKeyResult, RoomChainCacheStage (all room-building room chain). Shrink only; strict new package: every published name needs a non-test consumer outside this package."
+}

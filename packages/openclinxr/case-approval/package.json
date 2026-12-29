@@ -21,7 +21,7 @@
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/domain": "workspace:*",
-    "@openclinxr/factory-stations": "workspace:*",
+    "@openclinxr/room-building": "workspace:*",
     "@openclinxr/graphql": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*"

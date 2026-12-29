@@ -27,8 +27,8 @@ import {
   hairStylesOfferedTo,
   resolveHairColour,
 } from "@openclinxr/factory-stations/hair-menu";
-import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/factory-stations/room-chain";
-import { planRoomLayout, roomLayoutCoordinates, type RoomLayoutCaseInput } from "@openclinxr/factory-stations/room-layout";
+import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/room-building/room-chain";
+import { planRoomLayout, roomLayoutCoordinates, type RoomLayoutCaseInput } from "@openclinxr/room-building/room-layout";
 import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";

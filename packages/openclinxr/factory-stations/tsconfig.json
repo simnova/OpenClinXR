@@ -19,16 +19,16 @@
   ],
   "references": [
     {
-      "path": "../compute-services-spec"
-    },
-    {
       "path": "../compute-slots"
     },
     {
       "path": "../factory-station-core"
     },
     {
-      "path": "../service-local-compute"
+      "path": "../room-finish"
+    },
+    {
+      "path": "../room-shell"
     },
     {
       "path": "../stations/face-realism"

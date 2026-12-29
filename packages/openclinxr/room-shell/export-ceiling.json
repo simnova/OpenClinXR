@@ -1,0 +1,4 @@
+{
+  "ceiling": 8,
+  "notes": "Created 2026-12-28 (SP4B): extracted from @openclinxr/room-building with exactly the names non-test code outside this package consumes - ROOM_ALBEDO_REL/ROOM_OCCLUSION_REL/planRoomGenerate/runRoomGenerate (tools room-bake CLIs + evidence environment-artifacts, room-building room chain), roomGenerateRunner (factory-stations station registry), planRoomGenerate + ROOM_GENERATE_MODULE_REL + ROOM_GENERATE_EXTRACT_REL (room-stage-cache stage keys), canonicalizeRoomDoors (room-finish after its Blender export). Shrink only; strict new package: every published name needs a non-test consumer outside this package."
+}

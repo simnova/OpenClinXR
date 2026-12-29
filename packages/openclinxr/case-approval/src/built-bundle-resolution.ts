@@ -29,7 +29,7 @@ import {
   roomLayoutCoordinates,
   type RoomGlbFrame,
   type RoomLayoutPlan,
-} from "@openclinxr/factory-stations/room-layout";
+} from "@openclinxr/room-building/room-layout";
 
 const {
   CHAIR_GLB_FILE,
@@ -69,7 +69,7 @@ export const PRECISE_REFUSAL_MESSAGES = {
 /**
  * LAY2: the served room layout — every planned item in runtime coordinates,
  * computed from the hash-checked plan file through the one mapping in
- * factory-stations' room_layout/coordinates.ts. Old bundles without a plan
+ * room-building's room_layout/coordinates.ts. Old bundles without a plan
  * carry no layout and play exactly as before.
  */
 export type ServedLayout = {

@@ -29,7 +29,7 @@ console.log(JSON.stringify({
   byteCeiling: 200 * 1024 ** 2,
   byteCeilingSource: "tools/openclinxr/evidence/infinigen-empty-shell.ts:WEBXR_GLB_SOFT_CAP_BYTES",
   decodedWardCeilingMiB: 56,
-  decodedCeilingSource: "packages/openclinxr/factory-stations/src/room_generate/the-shell-bake-runs-before-the-extract.test.ts",
+  decodedCeilingSource: "packages/openclinxr/room-shell/src/room_generate/the-shell-bake-runs-before-the-extract.test.ts",
   decodedMiBWithMips, images,
   meshCount: doc.getRoot().listMeshes().length,
   primitiveCount: primitives.length,

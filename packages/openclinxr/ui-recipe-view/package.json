@@ -22,6 +22,7 @@
     "@openclinxr/factory-station-core": "workspace:*",
     "@openclinxr/factory-stations": "workspace:*",
     "@openclinxr/recipe-graph-layout": "workspace:*",
+    "@openclinxr/room-building": "workspace:*",
     "@xyflow/react": "catalog:",
     "antd": "catalog:",
     "react": "catalog:",

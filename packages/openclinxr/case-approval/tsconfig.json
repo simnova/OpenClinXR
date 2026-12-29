@@ -29,7 +29,7 @@
       "path": "../domain"
     },
     {
-      "path": "../factory-stations"
+      "path": "../room-building"
     },
     {
       "path": "../graphql"

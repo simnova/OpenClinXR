@@ -15,7 +15,7 @@ import {
   deriveWorkingSpaces,
   type RoomLayoutPlacedItem,
   type RoomLayoutPlan,
-} from "@openclinxr/factory-stations/room-layout";
+} from "@openclinxr/room-building/room-layout";
 import { Button, Select, Tag, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 

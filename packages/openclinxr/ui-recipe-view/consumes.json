@@ -78,32 +78,6 @@
     ]
   },
   {
-    "provider": "@openclinxr/factory-stations",
-    "entrypoint": "./room-layout",
-    "names": [
-      {
-        "name": "checkRoomLayoutPlan",
-        "kind": "runtime"
-      },
-      {
-        "name": "deriveWorkingSpaces",
-        "kind": "runtime"
-      },
-      {
-        "name": "RoomLayoutPlacedItem",
-        "kind": "type"
-      },
-      {
-        "name": "RoomLayoutPlan",
-        "kind": "type"
-      },
-      {
-        "name": "planRoomLayout",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/recipe-graph-layout",
     "entrypoint": ".",
     "names": [
@@ -141,6 +115,32 @@
       },
       {
         "name": "restorePreservedViewport",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-building",
+    "entrypoint": "./room-layout",
+    "names": [
+      {
+        "name": "checkRoomLayoutPlan",
+        "kind": "runtime"
+      },
+      {
+        "name": "deriveWorkingSpaces",
+        "kind": "runtime"
+      },
+      {
+        "name": "RoomLayoutPlacedItem",
+        "kind": "type"
+      },
+      {
+        "name": "RoomLayoutPlan",
+        "kind": "type"
+      },
+      {
+        "name": "planRoomLayout",
         "kind": "runtime"
       }
     ]

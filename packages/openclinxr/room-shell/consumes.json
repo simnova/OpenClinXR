@@ -1,0 +1,109 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/compute-services-spec",
+    "entrypoint": "./contracts",
+    "names": [
+      {
+        "name": "BlenderDevice",
+        "kind": "type"
+      },
+      {
+        "name": "ComputeProcessResult",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/compute-slots",
+    "entrypoint": "./slots",
+    "names": [
+      {
+        "name": "readComputeSlotsStatus",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "withComputeSlot",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./catalog",
+    "names": [
+      {
+        "name": "factoryStationSchemas",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./runner",
+    "names": [
+      {
+        "name": "StationPlanResult",
+        "kind": "type"
+      },
+      {
+        "name": "StationRunner",
+        "kind": "type"
+      },
+      {
+        "name": "planFromCatalog",
+        "kind": "runtime"
+      },
+      {
+        "name": "repoRoot",
+        "kind": "runtime"
+      },
+      {
+        "name": "spawnBlenderProcess",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/room-shell",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "canonicalizeRoomDoors",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "planRoomGenerate",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "runRoomGenerate",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/service-local-compute",
+    "entrypoint": "./local",
+    "names": [
+      {
+        "name": "createLocalComputeServices",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

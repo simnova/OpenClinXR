@@ -1,0 +1,13 @@
+{
+  "entrypoints": {
+    ".": [
+      "RoomFinishFeatures",
+      "lightingDesignRunner",
+      "planLightingDesign",
+      "planRoomClinicFinish",
+      "runLightingDesign",
+      "runRoomClinicFinish",
+      "validateRoomFinishFeatures"
+    ]
+  }
+}

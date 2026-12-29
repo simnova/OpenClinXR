@@ -59,7 +59,7 @@ import {
   runStaging,
   writeLipSyncFixtureWav,
 } from "@openclinxr/factory-stations";
-import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/room-chain";
+import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/room-building/room-chain";
 import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
@@ -332,7 +332,7 @@ const IMPLEMENTATIONS: Record<DarkFactoryStationId, string> = {
   clothing:
     "tools/openclinxr/asset-pipeline/makeclothes/garment-selection-by-role.ts:76 ROLE_TO_GARMENT_LAYERS (deterministic role->layer map) + resolveHm08UpperGarment",
   rigging: "tools/openclinxr/asset-pipeline/anny/automate_blender.py:4620 main (Blender armature + auto weights; 23 bones, 25 morph targets) via orchestrate_character.py",
-  room: "@openclinxr/factory-stations/room-chain runRoomChain for registered environments; apps/ui-xr/src/station-environment.ts:135 buildStationEnvironment explicit parametric fallback",
+  room: "@openclinxr/room-building/room-chain runRoomChain for registered environments; apps/ui-xr station-environment buildStationEnvironment explicit parametric fallback",
   equipment: "apps/ui-xr/src/station-equipment-builders.ts:417 buildDeclaredEquipmentGeometry (parametric equipment builders)",
   staging_placement:
     "packages/openclinxr/asset-registry/src/actor-placement.ts:24 generatedActorPlacement (deterministic scene-manifest placement; slotKind/position/posture per cast role)",
@@ -1626,7 +1626,7 @@ function executionCommandsFor(): Record<string, string> {
     body: "python3 tools/openclinxr/asset-pipeline/anny/generate_mesh.py --params <preset params> --output <obj> --manifest <json>",
     clothing: "in-process tools/openclinxr/asset-pipeline/makeclothes/garment-selection-by-role.ts resolveAnnyGarmentLayers / resolveHm08UpperGarment",
     rigging: "python3 tools/openclinxr/asset-pipeline/anny/orchestrate_character.py --case-actor-preset <id> --output-glb <glb>",
-    room: "in-process @openclinxr/factory-stations/room-chain runRoomChain(<registered environmentId>), else explicit parametric buildStationEnvironment fallback",
+    room: "in-process @openclinxr/room-building/room-chain runRoomChain(<registered environmentId>), else explicit parametric buildStationEnvironment fallback",
     equipment: "in-process apps/ui-xr/src/station-equipment-builders.ts buildDeclaredEquipmentGeometry(<equipmentId>)",
     staging_placement: "in-process packages/openclinxr/asset-registry/src/actor-placement.ts generatedActorPlacement(cast, index)",
     render: "in-process tools/openclinxr/evidence/ui-xr-environment-room-capture.ts captureStationEnvironmentRooms (one shared dev server per batch)",

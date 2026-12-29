@@ -4,7 +4,11 @@
     "rootDir": "src",
     "outDir": "dist",
     "jsx": "react-jsx",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "types": [
       "node",
       "vitest"
@@ -33,6 +37,9 @@
     },
     {
       "path": "../recipe-graph-layout"
+    },
+    {
+      "path": "../room-building"
     }
   ]
 }

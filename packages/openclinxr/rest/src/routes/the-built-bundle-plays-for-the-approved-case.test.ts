@@ -1025,7 +1025,7 @@ describe("P1 built bundle play (server)", { timeout: 60_000 }, () => {
   });
 
   it("LAY2: the served manifest carries planned placements in runtime coordinates; old bundles carry none", async () => {
-    const { planToRuntime } = (await import("@openclinxr/factory-stations/room-layout")).roomLayoutCoordinates;
+    const { planToRuntime } = (await import("@openclinxr/room-building/room-layout")).roomLayoutCoordinates;
     // Old bundle (no layoutPlan): manifest has no layout key at all.
     {
       const { app } = setup();

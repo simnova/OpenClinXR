@@ -6,12 +6,12 @@ import { clothingGenerateRunner } from "./clothing_generate/run.js";
 import { dialogueRuntimeRunner } from "./dialogue_runtime/run.js";
 import { equipmentGenerateRunner } from "./equipment_generate/run.js";
 import { faceRealismRunner } from "@openclinxr/station-face-realism/runner";
-import { lightingDesignRunner } from "./lighting_design/run.js";
+import { lightingDesignRunner } from "@openclinxr/room-finish";
+import { roomGenerateRunner } from "@openclinxr/room-shell";
 import { hairEditorRunner } from "./hair_editor/run.js";
 import { hairGenerateRunner } from "./hair_generate/run.js";
 import { lipSyncRunner } from "./lip_sync/run.js";
 import { motionRetargetRunner } from "./motion_retarget/run.js";
-import { roomGenerateRunner } from "./room_generate/run.js";
 import { stagingRunner } from "./staging/run.js";
 
 export const stationRunners: Record<ProductionStationId, StationRunner> = {

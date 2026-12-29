@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROOM_CHAIN_RECIPES } from "@openclinxr/factory-stations/room-chain";
+import { ROOM_CHAIN_RECIPES } from "@openclinxr/room-building/room-chain";
 import { writeRoomEvidencePoses } from "./derive-room-evidence-poses.js";
 
 export const ROOM_EVIDENCE_POSES_HELP = `Usage: tsx tools/openclinxr/asset-pipeline/environment/room-evidence-poses-cli.ts --environment <id> --glb <room.glb> --output <poses.json>`;

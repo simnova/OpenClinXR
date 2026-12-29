@@ -1,0 +1,42 @@
+{
+  "name": "@openclinxr/room-shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root .",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/room_generate/the-room-floors-pin-bumpy-rubber.test.ts src/room_generate/the-room-generate-abort-chain.test.ts src/room_generate/the-room-generate-accepts-footprint-and-door.test.ts src/room_generate/the-room-generate-door-generalizes.test.ts src/room_generate/the-room-generate-door-style-and-hinge.test.ts src/room_generate/the-room-generate-produces-the-footprint.test.ts src/room_generate/the-room-generate-reports-a-timeout-as-a-timeout.test.ts src/room_generate/the-room-occlusion-bake-excludes-finish-removed-shell.test.ts src/room_generate/the-room-simplify-after-the-bake-keeps-trim.test.ts"
+  },
+  "dependencies": {
+    "@openclinxr/compute-services-spec": "workspace:*",
+    "@openclinxr/factory-station-core": "workspace:*",
+    "@openclinxr/service-local-compute": "workspace:*",
+    "@gltf-transform/core": "catalog:",
+    "@gltf-transform/extensions": "catalog:",
+    "@gltf-transform/functions": "catalog:",
+    "meshoptimizer": "catalog:"
+  },
+  "devDependencies": {
+    "@cellix/config-typescript": "workspace:*",
+    "@cellix/config-vitest": "workspace:*",
+    "@openclinxr/compute-slots": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "files": [
+    "dist",
+    "src/**/*.py"
+  ]
+}

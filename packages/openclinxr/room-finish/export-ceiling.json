@@ -1,0 +1,4 @@
+{
+  "ceiling": 7,
+  "notes": "Created 2026-12-28 (SP4B): extracted from @openclinxr/room-building with exactly the names non-test code outside this package consumes - planRoomClinicFinish + planLightingDesign (room-stage-cache stage keys), runRoomClinicFinish + runLightingDesign + validateRoomFinishFeatures + RoomFinishFeatures (room-building room chain + recipe registry), lightingDesignRunner (factory-stations station registry). Shrink only; strict new package: every published name needs a non-test consumer outside this package."
+}

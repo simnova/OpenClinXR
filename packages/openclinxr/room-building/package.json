@@ -1,0 +1,46 @@
+{
+  "name": "@openclinxr/room-building",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./room-chain": {
+      "openclinxr-source": "./src/room-chain.ts",
+      "types": "./dist/room-chain.d.ts",
+      "default": "./dist/room-chain.js"
+    },
+    "./room-layout": {
+      "openclinxr-source": "./src/room-layout.ts",
+      "types": "./dist/room-layout.d.ts",
+      "default": "./dist/room-layout.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root .",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/room_chain/the-room-chain-planned-shell.test.ts src/room_chain/the-room-chain-resolves-outdir-against-repo-root.test.ts src/room_chain/the-room-chain-stage-cache.test.ts src/room_layout/the-room-layout-coordinates.test.ts src/room_layout/the-room-layout-planner.test.ts"
+  },
+  "dependencies": {
+    "@openclinxr/factory-station-core": "workspace:*",
+    "@openclinxr/room-finish": "workspace:*",
+    "@openclinxr/room-shell": "workspace:*",
+    "@openclinxr/room-stage-cache": "workspace:*",
+    "@gltf-transform/core": "catalog:",
+    "@gltf-transform/extensions": "catalog:",
+    "meshoptimizer": "catalog:"
+  },
+  "devDependencies": {
+    "@cellix/config-typescript": "workspace:*",
+    "@cellix/config-vitest": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "files": [
+    "dist",
+    "src/**/*.py"
+  ]
+}

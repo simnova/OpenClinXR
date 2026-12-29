@@ -1,0 +1,14 @@
+{
+  "entrypoints": {
+    ".": [
+      "ROOM_ALBEDO_REL",
+      "ROOM_GENERATE_EXTRACT_REL",
+      "ROOM_GENERATE_MODULE_REL",
+      "ROOM_OCCLUSION_REL",
+      "canonicalizeRoomDoors",
+      "planRoomGenerate",
+      "roomGenerateRunner",
+      "runRoomGenerate"
+    ]
+  }
+}

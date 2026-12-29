@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ROOM_CHAIN_RECIPES } from "@openclinxr/factory-stations/room-chain";
+import { ROOM_CHAIN_RECIPES } from "@openclinxr/room-building/room-chain";
 import { describe, expect, it } from "vitest";
 import { shippedRoomEnvironments } from "./shipped-rooms.js";
 
