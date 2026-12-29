@@ -2,58 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildGnmHeadCandidate,
   buildGnmHeadPipelineCandidate,
-  buildGnmHeadSideBySideRubric,
-  evaluateGnmHeadLicenceGate,
-  GNM_BODY_PREVIEW_ARTIFACT_ID,
-  GNM_HEAD_ARXIV_ID,
-  GNM_HEAD_CANDIDATE_CLAIM_SCOPE,
-  GNM_HEAD_CANDIDATE_SCHEMA_VERSION,
-  GNM_HEAD_DERIVATION_MODE,
-  GNM_HEAD_GENERATOR_MODE,
-  GNM_INCUMBENT_TECHNOLOGY_ID,
-  GNM_HEAD_NOT_EVIDENCE_FOR,
-  GNM_HEAD_PROVENANCE_SCHEMA_VERSION,
-  GNM_HEAD_REPOSITORY_COMMIT,
-  GNM_HEAD_REPOSITORY_URL,
-  GNM_HEAD_RUBRIC_CRITERION_IDS,
-  GNM_HEAD_TECHNOLOGY_ID,
-  GNM_HEAD_TOOL_VERSION,
-  GNM_HEAD_WEIGHTS_URL,
+  PIPELINE_CANDIDATE_NOT_EVIDENCE_FOR,
   validateGnmHeadCandidate,
-  validateGnmHeadLicenceGate,
-  type GnmComponentLicenceAssertion,
-} from "./gnm-head-candidate.js";
-import { PIPELINE_CANDIDATE_NOT_EVIDENCE_FOR } from "./pipeline-candidate.js";
-
-const suppliedCode: GnmComponentLicenceAssertion = {
-  componentId: "google_gnm_repository_code",
-  componentLabel: "Google GNM repository code",
-  uri: GNM_HEAD_REPOSITORY_URL,
-  revision: GNM_HEAD_REPOSITORY_COMMIT,
-  licenceId: "Apache-2.0",
-  evidenceStatus: "supplied_assertion_not_independently_verified",
-  verification: null,
-};
-
-const suppliedWeights: GnmComponentLicenceAssertion = {
-  componentId: "google_gnm_v4_weights",
-  componentLabel: "Google GNM V4 weights (google/gnm-v4)",
-  uri: GNM_HEAD_WEIGHTS_URL,
-  revision: null,
-  licenceId: "Apache-2.0",
-  evidenceStatus: "supplied_assertion_not_independently_verified",
-  verification: null,
-};
-
-const verified = (base: GnmComponentLicenceAssertion): GnmComponentLicenceAssertion => ({
-  ...base,
-  evidenceStatus: "independently_verified",
-  verification: {
-    verifiedAt: "2026-12-27T00:00:00.000Z",
-    verifier: "lane-4-reviewer",
-    evidencePaths: ["docs/madr/0049-third-party-asset-licence-posture.md"],
-  },
-});
+} from "@openclinxr/model-vetting";
 
 function defaultCandidate() {
   return buildGnmHeadCandidate({
@@ -67,12 +18,16 @@ function defaultCandidate() {
   });
 }
 
+const verifiedBoth: {
+  code: { verifiedAt: string; verifier: string; evidencePaths: string[] };
+  weights: { verifiedAt: string; verifier: string; evidencePaths: string[] };
+} = {
+  code: { verifiedAt: "2026-12-27T00:00:00.000Z", verifier: "rev", evidencePaths: ["evidence/code-licence.txt"] },
+  weights: { verifiedAt: "2026-12-27T00:00:00.000Z", verifier: "rev", evidencePaths: ["evidence/weights-licence.txt"] },
+};
+
 describe("supplied upstream pins", () => {
   it("pins repository, commit, weights, and arXiv exactly as supplied", () => {
-    expect(GNM_HEAD_REPOSITORY_URL).toBe("https://github.com/google/GNM");
-    expect(GNM_HEAD_REPOSITORY_COMMIT).toBe("69a73d4");
-    expect(GNM_HEAD_WEIGHTS_URL).toBe("https://huggingface.co/google/gnm-v4");
-    expect(GNM_HEAD_ARXIV_ID).toBe("arXiv:2607.23687");
     const candidate = defaultCandidate();
     expect(candidate.upstream).toEqual({
       repositoryUrl: "https://github.com/google/GNM",
@@ -87,18 +42,17 @@ describe("supplied upstream pins", () => {
 describe("buildGnmHeadCandidate defaults", () => {
   it("builds a claim-scoped candidate with Anny as phenotype source of truth", () => {
     const candidate = defaultCandidate();
-    expect(candidate.schemaVersion).toBe(GNM_HEAD_CANDIDATE_SCHEMA_VERSION);
-    expect(candidate.claimScope).toBe(GNM_HEAD_CANDIDATE_CLAIM_SCOPE);
+    expect(candidate.schemaVersion).toBe("openclinxr.gnm-head-candidate.v1");
     expect(candidate.claimScope).toContain("not_quest_production_or_clinical_readiness");
     expect(candidate.candidateId).toBe("gnm-head-v4-pilot/nurse_head");
     expect(candidate.role).toBe("nurse");
-    expect(candidate.technologyId).toBe(GNM_HEAD_TECHNOLOGY_ID);
+    expect(candidate.technologyId).toBe("google_gnm_head_v4");
     expect(candidate.phenotypeAuthority).toMatchObject({
       phenotypeSourceOfTruth: "anny_phenotype",
       phenotypeSource: "case_definition",
       gnmRole: "head_candidate_complement_only",
       gnmDefinesPhenotype: false,
-      incumbentTechnologyId: GNM_INCUMBENT_TECHNOLOGY_ID,
+      incumbentTechnologyId: "anny_mpfb2_incumbent",
     });
     expect(candidate.promotionAllowed).toBe(false);
     expect(candidate.falseGates).toEqual({
@@ -121,11 +75,11 @@ describe("buildGnmHeadCandidate defaults", () => {
     expect(candidate.scope.includedArtifactIds).toEqual(["google_gnm_head_v4"]);
     expect(candidate.scope.excludedArtifacts).toEqual([
       expect.objectContaining({
-        artifactId: GNM_BODY_PREVIEW_ARTIFACT_ID,
+        artifactId: "google_gnm_body_preview",
         disposition: "excluded_out_of_scope",
       }),
     ]);
-    expect(candidate.provenance.sourceOriginChain.excludedArtifacts).toContain(GNM_BODY_PREVIEW_ARTIFACT_ID);
+    expect(candidate.provenance.sourceOriginChain.excludedArtifacts).toContain("google_gnm_body_preview");
     expect(candidate.provenance.sourceOriginChain.gnmBodyPreviewIncluded).toBe(false);
     expect(candidate.provenance.derivativeLineage.notRun).toContain("gnm_body_preview_generation");
     expect(candidate.nextEvidenceRequired).toContain("separate_scope_decision_before_any_gnm_body_preview_use");
@@ -163,7 +117,6 @@ describe("buildGnmHeadCandidate defaults", () => {
     const candidate = defaultCandidate();
     for (const gate of PIPELINE_CANDIDATE_NOT_EVIDENCE_FOR) {
       expect(candidate.notEvidenceFor).toContain(gate);
-      expect(GNM_HEAD_NOT_EVIDENCE_FOR).toContain(gate);
     }
     expect(candidate.notEvidenceFor).toEqual(
       expect.arrayContaining([
@@ -209,13 +162,12 @@ describe("provenance compatibility with humanoid_provenance.py conventions", () 
   it("mirrors the shared provenance keys with a distinct derivation mode", () => {
     const candidate = defaultCandidate();
     const provenance = candidate.provenance;
-    expect(provenance.schemaVersion).toBe(GNM_HEAD_PROVENANCE_SCHEMA_VERSION);
     expect(provenance.schemaVersion).toBe("openclinxr.generated-humanoid-provenance.v1");
-    expect(provenance.derivationMode).toBe(GNM_HEAD_DERIVATION_MODE);
+    expect(provenance.derivationMode).toBe("gnm_head_v4_candidate");
     expect(provenance.derivationMode).not.toBe("orchestrate");
     expect(provenance.derivationMode).not.toBe("blender_only_rebake");
-    expect(provenance.generatorMode).toBe(GNM_HEAD_GENERATOR_MODE);
-    expect(provenance.toolVersion).toBe(GNM_HEAD_TOOL_VERSION);
+    expect(provenance.generatorMode).toBe("google_gnm_head_v4_head_only_complement_to_anny_phenotype_mpfb2");
+    expect(provenance.toolVersion).toBe("openclinxr-google-gnm-head-v4-candidate-contract-v1");
     expect(provenance.phenotypeSource).toBe("case_definition");
     for (const key of [
       "sourceOriginChain",
@@ -266,14 +218,9 @@ describe("provenance compatibility with humanoid_provenance.py conventions", () 
   });
 });
 
-describe("licence gate", () => {
+describe("licence gate (through the candidate)", () => {
   it("is clean under the supplied assertion for the MADR 0046 parameters, but never promotes", () => {
-    const gate = evaluateGnmHeadLicenceGate({
-      code: suppliedCode,
-      weights: suppliedWeights,
-      declaredAnnualRevenueBand: "below_usd_1m",
-      declaredOperatingTerritory: "US_only",
-    });
+    const gate = defaultCandidate().licenceGate;
     expect(gate.status).toBe("clean_under_supplied_assertion_pending_independent_verification");
     expect(gate.promotionAllowed).toBe(false);
     expect(gate.evidenceStatus).toBe("supplied_assertion_not_independently_verified");
@@ -293,30 +240,18 @@ describe("licence gate", () => {
       "gnm_repository_code_licence_independent_verification_pending",
       "gnm_v4_weights_licence_independent_verification_pending",
     ]);
-    expect(validateGnmHeadLicenceGate(gate).ok).toBe(true);
   });
 
   it("becomes clean_independently_verified only when both components are verified", () => {
-    const gate = evaluateGnmHeadLicenceGate({
-      code: verified(suppliedCode),
-      weights: verified(suppliedWeights),
-      declaredAnnualRevenueBand: "below_usd_1m",
-      declaredOperatingTerritory: "US_only",
-    });
-    expect(gate.status).toBe("clean_independently_verified");
-    expect(gate.evidenceStatus).toBe("independently_verified");
-    expect(gate.blockers).toEqual([]);
-    expect(gate.promotionAllowed).toBe(false);
-
     const candidate = buildGnmHeadCandidate({
       group: "g",
       manifestId: "m",
-      licenceVerifications: {
-        code: { verifiedAt: "2026-12-27T00:00:00.000Z", verifier: "rev", evidencePaths: ["evidence/code-licence.txt"] },
-        weights: { verifiedAt: "2026-12-27T00:00:00.000Z", verifier: "rev", evidencePaths: ["evidence/weights-licence.txt"] },
-      },
+      licenceVerifications: verifiedBoth,
     });
     expect(candidate.licenceGate.status).toBe("clean_independently_verified");
+    expect(candidate.licenceGate.evidenceStatus).toBe("independently_verified");
+    expect(candidate.licenceGate.blockers).toEqual([]);
+    expect(candidate.licenceGate.promotionAllowed).toBe(false);
     expect(candidate.provenance.licenseChain.status).toBe("independently_verified_at_pinned_revision");
     expect(candidate.provenance.licenseChain.notRun).toEqual([]);
     expect(candidate.blockers.some((b) => b.includes("independent_verification_pending"))).toBe(false);
@@ -324,60 +259,41 @@ describe("licence gate", () => {
   });
 
   it("stays pending when only one component is verified (weakest component governs)", () => {
-    const gate = evaluateGnmHeadLicenceGate({
-      code: verified(suppliedCode),
-      weights: suppliedWeights,
-      declaredAnnualRevenueBand: "below_usd_1m",
-      declaredOperatingTerritory: "US_only",
+    const candidate = buildGnmHeadCandidate({
+      group: "g",
+      manifestId: "m",
+      licenceVerifications: { code: verifiedBoth.code },
     });
-    expect(gate.status).toBe("clean_under_supplied_assertion_pending_independent_verification");
-    expect(gate.blockers).toEqual(["gnm_v4_weights_licence_independent_verification_pending"]);
+    expect(candidate.licenceGate.status).toBe("clean_under_supplied_assertion_pending_independent_verification");
+    expect(candidate.licenceGate.blockers).toEqual(["gnm_v4_weights_licence_independent_verification_pending"]);
   });
 
   it("blocks on a non-Apache assertion for either component", () => {
-    for (const input of [
-      { code: { ...suppliedCode, licenceId: "CC-BY-NC-4.0" }, weights: suppliedWeights },
-      { code: suppliedCode, weights: { ...suppliedWeights, licenceId: "MIT" } },
-    ]) {
-      const gate = evaluateGnmHeadLicenceGate({
-        ...input,
-        declaredAnnualRevenueBand: "below_usd_1m",
-        declaredOperatingTerritory: "US_only",
-      });
-      expect(gate.status).toBe("blocked");
-      expect(gate.commercialUse.status).toBe("blocked_unconfirmed_commercial_rights");
-      expect(gate.blockers.length).toBeGreaterThan(0);
+    for (const overrides of [{ codeLicenceId: "CC-BY-NC-4.0" }, { weightsLicenceId: "MIT" }]) {
+      const candidate = buildGnmHeadCandidate({ group: "g", manifestId: "m", ...overrides });
+      expect(candidate.licenceGate.status).toBe("blocked");
+      expect(candidate.licenceGate.commercialUse.status).toBe("blocked_unconfirmed_commercial_rights");
+      expect(candidate.licenceGate.blockers.length).toBeGreaterThan(0);
+      expect(validateGnmHeadCandidate(candidate).ok).toBe(true);
     }
     const candidate = buildGnmHeadCandidate({ group: "g", manifestId: "m", weightsLicenceId: "CC-BY-NC-4.0" });
-    expect(candidate.licenceGate.status).toBe("blocked");
     expect(candidate.provenance.licenseChain.status).toBe("blocked_gate");
     expect(candidate.blockers).toContain("gnm_v4_weights_licence_not_apache_2_under_assertion");
-    expect(validateGnmHeadCandidate(candidate).ok).toBe(true);
   });
 
   it("blocks when the declared revenue band or territory mismatches MADR 0046", () => {
-    const revenueGate = evaluateGnmHeadLicenceGate({
-      code: suppliedCode,
-      weights: suppliedWeights,
-      declaredAnnualRevenueBand: "above_usd_1m",
-      declaredOperatingTerritory: "US_only",
-    });
-    expect(revenueGate.status).toBe("blocked");
-    expect(revenueGate.revenueBand.parameterAligned).toBe(false);
-    expect(revenueGate.revenueBand.status).toBe("blocked_declared_parameter_mismatch");
-    expect(revenueGate.blockers).toContain(
+    const revenue = buildGnmHeadCandidate({ group: "g", manifestId: "m", declaredAnnualRevenueBand: "above_usd_1m" });
+    expect(revenue.licenceGate.status).toBe("blocked");
+    expect(revenue.licenceGate.revenueBand.parameterAligned).toBe(false);
+    expect(revenue.licenceGate.revenueBand.status).toBe("blocked_declared_parameter_mismatch");
+    expect(revenue.licenceGate.blockers).toContain(
       "declared_revenue_band_mismatches_madr_0046_standing_parameter_below_usd_1m",
     );
 
-    const territoryGate = evaluateGnmHeadLicenceGate({
-      code: suppliedCode,
-      weights: suppliedWeights,
-      declaredAnnualRevenueBand: "below_usd_1m",
-      declaredOperatingTerritory: "EU",
-    });
-    expect(territoryGate.status).toBe("blocked");
-    expect(territoryGate.territory.parameterAligned).toBe(false);
-    expect(territoryGate.blockers).toContain(
+    const territory = buildGnmHeadCandidate({ group: "g", manifestId: "m", declaredOperatingTerritory: "EU" });
+    expect(territory.licenceGate.status).toBe("blocked");
+    expect(territory.licenceGate.territory.parameterAligned).toBe(false);
+    expect(territory.licenceGate.blockers).toContain(
       "declared_territory_mismatches_madr_0046_standing_parameter_us_only",
     );
   });
@@ -400,12 +316,12 @@ describe("licence gate", () => {
   });
 });
 
-describe("side-by-side rubric", () => {
+describe("side-by-side rubric (through the candidate)", () => {
   it("covers facial anatomy, eyes, teeth, tongue, expression, demographics, rigging/seam, and Quest posture", () => {
-    const rubric = buildGnmHeadSideBySideRubric();
-    expect(rubric.map((r) => r.criterionId)).toEqual([...GNM_HEAD_RUBRIC_CRITERION_IDS]);
-    expect(GNM_HEAD_RUBRIC_CRITERION_IDS).toEqual(
+    const rubric = defaultCandidate().rubric;
+    expect(rubric.map((r) => r.criterionId)).toEqual(
       expect.arrayContaining([
+        "licence_provenance",
         "facial_anatomy",
         "eyes",
         "teeth",
@@ -417,47 +333,37 @@ describe("side-by-side rubric", () => {
       ]),
     );
     for (const row of rubric) {
-      expect(row.technologies[GNM_HEAD_TECHNOLOGY_ID]).toBeDefined();
-      expect(row.technologies[GNM_INCUMBENT_TECHNOLOGY_ID]).toBeDefined();
-      expect(row.technologies[GNM_HEAD_TECHNOLOGY_ID]?.note.length).toBeGreaterThan(0);
+      expect(row.technologies["google_gnm_head_v4"]).toBeDefined();
+      expect(row.technologies["anny_mpfb2_incumbent"]).toBeDefined();
+      expect(row.technologies["google_gnm_head_v4"]?.note.length).toBeGreaterThan(0);
     }
   });
 
   it("defaults every anatomical/performance row to not_evaluated with the unknown stated", () => {
-    const rubric = buildGnmHeadSideBySideRubric();
+    const rubric = defaultCandidate().rubric;
     for (const row of rubric.filter((r) => r.criterionId !== "licence_provenance")) {
-      expect(row.technologies[GNM_HEAD_TECHNOLOGY_ID]?.rating).toBe("not_evaluated");
-      expect(row.technologies[GNM_INCUMBENT_TECHNOLOGY_ID]?.rating).toBe("not_evaluated");
-      expect(row.technologies[GNM_HEAD_TECHNOLOGY_ID]?.note).toMatch(/Unknown/);
+      expect(row.technologies["google_gnm_head_v4"]?.rating).toBe("not_evaluated");
+      expect(row.technologies["anny_mpfb2_incumbent"]?.rating).toBe("not_evaluated");
+      expect(row.technologies["google_gnm_head_v4"]?.note).toMatch(/Unknown/);
     }
     const quest = rubric.find((r) => r.criterionId === "quest3_budget_posture");
-    expect(quest?.technologies[GNM_HEAD_TECHNOLOGY_ID]?.note).toContain("no worn-headset evidence");
+    expect(quest?.technologies["google_gnm_head_v4"]?.note).toContain("no worn-headset evidence");
     const demo = rubric.find((r) => r.criterionId === "demographic_interpretability");
-    expect(demo?.technologies[GNM_HEAD_TECHNOLOGY_ID]?.note).toContain("Anny remains the source of truth");
+    expect(demo?.technologies["google_gnm_head_v4"]?.note).toContain("Anny remains the source of truth");
     const licence = rubric.find((r) => r.criterionId === "licence_provenance");
     expect(licence?.weight).toBe("required");
-    expect(licence?.technologies[GNM_HEAD_TECHNOLOGY_ID]?.rating).toBe("warn");
-    expect(licence?.technologies[GNM_HEAD_TECHNOLOGY_ID]?.note).toContain("Not independently verified");
+    expect(licence?.technologies["google_gnm_head_v4"]?.rating).toBe("warn");
+    expect(licence?.technologies["google_gnm_head_v4"]?.note).toContain("Not independently verified");
   });
 
   it("requires evidence paths for a pass override and appends them to the note", () => {
     expect(() =>
-      buildGnmHeadSideBySideRubric({
-        eyes: { gnmHead: { rating: "pass", note: "looked fine" } },
+      buildGnmHeadCandidate({
+        group: "g",
+        manifestId: "m",
+        rubricOverrides: { eyes: { gnmHead: { rating: "pass", note: "looked fine" } } },
       }),
     ).toThrow(/requires evidencePaths/);
-    const rubric = buildGnmHeadSideBySideRubric({
-      eyes: {
-        gnmHead: {
-          rating: "pass",
-          note: "eye geometry inspected in lab capture",
-          evidencePaths: ["evidence/gnm/eyes-front.png"],
-        },
-      },
-    });
-    const eyes = rubric.find((r) => r.criterionId === "eyes");
-    expect(eyes?.technologies[GNM_HEAD_TECHNOLOGY_ID]?.rating).toBe("pass");
-    expect(eyes?.technologies[GNM_HEAD_TECHNOLOGY_ID]?.note).toContain("Evidence: evidence/gnm/eyes-front.png");
     const candidate = buildGnmHeadCandidate({
       group: "g",
       manifestId: "m",
@@ -471,12 +377,19 @@ describe("side-by-side rubric", () => {
         },
       },
     });
+    const eyes = candidate.rubric.find((r) => r.criterionId === "eyes");
+    expect(eyes?.technologies["google_gnm_head_v4"]?.rating).toBe("pass");
+    expect(eyes?.technologies["google_gnm_head_v4"]?.note).toContain("Evidence: evidence/gnm/eyes-front.png");
     expect(validateGnmHeadCandidate(candidate).ok).toBe(true);
   });
 
   it("rejects unknown rubric criterion overrides", () => {
     expect(() =>
-      buildGnmHeadSideBySideRubric({ bogus_criterion: { gnmHead: { rating: "warn", note: "x" } } } as never),
+      buildGnmHeadCandidate({
+        group: "g",
+        manifestId: "m",
+        rubricOverrides: { bogus_criterion: { gnmHead: { rating: "warn", note: "x" } } } as never,
+      }),
     ).toThrow(/unknown GNM rubric criterion/);
   });
 });
@@ -586,7 +499,7 @@ describe("validateGnmHeadCandidate", () => {
   it("rejects an unsupported pass rating in the rubric", () => {
     const tampered = structuredClone(defaultCandidate());
     const teeth = tampered.rubric.find((r) => r.criterionId === "teeth");
-    teeth!.technologies[GNM_HEAD_TECHNOLOGY_ID] = { rating: "pass", note: "teeth look great" };
+    teeth!.technologies["google_gnm_head_v4"] = { rating: "pass", note: "teeth look great" };
     const result = validateGnmHeadCandidate(tampered);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors.join("\n")).toContain("unsupported pass claims are rejected");
@@ -595,6 +508,5 @@ describe("validateGnmHeadCandidate", () => {
   it("rejects non-objects", () => {
     expect(validateGnmHeadCandidate(null).ok).toBe(false);
     expect(validateGnmHeadCandidate("gnm").ok).toBe(false);
-    expect(validateGnmHeadLicenceGate(null).ok).toBe(false);
   });
 });

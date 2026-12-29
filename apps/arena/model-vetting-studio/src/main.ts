@@ -5,6 +5,7 @@ import {
   renderCagematchReportPage,
 } from "./cagematch-report-view.js";
 import {
+  buildGnmHeadFromMeasuredFile,
   loadModelVettingStudioEvidence,
   type ActorPlayerPreviewActor,
   type ActorPlayerTurnPreview,
@@ -113,6 +114,7 @@ if (cagematchReportsIndex) {
       .then((evidence) => {
         window.__openClinXrModelVettingStudioEvidence = evidence;
         app.innerHTML = renderStudio(evidence);
+        wireGnmHeadFileInput();
       })
       .catch((error: unknown) => {
         app.innerHTML = renderError(error instanceof Error ? error.message : String(error));
@@ -381,8 +383,38 @@ function renderGnmExpressionMapCheck(evidence: ModelVettingStudioEvidence): stri
       <p class="asset-path">Coverage: ${check.coverage.covered} of ${check.coverage.total} expressions covered · ${check.coverage.notCovered} not covered</p>
       <p class="asset-path">Compact morph set: ${check.compact.morphCount} of ${check.compact.morphCap} morphs · est. ${check.compact.estimatedMb.toFixed(2)} MB · ${check.compact.ok ? "fits its budget" : "over budget"}</p>
       <p class="asset-path">Anxious face, open mouth: lip gap ${check.anxiousOpen.estimatedLipGapMm.toFixed(2)} mm (limit ${check.anxiousOpen.lipGapLimitMm} mm) · tongue clearance ${check.anxiousOpen.tongueClearanceMm.toFixed(2)} mm behind lower teeth (minimum ${check.anxiousOpen.tongueClearanceMinimumMm} mm)</p>
+      <div class="gnm-head-measured" aria-label="Measured GNM head from a chosen file">
+        <label for="gnm-head-file">Open a GLB file to measure a GNM head candidate (read in this browser, never uploaded):</label>
+        <input id="gnm-head-file" type="file" accept=".glb,model/gltf-binary" />
+        <div id="gnm-head-measured-result">
+          <p class="asset-path">No measured GNM head exists yet. Open a GLB file above and this panel will show the candidate built from that file's own measurements.</p>
+        </div>
+      </div>
     </section>
   `;
+}
+
+function wireGnmHeadFileInput(): void {
+  const input = document.querySelector<HTMLInputElement>("#gnm-head-file");
+  const result = document.querySelector<HTMLDivElement>("#gnm-head-measured-result");
+  if (!input || !result) return;
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    void buildGnmHeadFromMeasuredFile(file)
+      .then((built) => {
+        const { measured, candidate, pipeline } = built;
+        result.innerHTML = `
+          <p class="asset-path">Measured ${escapeHtml(measured.fileName)}: ${measured.bytes} bytes · ${measured.vertices} vertices · ${measured.joints} joints · ${measured.blendShapes} blend shapes · modified ${escapeHtml(measured.modifiedAt)}</p>
+          <p class="asset-path">Candidate ${escapeHtml(pipeline.candidateId)} (${escapeHtml(candidate.displayName)}): ${pipeline.sizeBytes} bytes · licence gate ${escapeHtml(candidate.licenceGate.status)} · promotion allowed: ${candidate.promotionAllowed ? "yes" : "no"}</p>
+          <p class="asset-path">Refusals: ${candidate.blockers.map((blocker) => escapeHtml(blocker)).join(" · ") || "none"}</p>
+          ${built.validationErrors.length > 0 ? `<p class="error-text">Candidate validation refused it: ${built.validationErrors.map((error) => escapeHtml(error)).join(" · ")}</p>` : ""}
+        `;
+      })
+      .catch((error: unknown) => {
+        result.innerHTML = `<p class="error-text">Could not measure that file: ${escapeHtml(error instanceof Error ? error.message : String(error))}</p>`;
+      });
+  });
 }
 
 function renderGnmHeadBenchmarkCheck(evidence: ModelVettingStudioEvidence): string {

@@ -7,17 +7,22 @@ import {
   blendGnmSpeechEmotion,
   buildCompactWebXrMorphBudget,
   buildGnmClinicalExpressionCatalog,
+  buildGnmHeadCandidate,
+  buildGnmHeadPipelineCandidate,
   buildModelVettingReportFromAnnyPreflight,
   estimateGnmLipGapMm,
   estimateGnmTongueClearanceMm,
   evaluateMeshAgainstRuntimeBudget,
   gnmExpressionCoverage,
   validateClinicalExpressionSafety,
+  validateGnmHeadCandidate,
   validateModelVettingReport,
   type AnnyLikePreflightReport,
   type GnmClinicalExpressionSafetyCandidate,
   type GnmClinicalExpressionSafetyReport,
   type GnmCompactWebXrMorphBudget,
+  type GnmHeadCandidate,
+  type PipelineCandidate,
   type MeasuredMeshBaseline,
   type MeshRuntimeBudget,
   type MeshRuntimeEvaluation,
@@ -294,6 +299,130 @@ function buildGnmHeadBenchmarkCheck(): GnmHeadBenchmarkCheck {
   });
   return {
     verdicts,
+  };
+}
+
+export type MeasuredGlbHead = {
+  fileName: string;
+  bytes: number;
+  vertices: number;
+  joints: number;
+  blendShapes: number;
+  modifiedAt: string;
+};
+
+export type GnmHeadFromMeasuredFile = {
+  measured: MeasuredGlbHead;
+  candidate: GnmHeadCandidate;
+  pipeline: PipelineCandidate;
+  validationErrors: string[];
+};
+
+/** Measure a GLB the person chose in the browser. Reads only the file's own JSON chunk; nothing is uploaded or estimated. */
+export function measureGlbHead(input: {
+  bytes: ArrayBuffer;
+  fileName: string;
+  lastModifiedMs: number;
+}): MeasuredGlbHead {
+  const view = new DataView(input.bytes);
+  const decoder = new TextDecoder();
+  if (
+    input.bytes.byteLength < 20
+    || decoder.decode(new Uint8Array(input.bytes, 0, 4)) !== "glTF"
+    || view.getUint32(4, true) !== 2
+    || view.getUint32(8, true) !== input.bytes.byteLength
+    || decoder.decode(new Uint8Array(input.bytes, 16, 4)) !== "JSON"
+  ) {
+    throw new Error("Expected a standalone glTF 2.0 binary (.glb) file");
+  }
+  const jsonLength = view.getUint32(12, true);
+  if (jsonLength < 2 || jsonLength > input.bytes.byteLength - 20) {
+    throw new Error("Invalid glTF JSON chunk length");
+  }
+  const document = JSON.parse(
+    decoder.decode(new Uint8Array(input.bytes, 20, jsonLength)),
+  ) as {
+    accessors?: Array<{ count?: unknown }>;
+    meshes?: Array<{
+      extras?: { targetNames?: unknown };
+      primitives?: Array<{ attributes?: Record<string, unknown>; targets?: unknown[] }>;
+    }>;
+    skins?: Array<{ joints?: unknown[] }>;
+  };
+  if (!Array.isArray(document.meshes) || document.meshes.length === 0) {
+    throw new Error("Expected a glTF document with meshes");
+  }
+  const accessors = Array.isArray(document.accessors) ? document.accessors : [];
+  let vertices = 0;
+  let blendShapes = 0;
+  for (const mesh of document.meshes) {
+    const targetNames = (mesh.extras?.["targetNames"] as unknown[] | undefined) ?? null;
+    let meshBlendShapes = Array.isArray(targetNames) ? targetNames.length : 0;
+    for (const primitive of mesh.primitives ?? []) {
+      const positionIndex = primitive.attributes?.["POSITION"];
+      const count = typeof positionIndex === "number" ? accessors[positionIndex]?.count : undefined;
+      if (typeof count === "number" && Number.isFinite(count)) vertices += count;
+      if (Array.isArray(primitive.targets)) {
+        meshBlendShapes = Math.max(meshBlendShapes, primitive.targets.length);
+      }
+    }
+    blendShapes = Math.max(blendShapes, meshBlendShapes);
+  }
+  const joints = (document.skins ?? []).reduce(
+    (max, skin) => Math.max(max, Array.isArray(skin.joints) ? skin.joints.length : 0),
+    0,
+  );
+  return {
+    fileName: input.fileName,
+    bytes: input.bytes.byteLength,
+    vertices,
+    joints,
+    blendShapes,
+    modifiedAt: new Date(input.lastModifiedMs).toISOString(),
+  };
+}
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Build the GNM head candidate for a file the person opened. Every measured
+ * value comes from that file (name, size, hash, modified time); the candidate
+ * builder's own refusals stay on the result untouched.
+ */
+export async function buildGnmHeadFromMeasuredFile(file: {
+  name: string;
+  size: number;
+  lastModified: number;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}): Promise<GnmHeadFromMeasuredFile> {
+  const bytes = await file.arrayBuffer();
+  const measured = measureGlbHead({ bytes, fileName: file.name, lastModifiedMs: file.lastModified });
+  const manifestId = file.name
+    .replace(/\.glb$/iu, "")
+    .replace(/[^A-Za-z0-9._-]+/gu, "-")
+    .replace(/^-+|-+$/gu, "");
+  if (!manifestId) throw new Error("File name must yield a nonempty candidate id");
+  const candidate = buildGnmHeadCandidate({
+    group: "model-vetting-studio",
+    manifestId,
+    assetPath: file.name,
+    outputSha256: await sha256Hex(bytes),
+    outputBytes: file.size,
+  });
+  const pipeline = buildGnmHeadPipelineCandidate(candidate, {
+    glbPath: file.name,
+    sizeBytes: file.size,
+    modifiedAt: measured.modifiedAt,
+  });
+  const validation = validateGnmHeadCandidate(candidate);
+  return {
+    measured,
+    candidate,
+    pipeline,
+    validationErrors: validation.ok ? [] : validation.errors,
   };
 }
 

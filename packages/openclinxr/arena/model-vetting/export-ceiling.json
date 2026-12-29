@@ -1,4 +1,4 @@
 {
-  "ceiling": 55,
-  "notes": "86 -> 55 on 2026-12-29 (RI19 review): the studio GNM panels now show only safety, coverage, compact-budget, anxious-open limits and benchmark verdicts, so the bare-constant names they alone consumed (PCA dims, lip-gap table, tongue anchors, compact references, sample lists, morph estimators, preset builder) are no longer re-exported. Shrink only."
+  "ceiling": 59,
+  "notes": "86 -> 55 on 2026-12-29 (RI19 review): the studio GNM panels now show only safety, coverage, compact-budget, anxious-open limits and benchmark verdicts, so the bare-constant names they alone consumed (PCA dims, lip-gap table, tongue anchors, compact references, sample lists, morph estimators, preset builder) are no longer re-exported. Shrink only. 55 -> 59 on 2026-12-29 (MVP11): GnmHeadCandidate, buildGnmHeadCandidate, buildGnmHeadPipelineCandidate and validateGnmHeadCandidate published for the model-vetting studio measured-file panel, which consumes them outside this package. Shrink only thereafter."
 }

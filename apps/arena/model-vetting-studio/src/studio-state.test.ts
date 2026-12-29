@@ -1,7 +1,12 @@
 import { accessSync, constants, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildModelVettingStudioEvidence, optionalJsonFromResponse } from "./studio-state.js";
+import {
+  buildGnmHeadFromMeasuredFile,
+  buildModelVettingStudioEvidence,
+  measureGlbHead,
+  optionalJsonFromResponse,
+} from "./studio-state.js";
 
 const DOCS_DIR = fileURLToPath(new URL("../../../../docs/openclinxr/", import.meta.url));
 
@@ -121,6 +126,53 @@ describe("model vetting studio state", () => {
     );
     expect(evidence.gnmHeadBenchmarkCheck.verdicts.length).toBeGreaterThan(0);
     expect(evidence.gnmHeadBenchmarkCheck.verdicts.every((verdict) => verdict.verdicts.length === 2)).toBe(true);
+  });
+
+  it("measures a chosen GLB and builds the GNM candidate from that file only", async () => {
+    const json = JSON.stringify({
+      asset: { version: "2.0" },
+      accessors: [{ count: 12 }, { count: 40 }],
+      meshes: [
+        {
+          primitives: [
+            { attributes: { POSITION: 0 }, targets: [{}, {}] },
+            { attributes: { POSITION: 1 } },
+          ],
+        },
+      ],
+      skins: [{ joints: [0, 1, 2, 3] }],
+    });
+    const jsonPadded = json.padEnd(Math.ceil(json.length / 4) * 4, " ");
+    const total = 20 + jsonPadded.length;
+    const bytes = new ArrayBuffer(total);
+    const view = new DataView(bytes);
+    const text = new TextEncoder();
+    text.encodeInto("glTF", new Uint8Array(bytes, 0, 4));
+    view.setUint32(4, 2, true);
+    view.setUint32(8, total, true);
+    view.setUint32(12, jsonPadded.length, true);
+    text.encodeInto("JSON", new Uint8Array(bytes, 16, 4));
+    text.encodeInto(jsonPadded, new Uint8Array(bytes, 20, jsonPadded.length));
+
+    const measured = measureGlbHead({ bytes, fileName: "head.glb", lastModifiedMs: 0 });
+    expect(measured).toMatchObject({ fileName: "head.glb", bytes: total, vertices: 52, joints: 4, blendShapes: 2 });
+
+    const built = await buildGnmHeadFromMeasuredFile({
+      name: "head.glb",
+      size: total,
+      lastModified: 0,
+      arrayBuffer: async () => bytes,
+    });
+    expect(built.measured.vertices).toBe(52);
+    expect(built.pipeline).toMatchObject({ candidateId: "model-vetting-studio/head", sizeBytes: total });
+    expect(built.candidate.provenance.outputBytes).toBe(total);
+    expect(built.candidate.provenance.outputSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(built.candidate.blockers).not.toContain("measured_output_artifact_not_supplied");
+    expect(built.candidate.promotionAllowed).toBe(false);
+    expect(built.validationErrors).toEqual([]);
+
+    expect(() => measureGlbHead({ bytes: new ArrayBuffer(4), fileName: "x.glb", lastModifiedMs: 0 }))
+      .toThrow(/glTF 2.0 binary/);
   });
 
   it("treats optional Vite HTML fallback sidecars as absent", async () => {
