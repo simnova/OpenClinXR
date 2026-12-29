@@ -27,6 +27,17 @@ from infinigen.core.tags import Semantics
 # faces sit exactly on it; inner faces at polygon - wall_thickness/2 per
 # side, measured on seed 202). canonicalize() only snaps coords within 1 mm
 # of a 0.5 m grid multiple; 2.26/2.06 sit off-grid, so they survive unrounded.
+#
+# Doorway threshold (measured seed 205, enforced by probe_door.py
+# --expect-width/--expect-depth): the .floor part spans the interior on all
+# sides EXCEPT it runs through the doorway opening to the OUTER wall face on
+# the configured door wall (floor AABB depth reads D + wt/2 there, width
+# exact). That tab is correct construction -- the closed leaf stands on it
+# and trimming it to the inner face would leave the outer wall face
+# overhanging a void (wall gap). Depth instruments must therefore read the
+# interior-clear wall inner faces (probe interiorClear), never the floor
+# AABB. Do NOT "fix" the tab by shrinking this polygon: that moves the outer
+# faces, the door casing plane, and the inner faces off the contract above.
 DOOR_WALLS = ("+x", "-x", "+y", "-y")
 
 _CONFIG = {
