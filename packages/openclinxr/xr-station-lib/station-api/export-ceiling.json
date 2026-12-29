@@ -1,4 +1,4 @@
 {
-  "ceiling": 7,
-  "notes": "Extracted from @openclinxr/xr-station with exactly the names its production code uses. Shrink only."
+  "ceiling": 12,
+  "notes": "12 (SIGN3, 2026-12-29): +createExamCodeSignInGate, createExamCodeTokenStore and their 3 types, consumed in production by @openclinxr/xr-station (re-exported for apps/ui-xr). Previously 7: exactly the names its production code uses. Shrink only."
 }

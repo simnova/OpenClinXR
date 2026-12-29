@@ -7,7 +7,11 @@
  */
 
 export {
+  createExamCodeSignInGate,
   createStationApiPersistenceSink,
+} from "@xr-station-lib/station-api";
+export type {
+  ExamCodeSignInGate,
 } from "@xr-station-lib/station-api";
 export type {
   ActorMovementSummary,
