@@ -18,8 +18,8 @@ import { fileURLToPath } from "node:url";
 import {
   MPFB_WALK_JOINTS,
   sampleWalkClip,
-} from "./walk_symmetry_gate.js";
-import { footBaseRowsFor, walkContactPhases } from "./walk_contact_phases.js";
+} from "@factory-stations-lib/walk-gate";
+import { footBaseRowsFor, walkContactPhases } from "@factory-stations-lib/walk-gate";
 
 const PHYSICIAN_GLB = "../../../apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb";
 const CLIP = "openclinxr_retarget_walk_source";

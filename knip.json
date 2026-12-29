@@ -310,6 +310,9 @@
     "apps/arena/ui-xr-iwsdk-spike": {
       "entry": ["src/main.ts", "src/sync-probe/sync-probe.ts"]
     },
+    "packages/openclinxr/factory-stations": {
+      "entry": ["src/motion_retarget/extract-library-clip.ts"]
+    },
     "packages/openclinxr/xr-capacity": {
       "entry": [
         "src/controller/entry.ts",

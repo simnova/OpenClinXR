@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
-import { planClothingConsume, rigRefitContractFrom, runRigRefit } from "./run.js";
+import { planClothingConsume } from "@openclinxr/factory-stations";
+import { rigRefitContractFrom } from "@factory-stations-lib/clothing-refit-contract";
+import { runRigRefit } from "./run.js";
 
 /**
  * OBSERVABLE: clothing_consume rigs refitted garments onto animated figures.

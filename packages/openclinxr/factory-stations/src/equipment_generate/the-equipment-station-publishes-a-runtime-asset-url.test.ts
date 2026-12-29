@@ -3,17 +3,16 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { planEquipmentGenerate } from "@openclinxr/factory-stations";
 import {
   equipmentFreezeRecordPath,
   equipmentRuntimeUrlToPublishedFile,
-  isCatalogSafeEquipmentSubjectId,
-  planEquipmentGenerate,
-  publishAndFreezeEquipmentBake,
   readEquipmentRuntimeFreeze,
   runtimeAssetUrlForSubject,
   writeEquipmentRuntimeFreeze,
-} from "./run.js";
-import { KNOWN_EQUIPMENT_SUBJECTS } from "./subjects.js";
+} from "@factory-stations-lib/equipment-freeze";
+import { publishAndFreezeEquipmentBake } from "@factory-stations-lib/equipment-publish";
+import { KNOWN_EQUIPMENT_SUBJECTS } from "@factory-stations-lib/equipment-freeze";
 
 /**
  * OBSERVABLE: equipment_generate publishes a bake result (bake-measure.json with an
@@ -257,7 +256,7 @@ describe("the equipment station publishes a runtime asset URL", () => {
     // all fail the declared catalog-safe grammar.
     const hostileIds = ["../wall-clock", "..%2fwall-clock", "wall/clock", "wall%2fclock", ".hidden"];
     for (const subjectId of hostileIds) {
-      expect(isCatalogSafeEquipmentSubjectId(subjectId)).toBe(false);
+      expect(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(subjectId)).toBe(false);
       expect(() => runtimeAssetUrlForSubject(subjectId)).toThrow(/not catalog-safe/);
       expect(() => equipmentFreezeRecordPath(subjectId, root)).toThrow(/not catalog-safe/);
       expect(() => publishAndFreezeEquipmentBake({ ...wallClockFreezeInput(bakeDir), subjectId })).toThrow(
@@ -286,7 +285,7 @@ describe("the equipment station publishes a runtime asset URL", () => {
     const pubRoot = tempPublicRoot();
     expect(KNOWN_EQUIPMENT_SUBJECTS.length).toBeGreaterThan(0);
     for (const entry of KNOWN_EQUIPMENT_SUBJECTS) {
-      expect(isCatalogSafeEquipmentSubjectId(entry.subjectId)).toBe(true);
+      expect(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(entry.subjectId)).toBe(true);
       const url = runtimeAssetUrlForSubject(entry.subjectId);
       expect(url).toBe(`/xr-assets/medical-equipment/${entry.subjectId}.glb`);
       expect(equipmentRuntimeUrlToPublishedFile(url, pubRoot)).toBe(

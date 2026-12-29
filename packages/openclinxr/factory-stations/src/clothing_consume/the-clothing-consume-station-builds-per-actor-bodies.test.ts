@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
-import { planClothingConsume, refitContractFrom } from "./run.js";
+import { planClothingConsume } from "@openclinxr/factory-stations";
+import { refitContractFrom } from "@factory-stations-lib/clothing-refit-contract";
 
 /**
  * OBSERVABLE: clothing_consume builds the ACTOR's body from a per-actor body

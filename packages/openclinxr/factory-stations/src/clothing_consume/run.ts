@@ -5,51 +5,13 @@ import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog"
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import { planFromCatalog, type StationPlanResult, type StationRunner } from "@openclinxr/factory-station-core/runner";
 import { spawnBlenderProcess } from "@openclinxr/factory-station-core/runner";
+import { refitContractFrom, rigRefitContractFrom } from "@factory-stations-lib/clothing-refit-contract";
 
 export const CLOTHING_CONSUME_STAGE_REL =
   "packages/openclinxr/factory-stations/src/clothing_consume/fit_stage.py";
 
-const REFIT_FIELDS = [
-  "garmentSourceHash",
-  "bodyIdentity",
-  "bindingTopologyId",
-  "bodyDefinition",
-  "licenseToken",
-  "licenseSource",
-  "skinTone",
-  "topologyPreserved",
-  "uvPreserved",
-  "displacementMeanM",
-  "displacementMaxM",
-  "refusalReason",
-] as const;
-
-/** Refit contract fields that were present on the validated plan input. */
-export function refitContractFrom(value: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const key of REFIT_FIELDS) {
-    if (value[key] !== undefined) out[key] = value[key];
-  }
-  return out;
-}
-
 export const RIG_REFIT_STAGE_REL =
   "packages/openclinxr/factory-stations/src/clothing_consume/rig_refit_stage.py";
-
-const RIG_REFIT_FIELDS = [
-  "refitGlbPath",
-  "refitReportPath",
-  "clipSourceGlbPath",
-] as const;
-
-/** Rig-refit expansion fields that were present on the validated plan input. */
-export function rigRefitContractFrom(value: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const key of RIG_REFIT_FIELDS) {
-    if (value[key] !== undefined) out[key] = value[key];
-  }
-  return out;
-}
 
 export function planClothingConsume(input: unknown): StationPlanResult {
   return planFromCatalog("clothing_consume", input, (value) => ({

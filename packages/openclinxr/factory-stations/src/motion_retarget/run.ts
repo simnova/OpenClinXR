@@ -4,8 +4,8 @@ import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog"
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import { planFromCatalog, type StationPlanResult, type StationRunner } from "@openclinxr/factory-station-core/runner";
 import { spawnBlenderProcess } from "@openclinxr/factory-station-core/runner";
-import { gateWalkClip, MPFB_WALK_JOINTS } from "./walk_symmetry_gate.js";
-import type { WalkGateJoints, WalkGateReport } from "./walk_symmetry_gate.js";
+import { gateWalkClip, MPFB_WALK_JOINTS } from "@factory-stations-lib/walk-gate";
+import type { WalkGateJoints, WalkGateReport } from "@factory-stations-lib/walk-gate";
 
 export const MOTION_RETARGET_STAGE_REL =
   "packages/openclinxr/factory-stations/src/motion_retarget/motion_bind_stage.py";

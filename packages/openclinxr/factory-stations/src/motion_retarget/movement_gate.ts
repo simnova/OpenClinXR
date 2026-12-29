@@ -24,8 +24,8 @@
  * gait realism, clinical plausibility, runtime playback, Quest readiness.
  */
 
-import { slerpUnit } from "./walk_gait_sample.js";
-import type { Quat, WalkSample } from "./walk_gait_sample.js";
+import { slerpUnit } from "@factory-stations-lib/walk-gate";
+import type { Quat, WalkSample } from "@factory-stations-lib/walk-gate";
 
 /** Identifiers of the four movement-agnostic bind-fidelity bars. */
 export type MovementGateBarId = "rom-fidelity" | "loop-seam" | "root-drift" | "quaternion-norm";

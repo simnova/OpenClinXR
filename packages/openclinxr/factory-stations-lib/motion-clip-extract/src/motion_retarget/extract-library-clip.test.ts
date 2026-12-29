@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { extractLibraryClip } from "./extract-library-clip.js";
+import { extractLibraryClip } from "@factory-stations-lib/motion-clip-extract";
 
 /**
  * The extraction step has a caller.

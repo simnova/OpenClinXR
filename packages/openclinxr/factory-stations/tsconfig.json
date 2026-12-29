@@ -32,6 +32,21 @@
     },
     {
       "path": "../stations/face-realism"
+    },
+    {
+      "path": "../factory-stations-lib/walk-gate"
+    },
+    {
+      "path": "../factory-stations-lib/clothing-refit-contract"
+    },
+    {
+      "path": "../factory-stations-lib/equipment-freeze"
+    },
+    {
+      "path": "../factory-stations-lib/equipment-publish"
+    },
+    {
+      "path": "../factory-stations-lib/motion-clip-extract"
     }
   ]
 }

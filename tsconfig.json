@@ -2,6 +2,21 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/factory-stations-lib/motion-clip-extract"
+    },
+    {
+      "path": "./packages/openclinxr/factory-stations-lib/equipment-publish"
+    },
+    {
+      "path": "./packages/openclinxr/factory-stations-lib/equipment-freeze"
+    },
+    {
+      "path": "./packages/openclinxr/factory-stations-lib/clothing-refit-contract"
+    },
+    {
+      "path": "./packages/openclinxr/factory-stations-lib/walk-gate"
+    },
+    {
       "path": "./packages/openclinxr/xr-dialogue-lib/gnm-expression"
     },
     {

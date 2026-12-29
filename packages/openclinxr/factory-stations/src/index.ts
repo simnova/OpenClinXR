@@ -62,14 +62,14 @@ export {
 export type {
   WalkGateJoints,
   WalkGateReport,
-} from "./motion_retarget/walk_symmetry_gate.js";
+} from "@factory-stations-lib/walk-gate";
 export {
   evaluateWalkSymmetry,
   GATE_BARS,
   MESHMOTION_WALK_JOINTS,
   MPFB_WALK_JOINTS,
   sampleWalkClip,
-} from "./motion_retarget/walk_symmetry_gate.js";
+} from "@factory-stations-lib/walk-gate";
 export {
   runStaging,
 } from "./staging/run.js";

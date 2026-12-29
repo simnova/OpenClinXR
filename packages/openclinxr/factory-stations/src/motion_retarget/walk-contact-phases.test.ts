@@ -4,13 +4,15 @@ import { describe, expect, it } from "vitest";
 import {
   MPFB_WALK_JOINTS,
   sampleWalkClip,
-} from "./walk_symmetry_gate.js";
+} from "@factory-stations-lib/walk-gate";
 import {
-  FOOT_BASE_ROW_COUNT,
   footBaseRowsFor,
   walkContactPhases,
-  type WalkContactPhases,
-} from "./walk_contact_phases.js";
+} from "@factory-stations-lib/walk-gate";
+
+/** Literal from walk-gate's FOOT_BASE_ROW_COUNT (41 rows per foot-base cycle). */
+const FOOT_BASE_ROW_COUNT = 41;
+type WalkContactPhases = ReturnType<typeof walkContactPhases>;
 
 /**
  * Footstep-plan S1 O3: the tracked contact-phase JSON matches a fresh
