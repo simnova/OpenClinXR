@@ -1,4 +1,4 @@
 {
-  "ceiling": 20,
+  "ceiling": 18,
   "notes": "Extracted from @openclinxr/xr-capacity. Fifteen names its production code uses, plus createControllerStore/createControllerInput/validControllerPose/createRecord/createSessionLoop re-exported by the owner entrypoints barrel (public controller contracts). Shrink only."
 }
