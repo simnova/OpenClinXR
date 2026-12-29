@@ -189,6 +189,7 @@ export function createExamStationRunQueue(
         status: "missing_scenario",
         blockers: ["scenario_missing"],
         timing,
+        coverageFacts: null,
       };
     }
 
@@ -202,6 +203,12 @@ export function createExamStationRunQueue(
       status,
       blockers: stationRunQueueBlockers(scenario, status),
       timing,
+      coverageFacts: {
+        environmentId: scenario.environment?.environmentId ?? null,
+        safetyCriticalTraceTags: [...scenario.governance.safetyCriticalTraceTags],
+        requiredTraceTags: [...scenario.requiredTraceTags],
+        actorRoles: uniqueInOrder(scenario.actors.map((actor) => actor.role)),
+      },
     };
   });
 

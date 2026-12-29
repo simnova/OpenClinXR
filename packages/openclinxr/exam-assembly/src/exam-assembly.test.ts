@@ -262,6 +262,43 @@ describe("exam assembly", () => {
     ]);
   });
 
+  it("carries the picked case's own coverage facts on its station queue item", () => {
+    const queue = createExamStationRunQueue(createStep2CsStyleSeedBlueprint(), scenarioBank);
+
+    expect(queue.stationQueue[0]?.coverageFacts).toEqual({
+      environmentId: "ed_exam_bay_v1",
+      safetyCriticalTraceTags: ["vitals_review", "ecg_request", "urgent_escalation", "team_communication"],
+      requiredTraceTags: [
+        "history_opqrst",
+        "risk_factor_question",
+        "associated_symptom_question",
+        "vitals_review",
+        "ecg_request",
+        "urgent_escalation",
+        "team_communication",
+        "family_communication",
+        "empathy_statement",
+        "patient_note_submitted",
+      ],
+      actorRoles: ["patient", "family", "nurse"],
+    });
+  });
+
+  it("reports no coverage facts for a missing station and a null setting for a case without one", () => {
+    const { environment: omittedEnvironment, ...withoutSetting } = edChestPainScenario;
+    void omittedEnvironment;
+    const blueprint = createStep2CsStyleSeedBlueprint([withoutSetting]);
+    const queue = createExamStationRunQueue(blueprint, [withoutSetting]);
+    const missingQueue = createExamStationRunQueue(blueprint, []);
+
+    expect(queue.stationQueue[0]?.coverageFacts?.environmentId).toBeNull();
+    expect(queue.stationQueue[0]?.coverageFacts?.safetyCriticalTraceTags).toEqual(
+      withoutSetting.governance.safetyCriticalTraceTags,
+    );
+    expect(missingQueue.stationQueue[0]?.scenarioId).toBeNull();
+    expect(missingQueue.stationQueue[0]?.coverageFacts).toBeNull();
+  });
+
   it("keeps approved scenarios blocked from learner launch when replayable dialogue seeds are missing", () => {
     const scenarioWithoutDialogueSeeds = {
       ...edChestPainScenario,

@@ -129,6 +129,18 @@ export type ExamStationRunQueueItem = {
   status: ExamStationRunQueueStatus;
   blockers: string[];
   timing: ExamStationTimingWindow;
+  /**
+   * Read-only facts the picked case itself states: its setting, safety-critical
+   * trace tags, required trace tags and actor roles. `null` when the station has
+   * no case; `environmentId` is `null` when the case record holds no setting.
+   * Absent on payloads built before this field existed.
+   */
+  coverageFacts?: {
+    environmentId: string | null;
+    safetyCriticalTraceTags: string[];
+    requiredTraceTags: string[];
+    actorRoles: string[];
+  } | null;
 };
 
 export type ExamStationRunQueue = {
