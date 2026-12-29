@@ -2,6 +2,7 @@ import { authoredContentIdentity, snapshotAuthoredContent } from "@domain-lib/au
 import {
   forkDraftFromImmutableVersion,
   markScenarioBankReviewReady,
+  retireScenarioBankVersion,
   scenarioStatusForLifecycle,
   SCENARIO_BANK_INVALID_TRANSITION_ERROR,
   SCENARIO_BANK_STALE_APPROVAL_ERROR,
@@ -90,6 +91,54 @@ describe("scenario-bank lifecycle", () => {
     expect(() =>
       forkDraftFromImmutableVersion(reviewReady, { ...CONTENT, version: 2 }, { actorId: "author_001", now: NOW }),
     ).toThrow(SCENARIO_BANK_INVALID_TRANSITION_ERROR);
+  });
+
+  it("retires an approved version, seals its content, and still forks from it", () => {
+    const original = {
+      scenarioId: "ed_chest_pain_priority_v1",
+      title: "Chest pain",
+      version: 1,
+      actor: { name: "Maya", notes: ["baseline"] },
+    };
+    const approved = makeApproved(original);
+    const retired = retireScenarioBankVersion(approved, { actorId: "faculty_001", now: NOW });
+    expect(retired.lifecycle).toBe("retired_version");
+    expect(scenarioStatusForLifecycle(retired.lifecycle)).toBe("retired");
+    expect(retired.provenance.map((event) => event.kind)).toEqual(["create_draft", "mark_review_ready", "retire_version"]);
+    expect(retired.provenance.at(-1)?.actorId).toBe("faculty_001");
+    expect(retired.provenance.at(-1)?.at).toBe(NOW);
+    expect(approved.lifecycle).toBe("approved_version");
+
+    const nested = retired.authoredContent as { actor: { name: string; notes: string[] }; title: string };
+    expect(Object.isFrozen(retired.authoredContent)).toBe(true);
+    expect(() => {
+      nested.actor.name = "Hacked nested";
+    }).toThrow();
+    expect(() => {
+      nested.actor.notes.push("after retire");
+    }).toThrow();
+    expect(nested.actor.name).toBe("Maya");
+    expect(nested.actor.notes).toEqual(["baseline"]);
+
+    const forked = forkDraftFromImmutableVersion(
+      retired,
+      { ...original, title: "Revived as a draft", version: 2 },
+      { actorId: "author_001", now: NOW },
+    );
+    expect(forked.lifecycle).toBe("draft");
+    expect(forked.version).toBe(2);
+    expect(forked.parentRevisionId).toBe(retired.revisionId);
+  });
+
+  it("refuses retiring a draft or review-ready version", () => {
+    const draft = makeDraft(CONTENT);
+    const reviewReady = markScenarioBankReviewReady(draft, { actorId: "author_001", now: NOW });
+    expect(() => retireScenarioBankVersion(draft, { actorId: "faculty_001", now: NOW })).toThrow(
+      SCENARIO_BANK_INVALID_TRANSITION_ERROR,
+    );
+    expect(() => retireScenarioBankVersion(reviewReady, { actorId: "faculty_001", now: NOW })).toThrow(
+      SCENARIO_BANK_INVALID_TRANSITION_ERROR,
+    );
   });
 
   it("keeps the forked draft as a canonical snapshot isolated from the approved original", () => {

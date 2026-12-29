@@ -10,6 +10,7 @@ import { coerceAuthoredScenarioWriteAgainstStore, pediatricianClinicalApprovalCo
 import {
   authoredContentIdentity,
   forkDraftFromImmutableVersion,
+  retireScenarioBankVersion,
   scenarioStatusForLifecycle,
   SCENARIO_BANK_INVALID_TRANSITION_ERROR,
   type ScenarioBankRevision,
@@ -257,6 +258,66 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
     );
   };
 
+  // Retire an approved version: the document stays in the store (exams
+  // already taken and their records still open) but its status leaves every
+  // approved-only list — exam assembly and the learner address both read
+  // status === "approved" — so it is out of the lists for new exams.
+  const retireScenarioVersion = async (context: Context<{ Variables: ApiAppVariables }>) => {
+    if (!hasFacultyAccess(context.get("identity"))) {
+      return forbidden(context);
+    }
+    const scenarioId = context.req.param("scenarioId") ?? "";
+    const version = Number(context.req.param("version"));
+    if (!Number.isInteger(version) || version < 1) {
+      return context.json({ error: "invalid_version" }, 400);
+    }
+    const body = (await readJsonBody(context)) as { confirm?: unknown };
+    if (body.confirm !== true) {
+      return context.json({ error: "confirmation_required" }, 400);
+    }
+    const scenario = await findExactAuthoredScenario(scenarioId, version);
+    if (!scenario) {
+      return context.json({ error: "authored_scenario_not_found" }, 404);
+    }
+    if (!persistence.saveAuthoredScenario) {
+      return context.json({ error: "authored_scenario_persistence_unavailable" }, 503);
+    }
+    const actorId = context.get("identity").subject;
+    const now = new Date().toISOString();
+    let retired: ScenarioBankRevision<Scenario>;
+    try {
+      retired = retireScenarioBankVersion(revisionFromScenario(scenario), { actorId, now });
+    } catch (error) {
+      if (error instanceof Error && error.message === SCENARIO_BANK_INVALID_TRANSITION_ERROR) {
+        return context.json(
+          { error: "invalid_lifecycle_transition", reason: "only an approved version can be retired" },
+          409,
+        );
+      }
+      throw error;
+    }
+    const stored = withLifecycleMarker(
+      { ...scenario, status: scenarioStatusForLifecycle(retired.lifecycle) },
+      `lifecycle_retire_version:${actorId}@${now}`,
+    );
+    const validation = validateScenario(stored);
+    if (!validation.ok) {
+      return context.json({ error: "invalid_scenario", details: validation.errors }, 400);
+    }
+    await persistence.saveAuthoredScenario(stored);
+    ctx.adminScenarioOverrides?.delete(`${stored.scenarioId}:${stored.version}`);
+    return context.json({
+      retired: true,
+      action: "retire_version",
+      scenarioId: stored.scenarioId,
+      version: stored.version,
+      status: stored.status,
+      recordedBy: actorId,
+      recordedAt: now,
+    });
+  };
+
+  app.post(routeById("retire-scenario-version").path, retireScenarioVersion);
   app.post(routeById("start-new-scenario-version").path, startNewScenarioVersion);
   app.post(routeById("save-authored-scenario").path, saveAuthoredScenario);
   app.post(legacySaveAuthoredScenarioPath, saveAuthoredScenario);

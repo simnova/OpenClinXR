@@ -228,6 +228,85 @@ describe("authoring routes", () => {
     expect(persistence.stored.has("fork_refused_v1::2")).toBe(false);
   });
 
+  it("retire: retiring an approved case takes it out for new exams and keeps its record", async () => {
+    const persistence = memoryAuthored();
+    const approved: Scenario = { ...edChestPainScenario, scenarioId: "retire_case_v1" };
+    persistence.stored.set(`${approved.scenarioId}::${approved.version}`, approved);
+    const app = createApp(persistence);
+    const path = routeById("retire-scenario-version").path
+      .replace(":scenarioId", encodeURIComponent(approved.scenarioId))
+      .replace(":version", String(approved.version));
+
+    const before = await app.request(`/scenarios/${approved.scenarioId}`);
+    expect(before.status).toBe(200);
+
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = (await response.json()) as { retired: boolean; status: string; recordedBy: string; recordedAt: string };
+    expect(body).toMatchObject({ retired: true, status: "retired", recordedBy: "dev_admin" });
+    expect(Date.parse(body.recordedAt)).not.toBeNaN();
+
+    const stored = persistence.stored.get("retire_case_v1::1");
+    expect(stored?.status).toBe("retired");
+    expect(stored?.governance.sourceIds.some((id) => id.startsWith("lifecycle_retire_version:dev_admin@"))).toBe(true);
+    expect(persistence.stored.size).toBe(1);
+
+    const after = await app.request(`/scenarios/${approved.scenarioId}`);
+    expect(after.status).toBe(404);
+    await expect(after.json()).resolves.toMatchObject({ reason: "not_approved" });
+
+    const listed = await app.request(routeById("list-authored-scenarios").path);
+    const listedBody = (await listed.json()) as { scenarios: Scenario[] };
+    expect(listedBody.scenarios.map((scenario) => [scenario.scenarioId, scenario.status])).toEqual([
+      ["retire_case_v1", "retired"],
+    ]);
+  });
+
+  it("retire: refuses without confirmation, on a draft version, and for a learner identity", async () => {
+    const persistence = memoryAuthored();
+    const approved: Scenario = { ...edChestPainScenario, scenarioId: "retire_refused_v1" };
+    persistence.stored.set(`${approved.scenarioId}::${approved.version}`, approved);
+    const draft: Scenario = { ...approved, scenarioId: "retire_draft_v1", status: "draft" };
+    persistence.stored.set(`${draft.scenarioId}::${draft.version}`, draft);
+    const app = createApp(persistence);
+    const pathFor = (scenarioId: string, version: number) =>
+      routeById("retire-scenario-version").path
+        .replace(":scenarioId", encodeURIComponent(scenarioId))
+        .replace(":version", String(version));
+
+    const unconfirmed = await app.request(pathFor(approved.scenarioId, approved.version), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(unconfirmed.status).toBe(400);
+    await expect(unconfirmed.json()).resolves.toMatchObject({ error: "confirmation_required" });
+
+    const onDraft = await app.request(pathFor(draft.scenarioId, draft.version), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(onDraft.status).toBe(409);
+    await expect(onDraft.json()).resolves.toMatchObject({ error: "invalid_lifecycle_transition" });
+
+    const learnerToken = signAuthToken({
+      secret: DEFAULT_DEV_AUTH_SECRET,
+      identity: { subject: "learner_9", role: "learner", learnerId: "learner_9" },
+    });
+    const asLearner = await app.request(pathFor(approved.scenarioId, approved.version), {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${learnerToken}` },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(asLearner.status).toBe(403);
+    expect(persistence.stored.get("retire_refused_v1::1")?.status).toBe("approved");
+  });
+
   it("CH1: saving a child case succeeds with child-safety warnings; an adult case warns nothing", async () => {
     const persistence = memoryAuthored();
     const app = createApp(persistence);

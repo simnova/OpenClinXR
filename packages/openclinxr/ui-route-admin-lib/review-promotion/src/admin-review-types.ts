@@ -80,6 +80,16 @@ export type AdminControlPlaneClient = {
     recordedBy: string;
     recordedAt: string;
   }>;
+  /** REST: retire an approved case version (out of lists for new exams). */
+  retireScenarioVersion?(input: { scenarioId: string; version: number }): Promise<{
+    retired: boolean;
+    action: "retire_version";
+    scenarioId: string;
+    version: number;
+    status: string;
+    recordedBy: string;
+    recordedAt: string;
+  }>;
   previewFacultyEncounterBundlePromotion(
     input: import("./encounter-bundle-promotion/faculty-encounter-bundle-promotion.js").FacultyEncounterBundlePromotionSelection,
   ): Promise<{

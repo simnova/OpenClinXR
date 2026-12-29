@@ -148,7 +148,7 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
   const [searchParams] = useSearchParams();
   const version = Number.parseInt(searchParams.get("version") ?? "1", 10);
   const [facultyReloadCount, setFacultyReloadCount] = useState(0);
-  const [pendingStartNewVersion, setPendingStartNewVersion] = useState(false);
+  const [pendingLifecycleAction, setPendingLifecycleAction] = useState<"start_new_version" | "retire_version" | null>(null);
   const [lifecycleBusy, setLifecycleBusy] = useState(false);
   const [lifecycleNotice, setLifecycleNotice] = useState<string | null>(null);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
@@ -585,56 +585,93 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
           <Typography.Title level={4}>Approved case</Typography.Title>
           <Typography.Paragraph>
             This version is approved. Starting a new version makes the next version a draft you can edit;
-            this approved version stays as it is and stays playable.
+            this approved version stays as it is and stays playable. Retiring takes this version out of the
+            lists for new exams; exams already taken and their records still open.
           </Typography.Paragraph>
-          {pendingStartNewVersion ? (
+          {pendingLifecycleAction !== null ? (
             <Space wrap>
               <Typography.Text>
-                {`Start version ${scenario.version + 1} as a new draft from this approved version?`}
+                {pendingLifecycleAction === "start_new_version"
+                  ? `Start version ${scenario.version + 1} as a new draft from this approved version?`
+                  : `Retire version ${scenario.version}? It will no longer be offered for new exams.`}
               </Typography.Text>
               <Button
                 type="primary"
+                danger={pendingLifecycleAction === "retire_version"}
                 loading={lifecycleBusy}
                 onClick={() => {
-                  if (typeof controlPlaneClient.startNewScenarioVersion !== "function") {
-                    setLifecycleError("Starting a new version is not available in this client.");
+                  const action = pendingLifecycleAction;
+                  const method =
+                    action === "start_new_version"
+                      ? controlPlaneClient.startNewScenarioVersion
+                      : controlPlaneClient.retireScenarioVersion;
+                  if (typeof method !== "function") {
+                    setLifecycleError(
+                      action === "start_new_version"
+                        ? "Starting a new version is not available in this client."
+                        : "Retiring is not available in this client.",
+                    );
                     return;
                   }
                   setLifecycleBusy(true);
                   setLifecycleError(null);
-                  void controlPlaneClient
-                    .startNewScenarioVersion({ scenarioId: scenario.scenarioId, version: scenario.version })
+                  void method({ scenarioId: scenario.scenarioId, version: scenario.version })
                     .then((result) => {
-                      setLifecycleNotice(
-                        `Started version ${result.version} as a new draft from version ${result.parentVersion}. ` +
-                          `This approved version stays as it is. Recorded by ${result.recordedBy} at ${result.recordedAt}.`,
-                      );
-                      setPendingStartNewVersion(false);
+                      if (action === "start_new_version") {
+                        const started = result as { version: number; parentVersion: number; recordedBy: string; recordedAt: string };
+                        setLifecycleNotice(
+                          `Started version ${started.version} as a new draft from version ${started.parentVersion}. ` +
+                            `This approved version stays as it is. Recorded by ${started.recordedBy} at ${started.recordedAt}.`,
+                        );
+                      } else {
+                        const retired = result as { recordedBy: string; recordedAt: string };
+                        setLifecycleNotice(
+                          `Retired version ${scenario.version}. It is out of the lists for new exams; ` +
+                            `exams already taken and their records still open. Recorded by ${retired.recordedBy} at ${retired.recordedAt}.`,
+                        );
+                        setState((currentState) =>
+                          currentState.status === "ready" && currentState.detail.scenario !== null
+                            ? { ...currentState, detail: { ...currentState.detail, scenario: { ...currentState.detail.scenario, status: "ARCHIVED" } } }
+                            : currentState,
+                        );
+                      }
+                      setPendingLifecycleAction(null);
                     })
                     .catch((error: unknown) => {
-                      setLifecycleError(error instanceof Error ? error.message : "Starting a new version failed.");
+                      setLifecycleError(error instanceof Error ? error.message : "The lifecycle action failed.");
                     })
                     .finally(() => setLifecycleBusy(false));
                 }}
               >
-                Confirm start new version
+                {pendingLifecycleAction === "start_new_version" ? "Confirm start new version" : "Confirm retire"}
               </Button>
-              <Button onClick={() => setPendingStartNewVersion(false)}>Cancel</Button>
+              <Button onClick={() => setPendingLifecycleAction(null)}>Cancel</Button>
             </Space>
           ) : (
-            <Button
-              onClick={() => {
-                setLifecycleError(null);
-                setPendingStartNewVersion(true);
-              }}
-            >
-              Start a new version
-            </Button>
+            <Space wrap>
+              <Button
+                onClick={() => {
+                  setLifecycleError(null);
+                  setPendingLifecycleAction("start_new_version");
+                }}
+              >
+                Start a new version
+              </Button>
+              <Button
+                danger
+                onClick={() => {
+                  setLifecycleError(null);
+                  setPendingLifecycleAction("retire_version");
+                }}
+              >
+                Retire this version
+              </Button>
+            </Space>
           )}
-          {lifecycleNotice !== null ? <Alert type="success" title={lifecycleNotice} showIcon /> : null}
-          {lifecycleError !== null ? <Alert type="error" title={lifecycleError} showIcon /> : null}
         </section>
       ) : null}
+      {lifecycleNotice !== null ? <Alert type="success" title={lifecycleNotice} showIcon /> : null}
+      {lifecycleError !== null ? <Alert type="error" title={lifecycleError} showIcon /> : null}
 
       <details className="workbench-panel technical-details">
         <summary>Technical details</summary>

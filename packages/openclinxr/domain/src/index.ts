@@ -18,6 +18,7 @@ export type {
 export {
   forkDraftFromImmutableVersion,
   markScenarioBankReviewReady,
+  retireScenarioBankVersion,
   scenarioStatusForLifecycle,
   SCENARIO_BANK_INVALID_TRANSITION_ERROR,
   SCENARIO_BANK_PARTIAL_APPROVAL_ERROR,

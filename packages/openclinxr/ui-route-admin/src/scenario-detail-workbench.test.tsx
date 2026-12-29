@@ -610,5 +610,49 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     renderDetail(fakeClient());
     await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
     expect(screen.queryByRole("button", { name: "Start a new version" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retire this version" })).not.toBeInTheDocument();
+  });
+
+  it("approved case: Retire this version asks for confirmation, then records who retired it and when", async () => {
+    const approvedDetail = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        scenario: {
+          ...base.scenario,
+          status: "APPROVED",
+          review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+        },
+      };
+    };
+    const retireScenarioVersion = vi.fn(async () => ({
+      retired: true,
+      action: "retire_version" as const,
+      scenarioId: FRESH_ID,
+      version: 1,
+      status: "retired",
+      recordedBy: "faculty_1",
+      recordedAt: "2026-12-29T11:00:00.000Z",
+    }));
+    const client = {
+      getScenarioDetail: vi.fn(async () => approvedDetail()),
+      getFacultyScenarioCase: vi.fn(async () => facultyCase()),
+      listScenarioReviewDecisions: vi.fn(async () => []),
+      submitScenarioReview: vi.fn(async () => approvedDetail().scenario),
+      getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+      retireScenarioVersion,
+    } as unknown as AdminControlPlaneClient;
+    renderDetail(client);
+
+    await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
+    fireEvent.click(screen.getByRole("button", { name: "Retire this version" }));
+    expect(screen.getByText("Retire version 1? It will no longer be offered for new exams.")).toBeInTheDocument();
+    expect(retireScenarioVersion).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm retire" }));
+    expect(await screen.findByText(/Retired version 1/)).toBeInTheDocument();
+    expect(screen.getByText(/Recorded by faculty_1 at 2026-12-29T11:00:00.000Z/)).toBeInTheDocument();
+    expect(retireScenarioVersion).toHaveBeenCalledWith({ scenarioId: FRESH_ID, version: 1 });
+    expect(screen.queryByRole("button", { name: "Retire this version" })).not.toBeInTheDocument();
   });
 });

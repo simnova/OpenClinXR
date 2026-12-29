@@ -16,6 +16,7 @@
       "forkDraftFromImmutableVersion",
       "getScheduledEventsDue",
       "markScenarioBankReviewReady",
+      "retireScenarioBankVersion",
       "scenarioStatusForLifecycle",
       "transitionStation"
     ],

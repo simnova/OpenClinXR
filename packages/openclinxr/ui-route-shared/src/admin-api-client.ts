@@ -553,6 +553,16 @@ export function createAdminControlPlaneClient(options: AdminControlPlaneClientOp
         { confirm: true },
         await authHeaders(),
       ),
+    retireScenarioVersion: async (input) =>
+      post(
+        fetcher,
+        baseUrl,
+        routeById("retire-scenario-version").path
+          .replace(":scenarioId", encodeURIComponent(input.scenarioId))
+          .replace(":version", String(input.version)),
+        { confirm: true },
+        await authHeaders(),
+      ),
     ...encounterBundlePromotionMethods({ fetcher, baseUrl, authHeaders }),
   };
 }
