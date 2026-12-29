@@ -336,6 +336,10 @@ describe("authoring routes", () => {
     const after = await app.request(`/scenarios/${v2.scenarioId}`);
     expect(after.status).toBe(404);
     await expect(after.json()).resolves.toMatchObject({ reason: "not_approved" });
+
+    // An older version signed off after the retirement does not come back either.
+    persistence.stored.set("retire_cascade_v1::1", v1);
+    expect((await app.request(`/scenarios/${v2.scenarioId}`)).status).toBe(404);
   });
 
   it("retire and start-new-version: a built-in approved case that was never stored answers both buttons", async () => {

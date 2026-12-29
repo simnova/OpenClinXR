@@ -616,8 +616,8 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
               <Typography.Text>
                 {pendingLifecycleAction === "start_new_version"
                   ? scenario.status === "ARCHIVED"
-                    ? `Start version ${scenario.version + 1} as a new draft from this retired version?`
-                    : `Start version ${scenario.version + 1} as a new draft from this approved version?`
+                    ? "Start a new draft version from this retired version?"
+                    : "Start a new draft version from this approved version?"
                   : `Retire version ${scenario.version} and every earlier version? The case will no longer be offered for new exams.`}
               </Typography.Text>
               <Button

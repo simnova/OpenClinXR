@@ -21,9 +21,9 @@ type ExamAssemblyPoolPersistence = {
     | (() => Promise<Parameters<typeof pediatricianClinicalApprovalCounts>[1]> | Parameters<typeof pediatricianClinicalApprovalCounts>[1]);
 };
 
-/** True when the stored documents retire this exact version: a retired document for the same
- * case at the same or a higher version number, with no approved version above it. */
-function retiredAtOrAbove(stored: readonly Scenario[], candidate: Pick<Scenario, "scenarioId" | "version">): boolean {
+/** True when the stored documents retire this version: a retired document for the same
+ * case at the same or a higher version number, whichever way it was approved. */
+export function retiredAtOrAbove(stored: readonly Scenario[], candidate: Pick<Scenario, "scenarioId" | "version">): boolean {
   return stored.some(
     (scenario) =>
       scenario.scenarioId === candidate.scenarioId

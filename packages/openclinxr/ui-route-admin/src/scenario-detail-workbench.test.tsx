@@ -569,7 +569,7 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
 
     expect(await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start a new version" }));
-    expect(screen.getByText("Start version 2 as a new draft from this approved version?")).toBeInTheDocument();
+    expect(screen.getByText("Start a new draft version from this approved version?")).toBeInTheDocument();
     expect(startNewScenarioVersion).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm start new version" }));
@@ -734,7 +734,7 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" });
     expect(screen.queryByRole("button", { name: "Retire this version" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start a new version" }));
-    expect(screen.getByText("Start version 2 as a new draft from this retired version?")).toBeInTheDocument();
+    expect(screen.getByText("Start a new draft version from this retired version?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm start new version" }));
     expect(await screen.findByText(/Started version 4 as a new draft from version 1/)).toBeInTheDocument();
     expect(startNewScenarioVersion).toHaveBeenCalledWith({ scenarioId: FRESH_ID, version: 1 });

@@ -37,6 +37,7 @@ import {
   type Resolution,
 } from "@openclinxr/case-approval";
 import { pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
+import { retiredAtOrAbove } from "@rest-lib/exam-assembly";
 
 const SCENARIO_SLUG = /^[a-z0-9][a-z0-9_-]{0,127}$/u;
 
@@ -80,7 +81,7 @@ export function registerBuiltBundleRoutes(
       // is stored for the case at all.
       const approved = pool
         .filter((s) => s.status === "approved" && pediatricianClinicalApprovalCounts(s, decisions)
-          && !pool.some((other) => other.status === "retired" && other.version >= s.version))
+          && !retiredAtOrAbove(pool, s))
         .sort((a, b) => b.version - a.version)[0];
       return approved !== undefined ? { kind: "authored", scenario: approved } : { kind: "not_approved" };
     }

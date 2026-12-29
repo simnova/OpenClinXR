@@ -7,6 +7,7 @@ import type {
   ApiPersistenceSink,
   ApiScenarioReviewDecisionRecord,
 } from "@openclinxr/rest";
+import { retiredAtOrAbove } from "@rest-lib/exam-assembly";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { pediatricianClinicalSignoffProblem, type Scenario } from "@openclinxr/shared-schemas";
 
@@ -222,10 +223,7 @@ export async function listAdminGraphqlScenarios(
   // with a stored retired version at or above its own version is left out:
   // the stored (archived) entry represents the case now.
   const fixtureEntries = scenarioBank.flatMap((scenario) => {
-    const retiredByStoredDocument = authoredScenarios.some(
-      (candidate) => candidate.scenarioId === scenario.scenarioId && candidate.status === "retired" && candidate.version >= scenario.version,
-    );
-    if (retiredByStoredDocument) return [];
+    if (retiredAtOrAbove(authoredScenarios, scenario)) return [];
     const scenarioKey = scenarioVersionKey(scenario.scenarioId, scenario.version);
     const baseScenario = scenarioOverrides.get(scenarioKey) ?? toAdminGraphqlScenario(scenario);
     const recordsForScenario = reviewDecisions

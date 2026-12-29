@@ -1,4 +1,4 @@
 {
-  "ceiling": 13,
-  "notes": "Extracted from @openclinxr/rest with exactly the names its production code uses. Shrink only. +5 assembled-exam route path constants split from the route modules (RI6) whose production registrations use them. Shrink only."
+  "ceiling": 14,
+  "notes": "Extracted from @openclinxr/rest with exactly the names its production code uses. Shrink only. +1 on 2026-12-29: retiredAtOrAbove, used by the rest listing, bundle and learner routes. +5 assembled-exam route path constants split from the route modules (RI6) whose production registrations use them. Shrink only."
 }

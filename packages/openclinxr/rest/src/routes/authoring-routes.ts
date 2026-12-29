@@ -7,6 +7,7 @@ import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { readJsonBody } from "../json-body.js";
 import { coerceAuthoredScenarioWriteAgainstStore, findBankFixtureScenario, pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
+import { retiredAtOrAbove } from "@rest-lib/exam-assembly";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   authoredContentIdentity,
@@ -148,7 +149,8 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
         // pediatrician again.
         const reviewDecisions = await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? []);
         const approved = pool
-          .filter((candidate) => candidate.status === "approved" && pediatricianClinicalApprovalCounts(candidate, reviewDecisions))
+          .filter((candidate) => candidate.status === "approved" && pediatricianClinicalApprovalCounts(candidate, reviewDecisions)
+            && !retiredAtOrAbove(pool, candidate))
           .sort((a, b) => b.version - a.version)[0];
         if (!approved) {
           return context.json({ error: "authored_scenario_not_approved", reason: "not_approved" }, 404);
