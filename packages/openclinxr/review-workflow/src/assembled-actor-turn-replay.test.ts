@@ -2,12 +2,24 @@ import { describe, expect, it } from "vitest";
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
 import {
   assembleActorTurnReplay,
-  assembledActorTurnReplayClaimBoundary,
-  assembledActorTurnReplayNotEvidenceFor,
-  facultyTraceEventsFromActorTurnRecords,
   stripPrivateHiddenFactPayload,
   type ActorTurnExecutionLedgerRecord,
-} from "./assembled-actor-turn-replay.js";
+} from "@openclinxr/review-workflow";
+
+// Claim boundary / not-evidence-for are not published; asserted literally against the
+// values assembleActorTurnReplay stamps onto its output.
+const assembledActorTurnReplayClaimBoundary = "assembled_actor_turn_replay_not_exam_equivalence";
+const assembledActorTurnReplayNotEvidenceFor = [
+  "exam_equivalence",
+  "clinical_validity",
+  "scoring_validity",
+  "quest_readiness",
+  "learner_readiness",
+  "production_deployment",
+  "automated_scoring",
+  "clinical_approval",
+  "hidden_fact_disclosure",
+];
 
 const STATION = "run_peds_001";
 const PLAN_ID = "plan_maya_wob_001";
@@ -107,14 +119,18 @@ describe("assembled actor-turn replay", () => {
   });
 
   it("emits planned then executed faculty traces without flattening plan into execution", () => {
-    const events = facultyTraceEventsFromActorTurnRecords([sampleRecord()]);
-    expect(events).toHaveLength(2);
-    expect(events[0]?.eventType).toBe("actor.turn.planned");
-    expect(events[1]?.eventType).toBe("actor.turn.executed");
-    expect(events[0]?.payload).toHaveProperty("actorTurnPlan");
-    expect(events[0]?.payload).not.toHaveProperty("actorTurnExecution");
-    expect(events[1]?.payload).toHaveProperty("actorTurnExecution");
-    expect(events[1]?.payload).not.toHaveProperty("actorTurnPlan");
+    // facultyTraceEventsFromActorTurnRecords is unpublished; its planned-then-executed
+    // ordering is observed through assembleActorTurnReplay's timeline and turns.
+    const assembled = assembleActorTurnReplay(STATION, [sampleRecord()]);
+    expect(assembled.timeline).toHaveLength(2);
+    expect(assembled.timeline[0]?.eventType).toBe("actor.turn.planned");
+    expect(assembled.timeline[1]?.eventType).toBe("actor.turn.executed");
+    const turn = assembled.turns[0];
+    expect(turn?.plan).toBeDefined();
+    expect(turn?.plan).not.toBe(turn?.execution);
+    expect(turn?.execution).toBeDefined();
+    expect(turn?.plan.planId).toBe(PLAN_ID);
+    expect(turn?.execution?.planId).toBe(PLAN_ID);
   });
 
   it("never projects private hidden-fact payloads into faculty JSON", () => {

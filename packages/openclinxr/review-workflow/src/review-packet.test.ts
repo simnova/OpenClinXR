@@ -1,7 +1,6 @@
 import { validateReviewPacket } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { buildReviewPacket } from "./index.js";
-import type { EmotionTransitionTraceShape } from "./review-packet.js";
+import { buildReviewPacket } from "@openclinxr/review-workflow";
 
 describe("review packet workflow", () => {
   it("validates typed reviewer extensions and rejects a corrupt actor-turn replay", () => {
@@ -613,7 +612,8 @@ describe("emotional timeline extraction", () => {
 describe("cross-package contract: scenario-runtime emit → review-workflow read", () => {
   it("reads the EXACT emotion_transition shape scenario-runtime emits (eventType + payload)", () => {
     // Shape copied from scenario-runtime/src/index.ts:545 emit — the pinned contract.
-    const runtimeEmit: (EmotionTransitionTraceShape & { sequence: number; source: string; atSecond: number })[] = [
+    // EmotionTransitionTraceShape is unpublished; the pinned emit shape is restated literally here.
+    const runtimeEmit: { eventType: "emotion_transition"; actorId?: string; payload: { from: string; to: string; trigger: string; turnIndex?: number }; sequence: number; source: string; atSecond: number }[] = [
       { sequence: 0, source: "emotion-engine", atSecond: 30, eventType: "emotion_transition", actorId: "patient_maya", payload: { from: "neutral", to: "anxious", trigger: "learner_dismissive", turnIndex: 1 } },
       { sequence: 2, source: "emotion-engine", atSecond: 60, eventType: "emotion_transition", actorId: "patient_maya", payload: { from: "anxious", to: "reassured", trigger: "learner_empathetic", turnIndex: 3 } },
     ];

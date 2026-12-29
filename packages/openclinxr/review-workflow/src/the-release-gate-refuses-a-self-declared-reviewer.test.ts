@@ -5,8 +5,11 @@ import { describe, expect, it } from "vitest";
 // and failed `pnpm typecheck` with TS6307 while `npx tsc --noEmit` reported clean. I ran the check I
 // chose instead of the one the package defines.
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
-import { evaluateScenarioPublicationReadiness } from "./scenario-publication.js";
-import type { EvaluateScenarioPublicationReadinessInput, ReviewerEvidence } from "./scenario-publication.js";
+import { evaluateScenarioPublicationReadiness, type ReviewerEvidence } from "@openclinxr/review-workflow";
+
+// EvaluateScenarioPublicationReadinessInput is unpublished; reached as the published
+// function's parameter type.
+type EvaluateScenarioPublicationReadinessInput = Parameters<typeof evaluateScenarioPublicationReadiness>[0];
 
 /**
  * **OBSERVABLE: anyone who can write a review record can approve their own scenario in any role.**

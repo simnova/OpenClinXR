@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildReviewPacket } from "./index.js";
 import {
   buildFacultyScoreDraft,
   buildReviewDecisionDraft,
+  buildReviewPacket,
   FACULTY_SCORE_DRAFT_CLAIM_SCOPE,
   FACULTY_SCORE_DRAFT_NOT_EVIDENCE_FOR,
-  summarizeReviewPacketForDecision,
-} from "./faculty-score-decision-draft.js";
+} from "@openclinxr/review-workflow";
 
 function samplePacket(overrides?: {
   late?: boolean;
@@ -84,13 +83,24 @@ describe("FacultyScoreDraft gated builders", () => {
     ).toThrow(/reviewer identity/);
   });
 
-  it("summarizeReviewPacketForDecision projects counts without patient note text", () => {
+  it("review decision draft packet summary projects counts without patient note text", () => {
+    // summarizeReviewPacketForDecision is unpublished; its projection is observed through
+    // buildReviewDecisionDraft's packetSummary, which production composes from it.
     const packet = samplePacket({ late: true });
-    const summary = summarizeReviewPacketForDecision({
+    const summary = buildReviewDecisionDraft({
       stationRunId: packet.stationRunId,
       scenarioId: packet.scenarioId,
       packet,
-    });
+      facultyScoreDraft: {
+        reviewerId: "faculty_002",
+        comments: "Summary check.",
+        rubricScores: { urgent_recognition: 1 },
+      },
+      hasDurableSummary: true,
+      durableSummaryIsSafe: true,
+      traceEventCount: packet.timeline.length,
+      safetyFlagLabels: packet.unsafeEvents,
+    }).packetSummary;
 
     expect(summary).toMatchObject({
       stationRunId: "run_draft_001",
