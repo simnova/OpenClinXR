@@ -52,6 +52,22 @@ export type CounterfactualAlternativeRecord = {
   notEvidenceFor: typeof COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR;
 };
 
+/** Mirrors the rest ApiExamCodeRecord without importing rest. Only the keyed hash is stored, never a plain code. */
+export type ExamCodeRecord = {
+  codeId: string;
+  codeHash: string;
+  examFormId: string;
+  learnerId: string;
+  learnerLabel: string;
+  createdBy: string;
+  createdAt: string;
+  validFrom: string;
+  validUntil: string;
+  firstUsedAt?: string;
+  lastUsedAt?: string;
+  withdrawnAt?: string;
+};
+
 export type ExamStationRunQueueSnapshot = {
   snapshotId: string;
   createdAt: string;

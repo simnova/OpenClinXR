@@ -13,12 +13,13 @@ import type { LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runti
 import type { InteractionEmotion, ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-schemas";
 import { emotionalStateForPersistedActorTurn } from "@data-mongodb-lib/actor-turn-emotion";
 import { MongoExamFormRepository, MongoRuntimeAssetBundleRepository, MongoStationRunQueueRepository } from "./exam-repositories.js";
+import { MongoExamCodeRepository } from "./exam-code-repository.js";
 import { MongoPromotedEncounterBundleRepository } from "./promoted-encounter-bundle-repository.js";
 import { MongoExamFormEncounterBundlePinRepository } from "./exam-form-encounter-bundle-pin-repository.js";
 import { MongoCounterfactualAlternativeRepository, MongoFacultyReviewDecisionRepository, MongoFacultyScoreDraftRepository } from "./faculty-repositories.js";
 import { MongoDurableMultiActorSessionStore } from "./conversation-repositories.js";
 import { MongoReviewPacketRepository, MongoScenarioRepository, MongoScenarioReviewDecisionRepository, MongoTraceRepository } from "./scenario-repositories.js";
-import type { CounterfactualAlternativeRecord, ExamStationRunQueueSnapshot, FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
+import type { CounterfactualAlternativeRecord, ExamCodeRecord, ExamStationRunQueueSnapshot, FacultyReviewDecisionRecord, FacultyScoreDraftRecord, ScenarioReviewDecisionRecord } from "./records.js";
 
 export class MongoApiPersistenceSink {
   private readonly examForms: MongoExamFormRepository;
@@ -34,6 +35,7 @@ export class MongoApiPersistenceSink {
   private readonly promotedEncounterBundles: MongoPromotedEncounterBundleRepository;
   private readonly examFormEncounterBundlePins: MongoExamFormEncounterBundlePinRepository;
   private readonly scenarios: MongoScenarioRepository;
+  private readonly examCodes: MongoExamCodeRepository;
 
   constructor(db: Db) {
     this.examForms = new MongoExamFormRepository(db);
@@ -49,6 +51,7 @@ export class MongoApiPersistenceSink {
     this.promotedEncounterBundles = new MongoPromotedEncounterBundleRepository(db);
     this.examFormEncounterBundlePins = new MongoExamFormEncounterBundlePinRepository(db);
     this.scenarios = new MongoScenarioRepository(db);
+    this.examCodes = new MongoExamCodeRepository(db);
   }
 
   async ensureIndexes(): Promise<void> {
@@ -66,6 +69,7 @@ export class MongoApiPersistenceSink {
       this.promotedEncounterBundles.ensureIndexes(),
       this.examFormEncounterBundlePins.ensureIndexes(),
       this.scenarios.ensureIndexes(),
+      this.examCodes.ensureIndexes(),
     ]);
   }
 
@@ -260,6 +264,26 @@ export class MongoApiPersistenceSink {
 
   async listCounterfactualAlternatives(stationRunId: string): Promise<CounterfactualAlternativeRecord[]> {
     return this.counterfactualAlternatives.listByStationRunId(stationRunId);
+  }
+
+  async saveExamCode(record: ExamCodeRecord): Promise<void> {
+    await this.examCodes.save(record);
+  }
+
+  async getExamCodeByHash(codeHash: string): Promise<ExamCodeRecord | undefined> {
+    return (await this.examCodes.findByHash(codeHash)) ?? undefined;
+  }
+
+  async getExamCodeById(codeId: string): Promise<ExamCodeRecord | undefined> {
+    return (await this.examCodes.findById(codeId)) ?? undefined;
+  }
+
+  async listExamCodes(): Promise<ExamCodeRecord[]> {
+    return this.examCodes.list();
+  }
+
+  async withdrawExamCode(codeId: string, withdrawnAt: string): Promise<ExamCodeRecord | undefined> {
+    return (await this.examCodes.withdraw(codeId, withdrawnAt)) ?? undefined;
   }
 }
 
