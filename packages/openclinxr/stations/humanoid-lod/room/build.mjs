@@ -9,6 +9,11 @@ import { POKE_PROBE_M, castPoses, clothContactVertices } from "./cloth-cover.mjs
 import { makeRoomTier, triangleCount } from "@station-humanoid-lod-lib/room";
 
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
+async function publish(path, bytes) {
+  const temp = path + "." + process.pid + ".partial";
+  await writeFile(temp, bytes, { flag: "wx" });
+  await rename(temp, path);
+}
 const defaults = {
   room: { textureMax: 512, retainRatio: 1, errorLimit: .001 },
   approach: { textureMax: 2048, retainRatio: 1, errorLimit: .00045 },
