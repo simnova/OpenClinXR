@@ -10,7 +10,7 @@
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.json",
     "test": "vitest run --root .",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-frozen-clip-does-not-outrank-a-moving-one.test.ts src/cagematch-report-view.test.ts src/candidate-capture-geometry.test.ts src/candidate-capture.test.ts src/pipeline-admin/candidate-diff-view.test.tsx src/pipeline-admin/pipeline-admin-app.test.tsx src/pipeline-admin/pipeline-admin-data.test.ts src/pipeline-admin/promote-panel.test.tsx src/studio-state.test.ts src/the-authored-clip-outranks-a-generic-one.test.ts src/the-evidence-record-names-the-clip-that-played.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/a-frozen-clip-does-not-outrank-a-moving-one.test.ts src/cagematch-report-view.test.ts src/candidate-capture-geometry.test.ts src/candidate-capture.test.ts src/pipeline-admin/candidate-diff-view.test.tsx src/pipeline-admin/dev-server-plugin.test.ts src/pipeline-admin/pipeline-admin-app.test.tsx src/pipeline-admin/pipeline-admin-data.test.ts src/pipeline-admin/promote-panel.test.tsx src/studio-state.test.ts src/the-authored-clip-outranks-a-generic-one.test.ts src/the-evidence-record-names-the-clip-that-played.test.ts"
   },
   "dependencies": {
     "@openclinxr/model-vetting": "workspace:*",

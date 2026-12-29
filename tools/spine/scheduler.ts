@@ -151,12 +151,13 @@ export const SPINE_SHARDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * Checks with their own dedicated workflows (azure-api.yml, pages.yml and
- * actionlint.yml respectively), so they are not in a CI shard: each runs in
- * the workflow that already triggers on its inputs. They remain in the full
- * spine list, so a local full run and the pre-push hook run them too.
+ * Checks with their own dedicated workflows (azure-api.yml, pages.yml,
+ * actionlint.yml and snyk.yml respectively), so they are not in a CI shard:
+ * each runs in the workflow that already triggers on its inputs. They remain
+ * in the full spine list, so a local full run and the pre-push hook run them
+ * too (snyk there is affected-gated on code/manifest changes).
  */
-export const DEDICATED_WORKFLOW_CHECKS: readonly string[] = ["hosted-api", "pages", "workflows"];
+export const DEDICATED_WORKFLOW_CHECKS: readonly string[] = ["hosted-api", "pages", "workflows", "snyk"];
 
 /** Checks that read workspace dist in full mode (their affected mode builds what it needs itself; full mode relied on the preceding build check). */
 export const CHECKS_NEEDING_BUILD: readonly string[] = ["admin-ui", "actor", "exam-review", "factory-table", "replay"];

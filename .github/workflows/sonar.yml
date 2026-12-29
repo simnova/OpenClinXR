@@ -1,0 +1,97 @@
+name: SonarQube Cloud
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  # Same job name as the pull-request job: on a merge group it reports success
+  # without a scan (SonarQube Cloud cannot analyse a merge group, and the pull
+  # request was already judged). The sonar-coverage spine check prints that
+  # notice; the scan step below is skipped for merge_group events.
+  merge_group:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sonar:
+    name: sonar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Fork pull requests do not receive repository secrets such as SONAR_TOKEN, so this job is skipped for them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      # Full history so SonarQube Cloud can compute blame and new-code periods.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve affected base
+        if: github.event_name == 'pull_request'
+        id: affected-base
+        shell: bash
+        # Any failure here leaves the sha empty, and the coverage step then measures
+        # every package: affected mode is never entered on a guess.
+        run: |
+          BASE_BRANCH="${{ github.base_ref }}"
+          if [ -z "$BASE_BRANCH" ]; then
+            echo "::warning::pull_request event has no usable base; sonar coverage will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git fetch -q origin "$BASE_BRANCH"; then
+            echo "::warning::could not fetch origin/$BASE_BRANCH; sonar coverage will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE_SHA="$(git merge-base HEAD "origin/$BASE_BRANCH" 2>/dev/null || true)"
+          if [ -z "$BASE_SHA" ] || ! git rev-parse --verify "${BASE_SHA}^{commit}" >/dev/null 2>&1; then
+            echo "::warning::no usable merge-base with origin/$BASE_BRANCH; sonar coverage will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "::notice::sonar affected base=$BASE_SHA (merge-base of HEAD and origin/$BASE_BRANCH)"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Builds the packages, then runs Vitest with v8 lcov per selected package
+      # (affected packages only on pull requests, all packages otherwise) and
+      # combines the reports into coverage/lcov.info. A failed package run
+      # fails the check. Root tools tests are not measured: that suite is slow
+      # and asset-dependent, and tools/** is excluded in sonar-project.properties.
+      - name: Generate coverage (sonar-coverage spine check)
+        env:
+          SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
+          SONAR_EVENT: ${{ github.event_name }}
+        run: pnpm spine --only sonar-coverage
+
+      # The SonarQube Cloud main branch for this project is named "master"
+      # there; the scan below does not rename it. A missing SONAR_TOKEN fails
+      # this step (the scan action refuses to run without it).
+      - name: SonarQube Cloud Scan
+        if: github.event_name != 'merge_group'
+        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
+        with:
+          # Fail this job when the SonarQube Cloud Quality Gate fails.
+          args: >
+            -Dsonar.qualitygate.wait=true
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

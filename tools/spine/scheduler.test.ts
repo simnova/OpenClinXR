@@ -363,6 +363,7 @@ describe("CI shards (--shard / --checks)", () => {
     "replay",
     "licences",
     "audit",
+    "snyk",
     "factory-table",
     "site",
     "pages",
@@ -397,7 +398,7 @@ describe("CI shards (--shard / --checks)", () => {
   it("the two shards plus the dedicated-workflow checks cover every canonical check exactly once, apart from build in both shards", () => {
     const unit = SPINE_SHARDS["unit"] ?? [];
     const suite = SPINE_SHARDS["suite"] ?? [];
-    expect(DEDICATED_WORKFLOW_CHECKS).toEqual(["hosted-api", "pages", "workflows"]);
+    expect(DEDICATED_WORKFLOW_CHECKS).toEqual(["hosted-api", "pages", "workflows", "snyk"]);
     expect([...new Set([...unit, ...suite, ...DEDICATED_WORKFLOW_CHECKS])].sort()).toEqual([...CANONICAL].sort());
     expect(unit.filter((name) => suite.includes(name))).toEqual(["build"]);
     for (const name of [...unit, ...suite, ...DEDICATED_WORKFLOW_CHECKS]) expect(CANONICAL, name).toContain(name);

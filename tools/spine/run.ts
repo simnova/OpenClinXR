@@ -12,6 +12,8 @@ import { pythonCheck } from "./checks/python.js";
 import { referencesCheck } from "./checks/references.js";
 import { replayCheck } from "./checks/replay.js";
 import { siteCheck } from "./checks/site.js";
+import { snykCheck } from "./checks/snyk.js";
+import { sonarCoverageCheck } from "./checks/sonar.js";
 import { typecheckCheck } from "./checks/typecheck.js";
 import { unitCheck } from "./checks/unit.js";
 import { workflowsCheck } from "./checks/workflows.js";
@@ -50,6 +52,7 @@ const ALL: Check[] = [
   replayCheck,
   licencesCheck,
   auditCheck,
+  snykCheck,
   factoryTableCheck,
   siteCheck,
   pagesCheck,
@@ -61,14 +64,14 @@ const ALL: Check[] = [
 
 function usage(): never {
   console.error("usage: spine [--only <name>] [--shard unit|suite] [--checks a,b,c] [--plant <name>] [--risks]");
-  console.error(`checks: ${[...ALL.map((c) => c.name), "mac"].join(", ")}`);
+  console.error(`checks: ${[...ALL.map((c) => c.name), "mac", "sonar-coverage"].join(", ")}`);
   process.exit(2);
 }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args[0] === "--risks") {
-    for (const check of [...ALL, macCheck]) console.log(`${check.name.padEnd(14)}${check.risk}`);
+    for (const check of [...ALL, macCheck, sonarCoverageCheck]) console.log(`${check.name.padEnd(14)}${check.risk}`);
     return;
   }
   const onlyIndex = args.indexOf("--only");
@@ -78,7 +81,7 @@ async function main(): Promise<void> {
   if ([onlyIndex, plantIndex, shardIndex, checksIndex].filter((index) => index >= 0).length > 1) usage();
   if (plantIndex >= 0) {
     const name = args[plantIndex + 1];
-    const check = [...ALL, macCheck].find((c) => c.name === name);
+    const check = [...ALL, macCheck, sonarCoverageCheck].find((c) => c.name === name);
     if (!name || !check) usage();
     const start = Date.now();
     try {
@@ -98,6 +101,10 @@ async function main(): Promise<void> {
     const name = args[onlyIndex + 1];
     if (name === "mac") {
       selected = [macCheck];
+    } else if (name === "sonar-coverage") {
+      // Dedicated-workflow check (sonar.yml), not in ALL: a full local spine
+      // must not re-run every package test under coverage (like mac).
+      selected = [sonarCoverageCheck];
     } else {
       const check = ALL.find((c) => c.name === name);
       if (!name || !check) usage();

@@ -1,0 +1,91 @@
+name: Snyk Security
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snyk:
+    name: snyk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Fork pull requests do not receive repository secrets such as SNYK_TOKEN, so this job is skipped for them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      # simnova Snyk organization (the same constant the spine snyk check passes as --org).
+      SNYK_ORG: "1bba1810-90d1-4e80-9b9b-d92f47a79060"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so the affected-base step below can resolve a merge-base.
+          fetch-depth: 0
+
+      - name: Resolve affected base
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        id: affected-base
+        shell: bash
+        # Any failure here leaves the sha empty, and the spine step then runs the
+        # FULL snyk check: affected mode is never entered on a guess.
+        env:
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if [ -n "$MERGE_GROUP_BASE" ] && git rev-parse --verify "${MERGE_GROUP_BASE}^{commit}" >/dev/null 2>&1; then
+            echo "sha=$MERGE_GROUP_BASE" >> "$GITHUB_OUTPUT"
+            echo "::notice::snyk affected base=$MERGE_GROUP_BASE (base of the merge group)"
+            exit 0
+          fi
+          BASE_BRANCH="${{ github.base_ref }}"
+          if [ -z "$BASE_BRANCH" ]; then
+            echo "::warning::${{ github.event_name }} event has no usable base; snyk will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git fetch -q origin "$BASE_BRANCH"; then
+            echo "::warning::could not fetch origin/$BASE_BRANCH; snyk will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE_SHA="$(git merge-base HEAD "origin/$BASE_BRANCH" 2>/dev/null || true)"
+          if [ -z "$BASE_SHA" ] || ! git rev-parse --verify "${BASE_SHA}^{commit}" >/dev/null 2>&1; then
+            echo "::warning::no usable merge-base with origin/$BASE_BRANCH; snyk will run FULL"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "::notice::snyk affected base=$BASE_SHA (merge-base of HEAD and origin/$BASE_BRANCH)"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Snyk resolves pnpm workspace dependencies from the installed node_modules.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Snyk CLI
+        uses: snyk/actions/setup@11b673cfb4b0dc0d860a1323caa199d54950dcce
+
+      # The spine snyk check runs both scans (open source and code) at the high
+      # threshold and fails in CI when the CLI or login is missing, so a missing
+      # SNYK_TOKEN fails here with the check's own message. On pushes to main it
+      # also refreshes the Snyk monitor snapshot; a monitor failure never fails.
+      - name: Snyk spine check
+        env:
+          SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
+          SNYK_MONITOR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: pnpm spine --only snyk

@@ -12,7 +12,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -51,6 +51,21 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
     });
     req.on("error", reject);
   });
+}
+
+/**
+ * The repo-contained path for a requested report path, or null when it escapes
+ * the repo root — lexically, or through a symbolic link inside the repo that
+ * points outside it (the real path is checked against the real repo root).
+ */
+export async function containedReportPath(repoRoot: string, requested: string): Promise<string | null> {
+  const abs = path.isAbsolute(requested) ? requested : path.join(repoRoot, requested);
+  const rel = path.relative(repoRoot, abs);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) return null;
+  const [realRoot, realAbs] = await Promise.all([realpath(repoRoot), realpath(abs)]);
+  const realRel = path.relative(realRoot, realAbs);
+  if (realRel.startsWith("..") || path.isAbsolute(realRel)) return null;
+  return abs;
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -171,12 +186,9 @@ export function modelVettingDevServerPlugin(): Plugin {
             if (scoresDoc === undefined) {
               if (sourceReportPath) {
                 try {
-                  const abs = path.isAbsolute(sourceReportPath)
-                    ? sourceReportPath
-                    : path.join(repoRoot, sourceReportPath);
-                  // Guard: only allow reading under repo root docs/ or .openclinxr.
-                  const rel = path.relative(repoRoot, abs);
-                  if (rel.startsWith("..") || path.isAbsolute(rel)) {
+                  // Guard: only allow reading a real path contained under the repo root.
+                  const abs = await containedReportPath(repoRoot, sourceReportPath);
+                  if (abs === null) {
                     sendJson(res, 400, { ok: false, error: "sourceReportPath escapes repo root" });
                     return;
                   }
