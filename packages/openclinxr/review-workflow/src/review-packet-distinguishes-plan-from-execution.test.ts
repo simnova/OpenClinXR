@@ -272,4 +272,226 @@ describe("review packet distinguishes plan from execution", () => {
     expect(packet.actorTurnReplays).toEqual([]);
     expect(packet.timeline[0]?.summary).not.toContain("ActorTurnPlan");
   });
+
+  it("(6) reply facts on the turn event reach the replay; old events without them still read", () => {
+    const plan = samplePlan();
+    const packet = buildReviewPacket({
+      scenarioId: "peds_asthma_parent_anxiety_v1",
+      requiredTraceTags: [],
+      traceEvents: [
+        {
+          sequence: 0,
+          eventType: "actor.response.generated",
+          source: "model-gateway",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 20,
+          payload: { actorTurnPlan: plan, replyMs: 1800, replyFailure: "timeout" },
+        },
+      ],
+      stationRunId: "run_peds",
+      facultyScoreDraft: { reviewerId: "faculty_peds", status: "draft", comments: "Reply facts." },
+    });
+
+    expect(packet.actorTurnReplays).toHaveLength(1);
+    expect(packet.actorTurnReplays[0]?.replyMs).toBe(1800);
+    expect(packet.actorTurnReplays[0]?.replyFailure).toBe("timeout");
+
+    const oldPacket = buildReviewPacket({
+      scenarioId: "peds_asthma_parent_anxiety_v1",
+      requiredTraceTags: [],
+      traceEvents: [
+        {
+          sequence: 0,
+          eventType: "actor.response.generated",
+          source: "model-gateway",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 20,
+          payload: { actorTurnPlan: plan },
+        },
+      ],
+      stationRunId: "run_peds",
+      facultyScoreDraft: { reviewerId: "faculty_peds", status: "draft", comments: "Old record." },
+    });
+    expect(oldPacket.actorTurnReplays).toHaveLength(1);
+    expect(oldPacket.actorTurnReplays[0]).not.toHaveProperty("replyMs");
+    expect(oldPacket.actorTurnReplays[0]).not.toHaveProperty("replyFailure");
+  });
+
+  it("(7) invalid reply facts are dropped, never provider error text", () => {
+    const secret = "provider exploded with prompt text";
+    const packet = buildReviewPacket({
+      scenarioId: "peds_asthma_parent_anxiety_v1",
+      requiredTraceTags: [],
+      traceEvents: [
+        {
+          sequence: 0,
+          eventType: "actor.response.generated",
+          source: "model-gateway",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 20,
+          payload: { actorTurnPlan: samplePlan(), replyMs: -5, replyFailure: secret },
+        },
+      ],
+      stationRunId: "run_peds",
+      facultyScoreDraft: { reviewerId: "faculty_peds", status: "draft", comments: "Invalid facts." },
+    });
+
+    expect(packet.actorTurnReplays).toHaveLength(1);
+    expect(packet.actorTurnReplays[0]).not.toHaveProperty("replyMs");
+    expect(packet.actorTurnReplays[0]).not.toHaveProperty("replyFailure");
+    expect(JSON.stringify(packet.actorTurnReplays)).not.toContain(secret);
+  });
+
+  it("(8) hidden-fact keys injected into plan or execution never reach the faculty replay", () => {
+    const hidden = "HIDDEN_DIAGNOSIS_MODERATE_PERSISTENT_ASTHMA";
+    const plan = {
+      ...samplePlan(),
+      hiddenFacts: [hidden],
+      privateFacts: [hidden],
+    } as ActorTurnPlan & { hiddenFacts: string[]; privateFacts: string[] };
+    const execution = {
+      ...sampleExecution(),
+      hiddenFactRefs: [hidden],
+      serverOnlyNotes: [hidden],
+    } as ActorTurnExecution & { hiddenFactRefs: string[]; serverOnlyNotes: string[] };
+    const packet = buildReviewPacket({
+      scenarioId: "peds_asthma_parent_anxiety_v1",
+      requiredTraceTags: [],
+      traceEvents: [
+        {
+          sequence: 0,
+          eventType: "actor.turn.planned",
+          source: "conversation-policy",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 20,
+          payload: { actorTurnPlan: plan },
+        },
+        {
+          sequence: 1,
+          eventType: "actor.turn.executed",
+          source: "voice-gateway",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 22,
+          payload: { actorTurnExecution: execution },
+        },
+      ],
+      stationRunId: "run_peds",
+      facultyScoreDraft: { reviewerId: "faculty_peds", status: "draft", comments: "Hidden keys." },
+    });
+
+    const json = JSON.stringify(packet.actorTurnReplays);
+    expect(json).not.toContain(hidden);
+    expect(json).not.toContain("hiddenFacts");
+    expect(json).not.toContain("hiddenFactRefs");
+    expect(json).not.toContain("privateFacts");
+    expect(json).not.toContain("serverOnlyNotes");
+    expect(packet.actorTurnReplays[0]?.plan.spokenText).toBe("It feels tight when I breathe.");
+    expect(packet.actorTurnReplays[0]?.execution?.interruption.kind).toBe("truncated");
+  });
+
+  it("(9) planned, generated and executed events for one turn yield one replay record", () => {
+    const plan = samplePlan();
+    const packet = buildReviewPacket({
+      scenarioId: "peds_asthma_parent_anxiety_v1",
+      requiredTraceTags: [],
+      traceEvents: [
+        {
+          sequence: 0,
+          eventType: "actor.turn.planned",
+          source: "conversation-policy",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 20,
+          payload: { actorTurnPlan: plan },
+        },
+        {
+          sequence: 1,
+          eventType: "actor.response.generated",
+          source: "model-gateway",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 21,
+          payload: { actorTurnPlan: plan, replyMs: 900 },
+        },
+        {
+          sequence: 2,
+          eventType: "actor.turn.executed",
+          source: "voice-gateway",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 22,
+          payload: { actorTurnExecution: sampleExecution() },
+        },
+      ],
+      stationRunId: "run_peds",
+      facultyScoreDraft: { reviewerId: "faculty_peds", status: "draft", comments: "One record." },
+    });
+
+    expect(packet.actorTurnReplays).toHaveLength(1);
+    expect(packet.actorTurnReplays[0]?.replyMs).toBe(900);
+    expect(packet.actorTurnReplays[0]?.execution).not.toBeNull();
+  });
+
+  it("(10) interleaved actors sharing a turn index order by actor, then plan, then turn", () => {
+    const child = samplePlan();
+    const parent = samplePlan({
+      planId: "plan_parent_001",
+      turnId: "turn_parent_001",
+      actorId: "parent_aisha_johnson_v1",
+      respondingActorId: "parent_aisha_johnson_v1",
+    });
+    const packet = buildReviewPacket({
+      scenarioId: "peds_asthma_parent_anxiety_v1",
+      requiredTraceTags: [],
+      traceEvents: [
+        {
+          sequence: 1,
+          eventType: "actor.turn.planned",
+          source: "conversation-policy",
+          actorId: "parent_aisha_johnson_v1",
+          atSecond: 20,
+          payload: { actorTurnPlan: parent },
+        },
+        {
+          sequence: 0,
+          eventType: "actor.turn.planned",
+          source: "conversation-policy",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 20,
+          payload: { actorTurnPlan: child },
+        },
+      ],
+      stationRunId: "run_peds",
+      facultyScoreDraft: { reviewerId: "faculty_peds", status: "draft", comments: "Ordering." },
+    });
+
+    expect(packet.actorTurnReplays.map((replay) => replay.plan.actorId)).toEqual([
+      "parent_aisha_johnson_v1",
+      "patient_maya_johnson_v1",
+    ]);
+    expect(packet.actorTurnReplays.map((replay) => replay.planId)).toEqual(["plan_parent_001", PLAN_ID]);
+  });
+
+  it("(11) the replay keeps the plan claim scope and not-evidence limits", () => {
+    const packet = buildReviewPacket({
+      scenarioId: "peds_asthma_parent_anxiety_v1",
+      requiredTraceTags: [],
+      traceEvents: [
+        {
+          sequence: 0,
+          eventType: "actor.turn.planned",
+          source: "conversation-policy",
+          actorId: "patient_maya_johnson_v1",
+          atSecond: 20,
+          payload: { actorTurnPlan: samplePlan() },
+        },
+      ],
+      stationRunId: "run_peds",
+      facultyScoreDraft: { reviewerId: "faculty_peds", status: "draft", comments: "Claim limits." },
+    });
+
+    expect(packet.actorTurnReplays[0]?.claimScope).toBe("simulated_actor_behavior");
+    expect(packet.actorTurnReplays[0]?.notEvidenceFor).toEqual([
+      "clinical_affect_inference",
+      "empathy_score",
+      "licensure",
+    ]);
+  });
 });

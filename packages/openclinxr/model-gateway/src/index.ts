@@ -52,7 +52,11 @@ export class ModelGateway {
     const failures: unknown[] = [];
     for (const adapter of readyAdapters) {
       try {
-        return await adapter.generateActorResponse(input);
+        const result = await adapter.generateActorResponse(input);
+        if (failures.length === 0 || result.replyFailure !== undefined) {
+          return result;
+        }
+        return { ...result, replyFailure: classifyReplyFailure(failures[0]) };
       } catch (error) {
         failures.push(error);
       }
@@ -90,6 +94,14 @@ export class ModelGateway {
 
 export function createDefaultModelGateway(options: ModelGatewayOptions): ModelGateway {
   return new ModelGateway(options);
+}
+
+function classifyReplyFailure(error: unknown): "provider_error" | "timeout" {
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : "";
+  return name === "TimeoutError" || name === "AbortError" || /timed?\s*out|timeout/iu.test(message)
+    ? "timeout"
+    : "provider_error";
 }
 
 const defaultOfflineActorDialoguePolicy: ModelRequestPolicy = {

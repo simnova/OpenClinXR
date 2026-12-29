@@ -12,6 +12,8 @@ import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schem
  *   dropped-tag log: plan.prosody.droppedTags ∪ execution.droppedProsodyTags
  *   prosodyNeutralized: signed artifact missing/expired, or explicit flag
  */
+export type FacultyReplyFailure = "provider_error" | "timeout" | "guardrail_blocked";
+
 export type FacultyActorTurnReplay = {
   turnId: string;
   planId: string;
@@ -20,6 +22,8 @@ export type FacultyActorTurnReplay = {
   droppedTagLog: readonly string[];
   caption: string;
   prosodyNeutralized: boolean;
+  replyMs?: number;
+  replyFailure?: FacultyReplyFailure;
   claimScope: "simulated_actor_behavior";
   notEvidenceFor: readonly string[];
 };
@@ -58,6 +62,7 @@ export function extractFacultyActorTurnReplays(
   const plans = new Map<string, ActorTurnPlan>();
   const executions = new Map<string, ActorTurnExecution>();
   const neutralized = new Set<string>();
+  const replyFacts = new Map<string, { replyMs?: number; replyFailure?: FacultyReplyFailure }>();
 
   for (const event of events) {
     const plan = actorTurnPlanFromPayload(event.payload);
@@ -72,12 +77,20 @@ export function extractFacultyActorTurnReplays(
     if (key && isProsodyNeutralized(event.payload)) {
       neutralized.add(key);
     }
+    if (key) {
+      const facts = replyFactsFromPayload(event.payload);
+      if (facts.replyMs !== undefined || facts.replyFailure !== undefined) {
+        replyFacts.set(key, { ...replyFacts.get(key), ...facts });
+      }
+    }
   }
 
-  return [...plans.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, plan]) => {
+  return [...plans.values()]
+    .sort(compareReplayPlans)
+    .map((plan) => {
+      const key = replayKey(plan.planId, plan.turnId);
       const execution = executions.get(key) ?? null;
+      const facts = replyFacts.get(key);
       const { caption, extraDropped } = captionFromPlan(plan);
       const droppedTagLog = uniquePreserve([
         ...plan.prosody.droppedTags,
@@ -92,6 +105,8 @@ export function extractFacultyActorTurnReplays(
         droppedTagLog,
         caption,
         prosodyNeutralized: neutralized.has(key),
+        ...(facts?.replyMs !== undefined ? { replyMs: facts.replyMs } : {}),
+        ...(facts?.replyFailure !== undefined ? { replyFailure: facts.replyFailure } : {}),
         claimScope: "simulated_actor_behavior",
         notEvidenceFor: [...plan.notEvidenceFor],
       };
@@ -176,7 +191,7 @@ function parseActorTurnPlan(value: unknown): ActorTurnPlan | undefined {
     || !isNonEmptyStringArray(value["notEvidenceFor"])) {
     return undefined;
   }
-  return value as ActorTurnPlan;
+  return stripPrivatePayloadKeys(value) as ActorTurnPlan;
 }
 
 function parseActorTurnExecution(value: unknown): ActorTurnExecution | undefined {
@@ -193,7 +208,52 @@ function parseActorTurnExecution(value: unknown): ActorTurnExecution | undefined
     || !isFallback(value["fallback"])) {
     return undefined;
   }
-  return value as ActorTurnExecution;
+  return stripPrivatePayloadKeys(value) as ActorTurnExecution;
+}
+
+const REPLY_FAILURES = new Set<string>(["provider_error", "timeout", "guardrail_blocked"]);
+const PRIVATE_PAYLOAD_KEY = /(?:hidden|private|serverOnly|server_only|internal|secret|confidential)/i;
+
+function replyFactsFromPayload(
+  payload: Record<string, unknown> | undefined,
+): { replyMs?: number; replyFailure?: FacultyReplyFailure } {
+  const replyMs = payload?.["replyMs"];
+  const replyFailure = payload?.["replyFailure"];
+  return {
+    ...(typeof replyMs === "number" && Number.isFinite(replyMs) && replyMs >= 0 ? { replyMs } : {}),
+    ...(typeof replyFailure === "string" && REPLY_FAILURES.has(replyFailure)
+      ? { replyFailure: replyFailure as FacultyReplyFailure }
+      : {}),
+  };
+}
+
+function compareReplayPlans(left: ActorTurnPlan, right: ActorTurnPlan): number {
+  if (left.turnIndex !== right.turnIndex) {
+    return left.turnIndex - right.turnIndex;
+  }
+  const actor = left.actorId.localeCompare(right.actorId);
+  if (actor !== 0) {
+    return actor;
+  }
+  const plan = left.planId.localeCompare(right.planId);
+  if (plan !== 0) {
+    return plan;
+  }
+  return left.turnId.localeCompare(right.turnId);
+}
+
+function stripPrivatePayloadKeys(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(stripPrivatePayloadKeys);
+  }
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => !PRIVATE_PAYLOAD_KEY.test(key))
+      .map(([key, nested]) => [key, stripPrivatePayloadKeys(nested)]),
+  );
 }
 
 function captionFromPlan(plan: ActorTurnPlan): { caption: string; extraDropped: string[] } {

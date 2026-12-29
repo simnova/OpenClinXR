@@ -83,7 +83,7 @@ describe("a released debrief replays the timeline and fails closed when withdraw
       debriefArgs({ releaseId: "feedback_release:exam_run_local_001:1", examRunId: "exam_run_local_001", releasedAt: "2026-09-11T13:00:00.000Z", status: "active" }),
     );
     const serialized = JSON.stringify(evidence.learnerDebrief);
-    for (const token of ["\"rating\"", "not_met", "partially_met", "facultyScoreDraft", "faculty_only_annotation\" :"]) {
+    for (const token of ["\"rating\"", "not_met", "partially_met", "facultyScoreDraft", "faculty_only_annotation\" :", "replyMs", "replyFailure", "Reply took"]) {
       expect(serialized).not.toContain(token);
     }
     for (const station of evidence.learnerDebrief?.stations ?? []) {

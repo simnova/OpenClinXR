@@ -3,10 +3,6 @@
     ".": [
       "ASSEMBLED_EXAM_PHASE_BY_TYPE",
       "ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES",
-      "ActorTurnExecutionIdentity",
-      "ActorTurnExecutionLedgerRecord",
-      "ActorTurnModalityProvenance",
-      "AssembledActorTurnReplay",
       "AssembledExamPhase",
       "AssembledExamPhaseTransitionType",
       "AssembledExamReviewPacket",
@@ -28,7 +24,6 @@
       "ReviewerAttestationVerifier",
       "ReviewerEvidence",
       "ScenarioPublicationReadiness",
-      "assembleActorTurnReplay",
       "assembledExamReviewNotEvidenceFor",
       "buildAssembledExamReviewPacket",
       "buildCounterfactualCheckpoint",
@@ -37,10 +32,8 @@
       "buildFacultyScoreDraft",
       "buildReviewDecisionDraft",
       "buildReviewPacket",
-      "compareActorTurnExecutionRecords",
       "evaluateScenarioPublicationReadiness",
       "facultyBranchReplayFromTraceEvents",
-      "stripPrivateHiddenFactPayload",
       "submitScenarioBankForReview"
     ]
   }

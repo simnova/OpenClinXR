@@ -74,6 +74,38 @@ export function stripStageDirections(text: string): string {
   return spoken === "" && text.trim() !== "" ? "…" : spoken;
 }
 
+type ReplyFailureCode = "provider_error" | "timeout" | "guardrail_blocked";
+
+function classifyReplyFailure(error: unknown): "provider_error" | "timeout" {
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : "";
+  return name === "TimeoutError" || name === "AbortError" || /timed?\s*out|timeout/iu.test(message)
+    ? "timeout"
+    : "provider_error";
+}
+
+function replyFactsForResponse(
+  response: ActorResponseResult,
+  generatedSource: string,
+): { replyMs?: number; replyFailure?: ReplyFailureCode } {
+  const unmeasured = generatedSource === "capability-gateway" || response.provenance.providerId === "mock-model";
+  const latencyMs = response.provenance.latencyMs;
+  const replyMs = !unmeasured && typeof latencyMs === "number" && Number.isFinite(latencyMs) && latencyMs > 0
+    ? latencyMs
+    : undefined;
+  const guardrailBlocked = generatedSource !== "capability-gateway"
+    && (response.responseKind === "blocked_fallback"
+      || response.provenance.guardrail?.status === "blocked"
+      || response.provenance.safetyStatus === "blocked");
+  const carried = response.replyFailure === "provider_error" || response.replyFailure === "timeout" || response.replyFailure === "guardrail_blocked"
+    ? response.replyFailure
+    : undefined;
+  return {
+    ...(replyMs !== undefined ? { replyMs } : {}),
+    ...(guardrailBlocked ? { replyFailure: "guardrail_blocked" as const } : carried !== undefined ? { replyFailure: carried } : {}),
+  };
+}
+
 export type ActorTurnTraceAppend = (
   session: SessionRecord,
   input: {
@@ -229,7 +261,7 @@ export async function generateActorResponseFromContext(
       },
       policy: actorResponsePolicy,
     });
-  } catch {
+  } catch (error) {
     session.actorTurnInProgress = null;
     host.appendTrace(session, {
       eventType: "actor.response.failed",
@@ -239,6 +271,7 @@ export async function generateActorResponseFromContext(
       ...(primaryTag ? { tag: primaryTag } : {}),
       payload: {
         errorCode: "model_provider_error",
+        replyFailure: classifyReplyFailure(error),
         traceContextTags,
         durableEventRef: durableEventRef(session.run.stationRunId, session.nextSequence),
       },
@@ -393,6 +426,7 @@ async function finalizeCommittedActorTurn(args: {
         : {}),
     },
   });
+  const replyFacts = replyFactsForResponse(args.response, generatedSource);
   const generatedDurableRef = durableEventRef(session.run.stationRunId, session.nextSequence);
   const actorResponseEvent = host.appendTrace(session, {
     eventType: "actor.response.generated",
@@ -407,6 +441,7 @@ async function finalizeCommittedActorTurn(args: {
       provenance: boundResponse.provenance,
       durableEventRef: generatedDurableRef,
       actorTurnPlan: cleanPlan,
+      ...replyFacts,
       ...(bound.authoredBinding && !lockSpokenTextToPlan ? { authoredBinding: bound.authoredBinding } : {}),
     },
   });

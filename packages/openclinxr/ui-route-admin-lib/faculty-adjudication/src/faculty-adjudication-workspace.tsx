@@ -70,6 +70,22 @@ function patientNoteDurableRef(stationRunId: string, submittedAtSecond: number):
   return `durable://station-runs/${stationRunId}/patient-notes/${submittedAtSecond}`;
 }
 
+const REPLY_FAILURE_SENTENCES = {
+  provider_error: "The scripted fallback was used because the provider failed.",
+  timeout: "The scripted fallback was used because the provider timed out.",
+  guardrail_blocked: "The scripted fallback was used because the guardrail blocked the reply.",
+} as const;
+
+function replyFactsText(replay: {
+  replyMs?: number;
+  replyFailure?: keyof typeof REPLY_FAILURE_SENTENCES;
+}): string[] {
+  return [
+    ...(replay.replyMs !== undefined && replay.replyMs > 0 ? [`Reply took ${(replay.replyMs / 1000).toFixed(1)} s`] : []),
+    ...(replay.replyFailure !== undefined ? [REPLY_FAILURE_SENTENCES[replay.replyFailure]] : []),
+  ];
+}
+
 export function assembledExamStationReplaySliceFromPacketStation(
   station: AdminAssembledExamReviewPacket["stations"][number],
 ): AdminAssembledExamStationReplaySlice {
@@ -491,6 +507,9 @@ export function FacultyAdjudicationWorkspace({
                       <Typography.Text type="secondary">
                         {`plan ${replay.planId}; execution ${replay.execution ? replay.execution.interruption.kind : "missing"}; caption ${replay.caption}`}
                       </Typography.Text>
+                      {replyFactsText(replay).map((fact) => (
+                        <Typography.Text key={fact} type="secondary">{fact}</Typography.Text>
+                      ))}
                       <Typography.Text type="secondary">{actorTurnDurableRef(station.identity.stationRunId, replay.planId)}</Typography.Text>
                     </li>
                   ))
