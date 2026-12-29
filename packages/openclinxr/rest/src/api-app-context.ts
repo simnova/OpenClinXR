@@ -4,7 +4,6 @@ import type { AdminGraphqlScenario } from "@openclinxr/graphql";
 import type { AssembledExamReviewPacket } from "@openclinxr/review-workflow";
 import { createDefaultScenarioRuntime, type ScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { createTelemetryRecorder, type TelemetryRecorder } from "@openclinxr/telemetry";
-import { resolveBunRealtimeVoiceReplayOptions } from "./bun-realtime-voice-replay.js";
 import { createDefaultRealtimeVoiceGatewayPostureInput, isRecord } from "./api-support.js";
 import type {
   ApiAppOptions,
@@ -41,8 +40,6 @@ export type ApiAppContext = {
   readonly persistence: ApiPersistenceSink;
   /** Scripted-replies setting for per-scenario session runtimes (off by default). */
   readonly scriptedReplies: boolean;
-  /** Live-voice learner-interruption setting (same env as the realtime voice replay path). */
-  readonly liveVoiceInterruptionEnabled: boolean;
   readonly telemetry: TelemetryRecorder;
   readonly assetGenerationFacade: AssetGenerationCapabilityFacade;
   readonly realtimeVoiceGatewayPosture: ReturnType<typeof createDefaultRealtimeVoiceGatewayPostureInput>;
@@ -113,8 +110,6 @@ export function createApiAppContext(
     runtime,
     persistence,
     scriptedReplies: options.scriptedReplies ?? false,
-    liveVoiceInterruptionEnabled: options.liveVoiceInterruption
-      ?? resolveBunRealtimeVoiceReplayOptions(undefined, process.env) !== undefined,
     telemetry: options.telemetry ?? createTelemetryRecorder(),
     assetGenerationFacade: options.assetGenerationFacade ?? new AssetGenerationCapabilityFacade(),
     realtimeVoiceGatewayPosture:

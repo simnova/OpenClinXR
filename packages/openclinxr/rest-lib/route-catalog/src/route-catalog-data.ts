@@ -93,7 +93,6 @@ export const openClinXrRestRoutes = Object.freeze([
   route("actor-interaction-route", "POST", "/sessions/:stationRunId/actor-interaction-route", "xr-runtime", true),
   route("actor-response", "POST", "/sessions/:stationRunId/actor-response", "xr-runtime", true),
   route("voice-synthesis", "POST", "/sessions/:stationRunId/voice-synthesis", "xr-runtime", true),
-  route("interrupt-actor-turn", "POST", "/sessions/:stationRunId/actor-turn-interruption", "xr-runtime", true),
   route("submit-note", "POST", "/sessions/:stationRunId/note", "xr-runtime", true),
   route("review-replay-readiness-summary", "GET", "/sessions/:stationRunId/review-replay-readiness", "xr-runtime", true),
   route("review-packet", "GET", "/sessions/:stationRunId/review-packet", "xr-runtime", true),
