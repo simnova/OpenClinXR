@@ -43,6 +43,7 @@ export type ActorResponseResult = {
   responseKind: "spoken_actor_response" | "blocked_fallback";
   traceTags: string[];
   provenance: ModelProvenance;
+  replyFailure?: "provider_error" | "timeout" | "guardrail_blocked";
 };
 
 export interface ModelProviderAdapter {

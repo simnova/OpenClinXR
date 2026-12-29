@@ -275,22 +275,6 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "ActorTurnExecutionIdentity",
-        "kind": "type"
-      },
-      {
-        "name": "ActorTurnExecutionLedgerRecord",
-        "kind": "type"
-      },
-      {
-        "name": "ActorTurnModalityProvenance",
-        "kind": "type"
-      },
-      {
-        "name": "assembleActorTurnReplay",
-        "kind": "runtime"
-      },
-      {
         "name": "ASSEMBLED_EXAM_PHASE_BY_TYPE",
         "kind": "runtime"
       },
@@ -299,16 +283,8 @@
         "kind": "runtime"
       },
       {
-        "name": "AssembledActorTurnReplay",
-        "kind": "type"
-      },
-      {
         "name": "AssembledExamPhaseTransitionType",
         "kind": "type"
-      },
-      {
-        "name": "compareActorTurnExecutionRecords",
-        "kind": "runtime"
       },
       {
         "name": "FACULTY_SCORE_DRAFT_CLAIM_SCOPE",
@@ -325,10 +301,6 @@
       {
         "name": "ReviewDecisionDraft",
         "kind": "type"
-      },
-      {
-        "name": "stripPrivateHiddenFactPayload",
-        "kind": "runtime"
       }
     ]
   },

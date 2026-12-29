@@ -7,17 +7,6 @@
  */
 
 export type {
-  ActorTurnExecutionIdentity,
-  ActorTurnExecutionLedgerRecord,
-  ActorTurnModalityProvenance,
-  AssembledActorTurnReplay,
-} from "./assembled-actor-turn-replay.js";
-export {
-  assembleActorTurnReplay,
-  compareActorTurnExecutionRecords,
-  stripPrivateHiddenFactPayload,
-} from "./assembled-actor-turn-replay.js";
-export type {
   AssembledExamPhase,
   AssembledExamPhaseTransitionType,
   AssembledExamReviewPacket,

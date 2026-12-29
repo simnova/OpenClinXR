@@ -241,6 +241,12 @@ export const FacultyActorTurnReplaySchema = Type.Object({
   droppedTagLog: Type.Array(Type.String()),
   caption: Type.String(),
   prosodyNeutralized: Type.Boolean(),
+  replyMs: Type.Optional(Type.Number({ minimum: 0 })),
+  replyFailure: Type.Optional(Type.Union([
+    Type.Literal("provider_error"),
+    Type.Literal("timeout"),
+    Type.Literal("guardrail_blocked"),
+  ])),
   claimScope: Type.Literal("simulated_actor_behavior"),
   notEvidenceFor: Type.Array(Type.String({ minLength: 1 })),
 });

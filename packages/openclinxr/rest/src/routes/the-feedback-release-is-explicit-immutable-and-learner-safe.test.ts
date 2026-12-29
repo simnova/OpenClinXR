@@ -147,12 +147,71 @@ function canonicalPhaseTransitions(input: {
   );
 }
 
+function replyFactTraceEvents(stationRunId: string): AssembledExamReviewTraceInput[] {
+  const plan = {
+    planId: "plan_release_reply_001",
+    planVersion: 1,
+    turnId: "turn_release_reply_001",
+    stationRunId,
+    actorId: "patient_robert_hayes_v1",
+    respondingActorId: "patient_robert_hayes_v1",
+    turnIndex: 0,
+    spokenText: "It started on the stairs.",
+    spokenTextForTts: "It started on the stairs.",
+    dialogueEmotionFrom: "neutral",
+    dialogueEmotionTo: "anxious",
+    somaticEmotion: null,
+    eventKind: "learner_clinical_question",
+    eventKindSource: "classifier",
+    intensityBucket: "mid",
+    ageBand: "adult",
+    performancePlanId: "perf_anxious_adult_mid",
+    facePresetId: "face_anxious_adult",
+    posePresetId: "pose_upright_adult",
+    gestureClipIds: [],
+    prosody: { wrapTags: [], inlineTags: [], speed: 1, droppedTags: [] },
+    voiceId: "mock-robert-hayes",
+    languageProvenance: { fallbackUsed: true, providerId: "mock-model" },
+    claimScope: "simulated_actor_behavior",
+    notEvidenceFor: ["clinical_affect_inference", "empathy_score", "licensure"],
+  } as const;
+  const execution = {
+    planId: plan.planId,
+    turnId: plan.turnId,
+    interruption: { kind: "none" },
+    renderedProsodyTags: [],
+    droppedProsodyTags: [],
+    fallback: { language: true, tts: false },
+  } as const;
+  return [
+    {
+      stationRunId,
+      sequence: 2,
+      eventType: "actor.response.generated",
+      source: "model-gateway",
+      actorId: "patient_robert_hayes_v1",
+      atSecond: 120,
+      payload: { actorTurnPlan: plan, replyMs: 1800, replyFailure: "timeout" },
+    },
+    {
+      stationRunId,
+      sequence: 3,
+      eventType: "actor.turn.executed",
+      source: "voice-gateway",
+      actorId: "patient_robert_hayes_v1",
+      atSecond: 122,
+      payload: { actorTurnExecution: execution },
+    },
+  ];
+}
+
 function station(input: {
   stationRunId: string;
   scenarioId: string;
   stationOrder: number;
   advanceReason: string;
   blockers?: readonly string[];
+  replyFacts?: boolean;
 }): AssembledExamStationEvidenceInput {
   return {
     stationRunId: input.stationRunId,
@@ -167,6 +226,7 @@ function station(input: {
         source: "system",
         atSecond: 0,
       },
+      ...(input.replyFacts ? replyFactTraceEvents(input.stationRunId) : []),
       {
         stationRunId: input.stationRunId,
         sequence: 9,
@@ -198,7 +258,7 @@ function station(input: {
   };
 }
 
-function persistBody(blockers: readonly string[] = []): string {
+function persistBody(blockers: readonly string[] = [], withReplyFacts = false): string {
   return JSON.stringify({
     examRunId: EXAM_RUN_ID,
     learnerId: LEARNER_ID,
@@ -209,6 +269,7 @@ function persistBody(blockers: readonly string[] = []): string {
         stationOrder: 1,
         advanceReason: "patient_note_submitted_advancing",
         blockers,
+        replyFacts: withReplyFacts,
       }),
       station({
         stationRunId: PEDS_STATION_RUN_ID,
@@ -227,12 +288,13 @@ async function json(response: Response): Promise<Record<string, unknown>> {
 async function persistPacket(
   composed: ReturnType<typeof compose>,
   blockers: readonly string[] = [],
+  withReplyFacts = false,
 ): Promise<AssembledExamReviewPacket> {
   bindOwners(composed);
   const created = await composed.app.request(PACKET_PATH, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: persistBody(blockers),
+    body: persistBody(blockers, withReplyFacts),
   });
   expect(created.status).toBe(201);
   return created.json() as Promise<AssembledExamReviewPacket>;
@@ -337,10 +399,12 @@ describe("faculty feedback release is explicit, immutable, and learner-safe", ()
 
   it("serves the learner a projection with no hidden case truth or faculty annotations", async () => {
     const composed = compose();
-    const packet = await persistPacket(composed);
+    const packet = await persistPacket(composed, [], true);
     const digest = packetDigest(packet);
     expect(JSON.stringify(packet)).toContain("facultyScoreDraft");
     expect(JSON.stringify(packet)).toContain(FACULTY_COMMENT);
+    expect(JSON.stringify(packet)).toContain("\"replyMs\":1800");
+    expect(JSON.stringify(packet)).toContain("\"replyFailure\":\"timeout\"");
 
     expect((await finalizeDisposition(composed, digest)).status).toBe(201);
     const released = await composed.app.request(RELEASE_PATH, {
@@ -377,6 +441,10 @@ describe("faculty feedback release is explicit, immutable, and learner-safe", ()
     for (const token of LEARNER_UNSAFE) {
       expect(serialized).not.toContain(token);
     }
+    expect(serialized).not.toContain("replyMs");
+    expect(serialized).not.toContain("replyFailure");
+    expect(serialized).not.toContain("Reply took");
+    expect(serialized).not.toContain("scripted fallback");
 
     const facultyGet = await composed.app.request(RELEASE_PATH);
     expect(facultyGet.status).toBe(200);
