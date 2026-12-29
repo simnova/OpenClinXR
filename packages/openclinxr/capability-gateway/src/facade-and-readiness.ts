@@ -1,4 +1,3 @@
-import { type ProviderHealth, validateProviderHealth } from "@cellix/provider-contracts";
 import type {
   RuntimeProfile,
   RuntimeProviderProfileKind,
@@ -16,8 +15,6 @@ import type {
   ProviderGateDomain,
   ProviderGatePath,
   ProviderGateMetadata,
-  RuntimeCapabilityRequest,
-  RuntimeCapabilityAdapter,
 } from "./types.js";
 import {
   buildProviderGateMetadata,
@@ -30,44 +27,6 @@ import {
   facadeForCapability,
   executableWorkerControls,
 } from "./internal.js";
-
-export class RuntimeCapabilityFacade {
-  constructor(private readonly adapters: RuntimeCapabilityAdapter[]) {}
-
-  async health(profile: RuntimeProfile): Promise<ProviderHealth[]> {
-    return Promise.all(
-      this.adapters
-        .filter((adapter) => adapter.binding.profile === profile)
-        .map((adapter) => adapter.health()),
-    );
-  }
-
-  async execute<TPayload = unknown, TResult = unknown>(
-    request: RuntimeCapabilityRequest<TPayload>,
-  ): Promise<TResult> {
-    const adapter = await this.firstReadyAdapter(request.profile, request.capabilityId);
-    return adapter.execute(request) as Promise<TResult>;
-  }
-
-  private async firstReadyAdapter(
-    profile: RuntimeProfile,
-    capabilityId: CapabilityId,
-  ): Promise<RuntimeCapabilityAdapter> {
-    for (const adapter of this.adapters) {
-      if (adapter.binding.profile !== profile || adapter.binding.capabilityId !== capabilityId) {
-        continue;
-      }
-
-      const health = await adapter.health();
-      if (validateProviderHealth(health).ok && health.status === "ready") {
-        return adapter;
-      }
-    }
-
-    throw new Error(`No ready capability provider for ${profile}:${capabilityId}`);
-  }
-}
-
 
 export function evaluateRuntimeProviderReadinessSurface(
   matrix: CapabilityRoutingMatrix,

@@ -1,8 +1,5 @@
-import type { ProviderHealth } from "@cellix/provider-contracts";
 import { describe, expect, it } from "vitest";
-import { buildOpenClinXrCapabilityRoutingMatrix, evaluateRuntimeProviderReadinessSurface } from "./index.js";
-import { RuntimeCapabilityFacade } from "./facade-and-readiness.js";
-import type { CapabilityProviderBinding, RuntimeCapabilityAdapter, RuntimeCapabilityRequest } from "./types.js";
+import { buildOpenClinXrCapabilityRoutingMatrix, evaluateRuntimeProviderReadinessSurface } from "@openclinxr/capability-gateway";
 
 describe("OpenClinXR runtime capability gateway", () => {
   it("defines provider-swappable bindings for every required capability in every runtime profile", () => {
@@ -284,72 +281,17 @@ describe("OpenClinXR runtime capability gateway", () => {
     expect(["main-api-tunnel", "internal-sidecar-http", "local-executable-worker"]).toContain(binding!.transport);
   });
 
-  it("routes execution through the first ready provider for a profile and capability", async () => {
-    const matrix = buildOpenClinXrCapabilityRoutingMatrix();
-    const modelBinding = matrix.bindings.find((binding) =>
-      binding.profile === "local-development" && binding.capabilityId === "model-dialogue"
-    );
-    if (!modelBinding) {
-      throw new Error("Missing local-development model binding");
-    }
-    const facade = new RuntimeCapabilityFacade([
-      new StaticCapabilityAdapter({ ...modelBinding, providerId: "blocked-model" }, { providerId: "blocked-model", status: "blocked" }),
-      new StaticCapabilityAdapter(modelBinding, { providerId: modelBinding.providerId, status: "ready" }, { text: "mock response" }),
-    ]);
-
-    await expect(facade.execute({
-      profile: "local-development",
-      capabilityId: "model-dialogue",
-      payload: { learnerUtterance: "When did the pain start?" },
-    })).resolves.toEqual({ text: "mock response" });
-  });
-
-  it("skips contradictory ready provider health with blockers", async () => {
-    const matrix = buildOpenClinXrCapabilityRoutingMatrix();
-    const modelBinding = matrix.bindings.find((binding) =>
-      binding.profile === "local-development" && binding.capabilityId === "model-dialogue"
-    );
-    if (!modelBinding) {
-      throw new Error("Missing local-development model binding");
-    }
-    const facade = new RuntimeCapabilityFacade([
-      new StaticCapabilityAdapter(
-        { ...modelBinding, providerId: "contradictory-ready-model" },
-        { providerId: "contradictory-ready-model", status: "ready", blockers: ["runtime_still_blocked"] },
-      ),
-      new StaticCapabilityAdapter(modelBinding, { providerId: modelBinding.providerId, status: "ready" }, { text: "validated mock response" }),
-    ]);
-
-    await expect(facade.execute({
-      profile: "local-development",
-      capabilityId: "model-dialogue",
-      payload: { learnerUtterance: "When did the pain start?" },
-    })).resolves.toEqual({ text: "validated mock response" });
-  });
 });
 
+type CapabilityBindings = ReturnType<typeof buildOpenClinXrCapabilityRoutingMatrix>["bindings"];
+
 function providerFor(
-  bindings: CapabilityProviderBinding[],
-  profile: CapabilityProviderBinding["profile"],
-  capabilityId: CapabilityProviderBinding["capabilityId"],
+  bindings: CapabilityBindings,
+  profile: CapabilityBindings[number]["profile"],
+  capabilityId: CapabilityBindings[number]["capabilityId"],
 ): string | undefined {
   return bindings.find((binding) =>
     binding.profile === profile && binding.capabilityId === capabilityId
   )?.providerId;
 }
 
-class StaticCapabilityAdapter implements RuntimeCapabilityAdapter {
-  constructor(
-    readonly binding: CapabilityProviderBinding,
-    private readonly providerHealth: ProviderHealth,
-    private readonly result: unknown = {},
-  ) {}
-
-  async health(): Promise<ProviderHealth> {
-    return this.providerHealth;
-  }
-
-  async execute(_request: RuntimeCapabilityRequest): Promise<unknown> {
-    return this.result;
-  }
-}

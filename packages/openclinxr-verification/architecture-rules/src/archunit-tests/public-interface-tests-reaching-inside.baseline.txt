@@ -38,10 +38,6 @@ packages/openclinxr/asset-registry/src/physician-cast-constant.test.ts
 packages/openclinxr/asset-registry/src/runtime-bundles.test.ts
 packages/openclinxr/asset-registry/src/the-declared-equipment-resolves-a-trellis-bake-url.test.ts
 packages/openclinxr/asset-registry/src/the-monitor-visibility-has-two-failures.test.ts
-packages/openclinxr/capability-gateway/src/asset-generation-jobs.test.ts
-packages/openclinxr/capability-gateway/src/azure-storage-queue-client.test.ts
-packages/openclinxr/capability-gateway/src/capability-gateway.test.ts
-packages/openclinxr/capability-gateway/src/deterministic-dialogue-adapter.test.ts
 packages/openclinxr/conversation-policy/src/barge-in.test.ts
 packages/openclinxr/conversation-policy/src/emotion-engine.test.ts
 packages/openclinxr/conversation-policy/src/emotion-event-classifier-holds-on-unknown.test.ts

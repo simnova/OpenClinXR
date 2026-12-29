@@ -11,6 +11,15 @@ import {
   buildSharedAssetLibraryReusePolicy,
   resolveSharedAssetLibraryLookupKey,
 } from "./shared-asset-library-lookup.js";
+import type {
+  EncounterAssetGenerationQueueClient,
+  EncounterAssetGenerationQueueMessageEnvelope,
+} from "@capability-gateway-lib/azure-queue";
+
+export type {
+  EncounterAssetGenerationQueueClient,
+  EncounterAssetGenerationQueueMessageEnvelope,
+} from "@capability-gateway-lib/azure-queue";
 
 export { createDeterministicAssetGenerationAdapter } from "./deterministic-asset-adapter.js";
 
@@ -242,28 +251,6 @@ export type EncounterSharedAssetLibraryReusePolicy = {
   cacheDisposition: "lookup_before_generate";
 };
 
-export type EncounterHumanoidRemediationDimension =
-  | "gaze"
-  | "mouth_viseme"
-  | "pose"
-  | "posture_collision"
-  | "clothing"
-  | "shared_asset_reuse";
-
-export type EncounterProviderDisabledRemediationPlanningMetadata = {
-  schemaVersion: "openclinxr.provider-disabled-remediation-planning-metadata.v1";
-  dimension: EncounterHumanoidRemediationDimension;
-  actorRole?: string;
-  sharedAssetLookupKey: string;
-  sourceBlockerRefs: string[];
-  requiredSignalRefs: string[];
-  providerExecutionBoundary: EncounterGenerationModelProviderPolicy & {
-    disabledReason: "operator_approval_or_runtime_evidence_required_before_provider_execution";
-  };
-  acceptanceCriteria: string[];
-  notEvidenceFor: Array<"production_asset_readiness" | "quest_readiness" | "clinical_validity" | "scoring_validity">;
-};
-
 export type EncounterGenerationWorkOrder = {
   workOrderId: string;
   scenarioId: string;
@@ -319,30 +306,6 @@ export type EncounterWorkerMaterializationPlan = {
   productionReadinessClaimed: false;
   notEvidenceFor: Array<"production_asset_readiness" | "quest_readiness" | "clinical_validity" | "scoring_validity">;
   claimBoundary: "planned_metadata_only";
-};
-
-export type VisualQaRemediationLoopReadinessInput = {
-  category: string;
-  blockerIds: string[];
-  remediationDimension?: EncounterHumanoidRemediationDimension;
-  actorRole?: string;
-  requiredSignalRefs?: string[];
-  targetKinds: EncounterGenerationWorkOrderTargetKind[];
-  capabilityIds: AssetGenerationCapabilityId[];
-  workOrderRefs: string[];
-  recommendedWorkerActions: string[];
-};
-
-export type VisualQaRemediationWorkOrderPlan = {
-  schemaVersion: "openclinxr.visual-qa-remediation-work-order-plan.v1";
-  scenarioId: string;
-  sourceEvidenceRef: string;
-  category: string;
-  blockerIds: string[];
-  recommendedWorkerActions: string[];
-  temporalEvidenceBoundary: "metadata_only_not_quest_or_production_claims";
-  providerDisabledPlanningMetadata: EncounterProviderDisabledRemediationPlanningMetadata;
-  workOrder: EncounterGenerationWorkOrder;
 };
 
 export type AzureStorageQueueEncounterAssetMessage = {
@@ -483,18 +446,6 @@ export type EncounterAssetGenerationPublicationTargets = {
   learnerRuntimeBundleMongoCollection: "learner_runtime_asset_bundles";
   jobStateMongoCollection: "encounter_asset_generation_jobs";
 };
-
-export type EncounterAssetGenerationQueueMessageEnvelope = {
-  messageId: string;
-  popReceipt: string;
-  messageText: string;
-  dequeueCount?: number;
-};
-
-export interface EncounterAssetGenerationQueueClient {
-  receiveEncounterAssetGenerationMessage(): Promise<EncounterAssetGenerationQueueMessageEnvelope | undefined>;
-  deleteEncounterAssetGenerationMessage(messageId: string, popReceipt: string): Promise<void>;
-}
 
 export type EncounterAssetGenerationQueueProcessingResult =
   | {
@@ -1499,159 +1450,6 @@ function normalizeActorRole(value: string): string {
   return value.trim().toLowerCase();
 }
 
-export function buildVisualQaRemediationWorkOrderPlans(input: {
-  requestId: string;
-  encounterId: string;
-  scenarioId: string;
-  sourceEvidenceRef: string;
-  encounterDefinitionRef: EncounterExecutableAssetGenerationRequest["encounterDefinitionRef"];
-  targetAssetStore: EncounterExecutableAssetGenerationRequest["targetAssetStore"];
-  persistenceTarget: EncounterExecutableAssetGenerationRequest["persistenceTarget"];
-  remediationInputs: VisualQaRemediationLoopReadinessInput[];
-  notEvidenceFor?: EncounterGenerationWorkOrder["notEvidenceFor"];
-}): VisualQaRemediationWorkOrderPlan[] {
-  const notEvidenceFor: EncounterGenerationWorkOrder["notEvidenceFor"] = input.notEvidenceFor ?? [
-    "production_asset_readiness",
-    "quest_readiness",
-    "clinical_validity",
-    "scoring_validity",
-  ];
-  const encounterDefinitionRefPath = input.encounterDefinitionRef.storeKind === "mongoose" || input.encounterDefinitionRef.storeKind === "mongodb"
-    ? `mongoose://${input.encounterDefinitionRef.collectionName ?? "scenario_definitions"}/${input.encounterDefinitionRef.documentId ?? input.scenarioId}`
-    : input.encounterDefinitionRef.storeKind === "blob"
-      ? `blob://${input.encounterDefinitionRef.blobName ?? input.scenarioId}`
-      : `inline://${input.scenarioId}`;
-  const modelProviderPolicy: EncounterGenerationModelProviderPolicy = {
-    executionStatus: "metadata_only_not_executed",
-    allowPaidCloudApis: false,
-    allowExternalNetwork: false,
-    secretsRequired: false,
-    providerRoutesRequireExplicitApproval: true,
-  };
-
-  return input.remediationInputs.map<VisualQaRemediationWorkOrderPlan>((remediationInput) => {
-    const targetKind = remediationInput.targetKinds[0];
-    const capabilityId = remediationInput.capabilityIds[0];
-    if (!targetKind || !capabilityId) {
-      throw new Error("Visual QA remediation inputs require at least one target kind and capability id");
-    }
-
-    const lookupKey = buildSharedAssetLibraryLookupKey({
-      scenarioId: input.scenarioId,
-      targetKind,
-      semanticInputs: [
-        remediationInput.category,
-        ...remediationInput.blockerIds,
-        ...remediationInput.recommendedWorkerActions,
-      ],
-    });
-    const remediationDimension = remediationInput.remediationDimension ?? remediationDimensionForVisualQaCategory(remediationInput.category);
-    const workOrderId = `${input.requestId}:${safeWorkOrderSegment(remediationInput.category)}:${safeWorkOrderSegment(targetKind)}:${safeWorkOrderSegment(capabilityId)}`;
-    const providerDisabledPlanningMetadata: EncounterProviderDisabledRemediationPlanningMetadata = {
-      schemaVersion: "openclinxr.provider-disabled-remediation-planning-metadata.v1",
-      dimension: remediationDimension,
-      ...(remediationInput.actorRole ? { actorRole: remediationInput.actorRole } : {}),
-      sharedAssetLookupKey: lookupKey,
-      sourceBlockerRefs: [...remediationInput.blockerIds],
-      requiredSignalRefs: remediationInput.requiredSignalRefs?.length
-        ? [...remediationInput.requiredSignalRefs]
-        : requiredSignalRefsForHumanoidRemediationDimension(remediationDimension),
-      providerExecutionBoundary: {
-        ...modelProviderPolicy,
-        disabledReason: "operator_approval_or_runtime_evidence_required_before_provider_execution",
-      },
-      acceptanceCriteria: acceptanceCriteriaForHumanoidRemediationDimension(remediationDimension),
-      notEvidenceFor: [...notEvidenceFor],
-    };
-    const workOrder: EncounterGenerationWorkOrder = {
-      workOrderId,
-      scenarioId: input.scenarioId,
-      encounterId: input.encounterId,
-      targetKind,
-      capabilityId,
-      providerRoute: providerRouteForVisualQaRemediation(targetKind),
-      providerRoutingPreference: providerRoutingPreferenceForVisualQaRemediation(targetKind),
-      modelProviderPolicy,
-      sharedAssetLibraryReuse: buildSharedAssetLibraryReusePolicy({
-        targetAssetStore: input.targetAssetStore,
-      }, lookupKey),
-      inputRefs: [
-        encounterDefinitionRefPath,
-        input.sourceEvidenceRef,
-        `visual-qa-loop-readiness://${input.scenarioId}/${safeWorkOrderSegment(remediationInput.category)}`,
-        `visual-qa-remediation-input://${input.scenarioId}/${safeWorkOrderSegment(remediationInput.category)}`,
-        ...remediationInput.workOrderRefs,
-        `shared-asset-library-lookup://${lookupKey}`,
-      ],
-      outputRefs: [
-        `blob://${input.targetAssetStore.containerName}/${input.targetAssetStore.blobPrefix}visual-feedback/${safeWorkOrderSegment(remediationInput.category)}-${safeWorkOrderSegment(targetKind)}-${safeWorkOrderSegment(capabilityId)}.work-order-plan.json`,
-        `mongoose://${input.persistenceTarget.collectionName}/${input.requestId}/visualRemediationWorkOrderPlans/${safeWorkOrderSegment(remediationInput.category)}-${safeWorkOrderSegment(targetKind)}-${safeWorkOrderSegment(capabilityId)}`,
-        `blob://${input.targetAssetStore.containerName}/shared-encounter-assets/${lookupKey}/work-order-plan.json`,
-      ],
-      evidenceGateRefs: ["visual_qa_evidence"],
-      visualQaBlockerRefs: [...remediationInput.blockerIds],
-      acceptanceCriteria: [
-        "normalized_visual_remediation_inputs_are_preserved_as_asset_planning_inputs",
-        "work_order_planning_stays_metadata_only_without_quest_or_production_claims",
-        "temporal_evidence_boundaries_remain_metadata_only_until_new_evidence_closes_the_blockers",
-      ],
-      notEvidenceFor: [...notEvidenceFor],
-    };
-
-    return {
-      schemaVersion: "openclinxr.visual-qa-remediation-work-order-plan.v1",
-      scenarioId: input.scenarioId,
-      sourceEvidenceRef: input.sourceEvidenceRef,
-      category: remediationInput.category,
-      blockerIds: [...remediationInput.blockerIds],
-      recommendedWorkerActions: [...remediationInput.recommendedWorkerActions],
-      temporalEvidenceBoundary: "metadata_only_not_quest_or_production_claims",
-      providerDisabledPlanningMetadata,
-      workOrder,
-    };
-  });
-}
-
-export function buildDefaultHumanoidRemediationLoopInputs(input: {
-  actorRole: string;
-  workOrderRefs: string[];
-}): VisualQaRemediationLoopReadinessInput[] {
-  const targetKindsByDimension: Record<EncounterHumanoidRemediationDimension, EncounterGenerationWorkOrderTargetKind[]> = {
-    gaze: ["facial_lipsync_gaze_animation"],
-    mouth_viseme: ["facial_lipsync_gaze_animation"],
-    pose: ["role_idle_animation_glb"],
-    posture_collision: ["role_idle_animation_glb"],
-    clothing: ["role_specific_humanoid_glb"],
-    shared_asset_reuse: ["visual_feedback_closure"],
-  };
-  const capabilityByDimension: Record<EncounterHumanoidRemediationDimension, AssetGenerationCapabilityId[]> = {
-    gaze: ["animation-generation"],
-    mouth_viseme: ["animation-generation"],
-    pose: ["animation-generation"],
-    posture_collision: ["asset-bake"],
-    clothing: ["character-generation"],
-    shared_asset_reuse: ["asset-bake"],
-  };
-  return ([
-    "gaze",
-    "mouth_viseme",
-    "pose",
-    "posture_collision",
-    "clothing",
-    "shared_asset_reuse",
-  ] as const).map((dimension) => ({
-    category: `${input.actorRole}_${dimension}_remediation`,
-    blockerIds: blockerRefsForHumanoidRemediationDimension(dimension),
-    remediationDimension: dimension,
-    actorRole: input.actorRole,
-    requiredSignalRefs: requiredSignalRefsForHumanoidRemediationDimension(dimension),
-    targetKinds: targetKindsByDimension[dimension],
-    capabilityIds: capabilityByDimension[dimension],
-    workOrderRefs: [...input.workOrderRefs],
-    recommendedWorkerActions: workerActionsForHumanoidRemediationDimension(dimension),
-  }));
-}
-
 function runDefaultEncounterAssetGenerationStage(
   input: EncounterAssetGenerationStageHandlerInput,
 ): EncounterAssetGenerationStageHandlerResult {
@@ -1831,117 +1629,6 @@ function sharedAssetLibraryCacheNotEvidenceFor(): EncounterSharedAssetLibraryCac
     "quest_readiness",
     "clinical_validity",
     "scoring_validity",
-  ];
-}
-
-function providerRouteForVisualQaRemediation(
-  targetKind: EncounterGenerationWorkOrderTargetKind,
-): EncounterGenerationProviderRoute {
-  if (targetKind === "visual_feedback_closure") {
-    return "deterministic-mock";
-  }
-  if (targetKind === "role_idle_animation_glb" || targetKind === "facial_lipsync_gaze_animation") {
-    return "local-runtime-planned";
-  }
-  return "open-source-local-model-planned";
-}
-
-function providerRoutingPreferenceForVisualQaRemediation(
-  targetKind: EncounterGenerationWorkOrderTargetKind,
-): EncounterGenerationProviderRoutingPreference[] {
-  if (targetKind === "visual_feedback_closure") {
-    return [
-      "local_open_vlm_if_available",
-      "frontier_cloud_vlm_requires_approval",
-      "deterministic_fixture",
-    ];
-  }
-  if (targetKind === "role_idle_animation_glb" || targetKind === "facial_lipsync_gaze_animation") {
-    return [
-      "blender_mixamo_style_rigging_fallback",
-      "meshy_cloud_requires_approval",
-    ];
-  }
-  if (targetKind === "medical_equipment_glb") {
-    return [
-      "hunyuan3d_local",
-      "meshy_cloud_requires_approval",
-      "tripo_cloud_requires_approval",
-    ];
-  }
-  return [
-    "meshy_cloud_requires_approval",
-    "hunyuan3d_local",
-    "blender_mixamo_style_rigging_fallback",
-  ];
-}
-
-function remediationDimensionForVisualQaCategory(category: string): EncounterHumanoidRemediationDimension {
-  const normalized = category.toLowerCase();
-  if (normalized.includes("gaze") || normalized.includes("eye")) return "gaze";
-  if (normalized.includes("mouth") || normalized.includes("viseme") || normalized.includes("lip")) return "mouth_viseme";
-  if (normalized.includes("collision") || normalized.includes("ragdoll") || normalized.includes("posture")) return "posture_collision";
-  if (normalized.includes("cloth") || normalized.includes("skin") || normalized.includes("hair")) return "clothing";
-  if (normalized.includes("shared") || normalized.includes("cache") || normalized.includes("reuse")) return "shared_asset_reuse";
-  return "pose";
-}
-
-function requiredSignalRefsForHumanoidRemediationDimension(
-  dimension: EncounterHumanoidRemediationDimension,
-): string[] {
-  const refs: Record<EncounterHumanoidRemediationDimension, string[]> = {
-    gaze: ["dialogue_viseme_and_gaze_mapping", "gaze_blink_control_map", "speaker_targeting"],
-    mouth_viseme: ["viseme_phoneme_map", "lip_sync_timing_evidence", "viseme_phoneme_alignment_review"],
-    pose: ["clinical_idle_animation", "authored_clinical_idle_pose_runtime_cue", "conversation_animation"],
-    posture_collision: ["collision_proxy_manifest", "ragdoll_interaction_proxy", "movement_must_preserve_clinical_spatial_blocking"],
-    clothing: ["hair_clothing_skin_provenance", "role_appropriate_clothing", "clothing_matches_encounter_role_and_clinical_context"],
-    shared_asset_reuse: ["shared_asset_lookup_key", "evidence_gate_compatible_cache_reuse", "lru_cache_reuse_decision"],
-  };
-  return [...refs[dimension]];
-}
-
-function blockerRefsForHumanoidRemediationDimension(
-  dimension: EncounterHumanoidRemediationDimension,
-): string[] {
-  const refs: Record<EncounterHumanoidRemediationDimension, string[]> = {
-    gaze: ["gaze_target_quality_not_reviewed"],
-    mouth_viseme: ["mouth_viseme_quality_not_reviewed"],
-    pose: ["pose_quality_not_reviewed"],
-    posture_collision: ["collision_interaction_proxy_not_reviewed"],
-    clothing: ["pose_clothing_skin_hair_quality_not_reviewed"],
-    shared_asset_reuse: ["shared_asset_reuse_evidence_gate_compatibility_not_reviewed"],
-  };
-  return [...refs[dimension]];
-}
-
-function workerActionsForHumanoidRemediationDimension(
-  dimension: EncounterHumanoidRemediationDimension,
-): string[] {
-  const actions: Record<EncounterHumanoidRemediationDimension, string[]> = {
-    gaze: ["plan_actor_targeted_gaze_tracks", "preserve_speaker_targeting_evidence_refs"],
-    mouth_viseme: ["plan_dialogue_viseme_timing_tracks", "preserve_phoneme_alignment_review_refs"],
-    pose: ["plan_clinical_idle_and_conversation_pose_tracks", "preserve_pose_review_refs"],
-    posture_collision: ["plan_collision_proxy_and_ragdoll_interaction_refs", "preserve_contact_safety_review_refs"],
-    clothing: ["plan_role_appropriate_clothing_skin_hair_refs", "preserve_license_and_provenance_refs"],
-    shared_asset_reuse: ["plan_shared_asset_lookup_before_generation", "preserve_evidence_gate_compatible_lru_reuse_refs"],
-  };
-  return [...actions[dimension]];
-}
-
-function acceptanceCriteriaForHumanoidRemediationDimension(
-  dimension: EncounterHumanoidRemediationDimension,
-): string[] {
-  const criteria: Record<EncounterHumanoidRemediationDimension, string[]> = {
-    gaze: ["gaze_plan_targets_current_speaker_or_learner_without_claiming_runtime_quality"],
-    mouth_viseme: ["mouth_viseme_plan_preserves_dialogue_timing_without_claiming_lip_sync_quality"],
-    pose: ["pose_plan_preserves_clinical_role_context_without_claiming_animation_quality"],
-    posture_collision: ["posture_collision_plan_preserves_proxy_requirements_without_claiming_physics_quality"],
-    clothing: ["clothing_plan_preserves_role_and_license_context_without_claiming_visual_quality"],
-    shared_asset_reuse: ["shared_asset_reuse_plan_requires_evidence_gate_compatible_cache_reuse_before_regeneration"],
-  };
-  return [
-    ...criteria[dimension],
-    "provider_execution_remains_disabled_until_operator_approval_and_runtime_evidence_exist",
   ];
 }
 

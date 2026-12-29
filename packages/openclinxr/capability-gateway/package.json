@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@azure/storage-queue": "^12.29.0",
+    "@capability-gateway-lib/azure-queue": "workspace:*",
     "@cellix/provider-contracts": "workspace:*",
     "@openclinxr/motion-compiler": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*"

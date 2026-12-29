@@ -4,9 +4,8 @@ import {
   createDeterministicDialogueAdapter,
   type AuthoredDialogueCatalog,
   type DeterministicDialogueRequestPayload,
-} from "./deterministic-dialogue-adapter.js";
-import { buildOpenClinXrCapabilityRoutingMatrix } from "./index.js";
-import { RuntimeCapabilityFacade } from "./facade-and-readiness.js";
+} from "@openclinxr/capability-gateway";
+import { buildOpenClinXrCapabilityRoutingMatrix } from "@openclinxr/capability-gateway";
 
 const catalog: AuthoredDialogueCatalog = {
   scenarios: [
@@ -218,13 +217,11 @@ describe("deterministic dialogue adapter", () => {
     })).rejects.toThrow(/fabricated_provider_claim:grok-reasoning-provider/);
   });
 
-  it("executes through the runtime capability facade for local-development model-dialogue", async () => {
+  it("executes directly for local-development model-dialogue", async () => {
     const binding = localDevelopmentDialogueBinding();
-    const facade = new RuntimeCapabilityFacade([
-      createDeterministicDialogueAdapter(binding, catalog),
-    ]);
+    const adapter = createDeterministicDialogueAdapter(binding, catalog);
 
-    const plan = await facade.execute({
+    const plan = await adapter.execute({
       profile: "local-development",
       capabilityId: "model-dialogue",
       payload: onsetRequest,

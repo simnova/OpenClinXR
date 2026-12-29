@@ -215,6 +215,9 @@
       "path": "./packages/openclinxr/auth"
     },
     {
+      "path": "./packages/openclinxr/capability-gateway-lib/azure-queue"
+    },
+    {
       "path": "./packages/openclinxr/capability-gateway"
     },
     {

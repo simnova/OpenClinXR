@@ -48,16 +48,6 @@
         "via": "own-test"
       },
       {
-        "name": "buildVisualQaRemediationWorkOrderPlans",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "createDeterministicAssetGenerationAdapter",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "createEncounterAssetGenerationQueueMessage",
         "kind": "runtime",
         "via": "own-test"

@@ -1,8 +1,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type AssetGenerationJobRequest, type AssetGenerationWorkerAdapter, type AssetGenerationWorkerResult, buildDefaultHumanoidRemediationLoopInputs, buildEncounterAssetGenerationEvidenceGateRefs, buildVisualQaRemediationWorkOrderPlans, type CommandRunner, createDeterministicAssetGenerationAdapter } from "./asset-generation-jobs.js";
-import { AssetGenerationCapabilityFacade, buildEncounterAssetGenerationPlan, buildEncounterAssetGenerationPublicationTargets, createEncounterAssetGenerationQueueMessage, decodeAzureStorageQueueMessage, type EncounterAssetGenerationQueueClient, type EncounterExecutableAssetGenerationRequest, type EncounterHumanoidRealismRequirements, encodeAzureStorageQueueMessage, processEncounterAssetGenerationQueueMessage, processNextEncounterAssetGenerationQueueMessage } from "./index.js";
+import { AssetGenerationCapabilityFacade, buildEncounterAssetGenerationPlan, buildEncounterAssetGenerationPublicationTargets, createEncounterAssetGenerationQueueMessage, decodeAzureStorageQueueMessage, type EncounterAssetGenerationQueueClient, type EncounterExecutableAssetGenerationRequest, type EncounterHumanoidRealismRequirements, encodeAzureStorageQueueMessage, processEncounterAssetGenerationQueueMessage, processNextEncounterAssetGenerationQueueMessage } from "@openclinxr/capability-gateway";
+
+/** Worker/job shapes derived from the published facade's own signatures. */
+type FacadeOptions = NonNullable<ConstructorParameters<typeof AssetGenerationCapabilityFacade>[0]>;
+type AssetGenerationWorkerAdapter = NonNullable<FacadeOptions["adapters"]>[number];
+type CommandRunner = NonNullable<FacadeOptions["commandRunner"]>;
+type AssetGenerationWorkerResult = Awaited<ReturnType<AssetGenerationWorkerAdapter["run"]>>;
+type AssetGenerationJobRequest = Parameters<AssetGenerationCapabilityFacade["submit"]>[0];
 
 describe("asset-generation job facade", () => {
   it("creates Azure Storage Queue messages for long-running executable encounter generation", () => {
@@ -243,54 +249,6 @@ describe("asset-generation job facade", () => {
         ]),
       }),
     ]));
-  });
-
-  it("builds provider-disabled humanoid remediation planning metadata across realism dimensions", () => {
-    const plans = buildVisualQaRemediationWorkOrderPlans({
-      requestId: "encounter_assets_ed_chest_pain_001",
-      encounterId: "encounter_1",
-      scenarioId: "ed_chest_pain_priority_v1",
-      sourceEvidenceRef: "visual-qa-evidence://ed/latest",
-      encounterDefinitionRef: {
-        storeKind: "mongoose",
-        collectionName: "scenario_definitions",
-        documentId: "scenario_ed_chest_pain_v1",
-      },
-      targetAssetStore: {
-        storeKind: "azurite_blob",
-        containerName: "openclinxr-assets",
-        blobPrefix: "scenario-assets/ed_chest_pain_priority_v1/encounter_1/",
-      },
-      persistenceTarget: {
-        storeKind: "mongoose",
-        collectionName: "encounter_asset_generation_jobs",
-      },
-      remediationInputs: buildDefaultHumanoidRemediationLoopInputs({
-        actorRole: "patient",
-        workOrderRefs: ["encounter_assets_ed_chest_pain_001:patient:role-specific-humanoid"],
-      }),
-    });
-
-    expect(plans.map((plan) => plan.providerDisabledPlanningMetadata.dimension)).toEqual([
-      "gaze",
-      "mouth_viseme",
-      "pose",
-      "posture_collision",
-      "clothing",
-      "shared_asset_reuse",
-    ]);
-    expect(plans.every((plan) =>
-      plan.providerDisabledPlanningMetadata.providerExecutionBoundary.executionStatus === "metadata_only_not_executed"
-      && plan.providerDisabledPlanningMetadata.providerExecutionBoundary.allowPaidCloudApis === false
-      && plan.providerDisabledPlanningMetadata.providerExecutionBoundary.allowExternalNetwork === false
-      && plan.providerDisabledPlanningMetadata.providerExecutionBoundary.providerRoutesRequireExplicitApproval === true
-      && plan.providerDisabledPlanningMetadata.notEvidenceFor.includes("quest_readiness")
-      && plan.providerDisabledPlanningMetadata.notEvidenceFor.includes("production_asset_readiness")
-    )).toBe(true);
-    expect(plans.find((plan) => plan.providerDisabledPlanningMetadata.dimension === "gaze")?.providerDisabledPlanningMetadata.requiredSignalRefs)
-      .toEqual(expect.arrayContaining(["speaker_targeting", "gaze_blink_control_map"]));
-    expect(plans.find((plan) => plan.providerDisabledPlanningMetadata.dimension === "shared_asset_reuse")?.providerDisabledPlanningMetadata.acceptanceCriteria)
-      .toEqual(expect.arrayContaining(["shared_asset_reuse_plan_requires_evidence_gate_compatible_cache_reuse_before_regeneration"]));
   });
 
   it("rejects encounter asset queue messages that skip required publication gates", () => {
@@ -741,7 +699,7 @@ describe("asset-generation job facade", () => {
     });
   });
 
-  it("derives encounter generation evidence gates from the queue request", () => {
+  it("derives encounter generation evidence gates from the queue request", async () => {
     const message = createEncounterAssetGenerationQueueMessage({
       requestId: "encounter_assets_evidence_gates",
       tenantId: "tenant_alpha",
@@ -763,7 +721,8 @@ describe("asset-generation job facade", () => {
       policy: { allowPaidCloudApis: false, allowProductionDeployment: false, productionReadinessClaimed: false },
     });
 
-    expect(buildEncounterAssetGenerationEvidenceGateRefs(message.request).map((gateRef) => gateRef.gateId)).toEqual([
+    const execution = await processEncounterAssetGenerationQueueMessage(message);
+    expect(execution.evidenceGateRefs.map((gateRef) => gateRef.gateId)).toEqual([
       "asset_production_review",
       "runtime_realism_evidence",
       "visual_qa_evidence",
@@ -1155,8 +1114,6 @@ describe("asset-generation job facade", () => {
     };
     const facade = new AssetGenerationCapabilityFacade({
       adapters: [
-        createDeterministicAssetGenerationAdapter("character-generation"),
-        createDeterministicAssetGenerationAdapter("medical-equipment-generation"),
         {
           capabilityId: "asset-bake",
           providerId: "fake-native-bake",

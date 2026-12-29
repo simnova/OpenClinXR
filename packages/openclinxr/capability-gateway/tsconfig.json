@@ -26,6 +26,9 @@
     },
     {
       "path": "../scenario-fixtures"
+    },
+    {
+      "path": "../capability-gateway-lib/azure-queue"
     }
   ]
 }

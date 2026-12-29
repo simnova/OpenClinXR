@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createEncounterAssetGenerationQueueMessage, encodeAzureStorageQueueMessage, processNextEncounterAssetGenerationQueueMessage } from "./index.js";
-import { type AzureStorageQueueClientLike, createAzureStorageEncounterAssetGenerationQueueClient } from "./azure-storage-queue-client.js";
+import { createEncounterAssetGenerationQueueMessage, encodeAzureStorageQueueMessage, processNextEncounterAssetGenerationQueueMessage } from "@openclinxr/capability-gateway";
+import { createAzureStorageEncounterAssetGenerationQueueClient } from "@capability-gateway-lib/azure-queue";
 
 describe("Azure Storage Queue encounter asset generation client", () => {
   it("adapts one Azure/Azurite queue message into the encounter worker queue boundary", async () => {
@@ -30,7 +30,7 @@ describe("Azure Storage Queue encounter asset generation client", () => {
       policy: { allowPaidCloudApis: false, allowProductionDeployment: false, productionReadinessClaimed: false },
     });
     const calls: unknown[] = [];
-    const azureQueueClient: AzureStorageQueueClientLike = {
+    const queueClient = createAzureStorageEncounterAssetGenerationQueueClient({
       async receiveMessages(options) {
         calls.push(["receiveMessages", options]);
         return {
@@ -47,9 +47,7 @@ describe("Azure Storage Queue encounter asset generation client", () => {
       async deleteMessage(messageId, popReceipt) {
         calls.push(["deleteMessage", messageId, popReceipt]);
       },
-    };
-
-    const queueClient = createAzureStorageEncounterAssetGenerationQueueClient(azureQueueClient, {
+    }, {
       visibilityTimeoutSeconds: 600,
     });
     const result = await processNextEncounterAssetGenerationQueueMessage({
@@ -79,17 +77,15 @@ describe("Azure Storage Queue encounter asset generation client", () => {
   });
 
   it("leaves the worker idle when the Azure/Azurite queue is empty", async () => {
-    const azureQueueClient: AzureStorageQueueClientLike = {
-      async receiveMessages() {
-        return { receivedMessageItems: [] };
-      },
-      async deleteMessage() {
-        throw new Error("delete should not be called");
-      },
-    };
-
     await expect(processNextEncounterAssetGenerationQueueMessage({
-      queueClient: createAzureStorageEncounterAssetGenerationQueueClient(azureQueueClient),
+      queueClient: createAzureStorageEncounterAssetGenerationQueueClient({
+        async receiveMessages() {
+          return { receivedMessageItems: [] };
+        },
+        async deleteMessage() {
+          throw new Error("delete should not be called");
+        },
+      }),
       persistExecution: async () => undefined,
     })).resolves.toEqual({
       status: "idle",
