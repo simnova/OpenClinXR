@@ -79,7 +79,8 @@ export function failedTaskOutput(output: string, maxLines = 60): string {
       const start = lines.findIndex((line) => line.trim() === `::group::${label}`);
       const end = lines.findIndex((line, i) => i > start && line.startsWith("::endgroup::"));
       const own = start >= 0 ? lines.slice(start + 1, end < 0 ? undefined : end) : lines.filter((line) => line.startsWith(`${label}: `));
-      return `${label}:\n${own.slice(-maxLines).join("\n")}`;
+      // The start of a very long report can be cut off; its end is still the best evidence there is.
+      return own.length > 0 ? `${label}:\n${own.slice(-maxLines).join("\n")}` : `${label} (its start was cut off, last lines of the whole run):\n${lines.slice(-maxLines).join("\n")}`;
     })
     .join("\n");
 }

@@ -46,6 +46,9 @@ function killProcessTree(child: ChildProcess): void {
   }
 }
 
+/** One failing page test prints whole DOM trees, so a small limit loses the start of its report. */
+const KEPT_OUTPUT_CHARS = 4_000_000;
+
 export function runCmd(
   cmd: string,
   args: string[],
@@ -69,7 +72,7 @@ export function runCmd(
     let out = "";
     const keep = (chunk: Buffer) => {
       out += chunk.toString();
-      if (out.length > 60_000) out = out.slice(-60_000);
+      if (out.length > KEPT_OUTPUT_CHARS) out = out.slice(-KEPT_OUTPUT_CHARS);
     };
     child.stdout?.on("data", keep);
     child.stderr?.on("data", keep);

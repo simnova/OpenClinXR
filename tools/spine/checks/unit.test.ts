@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { runCmd } from "../lib.js";
 import { failedTaskOutput, failingTestNames, includedTestFiles, wallClockLimits } from "./unit.js";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -51,6 +52,20 @@ describe("failedTaskOutput", () => {
     const log = ["@openclinxr/db:test:unit: could not start the database", "@openclinxr/ui:test:unit: all good", ...summary];
     expect(failedTaskOutput(log.join("\n"))).toBe("@openclinxr/db:test:unit:\n@openclinxr/db:test:unit: could not start the database");
     expect(failedTaskOutput("all good")).toBe("");
+  });
+});
+
+describe("failure reports longer than one screen", () => {
+  it("shows the end of the run when the failed package's start was cut off", () => {
+    const text = failedTaskOutput("last words of the failing page\nFailed:    @openclinxr/db#test:unit");
+    expect(text).toContain("start was cut off");
+    expect(text).toContain("last words of the failing page");
+  });
+
+  it("keeps the first line of a report of 200,000 characters", async () => {
+    const result = await runCmd(process.execPath, ["-e", "console.log('::group::first'); console.log('x'.repeat(200000)); process.exitCode = 1"]);
+    expect(result.code).toBe(1);
+    expect(result.output.startsWith("::group::first")).toBe(true);
   });
 });
 
