@@ -84,13 +84,13 @@ export function runCmd(
     const recordCapture = () => {
       if (capture === undefined) return;
       recordCaptureOutput(capture, out);
-      if (args.includes("turbo") || cmd === "turbo") {
-        const stats = parseTurboCacheStats(out);
-        if (stats !== undefined) {
-          capture.turboCached += stats.cached;
-          capture.turboTotal += stats.total;
-          capture.hasTurbo = true;
-        }
+      // The Turbo summary line, wherever it appears (direct turbo calls and
+      // the packages:* scripts that wrap turbo alike).
+      const stats = parseTurboCacheStats(out);
+      if (stats !== undefined) {
+        capture.turboCached += stats.cached;
+        capture.turboTotal += stats.total;
+        capture.hasTurbo = true;
       }
     };
     const cleanup = () => {
