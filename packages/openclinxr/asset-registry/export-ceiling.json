@@ -1,4 +1,4 @@
 {
-  "ceiling": 147,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 157,
+  "notes": "147 -> 157 on 2026-12-29 (RI19): the new ./equipment-runtime-asset subpath publishes the equipment freeze builders/resolver consumed in production by factory-stations equipment_generate + equipment-publish. Measured by package-export-surface test."
 }

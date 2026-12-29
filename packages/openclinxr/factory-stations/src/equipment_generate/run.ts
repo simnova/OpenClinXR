@@ -11,8 +11,12 @@ import {
   resolveExistingViewPaths,
 } from "./subjects.js";
 import { R5_BEST_DECIMATION_TARGET, r5BestBakeArgvExtra, r5BestInputImages, r5BestPlanFields } from "./r5_best.js";
-import { equipmentFreezeRecordPath, readEquipmentRuntimeFreeze } from "@factory-stations-lib/equipment-freeze";
-import { equipmentFreezeIsPublishVerified, publishAndFreezeEquipmentBake } from "@factory-stations-lib/equipment-publish";
+import {
+  equipmentFreezeRecordPath,
+  resolveDeclaredEquipmentRuntimeAsset,
+  type EquipmentRuntimeAssetResolution,
+} from "@openclinxr/asset-registry/equipment-runtime-asset";
+import { publishAndFreezeEquipmentBake } from "@factory-stations-lib/equipment-publish";
 export type EquipmentGeneratePlan = StationPlan & {
   subjectId: string;
   packId: string;
@@ -63,8 +67,7 @@ export function planEquipmentGenerate(
   const seed = Number(checked.value["seed"]);
   const decimationTarget = Number(checked.value["decimationTarget"]);
 
-  const freeze = readEquipmentRuntimeFreeze(entry.subjectId);
-  const freezeUrlIsBacked = freeze !== null && equipmentFreezeIsPublishVerified(freeze);
+  const resolution: EquipmentRuntimeAssetResolution = resolveDeclaredEquipmentRuntimeAsset(entry.subjectId);
 
   const plan: EquipmentGeneratePlan = {
     mode: "dry-run",
@@ -82,10 +85,10 @@ export function planEquipmentGenerate(
     processIsolation: "fresh_subprocess",
     conditioning: viewCount === 0 ? "no-images" : viewCount === 1 ? "single-view" : "multi-view",
     glbExportName: `${entry.subjectId}.glb`,
-    freezeRecordPath: equipmentFreezeRecordPath(entry.subjectId),
+    freezeRecordPath: resolution.freezeRecordPath,
     exportTreatment: r5Best.exportTreatment,
     treatmentPipeline: r5Best.treatmentPipeline,
-    runtimeAssetUrl: freezeUrlIsBacked ? (freeze?.runtimeAssetUrl ?? null) : null,
+    runtimeAssetUrl: resolution.status === "resolved" ? resolution.runtimeAssetUrl : null,
   };
   return { value: checked.value, plan };
 }

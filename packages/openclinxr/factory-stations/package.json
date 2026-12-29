@@ -39,6 +39,7 @@
     "@factory-stations-lib/movement-gate": "workspace:*",
     "@factory-stations-lib/walk-gate": "workspace:*",
     "@gltf-transform/extensions": "catalog:",
+    "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/compute-slots": "workspace:*",
     "@openclinxr/factory-station-core": "workspace:*",
     "@openclinxr/room-finish": "workspace:*",

@@ -1,4 +1,4 @@
 {
-  "ceiling": 10,
-  "notes": "Extracted from @openclinxr/factory-stations with exactly the names its production code uses. Shrink only."
+  "ceiling": 2,
+  "notes": "Freeze definitions moved to @openclinxr/asset-registry/equipment-runtime-asset (RI19 dedup); this part now publishes only the declared subjects catalog. Shrink only."
 }

@@ -32,23 +32,23 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const EQUIPMENT_RUNTIME_FREEZE_SCHEMA_VERSION = "openclinxr.equipment-runtime-freeze.v1" as const;
+const EQUIPMENT_RUNTIME_FREEZE_SCHEMA_VERSION = "openclinxr.equipment-runtime-freeze.v1" as const;
 
-/** Tracked freeze-record root (relative to the repo root). Mirrors the station. */
+/** Tracked freeze-record root (relative to the repo root). */
 export const EQUIPMENT_FREEZE_DIR_REL = "tools/openclinxr/asset-pipeline/trellis/equipment-freezes" as const;
 
 /**
  * Runtime public root (relative to the repo root) whose `/xr-assets/...` subtree
- * serves the recorded runtime URLs. Mirrors the station.
+ * serves the recorded runtime URLs.
  */
 export const EQUIPMENT_PUBLIC_ROOT_REL = "apps/ui-xr/public" as const;
 
 /** URL namespace prefix under which declared-equipment bake GLBs are served. */
-export const EQUIPMENT_RUNTIME_ASSET_URL_PREFIX = "/xr-assets/medical-equipment/" as const;
+const EQUIPMENT_RUNTIME_ASSET_URL_PREFIX = "/xr-assets/medical-equipment/" as const;
 
 /**
  * Catalog-safe grammar for declared equipment subject ids: lowercase
@@ -56,16 +56,16 @@ export const EQUIPMENT_RUNTIME_ASSET_URL_PREFIX = "/xr-assets/medical-equipment/
  * catalog (factory-stations equipment_generate/subjects.ts
  * KNOWN_EQUIPMENT_SUBJECTS) matches; dot segments, path separators, and
  * percent-encoding all fail, so a subject id can never alter the freeze path,
- * public path, or runtime URL it is interpolated into. Mirrors the station.
+ * public path, or runtime URL it is interpolated into.
  */
-export const EQUIPMENT_SUBJECT_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const EQUIPMENT_SUBJECT_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 /** Whether a subject id is safe to interpolate into freeze/public paths and runtime URLs. */
-export function isCatalogSafeEquipmentSubjectId(subjectId: string): boolean {
+function isCatalogSafeEquipmentSubjectId(subjectId: string): boolean {
   return EQUIPMENT_SUBJECT_ID_PATTERN.test(subjectId);
 }
 
-function assertCatalogSafeEquipmentSubjectId(subjectId: string): void {
+export function assertCatalogSafeEquipmentSubjectId(subjectId: string): void {
   if (!isCatalogSafeEquipmentSubjectId(subjectId)) {
     throw new Error(
       `equipment subject id ${JSON.stringify(subjectId)} is not catalog-safe (lowercase alphanumerics with internal hyphens)`,
@@ -73,7 +73,7 @@ function assertCatalogSafeEquipmentSubjectId(subjectId: string): void {
   }
 }
 
-/** Deterministic runtime URL for a declared subject's tracked promote target. Mirrors the station. */
+/** Deterministic runtime URL for a declared subject's tracked promote target. */
 export function runtimeAssetUrlForSubject(subjectId: string): string {
   assertCatalogSafeEquipmentSubjectId(subjectId);
   return `${EQUIPMENT_RUNTIME_ASSET_URL_PREFIX}${subjectId}.glb`;
@@ -91,9 +91,9 @@ function assertPathWithinRoot(candidate: string, root: string, what: string): vo
   }
 }
 
-/** Matches the station's EquipmentRuntimeFreezeRecord shape. */
+/** Per-subject freeze record: declared equipment subject -> runtime asset URL contract. */
 export type EquipmentRuntimeFreezeRecord = {
-  schemaVersion: typeof EQUIPMENT_RUNTIME_FREEZE_SCHEMA_VERSION;
+  schemaVersion: "openclinxr.equipment-runtime-freeze.v1";
   subjectId: string;
   displayName: string;
   seed: number;
@@ -148,7 +148,7 @@ function repoRoot(): string {
 }
 
 /** Freeze-record root: explicit option, OPENCLINXR_EQUIPMENT_FREEZE_DIR, else the tracked tools dir. */
-export function equipmentFreezeRoot(freezeRoot?: string): string {
+function equipmentFreezeRoot(freezeRoot?: string): string {
   if (freezeRoot && freezeRoot.length > 0) return freezeRoot;
   const env = process.env["OPENCLINXR_EQUIPMENT_FREEZE_DIR"];
   if (env && env.length > 0) return env;
@@ -200,6 +200,22 @@ function isValidFreeze(subjectId: string, raw: unknown): EquipmentRuntimeFreezeR
   if (typeof rec.runtimeAssetUrl !== "string" || rec.runtimeAssetUrl !== runtimeAssetUrlForSubject(subjectId)) return null;
   if (typeof rec.generatedAt !== "string" || rec.generatedAt.length === 0) return null;
   return rec as EquipmentRuntimeFreezeRecord;
+}
+
+/** Write the subject's freeze record (called only after the GLB is published). */
+export function writeEquipmentRuntimeFreeze(
+  input: Omit<EquipmentRuntimeFreezeRecord, "schemaVersion" | "generatedAt">,
+  freezeRoot?: string,
+): EquipmentRuntimeFreezeRecord {
+  assertCatalogSafeEquipmentSubjectId(input.subjectId);
+  const record: EquipmentRuntimeFreezeRecord = {
+    schemaVersion: EQUIPMENT_RUNTIME_FREEZE_SCHEMA_VERSION,
+    generatedAt: new Date().toISOString(),
+    ...input,
+  };
+  mkdirSync(equipmentFreezeRoot(freezeRoot), { recursive: true });
+  writeFileSync(equipmentFreezeRecordPath(record.subjectId, freezeRoot), `${JSON.stringify(record, null, 2)}\n`, "utf8");
+  return record;
 }
 
 /**

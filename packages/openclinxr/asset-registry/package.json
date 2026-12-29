@@ -123,6 +123,11 @@
       "openclinxr-source": "./src/case-frozen-scene-plans.ts",
       "types": "./dist/case-frozen-scene-plans.d.ts",
       "default": "./dist/case-frozen-scene-plans.js"
+    },
+    "./equipment-runtime-asset": {
+      "openclinxr-source": "./src/equipment-runtime-asset.ts",
+      "types": "./dist/equipment-runtime-asset.d.ts",
+      "default": "./dist/equipment-runtime-asset.js"
     }
   },
   "scripts": {

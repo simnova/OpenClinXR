@@ -4,13 +4,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  EQUIPMENT_RUNTIME_FREEZE_SCHEMA_VERSION,
   equipmentFreezeRecordPath,
   equipmentRuntimeUrlToPublishedFile,
-  isCatalogSafeEquipmentSubjectId,
   resolveDeclaredEquipmentRuntimeAsset,
   runtimeAssetUrlForSubject,
-} from "./equipment-runtime-asset.js";
+  writeEquipmentRuntimeFreeze,
+} from "@openclinxr/asset-registry/equipment-runtime-asset";
 
 /**
  * OBSERVABLE: asset-registry resolution for a declared equipment id has no
@@ -97,7 +96,7 @@ function writeFreezeFixture(subjectId: string, root: string, overrides: Record<s
   const displayName = typeof over["displayName"] === "string" ? over["displayName"] : undefined;
   delete over["displayName"];
   const record = {
-    schemaVersion: EQUIPMENT_RUNTIME_FREEZE_SCHEMA_VERSION,
+    schemaVersion: "openclinxr.equipment-runtime-freeze.v1",
     subjectId,
     displayName: displayName ?? `fixture ${subjectId}`,
     seed: 237_802,
@@ -233,7 +232,7 @@ describe("the declared equipment resolves a TRELLIS bake URL", () => {
       escaped,
       `${JSON.stringify(
         {
-          schemaVersion: EQUIPMENT_RUNTIME_FREEZE_SCHEMA_VERSION,
+          schemaVersion: "openclinxr.equipment-runtime-freeze.v1",
           subjectId: "../registry-escape",
           displayName: "escape fixture",
           seed: 1,
@@ -309,11 +308,10 @@ describe("the declared equipment resolves a TRELLIS bake URL", () => {
   it("(12) freeze/public path and URL builders assert the catalog grammar and root containment", () => {
     const root = tempFreezeRoot();
     const pubRoot = tempPublicRoot();
-    expect(isCatalogSafeEquipmentSubjectId("wall-clock")).toBe(true);
-    expect(isCatalogSafeEquipmentSubjectId("../wall-clock")).toBe(false);
-    expect(isCatalogSafeEquipmentSubjectId("..%2fwall-clock")).toBe(false);
-    expect(() => equipmentFreezeRecordPath("../wall-clock", root)).toThrow(/not catalog-safe/);
+    expect(runtimeAssetUrlForSubject("wall-clock")).toBe("/xr-assets/medical-equipment/wall-clock.glb");
+    expect(() => runtimeAssetUrlForSubject("../wall-clock")).toThrow(/not catalog-safe/);
     expect(() => runtimeAssetUrlForSubject("..%2fwall-clock")).toThrow(/not catalog-safe/);
+    expect(() => equipmentFreezeRecordPath("../wall-clock", root)).toThrow(/not catalog-safe/);
     expect(() =>
       equipmentRuntimeUrlToPublishedFile("/xr-assets/medical-equipment/../../../registry-escape.glb", pubRoot),
     ).toThrow(/escapes public root/);
@@ -321,6 +319,52 @@ describe("the declared equipment resolves a TRELLIS bake URL", () => {
     expect(equipmentRuntimeUrlToPublishedFile("/xr-assets/medical-equipment/wall-clock.glb", pubRoot)).toBe(
       path.join(pubRoot, "xr-assets/medical-equipment/wall-clock.glb"),
     );
+  });
+
+  it("(13) the freeze writer records a subject that reads back, and refuses a non-catalog id before any write", () => {
+    const root = tempFreezeRoot();
+    const rec = writeEquipmentRuntimeFreeze(
+      {
+        subjectId: "ecg-cart",
+        displayName: "12-lead ECG cart",
+        seed: 237_802,
+        remesh: false,
+        decimationTarget: 16_777_216,
+        bakeOutputDir: path.join(root, "bakes", "ecg-cart"),
+        glbExportName: "ecg-cart.glb",
+        glbSha256: defaultGlbSha256("ecg-cart"),
+        runtimeAssetUrl: runtimeAssetUrlForSubject("ecg-cart"),
+        claimScope: ["factory_station_runtime_url_contract"],
+        notEvidenceFor: ["quest_readiness", "clinical_validity", "production_asset_readiness"],
+      },
+      root,
+    );
+    expect(rec.schemaVersion).toBe("openclinxr.equipment-runtime-freeze.v1");
+    expect(rec.generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(rec.glbSha256).toMatch(/^[0-9a-f]{64}$/);
+
+    const hostileResolution = resolveDeclaredEquipmentRuntimeAsset("../ecg-cart", { freezeRoot: root });
+    expect(hostileResolution.status).toBe("miss");
+    if (hostileResolution.status !== "miss") return;
+    expect(hostileResolution.reason).toBe("subject_id_not_catalog_safe");
+    expect(() =>
+      writeEquipmentRuntimeFreeze(
+        {
+          subjectId: "../ecg-cart",
+          displayName: "hostile",
+          seed: 1,
+          remesh: false,
+          decimationTarget: 1,
+          bakeOutputDir: "/unused",
+          glbExportName: "ecg-cart.glb",
+          glbSha256: defaultGlbSha256("ecg-cart"),
+          runtimeAssetUrl: runtimeAssetUrlForSubject("ecg-cart"),
+          claimScope: [],
+          notEvidenceFor: [],
+        },
+        root,
+      ),
+    ).toThrow(/not catalog-safe/);
   });
 });
 

@@ -17,9 +17,6 @@
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
-  "dependencies": {
-    "@openclinxr/factory-station-core": "workspace:*"
-  },
   "devDependencies": {
     "typescript": "catalog:",
     "vitest": "catalog:",

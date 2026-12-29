@@ -1,4 +1,4 @@
 {
-  "ceiling": 2,
-  "notes": "Extracted from @openclinxr/factory-stations with exactly the names its production code uses. Shrink only."
+  "ceiling": 1,
+  "notes": "Shrunk in RI19: equipmentFreezeIsPublishVerified removed; the station plan now uses the asset-registry resolver directly. Shrink only."
 }

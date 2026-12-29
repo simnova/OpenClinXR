@@ -1,20 +1,31 @@
 /**
  * Publish-then-freeze for equipment bakes: hash-verified GLB publication
  * under the runtime public root, then the per-subject freeze record.
- * Split from run.ts; uses equipment-freeze-core for paths/URLs/records.
+ * Split from run.ts; paths/URLs/records come from `@openclinxr/asset-registry/equipment-runtime-asset`.
  */
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
 import {
   assertCatalogSafeEquipmentSubjectId,
+  EQUIPMENT_FREEZE_DIR_REL,
+  EQUIPMENT_PUBLIC_ROOT_REL,
   equipmentFreezeRecordPath,
   equipmentPublicRoot,
   equipmentRuntimeUrlToPublishedFile,
   runtimeAssetUrlForSubject,
   writeEquipmentRuntimeFreeze,
   type EquipmentRuntimeFreezeRecord,
-} from "@factory-stations-lib/equipment-freeze";
+} from "@openclinxr/asset-registry/equipment-runtime-asset";
+
+/** `opts.root` is a repo root; the registry builders take the freeze/public roots themselves. */
+function freezeRootFromRepoRoot(root?: string): string | undefined {
+  return root ? path.join(root, EQUIPMENT_FREEZE_DIR_REL) : undefined;
+}
+
+function publicRootFromRepoRoot(root?: string): string | undefined {
+  return root ? path.join(root, EQUIPMENT_PUBLIC_ROOT_REL) : undefined;
+}
 
 export type EquipmentGlbPublication =
   | { ok: true; runtimeAssetUrl: string; publishedAbsPath: string; glbSha256: string }
@@ -46,7 +57,7 @@ export function publishEquipmentRuntimeGlb(
     };
   }
   const runtimeAssetUrl = runtimeAssetUrlForSubject(input.subjectId);
-  const publicRoot = input.publicRoot ?? equipmentPublicRoot(opts.root);
+  const publicRoot = input.publicRoot ?? equipmentPublicRoot(publicRootFromRepoRoot(opts.root));
   const targetAbs = equipmentRuntimeUrlToPublishedFile(runtimeAssetUrl, publicRoot);
   const tmpAbs = path.join(path.dirname(targetAbs), `.${path.basename(targetAbs)}.publish-${process.pid}.tmp`);
   try {
@@ -110,7 +121,7 @@ export function publishAndFreezeEquipmentBake(
   assertCatalogSafeEquipmentSubjectId(input.subjectId);
   const glbAbs = path.join(input.bakeOutputDir, input.glbExportName);
   const glbSha256 = sha256File(glbAbs);
-  const freezeRecordPath = equipmentFreezeRecordPath(input.subjectId, opts.root);
+  const freezeRecordPath = equipmentFreezeRecordPath(input.subjectId, freezeRootFromRepoRoot(opts.root));
   if (!glbSha256) {
     return { ok: false, reason: "source_glb_missing", detail: glbAbs, freezeRecordPath };
   }
@@ -150,7 +161,7 @@ export function publishAndFreezeEquipmentBake(
         "replacement_of_parametric_equipment_builders",
       ],
     },
-    opts,
+    freezeRootFromRepoRoot(opts.root),
   );
   return {
     ok: true,
@@ -159,15 +170,6 @@ export function publishAndFreezeEquipmentBake(
     publishedAbsPath: publication.publishedAbsPath,
     freezeRecordPath,
   };
-}
-
-/** True when the freeze's runtime URL is backed by published bytes whose sha256 matches (fail closed otherwise). */
-export function equipmentFreezeIsPublishVerified(
-  freeze: EquipmentRuntimeFreezeRecord,
-  publicRoot?: string,
-): boolean {
-  const targetSha = sha256File(equipmentRuntimeUrlToPublishedFile(freeze.runtimeAssetUrl, publicRoot ?? equipmentPublicRoot()));
-  return targetSha !== null && targetSha === freeze.glbSha256;
 }
 
 function sha256File(absPath: string): string | null {

@@ -1694,6 +1694,9 @@ importers:
       '@gltf-transform/extensions':
         specifier: 'catalog:'
         version: 4.3.0
+      '@openclinxr/asset-registry':
+        specifier: workspace:*
+        version: link:../asset-registry
       '@openclinxr/compute-slots':
         specifier: workspace:*
         version: link:../compute-slots
@@ -1745,10 +1748,6 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
   packages/openclinxr/factory-stations-lib/equipment-freeze:
-    dependencies:
-      '@openclinxr/factory-station-core':
-        specifier: workspace:*
-        version: link:../../factory-station-core
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -1768,9 +1767,9 @@ importers:
 
   packages/openclinxr/factory-stations-lib/equipment-publish:
     dependencies:
-      '@factory-stations-lib/equipment-freeze':
+      '@openclinxr/asset-registry':
         specifier: workspace:*
-        version: link:../equipment-freeze
+        version: link:../../asset-registry
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*

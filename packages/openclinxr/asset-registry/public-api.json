@@ -176,6 +176,19 @@
     ],
     "./scene-plan-disk-verification": [
       "verifyCommittedScenePlanAgainstDisk"
+    ],
+    "./equipment-runtime-asset": [
+      "EQUIPMENT_FREEZE_DIR_REL",
+      "EQUIPMENT_PUBLIC_ROOT_REL",
+      "EquipmentRuntimeAssetResolution",
+      "EquipmentRuntimeFreezeRecord",
+      "assertCatalogSafeEquipmentSubjectId",
+      "equipmentFreezeRecordPath",
+      "equipmentPublicRoot",
+      "equipmentRuntimeUrlToPublishedFile",
+      "resolveDeclaredEquipmentRuntimeAsset",
+      "runtimeAssetUrlForSubject",
+      "writeEquipmentRuntimeFreeze"
     ]
   }
 }

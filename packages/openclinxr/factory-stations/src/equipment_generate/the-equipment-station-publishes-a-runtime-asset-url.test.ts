@@ -7,10 +7,10 @@ import { planEquipmentGenerate } from "@openclinxr/factory-stations";
 import {
   equipmentFreezeRecordPath,
   equipmentRuntimeUrlToPublishedFile,
-  readEquipmentRuntimeFreeze,
+  resolveDeclaredEquipmentRuntimeAsset,
   runtimeAssetUrlForSubject,
   writeEquipmentRuntimeFreeze,
-} from "@factory-stations-lib/equipment-freeze";
+} from "@openclinxr/asset-registry/equipment-runtime-asset";
 import { publishAndFreezeEquipmentBake } from "@factory-stations-lib/equipment-publish";
 import { KNOWN_EQUIPMENT_SUBJECTS } from "@factory-stations-lib/equipment-freeze";
 
@@ -54,6 +54,12 @@ import { KNOWN_EQUIPMENT_SUBJECTS } from "@factory-stations-lib/equipment-freeze
  * percent-encoding, or another subject's URL is not a freeze; and the URL ->
  * published-file mapping asserts the resolved path stays beneath the resolved
  * public root and throws on escape.
+ *
+ * ## FIXED (RI19 — one definitions copy)
+ * The freeze definitions that used to be mirrored in `@factory-stations-lib/equipment-freeze`
+ * now live only in `@openclinxr/asset-registry/equipment-runtime-asset`; the station plan
+ * resolves through `resolveDeclaredEquipmentRuntimeAsset` there, and the freeze write/read
+ * round-trip case moved to the asset-registry equipment test.
  */
 
 function sha256Bytes(body: string): string {
@@ -152,28 +158,7 @@ describe("the equipment station publishes a runtime asset URL", () => {
     expect(planned.plan["glbExportName"]).toBe("wall-clock.glb");
   });
 
-  it("(2) the station publish helper writes a tracked freeze record that reads back", () => {
-    const root = tempFreezeRoot();
-    const rec = writeEquipmentRuntimeFreeze({
-      ...wallClockFreezeInput(path.join(root, "bakes", "ecg-cart")),
-      subjectId: "ecg-cart",
-      displayName: "12-lead ECG cart",
-      glbSha256: WALL_CLOCK_GLB_SHA,
-      runtimeAssetUrl: runtimeAssetUrlForSubject("ecg-cart"),
-      claimScope: ["factory_station_runtime_url_contract"],
-      notEvidenceFor: ["quest_readiness", "clinical_validity", "production_asset_readiness"],
-    });
-    expect(rec.schemaVersion).toBe("openclinxr.equipment-runtime-freeze.v1");
-    expect(rec.generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    expect(rec.glbSha256).toMatch(/^[0-9a-f]{64}$/);
-
-    const readBack = readEquipmentRuntimeFreeze("ecg-cart", { root });
-    expect(readBack).not.toBeNull();
-    expect(readBack?.runtimeAssetUrl).toBe("/xr-assets/medical-equipment/ecg-cart.glb");
-    expect(readBack?.glbSha256).toBe(WALL_CLOCK_GLB_SHA);
-  });
-
-  it("(3) a declared subject with no freeze record stays a typed null URL (fail closed)", () => {
+  it("(2) a declared subject with no freeze record stays a typed null URL (fail closed)", () => {
     tempFreezeRoot();
     const planned = planEquipmentGenerate({
       subjectId: "ecg-cart",
@@ -190,7 +175,7 @@ describe("the equipment station publishes a runtime asset URL", () => {
     expect(String(planned.plan["freezeRecordPath"])).toMatch(/ecg-cart\.freeze\.json$/);
   });
 
-  it("(4) publishAndFreezeEquipmentBake atomically publishes the hash-verified GLB into the configurable public root and only then freezes", () => {
+  it("(3) publishAndFreezeEquipmentBake atomically publishes the hash-verified GLB into the configurable public root and only then freezes", () => {
     const root = tempFreezeRoot();
     const pubRoot = tempPublicRoot();
     const bakeDir = path.join(root, "bakes", "wall-clock");
@@ -205,12 +190,13 @@ describe("the equipment station publishes a runtime asset URL", () => {
     // Published bytes are the bake's bytes, present under the runtime public root.
     expect(readFileSync(publishedFilePath("wall-clock", pubRoot), "utf8")).toBe(WALL_CLOCK_GLB_BYTES);
     // Freeze record exists and matches the published bytes.
-    const readBack = readEquipmentRuntimeFreeze("wall-clock", { root });
-    expect(readBack).not.toBeNull();
-    expect(readBack?.glbSha256).toBe(WALL_CLOCK_GLB_SHA);
+    const resolved = resolveDeclaredEquipmentRuntimeAsset("wall-clock");
+    expect(resolved.status).toBe("resolved");
+    if (resolved.status !== "resolved") return;
+    expect(resolved.glbSha256).toBe(WALL_CLOCK_GLB_SHA);
   });
 
-  it("(5) a failed publication fails closed — no freeze JSON records a URL that was never published", () => {
+  it("(4) a failed publication fails closed — no freeze JSON records a URL that was never published", () => {
     const root = tempFreezeRoot();
     // The configured public root is a FILE, so mkdir of its xr-assets subtree fails.
     const blocker = path.join(tmpdir(), `equipment-public-blocker-${process.pid}`);
@@ -223,12 +209,15 @@ describe("the equipment station publishes a runtime asset URL", () => {
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.reason).toBe("publish_write_failed");
-    expect(readEquipmentRuntimeFreeze("wall-clock", { root })).toBeNull();
+    const failedResolution = resolveDeclaredEquipmentRuntimeAsset("wall-clock");
+    expect(failedResolution.status).toBe("miss");
+    if (failedResolution.status !== "miss") return;
+    expect(failedResolution.reason).toBe("no_freeze_record");
     expect(existsSync(path.join(blocker, "xr-assets"))).toBe(false);
     rmSync(blocker, { force: true });
   });
 
-  it("(6) a freeze whose published bytes are missing stays a typed null URL on the plan (fail closed)", () => {
+  it("(5) a freeze whose published bytes are missing stays a typed null URL on the plan (fail closed)", () => {
     const root = tempFreezeRoot();
     tempPublicRoot();
     writeEquipmentRuntimeFreeze({
@@ -246,7 +235,7 @@ describe("the equipment station publishes a runtime asset URL", () => {
     expect(String(planned.plan["freezeRecordPath"])).toMatch(/wall-clock\.freeze\.json$/);
   });
 
-  it("(7) non-catalog subject ids are refused before any freeze/public path or URL is built", () => {
+  it("(6) non-catalog subject ids are refused before any freeze/public path or URL is built", () => {
     const root = tempFreezeRoot();
     const pubRoot = tempPublicRoot();
     const bakeDir = path.join(root, "bakes", "wall-clock");
@@ -272,7 +261,9 @@ describe("the equipment station publishes a runtime asset URL", () => {
           notEvidenceFor: [],
         }),
       ).toThrow(/not catalog-safe/);
-      expect(readEquipmentRuntimeFreeze(subjectId, { root })).toBeNull();
+      const hostileResolution = resolveDeclaredEquipmentRuntimeAsset(subjectId, { freezeRoot: root });
+      expect(hostileResolution.status).toBe("miss");
+      if (hostileResolution.status === "miss") expect(hostileResolution.reason).toBe("subject_id_not_catalog_safe");
     }
     // No freeze record was written for any hostile id...
     expect(readdirSync(root).filter((name) => name.endsWith(".freeze.json"))).toEqual([]);
@@ -281,7 +272,7 @@ describe("the equipment station publishes a runtime asset URL", () => {
     expect(existsSync(path.join(path.dirname(pubRoot), "wall-clock.glb"))).toBe(false);
   });
 
-  it("(8) every catalog-declared subject id passes the grammar and maps inside the public root", () => {
+  it("(7) every catalog-declared subject id passes the grammar and maps inside the public root", () => {
     const pubRoot = tempPublicRoot();
     expect(KNOWN_EQUIPMENT_SUBJECTS.length).toBeGreaterThan(0);
     for (const entry of KNOWN_EQUIPMENT_SUBJECTS) {
@@ -294,7 +285,7 @@ describe("the equipment station publishes a runtime asset URL", () => {
     }
   });
 
-  it("(9) a freeze whose runtimeAssetUrl names another subject is not a valid freeze for its subject", () => {
+  it("(8) a freeze whose runtimeAssetUrl names another subject is not a valid freeze for its subject", () => {
     const root = tempFreezeRoot();
     const pubRoot = tempPublicRoot();
     // wall-clock's freeze records bedside-monitor's URL...
@@ -307,14 +298,16 @@ describe("the equipment station publishes a runtime asset URL", () => {
     });
     // ...and bedside-monitor's published bytes exist and match the recorded sha.
     writePublishedFixture("bedside-monitor", pubRoot);
-    expect(readEquipmentRuntimeFreeze("wall-clock", { root })).toBeNull();
+    const wrongSubjectResolution = resolveDeclaredEquipmentRuntimeAsset("wall-clock", { freezeRoot: root });
+    expect(wrongSubjectResolution.status).toBe("miss");
+    if (wrongSubjectResolution.status === "miss") expect(wrongSubjectResolution.reason).toBe("malformed_freeze_record");
     const planned = planEquipmentGenerate(wallClockInput());
     expect(planned.issues !== undefined).toBe(false);
     if (planned.issues !== undefined) return;
     expect(planned.plan["runtimeAssetUrl"]).toBeNull();
   });
 
-  it("(10) the URL -> published-file mapping asserts containment beneath the public root", () => {
+  it("(9) the URL -> published-file mapping asserts containment beneath the public root", () => {
     const pubRoot = tempPublicRoot();
     expect(() =>
       equipmentRuntimeUrlToPublishedFile("/xr-assets/medical-equipment/../../../station-escape.glb", pubRoot),

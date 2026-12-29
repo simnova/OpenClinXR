@@ -53,6 +53,9 @@
     },
     {
       "path": "../factory-stations-lib/movement-gate"
+    },
+    {
+      "path": "../asset-registry"
     }
   ]
 }

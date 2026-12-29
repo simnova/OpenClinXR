@@ -19,7 +19,7 @@
   ],
   "references": [
     {
-      "path": "../equipment-freeze"
+      "path": "../../asset-registry"
     }
   ]
 }
