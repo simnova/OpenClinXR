@@ -10,6 +10,7 @@ describe("admin route manifest", () => {
       "/scenarios/:scenarioId",
       "/reviews",
       "/exam-forms",
+      "/exam-codes",
       "/faculty-review",
       "/recipe",
     ]);
@@ -20,6 +21,7 @@ describe("admin route manifest", () => {
       "scenario-detail",
       "review-packet-replay",
       "exam-form-workbench",
+      "exam-codes",
       "faculty-review",
       "recipe-graph",
     ]);

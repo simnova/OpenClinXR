@@ -10,6 +10,7 @@ import { type AdminControlPlaneClient, buildAdminGraphqlEndpoint, createAdminCon
 import { compileEncounterWorld } from "@openclinxr/ui-route-shared/compile-encounter-world";
 import { ConfigProvider, Layout, Typography } from "antd";
 import { lazy, Suspense, useMemo } from "react";
+import { ExamCodesPanel } from "@openclinxr/ui-route-admin/exam-codes-panel";
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 const { Content, Sider } = Layout;
 
@@ -72,6 +73,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                     <ReviewReplayWorkbenchUI />
                   </ReviewReplayWorkbenchProvider>
                 } />
+                <Route path="/exam-codes" element={<ExamCodesPanel baseUrl={factoryRunTableBaseUrl} />} />
                 <Route path="/faculty-review" element={<FacultyReviewRoute />} />
                 <Route path="/recipe" element={
                   <Suspense fallback={<div>Loading recipe graph…</div>}>

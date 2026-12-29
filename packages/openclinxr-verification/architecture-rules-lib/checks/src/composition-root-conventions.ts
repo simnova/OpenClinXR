@@ -57,9 +57,9 @@ export const COMPOSITION_ROOT_APP_BUDGETS: readonly CompositionRootAppBudget[] =
     // 235 -> 226 on 2026-12-19 (U2): the pilot heading and technology badges moved into
     // WorkbenchOverview in @openclinxr/ui-route-admin (overview page only); the guided
     // new-case route wiring added lines, net shrink measured by measureAppSource.
-    maxLines: 226,
+    maxLines: 228,
     reason:
-      "frozen at the 2026-09-07 measurement; ratchet toward the CellixJs largest app (ui-community, 19 files / 1,506 lines) — behaviour moves to packages",
+      "frozen at the 2026-09-07 measurement; ratchet toward the CellixJs largest app (ui-community, 19 files / 1,506 lines) — behaviour moves to packages; 226 -> 228 on 2026-12-29 (SIGN3) for two wiring lines mounting the exam-codes panel route in app.tsx (behaviour in @openclinxr/ui-route-admin)",
   },
   {
     app: "apps/ui-xr",

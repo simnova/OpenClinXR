@@ -44,6 +44,13 @@ export const adminWorkbenchRoutes = createRouteManifest([
     capabilityTags: ["Psychometric Review", "MongoDB"],
   },
   {
+    id: "exam-codes",
+    path: "/exam-codes",
+    label: "Exam Codes",
+    description: "Make short learner sign-in codes for an exam form, see their state, and withdraw them.",
+    capabilityTags: ["Exam forms"],
+  },
+  {
     id: "faculty-review",
     path: "/faculty-review",
     label: "Faculty Review",
