@@ -291,9 +291,9 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     expect(screen.getByText("Simulation QA: stale")).toBeInTheDocument();
     // Clinical was re-recorded under the edited identity above; the other
     // three decisions are still outdated.
-    expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
+    await waitFor(() => expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
       "Faculty review not complete: Psychometric, Legal, Simulation QA.",
-    );
+    ));
   });
 
   it("marks a faculty compile lock stale when compile-node contentHash moves and refuses compile", () => {

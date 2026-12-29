@@ -73,7 +73,7 @@ describe("BlueprintCoveragePanel", () => {
     expect(record.blockers).toContain(
       "coverage_gap:reasoning:diagnostic_prioritization:need_1:have_0",
     );
-    expect(panel).toHaveTextContent("Activation refusal persisted");
+    await waitFor(() => expect(panel).toHaveTextContent("Activation refusal persisted"));
   });
 
   it("reviews a substitution, recomputes coverage, and persists the substituted revision", async () => {
@@ -135,7 +135,7 @@ describe("BlueprintCoveragePanel", () => {
         },
       ],
     });
-    expect(panel).toHaveTextContent("Version-pinned form activation persisted");
+    await waitFor(() => expect(panel).toHaveTextContent("Version-pinned form activation persisted"));
     expect(panel).toHaveTextContent("blueprint_review_v1@6; 1 scenario revisions pinned");
   });
 

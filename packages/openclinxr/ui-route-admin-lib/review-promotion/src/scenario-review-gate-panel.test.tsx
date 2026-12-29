@@ -363,7 +363,7 @@ describe("ScenarioReviewGatePanel", () => {
     );
 
     expect(await screen.findByText("Faculty review complete.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Try this case in the room" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Try this case in the room" })).toHaveAttribute(
       "href",
       "https://rooms.example.org/xr/?scenarioId=peds_asthma_parent_anxiety_v1",
     );
