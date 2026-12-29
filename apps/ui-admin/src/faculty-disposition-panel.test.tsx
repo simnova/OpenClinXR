@@ -53,7 +53,7 @@ describe("FacultyDispositionPanel", () => {
 
     const panel = await screen.findByLabelText("Faculty disposition panel");
     expect(loadTrail).toHaveBeenCalledWith(EXAM_RUN_ID);
-    expect(within(panel).getByLabelText("Visible packet digest")).toHaveTextContent(DIGEST);
+    expect(await within(panel).findByLabelText("Visible packet digest")).toHaveTextContent(DIGEST);
     expect(within(panel).getByLabelText("Faculty disposition audit trail")).toHaveTextContent("No attested dispositions yet.");
     expect(within(panel).getByLabelText("Faculty disposition claim boundary")).toHaveTextContent("assembled_exam_faculty_disposition_not_score_use");
     expect(within(panel).getByLabelText("Faculty disposition claim boundary")).toHaveTextContent("scoringValidityClaimed false");
@@ -199,7 +199,7 @@ describe("faculty disposition REST transport", () => {
       render(<FacultyDispositionPanel examRunId={EXAM_RUN_ID} now={() => ATTESTED_AT} />);
 
       const panel = await screen.findByLabelText("Faculty disposition panel");
-      expect(within(panel).getByLabelText("Visible packet digest")).toHaveTextContent(DIGEST);
+      expect(await within(panel).findByLabelText("Visible packet digest")).toHaveTextContent(DIGEST);
       expect(calls[0]?.url).toBe(`/exam-runs/${EXAM_RUN_ID}/assembled-review-disposition`);
       expect(calls[0]?.method).toBe("GET");
 

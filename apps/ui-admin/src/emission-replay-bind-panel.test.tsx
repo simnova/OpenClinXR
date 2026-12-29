@@ -266,7 +266,7 @@ describe("EmissionReplayBindPanel", () => {
     );
 
     // Error alert is shown
-    expect(within(panel).getByLabelText("Emission projection load error")).toHaveTextContent(
+    expect(await within(panel).findByLabelText("Emission projection load error")).toHaveTextContent(
       "Network unavailable",
     );
   });

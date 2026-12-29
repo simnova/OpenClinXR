@@ -151,7 +151,7 @@ describe("the faculty console shows the acked finalize time", () => {
     renderConsole(RUBRIC);
 
     const list = await screen.findByRole("list", { name: "Review stations" });
-    expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    expect((await within(list).findAllByRole("listitem")).map((item) => item.textContent)).toEqual([
       "Station 1: 2 turns",
       "Station 2: 0 turns",
       "Station 3: 0 turns",
@@ -173,7 +173,7 @@ describe("the faculty console shows the acked finalize time", () => {
     expect(scored?.getAttribute("data-scored")).toBe("station-1:2 | station-2:2 | station-3:2");
 
     const stationScores = await screen.findByRole("list", { name: "Station scores" });
-    expect(within(stationScores).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    expect((await within(stationScores).findAllByRole("listitem")).map((item) => item.textContent)).toEqual([
       "Station 1: Asked onset ✓, Examined lungs ✗, Shared the plan ✓",
       "Station 2: Asked onset ✓, Examined lungs ✓, Shared the plan ✗",
       "Station 3: Asked onset ✓, Examined lungs ✗, Shared the plan ✓",
@@ -187,6 +187,7 @@ describe("the faculty console shows the acked finalize time", () => {
     const second = stubHarness({ serverTs: 1800000000000 });
     renderConsole(extra);
     const rescored = await screen.findByRole("list", { name: "Station scores" });
+    await within(rescored).findAllByRole("listitem");
     expect(rescored.textContent ?? "").not.toContain("Ghost item");
     const glyphs = [...(rescored.textContent ?? "")].filter((ch) => ch === "✓" || ch === "✗" || ch === "✕");
     expect(glyphs.length).toBe(9);
@@ -233,7 +234,7 @@ describe("the faculty console shows the acked finalize time", () => {
     renderConsole(RUBRIC);
 
     const stationScores = await screen.findByRole("list", { name: "Station scores" });
-    expect(within(stationScores).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    expect((await within(stationScores).findAllByRole("listitem")).map((item) => item.textContent)).toEqual([
       "Station 1: Asked onset ✓, Examined lungs ✗, Shared the plan ✓",
       "Station 2: not scored",
       "Station 3: Asked onset ✓, Examined lungs ✗, Shared the plan ✓",
