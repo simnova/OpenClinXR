@@ -57,11 +57,11 @@ describe("diff-class-policy", () => {
 
   it("classifies markdown-references.ts as freeze-ratchet and ranks it above architecture-rule", () => {
     expect(
-      classifyPath("packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts"),
+      classifyPath("packages/openclinxr-verification/architecture-rules-lib/checks/src/markdown-references.ts"),
     ).toBe("freeze-ratchet");
     // Sibling under architecture-rules is architecture-rule, not freeze-ratchet.
     expect(
-      classifyPath("packages/openclinxr-verification/architecture-rules/src/checks/decision-invariants.ts"),
+      classifyPath("packages/openclinxr-verification/architecture-rules-lib/checks/src/decision-invariants.ts"),
     ).toBe("architecture-rule");
 
     const freezeIdx = DIFF_CLASS_SEVERITY.indexOf("freeze-ratchet");
@@ -73,7 +73,7 @@ describe("diff-class-policy", () => {
 
   it("classifyDiff returns most severe class and the union of required checks", () => {
     const c = classifyDiff([
-      "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts",
+      "packages/openclinxr-verification/architecture-rules-lib/checks/src/markdown-references.ts",
       "apps/ui-xr/src/main.ts",
       "README.md",
     ]);
@@ -119,7 +119,7 @@ describe("diff-class-policy", () => {
     // Exercise classes that emit real runners
     const c = classifyDiff([
       "packages/openclinxr-verification/architecture-rules/src/index.ts",
-      "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts",
+      "packages/openclinxr-verification/architecture-rules-lib/checks/src/markdown-references.ts",
       "apps/ui-xr/src/main.ts",
       "tools/openclinxr/openclaw/diff-class-policy.ts",
       "docs/openclinxr/guide.md",
@@ -145,7 +145,7 @@ describe("diff-class-policy", () => {
   it("dedupes RequiredCheck ids when two classes demand the same check", () => {
     // freeze-ratchet + docs both require architecture
     const c = classifyDiff([
-      "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts",
+      "packages/openclinxr-verification/architecture-rules-lib/checks/src/markdown-references.ts",
       "docs/openclinxr/guide.md",
     ]);
     const architectureChecks = c.requiredChecks.filter((r) => r.id === "architecture");

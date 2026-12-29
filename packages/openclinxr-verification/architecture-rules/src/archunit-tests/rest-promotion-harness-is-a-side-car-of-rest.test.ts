@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
+import { REPO_ROOT } from "@architecture-rules-lib/checks";
 
 /**
  * The scenario-promotion harness is a VERIFICATION side-car of `@openclinxr/rest`, not part of

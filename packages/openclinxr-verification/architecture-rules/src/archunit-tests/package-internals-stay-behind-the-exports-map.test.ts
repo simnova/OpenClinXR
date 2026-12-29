@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
-import { packageInternalsImports } from "../checks/package-internals-imports.js";
+import { packageInternalsImports, REPO_ROOT } from "@architecture-rules-lib/checks";
 
 /**
  * A workspace package is consumed through its name and `exports` map, never by a relative path

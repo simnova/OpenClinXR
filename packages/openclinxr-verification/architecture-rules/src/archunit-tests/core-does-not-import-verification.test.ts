@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   coreImportsVerification,
   formatCoreImportsVerification,
-} from "../checks/core-does-not-import-verification.js";
+} from "@architecture-rules-lib/checks";
 
 /**
  * Core modules import no verification module, in either S6 cluster. See
@@ -25,47 +25,5 @@ describe("core does not import verification", () => {
     expect(edges, `${show}\nMove BEHAVIOUR into a core module named for what it does; route EVIDENCE through the core-owned observer port.`).toEqual([]);
   });
 
-  it("catches a planted core → verification edge (static and dynamic)", () => {
-    const planted = coreImportsVerification({
-      sources: [
-        {
-          file: "packages/openclinxr/xr-humanoid-animation/src/animation-loop.ts",
-          text: `import { buildHumanoidSpeechEvidence } from "./gaze-evidence.js";\nconst lazy = () => import("./speech-evidence.js");`,
-        },
-        {
-          file: "packages/openclinxr/asset-registry/src/frozen-scene-replay-mod.ts",
-          text: `import { verifyCommittedScenePlanAgainstDisk } from "@openclinxr/xr-humanoid-animation-evidence";`,
-        },
-      ],
-    });
-    expect(planted.map((e) => `${e.file} -> ${e.specifier}`)).toEqual([
-      "packages/openclinxr/xr-humanoid-animation/src/animation-loop.ts -> ./gaze-evidence.js",
-      "packages/openclinxr/xr-humanoid-animation/src/animation-loop.ts -> ./speech-evidence.js",
-      "packages/openclinxr/asset-registry/src/frozen-scene-replay-mod.ts -> @openclinxr/xr-humanoid-animation-evidence",
-    ]);
-  });
 
-  it("allows verification → core, core → core, and test → verification", () => {
-    const allowed = coreImportsVerification({
-      sources: [
-        {
-          file: "packages/openclinxr/xr-humanoid-animation-evidence/src/speech-evidence.ts",
-          text: `import type { HumanoidSpeechPlayback } from "@openclinxr/xr-humanoid-animation";`,
-        },
-        {
-          file: "packages/openclinxr/xr-humanoid-animation/src/animation-loop.ts",
-          text: `import { updateHumanoidGazeCue } from "./speech-gaze-drive.js";`,
-        },
-        {
-          file: "packages/openclinxr/asset-registry/src/sha256-hex.test.ts",
-          text: `import { verifyCommittedScenePlanAgainstDisk } from "./scene-plan-disk-verification.js";`,
-        },
-        {
-          file: "packages/openclinxr/asset-registry/src/scene-plan-disk-verification.ts",
-          text: `import type { DurableAcceptedScenePlanRecord } from "./accepted-scene-plan-record.js";`,
-        },
-      ],
-    });
-    expect(allowed).toEqual([]);
-  });
 });

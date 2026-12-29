@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkTsconfigConventions } from "./tsconfig-conventions.js";
+import { checkTsconfigConventions } from "@architecture-rules-lib/checks";
 
 function violations(path: string, compilerOptions: Record<string, unknown>, include = ["src/**/*.ts", "vite.config.ts"], extendsField = "@cellix/config-typescript/base") {
   const root = mkdtempSync(join(tmpdir(), `tsconfig-conventions-${process.pid}-`));

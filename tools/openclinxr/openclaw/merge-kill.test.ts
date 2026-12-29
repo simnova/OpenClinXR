@@ -70,7 +70,7 @@ const okContract = {
 };
 
 const REF_FREEZE_PATH =
-  "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts";
+  "packages/openclinxr-verification/architecture-rules-lib/checks/src/markdown-references.ts";
 
 function refFreezeSource(entries: Record<string, number>): string {
   const body = Object.entries(entries)

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkStationRoleBoundaries,
   type StationPackage,
-} from "../checks/station-role-boundaries.js";
+} from "@architecture-rules-lib/checks";
 
 /**
  * Station R6 and the solver-importer allowlist (MADR 0061 role rules).

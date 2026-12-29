@@ -43,8 +43,21 @@ import { withLibRoots } from "./owner-lib-packages.js";
  * when switched (measured 2026-12-17), so the switch changed no finding; it removes the model.
  */
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = join(HERE, "..", "..", "..", "..", "..");
+/**
+ * RI11: the repo root is found by walking up to the folder holding
+ * `pnpm-workspace.yaml`, so it works from both `src/` (source condition)
+ * and `dist/` (built) at any package depth.
+ */
+function findRepoRoot(): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 12; i += 1) {
+    if (existsSync(join(dir, "pnpm-workspace.yaml"))) return dir;
+    dir = dirname(dir);
+  }
+  throw new Error("workspace root (pnpm-workspace.yaml) not found");
+}
+
+export const REPO_ROOT = findRepoRoot();
 const PACKAGE_ROOTS = ["packages/openclinxr", "packages/openclinxr-verification", "packages/cellix"];
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git", ".turbo", "coverage"]);
 const NAMED_IMPORT = /import\s+\{([^}]*)\}\s+from\s+"([^"]+)"/gmu;

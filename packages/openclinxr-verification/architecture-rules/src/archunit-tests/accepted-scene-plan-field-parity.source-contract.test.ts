@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
+import { REPO_ROOT } from "@architecture-rules-lib/checks";
 
 /**
  * Cross-package source-contract parity check (IS-91). Kept in architecture-rules because

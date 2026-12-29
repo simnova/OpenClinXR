@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   REPO_ROOT,
   unresolvedEntrypointImports,
-} from "../checks/entrypoint-imports-resolve.js";
+} from "@architecture-rules-lib/checks";
 
 /**
  * A test may not import a symbol from a workspace package entrypoint that the entrypoint does not

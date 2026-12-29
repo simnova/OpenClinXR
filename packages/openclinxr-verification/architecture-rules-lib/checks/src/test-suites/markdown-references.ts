@@ -6,7 +6,7 @@ import {
   checkBrokenReferenceFreezeIsHonest,
   checkMarkdownReferencesResolve,
   unresolvedReferences,
-} from "../checks/markdown-references.js";
+} from "../markdown-references.js";
 
 /**
  * Guards the failure class the green gates missed: content removed, pointers left behind.

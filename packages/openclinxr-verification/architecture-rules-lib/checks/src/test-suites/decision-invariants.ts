@@ -4,7 +4,7 @@ import {
   checkConfigPackagesStaySourceFirst,
   checkDispatchChokepointWired,
   checkNoDuplicateLspExtensionClaims,
-} from "../checks/decision-invariants.js";
+} from "../decision-invariants.js";
 
 /**
  * These rules lock in DECISIONS. Each failure message explains the reasoning and points at the

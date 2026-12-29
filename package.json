@@ -120,7 +120,7 @@
     "assets:prefetch-history": "tsx tools/openclinxr/asset-store/runtime-assets.ts prefetch-history",
     "assets:licence-record-truthful": "vitest run --root . tools/openclinxr/evidence/licence/",
     "assets:shipped-notice": "tsx tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts --check",
-    "assets:client-entry-node-free": "vitest run --root . packages/openclinxr-verification/architecture-rules/src/checks/the-client-entry-does-not-reach-node-builtins.test.ts",
+    "assets:client-entry-node-free": "vitest run --root . packages/openclinxr-verification/architecture-rules/src/archunit-tests/the-client-entry-does-not-reach-node-builtins.test.ts",
     "factory:room:promote": "tsx tools/openclinxr/asset-pipeline/environment/room-promote-cli.ts",
     "iwsdk:contract:tests": "vitest run packages/openclinxr/stations/iwsdk-evidence/src/iwsdk/iwsdk-operator-steering-blockers.test.ts packages/openclinxr/stations/iwsdk-evidence/src/iwsdk/iwsdk-ui-xr-parity.test.ts",
     "iwsdk:preinstall": "tsx tools/openclinxr/evidence/iwsdk-preinstall-check.ts",

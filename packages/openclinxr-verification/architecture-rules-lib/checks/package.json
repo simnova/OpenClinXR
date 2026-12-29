@@ -1,0 +1,34 @@
+{
+  "name": "@architecture-rules-lib/checks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root . --passWithNoTests",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/core-does-not-import-verification.unit.test.ts src/composition-root-conventions.unit.test.ts src/factory-app-import-inversion.unit.test.ts src/owner-lib-packages.unit.test.ts src/package-export-surface.unit.test.ts src/public-interfaces.unit.test.ts src/tsconfig-conventions.unit.test.ts"
+  },
+  "dependencies": {
+    "@architecture-rules-lib/source-scan": "workspace:*",
+    "typescript-api": "npm:typescript@7.1.2"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*"
+  },
+  "files": [
+    "dist"
+  ]
+}

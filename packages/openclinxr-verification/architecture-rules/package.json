@@ -10,6 +10,7 @@
     "test": "vitest run --root . --passWithNoTests"
   },
   "dependencies": {
+    "@architecture-rules-lib/checks": "workspace:*",
     "@architecture-rules-lib/source-scan": "workspace:*",
     "@openclinxr/capability-gateway": "workspace:*",
     "@openclinxr/domain": "workspace:*",
@@ -17,10 +18,10 @@
   },
   "devDependencies": {
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",
     "@cellix/config-typescript": "workspace:*",
-    "typescript-api": "npm:typescript@7.1.2",
     "@openclinxr/factory-station-core": "workspace:*"
   }
 }

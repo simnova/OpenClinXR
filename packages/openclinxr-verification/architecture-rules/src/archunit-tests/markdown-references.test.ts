@@ -1,3 +1,3 @@
-import { describeMarkdownReferenceTests } from "../test-suites/markdown-references.js";
+import { describeMarkdownReferenceTests } from "@architecture-rules-lib/checks";
 
 describeMarkdownReferenceTests();

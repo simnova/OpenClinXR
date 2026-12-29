@@ -16,7 +16,7 @@
     "test": "vitest run --root . --passWithNoTests",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/module-statements.unit.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/module-statements.unit.test.ts src/source-scan.unit.test.ts"
   },
   "dependencies": {
     "typescript": "catalog:"

@@ -1,13 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
+import { specifiersInSource } from "@architecture-rules-lib/source-scan";
 import {
   checkStationRoleBoundaries,
   parseStationManifest,
   scanWorkspaceStationRoles,
-  specifiersInSource,
   type StationPackage,
-} from "../checks/station-role-boundaries.js";
+} from "@architecture-rules-lib/checks";
 
 /**
  * Station roles keep executor and verifier apart (MADR 0060 decisions 4-5, Phase 0).

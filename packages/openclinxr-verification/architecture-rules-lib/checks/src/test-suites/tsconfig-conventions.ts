@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkTsconfigConventions,
   type TsconfigConventionConfig,
-} from "../checks/tsconfig-conventions.js";
+} from "../tsconfig-conventions.js";
 
 /**
  * Test suite wrapper: calls the pure check function and asserts violations are empty.

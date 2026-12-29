@@ -107,6 +107,7 @@
         "packages/openclinxr/xr-actor-dialogue/src/**",
         "packages/openclinxr/xr-station-room/src/**",
         "packages/openclinxr/*-lib/*/src/**",
+        "packages/openclinxr-verification/*-lib/*/src/**",
         "packages/openclinxr/ui-recipe-view/src/**",
         "packages/openclinxr/ui-route-admin/src/**",
         "packages/openclinxr/case-authoring/src/**",

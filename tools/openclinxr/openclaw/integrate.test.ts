@@ -46,7 +46,7 @@ function repoWithCeilingRaise(): { root: string; base: string; head: string } {
   git(root, ["config", "user.name", "t"]);
 
   // Must be the REAL freeze path — checkRaisedCeiling reads that exact file at base and head.
-  const freezeRel = "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts";
+  const freezeRel = "packages/openclinxr-verification/architecture-rules-lib/checks/src/markdown-references.ts";
   mkdirSync(join(root, dirname(freezeRel)), { recursive: true });
   const freeze = join(root, freezeRel);
   writeFileSync(freeze, `export const BROKEN_REFERENCE_FREEZE = {\n  "a/b.md": 607,\n};\n`);

@@ -16,6 +16,9 @@
   ],
   "references": [
     {
+      "path": "../architecture-rules-lib/checks"
+    },
+    {
       "path": "../architecture-rules-lib/source-scan"
     },
     {

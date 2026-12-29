@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { nodeConfig } from "@cellix/config-vitest/node";
 import { describe, expect, it } from "vitest";
-import { checkVitestConfigsUseCellixShared } from "../checks/vitest-config-conventions.js";
+import { checkVitestConfigsUseCellixShared } from "@architecture-rules-lib/checks";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 

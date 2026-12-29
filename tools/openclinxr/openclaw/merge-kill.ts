@@ -200,7 +200,7 @@ export function parseAddedLines(raw: string): AddedLine[] {
 // ── Freeze-map parsers ───────────────────────────────────────────────────────
 
 const REF_FREEZE_PATH =
-  "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts";
+  "packages/openclinxr-verification/architecture-rules-lib/checks/src/markdown-references.ts";
 
 /**
  * Parse BROKEN_REFERENCE_FREEZE-style entries: `"path": N,`
