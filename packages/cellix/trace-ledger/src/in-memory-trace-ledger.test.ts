@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryTraceLedger } from "./index.js";
+import { InMemoryTraceLedger } from "@cellix/trace-ledger";
 
 describe("in-memory trace ledger", () => {
   it("appends and replays events in sequence order", () => {

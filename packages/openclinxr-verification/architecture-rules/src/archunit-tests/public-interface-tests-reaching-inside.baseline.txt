@@ -3,7 +3,6 @@ packages/cellix/config-vitest/src/configs/node.config.test.ts
 packages/cellix/config-vitest/src/configs/storybook.config.test.ts
 packages/cellix/config-vitest/src/utils/dirname.test.ts
 packages/cellix/provider-contracts/src/index.test.ts
-packages/cellix/trace-ledger/src/in-memory-trace-ledger.test.ts
 packages/openclinxr/agent-loop/src/agent-loop.test.ts
 packages/openclinxr/agent-loop/src/grok-repo-agent-spawn.test.ts
 packages/openclinxr/agent-loop/src/grok-tier-routing.test.ts
