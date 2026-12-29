@@ -91,6 +91,24 @@ describe("extractFailures: vitest", () => {
     expect(first?.reproduce).toBe("pnpm --filter @openclinxr/session-state run test:unit");
   });
 
+  it("merges the same test seen in a name summary and in a full block", () => {
+    const bare = [" FAIL  src/x.test.ts > suite > dup test", "AssertionError: expected 1 to be 2"].join("\n");
+    const full = [
+      " FAIL  src/x.test.ts > suite > dup test",
+      "AssertionError: expected 1 to be 2",
+      `- Expected`,
+      `+ Received`,
+      `- 2`,
+      `+ 1`,
+      ` ❯ src/x.test.ts:${7}:5`,
+    ].join("\n");
+    const failures = extractFailures("unit", `${bare}\nfailed packages output:\n${full}`, []);
+    const dups = failures.filter((failure) => failure.test?.includes("dup test"));
+    expect(dups).toHaveLength(1);
+    expect(dups[0]?.line).toBe(7);
+    expect(dups[0]?.detail).toContain("expected 2, received 1");
+  });
+
   it("gives a vitest reproduce with the test name when no package is known", () => {
     const failures = extractFailures("unit", VITEST_SAMPLE, []);
     const first = failures.find((failure) => failure.test?.includes("planted wrong"));
