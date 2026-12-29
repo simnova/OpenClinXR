@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { evaluateRun, makeMetric, makeRun } from "@openclinxr/xr-capacity";
-import { importRunJson, MAX_IMPORT_BYTES } from "./lab.js";
+import { evaluateRun, makeMetric, makeRun } from "@xr-capacity-lib/core";
+import { importRunJson, MAX_IMPORT_BYTES } from "@xr-capacity-lib/run-import";
 import { collectCapabilities, runBrowserProbe } from "@xr-capacity-lib/browser-probes";
 
 function graphics() {

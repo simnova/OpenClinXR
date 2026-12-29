@@ -2623,6 +2623,9 @@ importers:
       '@xr-capacity-lib/core':
         specifier: workspace:*
         version: link:../xr-capacity-lib/core
+      '@xr-capacity-lib/run-import':
+        specifier: workspace:*
+        version: link:../xr-capacity-lib/run-import
       '@xr-capacity-lib/stage0':
         specifier: workspace:*
         version: link:../xr-capacity-lib/stage0
@@ -2688,6 +2691,28 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-capacity-lib/run-import:
+    dependencies:
+      '@xr-capacity-lib/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@xr-capacity-lib/browser-probes':
+        specifier: workspace:*
+        version: link:../browser-probes
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

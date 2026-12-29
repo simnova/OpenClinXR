@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-capacity-lib/run-import"
+    },
+    {
       "path": "./packages/openclinxr/xr-humanoid-animation-lib/stop-clip"
     },
     {

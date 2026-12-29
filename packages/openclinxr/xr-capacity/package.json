@@ -36,7 +36,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/browser/browser.test.ts src/browser/campaign.test.ts src/capacity.test.ts src/controller/controller.test.ts src/controller/loop.test.ts src/controller/shell.test.ts src/stage1-witnessed/audio/engine-flow.test.ts src/stage1-witnessed/audio/engine.test.ts src/stage1-witnessed/audio/witness-recorder.test.ts src/stage1-witnessed/audio/witness-worklet.test.ts src/stage1-witnessed/grading/grading.test.ts src/stage1-witnessed/shell/controller.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/browser/campaign.test.ts src/capacity.test.ts src/controller/controller.test.ts src/controller/loop.test.ts src/controller/shell.test.ts src/stage1-witnessed/audio/engine-flow.test.ts src/stage1-witnessed/audio/engine.test.ts src/stage1-witnessed/audio/witness-recorder.test.ts src/stage1-witnessed/audio/witness-worklet.test.ts src/stage1-witnessed/grading/grading.test.ts src/stage1-witnessed/shell/controller.test.ts"
   },
   "devDependencies": {
     "@cellix/config-typescript": "workspace:*",
@@ -52,6 +52,7 @@
   "dependencies": {
     "@xr-capacity-lib/browser-probes": "workspace:*",
     "@xr-capacity-lib/core": "workspace:*",
+    "@xr-capacity-lib/run-import": "workspace:*",
     "@xr-capacity-lib/stage0": "workspace:*",
     "@xr-capacity-lib/stage1-audio": "workspace:*",
     "@xr-capacity-lib/stage1-shell": "workspace:*",
