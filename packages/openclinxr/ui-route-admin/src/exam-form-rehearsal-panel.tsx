@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from "react";
 import { Alert, Button, List, Space, Typography } from "antd";
-import type { ExamStationRunQueue } from "./admin-review-types.js";
+import type { ExamStationRunQueue } from "@ui-route-admin-lib/review-promotion";
 
 type RehearsalStation = {
   scenarioId: string;

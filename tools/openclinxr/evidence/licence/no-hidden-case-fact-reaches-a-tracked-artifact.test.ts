@@ -14,7 +14,7 @@ import {
  *
  * `hiddenFacts` is what the standardized patient knows and the learner must elicit — "Felt a pop at
  * landing", "Has been icing overnight without telling the coach". The runtime already keeps them
- * behind `privateFacts` (session-state-lib/session-records/src/internal.ts:270) and out of the persisted actor-turn
+ * behind `privateFacts` (session-state-lib/session-records/src/internal.ts) and out of the persisted actor-turn
  * ledger. What nothing checked is the OTHER escape route: an evidence artifact, a provenance record
  * or a plan document that quotes one while explaining something else.
  *

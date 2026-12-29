@@ -18,7 +18,7 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
-    "@colyseus/schema": "5.0.43",
+    "@colyseus/schema": "catalog:",
     "@openclinxr/conversation-policy": "workspace:*"
   },
   "devDependencies": {

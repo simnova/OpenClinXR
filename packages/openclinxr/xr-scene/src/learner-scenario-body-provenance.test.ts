@@ -44,7 +44,7 @@ import { describe, expect, it } from "vitest";
  * A PER-SET LABEL IS THE WRONG SHAPE. A real queue mixes authored and residual bodies, so one
  * `scenarioSource` for the whole set cannot describe it honestly whatever fourth value is added.
  * Provenance belongs on each record. Keep `scenarioSource` for QUEUE mode — it is correct and the
- * mirror type at `exam-assembly-lib/exam-form-types/src/types.ts:195-206` depends on it.
+ * mirror type at `exam-assembly-lib/exam-form-types/src/types.ts` depends on it.
  *
  * ────────────────────────────────────────────────────────────────────────────────────────────────
  * WHY THE THREE PULL APART. (1) is satisfiable by always preferring the API, which empties seed
@@ -52,7 +52,7 @@ import { describe, expect, it } from "vitest";
  * forbids that. (2) is satisfiable by neither, because a label is not a fetch.
  *
  * WHAT THIS WILL BREAK, from the peer round — expect to touch these and say what you changed:
- * `api-client` and the `ExamStationRunQueueScenarioSource` mirror (`exam-assembly-lib/exam-form-types/src/types.ts:197`),
+ * `api-client` and the `ExamStationRunQueueScenarioSource` mirror (`exam-assembly-lib/exam-form-types/src/types.ts`),
  * the exam-assembly snapshot type, and the admin snapshot UI that renders the source.
  *
  * ────────────────────────────────────────────────────────────────────────────────────────────────

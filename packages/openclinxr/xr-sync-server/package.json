@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@colyseus/core": "0.18.10",
-    "@colyseus/schema": "5.0.43",
+    "@colyseus/schema": "catalog:",
     "@colyseus/ws-transport": "0.18.4",
     "@openclinxr/conversation-policy": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
