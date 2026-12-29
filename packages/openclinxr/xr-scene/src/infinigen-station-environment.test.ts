@@ -11,14 +11,19 @@ import { Box3, Group, Mesh, BoxGeometry, MeshStandardMaterial, type Vector3 } fr
  * Header IMMUTABLE — append ## FIXED (#336) below.
  */
 
-type LoaderModule = Record<string, unknown>;
-const load = async () =>
-  import("./infinigen-station-environment.js") as Promise<LoaderModule>;
+import { deriveInteriorPreviewCamera, loadInfinigenEnvironmentIntoStation } from "@openclinxr/xr-scene";
+import {
+  hideProceduralShellMeshes,
+  isDoorLeafOccluderName,
+  measureRoomInteriorPlanes,
+  positionInfinigenRoom,
+  reanchorWallFixturesToRoom,
+  resolveInfinigenEnvironmentAsset,
+} from "@xr-scene-lib/infinigen-room";
 
 describe("Infinigen station environment by environmentId (#336)", () => {
   it("maps a shipped environmentId to its baked Infinigen room GLB, and nothing else", async () => {
-    const mod = await load();
-    const resolve = mod["resolveInfinigenEnvironmentAsset"] as
+    const resolve = resolveInfinigenEnvironmentAsset as
       | ((environmentId: string) => string | null)
       | undefined;
     expect(resolve).toBeTypeOf("function");
@@ -47,8 +52,7 @@ describe("Infinigen station environment by environmentId (#336)", () => {
   });
 
   it("hides the procedural box shell meshes but keeps fixture slots", async () => {
-    const mod = await load();
-    const hide = mod["hideProceduralShellMeshes"] as
+    const hide = hideProceduralShellMeshes as
       | ((shell: Group) => number)
       | undefined;
     expect(hide).toBeTypeOf("function");
@@ -72,8 +76,7 @@ describe("Infinigen station environment by environmentId (#336)", () => {
   });
 
   it("does not hide anything when the shell has only fixtures (no shell meshes)", async () => {
-    const mod = await load();
-    const hide = mod["hideProceduralShellMeshes"] as ((shell: Group) => number) | undefined;
+    const hide = hideProceduralShellMeshes as ((shell: Group) => number) | undefined;
     const shell = new Group();
     const chair = new Mesh(new BoxGeometry(0.5, 0.5, 0.5), new MeshStandardMaterial());
     chair.name = "openclinxr.station-environment.fixture-slot.patient_chair";
@@ -83,8 +86,7 @@ describe("Infinigen station environment by environmentId (#336)", () => {
   });
 
   it("positions a loaded room so its floor top sits at y=0 and its center matches the shell", async () => {
-    const mod = await load();
-    const position = mod["positionInfinigenRoom"] as
+    const position = positionInfinigenRoom as
       | ((roomRoot: Group, stationEnvironment: Group) => unknown)
       | undefined;
     expect(position).toBeTypeOf("function");
@@ -113,8 +115,7 @@ describe("Infinigen station environment by environmentId (#336)", () => {
   });
 
   it("returns unmapped status for an environmentId with no baked Infinigen room", async () => {
-    const mod = await load();
-    const loadFn = mod["loadInfinigenEnvironmentIntoStation"] as
+    const loadFn = loadInfinigenEnvironmentIntoStation as
       | ((input: unknown) => { state: string; assetPath: string | null })
       | undefined;
     expect(loadFn).toBeTypeOf("function");
@@ -130,8 +131,7 @@ describe("Infinigen station environment by environmentId (#336)", () => {
   });
 
   it("starts pending for a mapped environmentId (async GLB load)", async () => {
-    const mod = await load();
-    const loadFn = mod["loadInfinigenEnvironmentIntoStation"] as
+    const loadFn = loadInfinigenEnvironmentIntoStation as
       | ((input: unknown) => { state: string; assetPath: string | null })
       | undefined;
     const scene = new Group() as never;
@@ -168,8 +168,7 @@ describe("Infinigen station environment by environmentId (#336)", () => {
  */
 describe("Infinigen room placement against the SHIPPED bake's names (#342)", () => {
   it("finds the floor when the bake names it without a dot, as the shipped GLB does", async () => {
-    const mod = await load();
-    const position = mod["positionInfinigenRoom"] as
+    const position = positionInfinigenRoom as
       | ((roomRoot: Group, stationEnvironment: Group) => { floorTopY: number })
       | undefined;
     expect(position).toBeTypeOf("function");
@@ -207,8 +206,7 @@ describe("Infinigen room placement against the SHIPPED bake's names (#342)", () 
   });
 
   it("hides the procedural floor after main.ts has renamed it to a scenario-prefixed id", async () => {
-    const mod = await load();
-    const hide = mod["hideProceduralShellMeshes"] as ((shell: Group) => number) | undefined;
+    const hide = hideProceduralShellMeshes as ((shell: Group) => number) | undefined;
     expect(hide).toBeTypeOf("function");
 
     const shell = new Group();
@@ -233,8 +231,7 @@ describe("Infinigen room placement against the SHIPPED bake's names (#342)", () 
   });
 
   it("counts a mesh hidden once when it matches by BOTH name and floorMesh identity", async () => {
-    const mod = await load();
-    const hide = mod["hideProceduralShellMeshes"] as ((shell: Group) => number) | undefined;
+    const hide = hideProceduralShellMeshes as ((shell: Group) => number) | undefined;
     const shell = new Group();
     const floor = new Mesh(new BoxGeometry(7, 0.08, 3.45), new MeshStandardMaterial());
     floor.name = "openclinxr.station-environment.floor";
@@ -323,8 +320,7 @@ describe("product default preview camera inside a closed generated room (#342b)"
   type DeriveFn = (input: { roomRoot: Group; actorWorldBoxes: readonly BoxT[] }) => Derived | null;
 
   const derive = async (): Promise<DeriveFn> => {
-    const mod = await load();
-    const fn = mod["deriveInteriorPreviewCamera"] as DeriveFn | undefined;
+    const fn = deriveInteriorPreviewCamera as DeriveFn | undefined;
     expect(fn).toBeTypeOf("function");
     if (fn === undefined) throw new Error("deriveInteriorPreviewCamera is not exported");
     return fn;
@@ -455,8 +451,7 @@ describe("doorway look-ray rejects a door leaf AABB", () => {
   };
 
   const derive = async () => {
-    const mod = await load();
-    const fn = mod["deriveInteriorPreviewCamera"] as
+    const fn = deriveInteriorPreviewCamera as
       | ((input: { roomRoot: Group; actorWorldBoxes: readonly BoxT[] }) => {
           eye: Vector3;
           lookAt: Vector3;
@@ -467,8 +462,7 @@ describe("doorway look-ray rejects a door leaf AABB", () => {
   };
 
   it("matches fixture node names, not coordinates", async () => {
-    const mod = await load();
-    const match = mod["isDoorLeafOccluderName"] as ((name: string) => boolean) | undefined;
+    const match = isDoorLeafOccluderName as ((name: string) => boolean) | undefined;
     expect(match).toBeTypeOf("function");
     expect(match!("openclinxr.station-environment.fixture-slot.door_leaf.leaf")).toBe(true);
     expect(match!("openclinxr.station-environment.fixture-slot.door")).toBe(true);
@@ -621,8 +615,7 @@ describe("#342c wall fixtures re-anchor onto the generated room", () => {
   }
 
   it("measures each inner wall face by insetting the hull, not from the AABB", async () => {
-    const mod = await load();
-    const measure = mod["measureRoomInteriorPlanes"] as (r: Group) => Array<{
+    const measure = measureRoomInteriorPlanes as (r: Group) => Array<{
       wall: string;
       planeCoordinate: number;
       method: string;
@@ -639,8 +632,7 @@ describe("#342c wall fixtures re-anchor onto the generated room", () => {
   });
 
   it("says aabb_fallback rather than inventing a plane when there is no hull to inset", async () => {
-    const mod = await load();
-    const measure = mod["measureRoomInteriorPlanes"] as (r: Group) => Array<{
+    const measure = measureRoomInteriorPlanes as (r: Group) => Array<{
       wall: string;
       method: string;
     }>;
@@ -656,8 +648,7 @@ describe("#342c wall fixtures re-anchor onto the generated room", () => {
   });
 
   it("pulls a board anchored to the 7 m box inside a 5.5 m generated room", async () => {
-    const mod = await load();
-    const reanchor = mod["reanchorWallFixturesToRoom"] as (i: {
+    const reanchor = reanchorWallFixturesToRoom as (i: {
       stationEnvironment: Group;
       roomRoot: Group;
     }) => Array<{ slotId: string; movedMeters: number }>;
@@ -687,8 +678,7 @@ describe("#342c wall fixtures re-anchor onto the generated room", () => {
   });
 
   it("leaves fraction-placed furniture and the learner marker where they are", async () => {
-    const mod = await load();
-    const reanchor = mod["reanchorWallFixturesToRoom"] as (i: {
+    const reanchor = reanchorWallFixturesToRoom as (i: {
       stationEnvironment: Group;
       roomRoot: Group;
     }) => unknown;

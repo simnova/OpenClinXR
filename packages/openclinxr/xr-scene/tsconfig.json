@@ -53,6 +53,36 @@
     },
     {
       "path": "../xr-scene-lib/compiled-room"
+    },
+    {
+      "path": "../xr-scene-lib/hair-light"
+    },
+    {
+      "path": "../xr-scene-lib/hair-loading"
+    },
+    {
+      "path": "../xr-scene-lib/eye-optics"
+    },
+    {
+      "path": "../xr-scene-lib/subject-lab"
+    },
+    {
+      "path": "../xr-scene-lib/built-bundle"
+    },
+    {
+      "path": "../xr-scene-lib/trace-source"
+    },
+    {
+      "path": "../xr-scene-lib/infinigen-room"
+    },
+    {
+      "path": "../xr-scene-lib/render-parity"
+    },
+    {
+      "path": "../xr-scene-lib/phase-trace-loader"
+    },
+    {
+      "path": "../xr-scene-lib/hair-build"
     }
   ]
 }

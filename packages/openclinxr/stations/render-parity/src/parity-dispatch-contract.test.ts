@@ -212,4 +212,4 @@ describe("K2: plain specs route lab-ward via dispatchMirror (identity)", () => {
 });
 
 // IS-91 Clause D: the xr-scene source-comparison checks moved to
-// packages/openclinxr/xr-scene/src/parity/parity-dispatch-contract.source-contract.test.ts
+// packages/openclinxr/xr-scene-lib/render-parity/src/parity/parity-dispatch-contract.source-contract.test.ts

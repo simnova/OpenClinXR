@@ -29,12 +29,13 @@ import type {
 export type ParityCaptureEvidence = IsolatedSubjectEvidence & {
   parity?: ParityReadback;
 };
+
+import type { HdriReadback, ParityReadback } from "@xr-scene-lib/render-parity";
 import type {
   MaterialOverrideApplied,
   SkinOverrideApplied,
 } from "../isolated-subject-material-variants.js";
 import type { ProductRigApplied } from "../isolated-subject-rig-variants.js";
-import type { HdriReadback } from "./parity-hdri.js";
 import {
   advanceCaptureFrames,
   buildParityReadback,
@@ -43,7 +44,6 @@ import {
   type ParitySceneSpec,
   readBindPoseState,
 } from "./parity-scene.js";
-import type { ParityReadback } from "./parity-types.js";
 
 /** Portrait frame record (matches the lab evidence/live-debug shape). */
 export type LabPortraitFrame = {

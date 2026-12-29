@@ -68,7 +68,7 @@ export function runStage5(caseRec: Record<string, unknown>, outDir: string): Sta
 export const EYE_SHADE_REPORT_REL =
   "tools/openclinxr/asset-pipeline/realism-head/eye-realism/eye-runtime-shading-report.json";
 export const EYE_SCLERA_SHADE_REL =
-  "packages/openclinxr/xr-scene/src/eye-shader/eye-sclera-shade.ts";
+  "packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/eye-sclera-shade.ts";
 export const EYE_SHADE_ATTEN = 0.35;
 export const EYE_SHADE_BAND_M = 0.007;
 export const EYE_SHADE_DARKEN = 0.85;

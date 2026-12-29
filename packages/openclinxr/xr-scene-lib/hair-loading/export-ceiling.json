@@ -1,0 +1,4 @@
+{
+  "ceiling": 9,
+  "notes": "Extracted from @openclinxr/xr-scene with exactly the names its production code uses, plus the owner-subpath names (lod/loadStrandHair/caseHairPigmentForActor via owner shims) and createStrandHair/isScalpBoundShortHair via the strand-hair owner shim. Shrink only."
+}

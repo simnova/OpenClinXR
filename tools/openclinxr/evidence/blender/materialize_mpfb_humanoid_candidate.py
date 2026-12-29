@@ -4214,7 +4214,7 @@ def _eyshell_build(eyes_asset, human, shell_color, shell_margin, shell_corner,
                 raise RuntimeError(f"EYESHELL: {_v} must be finite >= 0, got {_x!r}")
         # Iris-spare UV table: the shell duplicates the globe cap, so its UVs
         # locate the iris disk with the eye texture's own centres. Iris-disk
-        # numerals come from packages/openclinxr/xr-scene/src/eye-shader/
+        # numerals come from packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/
         # eye-parallax.ts (EYE_IRIS_CENTER_L/R_UV file-UV, three sampling with
         # v=0 at image top; EYE_IRIS_RADIUS_UV 135/1024; EYE_LIMBUS_WIDTH_UV
         # 30/1024). CONVENTION (measured 2026-10-17, CARD tsk_57f4ae74d62739e0):

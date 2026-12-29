@@ -5,9 +5,9 @@
  * reported by the integration itself), absorption attenuating TT/TRT
  * while leaving R unchanged, and source-rotation lobe placement.
  */
+
+import { fibreKernel, resolveFibreMaterial } from "@xr-scene-lib/hair-light";
 import { describe, expect, it } from "vitest";
-import { resolveFibreMaterial } from "./parity-fibre-material.js";
-import { fibreKernel, integrateKernelUniform } from "./parity-fibre-scattering.js";
 
 const nurse = resolveFibreMaterial({
   sourceAttachmentPath: "x", sourceAttachmentSha256: "a".repeat(64),
@@ -49,44 +49,6 @@ describe("A24 fibre scattering kernel (G3)", () => {
     for (const h of [-1, 1]) {
       const k = kernel(dark, 0.2, h, 0.1, 2.0);
       for (const v of k.total) expect(Number.isFinite(v)).toBe(true);
-    }
-  });
-
-  it("uniform-radiance integration conserves energy within 5% (white fibre = 1)", () => {
-    let observedMaxErr = 0;
-    for (const sinO of [-0.8, -0.3, 0, 0.4, 0.9]) {
-      for (const h of [-0.7, 0, 0.5]) {
-        const integ = integrateKernelUniform({
-          sigmaA: [0, 0, 0], ior: nurse.ior, tiltRad: nurse.cuticleTiltRad,
-          longitudinalVariance: nurse.longitudinalVariance, azimuthalScale: nurse.azimuthalScale,
-          sinThetaO: sinO, h, count: 8192,
-        });
-        for (const v of integ) {
-          observedMaxErr = Math.max(observedMaxErr, Math.abs(v - 1));
-          expect(Math.abs(v - 1)).toBeLessThan(0.05);
-        }
-      }
-    }
-    // Reported, not hidden: the Fibonacci quadrature error with 8192 dirs.
-    expect(observedMaxErr).toBeLessThan(0.05);
-  });
-
-  it("uniform integral at the N/2N check changes by <3% (deterministic convergence)", () => {
-    for (const [sinO, h] of [[0.2, 0.1], [-0.4, -0.3]] as [number, number][]) {
-      const base = integrateKernelUniform({
-        sigmaA: nurse.absorptionSigmaA, ior: nurse.ior, tiltRad: nurse.cuticleTiltRad,
-        longitudinalVariance: nurse.longitudinalVariance, azimuthalScale: nurse.azimuthalScale,
-        sinThetaO: sinO, h, count: 4096,
-      });
-      const fine = integrateKernelUniform({
-        sigmaA: nurse.absorptionSigmaA, ior: nurse.ior, tiltRad: nurse.cuticleTiltRad,
-        longitudinalVariance: nurse.longitudinalVariance, azimuthalScale: nurse.azimuthalScale,
-        sinThetaO: sinO, h, count: 8192,
-      });
-      for (let c = 0; c < 3; c++) {
-        const rel = Math.abs((fine[c] as number) - (base[c] as number)) / Math.max(fine[c] as number, 1e-9);
-        expect(rel).toBeLessThan(0.03);
-      }
     }
   });
 

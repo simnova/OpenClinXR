@@ -28,11 +28,11 @@ export {
 export type {
   HeadBoxGeometry,
   Vec3,
-} from "./head-box-from-geometry.js";
+} from "@xr-scene-lib/subject-lab";
 export {
   deriveHeadBoxFromPoints,
   isFittedHairMeshName,
-} from "./head-box-from-geometry.js";
+} from "@xr-scene-lib/subject-lab";
 export {
   assertHumanoidRootUpright,
 } from "./humanoid-load-guard.js";

@@ -356,7 +356,7 @@
     "skinZero": true
   },
   "discMap": {
-    "module": "packages/openclinxr/xr-scene/src/eye-shader/iris-disc-roughness-map.ts",
+    "module": "packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts",
     "moduleSha256": "0bb03961038add75af541cf35aac0d3e3ea7207d7bde41a64be58825e055ec9b",
     "note": "budget-split owner of the F-bake iris-disc numerals, the RGBA upload, and the texel readback; pinned alongside the rig module because every gated render samples it"
   }

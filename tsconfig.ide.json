@@ -2,6 +2,36 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-scene-lib/hair-build"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/phase-trace-loader"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/render-parity"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/infinigen-room"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/trace-source"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/built-bundle"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/subject-lab"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/eye-optics"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/hair-loading"
+    },
+    {
+      "path": "./packages/openclinxr/xr-scene-lib/hair-light"
+    },
+    {
       "path": "./packages/openclinxr/xr-scene-lib/compiled-room"
     },
     {

@@ -6,8 +6,8 @@
   "707e01e18"
  ],
  "falsifier": "exam leaves primary gaze (eyetex-yaw renders at 0/+-25; this card grades +-40): NOT triggered, proceeding recorded",
- "module": "packages/openclinxr/xr-scene/src/eye-shader/eye-parallax.ts",
- "moduleSha256": "a9cc5e2dcef939a69ac809ab48e47c297e2fd8d86ab10c14be74914407f4e392",
+ "module": "packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/eye-parallax.ts",
+ "moduleSha256": "e5f00884749c6937ffa7badacd7a529538010783ead16aae686361aa423c6366",
  "worktree": "/Users/patrick/.grok/worktrees/src-openclinxr/eyeshader",
  "red": {
   "after": "onBeforeCompile plane-hit parallax + limbus + pupil-scale, no transmission pass (G1 max 0.87px, G2 max-abs-err 0)",

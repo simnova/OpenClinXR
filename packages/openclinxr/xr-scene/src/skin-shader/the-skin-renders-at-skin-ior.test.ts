@@ -4,7 +4,7 @@
  * WHY: three.js MeshStandardMaterial hardcodes dielectric F0 0.04
  * (IOR 1.5). Skin IOR is ~1.4 (F0 = ((1.4-1)/(1.4+1))^2 = 0.0278);
  * source cited beside SKIN_IOR in
- * packages/openclinxr/xr-scene/src/isolated-subject-material-variants.ts.
+ * packages/openclinxr/xr-scene-lib/subject-lab/src/subject-skin-override.ts.
  * Decision (forehead-sheen-report.json, commit 66dc54f6c): skin colour /
  * sheen gates are measured on the product room rig (ob_triage_room_v1),
  * never the studio rig.
@@ -37,7 +37,7 @@ const STORE = "/Volumes/files/openclinxr-assets/store/skin-ior-room";
 describe("the skin renders at skin IOR", { timeout: 60000 }, () => {
   it("exports SKIN_IOR 1.4 with F0 = ((n-1)/(n+1))^2 beside it", () => {
     const src = readFileSync(
-      join(here, "..", "isolated-subject-material-variants.ts"),
+      join(here, "..", "..", "..", "xr-scene-lib", "subject-lab", "src", "subject-skin-override.ts"),
       "utf8",
     );
     expect(src).toMatch(/Donner|GPU Gems|Tuchin/);

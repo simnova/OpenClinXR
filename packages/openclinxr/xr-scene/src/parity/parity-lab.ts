@@ -25,7 +25,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { Matrix4, type Object3D, Quaternion } from "three";
-import { buildAdvancedEnvData } from "../strand-hair/advanced-env.js";
+import { buildAdvancedEnvData } from "@xr-scene-lib/hair-loading";
 import { computeMeshBounds } from "../camera-fit-to-bounds.js";
 import { buildSubjectRoot } from "../isolated-subject-assembly.js";
 import {
@@ -48,19 +48,19 @@ import type { IsolatedSubjectSpec } from "../isolated-subject-lab.js";
 import type {
   ParityRigOverride,
   ParitySpecExtension,
-} from "./parity-types.js";
+} from "@xr-scene-lib/render-parity";
 import {
   finalizeIsolatedSubjectCapture,
   frameLabCamera,
   type ParityCaptureEvidence,
 } from "./parity-finalize.js";
 import { installAdvancedHair } from "./parity-advanced-hair.js";
-import { buildParityPipeline } from "./parity-pipeline.js";
+import { buildParityPipeline } from "@xr-scene-lib/render-parity";
 import {
   attachParityStrandHair,
   installParitySwatchCard,
   settleParityStrandHair,
-} from "./parity-strand-hair.js";
+} from "@xr-scene-lib/render-parity";
 import {
   applyParityBeautyLevers,
   applyParityCameraOverride,

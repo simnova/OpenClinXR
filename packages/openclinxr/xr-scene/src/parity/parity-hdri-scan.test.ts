@@ -3,18 +3,17 @@
  * buffer whose brightest texel is only found under stride-4 indexing must
  * resolve to that texel; stride-3 buffers are refused, not mis-read.
  */
-import { DataUtils } from "three";
-import { describe, expect, it } from "vitest";
+
 import {
+  brightestDirection,
   brightestFromLuminance,
   buildEnvDirectionSamples,
-  halton,
   hdrLuminanceHalfRgba,
   hdrRgbHalfRgba,
   keyLightFromLuminance,
-} from "./parity-hdri-scan.js";
-import { brightestDirection } from "./parity-hdri.js";
-import { keyLightFromHdr } from "./parity-advanced-hair.js";
+} from "@xr-scene-lib/hair-light";
+import { DataUtils } from "three";
+import { describe, expect, it } from "vitest";
 
 function rgbaHalfBuffer(width: number, height: number, brightIndex: number, bright = 100): Uint16Array {
   const data = new Uint16Array(width * height * 4);
@@ -45,9 +44,11 @@ describe("A23 HDRI RGBA stride-4 scan", () => {
     expect(bright.dir[1]).toBeCloseTo(Math.sin(phi), 10);
     expect(bright.dir[2]).toBeCloseTo(Math.cos(phi) * Math.sin(theta), 10);
     // shared key-light scan agrees on the same buffer
-    const key = keyLightFromHdr(data, w, h);
-    expect(key.brightestCol).toBe(11);
-    expect(key.brightestRowTop).toBe(2);
+    const lums = hdrLuminanceHalfRgba(data, w, h);
+    const key = keyLightFromLuminance(lums, w, h);
+    const keyBright = brightestFromLuminance(lums, w, h);
+    expect(keyBright.col).toBe(11);
+    expect(keyBright.rowTop).toBe(2);
     expect(key.brightestLum).toBeCloseTo(100, 3);
     expect(key.intensity).toBeGreaterThan(0);
     expect(key.solidAngleSr).toBeGreaterThan(0);
@@ -57,7 +58,7 @@ describe("A23 HDRI RGBA stride-4 scan", () => {
     const w = 8, h = 4;
     expect(() => hdrLuminanceHalfRgba(new Uint16Array(w * h * 3), w, h)).toThrow(/width\*height\*4/);
     expect(() => brightestDirection(new Uint16Array(w * h * 3), w, h)).toThrow(/refusing/);
-    expect(() => keyLightFromHdr(new Uint16Array(10), w, h)).toThrow(/refusing/);
+    expect(() => hdrLuminanceHalfRgba(new Uint16Array(10), w, h)).toThrow(/width\*height\*4/);
   });
 
   it("luminance helpers refuse mismatched lengths", () => {
@@ -74,17 +75,6 @@ describe("A24 deterministic HDRI directional samples", () => {
     }
     return rgb;
   }
-
-  it("halton sequence is deterministic and in (0,1)", () => {
-    expect(halton(1, 2)).toBeCloseTo(0.5, 12);
-    expect(halton(2, 2)).toBeCloseTo(0.25, 12);
-    expect(halton(3, 2)).toBeCloseTo(0.75, 12);
-    for (let i = 1; i < 200; i++) {
-      const v = halton(i, 3);
-      expect(v).toBeGreaterThan(0);
-      expect(v).toBeLessThan(1);
-    }
-  });
 
   it("uniform env: per-channel weight sums conserve the integrated radiance", () => {
     const w = 64, h = 32;

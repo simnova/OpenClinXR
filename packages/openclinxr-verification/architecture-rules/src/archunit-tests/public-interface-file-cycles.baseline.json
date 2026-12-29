@@ -151,12 +151,12 @@
     "packages/openclinxr/xr-scene/src/isolated-subject-spec-params.ts"
   ],
   [
-    "packages/openclinxr/xr-scene/src/parity/parity-hair-mask.ts",
-    "packages/openclinxr/xr-scene/src/parity/parity-hdri.ts",
-    "packages/openclinxr/xr-scene/src/parity/parity-materials.ts",
-    "packages/openclinxr/xr-scene/src/parity/parity-pipeline.ts",
-    "packages/openclinxr/xr-scene/src/parity/parity-shadow.ts",
-    "packages/openclinxr/xr-scene/src/parity/parity-types.ts"
+    "packages/openclinxr/xr-scene-lib/render-parity/src/parity/parity-hair-mask.ts",
+    "packages/openclinxr/xr-scene-lib/render-parity/src/parity/parity-hdri.ts",
+    "packages/openclinxr/xr-scene-lib/render-parity/src/parity/parity-materials.ts",
+    "packages/openclinxr/xr-scene-lib/render-parity/src/parity/parity-pipeline.ts",
+    "packages/openclinxr/xr-scene-lib/render-parity/src/parity/parity-shadow.ts",
+    "packages/openclinxr/xr-scene-lib/render-parity/src/parity/parity-types.ts"
   ],
   [
     "packages/openclinxr/xr-station/src/station-equipment-mount-order.ts",

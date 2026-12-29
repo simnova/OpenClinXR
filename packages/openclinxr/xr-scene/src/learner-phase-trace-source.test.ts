@@ -4,13 +4,13 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 // Arch offset (tsk_4ca1eb82092e11bd): same symbol through the entrypoint so
 // testInternalImports holds at 10 while the eye-shader wiring test takes one
 // reachable import (precedent: skin-shade h1 routed encounter-actor-framing).
-import { createLearnerExamFormRunState } from "./index.js";
+import { createLearnerExamFormRunState } from "@openclinxr/xr-scene";
+import { hydrateLearnerCanonicalPhaseTraceFromApi } from "@xr-scene-lib/phase-trace-loader";
 import {
-  hydrateLearnerCanonicalPhaseTraceFromApi,
   MalformedTraceEventsPayloadError,
   parseTraceEventsPayload,
   resolveActiveLearnerStationTraceIdentity,
-} from "./learner-phase-trace-source.js";
+} from "@xr-scene-lib/trace-source";
 import {
   applyLearnerExamFlowIntent,
   createLearnerCanonicalPhaseTraceStore,

@@ -1,0 +1,38 @@
+{
+  "name": "@xr-scene-lib/hair-loading",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root .",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/strand-hair/attach-strand-hair.test.ts src/strand-hair/load-strand-hair.test.ts"
+  },
+  "dependencies": {
+    "@openclinxr/xr-strand-hair": "workspace:*",
+    "@xr-scene-lib/hair-build": "workspace:*",
+    "@xr-scene-lib/hair-light": "workspace:*",
+    "three": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*",
+    "@openclinxr/scenario-fixtures": "workspace:*",
+    "@types/three": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

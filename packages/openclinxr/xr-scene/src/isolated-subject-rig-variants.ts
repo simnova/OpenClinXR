@@ -34,12 +34,12 @@ import {
   ROUGH_DISC_INNER,
   buildIrisDiscRoughnessMap,
   readDiscUpload,
-} from "./eye-shader/iris-disc-roughness-map.js";
+} from "@xr-scene-lib/eye-optics";
 import {
   GLOBE_MATERIAL_RE,
   resolveProductEyeShading,
   type LidMarginRec,
-} from "./eye-shader/eye-lid-contact.js";
+} from "@xr-scene-lib/eye-optics";
 
 /**
  * Product rig lighting bridge (variant evaluator). The lab cannot import from

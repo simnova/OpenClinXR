@@ -1,5 +1,21 @@
 /** Renderer wiring: LOD switching with hysteresis, physics flags, dispose. */
 
+import { distanceForProjectedPx } from "@openclinxr/xr-scene/lod";
+import { deriveStrandHairLodProjection, parseStrandHair } from "@openclinxr/xr-strand-hair";
+import { createStrandHair } from "@xr-scene-lib/hair-build";
+import {
+  BODY_OCCLUSION_FLOOR,
+  encodeHairOcclusionGrid,
+  HAIR_OCCLUSION_TEXEL_TYPE,
+  HAIR_TRANSMITTANCE_CAP,
+  hairlineDensity,
+  isScalpBoundShortHair,
+  PROXIMAL_TRANSMITTANCE_CAP,
+  ROOT_AO_FLOOR,
+  resolveFibreMaterialFromPigment,
+  rootCoverage,
+  sha1HexSync,
+} from "@xr-scene-lib/hair-light";
 import type { WebGLRenderer } from "three";
 import {
   AmbientLight,
@@ -16,30 +32,6 @@ import {
   type Vector4,
 } from "three";
 import { describe, expect, it } from "vitest";
-import { distanceForProjectedPx } from "@openclinxr/xr-scene/lod";
-import {
-  analyticCapsuleVisibility,
-  analyticSkullVisibility,
-  analyticTransmittanceCap,
-  BODY_OCCLUSION_FLOOR,
-  directionalAmbientTerm,
-  hemisphereRadianceForDirection,
-  lobeCentreDirection,
-  createStrandHair,
-  encodeHairOcclusionGrid,
-  HAIR_OCCLUSION_TEXEL_TYPE,
-  HAIR_TRANSMITTANCE_CAP,
-  PROXIMAL_TRANSMITTANCE_CAP,
-  hairlineDensity,
-  isScalpBoundShortHair,
-  maxRestGuideArcM,
-  ROOT_AO_FLOOR,
-  rootCoverage,
-  sha1HexSync,
-  SCALP_BOUND_MAX_GUIDE_ARC_M,
-} from "./strand-hair.js";
-import { resolveFibreMaterialFromPigment } from "./fibre-material.js";
-import { deriveStrandHairLodProjection, parseStrandHair } from "@openclinxr/xr-strand-hair";
 
 function tinyFile(skull = true, midPhysics = false, childWidthPad?: number[]): ArrayBuffer {
   const G = 4;
@@ -500,59 +492,7 @@ describe("createStrandHair", () => {
   });
 });
 
-describe("analyticSkullVisibility", () => {
-  const centre: [number, number, number] = [0, 0, 0];
-  const radii: [number, number, number] = [0.09, 0.11, 0.08];
-
-  it("shadows a point whose light ray crosses the skull and lights a ray that misses", () => {
-    expect(analyticSkullVisibility([0, 0, 0.085], [0, 0, -1], centre, radii)).toBe(0);
-    expect(analyticSkullVisibility([0.1, 0, 0], [1, 0, 0], centre, radii)).toBe(1);
-  });
-
-  it("is continuous across the terminator angle for a point inside the ellipsoid (H7)", () => {
-    // Point inside the ellipsoid (|q| = 0.75): the old `b >= 0 -> 1` branch
-    // stepped visibility from ~0 to 1 in one sample as the light direction
-    // crossed b = 0. Sweep the direction through that plane in fine steps.
-    const point: [number, number, number] = [0, 0, 0.06];
-    let prev = analyticSkullVisibility(point, [0, 0, 1], centre, radii);
-    let maxStep = 0;
-    for (let i = 1; i <= 2000; i++) {
-      const a = (i / 2000) * Math.PI;
-      const dir: [number, number, number] = [0, Math.sin(a), Math.cos(a)];
-      const v = analyticSkullVisibility(point, dir, centre, radii);
-      maxStep = Math.max(maxStep, Math.abs(v - prev));
-      prev = v;
-    }
-    expect(maxStep).toBeLessThan(0.05);
-  });
-
-  it("has a continuous millimetre-scale penumbra around a tangent ray", () => {
-    const shadow = analyticSkullVisibility([0.085, 0, 0.09], [0, 0, -1], centre, radii);
-    const edge = analyticSkullVisibility([0.09, 0, 0.09], [0, 0, -1], centre, radii);
-    const lit = analyticSkullVisibility([0.095, 0, 0.09], [0, 0, -1], centre, radii);
-    expect(shadow).toBeLessThan(edge);
-    expect(edge).toBeGreaterThan(0);
-    expect(edge).toBeLessThan(1);
-    expect(edge).toBeLessThan(lit);
-  });
-});
-
 describe("proximal transmittance cap gated to tied-flat grooms (H8)", () => {
-  it("equals the pre-H7 cap formula when the groom has no tied flat section", () => {
-    for (const d2 of [1, 1.1, 1.2544, 2, 4]) {
-      expect(analyticTransmittanceCap(d2, false)).toBe(HAIR_TRANSMITTANCE_CAP / Math.pow(Math.max(d2, 1), 0.75));
-    }
-  });
-
-  it("drops to the proximal cap at the surface for tied-flat grooms and ramps back by 12% of a skull radius", () => {
-    expect(analyticTransmittanceCap(1, true)).toBeCloseTo(PROXIMAL_TRANSMITTANCE_CAP, 12);
-    const mid = analyticTransmittanceCap(1.075 ** 2, true);
-    expect(mid).toBeCloseTo(((HAIR_TRANSMITTANCE_CAP + PROXIMAL_TRANSMITTANCE_CAP) / 2) / Math.pow(1.075 ** 2, 0.75), 12);
-    expect(analyticTransmittanceCap(1.12 ** 2, true))
-      .toBeCloseTo(HAIR_TRANSMITTANCE_CAP / Math.pow(1.12 ** 2, 0.75), 12);
-    expect(analyticTransmittanceCap(0.5, true)).toBeCloseTo(PROXIMAL_TRANSMITTANCE_CAP, 12);
-  });
-
   it("feeds hasTiedFlatSection as uTiedFlatSection: 0 for a loose groom, 1 for a tied-flat groom", () => {
     const loose = parseStrandHair(tinyFile());
     const hairLoose = createStrandHair(loose, { color: "#3b2a1e" });
@@ -638,14 +578,12 @@ describe("occlusion grid precision (r3 Q1)", () => {
 
 describe("scalp-bound short-hair body projection (A11)", () => {
   it("classifies only an entirely static groom at or under the 50 mm arc bound", () => {
-    expect(SCALP_BOUND_MAX_GUIDE_ARC_M).toBe(0.05);
     const fake = (arc: number, physics: boolean[]) => ({
       guides: new Float32Array([0, 0, 0, 0, arc, 0, 0, 0]),
       guideCount: 1,
       pointsPerGuide: 2,
       lods: physics.map((p) => ({ physics: p })),
     }) as never;
-    expect(maxRestGuideArcM(fake(0.04, [false]))).toBeCloseTo(0.04, 7);
     expect(isScalpBoundShortHair(fake(0.04, [false, false]))).toBe(true);
     expect(isScalpBoundShortHair(fake(0.05, [false]))).toBe(true);
     expect(isScalpBoundShortHair(fake(0.051, [false]))).toBe(false);
@@ -655,7 +593,6 @@ describe("scalp-bound short-hair body projection (A11)", () => {
 
   it("disables body projection for an entirely static short groom, roots included", () => {
     const data = groomWithArcAndPhysics(0.04, [false, false]);
-    expect(maxRestGuideArcM(data)).toBeCloseTo(0.04, 5);
     expect(isScalpBoundShortHair(data)).toBe(true);
     const hair = createStrandHair(data, { color: "#3b2a1e" });
     const meshes = lodMeshesOf(hair);
@@ -993,63 +930,6 @@ describe("A27 directional ambient visibility (numeric mirror of the GLSL)", () =
     }),
     ...extra,
   } as never);
-  const sky: [number, number, number] = [0.9, 0.88, 0.84];
-  const ground: [number, number, number] = [0.7, 0.7, 0.7];
-  const intensity = 2.5;
-  const aps: Array<[number, number, number]> = [[0.05, 0.05, 0.05], [0.2, 0.1, 0.01], [0.05, 0.02, 0.001]];
-  const dirs: Array<[number, number, number]> = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-
-  it("uniform field with no occluders returns (sum Ap) * L exactly", () => {
-    const L = hemisphereRadianceForDirection({ sky, ground, intensity, wiWorld: [0, 0, 1] });
-    // sky==ground gives a direction-independent field.
-    const uni = hemisphereRadianceForDirection({
-      sky: [0.8, 0.8, 0.8], ground: [0.8, 0.8, 0.8], intensity, wiWorld: [0, 1, 0],
-    });
-    const out = directionalAmbientTerm({
-      attenuations: aps, axisDirs: dirs,
-      radianceAt: () => uni, visibilityAt: () => [1, 1, 1],
-    });
-    const sumAp = aps.map((ap) => ap[0] as number).reduce((a, b) => a + b, 0);
-    expect(out[0]).toBeCloseTo(sumAp * (uni[0] as number), 12);
-    expect(L[1]).toBeGreaterThan(0);
-  });
-
-  it("a blocked upward direction no longer extinguishes the whole field", () => {
-    const radianceAt = (wi: readonly [number, number, number]) =>
-      hemisphereRadianceForDirection({ sky, ground, intensity, wiWorld: [wi[0] as number, wi[1] as number, wi[2] as number] });
-    // Synthetic nape-point visibility: straight up is fully blocked by
-    // skull+hair, every other axis direction is open. The A26 model
-    // multiplied the whole ambient term by vis(up) = 0.
-    const visibilityAt = (wi: readonly [number, number, number]) =>
-      (Math.abs((wi[1] as number) - 1) < 1e-9 ? [0, 0, 0] : [1, 1, 1]) as [number, number, number];
-    const full = directionalAmbientTerm({ attenuations: aps, axisDirs: dirs, radianceAt, visibilityAt: () => [1, 1, 1] });
-    const blockedUp = directionalAmbientTerm({ attenuations: aps, axisDirs: dirs, radianceAt, visibilityAt });
-    expect(blockedUp[0]).toBeGreaterThan(0);
-    // Exactly the upward axis share (1/6 of sumAp * L(up)) is removed.
-    const sumAp0 = aps.map((ap) => ap[0] as number).reduce((a, b) => a + b, 0);
-    const upShare = sumAp0 * (radianceAt([0, 1, 0])[0] as number) / 6;
-    expect(full[0] as number - (blockedUp[0] as number)).toBeCloseTo(upShare, 12);
-  });
-
-  it("skull visibility along the reflection direction survives at a rotated nape point", () => {
-    // Point on the skull at the nape (head-local, centre origin, unit radii):
-    // a straight-up ray passes through the ellipsoid, a backward-outward ray
-    // (the reflection direction for a rear camera) does not.
-    const point: [number, number, number] = [0, -0.9, -0.44];
-    const up = analyticSkullVisibility(point, [0, 1, 0], [0, 0, 0], [1, 1, 1]);
-    const back = analyticSkullVisibility(point, [0, 0.35, -1], [0, 0, 0], [1, 1, 1]);
-    expect(up).toBeLessThan(0.05);
-    expect(back).toBeGreaterThan(0.95);
-  });
-
-  it("lobe centre directions follow the Chiang azimuthal peaks", () => {
-    const w = lobeCentreDirection({
-      tangent: [1, 0, 0], normal: [0, 1, 0], binormal: [0, 0, 1],
-      sinI: 0, psiDiff: Math.PI / 2,
-    });
-    expect(Math.hypot(...w)).toBeCloseTo(1, 12);
-    expect(w[2]).toBeCloseTo(1, 12);
-  });
 
   it("advanced fragment integrates per-lobe visibility and drops advSkullSky / single-up ambient", () => {
     const hair = advancedHair();
@@ -1299,30 +1179,5 @@ describe("A29 frozen snapshot install + density provenance", () => {
     expect(f).toContain("normalize(uLocalToFrame * Lh)");
     expect(f).toContain("normalize(uWorldToFrame * uClusterDirs[0])");
     hair.dispose();
-  });
-});
-
-describe("A29 analytic capsule visibility (CPU mirror)", () => {
-  // One vertical capsule segment at x=0.1, radius 0.05, from y=0 to y=0.2.
-  const packed = [0.1, 0, 0, 0.1, 0.2, 0, 0.05];
-  it("occludes a ray passing through the capsule", () => {
-    expect(analyticCapsuleVisibility([0, 0.1, 0], [1, 0, 0], packed)).toBeLessThan(0.01);
-  });
-  it("passes a ray missing the capsule", () => {
-    expect(analyticCapsuleVisibility([0, 0.1, 0], [0, 0, 1], packed)).toBe(1);
-    expect(analyticCapsuleVisibility([0, 0.5, 0], [1, 0, 0], packed)).toBe(1);
-  });
-  it("does not occlude from the capsule surface (origin contact)", () => {
-    // Point on the capsule surface, ray pointing away from the axis.
-    expect(analyticCapsuleVisibility([0.05, 0.1, 0], [-1, 0, 0], packed)).toBe(1);
-  });
-  it("respects the finite ray extent (capsule beyond maxDist)", () => {
-    expect(analyticCapsuleVisibility([0, 0.1, 0], [1, 0, 0], packed, 0.03)).toBeGreaterThan(0.99);
-  });
-  it("softens at the penumbra boundary", () => {
-    // Ray line passes exactly one radius from the axis: clearance 0 -> ~0.5.
-    const v = analyticCapsuleVisibility([0, 0.25, 0], [1, -0.0, 0], packed);
-    expect(v).toBeGreaterThan(0.4);
-    expect(v).toBeLessThan(0.6);
   });
 });

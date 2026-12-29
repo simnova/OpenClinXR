@@ -28,7 +28,7 @@ import {
   hydrateLearnerCanonicalPhaseTraceFromApi,
   type LearnerAssembledExamRunAggregate,
   type LearnerDurableResumeIdentity,
-} from "./learner-phase-trace-source.js";
+} from "@xr-scene-lib/phase-trace-loader";
 import {
   createMultiStationExamRuntime,
   type LearnerCanonicalPhaseTraceStore,

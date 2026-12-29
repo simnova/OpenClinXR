@@ -23,16 +23,16 @@ import { describe, expect, it } from "vitest";
 // from the entrypoint, so it does not count). The pre-existing
 // encounter-actor-framing test was routed through the entrypoint in the same
 // commit, so testInternalImports holds at 10 with no new public exports.
+import { applyMaterialOverrides } from "@openclinxr/xr-scene";
 import {
-  applyMaterialOverrides,
   applySkinOverride,
   collectMaterialInventory,
   SKIN_IOR,
-} from "../isolated-subject-material-variants.js";
+} from "@xr-scene-lib/subject-lab";
 import { type CropRect, countChangedPx, decodePngFile, sobelEnergy } from "./png-crop.test-support.js";
 // Arch D2: the loader factory binds through its ./skin-shade-loader entrypoint
 // source (own-test via), so testInternalImports holds at 10.
-import { createSkinShadeGLTFLoader } from "./skin-shade-loader.js";
+import { createSkinShadeGLTFLoader } from "@openclinxr/xr-scene/skin-shade-loader";
 
 /** Literal extension name written by the loader (unpublished, ID3). */
 const SKIN_SHADE_EXTENSION_NAME = "OPENCLINXR_skin_shade";

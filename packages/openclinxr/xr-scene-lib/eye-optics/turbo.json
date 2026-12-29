@@ -1,0 +1,30 @@
+{
+  "extends": [
+    "//"
+  ],
+  "tags": [
+    "internal"
+  ],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/packages/openclinxr/xr-scene/src/eye-shader/eye-shader-report.json"
+      ]
+    },
+    "test:unit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/packages/openclinxr/xr-scene/src/eye-shader/eye-shader-report.json"
+      ]
+    }
+  }
+}

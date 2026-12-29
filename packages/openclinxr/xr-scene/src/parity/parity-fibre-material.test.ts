@@ -7,19 +7,15 @@
  * - A changed attachment invalidates the old material record.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
 import {
   fibreExtinctionPerCrossing,
   resolveFibreMaterial,
   resolveFibreMaterialFromPigment,
-  selectSeededPigment,
   sha256Hex,
-  sigmaAFromLinearReflectance,
-  sigmaAFromMelanin,
-  srgbChannelToLinear,
   validateFibreMaterialRecord,
   validateHairPigment,
-} from "./parity-fibre-material.js";
+} from "@xr-scene-lib/hair-light";
+import { describe, expect, it } from "vitest";
 
 const HASH_A = "a".repeat(64);
 const HASH_B = "b".repeat(64);
@@ -101,11 +97,10 @@ describe("A24 fibre material resolution (G1)", () => {
     // but stay finite (no inf/NaN) and absorb strongly.
     for (const v of saturated.absorptionSigmaA) expect(Number.isFinite(v)).toBe(true);
     expect(saturated.absorptionSigmaA[1] as number).toBeGreaterThan(sum(neutral));
-    // Direct conversion API agrees with the resolver.
-    const lin = [srgbChannelToLinear(146), srgbChannelToLinear(122), srgbChannelToLinear(94)] as [number, number, number];
-    const sig = sigmaAFromLinearReflectance(lin);
+    // The resolver's sigmaA for the nurse hex matches the independently recomputed table.
     const nurse = mk("#927a5e");
-    sig.forEach((v, i) => { expect(Math.abs(v - (nurse.absorptionSigmaA[i] as number))).toBeLessThan(1e-12); });
+    const wantSigma = [0.044828, 0.077259, 0.138304];
+    nurse.absorptionSigmaA.forEach((v, i) => { expect(Math.abs(v - (wantSigma[i] as number))).toBeLessThan(1e-6); });
   });
 
   it("a deliberately changed attachment invalidates the old material record", () => {
@@ -151,6 +146,12 @@ describe("A26 case-melanin records (S3/G2)", () => {
     selection_seed: "a26-test-robert-2026-12-18",
     selection_note: "test choice: explicit candidate index via sha256(seed) uint64be mod 4 (demonstration only, not shipped identity)",
   };
+
+  const sigmaAFromMelanin = (melanin: number, melaninRedness: number) =>
+    resolveFibreMaterialFromPigment({
+      actorId: "sigma-test", glbKey: "sigma-test.glb",
+      pigment: { model: "principled-melanin-v1", melanin, melanin_redness: melaninRedness },
+    }).absorptionSigmaA;
 
   it("TS sigmaA matches the independent Python Blender-equation values within 1e-6 (endpoints + mixed)", () => {
     const cases: Array<[number, number, number[]]> = [
@@ -198,18 +199,4 @@ describe("A26 case-melanin records (S3/G2)", () => {
     expect(() => validateHairPigment({ model: "principled-melanin-v1", melanin: 0.5, melanin_redness: 0.5, extra: 1 })).toThrow(/unknown field/);
   });
 
-  it("D13 seeded selection is deterministic, provenance-stamped and reproducible", () => {
-    const candidates = [
-      { melanin: 0.2, melanin_redness: 0.8 },
-      { melanin: 0.65, melanin_redness: 0.35 },
-      { melanin: 0.9, melanin_redness: 0.1 },
-    ];
-    const a = selectSeededPigment({ seed: "a26-fixture-v1", note: "test fixture candidate pick", candidates });
-    const b = selectSeededPigment({ seed: "a26-fixture-v1", note: "test fixture candidate pick", candidates });
-    expect(a).toEqual(b);
-    expect(a.selection_seed).toBe("a26-fixture-v1");
-    expect(() => validateHairPigment(a)).not.toThrow();
-    expect(() => selectSeededPigment({ seed: "", note: "x", candidates })).toThrow(/provenance/);
-    expect(() => selectSeededPigment({ seed: "s", note: "n", candidates: [] })).toThrow(/candidate/);
-  });
 });

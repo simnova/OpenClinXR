@@ -4,7 +4,7 @@
 Source: CC0 Vitruvian-Project EXRs (linear, 4096^2). Destination: the shipped
 eye-texture layout (two discs, iris radius 133.5 px, limbus 30 px, pupil r<=38,
 centres (296.9,723.9)/(722.7,302.5) px-top) per
-packages/openclinxr/xr-scene/src/eye-shader/iris-disc-roughness-map.ts.
+packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts.
 
 Method:
   iris: fit centre/disc/wedge in SOURCE px, unwrap to (r,theta), rewrap so

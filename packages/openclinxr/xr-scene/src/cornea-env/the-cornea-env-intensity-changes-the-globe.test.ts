@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { MeshPhysicalMaterial } from "three";
+import { applyEyeShader } from "@xr-scene-lib/eye-optics";
 // Arch: this gate imports exactly one colocated helper (./catchlight-png.test-support.js,
 // unreachable from the package entrypoint, so it does not count toward
 // testInternalImports — same posture as skin-shader/png-crop.test-support.js) plus node
@@ -104,6 +106,14 @@ const sha256File = (p: string): string =>
 const RIG_BRACKET_LINE = 'if (light.userData?.["openClinXrLightingRig"] !== true) continue;';
 const RIG_DOT_LINE = 'if (light.userData?.openClinXrLightingRig !== true) continue;';
 
+/** The rig module as captured: two eye modules it imports have since moved to @xr-scene-lib/eye-optics. */
+function rigSourceBeforeEyeOpticsMove(src: string): string {
+  return ["./eye-shader/iris-disc-roughness-map.js", "./eye-shader/eye-lid-contact.js"].reduce(
+    (text, oldPath) => text.replace('} from "@xr-scene-lib/eye-optics";', `} from "${oldPath}";`),
+    src,
+  );
+}
+
 /**
  * Strict source-capture binding for the actual rig module
  * (isolated-subject-rig-variants.ts). Direct raw-SHA equality passes;
@@ -156,13 +166,13 @@ const storeJson = (key: string): string => {
 describe("the cornea env intensity changes the globe", () => {
   it("report module sha matches the shipped source", () => {
     expect(report.module).toBe("packages/openclinxr/xr-scene/src/isolated-subject-rig-variants.ts");
-    assertStrictRigSourceBinding(readFileSync(modulePath, "utf8"), report.moduleSha256, "root report");
+    assertStrictRigSourceBinding(rigSourceBeforeEyeOpticsMove(readFileSync(modulePath, "utf8")), report.moduleSha256, "root report");
   });
 
   it("report disc-map sha matches the shipped disc module", () => {
     const disc = report.discMap;
-    expect(disc.module).toBe("packages/openclinxr/xr-scene/src/eye-shader/iris-disc-roughness-map.ts");
-    expect(sha256File(join(here, "../eye-shader/iris-disc-roughness-map.ts"))).toBe(disc.moduleSha256);
+    expect(disc.module).toBe("packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts");
+    expect(sha256File(join(here, "../../../xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts"))).toBe(disc.moduleSha256);
   });
 
   it("source sets a scoped globe envMap on the product path (no scene.environment there)", () => {
@@ -175,8 +185,8 @@ describe("the cornea env intensity changes the globe", () => {
     expect(body, "h1 iris-disc roughnessMap present").toMatch(/roughnessMap = roughDisc/);
     expect(body, "disc texel pinned").toMatch(/ROUGH_DISC_INNER/);
     expect(src, "disc map lives in its own budget-split module").toMatch(/iris-disc-roughness-map\.ts \(extracted by the file-size/);
-    expect(src, "no eye-parallax import (ceiling 10)").not.toMatch(/from "\.\/eye-shader\/eye-parallax\.js"/);
-    expect(src, "disc map module imported").toMatch(/from "\.\/eye-shader\/iris-disc-roughness-map\.js"/);
+    expect(src, "no eye-parallax import (ceiling 10)").not.toMatch(/applyEyeShader/);
+    expect(src, "disc map module imported").toMatch(/from "@xr-scene-lib\/eye-optics"/);
     expect(body, "globe readback returned").toMatch(/globeEnvMap: \{/);
     expect(body, "product path must not set scene.environment").not.toMatch(/scene\.environment =/);
   });
@@ -363,8 +373,7 @@ describe("h1: the catch-light is a specular spot over the iris disc", () => {
     // from eye-parallax, which stays entrypoint-unreachable — ceiling 10):
     // pin the literals in that file by text so a drift fails here, not
     // silently in a render.
-    const eyeSrc = readFileSync(join(here, "../eye-shader/eye-parallax.ts"), "utf8");
-    const discMapPath = join(here, "../eye-shader/iris-disc-roughness-map.ts");
+    const discMapPath = join(here, "../../../xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts");
     const discSrc = readFileSync(discMapPath, "utf8");
     for (const lit of ["296.9 / 1024", "723.9 / 1024", "722.7 / 1024", "302.5 / 1024", "133.5 / 1024", "30 / 1024"]) {
       expect(discSrc, `disc module cites ${lit}`).toContain(lit);
@@ -373,9 +382,24 @@ describe("h1: the catch-light is a specular spot over the iris disc", () => {
     // within ~3px (same UV layout, earlier bake) and share this orientation:
     // they are NOT mirrors. A v-mirror here would be off by ~420px in v;
     // pin the closeness (u within 3.5, v within 0.5), not shared literals.
-    for (const lit of ["299.55 / 1024", "724.0 / 1024", "724.65 / 1024", "302.72 / 1024", "135 / 1024", "30 / 1024"]) {
-      expect(eyeSrc, `eye-parallax cites ${lit}`).toContain(lit);
-    }
+    // Read through the published applyEyeShader uniforms (the constants the
+    // shader installs), not by reading the eye-optics source file.
+    const eyeMat = new MeshPhysicalMaterial();
+    applyEyeShader(eyeMat);
+    const eyeShader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: "#include <common>\nvoid main() {}\n#include <fog_vertex>",
+      fragmentShader: "#include <common>\nvoid main() {}\n#include <map_fragment>",
+    };
+    eyeMat.onBeforeCompile(eyeShader as never, {} as never);
+    const centreL = eyeShader.uniforms["uIrisCenterL"]?.value as number[];
+    const centreR = eyeShader.uniforms["uIrisCenterR"]?.value as number[];
+    expect(centreL[0], "eye-parallax cites 299.55 / 1024").toBe(299.55 / 1024);
+    expect(centreL[1], "eye-parallax cites 724.0 / 1024").toBe(724.0 / 1024);
+    expect(centreR[0], "eye-parallax cites 724.65 / 1024").toBe(724.65 / 1024);
+    expect(centreR[1], "eye-parallax cites 302.72 / 1024").toBe(302.72 / 1024);
+    expect(eyeShader.uniforms["uIrisRadiusU"]?.value, "eye-parallax cites 135 / 1024").toBe(135 / 1024);
+    expect(eyeShader.uniforms["uLimbusWidthU"]?.value, "eye-parallax cites 30 / 1024").toBe(30 / 1024);
     expect(Math.abs(299.55 - 296.9), "L blob u agrees within 3.5px across bakes").toBeLessThan(3.5);
     expect(Math.abs(724.65 - 722.7), "R blob u agrees within 3.5px across bakes").toBeLessThan(3.5);
     expect(Math.abs(724.0 - 723.9), "L blob v agrees within 0.5px across bakes").toBeLessThan(0.5);
@@ -768,13 +792,13 @@ function qsHueDeg(on: DecodedPng, circle: { cx: number; cy: number; r: number })
 describe("catchlight shape+position: a raised quad compacts the dot", () => {
   it("report module sha matches the landed source", () => {
     expect(qsReport.module).toBe("packages/openclinxr/xr-scene/src/isolated-subject-rig-variants.ts");
-    assertStrictRigSourceBinding(readFileSync(modulePath, "utf8"), qsReport.moduleSha256, "pos report");
+    assertStrictRigSourceBinding(rigSourceBeforeEyeOpticsMove(readFileSync(modulePath, "utf8")), qsReport.moduleSha256, "pos report");
   });
 
   it("report disc-map sha matches the shipped disc module", () => {
     const disc = qsReport.discMap;
-    expect(disc.module).toBe("packages/openclinxr/xr-scene/src/eye-shader/iris-disc-roughness-map.ts");
-    expect(sha256File(join(here, "../eye-shader/iris-disc-roughness-map.ts"))).toBe(disc.moduleSha256);
+    expect(disc.module).toBe("packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts");
+    expect(sha256File(join(here, "../../../xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts"))).toBe(disc.moduleSha256);
   });
 
   it("landed source: quad 2.0 @500 at (1,8,6) with a shape switch", () => {
@@ -945,13 +969,13 @@ function r05RingIn(png: DecodedPng, circle: { cx: number; cy: number; r: number 
 describe("room-0.5: the globe env runs the room at half energy, quad full", () => {
   it("report module sha matches the landed source", () => {
     expect(r05Report.module).toBe("packages/openclinxr/xr-scene/src/isolated-subject-rig-variants.ts");
-    assertStrictRigSourceBinding(readFileSync(modulePath, "utf8"), r05Report.moduleSha256, "room05 report");
+    assertStrictRigSourceBinding(rigSourceBeforeEyeOpticsMove(readFileSync(modulePath, "utf8")), r05Report.moduleSha256, "room05 report");
   });
 
   it("report disc-map sha matches the shipped disc module", () => {
     const disc = r05Report.discMap;
-    expect(disc.module).toBe("packages/openclinxr/xr-scene/src/eye-shader/iris-disc-roughness-map.ts");
-    expect(sha256File(join(here, "../eye-shader/iris-disc-roughness-map.ts"))).toBe(disc.moduleSha256);
+    expect(disc.module).toBe("packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts");
+    expect(sha256File(join(here, "../../../xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts"))).toBe(disc.moduleSha256);
   });
 
   it("landed source: room scale 0.5, quad 2.0@500 at (1,8,6)", () => {
@@ -1098,8 +1122,8 @@ const frReport = JSON.parse(readFileSync(frReportPath, "utf8")) as {
   counterweight: { flatDifferential: { L: Record<string, number>; R: Record<string, number> } };
   sweep: { cells: string[]; shas: Record<string, string>; rows: Record<string, Record<string, { lift: number }>> };
 };
-const frHookPath = join(here, "../eye-shader/eye-cornea-fresnel.ts");
-const frLidPath = join(here, "../eye-shader/eye-lid-contact.ts");
+const frHookPath = join(here, "../../../xr-scene-lib/eye-optics/src/eye-shader/eye-cornea-fresnel.ts");
+const frLidPath = join(here, "../../../xr-scene-lib/eye-optics/src/eye-shader/eye-lid-contact.ts");
 const frRigPath = join(here, "../isolated-subject-rig-variants.ts");
 const frLabPath = join(here, "../isolated-subject-lab.ts");
 const FRSTORE = frReport.store;
@@ -1169,12 +1193,12 @@ function frCircle(yaw: "front" | "yaw25" | "yaw-25", eye: FrEye): { cx: number; 
 
 describe("fresnel: the cornea film is invisible head-on and lifts at grazing", () => {
   it("report module sha matches the landed hook source", () => {
-    expect(frReport.module).toBe("packages/openclinxr/xr-scene/src/eye-shader/eye-cornea-fresnel.ts");
+    expect(frReport.module).toBe("packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/eye-cornea-fresnel.ts");
     expect(sha256File(frHookPath)).toBe(frReport.moduleSha256);
     expect(sha256File(frLidPath)).toBe(frReport.wiring["eye-lid-contact.ts"]);
-    assertStrictRigSourceBinding(readFileSync(frRigPath, "utf8"), frReport.wiring["isolated-subject-rig-variants.ts"]!, "fresnel rig wiring");
+    assertStrictRigSourceBinding(rigSourceBeforeEyeOpticsMove(readFileSync(frRigPath, "utf8")), frReport.wiring["isolated-subject-rig-variants.ts"]!, "fresnel rig wiring");
     assertStrictLabSourceBinding(readFileSync(frLabPath, "utf8"), frReport.wiring["isolated-subject-lab.ts"]!, "fresnel lab wiring");
-    expect(sha256File(join(here, "../eye-shader/iris-disc-roughness-map.ts"))).toBe(
+    expect(sha256File(join(here, "../../../xr-scene-lib/eye-optics/src/eye-shader/iris-disc-roughness-map.ts"))).toBe(
       frReport.wiring["iris-disc-roughness-map.ts"],
     );
   });

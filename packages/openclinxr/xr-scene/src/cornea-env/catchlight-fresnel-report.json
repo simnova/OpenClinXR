@@ -1,6 +1,6 @@
 {
  "card": "eye-finish: fresnel-weighted cornea in the product-rig path",
- "module": "packages/openclinxr/xr-scene/src/eye-shader/eye-cornea-fresnel.ts",
+ "module": "packages/openclinxr/xr-scene-lib/eye-optics/src/eye-shader/eye-cornea-fresnel.ts",
  "moduleSha256": "68d57cf7e91f08fb174f8d9ef973e0bff6aebaa41ff7dd735f1c1b72747593cf",
  "wiring": {
   "eye-lid-contact.ts": "191d59db44701aca25328cbb69b89ff19ff21f52c614c97f6930b2c5964fd8e9",

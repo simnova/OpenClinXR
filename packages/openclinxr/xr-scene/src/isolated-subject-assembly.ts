@@ -21,7 +21,7 @@ import {
 } from "@openclinxr/xr-station";
 import { applyAndPlantSupineOnDeck } from "@openclinxr/xr-pose";
 import type { IsolatedSubjectSpec } from "./isolated-subject-lab.js";
-import { assertLoopbackAbsoluteUrl, isAbsoluteHttpUrl } from "./loopback-url.js";
+import { resolveHumanoidGlbUrl } from "@xr-scene-lib/subject-lab";
 
 async function loadHumanoid(bodyGlb: string, skinShadeLoader = false): Promise<Object3D> {
   // st-vitskin H1: skinShadeLoader=true loads through the shared factory so
@@ -32,13 +32,7 @@ async function loadHumanoid(bodyGlb: string, skinShadeLoader = false): Promise<O
   const loader = skinShadeLoader
     ? createSkinShadeGLTFLoader()
     : new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  // Repo-public paths are root-relative; an absolute http(s) URL (the recipe
-  // stills capture file server, J2-1) is used verbatim — but only from a
-  // loopback host (K2-4): anything else refuses before any fetch.
-  if (isAbsoluteHttpUrl(bodyGlb)) {
-    assertLoopbackAbsoluteUrl(bodyGlb, "isolated subject GLB");
-  }
-  const url = bodyGlb.startsWith("/") || isAbsoluteHttpUrl(bodyGlb) ? bodyGlb : `/${bodyGlb.replace(/^\.\//, "")}`;
+  const url = resolveHumanoidGlbUrl(bodyGlb);
   const gltf = await loader.loadAsync(url);
   const root = gltf.scene; rebindHeadLockedTeeth(root);
   root.name = "isolated_subject_humanoid";

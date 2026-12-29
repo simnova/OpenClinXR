@@ -10,6 +10,31 @@
  * the ParityReadback assembly, and the canvas-coverage measure.
  */
 
+import type { CalibReadback, 
+  CameraOverride,
+  EyeShadeReadback,
+  ParityReadback,
+  ParityRigOverride,
+  ParitySkinParams,
+  ParitySpecExtension,} from "@xr-scene-lib/render-parity";
+import {
+  applyBrowLash,
+  applyClothPhysical,
+  applyEyePhysical,
+  applyHairRim,
+  applyMaskMaterials,
+  applyParityEyeShade,
+  applyParityShadow,
+  applySkinPhysical,
+  type BrowLashReadback,
+  DEFAULT_SSS_WRAP,
+  type HairRimReadback,
+  type HdriReadback,
+  installCalibSpheres,
+  loadParityHdri,
+  type MaskReadback,
+  updateSssViewUniforms,
+} from "@xr-scene-lib/render-parity";
 import {
   ACESFilmicToneMapping,
   AgXToneMapping,
@@ -23,34 +48,6 @@ import {
   type WebGLRenderer,
 } from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import type { CalibReadback } from "./parity-calib.js";
-import { installCalibSpheres } from "./parity-calib.js";
-import { applyParityEyeShade } from "./parity-eye-shade.js";
-import {
-  applyBrowLash,
-  applyHairRim,
-  applyMaskMaterials,
-  type BrowLashReadback,
-  type HairRimReadback,
-  type MaskReadback,
-} from "./parity-hair-mask.js";
-import { type HdriReadback, loadParityHdri } from "./parity-hdri.js";
-import {
-  applyClothPhysical,
-  applyEyePhysical,
-  applySkinPhysical,
-  DEFAULT_SSS_WRAP,
-} from "./parity-materials.js";
-import { applyParityShadow } from "./parity-shadow.js";
-import { updateSssViewUniforms } from "./parity-sss-uniforms.js";
-import type {
-  CameraOverride,
-  EyeShadeReadback,
-  ParityReadback,
-  ParityRigOverride,
-  ParitySkinParams,
-  ParitySpecExtension,
-} from "./parity-types.js";
 
 /** The spec surface the parity scene assembly reads (a structural view of the lab spec). */
 export type ParitySceneSpec = ParitySpecExtension & {

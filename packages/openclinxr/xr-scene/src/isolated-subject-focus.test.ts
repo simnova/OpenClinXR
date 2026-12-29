@@ -1,8 +1,8 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
-import { computeMeshBounds } from "./camera-fit-to-bounds.js";
-import { resolveFocus } from "./isolated-subject-focus.js";
+import { computeMeshBounds } from "@openclinxr/xr-scene";
+import { deriveHeadFocusBounds } from "@xr-scene-lib/subject-lab";
 
 /**
  * J2-7: focus=head must derive the same head box whether or not the strand
@@ -52,12 +52,12 @@ function strandSubtree(): Group {
   return group;
 }
 
-describe("resolveFocus head box ignores the strand subtree (J2-7)", () => {
+describe("deriveHeadFocusBounds head box ignores the strand subtree (J2-7)", () => {
   it("derives the identical head box with and without strands attached", () => {
     const without = new Group();
     without.add(bodyMesh());
     without.updateMatrixWorld(true);
-    const plain = resolveFocus(without, "head", computeMeshBounds(without));
+    const plain = deriveHeadFocusBounds(without);
 
     const withStrands = new Group();
     withStrands.add(bodyMesh());
@@ -66,14 +66,14 @@ describe("resolveFocus head box ignores the strand subtree (J2-7)", () => {
     // The whole-subject bounds the lab passes in DO include the raw strand
     // positions here; the head derivation must still ignore them.
     expect(computeMeshBounds(withStrands).max.y).toBeGreaterThan(30);
-    const stranded = resolveFocus(withStrands, "head", computeMeshBounds(withStrands));
+    const stranded = deriveHeadFocusBounds(withStrands);
 
-    expect(stranded.focusRegion?.kind).toBe("head_box");
-    expect(stranded.focusRegion).toEqual(plain.focusRegion);
-    expect(stranded.frameBounds.min.toArray()).toEqual(plain.frameBounds.min.toArray());
-    expect(stranded.frameBounds.max.toArray()).toEqual(plain.frameBounds.max.toArray());
+    expect(stranded.kind).toBe("head_box");
+    expect(stranded).toEqual(plain);
+    expect(stranded.box.min.toArray()).toEqual(plain.box.min.toArray());
+    expect(stranded.box.max.toArray()).toEqual(plain.box.max.toArray());
     // And the box is the body's head (top band above the neck cut), not the strands.
-    expect(plain.frameBounds.max.y).toBeLessThan(1.75);
-    expect(plain.frameBounds.min.y).toBeGreaterThan(1.2);
+    expect(plain.box.max.y).toBeLessThan(1.75);
+    expect(plain.box.min.y).toBeGreaterThan(1.2);
   });
 });

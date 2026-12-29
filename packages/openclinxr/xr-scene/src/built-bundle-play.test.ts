@@ -16,9 +16,8 @@ import {
   resolveBuiltBundlePlay,
   synthesizeLearnerBundleFromBuiltBundle,
   type BuiltBundleManifestBody,
-} from "./built-bundle-play.js";
-import { createExplicitLearnerCaseContext } from "./explicit-learner-case.js";
-import { builtBundlePlay } from "./index.js";
+} from "@xr-scene-lib/built-bundle";
+import { builtBundlePlay, createExplicitLearnerCaseContext } from "@openclinxr/xr-scene";
 
 const API = "http://127.0.0.1:3100";
 const CASE_ID = "f4_built_case_v1";
