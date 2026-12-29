@@ -1,0 +1,3 @@
+/** Public interface of @station-face-realism-lib/stage-shared, a part of @openclinxr/station-face-realism. */
+export type { ChainStage, StageGate, StageIO, StageRecord } from "./shared.js";
+export { BEARD_REL, COLOUR_REL, COMPOSE_REL, FACE_GATE_MODEL_REL, FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR, FAMILIES_DIR_REL, FIT_DIR_REL, FIT_REL, MATERIALIZE_REL, R3_REPORT_REL, SHAPE_REL, STAGE2_DRIVER_REL, TONE_CHECK_REL, TONE_REPORT_REL, browFormArgv, caseValue, emptyStageRecord, entryString, loadCaseRecord, readJsonFile, resolveAssetStoreRoot, resolveBlender, resolveFaceRealismShapeClausesStore, resolveFaceRealismStore, runMisePython, runPositionDriver, sanitizedFaceRealismEnv, sha256File, verifyFaceRealismInputs, verifyFaceRealismShapeClausesInputs } from "./shared.js";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blenderExceptionLine, buildStage4BlenderArgv } from "./stages-b.js";
+import { blenderExceptionLine, buildStage4BlenderArgv } from "@station-face-realism-lib/stage-failures";
 
 describe("stage-4 Blender invocation", () => {
   it("passes --python-exit-code 1 fail-closed", () => {

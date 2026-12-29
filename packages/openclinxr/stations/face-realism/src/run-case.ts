@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runFaceRealism } from "./run.js";
-import { resolveAssetStoreRoot } from "./shared.js";
+import { resolveAssetStoreRoot } from "@station-face-realism-lib/stage-shared";
 
 const CASES_DIR = "face-station-cases";
 const FACE_DIR_REL = "packages/openclinxr/stations/face-realism/src";

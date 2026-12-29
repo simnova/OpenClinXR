@@ -3,7 +3,7 @@
 // gated against the instrument calibration. Case values come from case-inputs.json.
 import path from "node:path";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
-import { readJsonFile, resolveAssetStoreRoot, runMisePython } from "./shared.js";
+import { readJsonFile, resolveAssetStoreRoot, runMisePython } from "@station-face-realism-lib/stage-shared";
 
 export const TONE_ANCHOR_REL = "tools/openclinxr/asset-pipeline/skin/families/tone-anchor.py";
 export const TONE_ANCHOR_REPORT_REL = "tools/openclinxr/asset-pipeline/skin/families/tone-anchor-report.json";

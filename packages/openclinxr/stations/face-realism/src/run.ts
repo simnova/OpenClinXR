@@ -34,7 +34,7 @@ import {
   sanitizedFaceRealismEnv,
   type StageIO,
   type StageRecord,
-} from "./shared.js";
+} from "@station-face-realism-lib/stage-shared";
 import {
   runStage1,
   runStage2,
@@ -64,7 +64,7 @@ export {
 };
 export { STATION_CHAINED_STAGES, runStage3Chain };
 export { sanitizedFaceRealismEnv };
-export type { StageGate, StageIO, StageRecord } from "./shared.js";
+export type { StageGate, StageIO, StageRecord } from "@station-face-realism-lib/stage-shared";
 export { FACE_REALISM_FIXTURE_ALBEDO_REL, FACE_REALISM_REPLAY_REL } from "./chain.js";
 
 /** Replay-wide model-call counter (legacy; the guard throws, it never gates). */

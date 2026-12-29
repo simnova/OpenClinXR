@@ -15,7 +15,7 @@ import {
   resolveFaceRealismStore,
   sha256File,
   type StageRecord,
-} from "./shared.js";
+} from "@station-face-realism-lib/stage-shared";
 
 export function runStage5(caseRec: Record<string, unknown>, outDir: string): StageRecord {
   const rec = emptyStageRecord(5, "eye_flags");

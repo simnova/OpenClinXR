@@ -8,7 +8,7 @@ import {
   readJsonFile,
   runMisePython,
   sha256File,
-} from "./shared.js";
+} from "@station-face-realism-lib/stage-shared";
 import type { SubStage } from "./stages-c.js";
 
 /** Tracked replay driver for the hand-steps chain (verifies input shas). */

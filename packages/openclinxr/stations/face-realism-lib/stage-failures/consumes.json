@@ -1,0 +1,33 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@station-face-realism-lib/stage-failures",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "albedoEmbedBlockReason",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "blenderExceptionLine",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "buildStage4BlenderArgv",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

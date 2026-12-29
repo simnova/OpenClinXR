@@ -14,7 +14,7 @@ import {
   runMisePython,
   sha256File,
   type StageIO,
-} from "./shared.js";
+} from "@station-face-realism-lib/stage-shared";
 
 export type SubStage = {
   script: string;

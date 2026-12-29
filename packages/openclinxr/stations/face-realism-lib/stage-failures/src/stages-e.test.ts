@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { albedoEmbedBlockReason } from "./stages-e.js";
+import { albedoEmbedBlockReason } from "@station-face-realism-lib/stage-failures";
 
 describe("stage-8 albedo embed failure", () => {
   it("carries the script's last stderr/stdout line in blockReason", () => {

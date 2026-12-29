@@ -30,7 +30,7 @@ import {
   TONE_CHECK_REL,
   TONE_REPORT_REL,
   verifyFaceRealismInputs,
-} from "./shared.js";
+} from "@station-face-realism-lib/stage-shared";
 import { resolveRunManifest, runFamilyBaseSubStage, stage3EntryKind } from "./stage3-entry.js";
 import { measureToneAnchor } from "./tone-anchor.js";
 import {

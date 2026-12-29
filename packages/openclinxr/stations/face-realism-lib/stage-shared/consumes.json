@@ -1,0 +1,48 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./runner",
+    "names": [
+      {
+        "name": "repoRoot",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@station-face-realism-lib/stage-shared",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "resolveFaceRealismShapeClausesStore",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "verifyFaceRealismInputs",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "verifyFaceRealismShapeClausesInputs",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

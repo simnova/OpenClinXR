@@ -28,20 +28,16 @@ import {
   sha256File,
   type StageIO,
   type StageRecord,
-} from "./shared.js";
-import { blenderExceptionLine } from "./stages-b.js";
+} from "@station-face-realism-lib/stage-shared";
+import { albedoEmbedBlockReason } from "@station-face-realism-lib/stage-failures";
 
-/** Sheet-hook path (kept local: shared.ts bytes are bound by the brow
+/** Sheet-hook path (kept local: stage-shared bytes are bound by the brow
  * argv-proof in face-realism-evidence, so no new export there). */
 const SKIN_SHEET_REL = "tools/openclinxr/asset-pipeline/skin/mpfb_skin_sheet.py";
 
 /** Albedo embed size (px). 4096 matches the stage-3 compose output; drop to
  * 2048 only if a loader/test refuses 4096 (the refusal is printed). */
 export const ALBEDO_EMBED_SIZE = 4096;
-
-export function albedoEmbedBlockReason(error: unknown): string {
-  return `albedo embed failed: ${blenderExceptionLine(error)}`;
-}
 
 /** Subject key from the recorded bake argv (mirrors stages-b.ts
  * stage4OutputStem; never hard-coded per case). */

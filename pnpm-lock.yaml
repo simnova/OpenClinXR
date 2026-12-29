@@ -2621,6 +2621,12 @@ importers:
       '@openclinxr/factory-station-core':
         specifier: workspace:*
         version: link:../../factory-station-core
+      '@station-face-realism-lib/stage-failures':
+        specifier: workspace:*
+        version: link:../face-realism-lib/stage-failures
+      '@station-face-realism-lib/stage-shared':
+        specifier: workspace:*
+        version: link:../face-realism-lib/stage-shared
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -2628,6 +2634,46 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/stations/face-realism-lib/stage-failures:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/stations/face-realism-lib/stage-shared:
+    dependencies:
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../../../factory-station-core
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-vitest
       '@types/node':
         specifier: 'catalog:'
         version: 25.6.0

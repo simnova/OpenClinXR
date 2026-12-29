@@ -1,0 +1,10 @@
+{
+  "entrypoints": {
+    ".": [
+      "albedoEmbedBlockReason",
+      "blenderExceptionLine",
+      "blenderFailureLogTail",
+      "buildStage4BlenderArgv"
+    ]
+  }
+}

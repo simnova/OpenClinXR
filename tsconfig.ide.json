@@ -2,6 +2,12 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/stations/face-realism-lib/stage-failures"
+    },
+    {
+      "path": "./packages/openclinxr/stations/face-realism-lib/stage-shared"
+    },
+    {
       "path": "./packages/openclinxr/xr-dialogue-lib/gnm-expression"
     },
     {

@@ -7,7 +7,7 @@ import {
   FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR,
   resolveFaceRealismShapeClausesStore,
   verifyFaceRealismShapeClausesInputs,
-} from "./shared.js";
+} from "@station-face-realism-lib/stage-shared";
 
 const temporaryStores: string[] = [];
 const originalOverride = process.env[FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR];

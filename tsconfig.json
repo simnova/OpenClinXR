@@ -2,6 +2,12 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/stations/face-realism-lib/stage-failures"
+    },
+    {
+      "path": "./packages/openclinxr/stations/face-realism-lib/stage-shared"
+    },
+    {
       "path": "./packages/openclinxr/factory-stations-lib/motion-clip-extract"
     },
     {

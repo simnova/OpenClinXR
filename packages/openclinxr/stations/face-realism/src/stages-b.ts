@@ -19,6 +19,11 @@ import {
   type Stage4FaceFit,
 } from "./fit-bake.js";
 import {
+  blenderExceptionLine,
+  blenderFailureLogTail,
+  buildStage4BlenderArgv,
+} from "@station-face-realism-lib/stage-failures";
+import {
   browFormArgv,
   caseValue,
   emptyStageRecord,
@@ -41,7 +46,7 @@ import {
   sanitizedFaceRealismEnv,
   sha256File,
   verifyFaceRealismShapeClausesInputs,
-} from "./shared.js";
+} from "@station-face-realism-lib/stage-shared";
 
 /**
  * Default stage-4 output stem for a case that pins no `stage4_known_good`.
@@ -65,69 +70,6 @@ function stage4OutputStem(caseRec: Record<string, unknown>, caseId?: string): st
   const subject = tokenAfter("--reference") || tokenAfter("--eye-colour-reference");
   const base = caseId || subject || "stage4";
   return `${base.replace(/[^A-Za-z0-9._-]+/g, "_")}-lidconform`;
-}
-
-/**
- * Narrow argv-builder for the stage-4 Blender bake (test seam).
- * Fail-closed: --python-exit-code 1 turns a materializer traceback
- * into a nonzero Blender exit instead of a silent zero-exit bake.
- */
-export function buildStage4BlenderArgv(materialize: string, bakeArgv: string[]): string[] {
-  return ["--background", "--python-exit-code", "1", "--python", materialize, "--", ...bakeArgv];
-}
-
-function blenderOutputText(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (value instanceof Buffer) return value.toString("utf8");
-  if (value instanceof Uint8Array) return Buffer.from(value).toString("utf8");
-  return "";
-}
-
-/**
- * Exception message for a failed Blender bake: the last traceback line
- * from captured stdout/stderr, falling back to the exec error message.
- */
-export function blenderExceptionLine(error: unknown): string {
-  const err = error as { stdout?: unknown; stderr?: unknown; message?: unknown } | null;
-  const outputChunks: string[] = [];
-  if (err?.stdout !== undefined) {
-    const text = blenderOutputText(err.stdout);
-    if (text.length > 0) outputChunks.push(text);
-  }
-  if (err?.stderr !== undefined) {
-    const text = blenderOutputText(err.stderr);
-    if (text.length > 0) outputChunks.push(text);
-  }
-  const outputLines = outputChunks
-    .join("\n")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  const pythonException = outputLines.findLast((line) =>
-    /^(?:[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt))(?::|$)/.test(line),
-  );
-  if (pythonException !== undefined) return pythonException.slice(0, 300);
-  const lastOutputLine = outputLines.at(-1);
-  if (lastOutputLine !== undefined) return lastOutputLine.slice(0, 300);
-  if (err?.message !== undefined) return String(err.message).slice(-300);
-  if (error !== null && error !== undefined) return String(error).slice(-300);
-  return "blender bake failed with no output";
-}
-
-export function blenderFailureLogTail(error: unknown): string {
-  const err = error as { stdout?: unknown; stderr?: unknown; message?: unknown } | null;
-  const chunks: string[] = [];
-  if (err?.stdout !== undefined) {
-    const text = blenderOutputText(err.stdout);
-    if (text.length > 0) chunks.push(text);
-  }
-  if (err?.stderr !== undefined) {
-    const text = blenderOutputText(err.stderr);
-    if (text.length > 0) chunks.push(text);
-  }
-  if (err?.message !== undefined) chunks.push(String(err.message));
-  else if (error !== null && error !== undefined) chunks.push(String(error));
-  return chunks.join("\n").slice(-200_000);
 }
 
 export function runStage4(caseRec: Record<string, unknown>, outDir: string, caseId?: string): StageRecord {

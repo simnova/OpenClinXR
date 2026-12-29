@@ -15,7 +15,7 @@ import {
   sha256File,
   type StageGate,
   verifyFaceRealismInputs,
-} from "./shared.js";
+} from "@station-face-realism-lib/stage-shared";
 
 /** MPFB target subdirs the materializer loader scans. Must match
  * load_mpfb_face_shape_keys (packages/openclinxr/factory-stations/src/body_param/mpfb_body.py:102);

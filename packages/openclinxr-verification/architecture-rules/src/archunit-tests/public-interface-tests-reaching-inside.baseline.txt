@@ -74,10 +74,6 @@ packages/openclinxr/review-workflow/src/faculty-score-decision-draft.test.ts
 packages/openclinxr/review-workflow/src/review-packet.test.ts
 packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts
 packages/openclinxr/review-workflow/src/the-release-gate-refuses-a-self-declared-reviewer.test.ts
-packages/openclinxr/stations/face-realism/src/face-realism-shape-clauses-store-inputs.test.ts
-packages/openclinxr/stations/face-realism/src/face-realism-store-inputs.test.ts
-packages/openclinxr/stations/face-realism/src/stages-b.test.ts
-packages/openclinxr/stations/face-realism/src/stages-e.test.ts
 packages/openclinxr/stations/humanoid-lod/room/cast-profile.test.mjs
 packages/openclinxr/stations/humanoid-lod/room/geometry.test.mjs
 packages/openclinxr/stations/humanoid-lod/room/textures.test.mjs

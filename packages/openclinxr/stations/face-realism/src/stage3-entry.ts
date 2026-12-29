@@ -3,7 +3,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
-import { caseValue, runMisePython, sha256File } from "./shared.js";
+import { caseValue, runMisePython, sha256File } from "@station-face-realism-lib/stage-shared";
 import type { Stage3ManifestDoc } from "./chain.js";
 import type { SubStage } from "./stages-c.js";
 
