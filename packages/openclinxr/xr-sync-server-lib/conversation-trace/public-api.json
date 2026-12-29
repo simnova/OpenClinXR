@@ -1,0 +1,20 @@
+{
+  "entrypoints": {
+    ".": [
+      "C3ScriptedReply",
+      "C3_REPLY_TABLE",
+      "CONVERSATION_TRACE_FILE_SUFFIX",
+      "CONVERSATION_TRACE_SCHEMA",
+      "ConversationTrace",
+      "ConversationTraceEvent",
+      "ConversationTracer",
+      "ReplayCaptionBank",
+      "createReplayCaptionBank",
+      "firstUnresolvedReply",
+      "pickC3Reply",
+      "readCastContext",
+      "replayBaselineForCast",
+      "replayConversationTrace"
+    ]
+  }
+}

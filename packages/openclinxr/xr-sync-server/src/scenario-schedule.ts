@@ -15,9 +15,9 @@
  * shared reducer, and replay agree. No emotion transition fires (nothing was
  * acknowledged or interrupted) and no text enters the trace.
  */
-import { pickC3Reply } from "./conversation-trace.js";
-import type { ConversationTracer } from "./conversation-tracer.js";
-import { SCHEDULED_EVENT_KIND, scheduledReplyId, type ScheduledScenarioEntry } from "./scheduled-event.js";
+import { pickC3Reply } from "@xr-sync-server-lib/conversation-trace";
+import type { ConversationTracer } from "@xr-sync-server-lib/conversation-trace";
+import { SCHEDULED_EVENT_KIND, scheduledReplyId, type ScheduledScenarioEntry } from "@xr-sync-server-lib/topic-menu";
 import type { TurnRecord } from "./room-types.js";
 
 /** Minimal actor surface the scheduled interjection mutates. */

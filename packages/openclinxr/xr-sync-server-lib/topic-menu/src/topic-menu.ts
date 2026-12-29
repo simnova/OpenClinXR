@@ -1,8 +1,22 @@
 import { ArraySchema } from "@colyseus/schema";
-import type { ConversationTraceEvent } from "./conversation-trace.js";
-import type { ConversationTracer } from "./conversation-tracer.js";
 import type { ScenarioCast } from "./scenario-cast.js";
-import { producedTraceTagsOfEvents, traceTagCoverage } from "./trace-tag-coverage.js";
+import {
+  producedTraceTagsOfEvents,
+  traceTagCoverage,
+  type TraceCoverageEventLike,
+  type TraceCoverageLike,
+} from "./trace-tag-coverage.js";
+
+/**
+ * Structural tracer input for `trackAskedTopics` (the two methods it calls).
+ * The conversation group's `ConversationTracer` satisfies this shape; keeping
+ * it structural lets this bottom-layer module move below the conversation
+ * group without importing it.
+ */
+export interface AskedTopicTracer {
+  setPushListener(listener: ((event: { kind: string; tag?: unknown }) => void) | null): void;
+  snapshot(): TraceCoverageLike;
+}
 import { TopicMenuEntryState, type TopicMenuEntryStateInstance } from "./schema.js";
 
 const NOTE_TRACE_TAG = "patient_note_submitted";
@@ -66,7 +80,7 @@ function markAskedTopics(state: { topicMenu: Iterable<{ tag: string; asked: bool
 }
 
 /** C46 mark each replayed topic-menu entry asked from the events applied so far. */
-export function markReplayTopics(state: { topicMenu: Iterable<{ tag: string; asked: boolean }> }, events: readonly ConversationTraceEvent[]): void {
+export function markReplayTopics(state: { topicMenu: Iterable<{ tag: string; asked: boolean }> }, events: readonly TraceCoverageEventLike[]): void {
   const produced = producedTraceTagsOfEvents(events);
   for (const entry of state.topicMenu) {
     const asked = produced.has(entry.tag);
@@ -114,7 +128,7 @@ export function validateTopicTag(payload: Record<string, unknown>, topicMenu: re
  * C37 keep each entry's asked flag equal to the review's observed set: recompute it from the tracer whenever a
  * tagged event (or the note) is pushed. A null cast clears the listener.
  */
-export function trackAskedTopics(state: { topicMenu: Iterable<{ tag: string; asked: boolean }> }, tracer: ConversationTracer, cast: ScenarioCast | null): void {
+export function trackAskedTopics(state: { topicMenu: Iterable<{ tag: string; asked: boolean }> }, tracer: AskedTopicTracer, cast: ScenarioCast | null): void {
   tracer.setPushListener(
     cast === null
       ? null

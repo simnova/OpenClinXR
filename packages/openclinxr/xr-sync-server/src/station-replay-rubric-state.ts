@@ -4,7 +4,7 @@
  */
 import { ArraySchema } from "@colyseus/schema";
 import { replayRubricCoverageCounts } from "./replay-rubric-coverage.js";
-import { ReplayRubricCoverageState, type ReplayRubricCoverageStateInstance, ReplayRubricState, type ReplayRubricStateInstance } from "./schema.js";
+import { ReplayRubricCoverageState, type ReplayRubricCoverageStateInstance, ReplayRubricState, type ReplayRubricStateInstance } from "@xr-sync-server-lib/topic-menu";
 
 /**
  * Fill replay-room state.replayRubric with the station's scenario checklist

@@ -22,7 +22,7 @@
 import { matchMaker } from "@colyseus/core";
 import { randomUUID } from "node:crypto";
 import type { SessionReviewCollector } from "./session-review-types.js";
-import type { ScenarioCast } from "./scenario-cast.js";
+import type { ScenarioCast } from "@xr-sync-server-lib/topic-menu";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

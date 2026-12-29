@@ -1,4 +1,18 @@
-import type { ConversationTrace, ConversationTraceEvent } from "./conversation-trace.js";
+/**
+ * Structural trace-event input (the fields coverage reads). The conversation
+ * group's `ConversationTraceEvent`/`ConversationTrace` satisfy this shape;
+ * keeping the structural type here lets this bottom-layer module move to a
+ * part below the conversation group without importing it.
+ */
+export interface TraceCoverageEventLike {
+  kind: string;
+  tag?: unknown;
+  coveredTags?: unknown;
+}
+
+export interface TraceCoverageLike {
+  events: readonly TraceCoverageEventLike[];
+}
 
 /** Review-safe scenario fields needed to evaluate required trace tag coverage. */
 export interface TraceTagCoverageScenario {
@@ -32,7 +46,7 @@ export function splitRequiredTraceTags(required: readonly string[], produced: Re
 }
 
 /** Produced tags come only from persisted trace events, never scenario config. */
-export function producedTraceTagsOfEvents(events: readonly ConversationTraceEvent[]): Set<string> {
+export function producedTraceTagsOfEvents(events: readonly TraceCoverageEventLike[]): Set<string> {
   const produced = new Set<string>();
   for (const event of events) {
     if (typeof event.tag === "string") {
@@ -51,12 +65,12 @@ export function producedTraceTagsOfEvents(events: readonly ConversationTraceEven
 }
 
 /** Produced tags come only from persisted trace events, never scenario config. */
-export function producedTraceTags(trace: ConversationTrace): Set<string> {
+export function producedTraceTags(trace: TraceCoverageLike): Set<string> {
   return producedTraceTagsOfEvents(trace.events);
 }
 
 /** Build station-level and per-rubric coverage from one tracer snapshot. */
-export function traceTagCoverage(trace: ConversationTrace, scenario: TraceTagCoverageScenario): TraceTagCoverage {
+export function traceTagCoverage(trace: TraceCoverageLike, scenario: TraceTagCoverageScenario): TraceTagCoverage {
   const produced = producedTraceTags(trace);
   const station = splitRequiredTraceTags(scenario.requiredTraceTags, produced);
   return {

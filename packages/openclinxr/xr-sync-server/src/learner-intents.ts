@@ -7,9 +7,9 @@
  * per-kind validation and mutation through narrow structural bindings.
  */
 import type { Client } from "@colyseus/core";
-import type { ConversationTracer } from "./conversation-tracer.js";
+import type { ConversationTracer } from "@xr-sync-server-lib/conversation-trace";
 import type { ProbeSelection } from "./room-types.js";
-import type { LearnerStateInstance } from "./schema.js";
+import type { LearnerStateInstance } from "@xr-sync-server-lib/topic-menu";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

@@ -5,6 +5,9 @@
       "IntentKind",
       "createEncounterServer"
     ],
-    "./conversation-replay": []
+    "./conversation-replay": [
+      "createReplayCaptionBank",
+      "replayConversationTrace"
+    ]
   }
 }

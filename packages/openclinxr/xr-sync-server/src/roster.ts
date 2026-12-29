@@ -6,7 +6,7 @@
  * through room options without changing defaults.
  */
 import { MapSchema } from "@colyseus/schema";
-import { ActorState, type ActorStateInstance } from "./schema.js";
+import { ActorState, type ActorStateInstance } from "@xr-sync-server-lib/topic-menu";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

@@ -9,11 +9,25 @@
  */
 
 import { C3_REPLY_TABLE } from "./conversation-trace.js";
-import { scheduledReplyId } from "./scheduled-event.js";
-import { openingCaption, parseScenarioCasts } from "./scenario-cast.js";
-import type { LoadedReplayStation } from "./station-replay-loading.js";
-import { type TopicMenuEntry, topicMenuForCast } from "./topic-menu.js";
-import { applyDialogueSeeds } from "./topic-answers.js";
+import { scheduledReplyId } from "@xr-sync-server-lib/topic-menu";
+import { openingCaption, parseScenarioCasts } from "@xr-sync-server-lib/topic-menu";
+/**
+ * Structural station input for `firstUnresolvedReply` (the fields it reads).
+ * The owner's `LoadedReplayStation` (station-replay-loading) satisfies this
+ * shape; keeping the structural type here lets this module move to a part
+ * that must not import the owner.
+ */
+export interface ReplayStationLike {
+  scenarioId: string;
+  turns: readonly { turnId: number; actorId: string; replyId: string }[];
+  events: readonly {
+    kind: string;
+    turnId: number | null;
+    match?: "exact" | "phrase" | "fallback";
+  }[];
+}
+import { type TopicMenuEntry, topicMenuForCast } from "@xr-sync-server-lib/topic-menu";
+import { applyDialogueSeeds } from "@xr-sync-server-lib/topic-menu";
 
 /** Replay-room caption bank: replyId (+ recorded match) back to a caption. */
 export interface ReplayCaptionBank {
@@ -93,7 +107,7 @@ export function createReplayCaptionBank(
  */
 export function firstUnresolvedReply(
   bank: ReplayCaptionBank,
-  station: LoadedReplayStation,
+  station: ReplayStationLike,
 ): string | null {
   for (const turn of station.turns) {
     const match = station.events.find(

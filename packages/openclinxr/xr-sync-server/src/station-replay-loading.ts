@@ -18,9 +18,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { EmotionTransition } from "@openclinxr/conversation-policy";
-import { CONVERSATION_TRACE_SCHEMA, type ConversationTraceEvent } from "./conversation-trace.js";
-import { readCastContext } from "./conversation-trace-cast.js";
-import { validateCoveredTags } from "./covered-tags.js";
+import { CONVERSATION_TRACE_SCHEMA, type ConversationTraceEvent } from "@xr-sync-server-lib/conversation-trace";
+import { readCastContext } from "@xr-sync-server-lib/conversation-trace";
+import { validateCoveredTags } from "@xr-sync-server-lib/topic-menu";
 import type { SessionReviewStationEntry } from "./session-review-index.js";
 import {
   SESSION_REVIEW_INDEX_FILE,

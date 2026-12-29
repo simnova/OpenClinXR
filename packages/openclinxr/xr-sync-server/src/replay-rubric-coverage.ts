@@ -1,4 +1,4 @@
-import type { TraceTagRubricCoverage } from "./trace-tag-coverage.js";
+import type { TraceTagRubricCoverage } from "@xr-sync-server-lib/topic-menu";
 import { readScoreChecked, type ReviewRubricItem } from "./faculty-score.js";
 import { readValidScenarioScoreFile } from "./scenario-rubric.js";
 

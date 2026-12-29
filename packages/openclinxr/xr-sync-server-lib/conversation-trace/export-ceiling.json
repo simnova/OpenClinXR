@@ -1,0 +1,4 @@
+{
+  "ceiling": 14,
+  "notes": "Extracted from @openclinxr/xr-sync-server with exactly the names its production code uses, plus replayConversationTrace consumed by the owner's published ./conversation-replay subpath entry. Shrink only."
+}

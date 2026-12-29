@@ -179,5 +179,269 @@
         "kind": "runtime"
       }
     ]
+  },
+  {
+    "provider": "@xr-sync-server-lib/topic-menu",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "ActorState",
+        "kind": "runtime"
+      },
+      {
+        "name": "ActorStateInstance",
+        "kind": "type"
+      },
+      {
+        "name": "CAST_OPENING_CUE_ID",
+        "kind": "runtime"
+      },
+      {
+        "name": "CastVoiceActor",
+        "kind": "type"
+      },
+      {
+        "name": "EncounterState",
+        "kind": "runtime"
+      },
+      {
+        "name": "EncounterStateInstance",
+        "kind": "type"
+      },
+      {
+        "name": "LearnerState",
+        "kind": "runtime"
+      },
+      {
+        "name": "LearnerStateInstance",
+        "kind": "type"
+      },
+      {
+        "name": "LobbyScoreItemState",
+        "kind": "runtime"
+      },
+      {
+        "name": "LobbyScoreItemStateInstance",
+        "kind": "type"
+      },
+      {
+        "name": "LobbyScoreState",
+        "kind": "runtime"
+      },
+      {
+        "name": "LobbyScoreStateInstance",
+        "kind": "type"
+      },
+      {
+        "name": "LobbyStationState",
+        "kind": "runtime"
+      },
+      {
+        "name": "LobbyStationStateInstance",
+        "kind": "type"
+      },
+      {
+        "name": "ReplayRubricCoverageState",
+        "kind": "runtime"
+      },
+      {
+        "name": "ReplayRubricCoverageStateInstance",
+        "kind": "type"
+      },
+      {
+        "name": "ReplayRubricState",
+        "kind": "runtime"
+      },
+      {
+        "name": "ReplayRubricStateInstance",
+        "kind": "type"
+      },
+      {
+        "name": "SCHEDULED_EVENT_KIND",
+        "kind": "runtime"
+      },
+      {
+        "name": "SPEECH_LOW_CONFIDENCE_TAG",
+        "kind": "runtime"
+      },
+      {
+        "name": "ScenarioCast",
+        "kind": "type"
+      },
+      {
+        "name": "ScheduledScenarioEntry",
+        "kind": "type"
+      },
+      {
+        "name": "TopicAffect",
+        "kind": "type"
+      },
+      {
+        "name": "TopicAnswer",
+        "kind": "type"
+      },
+      {
+        "name": "TopicMenuEntry",
+        "kind": "type"
+      },
+      {
+        "name": "TraceTagCoverageScenario",
+        "kind": "type"
+      },
+      {
+        "name": "TraceTagRubricCoverage",
+        "kind": "type"
+      },
+      {
+        "name": "TraceTopicAnswer",
+        "kind": "type"
+      },
+      {
+        "name": "UNMATCHED_TOPIC_TAG",
+        "kind": "runtime"
+      },
+      {
+        "name": "applyDialogueSeeds",
+        "kind": "runtime"
+      },
+      {
+        "name": "castForStation",
+        "kind": "runtime"
+      },
+      {
+        "name": "isTopicAffect",
+        "kind": "runtime"
+      },
+      {
+        "name": "markReplayTopics",
+        "kind": "runtime"
+      },
+      {
+        "name": "matchUtterance",
+        "kind": "runtime"
+      },
+      {
+        "name": "openingCaption",
+        "kind": "runtime"
+      },
+      {
+        "name": "parseScenarioCasts",
+        "kind": "runtime"
+      },
+      {
+        "name": "pickTopicAnswer",
+        "kind": "runtime"
+      },
+      {
+        "name": "populateCastRoster",
+        "kind": "runtime"
+      },
+      {
+        "name": "resolveTurnCueId",
+        "kind": "runtime"
+      },
+      {
+        "name": "scheduledReplyId",
+        "kind": "runtime"
+      },
+      {
+        "name": "setTopicMenuState",
+        "kind": "runtime"
+      },
+      {
+        "name": "snapshotState",
+        "kind": "runtime"
+      },
+      {
+        "name": "stationEmotionPolicy",
+        "kind": "runtime"
+      },
+      {
+        "name": "topicMenuForCast",
+        "kind": "runtime"
+      },
+      {
+        "name": "topicMenuTags",
+        "kind": "runtime"
+      },
+      {
+        "name": "traceTagCoverage",
+        "kind": "runtime"
+      },
+      {
+        "name": "trackAskedTopics",
+        "kind": "runtime"
+      },
+      {
+        "name": "validateCoveredTags",
+        "kind": "runtime"
+      },
+      {
+        "name": "validateTopicTag",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-sync-server-lib/conversation-trace",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "C3ScriptedReply",
+        "kind": "type"
+      },
+      {
+        "name": "C3_REPLY_TABLE",
+        "kind": "runtime"
+      },
+      {
+        "name": "CONVERSATION_TRACE_FILE_SUFFIX",
+        "kind": "runtime"
+      },
+      {
+        "name": "CONVERSATION_TRACE_SCHEMA",
+        "kind": "runtime"
+      },
+      {
+        "name": "ConversationTrace",
+        "kind": "type"
+      },
+      {
+        "name": "ConversationTraceEvent",
+        "kind": "type"
+      },
+      {
+        "name": "ConversationTracer",
+        "kind": "runtime"
+      },
+      {
+        "name": "ReplayCaptionBank",
+        "kind": "type"
+      },
+      {
+        "name": "createReplayCaptionBank",
+        "kind": "runtime"
+      },
+      {
+        "name": "firstUnresolvedReply",
+        "kind": "runtime"
+      },
+      {
+        "name": "pickC3Reply",
+        "kind": "runtime"
+      },
+      {
+        "name": "readCastContext",
+        "kind": "runtime"
+      },
+      {
+        "name": "replayBaselineForCast",
+        "kind": "runtime"
+      },
+      {
+        "name": "replayConversationTrace",
+        "kind": "runtime"
+      }
+    ]
   }
 ]

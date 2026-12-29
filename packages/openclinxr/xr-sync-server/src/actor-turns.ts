@@ -9,14 +9,14 @@
  */
 import type { Client } from "@colyseus/core";
 import type { EmotionEventKind } from "@openclinxr/conversation-policy";
-import { pickC3Reply } from "./conversation-trace.js";
-import type { ConversationTracer } from "./conversation-tracer.js";
-import { CAST_OPENING_CUE_ID, openingCaption, type CastVoiceActor } from "./scenario-cast.js";
-import type { LearnerStateInstance } from "./schema.js";
+import { pickC3Reply } from "@xr-sync-server-lib/conversation-trace";
+import type { ConversationTracer } from "@xr-sync-server-lib/conversation-trace";
+import { CAST_OPENING_CUE_ID, openingCaption, type CastVoiceActor } from "@xr-sync-server-lib/topic-menu";
+import type { LearnerStateInstance } from "@xr-sync-server-lib/topic-menu";
 import type { TurnRecord } from "./room-types.js";
-import { validateTopicTag } from "./topic-menu.js";
-import { resolveTurnCueId } from "./turn-cue.js";
-import { matchUtterance, pickTopicAnswer, SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_TOPIC_TAG, type TopicAnswer } from "./topic-answers.js";
+import { validateTopicTag } from "@xr-sync-server-lib/topic-menu";
+import { resolveTurnCueId } from "@xr-sync-server-lib/topic-menu";
+import { matchUtterance, pickTopicAnswer, SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_TOPIC_TAG, type TopicAnswer } from "@xr-sync-server-lib/topic-menu";
 
 /** Trace tag recorded when free text matches no authored phrase. */
 export { SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_TOPIC_TAG };

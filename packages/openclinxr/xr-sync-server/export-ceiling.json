@@ -1,4 +1,4 @@
 {
-  "ceiling": 3,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 5,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. RI16: 3 -> 5 — the documented ./conversation-replay subpath (WN2 MN2 route) re-exports replayConversationTrace + createReplayCaptionBank from @xr-sync-server-lib/conversation-trace, restoring the exports the S3 pass had emptied from that entry."
 }

@@ -1,0 +1,96 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/conversation-policy",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "CaseEmotionPolicy",
+        "kind": "type"
+      },
+      {
+        "name": "EmotionEngine",
+        "kind": "runtime"
+      },
+      {
+        "name": "EmotionEventKind",
+        "kind": "type"
+      },
+      {
+        "name": "EmotionTransition",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-sync-server-lib/topic-menu",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "SPEECH_LOW_CONFIDENCE_TAG",
+        "kind": "runtime"
+      },
+      {
+        "name": "TopicAffect",
+        "kind": "type"
+      },
+      {
+        "name": "TopicMenuEntry",
+        "kind": "type"
+      },
+      {
+        "name": "TraceTopicAnswer",
+        "kind": "type"
+      },
+      {
+        "name": "UNMATCHED_TOPIC_TAG",
+        "kind": "runtime"
+      },
+      {
+        "name": "applyDialogueSeeds",
+        "kind": "runtime"
+      },
+      {
+        "name": "isTopicAffect",
+        "kind": "runtime"
+      },
+      {
+        "name": "openingCaption",
+        "kind": "runtime"
+      },
+      {
+        "name": "parseScenarioCasts",
+        "kind": "runtime"
+      },
+      {
+        "name": "pickTopicAnswer",
+        "kind": "runtime"
+      },
+      {
+        "name": "resolveTurnCueId",
+        "kind": "runtime"
+      },
+      {
+        "name": "scheduledReplyId",
+        "kind": "runtime"
+      },
+      {
+        "name": "topicMenuForCast",
+        "kind": "runtime"
+      },
+      {
+        "name": "validateCoveredTags",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

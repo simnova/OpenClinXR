@@ -13,8 +13,8 @@ import type {
   EmotionEventKind,
   EmotionTransition,
 } from "@openclinxr/conversation-policy";
-import type { TraceTopicAnswer, TopicAffect } from "./topic-answers.js";
-import { isTopicAffect, SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_TOPIC_TAG } from "./topic-answers.js";
+import type { TraceTopicAnswer, TopicAffect } from "@xr-sync-server-lib/topic-menu";
+import { isTopicAffect, SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_TOPIC_TAG } from "@xr-sync-server-lib/topic-menu";
 
 /** C18 cast context recorded in the trace (review-safe: ids + policy only). */
 export interface ConversationCastContext {

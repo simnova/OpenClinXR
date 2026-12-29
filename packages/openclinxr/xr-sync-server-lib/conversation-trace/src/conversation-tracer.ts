@@ -30,7 +30,7 @@ import {
   cloneCastContext,
   transitionWithCastHold,
 } from "./conversation-trace-cast.js";
-import type { TopicAffect, TraceTopicAnswer } from "./topic-answers.js";
+import type { TopicAffect, TraceTopicAnswer } from "@xr-sync-server-lib/topic-menu";
 
 /**
  * Live conversation tracer owned by one encounter room: appends

@@ -27,7 +27,7 @@ import {
   type LobbyScoreStateInstance,
   LobbyStationState,
   type LobbyStationStateInstance,
-} from "./schema.js";
+} from "@xr-sync-server-lib/topic-menu";
 import type { LoadedStationReplay } from "./station-replay-loading.js";
 
 /** Reject reason for every non-select intent in the lobby. */

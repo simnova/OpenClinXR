@@ -40,7 +40,7 @@ import {
 } from "./faculty-score.js";
 import { handleLobbySelectIntent, launchLobbyStationReplay, launchReplayReturnToLobby, type LobbySelectRoom } from "./review-lobby.js";
 import { REVIEW_PACKET_SCHEMA, type ReviewPacketFile, type ReviewPacketStation, readPacketNoteText } from "./review-packet-file.js";
-import type { EncounterStateInstance } from "./schema.js";
+import type { EncounterStateInstance } from "@xr-sync-server-lib/topic-menu";
 import type { LoadedStationReplay } from "./station-replay-loading.js";
 import { buildScenarioReviewPacket, writeScenarioReviewPacket } from "./scenario-rubric.js";
 

@@ -32,7 +32,9 @@
     "@openclinxr/conversation-policy": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",
-    "@xr-sync-server-lib/dev-stack": "workspace:*"
+    "@xr-sync-server-lib/conversation-trace": "workspace:*",
+    "@xr-sync-server-lib/dev-stack": "workspace:*",
+    "@xr-sync-server-lib/topic-menu": "workspace:*"
   },
   "devDependencies": {
     "@colyseus/sdk": "catalog:",

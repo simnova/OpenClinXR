@@ -28,9 +28,9 @@ import {
   readCastContext,
   transitionWithCastHold,
 } from "./conversation-trace-cast.js";
-import { validateCoveredTags } from "./covered-tags.js";
-import { pickTopicAnswer, SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_TOPIC_TAG } from "./topic-answers.js";
-import { resolveTurnCueId } from "./turn-cue.js";
+import { validateCoveredTags } from "@xr-sync-server-lib/topic-menu";
+import { pickTopicAnswer, SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_TOPIC_TAG } from "@xr-sync-server-lib/topic-menu";
+import { resolveTurnCueId } from "@xr-sync-server-lib/topic-menu";
 
 export type { ConversationCastContext } from "./conversation-trace-cast.js";
 

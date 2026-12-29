@@ -20,13 +20,13 @@ import { parseNoteMaxChars } from "./patient-note.js";
 import { parseStationTiming, type StationTiming } from "./phase-clock.js";
 import { parseStationIds, type StationBinding } from "./station-rotation.js";
 import { parseExamBlueprint } from "./exam-blueprint.js";
-import { parseScenarioCasts, type ScenarioCast } from "./scenario-cast.js";
-import { createReplayCaptionBank, firstUnresolvedReply, type ReplayCaptionBank } from "./replay-captions.js";
+import { parseScenarioCasts, type ScenarioCast } from "@xr-sync-server-lib/topic-menu";
+import { createReplayCaptionBank, firstUnresolvedReply, type ReplayCaptionBank } from "@xr-sync-server-lib/conversation-trace";
 import type { RoomProbeStats } from "./room-types.js";
 import type { SpeechRecognizer } from "./speech-audio.js";
-import { snapshotState } from "./schema.js";
-import type { ConversationTrace } from "./conversation-trace.js";
-import { applyDialogueSeeds } from "./topic-answers.js";
+import { snapshotState } from "@xr-sync-server-lib/topic-menu";
+import type { ConversationTrace } from "@xr-sync-server-lib/conversation-trace";
+import { applyDialogueSeeds } from "@xr-sync-server-lib/topic-menu";
 import type { EncounterCheckpointStore } from "./encounter-checkpoint.js";
 
 /** Options for booting an in-process encounter server. */

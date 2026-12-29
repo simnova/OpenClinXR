@@ -33,16 +33,16 @@ import { join } from "node:path";
 import {
   CONVERSATION_TRACE_FILE_SUFFIX,
   type ConversationTrace,
-} from "./conversation-trace.js";
+} from "@xr-sync-server-lib/conversation-trace";
 import { PATIENT_NOTE_FILE_SUFFIX, persistPatientNote } from "./patient-note.js";
-import { castForStation } from "./scenario-cast.js";
+import { castForStation } from "@xr-sync-server-lib/topic-menu";
 import {
   driveRoomRotation,
   type RotationLearner,
   type StationBinding,
 } from "./station-rotation.js";
 import type { SessionReviewCollector, SessionReviewIndex, SessionReviewStationEntry } from "./session-review-types.js";
-import { type TraceTagCoverageScenario, traceTagCoverage } from "./trace-tag-coverage.js";
+import { type TraceTagCoverageScenario, traceTagCoverage } from "@xr-sync-server-lib/topic-menu";
 
 export type { SessionReviewCollector, SessionReviewIndex, SessionReviewStationEntry } from "./session-review-types.js";
 

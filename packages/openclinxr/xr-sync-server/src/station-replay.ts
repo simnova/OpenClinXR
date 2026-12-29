@@ -22,13 +22,13 @@
 
 import type { Client } from "@colyseus/core";
 import { MapSchema } from "@colyseus/schema";
-import type { ConversationTraceEvent } from "./conversation-trace.js";
-import { replayBaselineForCast } from "./conversation-trace-cast.js";
+import type { ConversationTraceEvent } from "@xr-sync-server-lib/conversation-trace";
+import { replayBaselineForCast } from "@xr-sync-server-lib/conversation-trace";
 import {
   type FacultyScoreBinding,
   handleReplayReviewIntent,
 } from "./faculty-score.js";
-import type { ReplayCaptionBank } from "./replay-captions.js";
+import type { ReplayCaptionBank } from "@xr-sync-server-lib/conversation-trace";
 import { replayScoreChecked } from "./replay-rubric-coverage.js";
 import {
   isReviewLobbyRequest,
@@ -43,11 +43,11 @@ import {
   rejectReplayGuardedIntent,
 } from "./review-packet.js";
 import { ENCOUNTER_ROOM_NAME, EncounterRoom } from "./room.js";
-import { ActorState, type ActorStateInstance, EncounterState, LearnerState, type LearnerStateInstance } from "./schema.js";
+import { ActorState, type ActorStateInstance, EncounterState, LearnerState, type LearnerStateInstance } from "@xr-sync-server-lib/topic-menu";
 import type { LoadedReplayStation, LoadedStationReplay } from "./station-replay-loading.js";
 import { applyScheduledReplayEvent } from "./station-replay-loading.js";
 import { setReplayRubricCoverageState, setReplayRubricState } from "./station-replay-rubric-state.js";
-import { markReplayTopics, setTopicMenuState } from "./topic-menu.js";
+import { markReplayTopics, setTopicMenuState } from "@xr-sync-server-lib/topic-menu";
 
 /** Reject reason every replay-room intent receives (C13 review intents excepted). */
 export { REPLAY_READ_ONLY_REASON } from "./faculty-score.js";

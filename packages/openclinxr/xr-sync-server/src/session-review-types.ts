@@ -1,4 +1,4 @@
-import type { TraceTagRubricCoverage } from "./trace-tag-coverage.js";
+import type { TraceTagRubricCoverage } from "@xr-sync-server-lib/topic-menu";
 
 /** One station's review entry: a link to its trace plus the copied fields. */
 export interface SessionReviewStationEntry {

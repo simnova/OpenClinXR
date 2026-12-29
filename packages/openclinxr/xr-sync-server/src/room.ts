@@ -1,13 +1,13 @@
 import type { Client } from "@colyseus/core";
 import { Room } from "@colyseus/core";
 import { MapSchema } from "@colyseus/schema";
-import type { ConversationTrace } from "./conversation-trace.js";
-import { ConversationTracer } from "./conversation-tracer.js";
+import type { ConversationTrace } from "@xr-sync-server-lib/conversation-trace";
+import { ConversationTracer } from "@xr-sync-server-lib/conversation-trace";
 
 // C3 reply table + picker live in conversation-trace.js (single source shared
 // with the trace reducer); re-exported here so existing room.js importers
 // (C4 RED, evidence harness dist imports) keep working.
-export { C3_REPLY_TABLE, type C3ScriptedReply, pickC3Reply } from "./conversation-trace.js";
+export { C3_REPLY_TABLE, type C3ScriptedReply, pickC3Reply } from "@xr-sync-server-lib/conversation-trace";
 
 import { OBSERVER_READ_ONLY_REASON, parseEncounterRole, rejectNotJoined } from "./observer.js";
 import type { StationTiming } from "./phase-clock.js";
@@ -15,14 +15,14 @@ import * as PhaseClock from "./phase-clock.js";
 import { type AckMessage, INTENT_KINDS, type IntentMessage, type RejectMessage } from "./protocol.js";
 import type { EncounterRoomOptions, ProbeSelection, RoomProbeStats, TurnRecord } from "./room-types.js";
 import { populateActorRoster } from "./roster.js";
-import { type CastVoiceActor, castForStation, populateCastRoster, stationEmotionPolicy } from "./scenario-cast.js";
+import { type CastVoiceActor, castForStation, populateCastRoster, stationEmotionPolicy } from "@xr-sync-server-lib/topic-menu";
 import {
   type ActorStateInstance,
   EncounterState,
   type EncounterStateInstance,
   LearnerState,
   type LearnerStateInstance,
-} from "./schema.js";
+} from "@xr-sync-server-lib/topic-menu";
 
 // Wire protocol types live in protocol.js; re-exported here so the package
 // "." surface and existing room.js importers keep working unchanged.
@@ -45,8 +45,8 @@ import {
   type StationBinding,
   stationNonceCounts,
 } from "./station-rotation.js";
-import type { TopicAnswer } from "./topic-answers.js";
-import { setTopicMenuState, topicMenuForCast, topicMenuTags, trackAskedTopics } from "./topic-menu.js";
+import type { TopicAnswer } from "@xr-sync-server-lib/topic-menu";
+import { setTopicMenuState, topicMenuForCast, topicMenuTags, trackAskedTopics } from "@xr-sync-server-lib/topic-menu";
 import { parseResumeKey, type EncounterCheckpoint, type EncounterCheckpointStore } from "./encounter-checkpoint.js";
 
 /** Matchmaking name clients join to reach the authoritative encounter room. */

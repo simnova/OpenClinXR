@@ -5,14 +5,15 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-// Relative own-test binding (precedent: own-package tests bind through ./,
-// never the specifier): the website MN2 recompute is the sole specifier
-// consumer of the published ./conversation-replay subpath, so the entrypoint
-// stays single-class (evidence) and out of the mixed-class ceiling.
-import { CONVERSATION_TRACE_SCHEMA, replayConversationTrace, replayConversationTrace as replayViaPublishedSubpath } from "./conversation-trace.js";
-import { createEncounterServer, type EncounterServer } from "./index.js";
-import { createReplayCaptionBank as createBankViaPublishedSubpath } from "./replay-captions.js";
-import { C3_REPLY_TABLE } from "./room.js";
+// RI16: the conversation group lives in @xr-sync-server-lib/conversation-trace
+// (on @xr-sync-server-lib/topic-menu); this test binds it and the owner's
+// published ./conversation-replay subpath by package name only.
+import { C3_REPLY_TABLE, CONVERSATION_TRACE_SCHEMA, replayConversationTrace } from "@xr-sync-server-lib/conversation-trace";
+import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync-server";
+import {
+  createReplayCaptionBank as createBankViaPublishedSubpath,
+  replayConversationTrace as replayViaPublishedSubpath,
+} from "@openclinxr/xr-sync-server/conversation-replay";
 
 // C4 RED (planted by root, 2026-10-30): each actor turn carries renderable
 // conversation content (cueId for audio/viseme playback, an emotion

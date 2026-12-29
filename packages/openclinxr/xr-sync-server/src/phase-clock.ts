@@ -12,7 +12,7 @@
  * Validation is local integer checks (no shared-schemas dependency, so the
  * xr-sync-server consumer contract stays unchanged).
  */
-import type { ConversationTraceEvent } from "./conversation-trace.js";
+import type { ConversationTraceEvent } from "@xr-sync-server-lib/conversation-trace";
 
 /** Station timing in whole seconds (C6 server config). All integers >= 0. */
 export interface StationTiming {

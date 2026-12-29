@@ -7,7 +7,7 @@
  * and promotes it at note -> closed when no explicit note-submit was accepted.
  * An invalid draft clears the held one (the latest draft decides).
  */
-import type { ConversationTracer } from "./conversation-tracer.js";
+import type { ConversationTracer } from "@xr-sync-server-lib/conversation-trace";
 import {
   DRAFT_RATE_LIMITED_REASON,
   NOTE_DRAFT_MIN_INTERVAL_MS,
