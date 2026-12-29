@@ -50,7 +50,7 @@ import {
  * This plant was first written against a guessed `validateMotionProgram(program, caseFacts)` in a
  * new `./validate-motion-program.js`, returning `{ ok, refusals, claimBoundary }`. A sibling card's
  * plant, already on disk in this same package
- * (`the-planner-emits-a-validated-motion-program.test.ts:158-181`), had ALREADY fixed a different
+ * (`the-planner-emits-a-validated-motion-program.test.ts`), had ALREADY fixed a different
  * and more specific contract for the same symbol. Shipping both would have made the card
  * unimplementable: two modules exporting one name with incompatible signatures. The sibling's shape
  * wins because it is more specific and was planted first. Inherited verbatim from it:
@@ -105,7 +105,7 @@ import {
  *
  * CLAUSE (4) IS INDEPENDENTLY BREAKABLE, which is its job. It touches no motion-compiler code.
  * VERIFIED by destructive probe: making `missingApprovedReviewerRoles` accept any approved evidence
- * regardless of role (`scenario-publication.ts:210-222`) turned this run into
+ * regardless of role (`scenario-publication.ts`) turned this run into
  * `1 failed | 3 expected fail` — clause (4) red, clauses (1)-(3) untouched. Reverted; file restored
  * and hash-checked identical. Nothing an implementer does to `motion-program.ts` can move it.
  *
@@ -119,7 +119,7 @@ import {
  * ## ONE IR, ONE DIALECT — amended 2026-08-30 after two independent reviews
  *
  * This plant originally used schemaVersion "motion-program.v1" and primitiveId "guard_withdraw",
- * while the sibling planner plant (the-planner-emits-a-validated-motion-program.test.ts:268,290)
+ * while the sibling planner plant (the-planner-emits-a-validated-motion-program.test.ts,290)
  * requires "openclinxr.motion-program.v1" and "guard_body_region".
  *
  * ONE `validateMotionProgram` COULD HAVE SATISFIED BOTH BY ACCEPTING TWO DIALECTS. That is a cheap
@@ -176,7 +176,7 @@ const AUTHORED_ACTOR_IDS: string[] = (edChestPainScenario.actors ?? []).map((act
  * DERIVED, NOT PINNED (product-owner review, 2026-08-29). The first draft pinned "left_ankle" and
  * guarded the clause with `expect(MOTION_BODY_REGIONS).not.toContain("left_ankle")`. That guard is
  * correct about vacuity and wrong about brittleness: the sibling contract in this package
- * (the-planner-emits-a-validated-motion-program.test.ts:340-345) REQUIRES MOTION_BODY_REGIONS to
+ * (the-planner-emits-a-validated-motion-program.test.ts) REQUIRES MOTION_BODY_REGIONS to
  * carry motion-only members the touch vocabulary lacks, and an ankle is an obvious one the moment
  * gait lands. Pinning it would red this clause on a legitimate vocabulary extension, for a reason
  * unrelated to the defect under test.
@@ -705,7 +705,7 @@ describe("the M5 semantic planner admits only case-bounded honest proposals", ()
 });
 
 // NOT TESTED: that a VLM critic recorded under an IMPERSONATED human role is refused — measured
-// 2026-08-29, `missingApprovedReviewerRoles` (scenario-publication.ts:210-222) matches the
+// 2026-08-29, `missingApprovedReviewerRoles` (scenario-publication.ts) matches the
 // `reviewerRole` STRING only, with no provenance or human-attestation check, so a critic writing
 // `reviewerRole: "clinician"` WOULD clear the gate today. That is a real hole in the human release
 // gate, it is out of scope for this card, and it needs its own card against review-workflow.
