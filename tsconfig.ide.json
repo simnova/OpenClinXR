@@ -122,6 +122,12 @@
       "path": "./packages/openclinxr/test-harness"
     },
     {
+      "path": "./packages/openclinxr/recipe-graph-layout"
+    },
+    {
+      "path": "./packages/openclinxr/ui-recipe-view"
+    },
+    {
       "path": "./packages/openclinxr/ui-route-admin"
     },
     {

@@ -1,0 +1,48 @@
+{
+  "name": "@openclinxr/ui-recipe-view",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root .",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 60000 --hookTimeout 60000 src/recipe-checklist.test.tsx src/recipe-graph-page.test.tsx src/recipe-graph-viewer.test.tsx src/room-layout-panel.test.tsx"
+  },
+  "dependencies": {
+    "@openclinxr/factory-station-core": "workspace:*",
+    "@openclinxr/factory-stations": "workspace:*",
+    "@openclinxr/recipe-graph-layout": "workspace:*",
+    "@xyflow/react": "catalog:",
+    "antd": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-router": "catalog:",
+    "three": "catalog:"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@types/three": "catalog:",
+    "jsdom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*"
+  },
+  "files": [
+    "dist"
+  ]
+}

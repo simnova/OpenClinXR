@@ -1,0 +1,4 @@
+{
+  "ceiling": 3,
+  "notes": "Created 2026-12-28 (SP5): extracted from @openclinxr/ui-route-admin with exactly the 3 route components apps/ui-admin consumes in production through lazy imports — RecipeChecklistRoute, RecipeGraphRoute, RecipeScenarioPickerRoute. Layout/navigation/node/viewer/room-panel helpers stay unpublished inside the implementation modules. Shrink only; this package is strict automatically (absent from the existing-packages manifest), so no published name may be test-only or self-only."
+}

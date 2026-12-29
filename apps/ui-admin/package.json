@@ -16,6 +16,7 @@
     "@apollo/client": "catalog:",
     "@openclinxr/domain": "workspace:*",
     "@openclinxr/factory-stations": "workspace:*",
+    "@openclinxr/ui-recipe-view": "workspace:*",
     "@openclinxr/ui-route-admin": "workspace:*",
     "@openclinxr/ui-shared": "workspace:*",
     "@xyflow/react": "catalog:",

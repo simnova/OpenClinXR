@@ -1,0 +1,169 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./recipe-graph",
+    "names": [
+      {
+        "name": "RecipeEdge",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeGraph",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeNode",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeOutputKind",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeParamDryRunResponse",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeParamView",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeParamWriteResponse",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeRunStartResponse",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeRunStatusResponse",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeScenarioSummary",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-stations",
+    "entrypoint": "./hair-menu",
+    "names": [
+      {
+        "name": "HAIR_COLOURS",
+        "kind": "runtime"
+      },
+      {
+        "name": "HAIR_LABELS",
+        "kind": "runtime"
+      },
+      {
+        "name": "hairAudienceGroupFor",
+        "kind": "runtime"
+      },
+      {
+        "name": "hairStylesOfferedTo",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-stations",
+    "entrypoint": "./room-layout",
+    "names": [
+      {
+        "name": "checkRoomLayoutPlan",
+        "kind": "runtime"
+      },
+      {
+        "name": "deriveWorkingSpaces",
+        "kind": "runtime"
+      },
+      {
+        "name": "RoomLayoutPlacedItem",
+        "kind": "type"
+      },
+      {
+        "name": "RoomLayoutPlan",
+        "kind": "type"
+      },
+      {
+        "name": "planRoomLayout",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/recipe-graph-layout",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "FALLBACK_NODE_HEIGHT",
+        "kind": "runtime"
+      },
+      {
+        "name": "FALLBACK_NODE_WIDTH",
+        "kind": "runtime"
+      },
+      {
+        "name": "MeasuredSize",
+        "kind": "type"
+      },
+      {
+        "name": "PreservedFlowState",
+        "kind": "type"
+      },
+      {
+        "name": "capturePreservedFlowState",
+        "kind": "runtime"
+      },
+      {
+        "name": "fitRecipeNode",
+        "kind": "runtime"
+      },
+      {
+        "name": "layoutGraph",
+        "kind": "runtime"
+      },
+      {
+        "name": "layoutMeasured",
+        "kind": "runtime"
+      },
+      {
+        "name": "restorePreservedViewport",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/ui-recipe-view",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "RecipeChecklistRoute",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "RecipeGraphRoute",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "RecipeScenarioPickerRoute",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

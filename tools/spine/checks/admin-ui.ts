@@ -17,9 +17,11 @@ import {
 } from "../lib.js";
 
 const PACKAGES = [
+  { name: "@openclinxr/ui-recipe-view", dir: "packages/openclinxr/ui-recipe-view" },
   { name: "@openclinxr/ui-route-admin", dir: "packages/openclinxr/ui-route-admin" },
   { name: "@openclinxr/ui-admin", dir: "apps/ui-admin" },
   { name: "@openclinxr/model-vetting-studio", dir: "apps/arena/model-vetting-studio" },
+  { name: "@openclinxr/recipe-graph-layout", dir: "packages/openclinxr/recipe-graph-layout" },
 ] as const;
 
 type AdminPackage = (typeof PACKAGES)[number];

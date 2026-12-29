@@ -1,0 +1,56 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./recipe-graph",
+    "names": [
+      {
+        "name": "RecipeEdge",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeGraph",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeNode",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/recipe-graph-layout",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "capturePreservedFlowState",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "fitRecipeNode",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "layoutMeasured",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "restorePreservedViewport",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

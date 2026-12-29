@@ -33,11 +33,6 @@
       "NewCaseFlow",
       "assessPatientAppearance"
     ],
-    "./recipe-graph": [
-      "RecipeChecklistRoute",
-      "RecipeGraphRoute",
-      "RecipeScenarioPickerRoute"
-    ],
     "./review-replay-readiness-summary-panel": [
       "ReviewReplayReadinessSummaryPanel"
     ],

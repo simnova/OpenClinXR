@@ -7,7 +7,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GARMENT_LABELS, plainWords, RecipeChecklistRoute } from "./recipe-checklist.js";
+import { RecipeChecklistRoute } from "@openclinxr/ui-recipe-view";
 
 function param(over: Partial<RecipeParamView> & { dest: string }): RecipeParamView {
   return {
@@ -727,10 +727,35 @@ describe("Check the recipe list (F2)", () => {
     expect(text).not.toContain("Change Test Patient");
   });
 
-  it("F2c-6: every garment in the choice lists has a plain label; Mj cloth shoes read Cloth shoes", () => {
-    expect(plainWords("toigo_mj_cloth_shoes")).toBe("Cloth shoes");
-    const tokens = new Set<string>();
-    for (const built of [buildGraph(), buildGraph({ filled: true }), buildGraph({ twoActors: true })]) {
+  it("F2c-6: every garment in the choice lists has a plain label; Mj cloth shoes read Cloth shoes", async () => {
+    // Golden plain-word labels, checked through the rendered Clothes rows
+    // (the label helpers are unpublished; the page is the public surface).
+    const golden: Record<string, string> = {
+      Scrub_Pants: "Scrub trousers",
+      Scrub_Shirt: "Scrub top",
+      cargo_pants: "Cargo trousers",
+      crudegown: "Long dress",
+      crudelabcoatopen: "Lab coat",
+      culturalibre_male_boots: "Boots",
+      "elvs_crude_t-shirt_male": "T-shirt",
+      elvs_jeans_bootcut: "Bootcut jeans",
+      elvs_jeans_straight_leg: "Straight-leg jeans",
+      elvs_male_trouser: "Trousers",
+      hospital_gown: "Hospital gown",
+      male_crude_labcoatop: "Lab coat",
+      mindfront_male_trousers_1: "Trousers 1",
+      mindfront_male_trousers_2: "Trousers 2",
+      namuhekam_male_polo_shirt: "Polo shirt",
+      punkduck_female_tight_jeans: "Tight jeans",
+      punkduck_male_classic_jeans: "Classic jeans",
+      "toigo_basic_tucked_t-shirt": "T-shirt",
+      toigo_fisherman_sweater: "Sweater",
+      toigo_flats: "Flats",
+      toigo_mj_cloth_shoes: "Cloth shoes",
+      toigo_wool_pants: "Wool trousers",
+    };
+    const tokens = new Set<string>(Object.keys(golden));
+    for (const built of [buildGraph(), buildGraph({ twoActors: true })]) {
       for (const node of built.nodes) {
         for (const p of node.params) {
           if (["upper_mhclo", "lower_mhclo", "shoe_mhclo"].includes(p.dest) && Array.isArray(p.choices)) {
@@ -738,17 +763,6 @@ describe("Check the recipe list (F2)", () => {
           }
         }
       }
-    }
-    // The garments in the provider cache today (surveyed in the main
-    // checkout cache): every one must carry a label too.
-    for (const token of [
-      "Scrub_Pants", "Scrub_Shirt", "cargo_pants", "crudegown", "crudelabcoatopen", "culturalibre_male_boots",
-      "elvs_crude_t-shirt_male", "elvs_jeans_bootcut", "elvs_jeans_straight_leg", "elvs_male_trouser",
-      "male_crude_labcoatop", "mindfront_male_trousers_1", "mindfront_male_trousers_2", "namuhekam_male_polo_shirt",
-      "punkduck_female_tight_jeans", "punkduck_male_classic_jeans", "toigo_basic_tucked_t-shirt",
-      "toigo_fisherman_sweater", "toigo_flats", "toigo_mj_cloth_shoes", "toigo_wool_pants",
-    ]) {
-      tokens.add(token);
     }
     // Whatever this checkout's cache holds right now is in the choice list too.
     const cacheRoot = join(dirname(fileURLToPath(import.meta.url)), "../../../..", ".openclinxr-local/provider-cache/garments/sources");
@@ -762,9 +776,31 @@ describe("Check the recipe list (F2)", () => {
       };
       walk(cacheRoot);
     }
-    for (const token of tokens) {
-      expect(GARMENT_LABELS[token], token).toBeDefined();
-      expect(plainWords(token), token).toBe(GARMENT_LABELS[token]);
+    // Three garment lines per render (Top / Trousers or dress / Shoes).
+    const list = [...tokens];
+    for (let start = 0; start < list.length; start += 3) {
+      const chunk = list.slice(start, start + 3);
+      graph = buildGraph({ filled: true });
+      const bake = graph.nodes.find((n) => n.stepId === "mpfb_bake")!;
+      const dests = ["upper_mhclo", "lower_mhclo", "shoe_mhclo"];
+      chunk.forEach((token, index) => {
+        const p = bake.params.find((candidate) => candidate.dest === dests[index])!;
+        p.value = token;
+        p.choices = [token];
+      });
+      renderPage();
+      await screen.findByText("Check the recipe");
+      const clothes = screen.getByLabelText("Clothes").textContent ?? "";
+      for (const token of chunk) {
+        const goldenLabel = golden[token];
+        if (goldenLabel !== undefined) {
+          expect(clothes, token).toContain(goldenLabel);
+        } else {
+          expect(clothes, token).not.toContain(token);
+          expect(clothes, token).not.toContain(".mhclo");
+        }
+      }
+      cleanup();
     }
   });
 
@@ -787,8 +823,6 @@ describe("Check the recipe list (F2)", () => {
   });
 
   it("K5: a failed hospital-gown step reads plainly on the Clothes row; the gown reads Hospital gown", async () => {
-    expect(plainWords("hospital_gown")).toBe("Hospital gown");
-    expect(GARMENT_LABELS["hospital_gown"]).toBe("Hospital gown");
     graph.nodes.push({
       nodeId: "patient_v1__gown_fit",
       stepId: "gown_fit",

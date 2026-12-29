@@ -1,6 +1,6 @@
 import type { ReactFlowInstance } from "@xyflow/react";
 import { describe, expect, it, vi } from "vitest";
-import { fitRecipeNode } from "./recipe-graph-navigation.js";
+import { fitRecipeNode } from "@openclinxr/recipe-graph-layout";
 
 describe("fitRecipeNode", () => {
   it("fits the selected node and direct upstream/downstream neighbours", () => {

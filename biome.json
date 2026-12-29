@@ -106,6 +106,8 @@
         "packages/openclinxr/xr-asset-loading/src/**",
         "packages/openclinxr/xr-actor-dialogue/src/**",
         "packages/openclinxr/xr-station-room/src/**",
+        "packages/openclinxr/recipe-graph-layout/src/**",
+        "packages/openclinxr/ui-recipe-view/src/**",
         "packages/openclinxr/ui-route-admin/src/**",
         "packages/openclinxr/case-authoring/src/**",
         "apps/ui-admin/src/**",

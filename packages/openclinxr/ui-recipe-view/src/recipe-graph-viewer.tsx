@@ -1,11 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import type { RecipeOutputKind } from "@openclinxr/factory-station-core/recipe-graph";
-import { Button, Collapse, Empty, Modal, Space, Spin, Tabs, Typography } from "antd";
+import { Button, Empty, Modal, Space, Spin, Tabs, Typography } from "antd";
 
 /** Three.js canvas stays out of the admin entry chunk until the 3D tab opens. */
 const RecipeGlbCanvas = lazy(() => import("./recipe-graph-glb-canvas.js"));
 
-export type RecipeArtifactKind = RecipeOutputKind;
+// No caller can open a JSON artifact: the only caller
+// (recipe-graph-node.tsx previewArtifact) yields glb or image kinds only,
+// so the json viewer mode and its JsonViewer component are deleted (SP5B).
+export type RecipeArtifactKind = Exclude<RecipeOutputKind, "json">;
 
 export type RecipeArtifact = {
   /** Absolute server-side path served by GET /api/recipe/file?path=<abs>. */
@@ -55,7 +58,7 @@ export function recipeStillUrl(path: string, view: RecipeStillView, version?: st
 /**
  * Crisp thumbnail-to-full viewer for recipe artifacts. Image outputs get a
  * zoomable/pannable full-size view; GLB outputs get a lazy 3D tab plus a
- * stills grid; JSON outputs get a collapsible pretty print.
+ * stills grid.
  */
 export function RecipeArtifactViewer({ open, onClose, title, artifact, version }: RecipeArtifactViewerProps): React.ReactElement {
   return (
@@ -84,8 +87,6 @@ function RecipeArtifactBody({ artifact, version }: { artifact: RecipeArtifact; v
       return <ImageViewer src={recipeFileUrl(artifact.path, version)} alt={artifact.path} />;
     case "glb":
       return <GlbViewer path={artifact.path} version={version} />;
-    case "json":
-      return <JsonViewer src={recipeFileUrl(artifact.path, version)} />;
     case "obj":
       return <DownloadViewer src={recipeFileUrl(artifact.path, version)} path={artifact.path} note="OBJ meshes preview as downloads here; the node thumbnail stills cover quick looks." />;
     case "dir":
@@ -354,117 +355,6 @@ function GlbViewer({ path, version }: { path: string; version?: string | undefin
         ]}
       />
     </div>
-  );
-}
-
-type JsonState =
-  | { status: "loading" }
-  | { status: "ready"; value: unknown }
-  | { status: "error"; httpStatus: number; message: string };
-
-function JsonViewer({ src }: { src: string }): React.ReactElement {
-  const [state, setState] = useState<JsonState>({ status: "loading" });
-  const [nonce, setNonce] = useState(0);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: nonce re-runs the fetch on Retry
-  useEffect(() => {
-    let cancelled = false;
-    const load = async (): Promise<void> => {
-      let response: Response;
-      try {
-        response = await fetch(src);
-      } catch (err: unknown) {
-        if (!cancelled) {
-          setState({ status: "error", httpStatus: 0, message: err instanceof Error ? err.message : String(err) });
-        }
-        return;
-      }
-      if (!response.ok) {
-        let detail = "";
-        try {
-          detail = await response.text();
-        } catch {
-          detail = "";
-        }
-        if (!cancelled) {
-          setState({
-            status: "error",
-            httpStatus: response.status,
-            message: detail === "" ? `${response.status} ${response.statusText}` : detail.slice(0, 500),
-          });
-        }
-        return;
-      }
-      let text = "";
-      try {
-        text = await response.text();
-      } catch (err: unknown) {
-        if (!cancelled) {
-          setState({ status: "error", httpStatus: response.status, message: err instanceof Error ? err.message : String(err) });
-        }
-        return;
-      }
-      if (cancelled) {
-        return;
-      }
-      try {
-        setState({ status: "ready", value: JSON.parse(text) as unknown });
-      } catch {
-        setState({ status: "ready", value: text });
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [src, nonce]);
-
-  if (state.status === "loading") {
-    return (
-      <div style={{ display: "flex", justifyContent: "center", padding: 32 }}>
-        <Spin aria-label="loading JSON preview" />
-      </div>
-    );
-  }
-
-  if (state.status === "error") {
-    return (
-      <ViewerError
-        httpStatus={state.httpStatus}
-        message={state.message}
-        onRetry={() => {
-          setState({ status: "loading" });
-          setNonce((count) => count + 1);
-        }}
-      />
-    );
-  }
-
-  const value = state.value;
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>);
-    if (entries.length === 0) {
-      return <Empty description="Empty JSON object." />;
-    }
-    return (
-      <div>
-        <Typography.Text type="secondary">{entries.length} top-level key{entries.length === 1 ? "" : "s"}</Typography.Text>
-        <Collapse
-          style={{ marginTop: 8 }}
-          items={entries.map(([key, entryValue]) => ({
-            key,
-            label: <Typography.Text code>{key}</Typography.Text>,
-            children: <pre style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{JSON.stringify(entryValue, null, 2)}</pre>,
-          }))}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <pre style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-      {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
-    </pre>
   );
 }
 

@@ -25,6 +25,9 @@
       "path": "../../packages/openclinxr/domain"
     },
     {
+      "path": "../../packages/openclinxr/ui-recipe-view"
+    },
+    {
       "path": "../../packages/openclinxr/ui-route-admin"
     },
     {

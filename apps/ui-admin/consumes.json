@@ -190,6 +190,24 @@
     ]
   },
   {
+    "provider": "@openclinxr/ui-recipe-view",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "RecipeChecklistRoute",
+        "kind": "runtime"
+      },
+      {
+        "name": "RecipeGraphRoute",
+        "kind": "runtime"
+      },
+      {
+        "name": "RecipeScenarioPickerRoute",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/ui-route-shared",
     "entrypoint": ".",
     "names": [

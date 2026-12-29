@@ -623,6 +623,9 @@ importers:
       '@openclinxr/factory-stations':
         specifier: workspace:*
         version: link:../../packages/openclinxr/factory-stations
+      '@openclinxr/ui-recipe-view':
+        specifier: workspace:*
+        version: link:../../packages/openclinxr/ui-recipe-view
       '@openclinxr/ui-route-admin':
         specifier: workspace:*
         version: link:../../packages/openclinxr/ui-route-admin
@@ -1475,6 +1478,28 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
+  packages/openclinxr/recipe-graph-layout:
+    dependencies:
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../factory-station-core
+      '@xyflow/react':
+        specifier: 'catalog:'
+        version: 12.11.5(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
   packages/openclinxr/rest:
     dependencies:
       '@openclinxr/asset-registry':
@@ -2009,47 +2034,17 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
-  packages/openclinxr/ui-route-admin:
+  packages/openclinxr/ui-recipe-view:
     dependencies:
-      '@openclinxr/asset-registry':
-        specifier: workspace:*
-        version: link:../asset-registry
-      '@openclinxr/case-authoring':
-        specifier: workspace:*
-        version: link:../case-authoring
-      '@openclinxr/domain':
-        specifier: workspace:*
-        version: link:../domain
-      '@openclinxr/exam-assembly':
-        specifier: workspace:*
-        version: link:../exam-assembly
       '@openclinxr/factory-station-core':
         specifier: workspace:*
         version: link:../factory-station-core
       '@openclinxr/factory-stations':
         specifier: workspace:*
         version: link:../factory-stations
-      '@openclinxr/graphql':
+      '@openclinxr/recipe-graph-layout':
         specifier: workspace:*
-        version: link:../graphql
-      '@openclinxr/review-workflow':
-        specifier: workspace:*
-        version: link:../review-workflow
-      '@openclinxr/scenario-fixtures':
-        specifier: workspace:*
-        version: link:../scenario-fixtures
-      '@openclinxr/shared-schemas':
-        specifier: workspace:*
-        version: link:../shared-schemas
-      '@openclinxr/ui-route-shared':
-        specifier: workspace:*
-        version: link:../ui-route-shared
-      '@openclinxr/ui-shared':
-        specifier: workspace:*
-        version: link:../ui-shared
-      '@openclinxr/xr-sync-client':
-        specifier: workspace:*
-        version: link:../xr-sync-client
+        version: link:../recipe-graph-layout
       '@xyflow/react':
         specifier: 'catalog:'
         version: 12.11.5(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -2093,6 +2088,91 @@ importers:
       '@types/three':
         specifier: 'catalog:'
         version: 0.184.0
+      jsdom:
+        specifier: 'catalog:'
+        version: 29.1.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/ui-route-admin:
+    dependencies:
+      '@openclinxr/asset-registry':
+        specifier: workspace:*
+        version: link:../asset-registry
+      '@openclinxr/case-authoring':
+        specifier: workspace:*
+        version: link:../case-authoring
+      '@openclinxr/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@openclinxr/exam-assembly':
+        specifier: workspace:*
+        version: link:../exam-assembly
+      '@openclinxr/factory-station-core':
+        specifier: workspace:*
+        version: link:../factory-station-core
+      '@openclinxr/factory-stations':
+        specifier: workspace:*
+        version: link:../factory-stations
+      '@openclinxr/graphql':
+        specifier: workspace:*
+        version: link:../graphql
+      '@openclinxr/review-workflow':
+        specifier: workspace:*
+        version: link:../review-workflow
+      '@openclinxr/scenario-fixtures':
+        specifier: workspace:*
+        version: link:../scenario-fixtures
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:../shared-schemas
+      '@openclinxr/ui-route-shared':
+        specifier: workspace:*
+        version: link:../ui-route-shared
+      '@openclinxr/ui-shared':
+        specifier: workspace:*
+        version: link:../ui-shared
+      '@openclinxr/xr-sync-client':
+        specifier: workspace:*
+        version: link:../xr-sync-client
+      antd:
+        specifier: 'catalog:'
+        version: 6.3.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react:
+        specifier: 'catalog:'
+        version: 19.2.8
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.2.8(react@19.2.8)
+      react-router:
+        specifier: 8.5.1
+        version: 8.5.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../cellix/config-vitest
+      '@testing-library/dom':
+        specifier: 'catalog:'
+        version: 10.4.1
+      '@testing-library/jest-dom':
+        specifier: 'catalog:'
+        version: 6.9.1
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.2.3(@types/react@19.2.14)
       jsdom:
         specifier: 'catalog:'
         version: 29.1.1

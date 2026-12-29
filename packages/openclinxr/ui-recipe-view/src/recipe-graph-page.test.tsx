@@ -8,12 +8,16 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { message } from "antd";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RecipeGraphRoute } from "./recipe-graph-entry.js";
-import { layoutMeasured, stackColumn } from "./recipe-graph-layout.js";
-import { capturePreservedFlowState, restorePreservedViewport } from "./recipe-graph-page.js";
+import { RecipeGraphRoute } from "@openclinxr/ui-recipe-view";
 
 const navigationMocks = vi.hoisted(() => ({ fitRecipeNode: vi.fn() }));
-vi.mock("./recipe-graph-navigation.js", () => ({ fitRecipeNode: navigationMocks.fitRecipeNode }));
+// The navigation collaborator now lives in @openclinxr/recipe-graph-layout
+// (SP5B), so it is mocked by package name; the real layout and preserved-flow
+// exports stay in place so the route renders with measured positions.
+vi.mock("@openclinxr/recipe-graph-layout", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@openclinxr/recipe-graph-layout")>();
+  return { ...actual, fitRecipeNode: navigationMocks.fitRecipeNode };
+});
 
 /** Attach a compile-step resolution origin without declaring it on the shared type. */
 function withOrigin(param: RecipeParamView, origin: string): RecipeParamView {
@@ -575,70 +579,23 @@ describe("RecipeGraphDetail", () => {
       expect(navigationMocks.fitRecipeNode.mock.calls.at(-1)?.[1]).toBe("build-body");
     });
   });
-});
 
-describe("recipe graph refresh preservation", () => {
-  it("keeps node positions and viewport without fitting when node ids are unchanged", () => {
-    const current = buildGraph();
-    const next = { ...buildGraph(), nodes: buildGraph().nodes.map((node) => ({ ...node, title: `${node.title} refreshed` })) };
-    const fitView = vi.fn();
-    const setViewport = vi.fn().mockResolvedValue(true);
-    const viewport = { x: -840, y: 125, zoom: 1.2 };
-    const instance = {
-      fitView,
-      setViewport,
-      getViewport: vi.fn(() => viewport),
-      getNodes: vi.fn(() => current.nodes.map((node, index) => ({ id: node.nodeId, position: { x: 37 + index * 111, y: 53 + index * 71 } }))),
+  it("lays the chain out by depth: each column starts at least a fallback width plus the 80px gap after the previous", async () => {
+    renderDetail();
+    await screen.findByTestId("recipe-node-build-body");
+    const translateX = (nodeId: string): number => {
+      const wrapper = screen.getByTestId(`recipe-node-${nodeId}`).closest(".react-flow__node") as HTMLElement | null;
+      const match = /translate\((-?[\d.]+)px/.exec(wrapper?.style.transform ?? "");
+      return match === null ? Number.NaN : Number(match[1]);
     };
-
-    const preserved = capturePreservedFlowState(current, next, instance as never);
-    expect(preserved?.viewport).toEqual(viewport);
-    expect(preserved?.positions.get("build-body")).toEqual({ x: 148, y: 124 });
-    expect(fitView).not.toHaveBeenCalled();
-
-    restorePreservedViewport(instance, preserved?.viewport as typeof viewport);
-    expect(setViewport).toHaveBeenCalledWith(viewport, { duration: 0 });
-    expect(fitView).not.toHaveBeenCalled();
-  });
-});
-
-describe("recipe measured layout", () => {
-  it("stacks one column without overlap: y[i+1] >= y[i] + h[i] + 40", () => {
-    const sizes = new Map([
-      ["a", { width: 360, height: 100 }],
-      ["b", { width: 360, height: 600 }],
-      ["c", { width: 360, height: 100 }],
-    ]);
-    const ys = stackColumn(["a", "b", "c"], sizes);
-    const order = ["a", "b", "c"];
-    for (let i = 0; i + 1 < order.length; i += 1) {
-      const top = ys.get(order[i] as string) ?? 0;
-      const height = sizes.get(order[i] as string)?.height ?? 0;
-      const next = ys.get(order[i + 1] as string) ?? 0;
-      expect(next).toBeGreaterThanOrEqual(top + height + 40);
-    }
-  });
-
-  it("lays columns out by depth with an 80px gap and measured stacking", () => {
-    const graph = buildGraph();
-    const sizes = new Map(
-      graph.nodes.map((node) => [node.nodeId, { width: 360, height: node.nodeId === "build-body" ? 600 : 100 }]),
-    );
-    const { nodes, edges } = layoutMeasured(graph, sizes);
-    const byId = new Map(nodes.map((node) => [node.id, node]));
     // Chain fetch-case -> build-body -> bake-preview occupies depths 0,1,2.
-    const fetchX = (byId.get("fetch-case")?.position.x ?? 0) as number;
-    const buildX = (byId.get("build-body")?.position.x ?? 0) as number;
-    const bakeX = (byId.get("bake-preview")?.position.x ?? 0) as number;
+    // Column width is at least the 360px fallback node width; gap is 80px.
+    const fetchX = translateX("fetch-case");
+    const buildX = translateX("build-body");
+    const bakeX = translateX("bake-preview");
     expect(buildX).toBeGreaterThanOrEqual(fetchX + 360 + 80);
     expect(bakeX).toBeGreaterThanOrEqual(buildX + 360 + 80);
-    expect(edges).toHaveLength(graph.edges.length);
-    // Group headers exist and are non-interactive.
-    const groups = nodes.filter((node) => node.type === "recipeGroup");
-    expect(groups.length).toBeGreaterThanOrEqual(1);
-    for (const group of groups) {
-      expect(group.draggable).toBe(false);
-      expect(group.selectable).toBe(false);
-    }
+    // A row-band group header node is rendered above its band.
+    expect(document.querySelectorAll('.react-flow__node[data-id^="group:"]').length).toBeGreaterThanOrEqual(1);
   });
 });

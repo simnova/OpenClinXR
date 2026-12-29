@@ -23,14 +23,16 @@ import { Button, Drawer, Empty, Modal, message, Popover, Select, Skeleton, Space
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import {
+  capturePreservedFlowState,
   FALLBACK_NODE_HEIGHT,
   FALLBACK_NODE_WIDTH,
-  layoutDepth,
+  fitRecipeNode,
   layoutGraph,
   layoutMeasured,
   type MeasuredSize,
-} from "./recipe-graph-layout.js";
-import { fitRecipeNode } from "./recipe-graph-navigation.js";
+  type PreservedFlowState,
+  restorePreservedViewport,
+} from "@openclinxr/recipe-graph-layout";
 import {
   edgeSeedByInput,
   formatRecipeValue,
@@ -42,8 +44,6 @@ import {
   RecipeNodeView,
   upstreamNameMap,
 } from "./recipe-graph-node.js";
-
-export { layoutDepth, layoutGraph };
 
 const nodeTypes = { recipeNode: RecipeNodeView, recipeGroup: RecipeGroupView };
 
@@ -61,36 +61,12 @@ type PendingWrite = {
 
 type RunNodeInfo = RecipeNodeRunInfo;
 
-type PreservedFlowState = {
-  positions: Map<string, { x: number; y: number }>;
-  viewport: ReturnType<ReactFlowInstance["getViewport"]>;
-};
-
 function isTerminalRunStatus(status: string): boolean {
   return TERMINAL_RUN_STATUSES.has(status);
 }
 
 function nodeIdSignature(graph: RecipeGraph): string {
   return graph.nodes.map((node) => node.nodeId).sort().join("\u0000");
-}
-
-export function capturePreservedFlowState(
-  current: RecipeGraph | null,
-  next: RecipeGraph,
-  instance: Pick<ReactFlowInstance, "getNodes" | "getViewport"> | null,
-): PreservedFlowState | null {
-  if (current === null || instance === null || nodeIdSignature(current) !== nodeIdSignature(next)) return null;
-  return {
-    positions: new Map(instance.getNodes().map((node) => [node.id, { ...node.position }])),
-    viewport: instance.getViewport(),
-  };
-}
-
-export function restorePreservedViewport(
-  instance: Pick<ReactFlowInstance, "setViewport">,
-  viewport: PreservedFlowState["viewport"],
-): void {
-  void instance.setViewport(viewport, { duration: 0 });
 }
 
 function PortLegend({ className }: { className?: string }): React.ReactElement {

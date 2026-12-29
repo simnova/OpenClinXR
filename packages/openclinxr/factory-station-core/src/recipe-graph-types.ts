@@ -7,7 +7,7 @@
  * outputs land.
  *
  * Browser-safe, types only: no runtime exports, no imports. UI packages
- * (@openclinxr/ui-route-admin/recipe-graph) and tools
+ * (@openclinxr/ui-recipe-view) and tools
  * (tools/openclinxr/recipe-graph/types.ts, a keep-only re-export) share this one
  * declaration.
  */

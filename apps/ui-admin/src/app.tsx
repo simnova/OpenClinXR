@@ -13,10 +13,10 @@ import { lazy, Suspense, useMemo } from "react";
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 const { Content, Sider } = Layout;
 
-const RecipeGraphRoute = lazy(() => import("@openclinxr/ui-route-admin/recipe-graph").then((m) => ({ default: m.RecipeGraphRoute })));
+const RecipeGraphRoute = lazy(() => import("@openclinxr/ui-recipe-view").then((m) => ({ default: m.RecipeGraphRoute })));
 
-const RecipeScenarioPickerRoute = lazy(() => import("@openclinxr/ui-route-admin/recipe-graph").then((m) => ({ default: m.RecipeScenarioPickerRoute })));
-const RecipeChecklistRoute = lazy(() => import("@openclinxr/ui-route-admin/recipe-graph").then((m) => ({ default: m.RecipeChecklistRoute })));
+const RecipeScenarioPickerRoute = lazy(() => import("@openclinxr/ui-recipe-view").then((m) => ({ default: m.RecipeScenarioPickerRoute })));
+const RecipeChecklistRoute = lazy(() => import("@openclinxr/ui-recipe-view").then((m) => ({ default: m.RecipeChecklistRoute })));
 
 type AdminAppProps = {
   router?: "browser" | "memory";

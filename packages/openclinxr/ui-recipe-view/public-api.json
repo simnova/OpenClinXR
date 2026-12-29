@@ -1,0 +1,9 @@
+{
+  "entrypoints": {
+    ".": [
+      "RecipeChecklistRoute",
+      "RecipeGraphRoute",
+      "RecipeScenarioPickerRoute"
+    ]
+  }
+}

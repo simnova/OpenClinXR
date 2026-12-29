@@ -1,0 +1,4 @@
+{
+  "ceiling": 9,
+  "notes": "Created 2026-12-28 (SP5B): extracted from @openclinxr/ui-recipe-view with exactly the 9 names its production code consumes — FALLBACK_NODE_HEIGHT, FALLBACK_NODE_WIDTH, MeasuredSize, PreservedFlowState, capturePreservedFlowState, fitRecipeNode, layoutGraph, layoutMeasured and restorePreservedViewport. stackColumn, layoutDepth, grouping and size-estimation helpers stay unpublished inside the implementation modules (stackColumn is called only by layoutMeasured, so stacking is tested through layoutMeasured with exact positions). Shrink only; this package is strict automatically (absent from the existing-packages manifest), so no published name may be test-only or self-only."
+}

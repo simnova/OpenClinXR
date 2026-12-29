@@ -1,0 +1,15 @@
+{
+  "entrypoints": {
+    ".": [
+      "FALLBACK_NODE_HEIGHT",
+      "FALLBACK_NODE_WIDTH",
+      "MeasuredSize",
+      "PreservedFlowState",
+      "capturePreservedFlowState",
+      "fitRecipeNode",
+      "layoutGraph",
+      "layoutMeasured",
+      "restorePreservedViewport"
+    ]
+  }
+}

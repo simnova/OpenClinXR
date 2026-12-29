@@ -225,12 +225,7 @@ packages/openclinxr/ui-route-admin/src/faculty-adjudication-workspace.test.tsx
 packages/openclinxr/ui-route-admin/src/faculty-review-decision-panel.test.tsx
 packages/openclinxr/ui-route-admin/src/new-case-flow.test.tsx
 packages/openclinxr/ui-route-admin/src/new-case-model.test.ts
-packages/openclinxr/ui-route-admin/src/recipe-checklist.test.tsx
-packages/openclinxr/ui-route-admin/src/recipe-graph-navigation.test.ts
-packages/openclinxr/ui-route-admin/src/recipe-graph-page.test.tsx
-packages/openclinxr/ui-route-admin/src/recipe-graph-viewer.test.tsx
 packages/openclinxr/ui-route-admin/src/review-replay-readiness-summary-panel.test.tsx
-packages/openclinxr/ui-route-admin/src/room-layout-panel.test.tsx
 packages/openclinxr/ui-route-admin/src/runtime-selection-review-packet-panel.test.tsx
 packages/openclinxr/ui-route-admin/src/scenario-authoring-preview/the-authoring-form-updates-preview-delta.test.tsx
 packages/openclinxr/ui-route-admin/src/scenario-authoring-preview/the-authoring-preview-shows-runtime-delta-and-refuses-stale-promotion.test.tsx

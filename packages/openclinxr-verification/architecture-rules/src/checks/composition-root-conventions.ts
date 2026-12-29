@@ -53,7 +53,7 @@ export const COMPOSITION_ROOT_APP_BUDGETS: readonly CompositionRootAppBudget[] =
     app: "apps/ui-admin",
     maxFiles: 4,
     // 239 -> 217 on 2026-11-12: WorkbenchOverview moved to @openclinxr/ui-route-admin (card tsk_d5504a82031e71b7, super-ceo-cap21 ruling A3).
-    // 217 -> 235 on 2026-12-15: recipe graph route wiring; page lives in @openclinxr/ui-route-admin/recipe-graph.
+    // 217 -> 235 on 2026-12-15: recipe graph route wiring; page lives in @openclinxr/ui-recipe-view.
     // 235 -> 226 on 2026-12-19 (U2): the pilot heading and technology badges moved into
     // WorkbenchOverview in @openclinxr/ui-route-admin (overview page only); the guided
     // new-case route wiring added lines, net shrink measured by measureAppSource.
