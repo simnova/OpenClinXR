@@ -1,6 +1,6 @@
-import { parseRunRecord } from "../schema.js";
-import { object, array, text, number, integer, choice, unique } from "../schema-primitives.js";
-import type { CapacityRun } from "../types.js";
+import { parseRunRecord } from "@xr-capacity-lib/core";
+import { object, array, text, number, integer, choice, unique } from "@xr-capacity-lib/core";
+import type { CapacityRun } from "@xr-capacity-lib/core";
 
 export const MAX_CAMPAIGN_BYTES = 8 * 1024 * 1024;
 export const CAMPAIGN_PROTOCOLS = ["https", "wss", "webrtc-reliable", "webrtc-unordered", "webtransport-stream", "webtransport-datagram"] as const;

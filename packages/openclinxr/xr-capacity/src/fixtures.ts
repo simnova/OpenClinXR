@@ -1,6 +1,6 @@
-import { makeMetric, makeRun } from "./factories.js";
-import { evaluateRun } from "./reducers.js";
-import type { CapacityRun, Outcome } from "./types.js";
+import { makeMetric, makeRun } from "@xr-capacity-lib/core";
+import { evaluateRun } from "@xr-capacity-lib/core";
+import type { CapacityRun, Outcome } from "@xr-capacity-lib/core";
 
 export interface FixtureCase {
 	id: string;

@@ -1,12 +1,60 @@
 import { describe, expect, it } from "vitest";
-import { makeFixtureCampaign } from "./fixtures.js";
-import type { CapacityRun } from "./index.js";
-import { compareRuns, evaluateRun, HOST_LIMITS, makeMetric, makeRun, parseRunRecord, planCampaign, runFixtureCampaign, runHostWorkloads, summarizeMetric } from "./index.js";
-import { evaluateStopRules } from "./reducers.js";import { CAPACITY_LIMITS, validateRunRecord } from "./schema.js";import type { EvaluationContext } from "./types.js";
+import type { CapacityRun } from "@openclinxr/xr-capacity";
+import { compareRuns, evaluateRun, HOST_LIMITS, makeMetric, makeRun, parseRunRecord, planCampaign, runFixtureCampaign, runHostWorkloads, summarizeMetric } from "@openclinxr/xr-capacity";
+import { validateRunRecord } from "@xr-capacity-lib/core";
+type EvaluationContext = NonNullable<Parameters<typeof evaluateRun>[1]>;
 
+function fixtureBase(): CapacityRun {
+	const metric = makeMetric({
+		id: "fixture.cpu-ms",
+		samples: Array.from({ length: 120 }, (_, i) => ({
+			at: i * 10,
+			value: 2 + (i % 5),
+			valid: true,
+		})),
+	});
+	return makeRun({
+		id: "fixture-clean",
+		evidenceClass: "capacity",
+		status: "completed",
+		metrics: [metric],
+		profile: {
+			id: "fixture-profile",
+			version: "1",
+			status: "frozen",
+			scope: "host",
+			minimumSamples: 20,
+			minimumDurationMs: 0,
+			requiredClaims: [
+				{
+					id: "cpu",
+					kind: "threshold",
+					metricId: metric.id,
+					operator: "lte",
+					threshold: 8,
+					unit: "ms",
+					statistic: "p95",
+					requiresMeasured: true,
+					minimumSamples: 20,
+				},
+			],
+			stopRules: [
+				{
+					id: "fixture-pressure",
+					version: "1",
+					metricId: metric.id,
+					processId: metric.source.processId,
+					source: metric.source.tool,
+					watermark: 50,
+					operator: "gte",
+				},
+			],
+		},
+	});
+}
 function observedHost(): CapacityRun {
 	// Positive reducer-control only. Actual host execution is independently tested below.
-	const fixture = structuredClone(makeFixtureCampaign()[0]!.run);
+	const fixture = structuredClone(fixtureBase());
 	fixture.provenance = "node-host";
 	fixture.environment.revision = "fixture-revision";
 	fixture.environment.buildHash = "fixture-build";
@@ -170,12 +218,12 @@ describe("untrusted JSON boundary", () => {
 	it("bounds cardinalities before processing oversized records", () => {
 		const raw = observedHost();
 		raw.metrics = Array.from(
-			{ length: CAPACITY_LIMITS.metrics + 1 },
+			{ length: 64 + 1 },
 			() => raw.metrics[0]!,
 		);
 		expect(validateRunRecord(raw).ok).toBe(false);
 		expect(
-			validateRunRecord(" ".repeat(CAPACITY_LIMITS.inputBytes + 1)).ok,
+			validateRunRecord(" ".repeat(8388608 + 1)).ok,
 		).toBe(false);
 	});
 	it("does not accept invalid timestamps, duplicated identifiers or null stop watermarks", () => {
@@ -311,10 +359,9 @@ describe("honest reduction and claim attribution", () => {
 	it("requires stop source, process and versioned watermarks to match observations", () => {
 		const run = observedHost();
 		run.profile.stopRules[0]!.processId = "wrong-process";
-		expect(evaluateStopRules(run)).toEqual({
-			triggered: [],
-			unavailable: ["fixture-pressure"],
-		});
+		expect(evaluateRun(run).reasons).toContain(
+			"stop rule fixture-pressure lacks matching metric/process/source",
+		);
 		expect(evaluateRun(run).outcome).toBe("inconclusive");
 	});
 	it("does not turn GPU averages or lost observations into a frame claim", () => {
@@ -563,11 +610,7 @@ describe("comparison and deterministic fixtures", () => {
 		expect(
 			campaign.cases.some((test) => test.actual === "validated-profile"),
 		).toBe(false);
-		expect(
-			makeFixtureCampaign().every(
-				(test) => test.run.provenance === "synthetic",
-			),
-		).toBe(true);
+		expect(fixtureBase().provenance).toBe("synthetic");
 	});
 });
 

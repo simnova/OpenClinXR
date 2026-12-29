@@ -1,5 +1,5 @@
-import { makeMetric } from "../factories.js";
-import type { AxisValue, CapacityMetric, MetricSample } from "../types.js";
+import { makeMetric } from "@xr-capacity-lib/core";
+import type { AxisValue, CapacityMetric, MetricSample } from "@xr-capacity-lib/core";
 
 export type TransportProtocol = "https" | "wss" | "webrtc-reliable" | "webrtc-unordered" | "webtransport-stream" | "webtransport-datagram";
 export interface TransportEndpoints {

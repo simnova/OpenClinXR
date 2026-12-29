@@ -1,17 +1,17 @@
 /** Shared capacity evidence validation, scoped adjudication and bounded host workloads. */
 
-export { makeMetric, makeRun } from "./factories.js";
+export { makeMetric, makeRun } from "@xr-capacity-lib/core";
 export { runFixtureCampaign } from "./fixtures.js";
-export { HOST_LIMITS, planCampaign, runHostWorkloads } from "./host.js";
-export { summarizeMetric } from "./metric-summary.js";
+export { HOST_LIMITS, planCampaign, runHostWorkloads } from "@xr-capacity-lib/core";
+export { summarizeMetric } from "@xr-capacity-lib/core";
 export {
   compareRuns,
   evaluateRun,
-} from "./reducers.js";
+} from "@xr-capacity-lib/core";
 export {
   parseRunRecord,
-} from "./schema.js";
+} from "@xr-capacity-lib/core";
 export type {
   CapacityMetric,
   CapacityRun,
-} from "./types.js";
+} from "@xr-capacity-lib/core";

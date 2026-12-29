@@ -1,5 +1,5 @@
 import { compareRuns, evaluateRun, summarizeMetric } from "../index.js";
-import type { CapacityRun } from "../types.js";
+import type { CapacityRun } from "@xr-capacity-lib/core";
 import { CAMPAIGN_PROTOCOLS, campaignOverlap, importCampaignJson, MAX_CAMPAIGN_BYTES, type SecureCampaign } from "./campaign-record.js";
 import { startSecureCampaign, type CampaignServices } from "./secure-campaign.js";
 import { localEndpoint } from "./transport-probes-state.js";

@@ -1,5 +1,5 @@
-import { makeMetric } from "../factories.js";
-import type { CapacityMetric, MetricSample } from "../types.js";
+import { makeMetric } from "@xr-capacity-lib/core";
+import type { CapacityMetric, MetricSample } from "@xr-capacity-lib/core";
 import { createGraphicsFixture } from "./graphics.js";
 import { boundedImageDecode, readBoundedPng } from "./campaign-asset.js";
 import { nextFrame, checkAbort } from "./probes.js";

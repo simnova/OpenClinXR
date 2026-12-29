@@ -1,5 +1,5 @@
 import { makeMetric, makeRun } from "../index.js";
-import type { CapacityMetric, CapacityRun, MetricSample } from "../types.js";
+import type { CapacityMetric, CapacityRun, MetricSample } from "@xr-capacity-lib/core";
 import { createGraphicsFixture } from "./graphics.js";
 import { createMovementFixture, createThreeFixture, runGlbFixture } from "./scene-fixtures.js";
 import { browserIdentity } from "./identity.js";

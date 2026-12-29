@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Camera, Color, DoubleSide, GLSL3, type Group, LinearSRGBColorSpace, type Material, Mesh, NoToneMapping, Object3D, PerspectiveCamera, REVISION, RawShaderMaterial, Scene, Vector2, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { makeMetric } from "../index.js";
-import type { CapacityMetric, MetricSample } from "../types.js";
+import type { CapacityMetric, MetricSample } from "@xr-capacity-lib/core";
 import type { GraphicsFixture } from "./graphics.js";
 
 const source = { tool: "three-browser-fixture", version: REVISION, processId: "browser-page" };

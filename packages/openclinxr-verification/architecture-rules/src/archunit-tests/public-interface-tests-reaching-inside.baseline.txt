@@ -238,7 +238,6 @@ packages/openclinxr/xr-capacity/src/browser/campaign-asset.test.ts
 packages/openclinxr/xr-capacity/src/browser/campaign-scene.test.ts
 packages/openclinxr/xr-capacity/src/browser/campaign.test.ts
 packages/openclinxr/xr-capacity/src/browser/transport-probes.test.ts
-packages/openclinxr/xr-capacity/src/capacity.test.ts
 packages/openclinxr/xr-capacity/src/controller/controller.test.ts
 packages/openclinxr/xr-capacity/src/controller/grade.test.ts
 packages/openclinxr/xr-capacity/src/controller/loop.test.ts

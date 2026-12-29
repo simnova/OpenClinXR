@@ -1,4 +1,4 @@
-import type { CapacityMetric, MetricSample } from "../types.js";
+import type { CapacityMetric, MetricSample } from "@xr-capacity-lib/core";
 import { makeMetric } from "../index.js";
 
 /** A deliberately small raw-WebGL fixture. This is neither a Three.js nor an XR workload. */

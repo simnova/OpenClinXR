@@ -1,4 +1,4 @@
-import type { AxisValue, CapacityMetric } from "../types.js";
+import type { AxisValue, CapacityMetric } from "@xr-capacity-lib/core";
 import { AUDIO_STRESS_PROCESSOR, AUDIO_STRESS_WORKLET_SOURCE, parseAudioWorkletWindow } from "./audio-worklet.js";
 import { AudioStressMetrics, type AudioStressEvent } from "./audio-stress-metrics.js";
 

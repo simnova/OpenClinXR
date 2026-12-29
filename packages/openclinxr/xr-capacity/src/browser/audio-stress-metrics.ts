@@ -1,5 +1,5 @@
 import { makeMetric } from "../index.js";
-import type { CapacityMetric, MetricSample } from "../types.js";
+import type { CapacityMetric, MetricSample } from "@xr-capacity-lib/core";
 import type { AudioWorkletWindow } from "./audio-worklet.js";
 
 export const AUDIO_RING_LIMIT = 256;

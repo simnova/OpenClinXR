@@ -1,5 +1,5 @@
-import { makeMetric } from "../factories.js";
-import type { CapacityMetric, CapacityRun } from "../types.js";
+import { makeMetric } from "@xr-capacity-lib/core";
+import type { CapacityMetric, CapacityRun } from "@xr-capacity-lib/core";
 import { createDesktopRun, checkAbort } from "./probes.js";
 import { startCampaignScene } from "./campaign-scene.js";
 import { startAudioStress, type AudioStressHandle } from "./audio-stress.js";

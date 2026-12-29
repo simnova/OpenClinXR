@@ -1,5 +1,5 @@
-import { compareRuns, evaluateRun, runFixtureCampaign, summarizeMetric } from "../index.js";import { validateRunRecord } from "../schema.js";
-import type { CapacityRun } from "../types.js";
+import { compareRuns, evaluateRun, runFixtureCampaign, summarizeMetric } from "../index.js";import { validateRunRecord } from "@xr-capacity-lib/core";
+import type { CapacityRun } from "@xr-capacity-lib/core";
 import { type CampaignPanel, mountCampaignPanel } from "./campaign-lab.js";
 import { browserIdentity } from "./identity.js";
 import { type BrowserSuite, type CapabilityManifest, collectCapabilities, hashManifest, runAudioProbe, runBrowserProbe } from "./probes.js";
