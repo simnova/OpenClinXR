@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-capacity-lib/witnessed-shell"
+    },
+    {
       "path": "./packages/openclinxr/xr-capacity-lib/witnessed-audio"
     },
     {

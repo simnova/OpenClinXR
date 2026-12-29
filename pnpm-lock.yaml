@@ -2638,6 +2638,9 @@ importers:
       '@xr-capacity-lib/witnessed-audio':
         specifier: workspace:*
         version: link:../xr-capacity-lib/witnessed-audio
+      '@xr-capacity-lib/witnessed-shell':
+        specifier: workspace:*
+        version: link:../xr-capacity-lib/witnessed-shell
       three:
         specifier: 0.184.0
         version: 0.184.0
@@ -2797,6 +2800,34 @@ importers:
       '@xr-capacity-lib/stage1-audio':
         specifier: workspace:*
         version: link:../stage1-audio
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-capacity-lib/witnessed-shell:
+    dependencies:
+      '@xr-capacity-lib/stage0':
+        specifier: workspace:*
+        version: link:../stage0
+      '@xr-capacity-lib/stage1-audio':
+        specifier: workspace:*
+        version: link:../stage1-audio
+      '@xr-capacity-lib/stage1-shell':
+        specifier: workspace:*
+        version: link:../stage1-shell
+      '@xr-capacity-lib/witnessed-audio':
+        specifier: workspace:*
+        version: link:../witnessed-audio
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*

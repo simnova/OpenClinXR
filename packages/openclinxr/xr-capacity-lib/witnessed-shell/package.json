@@ -1,0 +1,36 @@
+{
+  "name": "@xr-capacity-lib/witnessed-shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root .",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/stage1-witnessed/grading/grading.test.ts src/stage1-witnessed/shell/controller.test.ts"
+  },
+  "dependencies": {
+    "@xr-capacity-lib/stage0": "workspace:*",
+    "@xr-capacity-lib/stage1-audio": "workspace:*",
+    "@xr-capacity-lib/stage1-shell": "workspace:*",
+    "@xr-capacity-lib/witnessed-audio": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*"
+  },
+  "files": [
+    "dist"
+  ]
+}

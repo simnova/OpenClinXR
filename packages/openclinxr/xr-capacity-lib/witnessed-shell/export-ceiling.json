@@ -1,0 +1,4 @@
+{
+  "ceiling": 9,
+  "notes": "Extracted from @openclinxr/xr-capacity. Two names its entry script uses, plus the seven grading contract names the owner entrypoints barrel re-exports for Quest capacity tooling (see consumes.json ./stage1-witnessed/grading). Shrink only."
+}

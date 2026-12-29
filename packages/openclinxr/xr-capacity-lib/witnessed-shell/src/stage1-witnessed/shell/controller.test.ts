@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createWitnessedStage1 } from "../../entrypoints/stage1-witnessed.js";
-import type { WitnessedStage1Metadata } from "../../entrypoints/stage1-witnessed.js";
-import type { WitnessedAudioHandle, WitnessedAudioRecord, PrepareWitnessedAudioOptions } from "../../entrypoints/stage1-witnessed.js";
+import { createWitnessedStage1 } from "@xr-capacity-lib/witnessed-shell";
+import type { WitnessedStage1Metadata } from "@xr-capacity-lib/witnessed-shell";
+import type { WitnessedAudioHandle, WitnessedAudioRecord, PrepareWitnessedAudioOptions } from "@xr-capacity-lib/witnessed-audio";
 const metadata: WitnessedStage1Metadata = { bundleSha256: 'a'.repeat(64), protocolSha256: 'b'.repeat(64), sceneManifestSha256: 'c'.repeat(64), witnessWorkletSha256: 'f'.repeat(64), witnessWorkletFile: './witness-worklet.js', workletSha256: 'd'.repeat(64), audioConfigSha256: 'e'.repeat(64), nonce: 'host-controller-nonce-0001', protocol: {}, foveationRequested: 1, rendererVersion: '0.184.0', sourceFiles: {}, workletFile: './duplex-worklet.js', inputClass: 'synthetic-host' };
 const slot = { pair: 1 as const, position: 1 as const, nonce: metadata.nonce };
 const resources = () => ({ tracks: 0, contexts: 0, nodes: 0, ports: 0, oscillators: 0 });
