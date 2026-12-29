@@ -43,6 +43,8 @@ import type {
   AdminCaseDefinedHumanoidRuntimeHandoff,
   AdminControlPlaneClient,
   AdminControlPlaneClientOptions,
+  AdminCounterfactualDebrief,
+  AdminCounterfactualSaveResponse,
   AdminDynamicEncounterFactoryPlanningProjection,
   AdminFacultyReviewDecisionRecord,
   AdminFacultyScoreDraft,
@@ -96,6 +98,7 @@ import type {
   RuntimeVisualEvidenceAttachmentActionPacket,
   RuntimeVisualEvidenceAttachmentRecord,
   RuntimeVisualEvidenceAttachmentSummary,
+  SaveCounterfactualAlternativeInput,
   SaveFacultyReviewDecisionInput,
   SaveFacultyScoreDraftInput,
   ScenarioReviewApprovalBoundary,
@@ -390,6 +393,31 @@ export function createAdminControlPlaneClient(options: AdminControlPlaneClientOp
         await authHeaders(),
       );
     },
+    saveCounterfactualAlternative: async (input: SaveCounterfactualAlternativeInput) => {
+      const { stationRunId, ...body } = input;
+      return post<AdminCounterfactualSaveResponse>(
+        fetcher,
+        baseUrl,
+        buildSessionRoutePath("save-counterfactual-alternative", stationRunId),
+        {
+          ...(body.sourceEventSequence !== undefined ? { sourceEventSequence: body.sourceEventSequence } : {}),
+          ...(body.alternativeId ? { alternativeId: body.alternativeId } : {}),
+          ...(body.transitionId ? { transitionId: body.transitionId } : {}),
+          ...(body.toBranchId ? { toBranchId: body.toBranchId } : {}),
+          ...(body.hypotheticalConsequence ? { hypotheticalConsequence: body.hypotheticalConsequence } : {}),
+          ...(body.authorId ? { authorId: body.authorId } : {}),
+          ...(body.status ? { status: body.status } : {}),
+        },
+        await authHeaders(),
+      );
+    },
+    getCounterfactualAlternatives: async (input: { stationRunId: string }) =>
+      get<AdminCounterfactualDebrief>(
+        fetcher,
+        baseUrl,
+        buildSessionRoutePath("list-counterfactual-alternatives", input.stationRunId),
+        await authHeaders(),
+      ),
     persistFacultyCompileLock: async (input) =>
       post(
         fetcher,

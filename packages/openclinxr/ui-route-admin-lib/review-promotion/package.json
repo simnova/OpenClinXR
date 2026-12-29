@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/encounter-bundle-promotion/encounter-bundle-promotion-panel.test.tsx src/faculty-review-decision-panel.test.tsx src/review-replay-readiness-summary-panel.test.tsx src/runtime-selection-review-packet-panel.test.tsx src/scenario-review-gate-panel.test.tsx src/seed-exam-readiness-boundary-panel.test.tsx src/try-case-in-room.test.ts src/the-faculty-review-decision-panel-is-not-the-compile-surface.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/counterfactual-debrief-panel.test.tsx src/encounter-bundle-promotion/encounter-bundle-promotion-panel.test.tsx src/faculty-review-decision-panel.test.tsx src/review-replay-readiness-summary-panel.test.tsx src/runtime-selection-review-packet-panel.test.tsx src/scenario-review-gate-panel.test.tsx src/seed-exam-readiness-boundary-panel.test.tsx src/try-case-in-room.test.ts src/the-faculty-review-decision-panel-is-not-the-compile-surface.test.ts"
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",

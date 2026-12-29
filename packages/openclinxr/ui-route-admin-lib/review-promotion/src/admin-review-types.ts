@@ -14,7 +14,7 @@ import type {
   SubmitScenarioReviewMutation,
   SubmitScenarioReviewMutationVariables,
 } from "@openclinxr/graphql/client";
-import type { AssembledExamReviewPacket } from "@openclinxr/review-workflow";
+import type { AssembledExamReviewPacket, CounterfactualCheckpoint } from "@openclinxr/review-workflow";
 import type {
   AdminNoReadinessEvidenceClaim,
   AdminRealtimeVoicePosture,
@@ -45,6 +45,10 @@ export type AdminControlPlaneClient = {
   saveFacultyScoreDraft(input: SaveFacultyScoreDraftInput): Promise<AdminReviewPacket>;
   persistFacultyScoreDraft(input: PersistFacultyScoreDraftInput): Promise<AdminFacultyScoreDraftRecord>;
   saveFacultyReviewDecision(input: SaveFacultyReviewDecisionInput): Promise<AdminFacultyReviewDecisionRecord>;
+  /** REST: save a faculty "what if" alternative version beside a recorded attempt (hypothetical). */
+  saveCounterfactualAlternative?(input: SaveCounterfactualAlternativeInput): Promise<AdminCounterfactualSaveResponse>;
+  /** REST: list visible what-if checkpoints (withdrawn/superseded hidden) for a recorded attempt. */
+  getCounterfactualAlternatives?(input: { stationRunId: string }): Promise<AdminCounterfactualDebrief>;
   listStep2CsSeedStationRunQueueSnapshots(): Promise<AdminStationRunQueueSnapshot[]>;
   createStep2CsSeedStationRunQueueSnapshot(input: CreateStationRunQueueSnapshotInput): Promise<AdminStationRunQueueSnapshot>;
   getEdChestPainPublicationReadiness(input: GetScenarioPublicationReadinessInput): Promise<AdminScenarioPublicationReadiness>;
@@ -1277,4 +1281,52 @@ export type AdminFacultyReviewDecisionRecord = {
   scoringValidityClaimed: false;
   notEvidenceFor: readonly string[];
   claimScope: string;
+};
+
+export type SaveCounterfactualAlternativeInput = {
+  stationRunId: string;
+  sourceEventSequence?: number;
+  alternativeId?: string;
+  transitionId?: string;
+  toBranchId?: string;
+  hypotheticalConsequence?: string;
+  authorId?: string;
+  status?: "active" | "withdrawn";
+};
+
+export type AdminCounterfactualAlternativeRecord = {
+  stationRunId: string;
+  scenarioId: string;
+  alternativeId: string;
+  version: number;
+  status: "active" | "withdrawn";
+  authorId: string;
+  savedAt: string;
+  sourceEventSequence: number;
+  alternative: {
+    alternativeId: string;
+    transitionId: string;
+    toBranchId: string;
+    hypotheticalConsequence: string;
+    authorId: string;
+    reviewedAt: string;
+  };
+  claimScope: string;
+  notEvidenceFor: readonly string[];
+};
+
+export type AdminCounterfactualCheckpoint = CounterfactualCheckpoint;
+
+export type AdminCounterfactualDebrief = {
+  stationRunId: string;
+  scenarioId: string;
+  checkpoints: readonly AdminCounterfactualCheckpoint[];
+  refusals: ReadonlyArray<{ reason: string; releaseStatus?: string; releaseId?: string }>;
+  claimScope: string;
+  notEvidenceFor: readonly string[];
+};
+
+export type AdminCounterfactualSaveResponse = {
+  record: AdminCounterfactualAlternativeRecord;
+  checkpoint: AdminCounterfactualCheckpoint | null;
 };

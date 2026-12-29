@@ -1,4 +1,4 @@
 {
-  "ceiling": 58,
-  "notes": "Extracted from @openclinxr/ui-route-admin with exactly the names its production code uses. Shrink only."
+  "ceiling": 60,
+  "notes": "Extracted from @openclinxr/ui-route-admin with exactly the names its production code uses. 58 -> 60 on 2026-12-29 (MVP3): CounterfactualDebriefPanel and its props type, consumed by @openclinxr/ui-route-admin review-replay-workbench. Shrink only thereafter."
 }

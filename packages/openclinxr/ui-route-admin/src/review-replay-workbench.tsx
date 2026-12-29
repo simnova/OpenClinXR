@@ -7,7 +7,8 @@ import { createContext, type ReactElement, useContext, useEffect, useState } fro
 import { useSearchParams } from "react-router";
 import type { AdminControlPlaneClient, AdminReviewPacketReplay } from "@ui-route-admin-lib/review-promotion";
 import { FacultyAdjudicationWorkspace, fetchAssembledExamReviewPacket } from "@ui-route-admin-lib/faculty-adjudication";
-import { FacultyReviewDecisionPanel } from "@ui-route-admin-lib/review-promotion";
+import { CounterfactualDebriefPanel, FacultyReviewDecisionPanel } from "@ui-route-admin-lib/review-promotion";
+import type { CounterfactualDebriefPanelProps } from "@ui-route-admin-lib/review-promotion";
 import { pluralize, uniqueValues } from "@ui-route-admin-lib/review-promotion";
 import { ReviewReplayReadinessSummaryPanel } from "@ui-route-admin-lib/review-promotion";
 import { ReviewReplaySafetyPanel } from "./review-replay-safety-panel.js";
@@ -20,8 +21,11 @@ export type ReviewReplayWorkbenchState =
   | { status: "error"; stationRunId: string; message: string }
   | { status: "ready"; stationRunId: string; replay: AdminReviewPacketReplay };
 
+type CounterfactualCheckpoints = NonNullable<CounterfactualDebriefPanelProps["checkpoints"]>;
+
 export interface ReviewReplayWorkbenchContextState {
   state: ReviewReplayWorkbenchState;
+  counterfactualCheckpoints: CounterfactualCheckpoints;
   reviewerId: string;
   comments: string;
   urgentRecognitionScore: string;
@@ -49,6 +53,7 @@ export interface ReviewReplayWorkbenchContextActions {
   loadReplay: () => void;
   createSeedReplay: () => Promise<void>;
   saveDraft: () => Promise<void>;
+  setCounterfactualCheckpoints: (checkpoints: CounterfactualCheckpoints) => void;
 }
 
 export interface ReviewReplayWorkbenchContextMeta {
@@ -96,6 +101,7 @@ export function ReviewReplayWorkbenchProvider({
     | { status: "error"; message: string }
   >({ status: "idle" });
   const [stationRunIdInput, setStationRunIdInput] = useState(stationRunIdParam);
+  const [counterfactualCheckpoints, setCounterfactualCheckpoints] = useState<CounterfactualCheckpoints>([]);
 
   useEffect(() => {
     const stationRunId = stationRunIdParam.trim();
@@ -103,6 +109,7 @@ export function ReviewReplayWorkbenchProvider({
     setSaveState({ status: "idle" });
     if (!stationRunId) {
       setState({ status: "idle" });
+      setCounterfactualCheckpoints([]);
       return;
     }
 
@@ -111,8 +118,11 @@ export function ReviewReplayWorkbenchProvider({
     Promise.all([
       controlPlaneClient.getReviewPacketReplay({ stationRunId }),
       controlPlaneClient.getReviewReplayReadinessSummary({ stationRunId }),
+      controlPlaneClient.getCounterfactualAlternatives
+        ? controlPlaneClient.getCounterfactualAlternatives({ stationRunId }).catch(() => null)
+        : Promise.resolve(null),
     ])
-      .then(([replay, reviewReplayReadinessSummary]) => {
+      .then(([replay, reviewReplayReadinessSummary, counterfactualDebrief]) => {
         if (!active) {
           return;
         }
@@ -126,6 +136,7 @@ export function ReviewReplayWorkbenchProvider({
         });
         setReviewerId(replay.reviewPacket?.facultyScoreDraft.reviewerId ?? "faculty_001");
         setComments(replay.reviewPacket?.facultyScoreDraft.comments ?? "");
+        setCounterfactualCheckpoints(counterfactualDebrief?.checkpoints ?? []);
       })
       .catch((error: unknown) => {
         if (active) {
@@ -198,6 +209,7 @@ export function ReviewReplayWorkbenchProvider({
   const contextValue: ReviewReplayWorkbenchContextValue = {
     state: {
       state,
+      counterfactualCheckpoints,
       reviewerId,
       comments,
       urgentRecognitionScore,
@@ -217,6 +229,7 @@ export function ReviewReplayWorkbenchProvider({
       loadReplay,
       createSeedReplay,
       saveDraft,
+      setCounterfactualCheckpoints,
     },
     meta: {
       controlPlaneClient,
@@ -240,8 +253,8 @@ export function useReviewReplayWorkbenchContext(): ReviewReplayWorkbenchContextV
 
 export function ReviewReplayWorkbenchUI(): ReactElement {
   const {
-    state: { state, reviewerId, comments, urgentRecognitionScore, teamCommunicationScore, saveState, seedState, stationRunIdInput, examRunIdParam },
-    actions: { setStationRunIdInput, setReviewerId, setComments, setUrgentRecognitionScore, setTeamCommunicationScore, loadReplay, createSeedReplay, saveDraft },
+    state: { state, counterfactualCheckpoints, reviewerId, comments, urgentRecognitionScore, teamCommunicationScore, saveState, seedState, stationRunIdInput, examRunIdParam },
+    actions: { setStationRunIdInput, setReviewerId, setComments, setUrgentRecognitionScore, setTeamCommunicationScore, loadReplay, createSeedReplay, saveDraft, setCounterfactualCheckpoints },
     meta: { controlPlaneClient, searchParams, setSearchParams },
   } = useReviewReplayWorkbenchContext();
 
@@ -268,6 +281,8 @@ export function ReviewReplayWorkbenchUI(): ReactElement {
   }) : null;
   const facultyReviewPosture = facultyReviewPath?.posture ?? null;
   const facultyActionChecklist = facultyReviewPath?.actionChecklist ?? [];
+  const saveCounterfactualAlternative = controlPlaneClient.saveCounterfactualAlternative;
+  const loadCounterfactualAlternatives = controlPlaneClient.getCounterfactualAlternatives;
 
   return (
     <section className="review-replay-workbench" aria-labelledby="review-replay-title">
@@ -364,6 +379,19 @@ export function ReviewReplayWorkbenchUI(): ReactElement {
             stationRunId={packet.stationRunId}
             saveFacultyReviewDecision={(input) => controlPlaneClient.saveFacultyReviewDecision(input)}
             reviewerId={reviewerId}
+          />
+          <CounterfactualDebriefPanel
+            packet={packet}
+            stationRunId={packet.stationRunId}
+            reviewerId={reviewerId}
+            checkpoints={counterfactualCheckpoints}
+            {...(saveCounterfactualAlternative
+              ? { saveCounterfactualAlternative: (input) => saveCounterfactualAlternative(input) }
+              : {})}
+            {...(loadCounterfactualAlternatives
+              ? { loadCounterfactualAlternatives: (input) => loadCounterfactualAlternatives(input) }
+              : {})}
+            onCheckpointsChange={setCounterfactualCheckpoints}
           />
 
           {facultyReviewPosture ? (
