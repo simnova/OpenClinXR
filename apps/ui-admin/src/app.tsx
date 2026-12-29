@@ -1,4 +1,4 @@
-import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
+import { ApolloClient, ApolloLink, HttpLink, InMemoryCache } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
 import { adminPublicationGates, adminWorkbenchRoutes, FacultyReviewRoute, ReviewReplayWorkbenchProvider, ReviewReplayWorkbenchUI, ScenarioBankWorkbenchProvider, ScenarioBankWorkbenchUI, ScenarioDetailWorkbenchProvider, ScenarioDetailWorkbenchUI, SeedBlueprintWorkbenchProvider, SeedBlueprintWorkbenchUI, WorkbenchOverview } from "@openclinxr/ui-route-admin";
 import { openClinXrAdminTheme } from "@openclinxr/ui-shared";
@@ -11,6 +11,7 @@ import { compileEncounterWorld } from "@openclinxr/ui-route-shared/compile-encou
 import { ConfigProvider, Layout, Typography } from "antd";
 import { lazy, Suspense, useMemo } from "react";
 import { ExamCodesPanel } from "@openclinxr/ui-route-admin/exam-codes-panel";
+import { createEntraSignIn, MicrosoftSignInControl } from "@openclinxr/ui-route-admin/entra-sign-in";
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 const { Content, Sider } = Layout;
 
@@ -23,26 +24,43 @@ type AdminAppProps = {
   router?: "browser" | "memory";
   initialPath?: string;
   controlPlaneClient?: AdminControlPlaneClient & FacultyCompileLockClient;
+  entraSignIn?: ReturnType<typeof createEntraSignIn>;
 };
 
-const adminApolloClient = new ApolloClient({
-  cache: new InMemoryCache(),
-  link: new HttpLink({ uri: buildAdminGraphqlEndpoint("") }),
-});
-
-export function AdminApp({ router = "memory", initialPath = "/", controlPlaneClient }: AdminAppProps): React.ReactElement {
-  const client = useMemo(() => controlPlaneClient ?? createAdminControlPlaneClient({ apolloClient: adminApolloClient }), [controlPlaneClient]);
+export function AdminApp({ router = "memory", initialPath = "/", controlPlaneClient, entraSignIn: entraSignInProp }: AdminAppProps): React.ReactElement {
+  const entraSignIn = useMemo(() => {
+    if (entraSignInProp) return entraSignInProp;
+    const tenantId = import.meta.env["VITE_OPENCLINXR_ENTRA_TENANT_ID"]?.trim();
+    const spaClientId = import.meta.env["VITE_OPENCLINXR_ENTRA_SPA_CLIENT_ID"]?.trim();
+    const apiClientId = import.meta.env["VITE_OPENCLINXR_ENTRA_API_CLIENT_ID"]?.trim();
+    return tenantId && spaClientId && apiClientId ? createEntraSignIn({ tenantId, spaClientId, apiClientId }) : undefined;
+  }, [entraSignInProp]);
+  const apolloClient = useMemo(() => {
+    const httpLink = new HttpLink({ uri: buildAdminGraphqlEndpoint("") });
+    if (!entraSignIn) return new ApolloClient({ cache: new InMemoryCache(), link: httpLink });
+    const authLink = new ApolloLink((operation, forward) => {
+      const token = entraSignIn.getAccessToken();
+      if (token) operation.setContext(({ headers = {} }) => ({ headers: { ...headers, authorization: `Bearer ${token}` } }));
+      return forward(operation);
+    });
+    return new ApolloClient({ cache: new InMemoryCache(), link: authLink.concat(httpLink) });
+  }, [entraSignIn]);
+  const client = useMemo(
+    () => controlPlaneClient ?? createAdminControlPlaneClient({ apolloClient, ...(entraSignIn ? { getAccessToken: entraSignIn.getAccessToken } : {}) }),
+    [controlPlaneClient, apolloClient, entraSignIn],
+  );
   const factoryRunTableBaseUrl = import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] ?? "";
   // U10 room address for "Try this case in the room": dev defaults to the ui-xr dev port (5173), production without the setting passes "".
   const xrBaseUrl = (import.meta.env["VITE_OPENCLINXR_XR_BASE_URL"] ?? "").trim() || (import.meta.env.DEV ? "http://localhost:5173" : "");
 
   return (
     <ConfigProvider theme={openClinXrAdminTheme}>
-      <ApolloProvider client={adminApolloClient}>
+      <ApolloProvider client={apolloClient}>
         <AdminRouter router={router} initialPath={initialPath}>
           <Layout className="admin-shell">
             <Sider className="admin-sider" width={232}>
               <Typography.Title level={1}>OpenClinXR Admin</Typography.Title>
+              {entraSignIn ? <MicrosoftSignInControl signIn={entraSignIn} /> : null}
               <nav aria-label="Admin workbench">
                 <ul className="admin-nav">
                   {adminWorkbenchRoutes.map((route) => (
@@ -73,7 +91,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                     <ReviewReplayWorkbenchUI />
                   </ReviewReplayWorkbenchProvider>
                 } />
-                <Route path="/exam-codes" element={<ExamCodesPanel baseUrl={factoryRunTableBaseUrl} />} />
+                <Route path="/exam-codes" element={<ExamCodesPanel baseUrl={factoryRunTableBaseUrl} {...(entraSignIn ? { getAccessToken: entraSignIn.getAccessToken } : {})} />} />
                 <Route path="/faculty-review" element={<FacultyReviewRoute />} />
                 <Route path="/recipe" element={
                   <Suspense fallback={<div>Loading recipe graph…</div>}>
@@ -90,7 +108,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                 } />
                 {/* SeedBlueprintWorkbench owns its fetch, wiring and UI; the shell passes client + env config. */}
                 <Route path="/exam-forms" element={
-                  <SeedBlueprintWorkbenchProvider controlPlaneClient={client} compileEncounterWorld={compileEncounterWorld} factoryRunTableBaseUrl={factoryRunTableBaseUrl}>
+                  <SeedBlueprintWorkbenchProvider controlPlaneClient={client} compileEncounterWorld={entraSignIn ? (input) => compileEncounterWorld(input, { getAccessToken: entraSignIn.getAccessToken }) : compileEncounterWorld} factoryRunTableBaseUrl={factoryRunTableBaseUrl}>
                     <SeedBlueprintWorkbenchUI />
                   </SeedBlueprintWorkbenchProvider>
                 } />

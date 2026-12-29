@@ -190,6 +190,30 @@
     ]
   },
   {
+    "provider": "@openclinxr/ui-route-admin",
+    "entrypoint": "./entra-sign-in",
+    "names": [
+      {
+        "name": "MicrosoftSignInControl",
+        "kind": "runtime"
+      },
+      {
+        "name": "createEntraSignIn",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/ui-route-admin",
+    "entrypoint": "./exam-codes-panel",
+    "names": [
+      {
+        "name": "ExamCodesPanel",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/ui-recipe-view",
     "entrypoint": ".",
     "names": [
