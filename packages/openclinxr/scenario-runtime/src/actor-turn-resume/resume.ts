@@ -100,6 +100,7 @@ export function restoreInterruptedActorTurn(
     return null;
   }
   const seen = new Set<string>();
+  let current: InterruptedActorTurnEntry | undefined;
   for (const entry of entries) {
     validatedEntry(entry);
     if (seen.has(entry.stationRunId)) {
@@ -108,13 +109,15 @@ export function restoreInterruptedActorTurn(
       );
     }
     seen.add(entry.stationRunId);
+    if (entry.stationRunId !== currentStationRunId) {
+      throw new Error(
+        `skipped station identity: interrupted actor turn for stationRunId ${entry.stationRunId} is not current ${currentStationRunId}`,
+      );
+    }
+    current = entry;
   }
-  const current = entries.find((entry) => entry.stationRunId === currentStationRunId);
   if (!current) {
-    const [first] = entries;
-    throw new Error(
-      `skipped station identity: interrupted actor turn for stationRunId ${first?.stationRunId} is not current ${currentStationRunId}`,
-    );
+    return null;
   }
 
   const inProgress: ActorTurnInProgress = {
