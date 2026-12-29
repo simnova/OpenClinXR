@@ -3,7 +3,7 @@
  * recipe graph. Pure fetch handler (no framework) so tests call it directly
  * and server-cli.ts adapts it to node:http.
  */
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
 import { caseAgeClassification, caseNeedsNewDraftVersion, childSafetyProblems, forkScenarioAsNextDraft, isChildActor, validateScenario } from "@openclinxr/shared-schemas";
@@ -27,10 +27,10 @@ import {
   scenarioIdentityOf,
   targetIdForNode,
 } from "./factory-recipe.js";
-import { RunManager, type RunRecord, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, runStatePath } from "./run-nodes.js";
+import { RunManager, type RunRecord, assertSafeRunId, isSafeNodeId, isSafeRecipeId, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, runStatePath } from "./run-nodes.js";
 import type { RenderStillFn } from "./stills.js";
 import { childGlbGarmentRefusal, isPersonGlbBytes, isStillView, StillStore } from "./stills.js";
-import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
+import type { RecipeGraph, RecipeNode, RecipeParamDryRunResponse } from "./types.js";
 import {
   planCaseParam,
   planOverrideParam,
@@ -124,6 +124,59 @@ function contentTypeFor(p: string): string {
 function insideDir(file: string, dir: string): boolean {
   const d = normalize(dir);
   return file === d || file.startsWith(d.endsWith(sep) ? d : d + sep);
+}
+
+function decodeSegment(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** The scenario shape this server serves: a plain name, never a path. */
+function scenarioIdFromSegment(raw: string): string | null {
+  const decoded = decodeSegment(raw);
+  return decoded !== null && isSafeRecipeId(decoded) ? decoded : null;
+}
+
+/** The run shapes this server creates, plus the latest alias. */
+function runIdFromSegment(raw: string): string | null {
+  const decoded = decodeSegment(raw);
+  if (decoded === null) return null;
+  if (decoded === "latest") return decoded;
+  try {
+    assertSafeRunId(decoded);
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+async function canonicalPath(p: string): Promise<string> {
+  try {
+    return await realpath(p);
+  } catch {
+    return p;
+  }
+}
+
+/**
+ * Containment after resolving symbolic links: the real file must lie inside
+ * the real form of an allowed root. A link from the public folder into the
+ * asset store still passes, because the store is itself an allowed root; a
+ * link that leaves every allowed root does not.
+ */
+async function realPathInsideAllowed(p: string, allowed: string[]): Promise<boolean> {
+  if (p.includes("\0")) return false;
+  let realFile: string;
+  try {
+    realFile = await realpath(p);
+  } catch {
+    return false;
+  }
+  const realRoots = await Promise.all(allowed.map((dir) => canonicalPath(dir)));
+  return realRoots.some((dir) => insideDir(realFile, dir));
 }
 
 export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
@@ -327,22 +380,48 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
    */
   const childStillRefusal = async (p: string): Promise<string | null> => {
     const runsRoot = join(STORE_DIR, "recipe-runs");
-    const inKnownRun = [...knownGraphs.keys()].some((d) => insideDir(p, d));
-    if (!inKnownRun && !insideDir(p, runsRoot)) return null;
-    const graph =
-      [...knownGraphs.entries()]
-        .filter(([dir]) => insideDir(p, dir))
-        .sort((a, b) => b[0].length - a[0].length)[0]?.[1];
+    // A symbolic link must not move a run-folder file into the ungated
+    // public-asset class (or the reverse): judge the spelled path and its
+    // real path against the spelled and real run folders alike.
+    const realTarget = await canonicalPath(p);
+    const insideRunDir = async (dir: string): Promise<boolean> => {
+      const realDir = await canonicalPath(dir);
+      return (
+        insideDir(p, dir) ||
+        insideDir(realTarget, dir) ||
+        insideDir(p, realDir) ||
+        insideDir(realTarget, realDir)
+      );
+    };
+    let inKnownRun = false;
+    for (const dir of knownGraphs.keys()) {
+      if (await insideRunDir(dir)) inKnownRun = true;
+    }
+    if (!inKnownRun && !(await insideRunDir(runsRoot))) return null;
+    let graph: RecipeGraph | undefined;
+    let graphDirLength = -1;
+    for (const [dir, candidate] of knownGraphs.entries()) {
+      if ((await insideRunDir(dir)) && dir.length > graphDirLength) {
+        graph = candidate;
+        graphDirLength = dir.length;
+      }
+    }
     if (graph === undefined) {
       return "This picture is refused: the file is inside a recipe run folder, and the server cannot tell whose it is, so it cannot prove the person in it is dressed. Nothing was rendered.";
     }
     const target = normalize(p);
-    const node = graph.nodes.find((candidate) =>
-      candidate.outputs.some((o) => {
-        const resolved = o.resolvedPath ?? o.path.split("{runDir}").join(graph.runDir);
-        return normalize(resolved) === target;
-      }),
-    );
+    let node: RecipeNode | undefined;
+    for (const candidate of graph.nodes) {
+      for (const output of candidate.outputs) {
+        const resolved = output.resolvedPath ?? output.path.split("{runDir}").join(graph.runDir);
+        const realResolved = await canonicalPath(resolved);
+        if (normalize(resolved) === target || normalize(resolved) === realTarget || realResolved === realTarget) {
+          node = candidate;
+          break;
+        }
+      }
+      if (node !== undefined) break;
+    }
     if (node === undefined) {
       return "This picture is refused: the file is inside a recipe run folder, and the server cannot tell which step made it, so it cannot prove the person in it is dressed. Nothing was rendered.";
     }
@@ -606,6 +685,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       if (rest.length === 1 && rest[0] === "file" && req.method === "GET") {
         const raw = url.searchParams.get("path");
         if (raw === null || raw.length === 0) return json({ error: "missing ?path=" }, 400);
+        if (raw.includes("\0")) return json({ error: "path is outside the servable roots" }, 403);
         const p = normalize(raw);
         if (!isAbsolute(p)) return json({ error: "path must be absolute" }, 403);
         const allowed = [join(repoRoot, "apps", "ui-xr", "public"), STORE_DIR, ...knownRunDirs];
@@ -614,6 +694,9 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         }
         const st = await stat(p).catch(() => undefined);
         if (st === undefined || !st.isFile()) return json({ error: "not found" }, 404);
+        if (!(await realPathInsideAllowed(p, allowed))) {
+          return json({ error: "path is outside the servable roots" }, 403);
+        }
         const data = await readFile(p);
         return new Response(data, {
           headers: {
@@ -628,6 +711,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         if (raw === null || raw.length === 0) return json({ error: "missing ?path=" }, 400);
         const viewRaw = url.searchParams.get("view") ?? "front";
         if (!isStillView(viewRaw)) return json({ error: `unknown view "${viewRaw}"` }, 400);
+        if (raw.includes("\0")) return json({ error: "path is outside the servable roots" }, 403);
         const p = normalize(raw);
         if (!isAbsolute(p)) return json({ error: "path must be absolute" }, 403);
         const allowed = [join(repoRoot, "apps", "ui-xr", "public"), STORE_DIR, ...knownRunDirs];
@@ -636,6 +720,9 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         }
         const st = await stat(p).catch(() => undefined);
         if (st === undefined || !st.isFile()) return json({ error: "not found" }, 404);
+        if (!(await realPathInsideAllowed(p, allowed))) {
+          return json({ error: "path is outside the servable roots" }, 403);
+        }
         // CH2b: the child still guard runs BEFORE any rendering (and
         // before any cached picture can be served).
         const childRefusal = await childStillRefusal(p);
@@ -663,14 +750,16 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       }
 
       if (rest.length === 2 && rest[1] === "graph" && req.method === "GET") {
-        const scenarioId = decodeURIComponent(rest[0] as string);
+        const scenarioId = scenarioIdFromSegment(rest[0] as string);
+        if (scenarioId === null) return json({ error: "invalid scenario id" }, 400);
         const graph = await compileFor(scenarioId);
         registerGraph(graph);
         return json(graph);
       }
 
       if (rest.length === 2 && rest[1] === "draft" && req.method === "GET") {
-        const scenarioId = decodeURIComponent(rest[0] as string);
+        const scenarioId = scenarioIdFromSegment(rest[0] as string);
+        if (scenarioId === null) return json({ error: "invalid scenario id" }, 400);
         // F2c-1: alongside the configured flag, the open items from the
         // one rule (buildOpenItems) — the checklist page's button and
         // words read only this. A case that cannot be compiled reports
@@ -697,7 +786,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       }
 
       if (rest.length === 2 && rest[1] === "draft" && req.method === "POST") {
-        const scenarioId = decodeURIComponent(rest[0] as string);
+        const scenarioId = scenarioIdFromSegment(rest[0] as string);
+        if (scenarioId === null) return json({ error: "invalid scenario id" }, 400);
         let body: unknown;
         try {
           body = await req.json();
@@ -712,7 +802,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       }
 
       if (rest.length === 2 && rest[1] === "param" && req.method === "PUT") {
-        const scenarioId = decodeURIComponent(rest[0] as string);
+        const scenarioId = scenarioIdFromSegment(rest[0] as string);
+        if (scenarioId === null) return json({ error: "invalid scenario id" }, 400);
         let body: unknown;
         try {
           body = await req.json();
@@ -729,6 +820,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
           return json({ error: "body needs {nodeId: string, dest: string, value: unknown}" }, 400);
         }
         const nodeId = rec["nodeId"];
+        if (!isSafeNodeId(nodeId)) return json({ error: "invalid node id" }, 400);
         const dest = rec["dest"];
         if (deps.savedCase !== undefined) {
           // F2b-1e + F2c-5: a built-in id writes through the built-in path
@@ -839,7 +931,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       }
 
       if (rest.length === 2 && rest[1] === "run" && req.method === "POST") {
-        const scenarioId = decodeURIComponent(rest[0] as string);
+        const scenarioId = scenarioIdFromSegment(rest[0] as string);
+        if (scenarioId === null) return json({ error: "invalid scenario id" }, 400);
         let body: unknown;
         try {
           body = await req.json();
@@ -858,6 +951,9 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
               : undefined;
         if (entryNodeIds === undefined) {
           return json({ error: "body needs {nodeId: string} or {nodeIds: string[]}" }, 400);
+        }
+        if (!entryNodeIds.every((nodeId) => isSafeNodeId(nodeId))) {
+          return json({ error: "invalid node id" }, 400);
         }
         const graph = await compileFor(scenarioId);
         registerGraph(graph);
@@ -884,8 +980,10 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       }
 
       if (rest.length === 3 && rest[1] === "run" && req.method === "GET") {
-        const scenarioId = decodeURIComponent(rest[0] as string);
-        const runId = decodeURIComponent(rest[2] as string);
+        const scenarioId = scenarioIdFromSegment(rest[0] as string);
+        if (scenarioId === null) return json({ error: "invalid scenario id" }, 400);
+        const runId = runIdFromSegment(rest[2] as string);
+        if (runId === null) return json({ error: "invalid run id" }, 400);
         // G1: a run outlives the page (and a server restart): when the
         // in-memory record is gone, the persisted state under runDir is
         // the record. "latest" names the newest persisted run.

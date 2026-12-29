@@ -17,11 +17,19 @@ const MIME = {
   ".bin": "application/octet-stream",
 };
 
+function insideFile(base, rest) {
+  if (rest.includes("\0") || rest.includes("\\")) return null;
+  const file = path.resolve(base, rest);
+  const rel = path.relative(base, file);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
+  return file;
+}
+
 function resolve(urlPath) {
   if (urlPath === "/" || urlPath === "/harness.html") return path.join(ROOT, "harness.html");
-  if (urlPath.startsWith("/ha-modules/")) return path.join(CACHE, "headaudio-src/modules", urlPath.slice("/ha-modules/".length));
-  if (urlPath.startsWith("/ha-dist/")) return path.join(CACHE, "headaudio-src/dist", urlPath.slice("/ha-dist/".length));
-  if (urlPath.startsWith("/clips/")) return path.join(CACHE, "clips", urlPath.slice("/clips/".length));
+  if (urlPath.startsWith("/ha-modules/")) return insideFile(path.join(CACHE, "headaudio-src/modules"), urlPath.slice("/ha-modules/".length));
+  if (urlPath.startsWith("/ha-dist/")) return insideFile(path.join(CACHE, "headaudio-src/dist"), urlPath.slice("/ha-dist/".length));
+  if (urlPath.startsWith("/clips/")) return insideFile(path.join(CACHE, "clips"), urlPath.slice("/clips/".length));
   if (urlPath === "/wawa-bundle.js") return path.join(CACHE, "wawa-bundle.js");
   return null;
 }

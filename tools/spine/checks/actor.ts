@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
-import { extname, join } from "node:path";
+import { extname, isAbsolute, join, relative, sep } from "node:path";
 import { chromium } from "playwright";
 import {
   affectedContext,
@@ -58,13 +58,28 @@ type Obs = {
   pageErrors: string[];
 };
 
+/** The dist file for a request path, or null when it leaves the dist folder. */
+export function resolveActorDistFile(requestPath: string): string | null {
+  if (requestPath.includes("\0") || requestPath.includes("\\")) return null;
+  const target = join(DIST, requestPath.slice(1));
+  const rel = relative(DIST, target);
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
+  return target;
+}
+
 function serve(): Promise<{ server: Server; port: number }> {
   return new Promise((resolve) => {
     const server = createServer(async (req, res) => {
       try {
         let path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
         if (path === "/") path = "/index.html";
-        const data = await readFile(join(DIST, path.slice(1)));
+        const file = resolveActorDistFile(path);
+        if (file === null) {
+          res.writeHead(404);
+          res.end("no");
+          return;
+        }
+        const data = await readFile(file);
         res.writeHead(200, { "content-type": MIME[extname(path)] ?? "application/octet-stream" });
         res.end(data);
       } catch {

@@ -12,8 +12,11 @@ Run: python3 tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_te
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -104,6 +107,23 @@ class GenerateRunsBothStagesTest(unittest.TestCase):
         self.assertTrue(self._runner.has_mesh())
         self.assertTrue(self._runner.has_blender())
         self.assertIn("glb", out)
+
+
+class NoWebServiceTest(unittest.TestCase):
+    def test_module_exposes_no_web_app(self) -> None:
+        self.assertFalse(hasattr(ORCH, "app"))
+        self.assertNotIn("fastapi", sys.modules)
+
+    def test_cli_still_lists_presets(self) -> None:
+        out = io.StringIO()
+        argv = sys.argv
+        sys.argv = ["orchestrate_character.py", "--list-presets"]
+        try:
+            with contextlib.redirect_stdout(out):
+                ORCH.main()
+        finally:
+            sys.argv = argv
+        self.assertIn("patient_maya_johnson_v1", out.getvalue())
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import {
   resolveRepositoryArtifactPath,
 } from "./deterministic-asset-adapter.js";
 import { createAnimationGenerationAdapter } from "./motion-manifest-publication.js";
+import { assertSafePathSegment } from "./path-safety.js";
 import {
   buildSharedAssetLibraryLookupKey,
   buildSharedAssetLibraryReusePolicy,
@@ -617,6 +618,7 @@ export class AssetGenerationCapabilityFacade {
     if (id.trim().length === 0) {
       throw new Error("Asset generation jobs require a job id");
     }
+    assertSafePathSegment("job id", id);
     const createdAt = this.now();
     let record: AssetGenerationJobRecord<TPayload> = {
       id,
@@ -878,6 +880,8 @@ export function buildEncounterWorkerMaterializationPlan(input: {
   request: EncounterExecutableAssetGenerationRequest;
   workOrders: EncounterGenerationWorkOrder[];
 }): EncounterWorkerMaterializationPlan {
+  assertSafePathSegment("scenarioId", input.request.scenarioId);
+  assertSafePathSegment("requestId", input.request.requestId);
   const rootPath = `.openclinxr/encounter-factory/${safeWorkOrderSegment(input.request.scenarioId)}/${safeWorkOrderSegment(input.request.requestId)}`;
   return {
     schemaVersion: "openclinxr.worker-materialization-plan.v1",
@@ -1516,6 +1520,8 @@ function normalizePolicy(
 
 function validateEncounterAssetGenerationRequest(request: EncounterExecutableAssetGenerationRequest): void {
   if (request.requestId.trim().length === 0) throw new Error("Encounter asset generation requests require requestId");
+  assertSafePathSegment("requestId", request.requestId);
+  assertSafePathSegment("scenarioId", request.scenarioId);
   if (request.encounterDefinitionRef.storeKind !== "inline" && !request.encounterDefinitionRef.documentId && !request.encounterDefinitionRef.blobName) {
     throw new Error("Encounter asset generation requests require a persisted encounter definition reference");
   }

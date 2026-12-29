@@ -4,6 +4,7 @@ import type {
   AssetGenerationWorkerAdapter,
   AssetGenerationCapabilityId,
 } from "./asset-generation-jobs.js";
+import { assertSafePathSegment, isPathInsideDir } from "./path-safety.js";
 
 /**
  * Deterministic no-spend fixture adapter (#610): materializes the manifest/source files it
@@ -23,6 +24,7 @@ export function createDeterministicAssetGenerationAdapter(
     implementationLanguage: "typescript",
     transport: "in-process",
     async run(_request, policy, context) {
+      assertSafePathSegment("jobId", context.jobId);
       const basePath = `${policy.sandboxWorkdir}/${context.jobId}`;
       // #610: the artifacts this adapter references must exist on disk. A succeeded job that
       // hands back paths nobody wrote is the defect this adapter used to ship — write the
@@ -58,8 +60,8 @@ export function createDeterministicAssetGenerationAdapter(
           "scoring_validity",
         ],
       }, null, 2);
-      writeTextArtifact(manifestArtifact.path, manifestContent);
-      writeTextArtifact(sourceArtifact.path, sourceContent);
+      writeTextArtifact(manifestArtifact.path, manifestContent, policy.sandboxWorkdir);
+      writeTextArtifact(sourceArtifact.path, sourceContent, policy.sandboxWorkdir);
       return {
         artifacts: [manifestArtifact, sourceArtifact],
         manifest: {
@@ -82,8 +84,12 @@ export function createDeterministicAssetGenerationAdapter(
 }
 
 /** Writes a referenced artifact to disk (repo-root relative) so no job claims an unwritten file. */
-function writeTextArtifact(relativeArtifactPath: string, content: string): void {
+function writeTextArtifact(relativeArtifactPath: string, content: string, sandboxWorkdir: string): void {
   const absolutePath = resolvePath(repositoryRoot(), relativeArtifactPath);
+  const sandboxAbs = resolvePath(repositoryRoot(), sandboxWorkdir);
+  if (!isPathInsideDir(sandboxAbs, absolutePath)) {
+    throw new Error("Refusing to write an artifact outside the asset generation sandbox");
+  }
   mkdirSync(dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, content, "utf8");
 }
