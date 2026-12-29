@@ -1,30 +1,5 @@
-/** Pure Hair Editor planner: clamp, heuristic propose, iteration rules. No Blender, no network, no LLM. */
-import { COLOR_KEYS, FAMILIES, HAIR_RANGES, rangeFor } from "./ranges.js";
-
-export type ClampError = { error: string };
-export type ClampResult = number | number[] | ClampError;
-
-export function isClampError(value: unknown): value is ClampError {
-  return (
-    value !== null && typeof value === "object" && !Array.isArray(value) && "error" in (value as Record<string, unknown>)
-  );
-}
-
-export function clampParam(name: string, value: unknown, family: string): ClampResult {
-  if (name === "color1" || name === "color2") {
-    if (!Array.isArray(value) || value.length !== 4) return { error: `${name} must be RGBA length 4` };
-    for (const channel of value) {
-      if (typeof channel !== "number" || !Number.isFinite(channel)) return { error: `${name} channels must be numbers` };
-    }
-    const clamped = (value as number[]).map((channel) => Math.min(1, Math.max(0, channel)));
-    clamped[3] = 1;
-    return clamped;
-  }
-  if (typeof value !== "number" || !Number.isFinite(value)) return { error: `${name} must be a number` };
-  const range = rangeFor(name, family);
-  if (range === null) return { error: `unknown slider ${name}` };
-  return Math.min(range.max, Math.max(range.min, value));
-}
+/** Pure Hair Editor planner: heuristic propose from the target read. No Blender, no network, no LLM. */
+import { clampParam, COLOR_KEYS, FAMILIES, HAIR_RANGES } from "@factory-stations-lib/hair-editor-plan";
 
 export type TargetRead = Record<string, unknown>;
 
@@ -101,94 +76,6 @@ export function proposeFromTargetRead(read: TargetRead): Record<string, number |
     params[key] = clampParam(key, params[key], family) as number;
   }
   return params;
-}
-
-export type Critic = {
-  silhouette: number;
-  length: number;
-  part_and_hairline: number;
-  curl_and_clump: number;
-  volume: number;
-  density_temples: number;
-  color: number;
-  uncanny: number;
-  style_mismatch: number;
-};
-
-export function criticOverall(critic: Critic): number {
-  return (
-    0.2 * critic.silhouette +
-    0.15 * critic.length +
-    0.1 * critic.part_and_hairline +
-    0.15 * critic.curl_and_clump +
-    0.1 * critic.volume +
-    0.1 * critic.density_temples +
-    0.1 * critic.color +
-    0.1 * (1 - critic.uncanny)
-  );
-}
-
-export type IterationInput = {
-  params: Record<string, number | number[]>;
-  deltas: Record<string, number>;
-  critic: Critic;
-  hairAsset?: string;
-  nextHairAsset?: string;
-  previousOverall?: number;
-  plateauCount?: number;
-};
-
-export type IterationResult = {
-  status: string;
-  params: Record<string, number | number[]>;
-  stop: boolean;
-  plateauCount: number;
-  issues?: string[];
-};
-
-const UNCANNY_ONLY_KEYS = ["length", "curl_radius", "thickness"];
-
-export function applyIteration(input: IterationInput): IterationResult {
-  const base: IterationResult = { status: "iterate", params: { ...input.params }, stop: false, plateauCount: input.plateauCount ?? 0 };
-  if (input.critic.style_mismatch >= 0.7) {
-    return { ...base, status: "reset_style" };
-  }
-  const deltaKeys = Object.keys(input.deltas);
-  if (deltaKeys.length > 4) {
-    return { ...base, issues: [`at most 4 slider keys, got ${deltaKeys.length}`] };
-  }
-  if (input.nextHairAsset !== undefined && input.nextHairAsset !== input.hairAsset && deltaKeys.length > 0) {
-    return { ...base, issues: ["hairAsset change and slider deltas in one call are refused"] };
-  }
-  if (input.critic.uncanny >= 0.7) {
-    for (const key of deltaKeys) {
-      if (!UNCANNY_ONLY_KEYS.includes(key)) return { ...base, issues: [`uncanny >= 0.7: only ${UNCANNY_ONLY_KEYS.join(",")} allowed`] };
-      if (input.deltas[key]! > 0) return { ...base, issues: [`uncanny >= 0.7: ${key} must reduce`] };
-    }
-  }
-  for (const key of deltaKeys) {
-    const range = rangeFor(key, "short");
-    if (range === null) return { ...base, issues: [`unknown slider ${key}`] };
-    const width = range.max - range.min;
-    if (Math.abs(input.deltas[key]!) > 0.2 * width) {
-      return { ...base, issues: [`delta for ${key} exceeds 20% of range`] };
-    }
-  }
-  const next: Record<string, number | number[]> = { ...input.params };
-  for (const key of deltaKeys) {
-    const old = next[key];
-    if (typeof old !== "number") return { ...base, issues: [`delta on non-numeric ${key}`] };
-    next[key] = clampParam(key, old + input.deltas[key]!, "short") as number;
-  }
-  const overall = criticOverall(input.critic);
-  let plateauCount = input.plateauCount ?? 0;
-  if (input.previousOverall !== undefined && overall - input.previousOverall < 0.02) {
-    plateauCount += 1;
-  } else if (input.previousOverall !== undefined) {
-    plateauCount = 0;
-  }
-  const stop = plateauCount >= 2;
-  return { status: "iterate", params: next, stop, plateauCount };
 }
 
 export type CatalogValue = {

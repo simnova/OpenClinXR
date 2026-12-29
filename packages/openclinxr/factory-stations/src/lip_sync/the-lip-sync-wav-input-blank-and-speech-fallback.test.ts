@@ -2,8 +2,20 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runLipSync } from "@openclinxr/factory-stations";
-import { resolveLipSyncWavPathAllowingDeterministicPcm } from "./wav-input.js";
+import { stationRunners } from "@openclinxr/factory-stations";
+
+/** The lip_sync registry run with the fields these tests assert on. */
+type LipRunResult = {
+  manifestArtifactPath: string;
+  cueArtifactPath: string;
+  cues: Array<{ start: number; end: number; value: string }>;
+  tool: string;
+  binary: string;
+  speech?: { voice?: string } | undefined;
+};
+const runLipSync = (input: unknown, options: unknown): Promise<LipRunResult> =>
+  stationRunners.lip_sync.run(input, options) as unknown as Promise<LipRunResult>;
+import { resolveLipSyncWavPathAllowingDeterministicPcm } from "@factory-stations-lib/lip-sync-wav";
 
 /**
  * Narrow regression pins for the lip-sync producer contract (R1/R2).

@@ -34,5 +34,5 @@ export const stagingRunner: StationRunner = {
   stationId: "staging",
   validate: (value) => factoryStationSchemas.staging["~standard"].validate(value),
   plan: planStaging,
-  run: (value) => runStaging(value),
+  run: (value, options) => runStaging(value, options as { placement?: unknown } | undefined),
 };

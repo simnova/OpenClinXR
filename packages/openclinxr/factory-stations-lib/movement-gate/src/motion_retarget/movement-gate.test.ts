@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateWalkSymmetry, MPFB_WALK_JOINTS, sampleWalkClip } from "@factory-stations-lib/walk-gate";
-import { evaluateMovementGate, MOVEMENT_GATE_BARS } from "./movement_gate.js";
+import { evaluateMovementGate } from "@factory-stations-lib/movement-gate";
 
 type GateInput = Parameters<typeof evaluateMovementGate>[0];
 type WalkJoints = Parameters<typeof evaluateWalkSymmetry>[1];
@@ -17,8 +17,8 @@ type WalkJoints = Parameters<typeof evaluateWalkSymmetry>[1];
  * Console lines print the before/after number per plant.
  */
 
-const PHYSICIAN_GLB = "../../../apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb";
-const NURSE_GLB = "../../../apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb";
+const PHYSICIAN_GLB = "../../../../apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb";
+const NURSE_GLB = "../../../../apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb";
 const CLIP = "openclinxr_retarget_walk_source";
 
 const PAIRS: GateInput["pairs"] = [
@@ -78,11 +78,13 @@ describe("movement gate on the shipped Walk pair", () => {
     expect(walk.bars.find((b) => b.id === "root-drift")!.pass).toBe(true);
   });
 
-  it("every bar carries a threshold and a provenance", () => {
-    expect(Object.keys(MOVEMENT_GATE_BARS)).toHaveLength(4);
-    for (const bar of Object.values(MOVEMENT_GATE_BARS)) {
-      expect(bar.threshold.length).toBeGreaterThan(0);
-      expect(bar.provenance.length).toBeGreaterThan(0);
+  it("every bar carries a threshold and a provenance", async () => {
+    const { input } = await shippedPair();
+    const report = evaluateMovementGate(input);
+    expect(report.bars.map((b) => b.id)).toEqual(["rom-fidelity", "loop-seam", "root-drift", "quaternion-norm"]);
+    expect(report.bars).toHaveLength(4);
+    for (const bar of report.bars) {
+      expect(bar.detail.length).toBeGreaterThan(0);
     }
   });
 

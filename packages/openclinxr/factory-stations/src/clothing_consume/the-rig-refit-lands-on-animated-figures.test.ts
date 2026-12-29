@@ -4,9 +4,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
-import { planClothingConsume } from "@openclinxr/factory-stations";
+import { planClothingConsume, stationRunners } from "@openclinxr/factory-stations";
 import { rigRefitContractFrom } from "@factory-stations-lib/clothing-refit-contract";
-import { runRigRefit } from "./run.js";
 
 /**
  * OBSERVABLE: clothing_consume rigs refitted garments onto animated figures.
@@ -149,12 +148,31 @@ describe("the rig-refit expansion lands garments on animated figures", () => {
     const src = readFileSync(join(SRC, "rig_refit_stage.py"), "utf8");
     expect(src).toContain("zero_or_partial_skins_would_ship_static");
     expect(src).toContain("refit_report_missing_mesh_names");
-    await expect(
-      runRigRefit(
-        { actorId: "a", mhcloPath: "m" },
-        { blender: "blender", refitGlb: "r.glb", refitReport: "r.json", bodyDefinition: BODY_DEF, outGlb: "o.glb", report: "o.json" },
-      ),
-    ).rejects.toThrow(/rig_refit_stage/);
+    // The runner dispatch: a rig plan spawns the rig stage, a legacy plan the fit stage.
+    const spawned: string[][] = [];
+    const fakeSpawn = async (_bin: string, args: string[]) => {
+      spawned.push(args);
+      return { code: 1, stdout: "", stderr: "" };
+    };
+    const legacy = await stationRunners.clothing_consume.run(
+      { actorId: "a", mhcloPath: "m" },
+      { blender: "blender", garmentObj: "g.obj", mhBaseObj: "b.obj", outGlb: "o.glb", outGradePng: "p.png", report: "o.json", garmentMeshName: "shirt", spawnBlenderProcess: fakeSpawn },
+    );
+    expect(legacy["stageScript"]).toContain("fit_stage.py");
+    const rig = await stationRunners.clothing_consume.run(
+      {
+        actorId: "actor_a",
+        mhcloPath: "library/cargo.mhclo",
+        bodyDefinition: BODY_DEF,
+        refitGlbPath: "refit/actor_a.glb",
+        refitReportPath: "refit/actor_a.report.json",
+        clipSourceGlbPath: "clips/idle.glb",
+      },
+      { blender: "blender", garmentObj: "g.obj", mhBaseObj: "b.obj", outGlb: "o.glb", outGradePng: "p.png", report: "o.json", garmentMeshName: "shirt", spawnBlenderProcess: fakeSpawn },
+    );
+    expect(rig["stageId"]).toBe("rig_refit_stage");
+    expect(spawned[1]).toContain("--refit-glb");
+    expect(spawned[1]?.[spawned[1].indexOf("--refit-glb") + 1]).toBe("refit/actor_a.glb");
   });
 
   it("(6) deterministic identity: same refit + body -> same output", () => {

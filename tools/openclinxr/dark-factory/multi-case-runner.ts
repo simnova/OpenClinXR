@@ -53,10 +53,7 @@ import { generatedActorPlacement } from "@openclinxr/asset-registry/actor-placem
 import type { EncounterRuntimeActorAsset } from "@openclinxr/asset-registry/runtime-bundles";
 import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 import {
-  planEquipmentGenerate,
-  runEquipmentGenerate,
-  runLipSync,
-  runStaging,
+  stationRunners,
   writeLipSyncFixtureWav,
 } from "@openclinxr/factory-stations";
 import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/room-building/room-chain";
@@ -936,7 +933,7 @@ export async function runPlacementStage(caseId: string, stageDir: string): Promi
       scenarioId: caseId,
       ...(authored === undefined ? {} : { casePlacements: { [entry.actorId]: authored } }),
     });
-    runStaging(
+    stationRunners.staging.run(
       {
         actorId: entry.actorId,
         supportSurface: authored?.supportSurface ?? "stretcher",
@@ -1226,7 +1223,7 @@ export async function runLipSyncStation(
     // synth error names the speech-synth step when synthesis itself fails.
     wavPath = "";
   }
-  const raw = await runLipSync(
+  const raw = await stationRunners.lip_sync.run(
     { actorId: "lip_sync", visemeBank: "mpfb_phonemes" },
     {
       utterance: options.utterance,
@@ -1288,7 +1285,7 @@ export async function runLipSyncStage(caseId: string, stageDir: string): Promise
     wavPath = "";
   }
   try {
-    const result = await runLipSync(
+    const result = (await stationRunners.lip_sync.run(
       { actorId: caseId, visemeBank: "mpfb_phonemes" },
       {
         utterance,
@@ -1302,7 +1299,13 @@ export async function runLipSyncStage(caseId: string, stageDir: string): Promise
           displayName: speech.displayName,
         },
       },
-    );
+    )) as unknown as {
+      cues: LipSyncCue[];
+      cueArtifactPath: string;
+      tool: string;
+      binary: string;
+      speech?: { voice?: string } | undefined;
+    };
     const note = (result["speech"] as { voice?: string } | undefined)?.voice;
     if (note) wavNote = `kokoro ${note} build-time speech`;
     return {
@@ -1439,13 +1442,15 @@ export async function runChainWorldCompileBaker(
         record["status"] = "skipped";
         record["reason"] = "trellis node spec has no equipment_generate payload";
       } else {
-        const planned = planEquipmentGenerate(payload);
+        const planned = stationRunners.equipment_generate.plan(payload);
         if (planned.issues !== undefined) {
           throw new Error(planned.issues.map((issue) => issue.message).join("; "));
         }
         record["stationId"] = "equipment_generate";
         record["equipmentGeneratePlan"] = planned.plan;
-        const live = input.equipmentGenerateRun ?? (process.env["OPENCLINXR_TRELLIS_LIVE"] === "1" ? runEquipmentGenerate : undefined);
+        const live = input.equipmentGenerateRun ?? (process.env["OPENCLINXR_TRELLIS_LIVE"] === "1"
+          ? (p: Record<string, unknown>) => stationRunners.equipment_generate.run(p)
+          : undefined);
         if (live) {
           record["status"] = "invoked";
           record["equipmentGenerateRun"] = await live(payload);

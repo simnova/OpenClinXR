@@ -1,22 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyStationPayloadToCompileSpec,
+  planBodyParam,
+  planClothingConsume,
+  planEquipmentGenerate,
+  planMotionRetarget,
+  runDialogueRuntime,
+  stationRunners,
+} from "@openclinxr/factory-stations";
+import {
   factoryStationSchemas,
   productionStationIds,
   type ProductionStationId,
-} from "./catalog.js";
-import {
-  planEquipmentGenerate,
-  planClothingConsume,
-  planBodyParam,
-  planMotionRetarget,
-  applyStationPayloadToCompileSpec,
-} from "./index.js";
+} from "@openclinxr/factory-stations/catalog";
 import { planRoomGenerate } from "@openclinxr/room-shell";
-import { runDialogueRuntime } from "./dialogue_runtime/run.js";
-import { planStaging } from "./staging/run.js";
-import { planLipSync } from "./lip_sync/run.js";
-import { planClothingGenerate } from "./clothing_generate/run.js";
-import { planDialogueRuntime } from "./dialogue_runtime/run.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -156,10 +153,10 @@ describe("the factory station schemas validate", () => {
       { id: "body_param" as const, plan: planBodyParam, baker: "body_param_stage" },
       { id: "room_generate" as const, plan: planRoomGenerate, baker: "room-albedo-ao-bake.py" },
       { id: "motion_retarget" as const, plan: planMotionRetarget, baker: "motion_bind_stage" },
-      { id: "staging" as const, plan: planStaging, baker: "generatedActorPlacement" },
-      { id: "lip_sync" as const, plan: planLipSync, baker: "rhubarb" },
-      { id: "clothing_generate" as const, plan: planClothingGenerate, baker: "garment_selection_by_role" },
-      { id: "dialogue_runtime" as const, plan: planDialogueRuntime, baker: "dialogue_policy" },
+      { id: "staging" as const, plan: stationRunners.staging.plan, baker: "generatedActorPlacement" },
+      { id: "lip_sync" as const, plan: stationRunners.lip_sync.plan, baker: "rhubarb" },
+      { id: "clothing_generate" as const, plan: stationRunners.clothing_generate.plan, baker: "garment_selection_by_role" },
+      { id: "dialogue_runtime" as const, plan: stationRunners.dialogue_runtime.plan, baker: "dialogue_policy" },
     ];
     for (const row of planners) {
       const ok = row.plan(VALID[row.id]);
@@ -199,14 +196,13 @@ describe("the factory station schemas validate", () => {
       expect(src, rel).not.toMatch(new RegExp(`--python[\\s\\S]{0,80}${script.replace(".", "\\.")}`));
     }
     const composer = readFileSync(join(root, "tools/openclinxr/dark-factory/multi-case-runner.ts"), "utf8");
-    expect(composer).toContain("runStaging");
-    expect(composer).toContain("runLipSync");
+    expect(composer).toContain('stationRunners.staging.run');
+    expect(composer).toContain('stationRunners.lip_sync.run');
     const dialogue = readFileSync(join(root, "tools/openclinxr/factory/encounter-materialization-compile.ts"), "utf8");
     expect(dialogue).toContain("runDialogueRuntime");
     const clothing = readFileSync(join(root, "tools/openclinxr/asset-pipeline/makeclothes/garment-selection-by-role.ts"), "utf8");
     expect(clothing).toContain("runClothingGenerate");
-    const dialogueRun = readFileSync(join(import.meta.dirname, "dialogue_runtime/run.ts"), "utf8");
-    expect(dialogueRun).toContain("bakePathLlm: false");
+    expect(runDialogueRuntime(VALID.dialogue_runtime)["bakePathLlm"]).toBe(false);
     const roomCli = readFileSync(join(root, "tools/openclinxr/asset-pipeline/environment/room-bake-cli.ts"), "utf8");
     expect(roomCli).toContain("runRoomGenerate");
     expect(roomCli).not.toMatch(/--python[\s\S]{0,80}room-albedo-ao-bake\.py/);
@@ -267,8 +263,8 @@ describe("the factory station schemas validate", () => {
       ["planBodyParam", "tools/openclinxr/asset-pipeline/makeclothes/body-param-cli.ts"],
       ["planRoomGenerate", "tools/openclinxr/asset-pipeline/environment/rooms-bake-cli.ts"],
       ["planMotionRetarget", "tools/openclinxr/asset-pipeline/makeclothes/motion-bind-cli.ts"],
-      ["runStaging", "tools/openclinxr/dark-factory/multi-case-runner.ts"],
-      ["runLipSync", "tools/openclinxr/dark-factory/multi-case-runner.ts"],
+      ['stationRunners.staging.run', "tools/openclinxr/dark-factory/multi-case-runner.ts"],
+      ['stationRunners.lip_sync.run', "tools/openclinxr/dark-factory/multi-case-runner.ts"],
       ["runClothingGenerate", "tools/openclinxr/asset-pipeline/makeclothes/garment-selection-by-role.ts"],
       ["runDialogueRuntime", "tools/openclinxr/factory/encounter-materialization-compile.ts"],
     ];

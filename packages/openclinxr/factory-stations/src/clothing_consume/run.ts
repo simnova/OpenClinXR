@@ -43,6 +43,8 @@ export function planClothingConsume(input: unknown): StationPlanResult {
 
 export type ClothingConsumeRunOptions = {
   blender: string;
+  /** Blender spawn override (tests capture the command line instead of spawning). */
+  spawnBlenderProcess?: typeof spawnBlenderProcess;
   garmentObj: string;
   mhBaseObj: string;
   outGlb: string;
@@ -75,6 +77,28 @@ export async function runClothingConsume(
   const planned = planClothingConsume(input);
   if (planned.issues !== undefined) {
     throw new Error(planned.issues.map((issue) => issue.message).join("; "));
+  }
+  // The plan routes refit inputs (refitGlbPath/refitReportPath, with the
+  // clip-source field marking an animated subject) to the rig-refit stage:
+  // run through the rig dispatch instead of the fit-stage argv.
+  if (String(planned.plan["stageId"]) === "rig_refit_stage") {
+    const planText = (key: string): string | undefined =>
+      typeof planned.plan[key] === "string" ? String(planned.plan[key]) : undefined;
+    const planMhclo = planText("mhcloPath");
+    const planClip = planText("clipSourceGlbPath");
+    return runRigRefit(input, {
+      blender: options.blender,
+      ...(options.spawnBlenderProcess === undefined ? {} : { spawnBlenderProcess: options.spawnBlenderProcess }),
+      refitGlb: planText("refitGlbPath") ?? "",
+      refitReport: planText("refitReportPath") ?? "",
+      bodyDefinition: options.bodyDefinition ?? planText("bodyDefinition") ?? "",
+      outGlb: options.outGlb,
+      report: options.report,
+      ...(planMhclo === undefined ? {} : { mhclo: planMhclo }),
+      ...(planClip === undefined ? {} : { clipSourceGlb: planClip }),
+      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+      ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    });
   }
   const stageScript = String(planned.plan["stageScript"]);
   if (!existsSync(stageScript)) {
@@ -120,7 +144,7 @@ export async function runClothingConsume(
   if (options.licenseSource !== undefined) blenderArgs.push("--license-source", options.licenseSource);
 
   const cwd = options.cwd ?? repoRoot();
-  const result = await spawnBlenderProcess(options.blender, blenderArgs, {
+  const result = await (options.spawnBlenderProcess ?? spawnBlenderProcess)(options.blender, blenderArgs, {
     cwd,
     timeoutMs: options.timeoutMs ?? 600_000,
   });
@@ -155,6 +179,8 @@ function stampGarmentProvenance(outGlb: string, cwd: string): void {
 
 export type RigRefitRunOptions = {
   blender: string;
+  /** Blender spawn override (tests capture the command line instead of spawning). */
+  spawnBlenderProcess?: typeof spawnBlenderProcess;
   refitGlb: string;
   refitReport: string;
   bodyDefinition: string;
@@ -218,7 +244,7 @@ export async function runRigRefit(
   ];
   const clipSource = options.clipSourceGlb ?? planClip;
   if (clipSource) blenderArgs.push("--clip-source-glb", clipSource);
-  const result = await spawnBlenderProcess(options.blender, blenderArgs, {
+  const result = await (options.spawnBlenderProcess ?? spawnBlenderProcess)(options.blender, blenderArgs, {
     cwd: options.cwd ?? repoRoot(),
     timeoutMs: options.timeoutMs ?? 600_000,
   });
@@ -236,7 +262,7 @@ export const clothingConsumeRunner: StationRunner = {
   stationId: "clothing_consume",
   validate: (value) => factoryStationSchemas.clothing_consume["~standard"].validate(value),
   plan: planClothingConsume,
-  run: (value) => runClothingConsume(value, {
+  run: (value, options) => runClothingConsume(value, {
     blender: "blender",
     garmentObj: "",
     mhBaseObj: "",
@@ -244,5 +270,6 @@ export const clothingConsumeRunner: StationRunner = {
     outGradePng: "",
     report: "",
     garmentMeshName: "",
+    ...(options as ClothingConsumeRunOptions | undefined),
   }),
 };

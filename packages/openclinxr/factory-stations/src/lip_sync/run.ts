@@ -11,7 +11,7 @@ import {
   voiceIdForActor,
   type SpeechProvenance,
 } from "./speech-synth.js";
-import { isMissingLipSyncAudioError, resolveLipSyncWavPathAllowingDeterministicPcm } from "./wav-input.js";
+import { isMissingLipSyncAudioError, resolveLipSyncWavPathAllowingDeterministicPcm } from "@factory-stations-lib/lip-sync-wav";
 
 const execFileAsync = promisify(execFile);
 
@@ -192,7 +192,10 @@ export const lipSyncRunner: StationRunner = {
   stationId: "lip_sync",
   validate: (value) => factoryStationSchemas.lip_sync["~standard"].validate(value),
   plan: planLipSync,
-  run: (_value) => {
-    throw new Error("lip_sync run requires wavPath via runLipSync(); station dry-run is plan()");
+  run: (value, options) => {
+    if (options === undefined) {
+      throw new Error("lip_sync run requires wavPath via runLipSync(); station dry-run is plan()");
+    }
+    return runLipSync(value, options as LipSyncRunOptions);
   },
 };

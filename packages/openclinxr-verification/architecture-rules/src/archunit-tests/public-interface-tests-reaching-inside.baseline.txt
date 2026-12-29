@@ -20,15 +20,6 @@ packages/openclinxr/data-sources-mongoose-models/src/encounter-asset-generation-
 packages/openclinxr/data-sources-mongoose-models/src/mongoose-memory-context.test.ts
 packages/openclinxr/domain/src/scenario-bank-lifecycle.test.ts
 packages/openclinxr/factory-station-core/src/post-export-stage-accessor-digest-reader-guard.test.ts
-packages/openclinxr/factory-stations/src/clothing_consume/the-rig-refit-lands-on-animated-figures.test.ts
-packages/openclinxr/factory-stations/src/hair_editor/the-hair-apply-honours-the-plan.test.ts
-packages/openclinxr/factory-stations/src/hair_editor/the-hair-editor-station-is-an-alternative-to-mhclo.test.ts
-packages/openclinxr/factory-stations/src/hair_generate/the-hair-generate-station-is-repeatable.test.ts
-packages/openclinxr/factory-stations/src/lip_sync/the-lip-sync-station-rhubarb-on-wav-not-say.test.ts
-packages/openclinxr/factory-stations/src/lip_sync/the-lip-sync-wav-input-blank-and-speech-fallback.test.ts
-packages/openclinxr/factory-stations/src/motion_retarget/movement-gate.test.ts
-packages/openclinxr/factory-stations/src/the-factory-station-schemas-validate.test.ts
-packages/openclinxr/factory-stations/src/the-station-runners-are-reachable-by-station-id.test.ts
 packages/openclinxr/motion-compiler/src/the-region-anchors-come-from-a-real-asset.test.ts
 packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts
 packages/openclinxr/stations/humanoid-lod/src/catalog.test.ts

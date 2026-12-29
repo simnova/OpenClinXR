@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PRODUCTION_STATION_IDS } from "./index.js";
-import { factoryStationSchemas, type ProductionStationId } from "./catalog.js";
-import { stationRunners } from "./station-runners.js";
+import { PRODUCTION_STATION_IDS, stationRunners } from "@openclinxr/factory-stations";
+import { factoryStationSchemas, type ProductionStationId } from "@openclinxr/factory-stations/catalog";
 
 /**
  * OBSERVABLE: `StationRunner` is documented as "the port every factory_step runner
@@ -36,6 +35,11 @@ import { stationRunners } from "./station-runners.js";
  * ## FIXED (PSR-08)
  * PSR-01E removes stationRunners and the named *Runner exports from the package
  * root. The registry is still the implementation in station-runners.ts.
+ *
+ * ## FIXED (RI18)
+ * stationRunners is published from the package root again and the dark-factory
+ * multi-case runner dispatches staging, lip_sync and equipment_generate
+ * through it by station id; this test reads it by package name.
  */
 
 type StationRunnerLike = {

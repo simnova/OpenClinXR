@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { planHairEditorStation } from "./run.js";
+import { stationRunners } from "@openclinxr/factory-stations";
 
 /**
  * OBSERVABLE: the hair-editor --apply path bakes the case, not Aisha constants.
@@ -83,17 +83,39 @@ describe("the hair apply honours the plan", () => {
     expect(resolved.macros).toEqual(macrosWith(0.31));
   });
 
-  it("(6) run.ts passes --macros from the plan input and --out from a station input", () => {
-    const runSrc = readFileSync(join(dir, "run.ts"), "utf8");
-    expect(runSrc).toContain("--macros");
-    expect(runSrc).toContain("--out");
-    const planned = planHairEditorStation({
+  it("(6) run passes --macros from the plan input and --out to the stage spawn", async () => {
+    const input = {
       actorId: "actor_a",
       family: "bob",
       hairAsset: "UNRESOLVED",
       targetReadJson: JSON.stringify({ length_class: "jaw", macros: macrosWith(0.31) }),
       round: 0,
-    });
+    };
+    const planned = stationRunners.hair_editor.plan(input);
     expect(planned.issues).toBeUndefined();
+    const blendFile = join(tmpdir(), `hair-editor-blend-${process.pid}.blend`);
+    writeFileSync(blendFile, "blend", "utf8");
+    const saved = process.env["OPENCLINXR_HAIR_EDITOR_BLEND"];
+    process.env["OPENCLINXR_HAIR_EDITOR_BLEND"] = blendFile;
+    let spawnedArgs: string[] | undefined;
+    try {
+      const result = await stationRunners.hair_editor.run(input, {
+        spawnBlenderProcess: async (_bin: string, args: string[]) => {
+          spawnedArgs = args;
+          return { code: 0, stdout: "", stderr: "" };
+        },
+      });
+      expect(result["status"]).toBe("applied");
+    } finally {
+      if (saved === undefined) delete process.env["OPENCLINXR_HAIR_EDITOR_BLEND"];
+      else process.env["OPENCLINXR_HAIR_EDITOR_BLEND"] = saved;
+    }
+    expect(spawnedArgs).toContain("--macros");
+    expect(spawnedArgs).toContain("--out");
+    const macrosArg = spawnedArgs?.[(spawnedArgs.indexOf("--macros")) + 1];
+    expect(JSON.parse(readFileSync(macrosArg as string, "utf8"))).toEqual(macrosWith(0.31));
+    const outArg = spawnedArgs?.[(spawnedArgs.indexOf("--out")) + 1];
+    expect(typeof outArg).toBe("string");
+    expect((outArg as string).length).toBeGreaterThan(0);
   });
 });

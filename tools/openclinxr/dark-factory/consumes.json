@@ -4,19 +4,7 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "planEquipmentGenerate",
-        "kind": "runtime"
-      },
-      {
-        "name": "runEquipmentGenerate",
-        "kind": "runtime"
-      },
-      {
-        "name": "runLipSync",
-        "kind": "runtime"
-      },
-      {
-        "name": "runStaging",
+        "name": "stationRunners",
         "kind": "runtime"
       },
       {

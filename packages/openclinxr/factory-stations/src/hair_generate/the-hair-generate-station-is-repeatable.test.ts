@@ -3,18 +3,18 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { factoryStationSchemas, productionStationIds } from "../catalog.js";
-import { stationRunners } from "../station-runners.js";
-import { browHexFor, hairMaterialHexFor } from "./hair-colours-drawn.js";
+import { planHairGenerate, runHairGenerate, stationRunners } from "@openclinxr/factory-stations";
+import { factoryStationSchemas, productionStationIds } from "@openclinxr/factory-stations/catalog";
 import {
+  browHexFor,
   HAIR_COLOURS,
   HAIR_LABELS,
   HAIR_STYLE_MENU,
   hairAudienceGroupFor,
+  hairMaterialHexFor,
   hairStylesOfferedTo,
   resolveHairColour,
-} from "./menu.js";
-import { hairGenerateRunner, planHairGenerate, runHairGenerate } from "./run.js";
+} from "@openclinxr/factory-stations/hair-menu";
 
 /** The repo Python through mise; CI has no mise and puts the right python3 on PATH. */
 const PYTHON: readonly [string, ...string[]] =
@@ -88,8 +88,9 @@ describe("hair_generate station (S1)", () => {
     expect(bad.issues).toBeDefined();
     const json = factoryStationSchemas.hair_generate.jsonSchema.input({ target: "draft-2020-12" });
     for (const key of Object.keys(VALID)) expect(json.properties, key).toHaveProperty(key);
-    expect(stationRunners.hair_generate).toBe(hairGenerateRunner);
-    expect(hairGenerateRunner.stationId).toBe("hair_generate");
+    expect(stationRunners.hair_generate.stationId).toBe("hair_generate");
+    expect(typeof stationRunners.hair_generate.plan).toBe("function");
+    expect(typeof stationRunners.hair_generate.run).toBe("function");
   });
 
   it("(2) the menu lists exactly the 13 styles the generator can make, fully described", () => {

@@ -2,7 +2,19 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runLipSync } from "@openclinxr/factory-stations";
+import { stationRunners } from "@openclinxr/factory-stations";
+
+/** The lip_sync registry run with the fields these tests assert on. */
+type LipRunResult = {
+  manifestArtifactPath: string;
+  cueArtifactPath: string;
+  cues: Array<{ start: number; end: number; value: string }>;
+  tool: string;
+  binary: string;
+  speech?: { voice?: string } | undefined;
+};
+const runLipSync = (input: unknown, options: unknown): Promise<LipRunResult> =>
+  stationRunners.lip_sync.run(input, options) as unknown as Promise<LipRunResult>;
 
 const directories: string[] = [];
 afterEach(() => {

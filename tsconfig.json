@@ -2,6 +2,12 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/factory-stations-lib/movement-gate"
+    },
+    {
+      "path": "./packages/openclinxr/factory-stations-lib/lip-sync-wav"
+    },
+    {
       "path": "./packages/openclinxr/xr-dialogue-lib/actor-turn-coordination"
     },
     {

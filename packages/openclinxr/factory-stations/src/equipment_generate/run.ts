@@ -204,5 +204,5 @@ export const equipmentGenerateRunner: StationRunner = {
   stationId: "equipment_generate",
   validate: (value) => factoryStationSchemas.equipment_generate["~standard"].validate(value),
   plan: (value) => planEquipmentGenerate(value),
-  run: runEquipmentGenerate,
+  run: (value, options) => runEquipmentGenerate(value, options as EquipmentGenerateRunOptions | undefined),
 };

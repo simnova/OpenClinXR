@@ -51,10 +51,8 @@ export {
 } from "./equipment_generate/subjects.js";
 export {
   writeLipSyncFixtureWav,
-} from "./lip_sync/fixture-wav.js";
-export {
-  runLipSync,
-} from "./lip_sync/run.js";
+} from "@factory-stations-lib/lip-sync-wav";
+// lip_sync runs through stationRunners.lip_sync (the registry is the dispatch surface).
 export {
   planMotionRetarget,
   runMotionRetarget,
@@ -70,13 +68,15 @@ export {
   MPFB_WALK_JOINTS,
   sampleWalkClip,
 } from "@factory-stations-lib/walk-gate";
-export {
-  runStaging,
-} from "./staging/run.js";
+// staging runs through stationRunners.staging.
 export {
   planHairGenerate,
   runHairGenerate,
 } from "./hair_generate/run.js";
+/** Every production station runner by station id; the dark-factory chain dispatches through it. */
+export {
+  stationRunners,
+} from "./station-runners.js";
 // G1: HAIR_LABELS and the rest of the hair menu publish from ./hair-menu
 // only (pure data, browser-safe for the admin list), not from this root.
 // SP4B: room_generate lives in `@openclinxr/room-shell`, lighting_design in

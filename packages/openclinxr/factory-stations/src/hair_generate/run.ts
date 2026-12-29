@@ -6,8 +6,7 @@ import { promisify } from "node:util";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import type { StationPlanResult, StationRunner } from "@openclinxr/factory-station-core/runner";
-import { browHexFor, hairMaterialHexFor } from "./hair-colours-drawn.js";
-import { HAIR_COLOURS, hairAudienceGroupFor, hairStyleById, resolveHairColour, type HairAudienceGroup } from "./menu.js";
+import { browHexFor, HAIR_COLOURS, hairAudienceGroupFor, hairMaterialHexFor, hairStyleById, resolveHairColour, type HairAudienceGroup, type ResolvedHairColour } from "./menu.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -123,7 +122,7 @@ export function planHairGenerate(input: unknown): StationPlanResult {
       }
     }
   }
-  const resolvedColour = resolveHairColour(colour);
+  const resolvedColour: ResolvedHairColour | null = resolveHairColour(colour);
   if (!resolvedColour) {
     issues.push(
       `unknown colour "${colour}": expected a colour name from HAIR_COLOURS in hair_generate/menu.ts ` +

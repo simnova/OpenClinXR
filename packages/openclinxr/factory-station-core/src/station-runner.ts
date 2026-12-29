@@ -16,7 +16,8 @@ export type StationRunner = {
   stationId: ProductionStationId;
   validate: (value: unknown) => StandardResult;
   plan: (value: unknown) => StationPlanResult;
-  run: (value: unknown) => Promise<Record<string, unknown>> | Record<string, unknown>;
+  /** Run options are station-specific (wav paths, placement, spawns); runners that take none ignore it. */
+  run: (value: unknown, options?: unknown) => Promise<Record<string, unknown>> | Record<string, unknown>;
 };
 
 /** Catalog validate then attach dry-run plan fields. Never execs. */

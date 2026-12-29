@@ -47,6 +47,12 @@
     },
     {
       "path": "../factory-stations-lib/motion-clip-extract"
+    },
+    {
+      "path": "../factory-stations-lib/lip-sync-wav"
+    },
+    {
+      "path": "../factory-stations-lib/movement-gate"
     }
   ]
 }

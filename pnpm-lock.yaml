@@ -1667,9 +1667,18 @@ importers:
       '@factory-stations-lib/equipment-publish':
         specifier: workspace:*
         version: link:../factory-stations-lib/equipment-publish
+      '@factory-stations-lib/hair-editor-plan':
+        specifier: workspace:*
+        version: link:../factory-stations-lib/hair-editor-plan
+      '@factory-stations-lib/lip-sync-wav':
+        specifier: workspace:*
+        version: link:../factory-stations-lib/lip-sync-wav
       '@factory-stations-lib/motion-clip-extract':
         specifier: workspace:*
         version: link:../factory-stations-lib/motion-clip-extract
+      '@factory-stations-lib/movement-gate':
+        specifier: workspace:*
+        version: link:../factory-stations-lib/movement-gate
       '@factory-stations-lib/walk-gate':
         specifier: workspace:*
         version: link:../factory-stations-lib/walk-gate
@@ -1770,6 +1779,42 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
 
+  packages/openclinxr/factory-stations-lib/hair-editor-plan:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/factory-stations-lib/lip-sync-wav:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
   packages/openclinxr/factory-stations-lib/motion-clip-extract:
     dependencies:
       '@gltf-transform/core':
@@ -1778,6 +1823,28 @@ importers:
       '@gltf-transform/functions':
         specifier: 'catalog:'
         version: 4.3.0(@types/node@25.6.0)
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/factory-stations-lib/movement-gate:
+    dependencies:
+      '@factory-stations-lib/walk-gate':
+        specifier: workspace:*
+        version: link:../walk-gate
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*

@@ -22,7 +22,7 @@ packages/openclinxr/factory-stations/src/hair_editor/the-hair-editor-station-is-
 packages/openclinxr/factory-stations/src/lip_sync/the-lip-sync-speech-synth-cache-key-and-voice-map.test.ts local-tools
 packages/openclinxr/factory-stations/src/lip_sync/the-lip-sync-station-rhubarb-on-wav-not-say.test.ts local-tools
 packages/openclinxr/factory-stations-lib/motion-clip-extract/src/motion_retarget/extract-library-clip.test.ts local-tools
-packages/openclinxr/factory-stations/src/motion_retarget/movement-gate.test.ts cwd
+packages/openclinxr/factory-stations-lib/movement-gate/src/motion_retarget/movement-gate.test.ts cwd
 packages/openclinxr/factory-stations/src/motion_retarget/walk-contact-phases.test.ts cwd
 packages/openclinxr/room-finish/src/room_clinic_finish/the-room-clinic-finish-ceiling-grid-and-flat-troffer.test.ts blender
 packages/openclinxr/room-finish/src/room_clinic_finish/the-room-clinic-finish-ceiling-troffer-and-floor-uv.test.ts blender

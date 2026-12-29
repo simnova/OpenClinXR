@@ -1,0 +1,16 @@
+{
+  "extends": [
+    "//"
+  ],
+  "tags": [
+    "internal"
+  ],
+  "tasks": {
+    "test": {
+      "cache": false
+    },
+    "test:unit": {
+      "cache": false
+    }
+  }
+}

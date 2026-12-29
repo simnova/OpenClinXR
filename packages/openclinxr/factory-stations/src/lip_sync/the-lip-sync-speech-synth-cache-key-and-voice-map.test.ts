@@ -3,7 +3,19 @@ import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runLipSync } from "@openclinxr/factory-stations";
+import { stationRunners } from "@openclinxr/factory-stations";
+
+/** The lip_sync registry run with the fields these tests assert on. */
+type LipRunResult = {
+  manifestArtifactPath: string;
+  cueArtifactPath: string;
+  cues: Array<{ start: number; end: number; value: string }>;
+  tool: string;
+  binary: string;
+  speech?: { voice?: string } | undefined;
+};
+const runLipSync = (input: unknown, options: unknown): Promise<LipRunResult> =>
+  stationRunners.lip_sync.run(input, options) as unknown as Promise<LipRunResult>;
 
 /**
  * OBSERVABLE: the dark-factory lip_sync stage fails on all 15 cases with
@@ -13,8 +25,7 @@ import { runLipSync } from "@openclinxr/factory-stations";
  * via seeded Kokoro-82M into a content cache keyed by
  * sha256(model revision | voice | text), then bakes rhubarb visemes from it.
  *
- * Entrypoint-only: every assertion below goes through `runLipSync` from the
- * package index. The expected key is recomputed inline from the documented
+ * Entrypoint-only: every assertion below goes through the `stationRunners.lip_sync.run` registry entry. The expected key is recomputed inline from the documented
  * inputs, and the cache dir is pre-seeded, so no TTS install is needed: a
  * bogus OPENCLINXR_KOKORO_PYTHON makes any cache MISS fail fast, which means
  * every success below proves the exact expected key (hence voice) was used.

@@ -24,10 +24,9 @@
       "runClothingGenerate",
       "runDialogueRuntime",
       "runEquipmentGenerate",
-      "runLipSync",
       "runMotionRetarget",
-      "runStaging",
       "sampleWalkClip",
+      "stationRunners",
       "writeLipSyncFixtureWav"
     ],
     "./catalog": [

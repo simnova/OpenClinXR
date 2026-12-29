@@ -35,7 +35,12 @@ export function planHairEditorStation(input: unknown): StationPlanResult {
   };
 }
 
-export async function runHairEditor(input: unknown): Promise<Record<string, unknown>> {
+export type HairEditorRunOptions = {
+  /** Blender spawn override (tests capture the command line instead of spawning). */
+  spawnBlenderProcess?: typeof spawnBlenderProcess;
+};
+
+export async function runHairEditor(input: unknown, options: HairEditorRunOptions = {}): Promise<Record<string, unknown>> {
   const planned = planHairEditorStation(input);
   if (planned.issues !== undefined) {
     return { stationId: "hair_editor", status: "issues", stop: true, issues: planned.issues, plan: null };
@@ -66,7 +71,7 @@ export async function runHairEditor(input: unknown): Promise<Record<string, unkn
     ? rawInput.outDir
     : path.join(os.tmpdir(), `hair-editor-out-${process.pid}`);
   const stageScript = path.join(repoRoot(), HAIR_EDITOR_STAGE_REL);
-  const result = await spawnBlenderProcess("blender", ["--background", "--python", stageScript, "--", "--apply", "--plan", tmpFile, "--macros", macrosFile, "--out", outDir, "--blend", blendPath], {
+  const result = await (options.spawnBlenderProcess ?? spawnBlenderProcess)("blender", ["--background", "--python", stageScript, "--", "--apply", "--plan", tmpFile, "--macros", macrosFile, "--out", outDir, "--blend", blendPath], {
     cwd: repoRoot(),
     timeoutMs: 600_000,
   });
@@ -85,5 +90,5 @@ export const hairEditorRunner: StationRunner = {
   stationId: "hair_editor",
   validate: (value) => factoryStationSchemas.hair_editor["~standard"].validate(value),
   plan: planHairEditorStation,
-  run: (value) => runHairEditor(value),
+  run: (value, options) => runHairEditor(value, options as HairEditorRunOptions | undefined),
 };

@@ -4,8 +4,9 @@ import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog"
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import { planFromCatalog, type StationPlanResult, type StationRunner } from "@openclinxr/factory-station-core/runner";
 import { spawnBlenderProcess } from "@openclinxr/factory-station-core/runner";
-import { gateWalkClip, MPFB_WALK_JOINTS } from "@factory-stations-lib/walk-gate";
+import { gateWalkClip, MPFB_WALK_JOINTS, sampleWalkClip } from "@factory-stations-lib/walk-gate";
 import type { WalkGateJoints, WalkGateReport } from "@factory-stations-lib/walk-gate";
+import { evaluateMovementGate, type MovementGateJointPair } from "@factory-stations-lib/movement-gate";
 
 export const MOTION_RETARGET_STAGE_REL =
   "packages/openclinxr/factory-stations/src/motion_retarget/motion_bind_stage.py";
@@ -35,6 +36,14 @@ export type MotionRetargetRunOptions = {
    * recorded, never thrown.
    */
   symmetryGate?: MotionRetargetSymmetryGate;
+  /**
+   * Optional movement-agnostic bind-fidelity gate on the clip just made.
+   * When set and the bind exits 0, the station samples the source clip and
+   * the bound output and attaches the gate report to the result record.
+   * Report only: a failed gate is a warning in the record, never a refusal,
+   * and a sampling failure is recorded, never thrown.
+   */
+  movementGate?: MotionRetargetMovementGate;
 };
 
 /** Optional post-bind symmetry gate input: which bound clip to sample and with what joints. */
@@ -42,6 +51,21 @@ export type MotionRetargetSymmetryGate = {
   outputGlb: string;
   clipName: string;
   joints?: WalkGateJoints;
+};
+
+/** Optional movement-gate input: the source clip sampled against the bound output. */
+export type MotionRetargetMovementGate = {
+  sourceGlb: string;
+  sourceClip: string;
+  boundGlb: string;
+  /** Bound clip name; defaults to the source clip name. */
+  clipName?: string;
+  joints?: WalkGateJoints;
+  pairs: MovementGateJointPair[];
+  sourceRoot?: string;
+  boundRoot?: string;
+  boundScale?: number;
+  looping?: boolean;
 };
 
 /** Unique spawn of motion_bind_stage.py. Tests must call plan(), not run(). */
@@ -70,6 +94,31 @@ export async function runMotionRetarget(input: unknown, options: MotionRetargetR
       out["symmetryGate"] = report;
     } catch (err) {
       out["symmetryGateError"] = err instanceof Error ? err.message : String(err);
+    }
+  }
+  if (options.movementGate && result.code === 0) {
+    try {
+      const joints = options.movementGate.joints ?? MPFB_WALK_JOINTS;
+      const boundClip = options.movementGate.clipName ?? options.movementGate.sourceClip;
+      const source = await sampleWalkClip({ glbPath: options.movementGate.sourceGlb, clipName: options.movementGate.sourceClip, joints });
+      const bound = await sampleWalkClip({ glbPath: options.movementGate.boundGlb, clipName: boundClip, joints });
+      out["movementGate"] = evaluateMovementGate({
+        source: source.sample,
+        bound: bound.sample,
+        pairs: options.movementGate.pairs,
+        sourceRoot: options.movementGate.sourceRoot ?? joints.root,
+        boundRoot: options.movementGate.boundRoot ?? joints.root,
+        boundScale: options.movementGate.boundScale ?? joints.scale,
+        looping: options.movementGate.looping ?? true,
+        provenance: {
+          sourceGlb: options.movementGate.sourceGlb,
+          sourceClip: options.movementGate.sourceClip,
+          boundGlb: options.movementGate.boundGlb,
+          boundClip,
+        },
+      });
+    } catch (err) {
+      out["movementGateError"] = err instanceof Error ? err.message : String(err);
     }
   }
   return out;
