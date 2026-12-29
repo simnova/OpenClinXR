@@ -44,6 +44,7 @@ export type {
   FrozenActorTurnPlan,
 } from "./deterministic-dialogue-adapter.js";
 export {
+  AUTHORED_LOCAL_FIXTURE_PROVIDER_ID,
   createDeterministicDialogueAdapter,
 } from "./deterministic-dialogue-adapter.js";
 export {

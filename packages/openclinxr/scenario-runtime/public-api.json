@@ -1,11 +1,14 @@
 {
   "entrypoints": {
     ".": [
+      "ActorTurnGenerationHost",
       "AssembledExamAdmittedPhaseEvent",
       "AssembledExamLedgerResumeProjection",
       "AssembledExamResumeDecision",
       "AssembledStationContext",
+      "DeterministicDialoguePort",
       "DurableStorePersistenceHooks",
+      "GenerateActorResponseFromContextInput",
       "ProviderHealthSnapshot",
       "PublicationTargetUse",
       "ReviewerEvidence",
@@ -14,13 +17,21 @@
       "ScenarioRuntime",
       "ScenarioRuntimeActorTurn",
       "ScenarioRuntimeDurableStore",
+      "SessionRecord",
+      "ACTOR_TURN_PLANNED_EVENT_TYPE",
+      "actorLocalAuthoredTurnIndex",
+      "authoredDialogueCatalogFromScenario",
       "createDefaultScenarioRuntime",
+      "createDeterministicDialoguePort",
       "createDurableStoreFromPersistenceHooks",
       "createScenarioRuntimeWithPersistenceHooks",
       "durableEventRef",
+      "generateActorResponseFromContext",
+      "resolveCaseEmotionPolicy",
       "resolveScenarioById",
       "resumeAssembledExam",
-      "runAssembledExam"
+      "runAssembledExam",
+      "traceEvent"
     ]
   }
 }

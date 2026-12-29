@@ -38,6 +38,8 @@ import type { PendingActorMovementEntry } from "./actor-movement-store.js";
 export type ApiAppContext = {
   readonly runtime: ScenarioRuntime;
   readonly persistence: ApiPersistenceSink;
+  /** Scripted-replies setting for per-scenario session runtimes (off by default). */
+  readonly scriptedReplies: boolean;
   readonly telemetry: TelemetryRecorder;
   readonly assetGenerationFacade: AssetGenerationCapabilityFacade;
   readonly realtimeVoiceGatewayPosture: ReturnType<typeof createDefaultRealtimeVoiceGatewayPostureInput>;
@@ -107,6 +109,7 @@ export function createApiAppContext(
   return {
     runtime,
     persistence,
+    scriptedReplies: options.scriptedReplies ?? false,
     telemetry: options.telemetry ?? createTelemetryRecorder(),
     assetGenerationFacade: options.assetGenerationFacade ?? new AssetGenerationCapabilityFacade(),
     realtimeVoiceGatewayPosture:

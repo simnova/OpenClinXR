@@ -112,9 +112,26 @@ export type BunServerConfigOptions = {
   backendWebSocketFactory?: BunRealtimeVoiceBackendWebSocketFactory;
 };
 
+/** Env bag for the scripted-replies setting (OPENCLINXR_SCRIPTED_REPLIES). */
+export type ScriptedRepliesEnvironment = Readonly<{
+  [key: string]: string | undefined;
+  OPENCLINXR_SCRIPTED_REPLIES?: string;
+}>;
+
+/**
+ * Scripted replies are on only when OPENCLINXR_SCRIPTED_REPLIES is "1" or
+ * "true". Off by default: stations answer through the model gateway.
+ */
+export function scriptedRepliesEnabled(environment: ScriptedRepliesEnvironment): boolean {
+  const value = environment["OPENCLINXR_SCRIPTED_REPLIES"]?.trim().toLowerCase();
+  return value === "1" || value === "true";
+}
+
 export type OpenClinXrApiStartupOptions = {
   runtime?: ScenarioRuntime;
   modelGateway?: NonNullable<Parameters<typeof createDefaultScenarioRuntime>[0]>["modelGateway"];
+  /** Environment consulted for OPENCLINXR_SCRIPTED_REPLIES; defaults to process.env. */
+  scriptedRepliesEnvironment?: ScriptedRepliesEnvironment;
   persistence?: ApiPersistenceSink;
   telemetry?: TelemetryRecorder;
   assetGenerationFacade?: AssetGenerationCapabilityFacade;
@@ -215,9 +232,13 @@ export class OpenClinXrApiStartupBuilder {
 
 export function createOpenClinXrApiStartup(options: OpenClinXrApiStartupOptions = {}): OpenClinXrApiStartupBuilder {
   const persistence = options.persistence ?? createSingleUserMemoryPersistenceSink();
+  const scriptedReplies = scriptedRepliesEnabled(
+    options.scriptedRepliesEnvironment ?? (process.env as ScriptedRepliesEnvironment),
+  );
   const runtime = options.runtime ?? createDefaultScenarioRuntime({
     durableStore: createScenarioRuntimeDurableStoreFromApiPersistence(persistence),
     ...(options.modelGateway ? { modelGateway: options.modelGateway } : {}),
+    ...(scriptedReplies ? { scriptedReplies: true } : {}),
   });
   const telemetry = options.telemetry ?? createTelemetryRecorder();
   const assetGenerationFacade = options.assetGenerationFacade ?? new AssetGenerationCapabilityFacade();
@@ -237,7 +258,7 @@ export function createOpenClinXrApiStartup(options: OpenClinXrApiStartupOptions 
         .registerInfrastructureService("assetGenerationFacade", assetGenerationFacade);
     })
     .setContext((registry) => defaultContextFactory(registry, realtimeVoiceGatewayPosture, apiProtocolPosture))
-    .initializeApplicationServices(defaultApplicationServicesFactory)
+    .initializeApplicationServices((context) => defaultApplicationServicesFactory(context, scriptedReplies))
     .registerAzureFunctionHttpHandler("graphql-contract", {
       route: "admin/graphql/{*segments}",
       methods: ["GET", "POST", "OPTIONS"],
@@ -270,12 +291,13 @@ function defaultContextFactory(
   };
 }
 
-function defaultApplicationServicesFactory(context: ApiStartupContext): ApiApplicationServices {
+function defaultApplicationServicesFactory(context: ApiStartupContext, scriptedReplies = false): ApiApplicationServices {
   const app = createComposedApiApp(context.runtime, context.persistence, {
     telemetry: context.telemetry,
     assetGenerationFacade: context.assetGenerationFacade,
     realtimeVoiceGatewayPosture: context.realtimeVoiceGatewayPosture,
     apiProtocolPosture: context.apiProtocolPosture,
+    scriptedReplies,
   });
   return {
     app,

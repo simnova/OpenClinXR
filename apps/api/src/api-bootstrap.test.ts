@@ -12,12 +12,25 @@ import { describe, expect, it } from "vitest";
 import {
   createNodeServerConfig,
   createOpenClinXrApiStartup,
+  scriptedRepliesEnabled,
 } from "./api-bootstrap.js";
 
 function startupReviewIdentity(): string {
   // U5: identity of the complete persisted (built-in) scenario.
   return authoredScenarioContentIdentity(pediatricAsthmaScenario);
 }
+
+describe("scripted replies setting", () => {
+  it("is off by default and on only for OPENCLINXR_SCRIPTED_REPLIES=1/true", () => {
+    expect(scriptedRepliesEnabled({})).toBe(false);
+    expect(scriptedRepliesEnabled({ OPENCLINXR_SCRIPTED_REPLIES: "" })).toBe(false);
+    expect(scriptedRepliesEnabled({ OPENCLINXR_SCRIPTED_REPLIES: "0" })).toBe(false);
+    expect(scriptedRepliesEnabled({ OPENCLINXR_SCRIPTED_REPLIES: "yes" })).toBe(false);
+    expect(scriptedRepliesEnabled({ OPENCLINXR_SCRIPTED_REPLIES: "1" })).toBe(true);
+    expect(scriptedRepliesEnabled({ OPENCLINXR_SCRIPTED_REPLIES: "true" })).toBe(true);
+    expect(scriptedRepliesEnabled({ OPENCLINXR_SCRIPTED_REPLIES: " TRUE " })).toBe(true);
+  });
+});
 
 describe("OpenClinXR API startup", () => {
   it("starts through a CellixJS-inspired fluent bootstrap with Azure-compatible handler metadata", async () => {

@@ -42,6 +42,36 @@
     ]
   },
   {
+    "provider": "@openclinxr/capability-gateway",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AUTHORED_LOCAL_FIXTURE_PROVIDER_ID",
+        "kind": "runtime"
+      },
+      {
+        "name": "AuthoredDialogueCatalog",
+        "kind": "type"
+      },
+      {
+        "name": "AuthoredDialogueSeed",
+        "kind": "type"
+      },
+      {
+        "name": "buildOpenClinXrCapabilityRoutingMatrix",
+        "kind": "runtime"
+      },
+      {
+        "name": "createDeterministicDialogueAdapter",
+        "kind": "runtime"
+      },
+      {
+        "name": "DeterministicDialogueRequestPayload",
+        "kind": "type"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/conversation-policy",
     "entrypoint": ".",
     "names": [

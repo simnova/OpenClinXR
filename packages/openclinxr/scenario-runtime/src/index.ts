@@ -49,3 +49,26 @@ export {
 export {
   durableEventRef,
 } from "./trace.js";
+export {
+  generateActorResponseFromContext,
+  type ActorTurnGenerationHost,
+} from "./actor-turn-generation.js";
+export {
+  actorLocalAuthoredTurnIndex,
+  authoredDialogueCatalogFromScenario,
+  createDeterministicDialoguePort,
+} from "./deterministic-dialogue-runtime.js";
+export {
+  ACTOR_TURN_PLANNED_EVENT_TYPE,
+} from "./actor-turn-plan.js";
+export {
+  resolveCaseEmotionPolicy,
+} from "./emotion-policy.js";
+export {
+  traceEvent,
+} from "./trace.js";
+export type {
+  DeterministicDialoguePort,
+  GenerateActorResponseFromContextInput,
+  SessionRecord,
+} from "./runtime-types.js";

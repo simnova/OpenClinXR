@@ -10,6 +10,7 @@ import type {
   HistoryTakingCoverageState,
   TurnTakingDecision,
 } from "@openclinxr/conversation-policy";
+import type { DeterministicDialogueRequestPayload } from "@openclinxr/capability-gateway";
 import type { ScheduledEvent, StationRun } from "@openclinxr/domain";
 import type { ActorResponseResult, ModelGateway } from "@openclinxr/model-gateway";
 import type { PublicationTargetUse, ReviewerAttestationVerifier, ReviewerEvidence } from "@openclinxr/review-workflow";
@@ -334,6 +335,20 @@ type BranchSchedulingComposition = {
   policyVersion: string;
 };
 
+/**
+ * Scripted-dialogue port (MVP1 feature 3): resolves an authored-seed plan
+ * for one learner utterance. Defined here, beside the runtime options that
+ * carry it, so the deterministic module and provider support do not cycle
+ * back through the options type.
+ */
+export type DeterministicDialoguePort = {
+  resolvePlan: (
+    payload: DeterministicDialogueRequestPayload,
+  ) => Promise<ActorTurnPlan> | ActorTurnPlan;
+  claimLiveProvider?: boolean;
+  providerId?: string;
+};
+
 export type ScenarioRuntimeOptions = {
   scenario: Scenario;
   ledger: InMemoryTraceLedger;
@@ -350,6 +365,12 @@ export type ScenarioRuntimeOptions = {
   /** Starting-predicate admission policy and the effect consumer scheduled events are applied to. */
   encounterAdmission?: EncounterAdmissionOptions;
   branchScheduling?: BranchSchedulingComposition;
+  /**
+   * Scripted (deterministic) dialogue port. When set, authored seed lines
+   * answer before the model gateway; a question with no written answer
+   * falls through to the model path. Absent = model gateway only.
+   */
+  deterministicDialogue?: DeterministicDialoguePort;
 };
 
 export type CreateDefaultScenarioRuntimeOptions = {
@@ -370,4 +391,12 @@ export type CreateDefaultScenarioRuntimeOptions = {
   voiceGateway?: VoiceGateway;
   /** Forwarded to {@link ScenarioRuntimeOptions.encounterAdmission}. */
   encounterAdmission?: EncounterAdmissionOptions;
+  /**
+   * Answer from the scenario's own written dialogue lines (scripted replies)
+   * instead of a language model where a written answer exists. The composing
+   * process decides (OPENCLINXR_SCRIPTED_REPLIES in apps/api); off by default.
+   */
+  scriptedReplies?: boolean;
+  /** Explicit scripted-dialogue port; wins over `scriptedReplies`. */
+  deterministicDialogue?: DeterministicDialoguePort;
 };

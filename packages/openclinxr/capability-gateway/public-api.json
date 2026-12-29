@@ -21,6 +21,7 @@
       "buildEncounterAssetGenerationPlan",
       "buildEncounterAssetGenerationPublicationTargets",
       "buildOpenClinXrCapabilityRoutingMatrix",
+      "AUTHORED_LOCAL_FIXTURE_PROVIDER_ID",
       "createDeterministicDialogueAdapter",
       "createEncounterAssetGenerationQueueMessage",
       "decodeAzureStorageQueueMessage",

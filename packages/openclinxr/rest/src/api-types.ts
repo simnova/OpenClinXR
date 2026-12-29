@@ -676,6 +676,12 @@ export type ApiAppOptions = {
   realtimeVoiceGatewayPosture?: RealtimeVoiceGatewayPostureInput;
   apiProtocolPosture?: OpenClinXrApiProtocolPosture;
   auth?: ApiAuthOptions;
+  /**
+   * Scripted patient replies: answer from the case's written dialogue
+   * lines where one exists. Off by default; apps/api turns it on from
+   * OPENCLINXR_SCRIPTED_REPLIES.
+   */
+  scriptedReplies?: boolean;
 };
 
 

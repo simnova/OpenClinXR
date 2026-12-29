@@ -102,6 +102,7 @@ export async function handleStartStationSession(
     sessionRuntime = createDefaultScenarioRuntime({
       scenario: entry.scenario,
       durableStore: createScenarioRuntimeDurableStoreFromApiPersistence(persistence),
+      ...(ctx.scriptedReplies ? { scriptedReplies: true } : {}),
     });
   }
 

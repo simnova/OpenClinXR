@@ -2,7 +2,13 @@ import { InMemoryTraceLedger } from "@cellix/trace-ledger";
 import { createScenarioPlaceholderManifests, InMemoryAssetRegistry } from "@openclinxr/asset-registry";
 import { createDefaultConversationPolicy } from "@openclinxr/conversation-policy";
 import { createActorDialogueModelGateway } from "@openclinxr/model-gateway";
+import { edChestPainDialogueSeeds, type DialogueFixtureSeed } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { pediatricAsthmaDialogueSeeds, pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
+import {
+  authoredDialogueCatalogFromScenario,
+  createDeterministicDialoguePort,
+} from "./deterministic-dialogue-runtime.js";
 import {
   createDefaultVoiceGateway,
   LocalVoiceProviderAdapter,
@@ -30,8 +36,17 @@ export function createDefaultScenarioRuntime(
     assetRegistry.upsert(manifest);
   }
 
+  const deterministicDialogue =
+    options?.deterministicDialogue ??
+    (options?.scriptedReplies
+      ? createDeterministicDialoguePort(
+          authoredDialogueCatalogFromScenario(scenario, scriptedDialogueSeedsForScenario(scenario.scenarioId)),
+        )
+      : undefined);
+
   return new ScenarioRuntime({
     scenario,
+    ...(deterministicDialogue ? { deterministicDialogue } : {}),
     ledger: new InMemoryTraceLedger(),
     assetRegistry,
     // Default: ox (OpenRouter) -> local llama-server -> mock, composed by
@@ -53,6 +68,21 @@ export function createDefaultScenarioRuntime(
     ...(options?.durableStore ? { durableStore: options.durableStore } : {}),
     ...(options?.encounterAdmission ? { encounterAdmission: options.encounterAdmission } : {}),
   });
+}
+
+/**
+ * Written dialogue lines per fixture scenario, for scripted replies. A
+ * scenario with no entry gets an empty seed list: its questions fall
+ * through to the model gateway exactly as before.
+ */
+function scriptedDialogueSeedsForScenario(scenarioId: string): readonly DialogueFixtureSeed[] {
+  if (scenarioId === edChestPainScenario.scenarioId) {
+    return edChestPainDialogueSeeds;
+  }
+  if (scenarioId === pediatricAsthmaScenario.scenarioId) {
+    return pediatricAsthmaDialogueSeeds;
+  }
+  return [];
 }
 
 /**

@@ -24,7 +24,7 @@ import {
 } from "@openclinxr/session-state";
 import type { ActorTurnPlan, InteractionEmotion, ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-schemas";
 import { collectVoiceStream } from "@openclinxr/voice-gateway";
-import { generateActorResponseFromContext } from "./actor-turn-generation.js";
+import { generateActorResponseFromContext, type ActorTurnGenerationHost } from "./actor-turn-generation.js";
 import { ACTOR_TURN_EXECUTED_EVENT_TYPE, executionFromFrozenPlan } from "./actor-turn-plan.js";
 import {
   type AdmittedLearnerEvent,
@@ -808,11 +808,12 @@ export class ScenarioRuntime {
     return update.state;
   }
 
-  private actorTurnGenerationHost() {
+  private actorTurnGenerationHost(): ActorTurnGenerationHost {
     return {
       scenario: this.options.scenario,
       modelGateway: this.options.modelGateway,
       ...(this.options.durableStore ? { durableStore: this.options.durableStore } : {}),
+      ...(this.options.deterministicDialogue ? { deterministicDialogue: this.options.deterministicDialogue } : {}),
       appendTrace: this.appendTrace.bind(this),
       applyEmotionEvent: this.applyEmotionEvent.bind(this),
       applyHistoryTakingCoverageUpdate: this.applyHistoryTakingCoverageUpdate.bind(this),
