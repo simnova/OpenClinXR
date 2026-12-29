@@ -50,6 +50,14 @@ export type {
   ModelVettingCaptureArtifacts,
   ModelVettingReport,
 } from "./types.js";
+export type {
+  GnmHeadCandidate,
+} from "./gnm-head-candidate.js";
+export {
+  buildGnmHeadCandidate,
+  buildGnmHeadPipelineCandidate,
+  validateGnmHeadCandidate,
+} from "./gnm-head-candidate.js";
 export {
   GNM_MAX_OPENING_CAP_MM,
   blendGnmSpeechEmotion,

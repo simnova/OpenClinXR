@@ -4,6 +4,7 @@
       "AnnyLikePreflightReport",
       "CagematchFeasibilityCriterion",
       "CagematchReportPage",
+      "GnmHeadCandidate",
       "CagematchReportRegistry",
       "ModelVettingCandidate",
       "ModelVettingCaptureArtifacts",
@@ -17,6 +18,8 @@
       "applyMorphTargetEmotionCue",
       "applyMorphTargetVisemeCue",
       "batchScorePipelineIndex",
+      "buildGnmHeadCandidate",
+      "buildGnmHeadPipelineCandidate",
       "buildModelVettingReportFromAnnyPreflight",
       "buildPedsAsthmaPatientEmotionTransitionTimeline",
       "buildPromotionRecord",
@@ -27,6 +30,7 @@
       "validateCagematchReportRegistry",
       "validateModelVettingReport",
       "validatePipelineCandidateIndex",
+      "validateGnmHeadCandidate",
       "visemeAtTimelineProgress"
     ]
   }
