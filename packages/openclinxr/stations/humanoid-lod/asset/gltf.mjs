@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decodedView, glbFromBytes } from "../room/glb.mjs";
+import { decodedView, glbFromBytes } from "@station-humanoid-lod-lib/glb";
 
 const stationRequire = createRequire(import.meta.url);
 const dependencyRoots = [

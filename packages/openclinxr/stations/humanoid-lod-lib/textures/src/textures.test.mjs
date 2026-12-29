@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadSharp } from "./glb.mjs";
-import { downsample } from "./textures.mjs";
+import { loadSharp } from "@station-humanoid-lod-lib/glb";
+import { downsample } from "@station-humanoid-lod-lib/textures";
 
 const sharp = loadSharp();
 

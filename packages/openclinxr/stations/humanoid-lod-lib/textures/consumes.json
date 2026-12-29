@@ -1,0 +1,12 @@
+[
+  {
+    "provider": "@station-humanoid-lod-lib/glb",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "loadSharp",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

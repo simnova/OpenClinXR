@@ -73,10 +73,6 @@ packages/openclinxr/review-workflow/src/faculty-score-decision-draft.test.ts
 packages/openclinxr/review-workflow/src/review-packet.test.ts
 packages/openclinxr/review-workflow/src/scenario-bank-approval.test.ts
 packages/openclinxr/review-workflow/src/the-release-gate-refuses-a-self-declared-reviewer.test.ts
-packages/openclinxr/stations/humanoid-lod/room/cast-profile.test.mjs
-packages/openclinxr/stations/humanoid-lod/room/geometry.test.mjs
-packages/openclinxr/stations/humanoid-lod/room/textures.test.mjs
-packages/openclinxr/stations/humanoid-lod/src/cast-profile.test.ts
 packages/openclinxr/stations/humanoid-lod/src/catalog.test.ts
 packages/openclinxr/stations/mouth-verifier/src/lip-rounding-b1.test.ts
 packages/openclinxr/stations/mouth-verifier/src/lip-rounding-extent.test.ts

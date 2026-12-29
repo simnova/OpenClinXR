@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { makeRoomTier } from "./build.mjs";
-import { align, arrayBytes, decodedView, glbFromBytes } from "./glb.mjs";
+import { makeRoomTier } from "@station-humanoid-lod-lib/room";
+import { arrayBytes, decodedView, glbFromBytes } from "@station-humanoid-lod-lib/glb";
+// Fixture construction helper, inlined unchanged from glb.mjs: `align` stays
+// unpublished in @station-humanoid-lod-lib/glb (its only users are glb.mjs
+// itself and this fixture builder), so the test carries its own copy.
+const align = value => Math.ceil(value / 4) * 4;
 
 async function fixture({ foreignMorph = false, unusedResources = false } = {}) {
   const side = 21;

@@ -1,0 +1,10 @@
+{
+  "entrypoints": {
+    ".": [
+      "buildCastProfile",
+      "collectUsedMaterialNames",
+      "parseCastProfileArgs",
+      "protectedTextureImageIndices"
+    ]
+  }
+}

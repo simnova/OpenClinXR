@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-// The room helper is plain .mjs with no declarations; the cast below types the
-// small surface these tests use. Runtime resolution is handled by Vitest/Vite.
-// @ts-expect-error -- ../room/cast-profile-lib.mjs ships no .d.ts (see cast-profile-lib.mjs header)
-import * as castProfileLib from "../room/cast-profile-lib.mjs";
+// The cast-profile part is plain .mjs with no declarations; the cast below
+// types the small surface these tests use. Runtime resolution is handled by
+// Vitest/Vite through the part's published entry.
+// @ts-expect-error -- @station-humanoid-lod-lib/cast-profile ships .mjs with no .d.ts
+import * as castProfileLib from "@station-humanoid-lod-lib/cast-profile";
 
 type CastDoc = Record<string, unknown>;
 type TierProfile = {
@@ -27,17 +28,16 @@ type FaceRegion = {
   fullMaterialNames?: string[];
   [key: string]: unknown;
 };
-const { buildCastProfile, buildFaceRegion, classifyMaterialName, protectedTextureImageIndices } =
+const { buildCastProfile, protectedTextureImageIndices } =
   castProfileLib as unknown as {
     buildCastProfile: (doc: CastDoc, options?: Record<string, unknown>) => CastProfile;
-    buildFaceRegion: (doc: CastDoc) => FaceRegion | null;
-    classifyMaterialName: (name: unknown) => { protectTexture: boolean; isHair: boolean };
     protectedTextureImageIndices: (doc: CastDoc) => number[];
   };
 
 // Synthetic cast document: 0 skin (images 0,1,2 incl. skin-shade extension), 1 eyes (3),
 // 2 teeth (4), 3 tongue (5), 4 eyebrow (6), 5 eyelash (7), 6 hair (8), 7 shirt (9,10),
-// 8 prop (11), 9 facial (12). Mirrors room/cast-profile.test.mjs, which also covers CLI wiring.
+// 8 prop (11), 9 facial (12). Mirrors @station-humanoid-lod-lib/cast-profile's
+// cast-profile.test.mjs; room/cast-profile-cli.test.mjs covers CLI wiring.
 function castDoc(): CastDoc {
   const names = [
     "mpfb_skin_peds_example",
@@ -169,7 +169,9 @@ describe("selective non-skin texture reduction", () => {
 describe("face region", () => {
   it("generates a schema-valid face region from skin/eye/teeth/tongue/brow/lash materials", () => {
     const doc = castDoc();
-    const region = buildFaceRegion(doc)!;
+    // Through the published buildCastProfile (the face-region derivation is
+    // its internal caller): the emitted region is the same object.
+    const region = buildCastProfile(doc, { stem: "x", faceRegion: true }).regions[0]!;
     expect(region.name).toBe("face");
     expect(region.name).toMatch(/^[a-z][a-z0-9-]{0,63}$/);
     expect(region.min.every((v: number, c: number) => v < region.max[c]!)).toBe(true);
@@ -194,7 +196,7 @@ describe("face region", () => {
   });
 
   it("still generates a valid region when optional face materials are absent", () => {
-    const region = buildFaceRegion(skinOnlyDoc())!;
+    const region = buildCastProfile(skinOnlyDoc(), { stem: "x", faceRegion: true }).regions[0]!;
     expect(region).not.toBeNull();
     expect(region.materialNames).toEqual(["mpfb_skin_peds_example"]);
     expect(region).not.toHaveProperty("fullMaterialNames");
@@ -208,20 +210,32 @@ describe("face region", () => {
         min: [-0.25, 0.9, -0.15], max: [0.25, 1.45, 0.18] }],
       meshes: [{ name: "actor", primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
     };
-    expect(buildFaceRegion(garmentsOnly)).toBeNull();
-    expect(buildCastProfile(garmentsOnly, { stem: "x", faceRegion: true }).regions).toEqual([]);
+    const garmentsProfile = buildCastProfile(garmentsOnly, { stem: "x", faceRegion: true });
+    expect(garmentsProfile.regions[0]).toBeUndefined();
+    expect(garmentsProfile.regions).toEqual([]);
   });
 });
 
 describe("material classification", () => {
   it("protects facial detail names and leaves garments reducible", () => {
+    // Through the published protectedTextureImageIndices (the classifier is
+    // its internal caller): a protected name keeps image 0, a garment does not.
+    const docForName = (name: string): CastDoc => ({
+      materials: [{ name, pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+      textures: [{ source: 0 }],
+      images: [{ name: "img", mimeType: "image/png", bufferView: 0 }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 1, 0] }],
+      meshes: [{ name: "actor", primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+    });
     for (const name of ["mpfb_skin_x", "facial_detail", "eyes", "eyebrow_cards",
       "eyelash_cards", "fitted_teeth", "tongue_mesh"]) {
-      expect(classifyMaterialName(name).protectTexture, name).toBe(true);
+      expect(protectedTextureImageIndices(docForName(name)), name).toEqual([0]);
     }
     for (const name of ["hair_short", "scrub_shirt", "pants", "interface_panel"]) {
-      expect(classifyMaterialName(name).protectTexture, name).toBe(false);
+      expect(protectedTextureImageIndices(docForName(name)), name).toEqual([]);
     }
-    expect(classifyMaterialName("eyebrow_cards").isHair).toBe(false);
+    // Eyebrow cards are not treated as hair by the published profile (retain 1).
+    const byMaterial = buildCastProfile(castDoc(), { stem: "x" }).tiers.room["retainRatioByMaterial"] as Record<string, number>;
+    expect(byMaterial["openclinxr_fitted_eyebrow_mindfront_eyebrows_05_mpfb_peds_example_mat"]).toBe(1);
   });
 });

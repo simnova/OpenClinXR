@@ -1,0 +1,4 @@
+{
+  "ceiling": 9,
+  "notes": "Extracted from @openclinxr/station-humanoid-lod (room/glb.mjs, RI17) with exactly the names non-test production code outside this package consumes: @station-humanoid-lod-lib/room and /textures (MESHOPT, MeshoptSimplifier, arrayBytes, decodedView, loadSharp, pruneUnusedResources, serialize, verifyRepack) and the owner station's asset/build.mjs + room/build.mjs (decodedView, glbFromBytes). Shrink only."
+}

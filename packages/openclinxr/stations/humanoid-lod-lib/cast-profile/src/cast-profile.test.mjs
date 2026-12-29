@@ -1,20 +1,10 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
   buildCastProfile,
-  buildFaceRegion,
-  classifyMaterialName,
-  normalizeSelectiveTextureCap,
   parseCastProfileArgs,
   protectedTextureImageIndices,
-} from "./cast-profile-lib.mjs";
-
-const here = dirname(fileURLToPath(import.meta.url));
+} from "@station-humanoid-lod-lib/cast-profile";
 
 // Synthetic cast GLB document (JSON chunk only; the profile builder never reads the BIN chunk).
 // Materials: 0 skin (images 0,1,2 incl. skin-shade extension normal), 1 eyes (3), 2 teeth (4),
@@ -222,19 +212,29 @@ test("an image shared between skin and a garment stays protected", () => {
 });
 
 test("selective caps validate their range", () => {
+  // Through the published buildCastProfile (normalizeSelectiveTextureCap is
+  // its internal caller): same bad inputs, same error, same valid shapes
+  // read back as the per-tier textureMax values (null cap reads as 0).
   for (const bad of [-1, 1.5, 16385, Number.NaN, "512"]) {
-    assert.throws(() => normalizeSelectiveTextureCap(bad), /Invalid selective texture cap/);
+    assert.throws(() => buildCastProfile(castDoc(), { stem: "x", selectiveTextureCap: bad }),
+      /Invalid selective texture cap/);
   }
-  assert.deepEqual(normalizeSelectiveTextureCap(512), { room: 512, approach: 512 });
-  assert.deepEqual(normalizeSelectiveTextureCap({ room: 512 }), { room: 512, approach: null });
-  assert.deepEqual(normalizeSelectiveTextureCap(null), { room: null, approach: null });
+  const capsOf = (selectiveTextureCap) => {
+    const profile = buildCastProfile(castDoc(), { stem: "x", selectiveTextureCap });
+    return { room: profile.tiers.room.textureMax, approach: profile.tiers.approach.textureMax };
+  };
+  assert.deepEqual(capsOf(512), { room: 512, approach: 512 });
+  assert.deepEqual(capsOf({ room: 512 }), { room: 512, approach: 0 });
+  assert.deepEqual(capsOf(null), { room: 0, approach: 0 });
   assert.throws(() => buildCastProfile(castDoc(), { stem: "x", selectiveTextureCap: { room: 99999 } }),
     /Invalid selective texture cap/);
 });
 
 test("face region mode derives a valid face region from the GLB head materials", () => {
   const doc = castDoc();
-  const region = buildFaceRegion(doc);
+  // Through the published buildCastProfile (buildFaceRegion is its internal
+  // caller): the emitted region is the same object the old direct call made.
+  const region = buildCastProfile(doc, { stem: "x", faceRegion: true }).regions[0];
   assert.ok(region, "expected a face region");
   assertValidRegion(region, doc);
   assert.equal(region.name, "face");
@@ -267,7 +267,7 @@ test("face region mode derives a valid face region from the GLB head materials",
 
 test("face region never fails when optional materials are absent", () => {
   const skinOnly = skinOnlyDoc();
-  const region = buildFaceRegion(skinOnly);
+  const region = buildCastProfile(skinOnly, { stem: "x", faceRegion: true }).regions[0];
   assert.ok(region, "skin-only cast still gets a face region");
   assertValidRegion(region, skinOnly);
   assert.deepEqual(region.materialNames, ["mpfb_skin_peds_example"]);
@@ -276,25 +276,48 @@ test("face region never fails when optional materials are absent", () => {
   assert.ok(region.min[1] > 1.2 && region.min[1] < 1.8, "slab covers only the head height");
 
   const garments = garmentOnlyDoc();
-  assert.equal(buildFaceRegion(garments), null);
   const profile = buildCastProfile(garments, { stem: "x", faceRegion: true, selectiveTextureCap: 512 });
+  assert.equal(profile.regions.length, 0);
   assert.deepEqual(profile.regions, []);
   assert.deepEqual(profile.tiers.room.textureKeepImageIndices, []);
 });
 
 test("material classification protects facial detail and not garments", () => {
+  // Through the published protectedTextureImageIndices / buildCastProfile
+  // (classifyMaterialName is their internal caller): a protected name keeps
+  // its image at source resolution, a garment name does not; eyebrow cards
+  // are not treated as hair (retain ratio 1, not the hair 0.6).
+  const docForName = (name) => ({
+    materials: [{ ...(name === undefined ? {} : { name }), pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    textures: [{ source: 0 }],
+    images: [{ name: "img", mimeType: "image/png", bufferView: 0 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 1, 0] }],
+    meshes: [{ name: "actor", primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+  });
   const protectedNames = ["mpfb_skin_x", "SKIN_X", "mat_face", "facial_detail", "eye_left",
     "mat_library_eyes", "eyebrow_cards", "eyelash_cards", "fitted_teeth", "tooth_mesh", "tongue_mesh"];
   for (const name of protectedNames) {
-    assert.equal(classifyMaterialName(name).protectTexture, true, name);
+    assert.deepEqual(protectedTextureImageIndices(docForName(name)), [0], name);
   }
   const cappedNames = ["mat_hair_short", "scrub_shirt", "prop_stethoscope", "interface_panel", "pants"];
   for (const name of cappedNames) {
-    assert.equal(classifyMaterialName(name).protectTexture, false, name);
+    assert.deepEqual(protectedTextureImageIndices(docForName(name)), [], name);
   }
-  assert.equal(classifyMaterialName("eyebrow_cards").isHair, false);
-  assert.equal(classifyMaterialName("mat_hair_short").isHair, true);
-  assert.equal(classifyMaterialName(undefined).protectTexture, false);
+  const hairProfile = buildCastProfile({
+    materials: [{ name: "eyebrow_cards" }, { name: "mat_hair_short" }],
+    textures: [], images: [],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 1, 0] },
+      { bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 1, 0] },
+    ],
+    meshes: [{ name: "actor", primitives: [
+      { attributes: { POSITION: 0 }, material: 0 },
+      { attributes: { POSITION: 1 }, material: 1 },
+    ] }],
+  }, { stem: "x" });
+  assert.equal(hairProfile.tiers.room.retainRatioByMaterial["eyebrow_cards"], 1);
+  assert.equal(hairProfile.tiers.room.retainRatioByMaterial["mat_hair_short"], 0.6);
+  assert.deepEqual(protectedTextureImageIndices(docForName(undefined)), []);
 });
 
 test("CLI argument parsing keeps the legacy positional form and adds opt-in flags", () => {
@@ -322,48 +345,3 @@ test("CLI argument parsing keeps the legacy positional form and adds opt-in flag
   assert.throws(() => parseCastProfileArgs(["a.glb", "o.json", "--selective-texture-cap", "99999"]), /Invalid value/);
 });
 
-function glbBytes(doc) {
-  const json = Buffer.from(JSON.stringify(doc));
-  const jsonLength = json.length + (4 - (json.length % 4)) % 4;
-  const bytes = Buffer.alloc(20 + jsonLength + 8);
-  bytes.write("glTF", 0, "ascii");
-  bytes.writeUInt32LE(2, 4);
-  bytes.writeUInt32LE(bytes.length, 8);
-  bytes.writeUInt32LE(jsonLength, 12);
-  bytes.write("JSON", 16, "ascii");
-  bytes.fill(32, 20, 20 + jsonLength);
-  json.copy(bytes, 20);
-  bytes.writeUInt32LE(0, 20 + jsonLength);
-  bytes.write("BIN\0", 24 + jsonLength, "ascii");
-  return bytes;
-}
-
-test("CLI writes the default profile and the opt-in selective + face-region profile", () => {
-  const work = mkdtempSync(join(tmpdir(), "cast-profile-"));
-  try {
-    const source = join(work, "actor.glb");
-    writeFileSync(source, glbBytes(castDoc()));
-    const cli = join(here, "cast-profile.mjs");
-
-    const defaultOut = join(work, "default.json");
-    execFileSync(process.execPath, [cli, source, defaultOut], { encoding: "utf8" });
-    const defaultProfile = JSON.parse(readFileSync(defaultOut, "utf8"));
-    assert.equal(defaultProfile.tiers.room.textureMax, 0);
-    assert.equal(defaultProfile.tiers.approach.textureMax, 0);
-    assert.deepEqual(defaultProfile.regions, []);
-    assert.equal(defaultProfile.clothContact.stem, "actor");
-
-    const selectiveOut = join(work, "selective.json");
-    execFileSync(process.execPath, [cli, source, selectiveOut,
-      "--selective-room-texture-cap", "512", "--selective-approach-texture-cap", "1024", "--face-region"],
-      { encoding: "utf8" });
-    const selective = JSON.parse(readFileSync(selectiveOut, "utf8"));
-    assert.equal(selective.tiers.room.textureMax, 512);
-    assert.equal(selective.tiers.approach.textureMax, 1024);
-    assert.deepEqual(selective.tiers.room.textureKeepImageIndices, [0, 1, 2, 3, 4, 5, 6, 7, 12]);
-    assert.equal(selective.regions[0].name, "face");
-    assertValidRegion(selective.regions[0], castDoc());
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-});

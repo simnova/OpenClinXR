@@ -1,0 +1,4 @@
+{
+  "ceiling": 4,
+  "notes": "Extracted from @openclinxr/station-humanoid-lod (room/cast-profile-lib.mjs, RI17) with exactly the names room/cast-profile.mjs consumes. Shrink only."
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@station-humanoid-lod-lib/glb",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched ."
+  },
+  "dependencies": {
+    "meshoptimizer": "catalog:",
+    "sharp": "catalog:"
+  },
+  "files": [
+    "src"
+  ]
+}

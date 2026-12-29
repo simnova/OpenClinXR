@@ -1,0 +1,50 @@
+[
+  {
+    "provider": "@station-humanoid-lod-lib/glb",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "MESHOPT",
+        "kind": "runtime"
+      },
+      {
+        "name": "MeshoptSimplifier",
+        "kind": "runtime"
+      },
+      {
+        "name": "arrayBytes",
+        "kind": "runtime"
+      },
+      {
+        "name": "decodedView",
+        "kind": "runtime"
+      },
+      {
+        "name": "glbFromBytes",
+        "kind": "runtime"
+      },
+      {
+        "name": "pruneUnusedResources",
+        "kind": "runtime"
+      },
+      {
+        "name": "serialize",
+        "kind": "runtime"
+      },
+      {
+        "name": "verifyRepack",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@station-humanoid-lod-lib/textures",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "downsample",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

@@ -8,7 +8,7 @@
 // tier (operator order 2026-12-16). --selective-texture-cap is the opt-in exception: it caps only
 // garment/clothing/prop textures and lists every skin/face/eye/eyebrow/eyelash/teeth/tongue image
 // in textureKeepImageIndices so facial detail is never reduced. --face-region additionally emits
-// one derived `face` region (see cast-profile-lib.mjs).
+// one derived `face` region (@station-humanoid-lod-lib/cast-profile).
 // Eyes, teeth and tongue are never decimated. Eyebrow cards stay at full detail in both tiers: once vertex compaction
 // let them simplify, the ED nurse's brows faded at 6.3 m (lod4 gate, 2026-12-16), and an approach tier that still
 // simplified them carried fewer triangles than room for Robert Hayes (24,386 vs 33,495).
@@ -18,7 +18,7 @@ import {
   collectUsedMaterialNames,
   parseCastProfileArgs,
   protectedTextureImageIndices,
-} from "./cast-profile-lib.mjs";
+} from "@station-humanoid-lod-lib/cast-profile";
 
 try {
   const args = parseCastProfileArgs(process.argv.slice(2));

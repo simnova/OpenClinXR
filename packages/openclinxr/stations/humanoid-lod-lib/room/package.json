@@ -1,0 +1,21 @@
+{
+  "name": "@station-humanoid-lod-lib/room",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "test": "node --test src/geometry.test.mjs",
+    "test:unit": "node --test src/geometry.test.mjs"
+  },
+  "dependencies": {
+    "@station-humanoid-lod-lib/glb": "workspace:*",
+    "@station-humanoid-lod-lib/textures": "workspace:*"
+  },
+  "files": [
+    "src"
+  ]
+}

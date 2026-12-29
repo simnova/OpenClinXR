@@ -18,8 +18,10 @@
     "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/cast-profile.test.ts src/catalog.test.ts src/no-lower-body-lod-tier-carries-more-triangles.test.ts src/no-lower-body-lod-tier-pokes-more-skin-through-cloth.test.ts"
   },
   "dependencies": {
-    "meshoptimizer": "catalog:",
-    "sharp": "0.35.5",
+    "@station-humanoid-lod-lib/cast-profile": "workspace:*",
+    "@station-humanoid-lod-lib/glb": "workspace:*",
+    "@station-humanoid-lod-lib/room": "workspace:*",
+    "sharp": "catalog:",
     "three": "catalog:"
   },
   "devDependencies": {

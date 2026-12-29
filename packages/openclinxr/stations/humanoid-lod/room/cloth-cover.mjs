@@ -12,8 +12,8 @@
 // clothContactVertices: the rows the builder locks (build.mjs clothContact).
 // countBodyThroughCloth / catalogBodyThroughCloth: the measure the station test compares across tiers.
 import { existsSync, readFileSync } from "node:fs";
-import { readRows } from "./geometry.mjs";
-import { glbFromBytes } from "./glb.mjs";
+import { readRows } from "@station-humanoid-lod-lib/room";
+import { glbFromBytes } from "@station-humanoid-lod-lib/glb";
 
 const POSE_FIXTURE = new URL("./cast-poses.fixture.json", import.meta.url);
 

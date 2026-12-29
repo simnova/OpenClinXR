@@ -1,0 +1,15 @@
+{
+  "entrypoints": {
+    ".": [
+      "MESHOPT",
+      "MeshoptSimplifier",
+      "arrayBytes",
+      "decodedView",
+      "glbFromBytes",
+      "loadSharp",
+      "pruneUnusedResources",
+      "serialize",
+      "verifyRepack"
+    ]
+  }
+}

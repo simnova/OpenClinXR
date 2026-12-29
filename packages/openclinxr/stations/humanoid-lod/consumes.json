@@ -49,5 +49,59 @@
         "via": "own-test"
       }
     ]
+  },
+  {
+    "provider": "@station-humanoid-lod-lib/cast-profile",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "buildCastProfile",
+        "kind": "runtime"
+      },
+      {
+        "name": "collectUsedMaterialNames",
+        "kind": "runtime"
+      },
+      {
+        "name": "parseCastProfileArgs",
+        "kind": "runtime"
+      },
+      {
+        "name": "protectedTextureImageIndices",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@station-humanoid-lod-lib/glb",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "decodedView",
+        "kind": "runtime"
+      },
+      {
+        "name": "glbFromBytes",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@station-humanoid-lod-lib/room",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "makeRoomTier",
+        "kind": "runtime"
+      },
+      {
+        "name": "readRows",
+        "kind": "runtime"
+      },
+      {
+        "name": "triangleCount",
+        "kind": "runtime"
+      }
+    ]
   }
 ]

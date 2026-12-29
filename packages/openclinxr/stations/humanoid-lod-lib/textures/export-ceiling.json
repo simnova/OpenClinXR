@@ -1,0 +1,4 @@
+{
+  "ceiling": 1,
+  "notes": "Extracted from @openclinxr/station-humanoid-lod (room/textures.mjs downsample, RI17) with exactly the name prepareTextures in @station-humanoid-lod-lib/room consumes. Shrink only."
+}

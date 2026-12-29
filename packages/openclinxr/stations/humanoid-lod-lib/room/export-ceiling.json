@@ -1,0 +1,4 @@
+{
+  "ceiling": 3,
+  "notes": "Extracted from @openclinxr/station-humanoid-lod (room/geometry.mjs, room/build.mjs makeRoomTier, room/textures.mjs prepareTextures, RI17) with exactly the names the owner station's room/build.mjs (makeRoomTier, triangleCount) and room/cloth-cover.mjs (readRows) consume. Shrink only."
+}

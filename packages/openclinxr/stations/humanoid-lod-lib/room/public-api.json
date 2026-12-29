@@ -1,0 +1,9 @@
+{
+  "entrypoints": {
+    ".": [
+      "makeRoomTier",
+      "readRows",
+      "triangleCount"
+    ]
+  }
+}

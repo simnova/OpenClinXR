@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { MESHOPT, MeshoptSimplifier, arrayBytes, decodedView } from "./glb.mjs";
+import { MESHOPT, MeshoptSimplifier, arrayBytes, decodedView } from "@station-humanoid-lod-lib/glb";
 
 const component = {
   5120: [1, "readInt8", 127], 5121: [1, "readUInt8", 255],
