@@ -342,7 +342,9 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     const sequence = typeof body.sourceEventSequence === "number" && Number.isFinite(body.sourceEventSequence)
       ? body.sourceEventSequence
       : undefined;
-    const authorId = stringField(body.authorId) || context.get("identity").subject;
+    // A signed-in reviewer is always the author; only the local default identity may name one.
+    const identity = context.get("identity");
+    const authorId = (identity === ctx.auth.defaultIdentity && stringField(body.authorId)) || identity.subject;
     const withdrawn = body.status === "withdrawn";
 
     try {
@@ -432,6 +434,10 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
   });
 
   app.get(routeById("list-counterfactual-alternatives").path, async (context) => {
+    // Faculty notes: the learner who owns the attempt does not read them here.
+    if (!hasFacultyAccess(context.get("identity"))) {
+      return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
+    }
     const stationRunId = context.req.param("stationRunId");
     const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
     if (ownershipDenied) {

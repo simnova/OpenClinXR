@@ -202,6 +202,44 @@ describe("counterfactual alternative routes", () => {
     expect(sink.records).toHaveLength(0);
   });
 
+  it("refuses to show faculty notes to the learner who owns the attempt", async () => {
+    const app = compose(memorySink());
+    const { stationRunId, ecgSequence } = await seededRun(app);
+    await app.request(`/sessions/${stationRunId}/counterfactual-alternatives`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: saveBody(ecgSequence, "Faculty note the learner must not read."),
+    });
+    const ownerToken = signAuthToken({
+      identity: { subject: "owner", role: "learner", learnerId: "counterfactual-route-test" },
+      secret: DEFAULT_DEV_AUTH_SECRET,
+    });
+    const headers = { authorization: `Bearer ${ownerToken}` };
+    expect((await app.request(`/sessions/${stationRunId}/review-packet`, { headers })).status).toBe(200);
+
+    const refused = await app.request(`/sessions/${stationRunId}/counterfactual-alternatives`, { headers });
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).not.toContain("Faculty note");
+  });
+
+  it("names the signed-in reviewer as author, whatever name the request gives", async () => {
+    const sink = memorySink();
+    const app = compose(sink);
+    const { stationRunId, ecgSequence } = await seededRun(app);
+    const facultyToken = signAuthToken({
+      identity: { subject: "faculty_jones", role: "faculty" },
+      secret: DEFAULT_DEV_AUTH_SECRET,
+    });
+    const saved = await app.request(`/sessions/${stationRunId}/counterfactual-alternatives`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${facultyToken}` },
+      body: saveBody(ecgSequence, "Signed by the reviewer who is signed in."),
+    });
+    expect(saved.status).toBe(201);
+    expect(sink.records[0]?.authorId).toBe("faculty_jones");
+    expect(sink.records[0]?.alternative.authorId).toBe("faculty_jones");
+  });
+
   it("refuses a source event that is not in the recorded timeline", async () => {
     const sink = memorySink();
     const app = compose(sink);
