@@ -27,7 +27,7 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 - ignore-local-cache: 2787
 - keep-compatibility-input: 24
 - keep-current: 252
-- keep-evidence: 1975
+- keep-evidence: 1974
 - keep-template: 17
 - superseded-record: 4
 
@@ -3924,7 +3924,6 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 - `docs/openclinxr/package-public-surface-reduction/exceptions/psr-c6-xr-actor-dialogue-shrink.json` - keep-evidence; keep; Independently reviewed xr-actor-dialogue shrink root-surface exception (exact measurements).
 - `docs/openclinxr/package-public-surface-reduction/exceptions/psr-c6-xr-dialogue-consumer-split.json` - keep-evidence; keep; Independently reviewed xr-dialogue consumer-split root-surface exception (exact measurements).
 - `docs/openclinxr/package-public-surface-reduction/exceptions/psr-room-chain-wiring.json` - keep-evidence; keep; Independently signed room-chain subpath public-surface candidate and updated exact measurements.
-- `docs/openclinxr/package-public-surface-reduction/raw-inventory.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
 - `docs/openclinxr/peds-humanoid-materialization-handoff-2026-06-04.json` - keep-evidence; keep; Current representative evidence for cleanup, runtime, garment, humanoid, or encounter-factory lanes.
 - `docs/openclinxr/quest-cdp-smoke-enter-vr-iwsdk-2026-08-02.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
 - `docs/openclinxr/quest-cdp-smoke-enter-vr-worn-iwsdk-2026-08-02.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
