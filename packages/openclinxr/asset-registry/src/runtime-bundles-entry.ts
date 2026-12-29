@@ -37,4 +37,6 @@ export {
   resolveRuntimeAssetUrl,
   resolveScenarioActorCast,
   toLearnerRuntimeAssetBundle,
+  type UnstagedCastActor,
+  unstagedCastActors,
 } from "./runtime-bundles.js";

@@ -59,6 +59,30 @@ export function resolveBundleCastActorIds(cast: readonly ScenarioActorCast[]): B
  * slot takes `nurse` by role order, so without this the physician is the one dropped and a learner
  * meets a ward nurse where the case wrote a senior resident.
  */
+/** A cast actor the local bundle does not stage, and why. */
+export type UnstagedCastActor = { actorId: string; role: string; reason: string };
+
+/**
+ * Cast actors the local encounter bundle does NOT stage.
+ *
+ * The bundle stages four slots (patient, clinical, family and the additional
+ * cast slot). A case that casts a fifth person — or a second person for a
+ * single-person slot — would otherwise drop that person with no record: a
+ * learner meets a room missing somebody the case wrote. This names every
+ * cast actor no slot claimed, so the bundle compile can report it as a
+ * warning instead of dropping it silently. It does not stage them.
+ */
+export function unstagedCastActors(cast: readonly ScenarioActorCast[]): UnstagedCastActor[] {
+  const staged = new Set(Object.values(resolveBundleCastActorIds(cast)).filter((id) => id !== ""));
+  return cast
+    .filter((entry) => !staged.has(entry.actorId))
+    .map((entry) => ({
+      actorId: entry.actorId,
+      role: entry.role,
+      reason: `role_${entry.role}_has_no_slot_in_the_local_encounter_bundle_which_stages_patient_clinical_family_and_additional_only`,
+    }));
+}
+
 function additionalCastActorId(cast: readonly ScenarioActorCast[]): string {
   const taken = new Set([
     castActorIdForRoles(cast, ["patient"], ""),

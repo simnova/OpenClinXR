@@ -1,4 +1,4 @@
 {
-  "ceiling": 157,
-  "notes": "147 -> 157 on 2026-12-29 (RI19): the new ./equipment-runtime-asset subpath publishes the equipment freeze builders/resolver consumed in production by factory-stations equipment_generate + equipment-publish. Measured by package-export-surface test."
+  "ceiling": 159,
+  "notes": "147 -> 157 on 2026-12-29 (RI19): the new ./equipment-runtime-asset subpath publishes the equipment freeze builders/resolver consumed in production by factory-stations equipment_generate + equipment-publish. 157 -> 159 same day (RI19 item 2): unstagedCastActors + UnstagedCastActor publish on ./runtime-bundles, consumed by the bundle compile in the same entry. Measured by package-export-surface test."
 }

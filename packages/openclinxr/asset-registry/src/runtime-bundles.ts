@@ -25,7 +25,9 @@ import { buildLocalEncounterActors } from "./bundle-actors.js";
 import { type AuthoredPosture, authoredCasePlacements, type CaseScenarioSource, caseScenarioDocument, postureForSupportSurface } from "./case-actor-placements-mod.js";
 import { placementsWithPersistedCaseIntent, type SupportedPlacementAcceptance } from "./case-intent-placements.js";
 import { caseRealGlbEquipmentFixtures, caseRealGlbEquipmentPlacements } from "./case-runtime-equipment-mod.js";
-import { resolveBundleCastActorIds } from "./cast-actor-ids.js";
+import { resolveBundleCastActorIds, unstagedCastActors } from "./cast-actor-ids.js";
+
+export { unstagedCastActors, type UnstagedCastActor } from "./cast-actor-ids.js";
 import { defaultRuntimeAssetContainerName, missingRuntimeStrings, uniqueRuntimeStrings } from "./runtime-bundle-strings.js";
 import { roomPropsForScenario } from "./runtime-room-props.js";
 
@@ -314,6 +316,11 @@ export type EncounterRuntimeAssetBundle = {
   evidenceGateRefs: EncounterRuntimeEvidenceGateRef[];
   assemblyAuditMetadata: EncounterRuntimeBundleAssemblyAuditMetadata;
   remediationPlanRefs?: EncounterRuntimeRemediationPlanAuditRef[] | undefined;
+  /**
+   * Cast actors the bundle did not stage, named as warnings at compile time.
+   * Absent when every cast actor was staged, so a fully staged bundle is unchanged.
+   */
+  warnings?: string[] | undefined;
   generatedAt: string;
   expiresAt: string | null;
   frozenForEncounter: boolean;
@@ -476,7 +483,7 @@ export type EncounterFactorySummaryContracts = {
 };
 
 export type BuildEncounterDynamicBehaviorCoverageSummaryInput = {
-  learnerRuntimeBundle?: Pick<LearnerRuntimeAssetBundle, "actors" | "sceneManifest" | "scenarioId"> | null | undefined;
+  learnerRuntimeBundle?: Pick<LearnerRuntimeAssetBundle, "actors" | "sceneManifest" | "scenarioId" | "warnings"> | null | undefined;
   requiredActorRoles?: readonly string[] | undefined;
   scenarioId?: string | undefined;
 };
@@ -485,7 +492,7 @@ export type BuildEncounterFactoryDryRunSummaryInput = {
   requestId: string;
   scenarioId: string;
   encounterFactoryInputSummary?: EncounterFactoryInputSummary | undefined;
-  learnerRuntimeBundle?: Pick<LearnerRuntimeAssetBundle, "actors" | "sceneManifest" | "scenarioId"> | null | undefined;
+  learnerRuntimeBundle?: Pick<LearnerRuntimeAssetBundle, "actors" | "sceneManifest" | "scenarioId" | "warnings"> | null | undefined;
   dynamicBehaviorCoverage?: EncounterDynamicBehaviorCoverageSummary | undefined;
   requiredActorRoles?: readonly string[] | undefined;
   actorRoles?: readonly string[] | undefined;
@@ -618,6 +625,7 @@ export type BuildEncounterRuntimeAssetBundleInput = {
   evidenceGateRefs?: EncounterRuntimeEvidenceGateRef[] | undefined;
   assemblyAuditMetadata?: EncounterRuntimeBundleAssemblyAuditMetadata | undefined;
   remediationPlanRefs?: EncounterRuntimeRemediationPlanAuditRef[] | undefined;
+  warnings?: string[] | undefined;
   generatedAt?: string | undefined;
   expiresAt?: string | null | undefined;
 };
@@ -756,6 +764,7 @@ export function buildEncounterRuntimeAssetBundle(
       notEvidenceFor: [...LOCAL_RUNTIME_NOT_EVIDENCE_FOR],
     }),
     equipmentPlacementReport,
+    ...(input.warnings && input.warnings.length > 0 ? { warnings: [...input.warnings] } : {}),
     notEvidenceFor: [...LOCAL_RUNTIME_NOT_EVIDENCE_FOR],
   };
 }
@@ -871,6 +880,7 @@ export function createEdChestPainLocalEncounterRuntimeAssetBundle(
       stationId: input.stationId ?? "ed_chest_pain_station_v1",
       scenario: input.scenario,
     }),
+    warnings: unstagedCastActors(castTable).map((entry) => `cast_actor_not_staged:${entry.actorId}:${entry.role}`),
     generatedAt,
     expiresAt: null,
   });
@@ -922,6 +932,7 @@ export function toLearnerRuntimeAssetBundle(bundle: EncounterRuntimeAssetBundle)
     frozenForEncounter: bundle.frozenForEncounter,
     assemblyAuditMetadata: cloneEncounterRuntimeBundleAssemblyAuditMetadata(bundle.assemblyAuditMetadata),
     notEvidenceFor: bundle.notEvidenceFor,
+    ...(bundle.warnings && bundle.warnings.length > 0 ? { warnings: [...bundle.warnings] } : {}),
     ...(bundle.pedsHumanoidMaterializationHandoff ? { pedsHumanoidMaterializationHandoff: bundle.pedsHumanoidMaterializationHandoff } : {}),
     identityScope: "learner_runtime_opaque_bundle",
   };
@@ -1275,6 +1286,7 @@ export function buildEncounterFactoryDryRunSummary(
     ]),
     warningIds: uniqueRuntimeStrings([
       ...coverageWarningIds,
+      ...(input.learnerRuntimeBundle?.warnings ?? []),
       ...(input.warningIds ?? []),
     ]),
     recommendedNextAction: blockedPendingRuntimeBundle

@@ -166,7 +166,9 @@
       "resolveRuntimeAssetStoreConfig",
       "resolveRuntimeAssetUrl",
       "resolveScenarioActorCast",
-      "toLearnerRuntimeAssetBundle"
+      "toLearnerRuntimeAssetBundle",
+      "UnstagedCastActor",
+      "unstagedCastActors"
     ],
     "./scene-plan-freeze": [
       "FreezeScenePlanInput",
