@@ -1,35 +1,46 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  StubPhysicsAdapter,
-} from "./adapters/stub.js";import {
+  FIXED_DT,
   accumulateFrameTime,
+  appendTickInput,
   consumeTick,
   createFixedStepAccumulator,
-  FIXED_DT,
-} from "./fixed-step.js";
-import {
-  defaultNotEvidenceFor,
-} from "./index.js";
-import {
-  appendTickInput,
   createInputLog,
+  defaultNotEvidenceFor,
   getTickInput,
+  hashState,
   inputLogLength,
   listTickInputs,
-} from "./input-log.js";
-import {
-  buildDeterministicInputLog,
   replayFromSnapshot,
   replayInputLog,
-} from "./replay.js";
+  type InputLog,
+} from "@openclinxr/physics-touch-contract";
 import {
-  computeSnapshotHash,
-  hashState,
-  serializeState,
-} from "./snapshot-hash.js";
-import {
+  StubPhysicsAdapter,
   createStubPhysicsArtifactMeta,
-} from "./types.js";
+} from "./__tests__/stub-adapter.test-support.js";
+
+/** Wrist-only log, tick 0..numTicks, x advancing 0.1 per tick. */
+function wristLog(numTicks: number): InputLog {
+  let log = createInputLog();
+  for (let tick = 0; tick <= numTicks; tick++) {
+    log = appendTickInput(log, {
+      tick,
+      handedness: "right",
+      jointPoses: [
+        {
+          jointId: "wrist",
+          position: { x: 0.1 * tick, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+      ],
+      pinchStrength: 0,
+      contactRegionId: null,
+    });
+  }
+  return log;
+}
 
 // ---------------------------------------------------------------------------
 // C1 — Fixed step
@@ -206,11 +217,11 @@ describe("input-log (C2)", () => {
 // C3 — Snapshot hash
 // ---------------------------------------------------------------------------
 describe("snapshot-hash (C3)", () => {
-  it("serializes state deterministically (sorted keys)", () => {
-    const state = { b: 2, a: 1, c: [3, 2, 1] };
-    const bytes = serializeState(state);
-    const json = Buffer.from(bytes).toString("utf-8");
-    expect(json).toBe('{"a":1,"b":2,"c":[3,2,1]}');
+  it("serializes state with sorted keys (matches node:crypto SHA-256 of the sorted JSON)", () => {
+    const expected = createHash("sha256")
+      .update('{"a":1,"b":2,"c":[3,2,1]}')
+      .digest("hex");
+    expect(hashState({ b: 2, a: 1, c: [3, 2, 1] })).toBe(expected);
   });
 
   it("produces consistent SHA-256 hex", () => {
@@ -227,10 +238,10 @@ describe("snapshot-hash (C3)", () => {
     expect(h1).not.toBe(h2);
   });
 
-  it("computeSnapshotHash works with raw bytes", () => {
-    const bytes = new TextEncoder().encode("hello");
-    const h = computeSnapshotHash(Buffer.from(bytes));
-    expect(h).toHaveLength(64);
+  it("hashes a raw string state (matches node:crypto SHA-256 of its JSON form)", () => {
+    const expected = createHash("sha256").update('"hello"').digest("hex");
+    expect(hashState("hello")).toBe(expected);
+    expect(hashState("hello")).toHaveLength(64);
   });
 });
 
@@ -239,7 +250,7 @@ describe("snapshot-hash (C3)", () => {
 // ---------------------------------------------------------------------------
 describe("replay equivalence (C6)", () => {
   it("identical input log replayed twice → identical checksums at every checkpoint", () => {
-    const log = buildDeterministicInputLog(150);
+    const log = wristLog(150);
 
     const adapter1 = new StubPhysicsAdapter();
     const trace1 = replayInputLog(adapter1, log, 30);
@@ -259,7 +270,7 @@ describe("replay equivalence (C6)", () => {
   });
 
   it("after snapshot restore at tick k → same checksums thereafter", () => {
-    const log = buildDeterministicInputLog(150);
+    const log = wristLog(150);
 
     // Run 1: full replay
     const adapter1 = new StubPhysicsAdapter();
@@ -294,7 +305,7 @@ describe("replay equivalence (C6)", () => {
   });
 
   it("checkpoints at the configured interval", () => {
-    const log = buildDeterministicInputLog(100);
+    const log = wristLog(100);
     const adapter = new StubPhysicsAdapter();
     const trace = replayInputLog(adapter, log, 25);
 
@@ -303,7 +314,7 @@ describe("replay equivalence (C6)", () => {
   });
 
   it("different seeds → different checksums (reproducibility per seed)", () => {
-    const log = buildDeterministicInputLog(60);
+    const log = wristLog(60);
 
     const adapter42 = new StubPhysicsAdapter(42);
     const trace42 = replayInputLog(adapter42, log, 30);
@@ -324,8 +335,8 @@ describe("replay equivalence (C6)", () => {
     );
   });
 
-  it("buildDeterministicInputLog produces predictable entries", () => {
-    const log = buildDeterministicInputLog(5);
+  it("wristLog produces predictable entries", () => {
+    const log = wristLog(5);
     expect(log.entries).toHaveLength(6); // 0..5 inclusive
 
     expect(log.entries[0]!.tick).toBe(0);

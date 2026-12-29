@@ -5,9 +5,9 @@
  * Supports snapshot restore at tick k for equivalence verification.
  */
 
-import type { InputLog, PhysicsTickInput, SnapshotChecksum } from "./types.js";
+import type { InputLog, SnapshotChecksum } from "./types.js";
 import { hashState } from "./snapshot-hash.js";
-import type { PhysicsAdapter, PhysicsStateSnapshot } from "./adapters/stub.js";
+import type { PhysicsAdapter, PhysicsStateSnapshot } from "./adapters/physics-adapter.js";
 
 /** Default checkpoint interval: every 30 ticks (C3). */
 export const DEFAULT_CHECKPOINT_INTERVAL = 30;
@@ -29,6 +29,16 @@ export type ReplayTrace = {
   snapshots: Map<number, PhysicsStateSnapshot>;
 };
 
+/** Base64-encode snapshot bytes (browser- and Node-safe; no Buffer). */
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
 /**
  * Replay an input log against a physics adapter.
  * Takes a snapshot every `checkpointInterval` ticks.
@@ -49,9 +59,7 @@ export function replayInputLog(
 
     if (input.tick % checkpointInterval === 0) {
       const snapshotBytes = adapter.takeSnapshotBytes();
-      const sha256 = hashState(
-        Buffer.from(snapshotBytes).toString("base64"),
-      );
+      const sha256 = hashState(bytesToBase64(snapshotBytes));
       checksums.push({ tick: input.tick, sha256 });
       snapshots.set(input.tick, adapter.takeSnapshot());
     }
@@ -86,39 +94,10 @@ export function replayFromSnapshot(
 
     if (input.tick % checkpointInterval === 0) {
       const snapshotBytes = adapter.takeSnapshotBytes();
-      const sha256 = hashState(
-        Buffer.from(snapshotBytes).toString("base64"),
-      );
+      const sha256 = hashState(bytesToBase64(snapshotBytes));
       checksums.push({ tick: input.tick, sha256 });
     }
   }
 
   return { checksums };
-}
-
-/**
- * Build a predictable input log for testing C6 determinism.
- * Every tick gets an input with the tick as the only varying field.
- */
-export function buildDeterministicInputLog(
-  numTicks: number,
-  handedness: PhysicsTickInput["handedness"] = "right",
-): InputLog {
-  const entries: PhysicsTickInput[] = [];
-  for (let tick = 0; tick <= numTicks; tick++) {
-    entries.push({
-      tick,
-      handedness,
-      jointPoses: [
-        {
-          jointId: "wrist",
-          position: { x: 0.1 * tick, y: 0, z: 0 },
-          rotation: { x: 0, y: 0, z: 0, w: 1 },
-        },
-      ],
-      pinchStrength: 0,
-      contactRegionId: null,
-    });
-  }
-  return { entries };
 }

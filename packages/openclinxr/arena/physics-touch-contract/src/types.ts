@@ -100,19 +100,4 @@ export function defaultNotEvidenceFor(): PhysicsArtifactMeta["notEvidenceFor"] {
   ] as const;
 }
 
-/**
- * Factory for stub metadata.
- */
-export function createStubPhysicsArtifactMeta(
-  overrides?: Partial<Omit<PhysicsArtifactMeta, "notEvidenceFor">>,
-): PhysicsArtifactMeta {
-  return {
-    determinismScope: "local",
-    notEvidenceFor: defaultNotEvidenceFor(),
-    generatorVersion: "0.1.0",
-    engineId: "stub",
-    seed: 42,
-    fixedDt: 1 / 60,
-    ...overrides,
-  };
-}
+

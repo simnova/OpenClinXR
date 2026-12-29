@@ -4,7 +4,7 @@ import {
   runtimePromotionAllowed,
   liveEngineProductionAllowed,
   bakedTransformsCaptureAllowed,
-} from "../promotion-gates.js";
+} from "@openclinxr/physics-touch-contract";
 
 describe("promotion gates", () => {
   it("keeps runtimePromotionAllowed false (pre-production fence)", () => {

@@ -1,8 +1,32 @@
 {
   "entrypoints": {
     ".": [
+      "DEFAULT_CHECKPOINT_INTERVAL",
+      "DEFAULT_PALPATION_SITES",
+      "FIXED_DT",
+      "PHYSICS_TOUCH_PROMOTION",
+      "RapierRealAdapter",
+      "accumulateFrameTime",
+      "appendTickInput",
+      "bakedTransformsCaptureAllowed",
+      "buildPalpationInputLog",
+      "consumeTick",
+      "createFixedStepAccumulator",
+      "createInputLog",
       "defaultNotEvidenceFor",
-      "runMeasuredMetrics"
+      "generatePhysicsConfigFromPhenotype",
+      "getTickInput",
+      "hashState",
+      "initRapier",
+      "inputLogLength",
+      "isRapierInitialized",
+      "listTickInputs",
+      "liveEngineProductionAllowed",
+      "rapierEngineVersion",
+      "replayFromSnapshot",
+      "replayInputLog",
+      "runMeasuredMetrics",
+      "runtimePromotionAllowed"
     ]
   }
 }
