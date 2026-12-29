@@ -33,8 +33,11 @@ process.stdin.on("data", (chunk) => {
   }
 });
 `;
+// Node runs the server directly. The tsx command kills a server that takes more than
+// about 60 ms to answer SIGTERM and reports 143, which a loaded machine reaches.
+const TSX_ESM_LOADER = import.meta.resolve("tsx/esm");
 const children: ChildProcess[] = [];
-// C36 Part A: dev-server runs in its own process group so SIGKILL reaches the tsx wrapper's node child and the sidecar.
+// C36 Part A: dev-server runs in its own process group so SIGKILL reaches the server and the sidecar.
 function killGroup(child: ChildProcess | undefined): void {
   if (child?.pid === undefined) return;
   try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
@@ -60,7 +63,7 @@ async function freePort(): Promise<number> {
 }
 async function bootDev(env: Record<string, string>): Promise<{ port: number; lines: string[]; child: ChildProcess; exited: () => number | null | undefined }> {
   const port = await freePort();
-  const child = spawn("../../../node_modules/.bin/tsx", ["src/dev-server.ts"], { cwd: process.cwd(), env: { ...process.env, PORT: String(port), XR_SYNC_INSTANCE: "c34-test", ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const child = spawn(process.execPath, ["--import", TSX_ESM_LOADER, "src/dev-server.ts"], { cwd: process.cwd(), env: { ...process.env, PORT: String(port), XR_SYNC_INSTANCE: "c34-test", ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   children.push(child);
   const lines: string[] = [];
   let code: number | null | undefined;
@@ -138,7 +141,7 @@ describe("xr-sync-server C34 speech availability", () => {
     const script = join(dir, "silent.cjs");
     const pidFile = join(dir, "pid");
     await writeFile(script, SILENT_SCRIPT);
-    const child = spawn("../../../node_modules/.bin/tsx", ["src/dev-server.ts"], { cwd: process.cwd(), env: { ...process.env, PORT: String(await freePort()), XR_SYNC_INSTANCE: "c34-term", XR_SYNC_STT_PYTHON: process.execPath, XR_SYNC_STT_SCRIPT: script, FAKE_PID_FILE: pidFile }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const child = spawn(process.execPath, ["--import", TSX_ESM_LOADER, "src/dev-server.ts"], { cwd: process.cwd(), env: { ...process.env, PORT: String(await freePort()), XR_SYNC_INSTANCE: "c34-term", XR_SYNC_STT_PYTHON: process.execPath, XR_SYNC_STT_SCRIPT: script, FAKE_PID_FILE: pidFile }, stdio: ["ignore", "pipe", "pipe"], detached: true });
     children.push(child);
     let exitCode: number | null | undefined;
     child.on("exit", (c) => { exitCode = c; });

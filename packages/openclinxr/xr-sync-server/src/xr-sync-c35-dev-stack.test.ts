@@ -20,8 +20,11 @@ import { afterEach, describe, expect, it } from "vitest";
 //   BEFORE the sidecar probe (so the refusal is immediate).
 //   Sidecar default python is repo-relative (<repo>/.openclinxr/stt/venv/bin/python), never an absolute machine path; the probe timeout default is 180000 ms.
 const REPO = resolve(process.cwd(), "../../..");
+// Node runs the server directly. The tsx command kills a server that takes more than
+// about 60 ms to answer SIGTERM and reports 143, which a loaded machine reaches.
+const TSX_ESM_LOADER = import.meta.resolve("tsx/esm");
 const children: ChildProcess[] = [];
-// C36 Part A: dev-server runs in its own process group so SIGKILL reaches the tsx wrapper's node child and the sidecar.
+// C36 Part A: dev-server runs in its own process group so SIGKILL reaches the server and the sidecar.
 function killGroup(child: ChildProcess | undefined): void {
   if (child?.pid === undefined) return;
   try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
@@ -46,7 +49,7 @@ async function freePort(): Promise<number> {
 interface Dev { port: number; out: string[]; err: string[]; child: ChildProcess; exitCode: () => number | null | undefined }
 async function spawnDev(env: Record<string, string>, args: string[] = []): Promise<Dev> {
   const port = await freePort();
-  const child = spawn("../../../node_modules/.bin/tsx", [...args, "src/dev-server.ts"], { cwd: process.cwd(), env: { ...process.env, PORT: String(port), XR_SYNC_INSTANCE: "c35-test", XR_SYNC_STT: "off", ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const child = spawn(process.execPath, ["--import", TSX_ESM_LOADER, ...args, "src/dev-server.ts"], { cwd: process.cwd(), env: { ...process.env, PORT: String(port), XR_SYNC_INSTANCE: "c35-test", XR_SYNC_STT: "off", ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   children.push(child);
   const dev: Dev = { port, out: [], err: [], child, exitCode: () => undefined };
   let code: number | null | undefined;
