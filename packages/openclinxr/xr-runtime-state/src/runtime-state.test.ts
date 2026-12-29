@@ -11,9 +11,9 @@ import {
   buildManualPerformanceInputEvidence,
   buildManualPerformanceReproducibility,
   buildReadableVrTextPanelEvidence,
-  buildRuntimeEvidenceConsumerReadiness,
   buildRuntimeEvidencePosture,
   buildRuntimeFrameStats,
+  buildXrRuntimeReadinessDecision,
   buildConversationTurnStateEvidence,
   buildXrTraceActionHandoffEvidence,
   buildXrTraceInteractionEvidenceSummary,
@@ -22,47 +22,36 @@ import {
   createMultiStationExamRuntime,
   createRuntimeStateFromBundle,
   currentExamFormRunStation,
-  deriveRuntimeTraceActionTags,
-  evaluateIwsdkStationMcpSmokeEvidence,
-  evaluateXrExperienceModeReadiness,
   eventTypeForTraceTag,
   examFormRunScenarioSequence,
-  findXrExperienceModeContract,
   formatExamFormRunClock,
   formatManualEvidenceCopyStatus,
   formatStationClock,
-  getDialoguePolicyForActorFromCase,
   handGestureLocomotionOriginMeters,
   handGestureRelativeOffsetMeters,
   isImmersiveFrameEvidenceActive,
-  iwsdkStationMcpSmokeToolOrder,
   iwsdkStationSceneObjectNames,
   iwsdkStationSceneObjects,
   localHandMeshPath,
-  manualPerformanceMetricsFromFrameStats,
   mapHandGestureLocomotionVector,
   meshHandModelProfile,
   meshHandRepresentationKind,
   nextExamFormRunStation,
-  parseBrowserVersionHints,
   persistExamFormRunQueueSnapshot,
   primitiveHandModelProfile,
   primitiveHandRepresentationKind,
   type ActorPlayerRuntimeMetadataSummary,
-  type ExamStationRunQueueSnapshot,
+  type RuntimeEvidencePosture,
   type ReadableVrTextPanelEvidenceSet,
   type RuntimeInteractionEvidence,
   readRuntimeActorEquipmentMaterializationGate,
   remoteActorTurnForTraceTag,
   type SceneAssetEvidence,
-  stationTraceActionTags,
   stepEmotionStateFromCaseMachine,
-  summarizeFrameDeltas,
   summarizeTraceReadiness,
   tickExamFormRunClock,
-  xrExperienceModeContracts,
   xrExperienceModeEvidence,
-} from "./runtime-state.js";
+} from "@openclinxr/xr-runtime-state";
 
 describe("XR runtime state", () => {
   it("creates multi-station exam runtime from blueprint assembly with form clock and station outcomes", async () => {
@@ -108,7 +97,7 @@ describe("XR runtime state", () => {
     expect(run.status).toBe("complete");
     expect(run.stationOutcomes).toHaveLength(2);
 
-    const saved: ExamStationRunQueueSnapshot[] = [];
+    const saved: Array<Awaited<ReturnType<typeof persistExamFormRunQueueSnapshot>>> = [];
     await persistExamFormRunQueueSnapshot(run, {
       saveStationRunQueueSnapshot: (snapshot) => {
         saved.push(snapshot);
@@ -196,7 +185,7 @@ describe("XR runtime state", () => {
   });
 
   it("exposes every required ED trace tag for headset trace controls", () => {
-    expect(stationTraceActionTags).toEqual(edChestPainScenario.requiredTraceTags);
+    expect(createInitialRuntimeState().requiredTraceTags).toEqual(edChestPainScenario.requiredTraceTags);
   });
 
   it("derives runtime trace controls from the selected learner bundle dialogue manifest", () => {
@@ -253,7 +242,7 @@ describe("XR runtime state", () => {
 
     // #106: action set is the station's authored requiredTraceTags (set equality), not a
     // dialogueTurns subset. Partial turns used to shrink the panel; OB still ships ED turns.
-    expect(deriveRuntimeTraceActionTags(bundle)).toEqual([
+    expect(createRuntimeStateFromBundle(bundle).requiredTraceTags).toEqual([
       "work_of_breathing_assessment",
       "inhaler_history",
       "trigger_history",
@@ -302,7 +291,7 @@ describe("XR runtime state", () => {
       },
     } as unknown as LearnerRuntimeAssetBundle;
 
-    const tags = deriveRuntimeTraceActionTags(bundle);
+    const tags = createRuntimeStateFromBundle(bundle).requiredTraceTags;
     expect(tags.length).toBeGreaterThan(0);
     expect(createRuntimeStateFromBundle(bundle).scenarioId).toBe("telehealth_diabetes_health_literacy_v1");
   });
@@ -594,11 +583,7 @@ describe("XR runtime state", () => {
   it("builds audit-only browser reproducibility metadata for copied Quest evidence", () => {
     const userAgent = "Mozilla/5.0 Quest 3 OculusBrowser/146.0.0.19.27.942135376 Chrome/146.0.7680.177";
 
-    expect(parseBrowserVersionHints(userAgent)).toEqual({
-      oculusBrowser: "146.0.0.19.27.942135376",
-      chrome: "146.0.7680.177",
-    });
-    expect(buildManualPerformanceReproducibility({
+    const reproducibility = buildManualPerformanceReproducibility({
       url: "http://localhost:5173/",
       userAgent,
       app: {
@@ -624,7 +609,12 @@ describe("XR runtime state", () => {
         devicePixelRatio: 1.5004,
         visibilityState: "visible",
       },
-    })).toEqual({
+    });
+    expect(reproducibility.browserVersionHints).toEqual({
+      oculusBrowser: "146.0.0.19.27.942135376",
+      chrome: "146.0.7680.177",
+    });
+    expect(reproducibility).toEqual({
       source: "browser_runtime",
       url: "http://localhost:5173/",
       userAgent,
@@ -673,64 +663,6 @@ describe("XR runtime state", () => {
     });
   });
 
-  it("keeps mixed reality as a separate approved lane with its own evidence contract", () => {
-    expect(xrExperienceModeContracts.map((contract) => contract.modeId)).toEqual([
-      "full_vr",
-      "mixed_reality_passthrough",
-    ]);
-
-    expect(findXrExperienceModeContract("mixed_reality_passthrough")).toEqual({
-      modeId: "mixed_reality_passthrough",
-      phaseLabel: "Phase 1 Mixed Reality",
-      requestedSessionMode: "immersive-ar",
-      entryButtonLabel: "Enter Mixed Reality",
-      sharesScenarioTraceContract: true,
-      evidenceLane: "mixed_reality_manual_report",
-      privacySafetyReviewRequired: true,
-      requiredEvidence: [
-        "immersive_ar_session_started",
-        "passthrough_visibility_observed",
-        "foreground_quest_mr_manual_report",
-        "privacy_safety_review_completed",
-        "room_boundary_and_occlusion_comfort_reported",
-      ],
-      prohibitedClaimsUntilReady: [
-        "replacement_for_full_vr",
-        "production_quest_readiness",
-        "passthrough_privacy_readiness",
-        "clinical_room_safety_readiness",
-      ],
-    });
-  });
-
-  it("scores Full VR and mixed reality readiness independently", () => {
-    expect(evaluateXrExperienceModeReadiness({
-      modeId: "full_vr",
-      requestedSessionMode: "immersive-vr",
-      manualReportModeId: "full_vr",
-      sharesScenarioTraceContract: true,
-    })).toEqual({
-      ready: true,
-      blockers: [],
-    });
-
-    expect(evaluateXrExperienceModeReadiness({
-      modeId: "mixed_reality_passthrough",
-      requestedSessionMode: "immersive-ar",
-      manualReportModeId: "full_vr",
-      passthroughObserved: false,
-      privacySafetyReviewed: false,
-      sharesScenarioTraceContract: true,
-    })).toEqual({
-      ready: false,
-      blockers: [
-        "missing_mixed_reality_manual_report",
-        "missing_passthrough_observation",
-        "missing_privacy_safety_review",
-      ],
-    });
-  });
-
   it("plans remote actor turns without embedding hidden scenario facts", () => {
     expect(remoteActorTurnForTraceTag("risk_factor_question")).toEqual({
       actorId: "patient_robert_hayes_v1",
@@ -745,7 +677,7 @@ describe("XR runtime state", () => {
       traceContextTags: ["family_communication"],
     });
 
-    const plannedTurns = stationTraceActionTags.map((tag) => remoteActorTurnForTraceTag(tag)).filter(Boolean);
+    const plannedTurns = createInitialRuntimeState().requiredTraceTags.map((tag) => remoteActorTurnForTraceTag(tag)).filter(Boolean);
     const serializedPlans = JSON.stringify(plannedTurns);
     expect(serializedPlans).not.toContain("walking upstairs");
     expect(serializedPlans).not.toContain("Father died");
@@ -798,7 +730,14 @@ describe("XR runtime state", () => {
       scenarioVersion: edChestPainScenario.version,
       scenarioTitle: edChestPainScenario.title,
       controllerSelectTraceTag: "ecg_request",
-      mcpToolOrder: iwsdkStationMcpSmokeToolOrder,
+      mcpToolOrder: [
+        "xr_get_session_status",
+        "xr_accept_session",
+        "browser_screenshot",
+        "scene_get_hierarchy",
+        "xr_select",
+        "browser_get_console_logs",
+      ],
       blockedUntil: [
         "apps_ui_xr_iwsdk_sidecar_exists_with_exact_iwsdk_versions",
         "iwsdk_agent_tooling_evidence_records_32_tool_inventory",
@@ -817,27 +756,6 @@ describe("XR runtime state", () => {
     expect(plan.steps.find((step) => step.id === "controller-select-trace")?.traceTag).toBe("ecg_request");
   });
 
-  it("scores IWSDK MCP smoke evidence against scene names and controller trace semantics", () => {
-    expect(evaluateIwsdkStationMcpSmokeEvidence({
-      objectNames: [...iwsdkStationSceneObjectNames],
-      traceActionTags: ["ecg_request"],
-    })).toEqual({
-      ready: true,
-      blockers: [],
-    });
-
-    expect(evaluateIwsdkStationMcpSmokeEvidence({
-      objectNames: iwsdkStationSceneObjectNames.filter((name) => name !== iwsdkStationSceneObjects.monitor),
-      traceActionTags: ["history_opqrst"],
-    })).toEqual({
-      ready: false,
-      blockers: [
-        `missing_scene_object:${iwsdkStationSceneObjects.monitor}`,
-        "missing_controller_select_trace_tag:ecg_request",
-      ],
-    });
-  });
-
   it("extracts actor response text from the API result before voice synthesis", () => {
     expect(actorResponseTextFromApiResult({ response: { text: "I feel pressure in my chest." } })).toBe("I feel pressure in my chest.");
     expect(actorResponseTextFromApiResult({ response: { text: "" } })).toBeUndefined();
@@ -845,7 +763,17 @@ describe("XR runtime state", () => {
   });
 
   it("summarizes rolling frame deltas for headset smoke evidence", () => {
-    expect(summarizeFrameDeltas([])).toEqual({
+    const frameStatsInput = {
+      framesObserved: 4,
+      firstFrameAtMs: 1000,
+      latestFrameAtMs: 1233,
+      previewFramesObserved: 1,
+      immersiveFramesObserved: 3,
+      qualitySource: "webxr_animation_loop" as const,
+      isPresenting: true,
+      visibilityState: "visible",
+    };
+    expect(buildRuntimeFrameStats({ ...frameStatsInput, frameDeltasMs: [] })).toMatchObject({
       sampleCount: 0,
       avgFrameMs: null,
       p95FrameMs: null,
@@ -853,7 +781,7 @@ describe("XR runtime state", () => {
       approxFps: null,
     });
 
-    expect(summarizeFrameDeltas([16, 17, 33])).toEqual({
+    expect(buildRuntimeFrameStats({ ...frameStatsInput, frameDeltasMs: [16, 17, 33] })).toMatchObject({
       sampleCount: 3,
       avgFrameMs: 22,
       p95FrameMs: 33,
@@ -1961,7 +1889,15 @@ describe("XR runtime state", () => {
   });
 
   it("keeps runtime evidence consumer readiness blocked when no scaffold can be copied", () => {
-    expect(buildRuntimeEvidenceConsumerReadiness(null)).toMatchObject({
+    const payload = buildManualPerformanceEvidencePayload({
+      manualPerformanceDraft: null,
+      captureSummary: buildManualPerformanceCaptureSummary({
+        draft: undefined,
+        frameStats: undefined,
+        now: 1300,
+      }),
+    });
+    expect(payload.runtimeEvidenceConsumerReadiness).toMatchObject({
       schemaVersion: "openclinxr.ui-xr-runtime-evidence-consumer-readiness.v1",
       source: "runtimeVisualEvidenceCaptureScaffold",
       status: "consumer_blocked",
@@ -2110,7 +2046,12 @@ describe("XR runtime state", () => {
   });
 
   it("derives manual Quest performance metrics from rolling frame stats", () => {
-    expect(manualPerformanceMetricsFromFrameStats({
+    expect(buildManualPerformanceDraft({
+      generatedAt: "2026-05-04T00:00:00.000Z",
+      elapsedSecond: 0,
+      foregroundPageConfirmed: true,
+      traceInteractionPassed: true,
+      frameStats: {
       sampleCount: 3,
       avgFrameMs: 22,
       p95FrameMs: 33,
@@ -2122,7 +2063,8 @@ describe("XR runtime state", () => {
       previewFramesObserved: 1,
       immersiveFramesObserved: 3,
       latestFrameAtMs: 1234.56,
-    })).toEqual({
+      },
+    }).performance).toEqual({
       avgFps: 45.5,
       p95FrameMs: 33,
       minimumObservedFps: 25,
@@ -3217,11 +3159,6 @@ describe("XR runtime state", () => {
   });
 });
 
-import {
-  buildXrRuntimeReadinessDecision,
-  type RuntimeEvidencePosture,
-} from "./runtime-state.js";
-
 describe("buildXrRuntimeReadinessDecision", () => {
   it("keeps learner launch blocked until full VR, live providers, and IWSDK smoke evidence are ready", () => {
     const posture: RuntimeEvidencePosture = {
@@ -3323,14 +3260,20 @@ it("steps emotion state machine stub from peds case triggers (rebalance gen prim
 });
 
 it("gets dialogue policy stub for peds actors from case (rebalance gen primary)", () => {
-  const policy = {
-    actors: [
-      { actorId: "patient_maya_johnson_v1", style: "appeaser", baselineMood: ["frightened"], topicsToAvoid: ["being_rushed"], adverseResponse: "shorter answers" },
-      { actorId: "parent_tara_johnson_v1", style: "angry_family_member", baselineMood: ["anxious"], topicsToAvoid: ["blame_for_delay"], adverseResponse: "louder" },
-    ],
-  };
-  const parentPolicy = getDialoguePolicyForActorFromCase(policy, "parent_tara_johnson_v1");
+  // Reached through the published evidence payload: its scaffold derives the
+  // peds dialogue-policy demo from the case for the peds scenario only.
+  const scaffoldFor = (selectedScenarioId: string) =>
+    buildManualPerformanceEvidencePayload({
+      manualPerformanceDraft: null,
+      captureSummary: buildManualPerformanceCaptureSummary({
+        draft: undefined,
+        frameStats: undefined,
+        now: 1300,
+      }),
+      runtimeSceneManifestEvidence: { selectedScenarioId, manifestId: `${selectedScenarioId}-manifest` } as never,
+    }).runtimeVisualEvidenceCaptureScaffold;
+  const parentPolicy = scaffoldFor("peds_asthma_parent_anxiety_v1")?.pedsDialoguePolicyDemo;
   expect(parentPolicy?.style).toBe("angry_family_member");
   expect(parentPolicy?.topicsToAvoid).toContain("blame_for_delay");
-  expect(getDialoguePolicyForActorFromCase(null, "foo")).toBeNull();
+  expect(scaffoldFor("ed_chest_pain_priority_v1")?.pedsDialoguePolicyDemo ?? null).toBeNull();
 });

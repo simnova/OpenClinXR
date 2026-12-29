@@ -126,16 +126,6 @@ export type IwsdkStationMcpSmokePlan = {
   blockedUntil: string[];
 };
 
-export type IwsdkStationMcpSmokeEvidence = {
-  objectNames: string[];
-  traceActionTags?: string[];
-};
-
-export type IwsdkStationMcpSmokeReadiness = {
-  ready: boolean;
-  blockers: string[];
-};
-
 export type FrameDeltaSummary = {
   sampleCount: number;
   avgFrameMs: number | null;
@@ -1229,8 +1219,6 @@ export type ManualPerformanceDraftInput = {
   immersiveSessionStarted?: boolean;
 };
 
-export type XrExperienceModeId = "full_vr" | "mixed_reality_passthrough";
-
 export type XrExperienceModeEvidence = FullVrExperienceModeEvidence | MixedRealityExperienceModeEvidence;
 
 export type FullVrExperienceModeEvidence = {
@@ -1251,34 +1239,6 @@ export type MixedRealityExperienceModeEvidence = {
   locomotionPosture: "room_scale_with_optional_thumbstick_dolly";
 };
 
-export type XrExperienceModeContract = {
-  modeId: XrExperienceModeId;
-  phaseLabel: XrExperienceModeEvidence["phaseLabel"];
-  requestedSessionMode: XrExperienceModeEvidence["requestedSessionMode"];
-  entryButtonLabel: "Enter Full VR" | "Enter Mixed Reality";
-  sharesScenarioTraceContract: true;
-  evidenceLane: "full_vr_manual_report" | "mixed_reality_manual_report";
-  privacySafetyReviewRequired: boolean;
-  requiredEvidence: string[];
-  prohibitedClaimsUntilReady: string[];
-};
-
-export type XrExperienceModeReadinessEvidence = {
-  modeId: XrExperienceModeId;
-  requestedSessionMode: "immersive-vr" | "immersive-ar";
-  manualReportModeId?: XrExperienceModeId;
-  passthroughObserved?: boolean;
-  privacySafetyReviewed?: boolean;
-  sharesScenarioTraceContract?: boolean;
-};
-
-export type XrExperienceModeReadiness = {
-  ready: boolean;
-  blockers: string[];
-};
-
-export const stationTraceActionTags = [...edChestPainScenario.requiredTraceTags];
-
 export const xrExperienceModeEvidence: FullVrExperienceModeEvidence = {
   modeId: "full_vr",
   phaseLabel: "Phase 1 Full VR",
@@ -1293,52 +1253,6 @@ export const meshHandModelProfile = "mesh" as const;
 export const meshHandRepresentationKind = "mesh" as const satisfies HandRepresentationKind;
 export const primitiveHandModelProfile = "spheres" as const;
 export const primitiveHandRepresentationKind = "primitive_spheres" as const satisfies HandRepresentationKind;
-
-export const xrExperienceModeContracts: XrExperienceModeContract[] = [
-  {
-    modeId: "full_vr",
-    phaseLabel: "Phase 1 Full VR",
-    requestedSessionMode: "immersive-vr",
-    entryButtonLabel: "Enter Full VR",
-    sharesScenarioTraceContract: true,
-    evidenceLane: "full_vr_manual_report",
-    privacySafetyReviewRequired: false,
-    requiredEvidence: [
-      "immersive_vr_session_started",
-      "foreground_quest_manual_report",
-      "controller_or_hand_input_observed",
-      "in_scene_text_readability_confirmed",
-      "comfort_and_frame_pacing_reported",
-    ],
-    prohibitedClaimsUntilReady: [
-      "production_quest_readiness",
-      "controller_latency_readiness",
-      "clinical_text_readability_readiness",
-    ],
-  },
-  {
-    modeId: "mixed_reality_passthrough",
-    phaseLabel: "Phase 1 Mixed Reality",
-    requestedSessionMode: "immersive-ar",
-    entryButtonLabel: "Enter Mixed Reality",
-    sharesScenarioTraceContract: true,
-    evidenceLane: "mixed_reality_manual_report",
-    privacySafetyReviewRequired: true,
-    requiredEvidence: [
-      "immersive_ar_session_started",
-      "passthrough_visibility_observed",
-      "foreground_quest_mr_manual_report",
-      "privacy_safety_review_completed",
-      "room_boundary_and_occlusion_comfort_reported",
-    ],
-    prohibitedClaimsUntilReady: [
-      "replacement_for_full_vr",
-      "production_quest_readiness",
-      "passthrough_privacy_readiness",
-      "clinical_room_safety_readiness",
-    ],
-  },
-];
 
 export function isImmersiveFrameEvidenceActive(input: {
   rendererPresenting: boolean;
@@ -1380,7 +1294,7 @@ export const iwsdkStationSceneObjectNames = Object.values(iwsdkStationSceneObjec
 
 const iwsdkStationMcpSmokePlanHash = "runtime-state:iwsdk-station-mcp-smoke-plan:v1";
 
-export const iwsdkStationMcpSmokeToolOrder: IwsdkStationMcpSmokeTool[] = [
+const iwsdkStationMcpSmokeToolOrder: IwsdkStationMcpSmokeTool[] = [
   "xr_get_session_status",
   "xr_accept_session",
   "browser_screenshot",
@@ -1399,7 +1313,7 @@ export function createInitialRuntimeState(): XrRuntimeState {
   };
 }
 
-export function deriveRuntimeTraceActionTags(
+function deriveRuntimeTraceActionTags(
   bundle: LearnerRuntimeAssetBundle,
   selectedScenarioId?: string,
 ): string[] {
@@ -1594,30 +1508,6 @@ export function buildIwsdkStationMcpSmokePlan(state: XrRuntimeState = createInit
   };
 }
 
-export function findXrExperienceModeContract(modeId: XrExperienceModeId): XrExperienceModeContract {
-  const contract = xrExperienceModeContracts.find((candidate) => candidate.modeId === modeId);
-  if (!contract) {
-    throw new Error(`Unknown XR experience mode: ${modeId}`);
-  }
-  return contract;
-}
-
-export function evaluateXrExperienceModeReadiness(evidence: XrExperienceModeReadinessEvidence): XrExperienceModeReadiness {
-  const contract = findXrExperienceModeContract(evidence.modeId);
-  const blockers = [
-    evidence.requestedSessionMode === contract.requestedSessionMode ? undefined : "requested_session_mode_mismatch",
-    evidence.manualReportModeId === contract.modeId ? undefined : `missing_${contract.evidenceLane}`,
-    evidence.sharesScenarioTraceContract === true ? undefined : "missing_shared_scenario_trace_contract",
-    evidence.modeId === "mixed_reality_passthrough" && evidence.passthroughObserved !== true ? "missing_passthrough_observation" : undefined,
-    contract.privacySafetyReviewRequired && evidence.privacySafetyReviewed !== true ? "missing_privacy_safety_review" : undefined,
-  ].filter((blocker): blocker is string => Boolean(blocker));
-
-  return {
-    ready: blockers.length === 0,
-    blockers,
-  };
-}
-
 export function buildRuntimeEvidencePosture(input: RuntimeEvidencePostureInput): RuntimeEvidencePosture {
   const questBlockers = input.captureSummary?.manualValidationReady === true ? [] : input.captureSummary?.blockers ?? ["missing_manual_performance_draft"];
   const immersiveArKnownUnsupported = input.webXrSupport.immersiveArSupported !== true;
@@ -1758,30 +1648,6 @@ export function buildRuntimeEvidencePosture(input: RuntimeEvidencePostureInput):
   };
 }
 
-export function evaluateIwsdkStationMcpSmokeEvidence(
-  evidence: IwsdkStationMcpSmokeEvidence,
-  requiredSceneObjectNames: readonly string[] = iwsdkStationSceneObjectNames,
-): IwsdkStationMcpSmokeReadiness {
-  const objectNames = new Set(evidence.objectNames.filter((name) => name.trim().length > 0));
-  const traceActionTags = evidence.traceActionTags ? new Set(evidence.traceActionTags) : undefined;
-  const plan = buildIwsdkStationMcpSmokePlan();
-  const missingSceneObjectBlockers = requiredSceneObjectNames
-    .filter((name) => !objectNames.has(name))
-    .map((name) => `missing_scene_object:${name}`);
-  const missingTraceActionBlocker = traceActionTags?.has(plan.controllerSelectTraceTag)
-    ? undefined
-    : `missing_controller_select_trace_tag:${plan.controllerSelectTraceTag}`;
-  const blockers = [
-    ...missingSceneObjectBlockers,
-    ...(missingTraceActionBlocker ? [missingTraceActionBlocker] : []),
-  ];
-
-  return {
-    ready: blockers.length === 0,
-    blockers,
-  };
-}
-
 export function eventTypeForTraceTag(tag: string): string {
   const eventTypes: Record<string, string> = {
     history_opqrst: "learner.history",
@@ -1836,7 +1702,7 @@ export function actorResponseTextFromApiResult(result: unknown): string | undefi
   return text ? text : undefined;
 }
 
-export function summarizeFrameDeltas(frameDeltasMs: number[]): FrameDeltaSummary {
+function summarizeFrameDeltas(frameDeltasMs: number[]): FrameDeltaSummary {
   if (frameDeltasMs.length === 0) {
     return {
       sampleCount: 0,
@@ -2467,7 +2333,7 @@ export function buildRuntimeVisualEvidenceCaptureScaffold(
   };
 }
 
-export function buildRuntimeEvidenceConsumerReadiness(
+function buildRuntimeEvidenceConsumerReadiness(
   scaffold: RuntimeVisualEvidenceCaptureScaffold | null,
 ): RuntimeEvidenceConsumerReadiness {
   const attachments = scaffold?.submitRuntimeVisualEvidenceAttachmentInput.attachments ?? [];
@@ -2611,7 +2477,7 @@ function sanitizeEvidencePathSegment(value: string): string {
   return value.replace(/[^a-zA-Z0-9._:-]+/g, "_");
 }
 
-export function manualPerformanceMetricsFromFrameStats(stats: ManualPerformanceFrameStats): ManualPerformanceMetrics {
+function manualPerformanceMetricsFromFrameStats(stats: ManualPerformanceFrameStats): ManualPerformanceMetrics {
   return {
     avgFps: stats.approxFps,
     p95FrameMs: stats.p95FrameMs,
@@ -2626,7 +2492,7 @@ export function manualPerformanceMetricsFromFrameStats(stats: ManualPerformanceF
   };
 }
 
-export function parseBrowserVersionHints(userAgent: string): ManualPerformanceBrowserVersionHints {
+function parseBrowserVersionHints(userAgent: string): ManualPerformanceBrowserVersionHints {
   return {
     oculusBrowser: userAgent.match(/OculusBrowser\/([^\s]+)/)?.[1] ?? null,
     chrome: userAgent.match(/Chrome\/([^\s]+)/)?.[1] ?? null,
@@ -3635,7 +3501,7 @@ export function stepEmotionStateFromCaseMachine(
   return current || machine.initialEmotion;
 }
 
-export function getDialoguePolicyForActorFromCase(policy: { actors: Array<{ actorId: string; style: string; baselineMood: string[]; topicsToAvoid: string[]; adverseResponse: string }> } | null, actorId: string) {
+function getDialoguePolicyForActorFromCase(policy: { actors: Array<{ actorId: string; style: string; baselineMood: string[]; topicsToAvoid: string[]; adverseResponse: string }> } | null, actorId: string) {
   if (!policy) return null;
   return policy.actors.find((actor) => actor.actorId === actorId) || null;
 }

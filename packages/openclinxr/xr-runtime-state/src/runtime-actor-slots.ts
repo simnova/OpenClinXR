@@ -26,7 +26,7 @@ export const RUNTIME_SLOT_KINDS = [
 export type RuntimeSlotKind = (typeof RUNTIME_SLOT_KINDS)[number];
 
 /** Budget permits four; current bank max humanoids is four (ward). */
-export const MAX_VISIBLE_HUMANOID_SLOTS = 4;
+const MAX_VISIBLE_HUMANOID_SLOTS = 4;
 
 /** Clinical staff class — extendable; not a single-role patch. */
 export const CLINICAL_ROLE_CLASS = [
@@ -156,6 +156,3 @@ export function assignRuntimeActorSlots(
   };
 }
 
-export function filledStagedActorIds(assignment: RuntimeSlotAssignment): string[] {
-  return assignment.stagedActorIds.filter((id) => id.trim().length > 0);
-}

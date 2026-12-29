@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  assignRuntimeActorSlots,
-  filledStagedActorIds,
-  MAX_VISIBLE_HUMANOID_SLOTS,
-} from "./runtime-actor-slots.js";
+import { assignRuntimeActorSlots } from "@openclinxr/xr-runtime-state";
+
+// Filled slots read from the assignment's published stagedActorIds field.
+const filledStagedActorIds = (assignment: ReturnType<typeof assignRuntimeActorSlots>) =>
+  assignment.stagedActorIds.filter((id) => id.trim().length > 0);
 
 describe("assignRuntimeActorSlots (#122)", () => {
   it("never stages the same person twice (oncology / telehealth shape)", () => {
@@ -78,6 +78,13 @@ describe("assignRuntimeActorSlots (#122)", () => {
   });
 
   it("exposes four slot capacity by default", () => {
-    expect(MAX_VISIBLE_HUMANOID_SLOTS).toBe(4);
+    const a = assignRuntimeActorSlots([
+      { actorId: "p", role: "patient" },
+      { actorId: "n", role: "nurse" },
+      { actorId: "f", role: "family" },
+      { actorId: "d1", role: "physician" },
+      { actorId: "d2", role: "consultant" },
+    ]);
+    expect(filledStagedActorIds(a)).toHaveLength(4);
   });
 });
