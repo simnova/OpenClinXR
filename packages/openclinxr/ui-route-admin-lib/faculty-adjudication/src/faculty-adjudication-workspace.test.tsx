@@ -125,7 +125,7 @@ describe("FacultyAdjudicationWorkspace", () => {
     const workspace = await screen.findByLabelText("Faculty adjudication workspace");
     const provenance = await within(workspace).findByLabelText("Actor turn provenance");
     expect(provenance).toHaveTextContent("Reply took 1.8 s");
-    expect(provenance).toHaveTextContent("The scripted fallback was used because the provider timed out.");
+    expect(provenance).toHaveTextContent("A backup reply was used because the first provider did not answer in time.");
     expect(provenance.textContent).not.toContain("Reply took 0");
   });
 });

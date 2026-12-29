@@ -444,7 +444,7 @@ describe("faculty feedback release is explicit, immutable, and learner-safe", ()
     expect(serialized).not.toContain("replyMs");
     expect(serialized).not.toContain("replyFailure");
     expect(serialized).not.toContain("Reply took");
-    expect(serialized).not.toContain("scripted fallback");
+    expect(serialized).not.toContain("backup reply");
 
     const facultyGet = await composed.app.request(RELEASE_PATH);
     expect(facultyGet.status).toBe(200);

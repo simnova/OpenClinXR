@@ -71,9 +71,9 @@ function patientNoteDurableRef(stationRunId: string, submittedAtSecond: number):
 }
 
 const REPLY_FAILURE_SENTENCES = {
-  provider_error: "The scripted fallback was used because the provider failed.",
-  timeout: "The scripted fallback was used because the provider timed out.",
-  guardrail_blocked: "The scripted fallback was used because the guardrail blocked the reply.",
+  provider_error: "A backup reply was used because the first provider failed.",
+  timeout: "A backup reply was used because the first provider did not answer in time.",
+  guardrail_blocked: "A safe stock reply was used because the safety check blocked this question or answer.",
 } as const;
 
 function replyFactsText(replay: {

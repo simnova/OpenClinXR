@@ -43,6 +43,8 @@ export type ActorResponseResult = {
   responseKind: "spoken_actor_response" | "blocked_fallback";
   traceTags: string[];
   provenance: ModelProvenance;
+  /** Set after a failover: the whole wait, failed attempts included. */
+  replyMs?: number;
   replyFailure?: "provider_error" | "timeout" | "guardrail_blocked";
 };
 
