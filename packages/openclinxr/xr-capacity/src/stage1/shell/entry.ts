@@ -1,5 +1,5 @@
 import { WebGLRenderer } from 'three';
-import { createRoom, previewCamera, RENDER_OPTIONS } from '../../stage0/scene.js';
+import { createRoom, previewCamera, RENDER_OPTIONS } from "@xr-capacity-lib/stage0";
 import { prepareDuplexAudio } from '../audio/index.js';
 import { createStage1 } from './controller.js';
 import type { Stage1Metadata } from './types.js';

@@ -1,4 +1,4 @@
-import type { createRecord } from '../../stage0/record.js';
+import type { createRecord } from "@xr-capacity-lib/stage0";
 export type BoundaryLabel = 'warmup-start' | 'sample-start' | 'sample-end';
 export interface BoundaryMarker { mark(label: BoundaryLabel, xrReceiptMs: number): Promise<unknown> }
 export interface BoundaryObservation { label: BoundaryLabel; xrReceiptMs: number; observedAtMs: number; audio: 'not-applicable' | 'pending' | 'acknowledged' | 'failed'; reason: string | null }

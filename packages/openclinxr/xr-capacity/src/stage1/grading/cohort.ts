@@ -1,4 +1,4 @@
-import { gradeCohort, median, quantile } from "../../stage0/reducer.js";
+import { gradeCohort, median, quantile } from "@xr-capacity-lib/stage0";
 import { parseStage1Record } from "./parse.js";
 import { gradeStage1Run, stage1ReleaseReasons } from "./run.js";
 import type { Stage1Distribution, Stage1PairedDescription, Stage1Record, Stage1Release } from "./types.js";

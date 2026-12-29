@@ -1,5 +1,5 @@
 import {WebGLRenderer} from 'three';
-import {createRoom,previewCamera,RENDER_OPTIONS} from '../stage0/scene.js';
+import {createRoom,previewCamera,RENDER_OPTIONS} from "@xr-capacity-lib/stage0";
 import {createController} from './shell.js';
 import {createControllerVisuals} from './visuals.js';
 import type {ControllerMetadata,ControllerMode} from './types.js';

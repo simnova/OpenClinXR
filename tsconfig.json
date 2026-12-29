@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-capacity-lib/stage0"
+    },
+    {
       "path": "./packages/openclinxr/rest-lib/measured-geometry"
     },
     {

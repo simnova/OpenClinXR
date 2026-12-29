@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createRecord } from "../../entrypoints/stage0.js";
+import { createRecord } from "@xr-capacity-lib/stage0";
 import { attachBoundaries } from "../../entrypoints/stage1.js";
-import type { Stage0Metadata } from "../../entrypoints/stage0.js";
+import type { Stage0Metadata } from "@xr-capacity-lib/stage0";
 const metadata: Stage0Metadata = { bundleSha256: 'a'.repeat(64), protocolSha256: 'b'.repeat(64), sceneManifestSha256: 'c'.repeat(64), nonce: 'test-stage1-boundary-0001', protocol: {}, rendererVersion: '0.184.0', foveationRequested: 1, sourceFiles: {} };
 const data = () => createRecord(metadata, 'cohort');
 const put = (d: ReturnType<typeof data>, phase: number, receipt: number) => { const row = new Float64Array(18); row[0] = receipt; row[1] = receipt + 3; row[2] = phase; row[10] = 16; return d.store.put(row, new Float32Array(7), new Float32Array(64)); };

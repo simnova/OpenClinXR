@@ -243,7 +243,6 @@ packages/openclinxr/xr-capacity/src/controller/controller.test.ts
 packages/openclinxr/xr-capacity/src/controller/grade.test.ts
 packages/openclinxr/xr-capacity/src/controller/loop.test.ts
 packages/openclinxr/xr-capacity/src/controller/shell.test.ts
-packages/openclinxr/xr-capacity/src/stage0/reducer.test.ts
 packages/openclinxr/xr-capacity/src/stage1-witnessed/audio/engine-flow.test.ts
 packages/openclinxr/xr-capacity/src/stage1-witnessed/audio/engine.test.ts
 packages/openclinxr/xr-capacity/src/stage1-witnessed/audio/witness-recorder.test.ts

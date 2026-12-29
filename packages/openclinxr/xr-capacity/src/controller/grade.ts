@@ -1,5 +1,5 @@
-import {median,pacing,quantile,validPose} from '../stage0/reducer.js';
-import {sameProfile} from '../stage0/profile.js';
+import {median,pacing,quantile,validPose} from "@xr-capacity-lib/stage0";
+import {sameProfile} from "@xr-capacity-lib/stage0";
 import {expectedContent,PROTOCOL_SHA256,CLARIFICATIONS_SHA256,PLAN_SHA256} from './inventory.js';
 import type {ControllerDescriptor,ControllerFrame,ControllerMetadata,ControllerRecord,ControllerRelease,Hand} from './types.js';
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);

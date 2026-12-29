@@ -1,10 +1,10 @@
 import { WebGLRenderer } from 'three';
-import { createSessionLoop } from '../../stage0/loop.js';
-import { initializeSession } from '../../stage0/profile.js';
-import { RENDER_OPTIONS } from '../../stage0/scene.js';
-import type { Admission } from '../../stage0/shell.js';
-import type { createRecord } from '../../stage0/record.js';
-import type { Stage0Release } from '../../stage0/types.js';
+import { createSessionLoop } from "@xr-capacity-lib/stage0";
+import { initializeSession } from "@xr-capacity-lib/stage0";
+import { RENDER_OPTIONS } from "@xr-capacity-lib/stage0";
+import type { Admission } from "@xr-capacity-lib/stage0";
+import type { createRecord } from "@xr-capacity-lib/stage0";
+import type { Stage0Release } from "@xr-capacity-lib/stage0";
 export function createXrLifecycle(data: ReturnType<typeof createRecord>, purpose: 'readiness' | 'cohort', canvas: HTMLCanvasElement, sessionCreated: () => void, closed: () => void) {
   const { record, store, event } = data; const abort = new AbortController(); const timers = new Set<ReturnType<typeof setTimeout>>(); const listeners: (() => void)[] = [];
   let renderer: WebGLRenderer | null = null; let session: XRSession | null = null; let loop: ReturnType<typeof createSessionLoop> | null = null; let disposed = false; let endObserved = false; let finishing: Promise<void> | null = null; let started = false;

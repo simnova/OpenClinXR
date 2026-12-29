@@ -1,5 +1,5 @@
-import { createRecord } from '../../stage0/record.js';
-import type { Admission } from '../../stage0/shell.js';
+import { createRecord } from "@xr-capacity-lib/stage0";
+import type { Admission } from "@xr-capacity-lib/stage0";
 import type { DuplexAudioHandle, DuplexAudioOwnership, DuplexAudioRecord, PrepareDuplexAudioOptions } from '../audio/types.js';
 import { normalizeAudioSettings } from '../grading/audio.js';
 import { gradeStage1Run } from '../grading/run.js';

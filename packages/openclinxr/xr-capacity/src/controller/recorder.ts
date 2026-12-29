@@ -1,4 +1,4 @@
-import {createFrameStore} from '../stage0/recorder.js';
+import {createFrameStore} from "@xr-capacity-lib/stage0";
 import type {ControllerEvent,ControllerFrame} from './types.js';
 export const MAXIMUM_RETAINED_CALLBACKS=12000;
 export const EXTRA_COLUMNS=16,EVENT_COLUMNS=7,MAXIMUM_FRAMES=14000,MAXIMUM_EVENTS=256;

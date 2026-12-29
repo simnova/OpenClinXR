@@ -1,7 +1,7 @@
 import { DUPLEX_AUDIO_CONFIG } from "../audio/config.js";
 import type { AudioCounters, AudioHealthWindow, AudioNodeRecord, DuplexAudioRecord } from "../audio/types.js";
-import { createRecord } from "../../stage0/record.js";
-import type { Stage0Frame, Stage0Profile, Stage0Record } from "../../stage0/types.js";
+import { createRecord } from "@xr-capacity-lib/stage0";
+import type { Stage0Frame, Stage0Profile, Stage0Record } from "@xr-capacity-lib/stage0";
 import type { Stage1Record, Stage1Release } from "./types.js";
 
 const hash = "a".repeat(64);

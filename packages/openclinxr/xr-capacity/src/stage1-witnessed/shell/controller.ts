@@ -1,5 +1,5 @@
-import { createRecord } from '../../stage0/record.js';
-import type { Admission } from '../../stage0/shell.js';
+import { createRecord } from "@xr-capacity-lib/stage0";
+import type { Admission } from "@xr-capacity-lib/stage0";
 import { normalizeAudioSettings } from '../../stage1/grading/audio.js';
 import { attachBoundaries } from '../../stage1/shell/boundary.js';
 import { createXrLifecycle } from '../../stage1/shell/xr.js';

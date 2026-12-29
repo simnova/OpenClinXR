@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { initializeSession } from "../entrypoints/stage0.js";
-import { xrPixelProof } from "../entrypoints/stage0.js";
-import { createRecord } from "../entrypoints/stage0.js";
-import { gradeCohort, gradeRun } from "../entrypoints/stage0.js";
-import type { Stage0Frame, Stage0Metadata, Stage0Profile, Stage0Record, Stage0Release } from "../entrypoints/stage0.js";
+import { initializeSession } from "@xr-capacity-lib/stage0";
+import { xrPixelProof } from "@xr-capacity-lib/stage0";
+import { createRecord } from "@xr-capacity-lib/stage0";
+import { gradeCohort, gradeRun } from "@xr-capacity-lib/stage0";
+import type { Stage0Frame, Stage0Metadata, Stage0Profile, Stage0Record, Stage0Release } from "@xr-capacity-lib/stage0";
 const hash = 'a'.repeat(64);
 const metadata: Stage0Metadata = { bundleSha256: hash, protocolSha256: hash, sceneManifestSha256: hash, nonce: 'unique-session-nonce-1', protocol: {}, foveationRequested: 1, rendererVersion: '0.184.0', sourceFiles: {} };
 const profile: Stage0Profile = { selectedTargetHz: 90, targetSelection: 'target-update-accepted', rawSessionFrameRate: 0, actualSessionFrameRate: null, supportedFrameRates: [72, 90], layerKind: 'XRProjectionLayer', layerWidth: 3360, layerHeight: 1760, viewports: [[0, 0, 1680, 1760], [1680, 0, 1680, 1760]], foveationRequested: 1, foveationReadback: 1, framebufferScaleRequested: 1, contextAttributes: { antialias: true }, configuredSamples: 4, boundFramebufferSamples: 4, enabledFeatures: ['local-floor', 'viewer'], availabilityMask: ['actualSessionFrameRate'] };

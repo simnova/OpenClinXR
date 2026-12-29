@@ -1,4 +1,4 @@
-import { gradeRun } from "../../stage0/reducer.js";
+import { gradeRun } from "@xr-capacity-lib/stage0";
 import { gradeWitnessedAudio } from "./audio.js";
 import { parseWitnessedStage1Record } from "./parse.js";
 import type { WitnessedStage1Release } from "./types.js";

@@ -1,8 +1,8 @@
 import { WebGLRenderer } from 'three';
 import { createRecord } from './record.js';
 import { createSessionLoop } from './loop.js';
-import { initializeSession } from '../stage0/profile.js';
-import { RENDER_OPTIONS } from '../stage0/scene.js';
+import { initializeSession } from "@xr-capacity-lib/stage0";
+import { RENDER_OPTIONS } from "@xr-capacity-lib/stage0";
 import type {ControllerMetadata,ControllerMode,ControllerRecord,ControllerRelease} from './types.js';
 import {PROTOCOL_SHA256,CLARIFICATIONS_SHA256,PLAN_SHA256} from './inventory.js';
 export interface Admission { accepted: boolean; admittedAt: number | null; watchdogDeadline: number | null; measurementStarted: false; phase: string; reason: string | null }

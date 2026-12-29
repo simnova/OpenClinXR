@@ -1,6 +1,6 @@
 import type { DuplexAudioOwnership } from "../../stage1/audio/types.js";
 import type { Stage1Mode, Stage1Slot, Stage1ScheduledSlot } from "../../stage1/grading/types.js";
-import type { Stage0Record, Stage0Release } from "../../stage0/types.js";
+import type { Stage0Record, Stage0Release } from "@xr-capacity-lib/stage0";
 import type { WitnessedAudioRecord } from "../audio/types.js";
 
 export type { Stage1Mode, Stage1Slot, Stage1ScheduledSlot } from "../../stage1/grading/types.js";

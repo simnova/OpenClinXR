@@ -1,4 +1,4 @@
-import {clockResolution} from '../stage0/recorder.js';
+import {clockResolution} from "@xr-capacity-lib/stage0";
 import {createControllerStore} from './recorder.js';
 import type {ControllerMetadata,ControllerRecord,ControllerMode} from './types.js';
 export function createRecord(metadata:ControllerMetadata,purpose:ControllerRecord['purpose'],mode:ControllerMode,slot:number|null) {

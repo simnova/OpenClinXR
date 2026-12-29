@@ -1,5 +1,5 @@
 import type { DuplexAudioOwnership, DuplexAudioRecord } from "../audio/types.js";
-import type { Stage0Record, Stage0Release } from "../../stage0/types.js";
+import type { Stage0Record, Stage0Release } from "@xr-capacity-lib/stage0";
 
 export type Stage1Mode = "off" | "duplex";
 export interface Stage1Slot { pair: 1 | 2 | 3; position: 1 | 2; nonce: string }

@@ -1,8 +1,8 @@
 import { Matrix4, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
-import { counts, createRoom } from '../stage0/scene.js';
-import { layerFacts, profileFacts, sameProfile } from '../stage0/profile.js';
-import type { selectTarget } from '../stage0/profile.js';
-import { xrPixelProof } from '../stage0/proof.js';
+import { counts, createRoom } from "@xr-capacity-lib/stage0";
+import { layerFacts, profileFacts, sameProfile } from "@xr-capacity-lib/stage0";
+import type { selectTarget } from "@xr-capacity-lib/stage0";
+import { xrPixelProof } from "@xr-capacity-lib/stage0";
 import type { createRecord } from './record.js';
 import type {ControllerRelease} from './types.js';
 import {createControllerInput} from './input.js';

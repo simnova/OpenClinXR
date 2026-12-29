@@ -1,7 +1,7 @@
 import { WebGLRenderer } from 'three';
-import { createStage0 } from './shell.js';
-import { createRoom, previewCamera, RENDER_OPTIONS } from './scene.js';
-import type { Stage0Metadata } from './types.js';
+import { createStage0 } from "@xr-capacity-lib/stage0";
+import { createRoom, previewCamera, RENDER_OPTIONS } from "@xr-capacity-lib/stage0";
+import type { Stage0Metadata } from "@xr-capacity-lib/stage0";
 const node = document.querySelector('#stage0-metadata'); if (!node?.textContent) throw new Error('Missing source metadata');
 const metadata = JSON.parse(node.textContent) as Stage0Metadata; const query = new URLSearchParams(location.search); const purpose = query.get('purpose');
 if (purpose !== 'readiness' && purpose !== 'cohort') throw new Error('Explicit ?purpose=readiness|cohort is required');
