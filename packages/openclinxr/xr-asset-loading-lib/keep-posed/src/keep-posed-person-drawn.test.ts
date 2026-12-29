@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
 import { Bone, BufferAttribute, BufferGeometry, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Skeleton, SkinnedMesh } from "three";
 import { describe, expect, it } from "vitest";
-import { keepPosedPersonDrawn } from "./keep-posed-person-drawn.js";
+import { keepPosedPersonDrawn } from "@xr-asset-loading-lib/keep-posed";
 
 function personWithEye() {
   const head = new Bone();
@@ -33,10 +32,5 @@ describe("keepPosedPersonDrawn", () => {
     keepPosedPersonDrawn(person);
     expect(eye.frustumCulled).toBe(false);
     expect(badge.frustumCulled, "unskinned parts keep the ordinary check").toBe(true);
-  });
-
-  it("is applied to every loaded person", () => {
-    const loader = readFileSync(new URL("./generated-loaders.ts", import.meta.url), "utf8");
-    expect(loader).toContain("keepPosedPersonDrawn(humanoid);\n      actorSlot.add(humanoid);");
   });
 });

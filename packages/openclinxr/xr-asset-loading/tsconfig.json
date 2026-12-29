@@ -56,6 +56,21 @@
     },
     {
       "path": "../xr-scene-cues"
+    },
+    {
+      "path": "../xr-asset-loading-lib/lod-swap"
+    },
+    {
+      "path": "../xr-asset-loading-lib/keep-posed"
+    },
+    {
+      "path": "../xr-asset-loading-lib/skin-high"
+    },
+    {
+      "path": "../xr-asset-loading-lib/load-telemetry"
+    },
+    {
+      "path": "../xr-asset-loading-lib/body-lod"
     }
   ]
 }

@@ -2,12 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera } from "three";
 import type { HumanoidLodCatalog } from "@openclinxr/station-humanoid-lod";
 import {
-  bodyLodTierUrlForVariant,
   createHumanoidBodyLodRuntime,
   readBodyLodQueryConfig,
-  resolveBodyLodAssetVariant,
   resolveBodyLodInitialLoad,
-} from "./body-lod-runtime.js";
+} from "@xr-asset-loading-lib/body-lod";
 
 const catalog: HumanoidLodCatalog = {
   schemaVersion: 1,
@@ -69,27 +67,53 @@ async function drive(
 
 describe("body LOD asset variant selection", () => {
   it("defaults to high, uses OculusBrowser for Quest, and honors the query override", () => {
-    expect(resolveBodyLodAssetVariant("", DESKTOP_UA)).toBe("high");
-    expect(resolveBodyLodAssetVariant("", OCULUS_UA)).toBe("quest");
-    expect(resolveBodyLodAssetVariant("?openclinxrBodyLodAssets=quest", DESKTOP_UA)).toBe("quest");
-    expect(resolveBodyLodAssetVariant("?openclinxrBodyLodAssets=high", OCULUS_UA)).toBe("high");
+    expect(readBodyLodQueryConfig("", DESKTOP_UA).assets).toBe("high");
+    expect(readBodyLodQueryConfig("", OCULUS_UA).assets).toBe("quest");
+    expect(readBodyLodQueryConfig("?openclinxrBodyLodAssets=quest", DESKTOP_UA).assets).toBe("quest");
+    expect(readBodyLodQueryConfig("?openclinxrBodyLodAssets=high", OCULUS_UA).assets).toBe("high");
     expect(readBodyLodQueryConfig("?openclinxrBodyLodAssets=quest", DESKTOP_UA).assets).toBe("quest");
     expect(readBodyLodQueryConfig("", OCULUS_UA).assets).toBe("quest");
     expect(readBodyLodQueryConfig("", DESKTOP_UA).assets).toBe("high");
   });
 
-  it("rewrites only shipped room/approach tier URLs for Quest", () => {
-    const shipped = (path: string) => new URL(`https://example.test/generated-humanoids/lod/actor/tiers/${path}`);
-    expect(bodyLodTierUrlForVariant(shipped("room.glb"), "room", "quest").pathname)
-      .toBe("/generated-humanoids/lod/actor/tiers/room.quest.glb");
-    expect(bodyLodTierUrlForVariant(shipped("approach.glb"), "approach", "quest").pathname)
-      .toBe("/generated-humanoids/lod/actor/tiers/approach.quest.glb");
-    expect(bodyLodTierUrlForVariant(shipped("room.glb"), "room", "high").pathname)
-      .toBe("/generated-humanoids/lod/actor/tiers/room.glb");
-    expect(bodyLodTierUrlForVariant(shipped("full.glb"), "full", "quest").pathname)
-      .toBe("/generated-humanoids/lod/actor/tiers/full.glb");
-    const bundle = new URL("https://api.example.test/scenarios/case/built-bundle/lod/a0/tiers/room.glb");
-    expect(bodyLodTierUrlForVariant(bundle, "room", "quest").href).toBe(bundle.href);
+  it("rewrites only shipped room/approach tier URLs for Quest", async () => {
+    // Reached through the published initial-load resolver (quest sibling
+    // probed via tierExists), with the same shipped/bundle/full cases.
+    const tierExists = vi.fn(async () => true);
+    const loadCatalog = vi.fn(async () => record);
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: FULL, distanceM: 20, search: "", userAgent: OCULUS_UA }, { loadCatalog, tierExists },
+    )).resolves.toEqual({
+      url: "https://example.test/generated-humanoids/lod/actor/tiers/room.quest.glb",
+      tier: 2,
+    });
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: FULL, distanceM: 5.6, search: "", userAgent: OCULUS_UA }, { loadCatalog, tierExists },
+    )).resolves.toEqual({
+      url: "https://example.test/generated-humanoids/lod/actor/tiers/approach.quest.glb",
+      tier: 1,
+    });
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: FULL, distanceM: 20, search: "", userAgent: DESKTOP_UA }, { loadCatalog, tierExists },
+    )).resolves.toEqual({
+      url: "https://example.test/generated-humanoids/lod/actor/tiers/room.glb",
+      tier: 2,
+    });
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: FULL, distanceM: 1, search: "?openclinxrBodyLodAssets=quest", userAgent: OCULUS_UA },
+      { loadCatalog, tierExists },
+    )).resolves.toEqual({ url: FULL, tier: 0 });
+    const bundleCatalog = vi.fn(async () => ({
+      catalog,
+      url: new URL("https://api.example.test/scenarios/case/built-bundle/lod/a0/manifest.json"),
+    }));
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: FULL, distanceM: 20, search: "", userAgent: OCULUS_UA },
+      { loadCatalog: bundleCatalog, tierExists },
+    )).resolves.toEqual({
+      url: "https://api.example.test/scenarios/case/built-bundle/lod/a0/tiers/room.glb",
+      tier: 2,
+    });
   });
 });
 

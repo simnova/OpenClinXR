@@ -219,15 +219,6 @@ packages/openclinxr/voice-gateway/src/actor-turn-execution.test.ts
 packages/openclinxr/voice-gateway/src/barge-in-appends-execution-not-plan.test.ts
 packages/openclinxr/voice-gateway/src/carry-learner-stt-interruption.test.ts
 packages/openclinxr/voice-gateway/src/the-learner-stt-emits-classifier-ready-transcripts.test.ts
-packages/openclinxr/xr-asset-loading/src/asset-loading.test.ts
-packages/openclinxr/xr-asset-loading/src/body-lod-initial.test.ts
-packages/openclinxr/xr-asset-loading/src/body-lod-parallel-initial.test.ts
-packages/openclinxr/xr-asset-loading/src/body-lod-quest-assets.test.ts
-packages/openclinxr/xr-asset-loading/src/body-lod-runtime.test.ts
-packages/openclinxr/xr-asset-loading/src/humanoid-lod-swap.test.ts
-packages/openclinxr/xr-asset-loading/src/keep-posed-person-drawn.test.ts
-packages/openclinxr/xr-asset-loading/src/load-telemetry-runtime.test.ts
-packages/openclinxr/xr-asset-loading/src/skin-high-tier.test.ts
 packages/openclinxr/xr-dialogue/src/actor-turn-playback-coordinator.test.ts
 packages/openclinxr/xr-dialogue/src/failure-distinction.test.ts
 packages/openclinxr/xr-dialogue/src/gnm-anny-expression-transfer.test.ts

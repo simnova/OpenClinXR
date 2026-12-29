@@ -2608,9 +2608,6 @@ importers:
       '@openclinxr/shared-schemas':
         specifier: workspace:*
         version: link:../shared-schemas
-      '@openclinxr/station-humanoid-lod':
-        specifier: workspace:*
-        version: link:../stations/humanoid-lod
       '@openclinxr/xr-capture-evidence':
         specifier: workspace:*
         version: link:../xr-capture-evidence
@@ -2629,6 +2626,21 @@ importers:
       '@openclinxr/xr-scene-cues':
         specifier: workspace:*
         version: link:../xr-scene-cues
+      '@xr-asset-loading-lib/body-lod':
+        specifier: workspace:*
+        version: link:../xr-asset-loading-lib/body-lod
+      '@xr-asset-loading-lib/keep-posed':
+        specifier: workspace:*
+        version: link:../xr-asset-loading-lib/keep-posed
+      '@xr-asset-loading-lib/load-telemetry':
+        specifier: workspace:*
+        version: link:../xr-asset-loading-lib/load-telemetry
+      '@xr-asset-loading-lib/lod-swap':
+        specifier: workspace:*
+        version: link:../xr-asset-loading-lib/lod-swap
+      '@xr-asset-loading-lib/skin-high':
+        specifier: workspace:*
+        version: link:../xr-asset-loading-lib/skin-high
       three:
         specifier: 0.184.0
         version: 0.184.0
@@ -2639,6 +2651,118 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-asset-loading-lib/body-lod:
+    dependencies:
+      '@openclinxr/station-humanoid-lod':
+        specifier: workspace:*
+        version: link:../../stations/humanoid-lod
+      '@openclinxr/xr-scene':
+        specifier: workspace:*
+        version: link:../../xr-scene
+      '@xr-asset-loading-lib/lod-swap':
+        specifier: workspace:*
+        version: link:../lod-swap
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-asset-loading-lib/keep-posed:
+    dependencies:
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-asset-loading-lib/load-telemetry:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-asset-loading-lib/lod-swap:
+    dependencies:
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.6(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+
+  packages/openclinxr/xr-asset-loading-lib/skin-high:
+    dependencies:
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
       '@types/three':
         specifier: 'catalog:'
         version: 0.184.0

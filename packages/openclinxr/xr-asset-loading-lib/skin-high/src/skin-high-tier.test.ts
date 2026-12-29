@@ -11,21 +11,14 @@ import {
   Texture,
 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  findSkinMaterials,
-  resetSkinHighIndexCache,
-  resolveSkinTier,
-  SKIN_HIGH_MANIFEST_SCHEMA,
-  skinHighStemFromAssetPath,
-  upgradeHumanoidSkinToHighTier,
-} from "./skin-high-tier.js";
+import { upgradeHumanoidSkinToHighTier } from "@xr-asset-loading-lib/skin-high";
 
 const ASSET_PATH = "/generated-humanoids/mpfb-ob-patient-aisha.glb";
 const STEM = "mpfb-ob-patient-aisha";
 
 function makeManifest(overrides: Record<string, unknown> = {}) {
   return {
-    schema: SKIN_HIGH_MANIFEST_SCHEMA,
+    schema: "openclinxr.skin-high.v1",
     stem: STEM,
     resolution: 4096,
     textures: {
@@ -112,81 +105,101 @@ function windowSkinTier(): Record<string, Record<string, unknown>> {
     .__openClinXrSkinTier;
 }
 
-describe("resolveSkinTier", () => {
-  it("returns standard for OculusBrowser", () => {
-    expect(resolveSkinTier({ search: "", userAgent: "Mozilla/5.0 OculusBrowser/..." })).toBe("standard");
+describe("skin tier resolution through upgradeHumanoidSkinToHighTier", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it("returns high for a desktop Chrome UA", () => {
+  // The tier the upgrade resolves from the page search/UA globals, read back
+  // off its result (standard skips; high reaches the failing fetch).
+  async function tierViaUpgrade(search: string, userAgent: string) {
+    vi.stubGlobal("window", { location: { search } } as never);
+    vi.stubGlobal("navigator", { userAgent } as never);
+    const { material } = makeSkinMaterialWithOldMaps();
+    const result = await upgradeHumanoidSkinToHighTier({
+      humanoid: makeHumanoid(material),
+      assetPath: ASSET_PATH,
+      fetchImpl: (async () => ({ ok: false, status: 404, json: async () => ({}) })) as unknown as typeof fetch,
+    });
+    return result.tier;
+  }
+
+  it("returns standard for OculusBrowser", async () => {
+    expect(await tierViaUpgrade("", "Mozilla/5.0 OculusBrowser/...")).toBe("standard");
+  });
+
+  it("returns high for a desktop Chrome UA", async () => {
     expect(
-      resolveSkinTier({
-        search: "",
-        userAgent:
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0 Safari/537.36",
-      }),
+      await tierViaUpgrade(
+        "",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0 Safari/537.36",
+      ),
     ).toBe("high");
   });
 
   it.each(["standard", "quest", "2k", "STANDARD", "Quest", "2K"])(
     "returns standard for ?skinTier=%s",
-    (value) => {
-      expect(resolveSkinTier({ search: `?skinTier=${value}`, userAgent: "Chrome" })).toBe("standard");
+    async (value) => {
+      expect(await tierViaUpgrade(`?skinTier=${value}`, "Chrome")).toBe("standard");
     },
   );
 
-  it.each(["high", "4k", "HIGH", "4K"])("returns high for ?skinTier=%s", (value) => {
-    expect(resolveSkinTier({ search: `?skinTier=${value}`, userAgent: "Chrome" })).toBe("high");
+  it.each(["high", "4k", "HIGH", "4K"])("returns high for ?skinTier=%s", async (value) => {
+    expect(await tierViaUpgrade(`?skinTier=${value}`, "Chrome")).toBe("high");
   });
 
-  it("lets an explicit override beat the OculusBrowser UA in both directions", () => {
-    expect(
-      resolveSkinTier({ search: "?skinTier=high", userAgent: "Mozilla OculusBrowser/1" }),
-    ).toBe("high");
-    expect(
-      resolveSkinTier({ search: "?skinTier=standard", userAgent: "Mozilla Chrome/130" }),
-    ).toBe("standard");
+  it("lets an explicit override beat the OculusBrowser UA in both directions", async () => {
+    expect(await tierViaUpgrade("?skinTier=high", "Mozilla OculusBrowser/1")).toBe("high");
+    expect(await tierViaUpgrade("?skinTier=standard", "Mozilla Chrome/130")).toBe("standard");
   });
 
-  it("matches loosen param names case-insensitively and falls through on unknown values", () => {
-    expect(resolveSkinTier({ search: "?SKINTIER=4k", userAgent: "Chrome" })).toBe("high");
-    expect(resolveSkinTier({ search: "?skinTier=bogus", userAgent: "OculusBrowser" })).toBe(
-      "standard",
-    );
-    expect(resolveSkinTier({ search: "?skinTier=bogus", userAgent: "Chrome" })).toBe("high");
+  it("matches loosen param names case-insensitively and falls through on unknown values", async () => {
+    expect(await tierViaUpgrade("?SKINTIER=4k", "Chrome")).toBe("high");
+    expect(await tierViaUpgrade("?skinTier=bogus", "OculusBrowser")).toBe("standard");
+    expect(await tierViaUpgrade("?skinTier=bogus", "Chrome")).toBe("high");
   });
 
-  it("reads the default search from window.location", () => {
-    vi.stubGlobal("window", { location: { search: "?skinTier=2k" } } as never);
-    expect(resolveSkinTier({ userAgent: "Chrome" })).toBe("standard");
+  it("reads the default search from window.location", async () => {
+    expect(await tierViaUpgrade("?skinTier=2k", "Chrome")).toBe("standard");
   });
 });
 
-describe("skinHighStemFromAssetPath", () => {
-  it("extracts the stem from a valid mpfb path", () => {
-    expect(skinHighStemFromAssetPath(ASSET_PATH)).toBe(STEM);
-    expect(skinHighStemFromAssetPath("/generated-humanoids/MPFB-Other-Patient.glb")).toBe(
+describe("skinHighStemFromAssetPath through upgradeHumanoidSkinToHighTier", () => {
+  // The stem off the standard-tier result (which never fetches).
+  async function stemViaUpgrade(assetPath: string) {
+    const result = await upgradeHumanoidSkinToHighTier({
+      humanoid: makeHumanoid(new MeshStandardMaterial()),
+      assetPath,
+      tier: "standard",
+    });
+    return result.stem;
+  }
+
+  it("extracts the stem from a valid mpfb path", async () => {
+    expect(await stemViaUpgrade(ASSET_PATH)).toBe(STEM);
+    expect(await stemViaUpgrade("/generated-humanoids/MPFB-Other-Patient.glb")).toBe(
       "MPFB-Other-Patient",
     );
   });
 
-  it("strips query strings and hashes before matching", () => {
-    expect(skinHighStemFromAssetPath(`${ASSET_PATH}?v=3`)).toBe(STEM);
-    expect(skinHighStemFromAssetPath(`${ASSET_PATH}#fragment`)).toBe(STEM);
-    expect(skinHighStemFromAssetPath(`${ASSET_PATH}?v=3#fragment`)).toBe(STEM);
+  it("strips query strings and hashes before matching", async () => {
+    expect(await stemViaUpgrade(`${ASSET_PATH}?v=3`)).toBe(STEM);
+    expect(await stemViaUpgrade(`${ASSET_PATH}#fragment`)).toBe(STEM);
+    expect(await stemViaUpgrade(`${ASSET_PATH}?v=3#fragment`)).toBe(STEM);
   });
 
-  it("returns null for a non-mpfb path and non-GLB / wrong-directory paths", () => {
-    expect(skinHighStemFromAssetPath("/generated-humanoids/anny-patient.glb")).toBeNull();
-    expect(skinHighStemFromAssetPath("/somewhere-else/mpfb-ob-patient-aisha.glb")).toBeNull();
-    expect(skinHighStemFromAssetPath("/generated-humanoids/mpfb-ob-patient-aisha.gltf")).toBeNull();
-    expect(skinHighStemFromAssetPath("")).toBeNull();
+  it("returns null for a non-mpfb path and non-GLB / wrong-directory paths", async () => {
+    expect(await stemViaUpgrade("/generated-humanoids/anny-patient.glb")).toBeNull();
+    expect(await stemViaUpgrade("/somewhere-else/mpfb-ob-patient-aisha.glb")).toBeNull();
+    expect(await stemViaUpgrade("/generated-humanoids/mpfb-ob-patient-aisha.gltf")).toBeNull();
+    expect(await stemViaUpgrade("")).toBeNull();
   });
 });
 
-describe("findSkinMaterials", () => {
-  it("collects mpfb_skin and generic skin materials, deduped, across single and array slots", () => {
-    const skin = new MeshStandardMaterial({ name: "mpfb_skin_body" });
-    const genericSkin = new MeshPhysicalMaterial({ name: "face_skin_review" });
+describe("skin material collection through upgradeHumanoidSkinToHighTier", () => {
+  it("collects mpfb_skin and generic skin materials, deduped, across single and array slots", async () => {
+    const skin = new MeshStandardMaterial({ name: "mpfb_skin_body", map: new Texture() });
+    const genericSkin = new MeshPhysicalMaterial({ name: "face_skin_review", map: new Texture() });
     const hidden = new MeshStandardMaterial({ name: "openclinxr_hidden_skin_scaffold" });
     const clothing = new MeshStandardMaterial({ name: "shirt_cloth" });
     const basic = new MeshBasicMaterial({ name: "mpfb_skin_basic_should_not_match" });
@@ -197,13 +210,20 @@ describe("findSkinMaterials", () => {
     humanoid.add(new Mesh(new BoxGeometry(0.1, 0.1, 0.1), skin));
     humanoid.add(new Mesh(new BoxGeometry(0.1, 0.1, 0.1), basic));
 
-    expect(findSkinMaterials(humanoid)).toEqual([skin, genericSkin]);
+    const created: Texture[] = [];
+    const result = await upgradeHumanoidSkinToHighTier({
+      humanoid,
+      assetPath: ASSET_PATH,
+      tier: "high",
+      fetchImpl: fetchOk(),
+      loadTexture: trackingLoadTexture(created),
+    });
+    expect(result).toMatchObject({ status: "upgraded", appliedMaterials: 2 });
   });
 });
 
 describe("upgradeHumanoidSkinToHighTier", () => {
   beforeEach(() => {
-    resetSkinHighIndexCache();
     vi.stubGlobal("window", { location: { search: "" } } as never);
     vi.stubGlobal("performance", { now: () => 100 } as never);
   });

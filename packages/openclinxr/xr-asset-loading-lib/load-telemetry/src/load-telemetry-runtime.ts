@@ -20,7 +20,7 @@
 // sites in the composition root.
 
 export const LOAD_TELEMETRY_SCHEMA_VERSION = "openclinxr.load-telemetry.v1" as const;
-export const LOAD_TELEMETRY_DIAGNOSTIC_KEY = "__openClinXrLoadTelemetry" as const;
+const LOAD_TELEMETRY_DIAGNOSTIC_KEY = "__openClinXrLoadTelemetry" as const;
 
 export type LoadTelemetryEventKind = "start" | "tierReady" | "fallback" | "error" | "sessionReady";
 export type LoadTelemetryTierInput = string | number;

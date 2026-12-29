@@ -8,11 +8,9 @@
  * its snapshot.
  */
 import { describe, expect, it, vi } from "vitest";
-import {
-  createLoadTelemetryRuntime,
-  LOAD_TELEMETRY_DIAGNOSTIC_KEY,
-  type LoadTelemetryEvent,
-} from "./load-telemetry-runtime.js";
+import { createLoadTelemetryRuntime } from "@xr-asset-loading-lib/load-telemetry";
+
+type LoadTelemetryEvent = ReturnType<ReturnType<typeof createLoadTelemetryRuntime>["getSnapshot"]>["events"][number];
 
 function clock(startAt = 1000) {
   let now = startAt;
@@ -312,7 +310,7 @@ describe("load-telemetry-runtime", () => {
     runtime.recordTierReady({ tier: "room", assetId: "patient" });
     const target: Record<string, unknown> = {};
     const accessor = runtime.attachToWindow(target);
-    expect(LOAD_TELEMETRY_DIAGNOSTIC_KEY).toBe("__openClinXrLoadTelemetry");
+    expect(Object.keys(target)).toContain("__openClinXrLoadTelemetry");
     expect(target["__openClinXrLoadTelemetry"]).toBe(accessor);
     expect(typeof accessor).toBe("function");
     expect(accessor()).toMatchObject({ tierHitCount: 1, tierHits: { room: 1 } });

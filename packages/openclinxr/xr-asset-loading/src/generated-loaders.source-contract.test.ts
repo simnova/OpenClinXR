@@ -13,4 +13,8 @@ describe("generated-loaders source contract", () => {
     expect(loaderSource).toContain("ctx.resolveEffectiveVerticalOffset({");
     expect(loaderSource).toContain("humanoid.position.set(0, effectiveVerticalOffset, 0)");
   });
+  it("keeps every loaded person drawn", () => {
+    const loaderSource = readFileSync(new URL("./generated-loaders.ts", import.meta.url), "utf8");
+    expect(loaderSource).toContain("keepPosedPersonDrawn(humanoid);\n      actorSlot.add(humanoid);");
+  });
 });

@@ -2,6 +2,21 @@
   "files": [],
   "references": [
     {
+      "path": "./packages/openclinxr/xr-asset-loading-lib/body-lod"
+    },
+    {
+      "path": "./packages/openclinxr/xr-asset-loading-lib/load-telemetry"
+    },
+    {
+      "path": "./packages/openclinxr/xr-asset-loading-lib/skin-high"
+    },
+    {
+      "path": "./packages/openclinxr/xr-asset-loading-lib/keep-posed"
+    },
+    {
+      "path": "./packages/openclinxr/xr-asset-loading-lib/lod-swap"
+    },
+    {
       "path": "./packages/openclinxr/xr-actor-dialogue-lib/initial-dialogue"
     },
     {

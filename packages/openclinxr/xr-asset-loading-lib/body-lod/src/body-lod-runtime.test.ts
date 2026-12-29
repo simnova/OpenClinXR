@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera } from "three";
 import type { HumanoidLodCatalog } from "@openclinxr/station-humanoid-lod";
-import { createHumanoidBodyLodRuntime, readBodyLodQueryConfig } from "./body-lod-runtime.js";
+import { createHumanoidBodyLodRuntime, readBodyLodQueryConfig } from "@xr-asset-loading-lib/body-lod";
 
 const catalog: HumanoidLodCatalog = {
   schemaVersion: 1,

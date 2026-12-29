@@ -76,7 +76,7 @@ function immediateFetch(options: {
 /** Fresh module per test so the page-lifetime catalog index cache starts empty. */
 async function freshRuntimeModule() {
   vi.resetModules();
-  return import("./body-lod-runtime.js");
+  return import("@xr-asset-loading-lib/body-lod");
 }
 
 async function flushMicrotasks() {

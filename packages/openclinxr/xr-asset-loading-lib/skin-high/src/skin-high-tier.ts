@@ -24,7 +24,7 @@ import {
 
 export type SkinTier = "standard" | "high";
 
-export const SKIN_HIGH_MANIFEST_SCHEMA = "openclinxr.skin-high.v1";
+const SKIN_HIGH_MANIFEST_SCHEMA = "openclinxr.skin-high.v1";
 
 export interface SkinHighManifest {
   schema: "openclinxr.skin-high.v1";
@@ -62,7 +62,7 @@ export type UpgradeHumanoidSkinToHighTierResult =
 
 type SkinTierStamp = Record<string, unknown>;
 
-export function resolveSkinTier(input?: { search?: string; userAgent?: string }): SkinTier {
+function resolveSkinTier(input?: { search?: string; userAgent?: string }): SkinTier {
   const search = input?.search
     ?? (typeof window !== "undefined" ? (window.location?.search ?? "") : "");
   let skinTierParam: string | null = null;
@@ -91,7 +91,7 @@ export function resolveSkinTier(input?: { search?: string; userAgent?: string })
   return "high";
 }
 
-export function skinHighStemFromAssetPath(assetPath: string): string | null {
+function skinHighStemFromAssetPath(assetPath: string): string | null {
   if (typeof assetPath !== "string" || assetPath.length === 0) {
     return null;
   }
@@ -108,7 +108,7 @@ export function skinHighStemFromAssetPath(assetPath: string): string | null {
   return stem;
 }
 
-export function findSkinMaterials(
+function findSkinMaterials(
   root: Object3D,
 ): Array<MeshStandardMaterial | MeshPhysicalMaterial> {
   const found: Array<MeshStandardMaterial | MeshPhysicalMaterial> = [];
@@ -204,9 +204,6 @@ function isSkinHighManifest(value: unknown): value is SkinHighManifest {
  */
 const skinHighIndexCache = new Map<string, Promise<ReadonlySet<string>>>();
 
-export function resetSkinHighIndexCache(): void {
-  skinHighIndexCache.clear();
-}
 
 type SkinHighFetch = (url: string, init?: RequestInit) => Promise<Response>;
 

@@ -7,7 +7,7 @@ import {
 import { selectLodTier } from "@openclinxr/xr-scene/lod";
 import { type Camera, type Group, type Object3D, Vector3 } from "three";
 import { createSkinShadeGLTFLoader } from "@openclinxr/xr-scene/skin-shade-loader";
-import { swapHumanoidLodTier } from "./humanoid-lod-swap.js";
+import { swapHumanoidLodTier } from "@xr-asset-loading-lib/lod-swap";
 
 /** Full to 3 m, approach to 7 m, room beyond: no tier change visible at either switch in the 2026-12-15 ED spouse gate (body-lod-gate-capture.ts). */
 export const BODY_LOD_THRESHOLDS_M = [3.0, 7.0] as const;
@@ -136,10 +136,6 @@ function tierIndex(value: number): BodyLodTierIndex {
   return Math.min(2, Math.max(0, Math.trunc(value))) as BodyLodTierIndex;
 }
 
-/** Stem for a shipped actor GLB, or null when the path is not a catalog-candidate actor asset. */
-export function bodyLodAssetStem(assetPath: string): string | null {
-  return actorCatalogIdentity(assetPath)?.stem ?? null;
-}
 
 /** World-space distance from the camera to the slot's head height (slot origin + 1.6 m). Null without a camera. */
 export function spawnDistanceToSlotHeadM(slot: Group, camera: Camera | null | undefined): number | null {
@@ -284,7 +280,7 @@ function pageSearch(explicit?: string): string {
  * the OculusBrowser user agent. OpenCloudXR renders server-side on the Mac, so its page user agent
  * is never OculusBrowser and it keeps the high-quality tiers.
  */
-export function resolveBodyLodAssetVariant(search?: string, userAgent?: string): BodyLodAssetVariant {
+function resolveBodyLodAssetVariant(search?: string, userAgent?: string): BodyLodAssetVariant {
   const param = new URLSearchParams(pageSearch(search)).get("openclinxrBodyLodAssets");
   if (param === "quest" || param === "high") return param;
   return /OculusBrowser/u.test(pageUserAgent(userAgent)) ? "quest" : "high";
@@ -296,7 +292,7 @@ const SHIPPED_DISTANT_TIER_PATH = /^\/generated-humanoids\/lod\/[^/]+\/tiers\/(?
  * Quest sibling URL for a shipped room/approach tier, or the URL unchanged. Only catalog URLs under
  * /generated-humanoids/lod/<stem>/tiers/ are rewritten: built-bundle catalogs keep their own tiers.
  */
-export function bodyLodTierUrlForVariant(
+function bodyLodTierUrlForVariant(
   url: URL,
   tier: HumanoidLodTier,
   assets: BodyLodAssetVariant,

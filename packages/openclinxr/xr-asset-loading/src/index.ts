@@ -12,10 +12,10 @@ export {
 } from "./body-lod-browser.js";
 export type {
   BodyLodReadback,
-} from "./body-lod-runtime.js";
+} from "@xr-asset-loading-lib/body-lod";
 export {
   prefetchBodyLodCatalogIndex,
-} from "./body-lod-runtime.js";
+} from "@xr-asset-loading-lib/body-lod";
 export {
   clinicalTouchResponseClipNamesForActor,
   gazeProbeAnimationClipNamesFromGltf,
@@ -35,10 +35,10 @@ export {
 } from "./humanoid-animation.js";
 export type {
   LoadTelemetryBootEvidence,
-} from "./load-telemetry-runtime.js";
+} from "@xr-asset-loading-lib/load-telemetry";
 export {
   createLoadTelemetryRuntime,
-} from "./load-telemetry-runtime.js";
+} from "@xr-asset-loading-lib/load-telemetry";
 export {
   tintGeneratedSceneMaterials,
 } from "./material-tint.js";

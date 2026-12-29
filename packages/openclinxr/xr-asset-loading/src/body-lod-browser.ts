@@ -2,7 +2,7 @@ import {
   createHumanoidBodyLodRuntime,
   readBodyLodQueryConfig,
   type BodyLodReadback,
-} from "./body-lod-runtime.js";
+} from "@xr-asset-loading-lib/body-lod";
 import type { GeneratedHumanoidAnimationSlot } from "@openclinxr/xr-humanoid-animation";
 import type { PerspectiveCamera, WebGLRenderer } from "three";
 

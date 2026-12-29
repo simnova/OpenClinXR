@@ -148,7 +148,7 @@ export function addRoleSpecificHumanoidVisuals(
   }
 }
 
-export function addScenarioSpecificPatientCue(ctx: AssetLoadingContext, humanoid: Group, actorId: string): void {
+function addScenarioSpecificPatientCue(ctx: AssetLoadingContext, humanoid: Group, actorId: string): void {
   const scenarioId = ctx.scenarioId();
   if (scenarioId === "ob_headache_preeclampsia_triage_v1") {
     const pregnancyCue = new Mesh(new SphereGeometry(0.16, 24, 16), new MeshStandardMaterial({ color: 0xe5c3a6, roughness: 0.78 }));
@@ -178,7 +178,7 @@ export function addScenarioSpecificPatientCue(ctx: AssetLoadingContext, humanoid
   }
 }
 
-export function addScenarioSpecificClinicalTeamCue(ctx: AssetLoadingContext, humanoid: Group, actorId: string): void {
+function addScenarioSpecificClinicalTeamCue(ctx: AssetLoadingContext, humanoid: Group, actorId: string): void {
   const scenarioId = ctx.scenarioId();
   if (scenarioId === "ob_headache_preeclampsia_triage_v1") {
     const bpCuffCue = new Mesh(new BoxGeometry(0.2, 0.08, 0.025), new MeshStandardMaterial({ color: 0x1f2937, roughness: 0.72 }));
@@ -195,7 +195,7 @@ export function addScenarioSpecificClinicalTeamCue(ctx: AssetLoadingContext, hum
   }
 }
 
-export function addScenarioSpecificFamilyCue(ctx: AssetLoadingContext, humanoid: Group, actorId: string): void {
+function addScenarioSpecificFamilyCue(ctx: AssetLoadingContext, humanoid: Group, actorId: string): void {
   const scenarioId = ctx.scenarioId();
   if (scenarioId === "oncology_bad_news_family_v1") {
     const tissueCue = new Mesh(new BoxGeometry(0.1, 0.06, 0.03), new MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 }));

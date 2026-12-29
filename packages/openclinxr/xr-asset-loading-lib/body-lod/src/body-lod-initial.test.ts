@@ -2,12 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { Group, Mesh, MeshStandardMaterial, PerspectiveCamera, SphereGeometry } from "three";
 import type { HumanoidLodCatalog } from "@openclinxr/station-humanoid-lod";
 import {
-  bodyLodAssetStem,
   createHumanoidBodyLodRuntime,
   resolveBodyLodInitialLoad,
   spawnDistanceToSlotHeadM,
   tryResolveBodyLodInitialLoadSync,
-} from "./body-lod-runtime.js";
+} from "@xr-asset-loading-lib/body-lod";
 
 const catalog: HumanoidLodCatalog = {
   schemaVersion: 1,
@@ -25,7 +24,7 @@ const catalog: HumanoidLodCatalog = {
 const FULL = "/generated-humanoids/actor.glb";
 const MANIFEST = "https://example.test/generated-humanoids/lod/actor/manifest.json";
 const record = { catalog, url: new URL(MANIFEST) };
-const stubCatalog = () => vi.fn(async () => record);
+const stubCatalog = () => vi.fn(async (_url: string) => record);
 
 function actor(initialTier?: unknown) {
   const root = new Group();
@@ -53,12 +52,26 @@ async function settle() {
 }
 
 describe("body LOD initial load", () => {
-  it("stems only shipped actor GLBs", () => {
-    expect(bodyLodAssetStem("/generated-humanoids/mpfb-gown-ed-robert-hayes.glb")).toBe(
-      "mpfb-gown-ed-robert-hayes",
+  it("stems only shipped actor GLBs", async () => {
+    // Stem reached through the published initial-load resolver: a catalog
+    // stem loads its per-stem manifest; a non-actor path falls back to full.
+    const loadCatalog = stubCatalog();
+    await resolveBodyLodInitialLoad(
+      { assetPath: "/generated-humanoids/mpfb-gown-ed-robert-hayes.glb", distanceM: 20, search: "" },
+      { loadCatalog },
     );
-    expect(bodyLodAssetStem("/generated-humanoids/actor.glb?cache=1")).toBe("actor");
-    expect(bodyLodAssetStem("/meshes/prop.glb")).toBeNull();
+    expect(loadCatalog.mock.calls[0]?.[0]).toBe(
+      "/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/manifest.json",
+    );
+    const actorCatalog = stubCatalog();
+    await resolveBodyLodInitialLoad(
+      { assetPath: "/generated-humanoids/actor.glb?cache=1", distanceM: 20, search: "" },
+      { loadCatalog: actorCatalog },
+    );
+    expect(actorCatalog.mock.calls[0]?.[0]).toBe("/generated-humanoids/lod/actor/manifest.json");
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: "/meshes/prop.glb", distanceM: 20, search: "" }, { loadCatalog: stubCatalog() },
+    )).resolves.toEqual({ url: "/meshes/prop.glb", tier: 0 });
   });
 
   it("measures spawn distance to slot head height and nulls without a camera", () => {

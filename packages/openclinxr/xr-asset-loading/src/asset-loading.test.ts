@@ -1,8 +1,7 @@
-import { Bone, BoxGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh } from "three";
+import { Bone, BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readSelectedHumanoidSourceComparator, rebindHeadLockedTeeth } from "./generated-loaders.js";
-import { type AssetLoadingContext, addRoleSpecificHumanoidVisuals, loadGeneratedEquipmentIntoSceneSlot, runtimeHumanoidVariantAssetPath, tintGeneratedSceneMaterials } from "./index.js";
-import { tintGeneratedMaterial } from "./material-tint.js";import { addScenarioSpecificClinicalTeamCue, addScenarioSpecificFamilyCue, addScenarioSpecificPatientCue, shouldShowProceduralHumanoidDetailCues } from "./role-visuals.js";
+import { rebindHeadLockedTeeth } from "@xr-asset-loading-lib/lod-swap";
+import { type AssetLoadingContext, addRoleSpecificHumanoidVisuals, loadGeneratedEquipmentIntoSceneSlot, runtimeHumanoidVariantAssetPath, selectedHumanoidSourceComparator, tintGeneratedSceneMaterials } from "@openclinxr/xr-asset-loading";
 
 type LoadSceneSlotOptions = Parameters<typeof loadGeneratedEquipmentIntoSceneSlot>[2];
 
@@ -164,10 +163,10 @@ describe("xr-asset-loading", () => {
   });
 
   it("reads the comparator from the query string", () => {
-    expect(readSelectedHumanoidSourceComparator("?humanoidSourceComparator=peds_anny_real_garment_patient")).toBe(
-      "peds_anny_real_garment_patient",
-    );
-    expect(readSelectedHumanoidSourceComparator("?humanoidSourceComparator=nope")).toBeNull();
+    vi.stubGlobal("window", { location: { search: "?humanoidSourceComparator=peds_anny_real_garment_patient" } } as never);
+    expect(selectedHumanoidSourceComparator()).toBe("peds_anny_real_garment_patient");
+    vi.stubGlobal("window", { location: { search: "?humanoidSourceComparator=nope" } } as never);
+    expect(selectedHumanoidSourceComparator()).toBeNull();
   });
 
   it("routes the default cast through the cast SSOT", () => {
@@ -176,9 +175,17 @@ describe("xr-asset-loading", () => {
   });
 
   it("hides procedural role cues for generated GLB normal runtime", () => {
+    // Reached through the published role-visuals entry: generated_glb hides
+    // procedural cues behind its policy stamp; primitive_fallback adds them.
     const ctx = stubContext();
-    expect(shouldShowProceduralHumanoidDetailCues(ctx, "generated_glb")).toBe(false);
-    expect(shouldShowProceduralHumanoidDetailCues(ctx, "primitive_fallback")).toBe(true);
+    const generated = new Group();
+    addRoleSpecificHumanoidVisuals(ctx, generated, "patient", "generated_glb");
+    expect(generated.userData["openClinXrProceduralRoleCuePolicy"]).toBe(
+      "hidden_for_generated_glb_normal_runtime_to_keep_encounter_view_clean_and_asset_driven",
+    );
+    const primitive = new Group();
+    addRoleSpecificHumanoidVisuals(ctx, primitive, "patient", "primitive_fallback");
+    expect(primitive.children.length).toBeGreaterThan(3);
   });
 
   it("attaches patient role visuals without affordance markers", () => {
@@ -196,13 +203,20 @@ describe("xr-asset-loading", () => {
   });
 
   it("adds scenario patient cues only for known scenarios", () => {
-    const ctx = stubContext({ scenarioId: () => "ob_headache_preeclampsia_triage_v1" });
+    // Reached through the published role-visuals entry (affordance markers
+    // on, so procedural role cues show): the ob patient/clinical scenario
+    // cues are among the children added for each role.
+    const ctx = stubContext({
+      scenarioId: () => "ob_headache_preeclampsia_triage_v1",
+      shouldShowAffordanceMarkers: () => true,
+    });
     const humanoid = new Group();
-    addScenarioSpecificPatientCue(ctx, humanoid, "patient");
-    expect(humanoid.children.length).toBe(1);
-    addScenarioSpecificClinicalTeamCue(ctx, humanoid, "nurse");
-    addScenarioSpecificFamilyCue(ctx, humanoid, "family");
-    expect(humanoid.children.length).toBeGreaterThanOrEqual(1);
+    addRoleSpecificHumanoidVisuals(ctx, humanoid, "patient");
+    expect(humanoid.children.some((child) => child.name.includes("ob-pregnancy-abdomen-silhouette-cue"))).toBe(true);
+    const afterPatient = humanoid.children.length;
+    addRoleSpecificHumanoidVisuals(ctx, humanoid, "nurse");
+    addRoleSpecificHumanoidVisuals(ctx, humanoid, "family");
+    expect(humanoid.children.length).toBeGreaterThan(afterPatient);
   });
 
   it("hides semantic role overlays unless affordance markers show", () => {
@@ -217,12 +231,17 @@ describe("xr-asset-loading", () => {
   });
 
   it("tints cloned materials without mutating the source", () => {
+    // Reached through the published scene tint: the mesh's material is
+    // replaced by a clone, leaving the source material object untouched.
     const material = new MeshStandardMaterial({ color: 0xffffff });
-    const tinted = tintGeneratedMaterial(material, new Color(0x000000));
-    expect(tinted).not.toBe(material);
+    const mesh = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), material);
     const group = new Group();
-    tintGeneratedSceneMaterials(group, 0xff0000);
-    expect(group.children.length).toBe(0);
+    group.add(mesh);
+    tintGeneratedSceneMaterials(group, 0x000000);
+    expect(mesh.material).not.toBe(material);
+    const empty = new Group();
+    tintGeneratedSceneMaterials(empty, 0xff0000);
+    expect(empty.children.length).toBe(0);
   });
 });
 

@@ -24,9 +24,9 @@ import {
   tryResolveBodyLodInitialLoadSync,
   type BodyLodInitialLoad,
   type BodyLodTierIndex,
-} from "./body-lod-runtime.js";
-import { rebindHeadLockedTeeth } from "./rebind-head-locked-teeth.js";
-import { upgradeHumanoidSkinToHighTier } from "./skin-high-tier.js";
+} from "@xr-asset-loading-lib/body-lod";
+import { rebindHeadLockedTeeth } from "@xr-asset-loading-lib/lod-swap";
+import { upgradeHumanoidSkinToHighTier } from "@xr-asset-loading-lib/skin-high";
 
 export { rebindHeadLockedTeeth };
 
@@ -34,7 +34,7 @@ import { addGeneratedHumanoidRuntimeCues } from "./generated-humanoid-runtime-cu
 import { addRoleSpecificHumanoidVisuals } from "./role-visuals.js";
 import type { AssetLoadingContext, HumanoidSourceComparator } from "./types.js";
 import { runtimeHumanoidVariantAssetPath } from "./variant-paths.js";
-import { keepPosedPersonDrawn } from "./keep-posed-person-drawn.js";
+import { keepPosedPersonDrawn } from "@xr-asset-loading-lib/keep-posed";
 
 /** Minimal GLTF shape the humanoid compose path reads (scene graph + clip list). */
 type LoadedHumanoidGltf = { scene: Group; animations: unknown[] };
@@ -57,7 +57,7 @@ export type LoadHumanoidOptions = {
   } | undefined;
 };
 
-export function readSelectedHumanoidSourceComparator(search: string): HumanoidSourceComparator {
+function readSelectedHumanoidSourceComparator(search: string): HumanoidSourceComparator {
   const selected = new URLSearchParams(search).get("humanoidSourceComparator")?.trim();
   return selected === "mpfb_ob_patient" || selected === "reom_local_fitted_garment_patient" || selected === "peds_anny_mpfb2_eye_rig_patient" || selected === "peds_anny_school_age_mpfb2_eye_patient" || selected === "peds_anny_comfy_masked_skin" || selected === "peds_anny_real_garment_patient" || selected === "peds_anny_real_garment_parent" || selected === "peds_anny_real_garment_nurse" || selected === "ed_anny_real_garment_patient" ? selected : null;
 }

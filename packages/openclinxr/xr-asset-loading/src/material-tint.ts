@@ -52,7 +52,7 @@ function isShippedMpfbAuthoredMaterial(name: string): boolean {
     || name.startsWith("mat_openclinxr_hm08_");
 }
 
-export function tintGeneratedMaterial(material: Mesh["material"], tint: Color): Mesh["material"] {
+function tintGeneratedMaterial(material: Mesh["material"], tint: Color): Mesh["material"] {
   if (!(material instanceof MeshStandardMaterial)) {
     return material;
   }

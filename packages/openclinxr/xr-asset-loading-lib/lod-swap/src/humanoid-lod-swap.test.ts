@@ -12,7 +12,7 @@ import {
   SkinnedMesh,
   Texture,
 } from "three";
-import { swapHumanoidLodTier } from "./humanoid-lod-swap.js";
+import { swapHumanoidLodTier } from "@xr-asset-loading-lib/lod-swap";
 
 function geometry(morphNames: string[]): BufferGeometry {
   const result = new BufferGeometry();
