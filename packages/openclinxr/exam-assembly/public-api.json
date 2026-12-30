@@ -31,7 +31,6 @@
       "evaluateScenarioVersionDrift",
       "examFormRunNotEvidenceFor",
       "nextExamFormRunStation",
-      "parseExamFormRunState",
       "parseExamStationRunQueueScenarioIds",
       "persistExamStationRunQueueSnapshot",
       "resumeExamFormRun",

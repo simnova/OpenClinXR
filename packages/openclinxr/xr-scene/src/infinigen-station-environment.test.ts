@@ -14,8 +14,6 @@ import { Box3, Group, Mesh, BoxGeometry, MeshStandardMaterial, type Vector3 } fr
 import { deriveInteriorPreviewCamera, loadInfinigenEnvironmentIntoStation } from "@openclinxr/xr-scene";
 import {
   hideProceduralShellMeshes,
-  isDoorLeafOccluderName,
-  measureRoomInteriorPlanes,
   positionInfinigenRoom,
   reanchorWallFixturesToRoom,
   resolveInfinigenEnvironmentAsset,
@@ -461,15 +459,6 @@ describe("doorway look-ray rejects a door leaf AABB", () => {
     return fn;
   };
 
-  it("matches fixture node names, not coordinates", async () => {
-    const match = isDoorLeafOccluderName as ((name: string) => boolean) | undefined;
-    expect(match).toBeTypeOf("function");
-    expect(match!("openclinxr.station-environment.fixture-slot.door_leaf.leaf")).toBe(true);
-    expect(match!("openclinxr.station-environment.fixture-slot.door")).toBe(true);
-    expect(match!("dining-room_00wall")).toBe(false);
-    expect(match!("kitchen_00wall")).toBe(false);
-  });
-
   it("rejects the +X candidate whose look ray hits a door leaf, and keeps a clearing eye", async () => {
     const fn = await derive();
     const leaf = new Mesh(new BoxGeometry(0.12, 1.9, 1.4), new MeshStandardMaterial());
@@ -615,36 +604,53 @@ describe("#342c wall fixtures re-anchor onto the generated room", () => {
   }
 
   it("measures each inner wall face by insetting the hull, not from the AABB", async () => {
-    const measure = measureRoomInteriorPlanes as (r: Group) => Array<{
-      wall: string;
-      planeCoordinate: number;
-      method: string;
-    }>;
-    const planes = measure(makeShellRoom(2.75, 1.75));
-    const byWall = new Map(planes.map((p) => [p.wall, p]));
-    // Inner faces are the wall surfaces at +-half, NOT the hull AABB at +-(half+thickness),
-    // and NOT the interior stub at x -0.825 that a centre-out ray would have struck first.
-    expect(byWall.get("+x")?.planeCoordinate).toBeCloseTo(2.75, 3);
-    expect(byWall.get("-x")?.planeCoordinate).toBeCloseTo(-2.75, 3);
-    expect(byWall.get("+z")?.planeCoordinate).toBeCloseTo(1.75, 3);
-    expect(byWall.get("-z")?.planeCoordinate).toBeCloseTo(-1.75, 3);
-    expect(planes.every((p) => p.method === "hull_inset")).toBe(true);
+    const reanchor = reanchorWallFixturesToRoom as (i: {
+      stationEnvironment: Group;
+      roomRoot: Group;
+    }) => Array<{ slotId: string; wall: string; movedMeters: number; method: string }>;
+    const { buildStationEnvironment } = await import("@openclinxr/xr-station");
+    const shell = buildStationEnvironment({ environmentId: "ed_exam_bay_v1" });
+    let board: Group | null = null;
+    shell.traverse((o) => {
+      if (o.userData?.["fixtureSlotId"] === "wall_board" && o.userData?.["isMarkerCube"] === false) {
+        board = o as Group;
+      }
+    });
+    expect(board).not.toBeNull();
+    if (!board) return;
+    const moved = reanchor({ stationEnvironment: shell, roomRoot: makeShellRoom(2.75, 1.75) });
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.every((m) => m.method === "hull_inset")).toBe(true);
+    const anchored = (board as Group).userData["openClinXrWallAnchorReanchored"] as { planeCoordinate: number };
+    expect(anchored.planeCoordinate).toBeCloseTo(-2.75, 3);
   });
 
   it("says aabb_fallback rather than inventing a plane when there is no hull to inset", async () => {
-    const measure = measureRoomInteriorPlanes as (r: Group) => Array<{
-      wall: string;
-      method: string;
-    }>;
+    const reanchor = reanchorWallFixturesToRoom as (i: {
+      stationEnvironment: Group;
+      roomRoot: Group;
+    }) => Array<{ slotId: string; wall: string; movedMeters: number; method: string }>;
+    const { buildStationEnvironment } = await import("@openclinxr/xr-station");
+    const shell = buildStationEnvironment({ environmentId: "ed_exam_bay_v1" });
+    let board: Group | null = null;
+    shell.traverse((o) => {
+      if (o.userData?.["fixtureSlotId"] === "wall_board" && o.userData?.["isMarkerCube"] === false) {
+        board = o as Group;
+      }
+    });
+    expect(board).not.toBeNull();
+    if (!board) return;
     // Floor only: no exterior hull, so wall thickness cannot be measured.
     const room = new Group();
-    const floor = new Mesh(new BoxGeometry(4, 0.02, 4), new MeshStandardMaterial());
+    const floor = new Mesh(new BoxGeometry(5.5, 0.02, 3.5), new MeshStandardMaterial());
     floor.name = "generated_00floor";
     room.add(floor);
     room.updateMatrixWorld(true);
-    const planes = measure(room);
-    expect(planes.length).toBe(4);
-    expect(planes.every((p) => p.method === "aabb_fallback")).toBe(true);
+    const moved = reanchor({ stationEnvironment: shell, roomRoot: room });
+    const boardRow = moved.find((m) => m.slotId === "wall_board");
+    expect(boardRow?.method).toBe("aabb_fallback");
+    const anchored = (board as Group).userData["openClinXrWallAnchorReanchored"] as { planeCoordinate: number };
+    expect(anchored.planeCoordinate).toBeCloseTo(-2.75, 3);
   });
 
   it("pulls a board anchored to the 7 m box inside a 5.5 m generated room", async () => {

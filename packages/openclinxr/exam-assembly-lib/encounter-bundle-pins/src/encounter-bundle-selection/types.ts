@@ -9,9 +9,6 @@ export const examStationEncounterBundlePinNotEvidenceFor = [
   "learner_readiness",
 ] as const;
 
-export type ExamStationEncounterBundlePinNotEvidenceFor =
-  (typeof examStationEncounterBundlePinNotEvidenceFor)[number];
-
 export type PromotedEncounterBundleRuntimeEligibility =
   | "promoted"
   | "blocked"

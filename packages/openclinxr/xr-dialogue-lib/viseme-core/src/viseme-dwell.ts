@@ -64,7 +64,7 @@ const DIALOGUE_PHONEME_TO_ARKIT: Readonly<Record<string, string>> = {
   TH: "TH",
 };
 
-export function mapDialoguePhonemeToArkit(phoneme: string): string {
+function mapDialoguePhonemeToArkit(phoneme: string): string {
   const raw = phoneme.trim();
   if (!raw) return "sil";
   return DIALOGUE_PHONEME_TO_ARKIT[raw] ?? DIALOGUE_PHONEME_TO_ARKIT[raw.toLowerCase()] ?? raw;

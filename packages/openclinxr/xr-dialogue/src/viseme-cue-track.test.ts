@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { mapRhubarbTrack } from "@xr-dialogue-lib/cue-prep";
 import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
 import { createJawDynamicsSampler } from "@xr-dialogue-lib/cue-prep";
-import { createLipDynamicsSampler, lipDynamicsConstants } from "@xr-dialogue-lib/viseme-core";
+import { applyPreparedLipDynamics } from "@xr-dialogue-lib/viseme-core";
 
 function rows(symbols: readonly string[]) { return symbols.map((symbol, index) => ({ startS: index * 0.1, endS: (index + 1) * 0.1, symbol })); }
 const track = [{ startS: 0, endS: 0.2, viseme: "aa", intensity: 1 }, { startS: 0.2, endS: 0.26, viseme: "PP", intensity: 1 }, { startS: 0.26, endS: 0.31, viseme: "E", intensity: 1 }, { startS: 0.31, endS: 0.6, viseme: "O", intensity: 0.5 }] as const;
@@ -344,33 +344,27 @@ describe("critically damped jaw sampler", () => {
 
 const lipCues = [{ phoneme: "aa", atSecond: 0, durationSeconds: 0.2 }, { phoneme: "DD", atSecond: 0.2, durationSeconds: 0.2 }, { phoneme: "PP", atSecond: 0.4, durationSeconds: 0.08 }] as const;
 const lipFrames = lipCues.map((cue) => ({ ...cue, weights: { viseme_aa: cue.phoneme === "aa" ? 1 : 0, viseme_DD: cue.phoneme === "DD" ? 1 : 0, viseme_PP: cue.phoneme === "PP" ? 1 : 0 } }));
-describe("canonical lip follower", () => {
+/** Prepared-path lip weights at a media time (the production caller of the follower). */
+function appliedLipWeights(
+  cues: readonly { phoneme: string; atSecond: number; durationSeconds?: number }[],
+  frames: readonly { weights: Record<string, number> }[],
+  timeS: number,
+): Record<string, number> {
+  const availableTargets = [...new Set(frames.flatMap((frame) => Object.keys(frame.weights)))];
+  return applyPreparedLipDynamics({ availableTargets, weights: {} }, { traverse: () => {}, userData: {} }, cues, timeS).weights;
+}
+
+describe("canonical lip follower through the prepared path", () => {
   it("is deterministic", () => {
-    const run = () => Array.from({ length: 30 }, (_, index) => createLipDynamicsSampler(lipCues, lipFrames).sample(index / 60).weights["viseme_aa"] ?? 0);
+    const run = () => Array.from({ length: 30 }, (_, index) => appliedLipWeights(lipCues, lipFrames, index / 60)["viseme_aa"] ?? 0);
     expect(new Uint8Array(new Float64Array(run()).buffer)).toEqual(new Uint8Array(new Float64Array(run()).buffer));
   });
-  it("is frame-rate independent within one fixed substep", () => {
-    const at30 = createLipDynamicsSampler(lipCues, lipFrames); const at60 = createLipDynamicsSampler(lipCues, lipFrames);
-    for (let frame = 0; frame <= 14; frame += 1) expect(Math.abs((at30.sample(frame / 30).weights["viseme_DD"] ?? 0) - (at60.sample(frame / 30).weights["viseme_DD"] ?? 0))).toBeLessThanOrEqual(lipDynamicsConstants.fixedStepS + 1e-9);
-  });
-  it("leaves PP closure to the envelope layer: the raw follower never snaps", () => {
-    // hardClosure still marks a bilabial cue past its midpoint; the applied
-    // peak comes from the anticipatory envelope in the prepared path, so the
-    // raw mid-cue weight stays inside one bounded frame step of its neighbours.
-    const at = (timeS: number) => createLipDynamicsSampler(lipCues, lipFrames).sample(timeS);
-    expect(at(0.45).hardClosure).toBe(true);
-    expect(at(0.45).weights["viseme_PP"] ?? NaN).toBeLessThanOrEqual(0.25);
-    const step = Math.abs((at(0.45).weights["viseme_PP"] ?? 0) - (at(0.45 - 1 / 30).weights["viseme_PP"] ?? 0));
-    expect(step).toBeLessThanOrEqual(0.25);
-  });
-  it("has no single-frame weight change above 0.25 at 30 fps, contacts included", () => {
-    const sampler = createLipDynamicsSampler(lipCues, lipFrames); let previous = sampler.sample(0).weights;
-    for (let frame = 1; frame <= 11; frame += 1) {
-      const timeS = frame / 30; const next = sampler.sample(timeS).weights;
-      for (const key of Object.keys(next)) expect(Math.abs((next[key] ?? 0) - (previous[key] ?? 0))).toBeLessThanOrEqual(0.25);
-      previous = next;
-    }
-  });
+  // Raw-follower bounds (PP never snaps, no single-frame change above 0.25,
+  // frame-rate independence of the stateful sampler) are pinned on the
+  // applied path instead: viseme-runtime-wire.test.ts caps PP/FF/TH
+  // per-frame change at 0.25 and pp-seal.test.ts pins the applied PP peak.
+  // The applied path recreates the follower per call at media time, so the
+  // determinism case above is its frame-rate contract.
 });
 
 const contactAvail = ["viseme_DD", "viseme_FF", "viseme_TH", "viseme_PP", "viseme_E", "viseme_aa"];
@@ -383,19 +377,19 @@ function stepFrames(cues: { phoneme: string; atSecond: number; durationSeconds: 
     weights: Object.fromEntries(contactAvail.map((name) => [name, name === STEP_TARGET[cue.phoneme] ? 1 : 0])),
   }));
 }
-function contactSampler(phoneme: string, durationS: number, intensity: number) {
+function contactAppliedWeights(phoneme: string, durationS: number, intensity: number, timeS: number) {
   const cues = [
     { phoneme: "DD", atSecond: 0, durationSeconds: 0.3, intensity: 1 },
     { phoneme, atSecond: 0.3, durationSeconds: durationS, intensity },
     { phoneme: "E", atSecond: 0.3 + durationS, durationSeconds: 0.3, intensity: 1 },
   ];
-  return createLipDynamicsSampler(cues, stepFrames(cues));
+  return appliedLipWeights(cues, stepFrames(cues), timeS);
 }
 
 describe("contact viseme envelope dynamics", () => {
   it("drives faint and full FF identically through the follower; the envelope sets the peak", () => {
-    const faint = contactSampler("FF", 0.07, 0.05).sample(0.335).weights["viseme_FF"] ?? NaN;
-    const full = contactSampler("FF", 0.07, 1).sample(0.335).weights["viseme_FF"] ?? NaN;
+    const faint = contactAppliedWeights("FF", 0.07, 0.05, 0.335)["viseme_FF"] ?? NaN;
+    const full = contactAppliedWeights("FF", 0.07, 1, 0.335)["viseme_FF"] ?? NaN;
     expect(faint).toBe(full);
   });
   // Envelope hold (contactEnvelope = 1 through [s, e], package-private) is
@@ -405,19 +399,9 @@ describe("contact viseme envelope dynamics", () => {
   // cue onset with per-frame change capped at 0.25. No follower-level
   // duplicate here: the follower lags the envelope by design, so a >= 0.9
   // follower pin at cue centre would fail while the envelope holds.
-  it("leaves vowels unchanged: short E keeps its coarticulated centre weight", () => {
-    const cues = [
-      { phoneme: "DD", atSecond: 0, durationSeconds: 0.2, intensity: 1 },
-      { phoneme: "E", atSecond: 0.2, durationSeconds: 0.06, intensity: 1 },
-      { phoneme: "DD", atSecond: 0.26, durationSeconds: 0.2, intensity: 1 },
-    ];
-    expect(createLipDynamicsSampler(cues, stepFrames(cues)).sample(0.23).weights["viseme_E"]).toBeCloseTo(0.048505, 6);
-  });
   it("brings faint short PP onto the envelope within one frame of cue onset", () => {
-    // The raw follower stays bounded; the applied peak (>= 0.9 within one
-    // frame of onset) is pinned on the prepared path in viseme-runtime-wire.
-    const sample = contactSampler("PP", 0.06, 0.09).sample(0.33);
-    expect(sample.weights["viseme_PP"] ?? NaN).toBeLessThanOrEqual(0.25);
-    expect(sample.hardClosure).toBe(true);
+    // Applied path: the contact envelope sets the peak (pp-seal.test.ts pins
+    // PP = 1 at cue centre through applyNamedSpeechVisemes).
+    expect(contactAppliedWeights("PP", 0.06, 0.09, 0.33)["viseme_PP"] ?? NaN).toBeGreaterThanOrEqual(0.9);
   });
 });

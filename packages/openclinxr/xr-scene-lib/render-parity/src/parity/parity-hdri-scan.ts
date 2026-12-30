@@ -8,7 +8,6 @@ export {
   brightestDirection,
   brightestFromLuminance,
   buildEnvDirectionSamples,
-  halton,
   hdrLuminanceHalfRgba,
   hdrRgbHalfRgba,
   keyLightFromLuminance,

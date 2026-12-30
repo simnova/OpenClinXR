@@ -62,9 +62,13 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * (`testOnlyFollowingReExports` and kin on `PublicInterfaceScan`): there,
  * `export ... from` never counts and an import-then-re-export counts only when
  * the local binding is referenced elsewhere, while a downstream import of a
- * re-exported name still resolves to the origin and counts. The gated lists
- * above remain the enforced contract; the advisory lists are reported, not
- * baselined. A symbol
+ * re-exported name still resolves to the origin and counts. In those lists
+ * a name a published declaration's signature refers to (parameter, return
+ * or field types, transitively; bodies and self-references excluded) also
+ * counts as used, because a caller outside can need that name to use the
+ * declaration. RI25 made those following lists the enforced clause-A
+ * contract in the archunit test (the gated lists above remain computed
+ * and fixture-proven); the strict following lists stay advisory. A symbol
  * with a test consumer and no non-test consumer (production under `apps/`/`packages/`,
  * or any non-test file under `tools/`) is test-only; a symbol with no consumer at all is
  * unused. The two classes have separate shrink-only baselines (see the archunit test):
@@ -171,8 +175,9 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * the manifest exists and matches this scan, so deleting it cannot silently disable
  * the rule in the real tree.
  *
- * NOT TESTED: symbols reached only through inference (a consumer of an exported function
- * whose return type is an exported type — un-exporting that type does not break
+ * NOT TESTED: symbols reached only through inference with no name in any
+ * published signature (a consumer of an exported function whose inferred
+ * return type is an exported type — un-exporting that type does not break
  * inference, and the package typecheck gates prove it); runtime string references to
  * export names or specifiers built at runtime; `require()` calls; import-type queries
  * (`import("...").T`); files outside `apps/`, `packages/` and `tools/`; HTML scripts
@@ -234,6 +239,7 @@ function htmlModuleRecord(text: string, file: string): ModuleRecord {
     localExports: [],
     hasDefaultExport: false,
     referencedLocalNames: [],
+    signatureTypesByExport: [],
   };
   for (const body of moduleScriptsInHtml(text)) {
     const record = parseModuleRecord(body, file);
@@ -1070,7 +1076,59 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
 
   bareViolations.sort((a, b) => a.file.localeCompare(b.file) || a.specifier.localeCompare(b.specifier));
 
-  const classifyByConsumers = (byOrigin: ConsumerMap): {
+  // Signature credit (RI25): a name a published declaration's signature
+  // refers to — a parameter, return or field type, transitively through
+  // other published declarations' signatures — is used, because a caller
+  // outside can need that name to call the function or construct the type.
+  // Bodies do not count, and a declaration never credits itself.
+  const publishedOriginKeys = new Set<string>();
+  for (const row of publishedRows.values()) {
+    for (const key of row.origins) publishedOriginKeys.add(key);
+  }
+  const signatureRefsByDecl = new Map<string, Set<string>>();
+  for (const [file, record] of records) {
+    if (record.signatureTypesByExport.length === 0) continue;
+    if (isTestFilePath(toPosix(repoRoot, file))) continue;
+    const localOrigins = new Map<string, string>();
+    for (const statement of record.statements) {
+      if (statement.kind !== "import") continue;
+      const { file: target } = resolveSpecifier(ctx, statement.specifier, file);
+      if (target === null) continue;
+      for (const binding of statement.named) {
+        const origin = originForImport(ctx, target, binding.imported);
+        localOrigins.set(binding.localOrExported, `${origin.file}\u0000${origin.name}`);
+      }
+      if (statement.defaultLocal !== null) {
+        const origin = originForImport(ctx, target, "default");
+        localOrigins.set(statement.defaultLocal, `${origin.file}\u0000${origin.name}`);
+      }
+    }
+    for (const { exported, referenced } of record.signatureTypesByExport) {
+      const declKey = `${file}\u0000${exported}`;
+      const refs = signatureRefsByDecl.get(declKey) ?? new Set<string>();
+      for (const name of referenced) refs.add(localOrigins.get(name) ?? `${file}\u0000${name}`);
+      signatureRefsByDecl.set(declKey, refs);
+    }
+  }
+  const signatureCreditedOrigins = new Set<string>();
+  let signatureChanged = true;
+  while (signatureChanged) {
+    signatureChanged = false;
+    for (const [declKey, refs] of signatureRefsByDecl) {
+      if (!publishedOriginKeys.has(declKey) && !signatureCreditedOrigins.has(declKey)) continue;
+      for (const ref of refs) {
+        if (!signatureCreditedOrigins.has(ref)) {
+          signatureCreditedOrigins.add(ref);
+          signatureChanged = true;
+        }
+      }
+    }
+  }
+
+  const classifyByConsumers = (
+    byOrigin: ConsumerMap,
+    signatureCredited: ReadonlySet<string> | null,
+  ): {
     testOnly: TestOnlyExport[];
     unused: { packageName: string; symbol: string }[];
   } => {
@@ -1079,6 +1137,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     for (const row of [...publishedRows.values()].sort(
       (a, b) => a.packageName.localeCompare(b.packageName) || a.symbol.localeCompare(b.symbol),
     )) {
+      if (signatureCredited !== null && [...row.origins].some((key) => signatureCredited.has(key))) continue;
       const consumers = new Map<string, { file: string; kind: "test" | "non-test" }>();
       for (const originKey of row.origins) {
         for (const [consumerKey, consumer] of byOrigin.get(originKey) ?? []) consumers.set(consumerKey, consumer);
@@ -1097,9 +1156,9 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     }
     return { testOnly: testOnlyRows, unused: unusedRows };
   };
-  const { testOnly, unused } = classifyByConsumers(consumersByOrigin);
+  const { testOnly, unused } = classifyByConsumers(consumersByOrigin, null);
   const { testOnly: testOnlyFollowingReExports, unused: unusedFollowingReExports } =
-    classifyByConsumers(consumersByOriginFollowingReExports);
+    classifyByConsumers(consumersByOriginFollowingReExports, signatureCreditedOrigins);
 
   // Strict clause (b): every published symbol of a strict package must have a
   // non-test consumer outside that package (`tools/` files have no owner package
@@ -1187,6 +1246,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     const list = [...consumers.values()];
     const externalProd = list.filter((c) => c.kind === "non-test" && ownerOfRel(c.file) !== row.packageName);
     if (externalProd.length > 0) continue;
+    if ([...row.origins].some((key) => signatureCreditedOrigins.has(key))) continue;
     const testFiles = [...new Set(list.filter((c) => c.kind === "test").map((c) => c.file))].sort(byText);
     const internalProd = [...new Set(list.filter((c) => c.kind === "non-test").map((c) => c.file))].sort(byText);
     strictViolationsFollowingReExports.push({

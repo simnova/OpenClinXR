@@ -11,5 +11,5 @@
  * and tests import this package only through this public entry.
  */
 export { pinExamStationEncounterBundles } from "./encounter-bundle-selection/pin-station-bundles.js";
-export type { ExamStationBundlePinTarget, ExamStationEncounterBundlePin, ExamStationEncounterBundlePinNotEvidenceFor, PinExamStationEncounterBundlesInput, PinExamStationEncounterBundlesRefusal, PinExamStationEncounterBundlesResult, PinExamStationEncounterBundlesSuccess, PromotedEncounterBundleCatalogEntry, PromotedEncounterBundleRuntimeEligibility } from "./encounter-bundle-selection/types.js";
+export type { ExamStationBundlePinTarget, ExamStationEncounterBundlePin, PinExamStationEncounterBundlesInput, PinExamStationEncounterBundlesRefusal, PinExamStationEncounterBundlesResult, PinExamStationEncounterBundlesSuccess, PromotedEncounterBundleCatalogEntry, PromotedEncounterBundleRuntimeEligibility } from "./encounter-bundle-selection/types.js";
 export { examStationEncounterBundlePinClaimScope, examStationEncounterBundlePinNotEvidenceFor } from "./encounter-bundle-selection/types.js";

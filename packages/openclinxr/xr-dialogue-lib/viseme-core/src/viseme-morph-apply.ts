@@ -33,17 +33,6 @@ export type MorphTargetLike = {
 };
 
 /**
- * Resolve a canonical runtime morph name to a dictionary index on a given body, or undefined.
- * The single choke-point for morph-name resolution in the ui-xr runtime (#308).
- */
-export function resolveMorphIndex(
-  dict: Record<string, number>,
-  canonicalName: string,
-): number | undefined {
-  return cachedResolveMorphIndex(dict, canonicalName);
-}
-
-/**
  * #730: accumulate the first per-mesh resolution of each canonical name onto `acc` (null until a
  * mesh under the root resolves it). The viseme-drive capture records the result in
  * mouth-open-channel.json so the runtime's own alias resolution is attested, not re-derived.
@@ -108,7 +97,7 @@ export function applyVisemeWeights(
 }
 
 /** Half strength on a viseme_* key. Teeth meshes use JAW_TEETH_GAIN; other meshes use LIP_VISEME_GAIN. */
-export const LIP_VISEME_GAIN = 0.5;
+const LIP_VISEME_GAIN = 0.5;
 /** Teeth-mesh viseme gain: fitted teeth follow the body viseme at half strength. */
 export const JAW_TEETH_GAIN = 0.5;
 /**

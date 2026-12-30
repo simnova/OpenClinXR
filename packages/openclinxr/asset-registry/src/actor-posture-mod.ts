@@ -17,7 +17,7 @@ export const ACTOR_POSTURES: readonly ActorPosture[] = ["standing", "seated", "s
 
 /** Clip names consumed by the seating wiring contracts (/sit/ match for seated). */
 export const SEATED_CLIP_NAME = "openclinxr_seated_sit_idle";
-export const STANDING_CLIP_NAME = "openclinxr_posture_shift_standing";
+const STANDING_CLIP_NAME = "openclinxr_posture_shift_standing";
 
 /**
  * Provenance strings for shipped clip sources. Licence guard: never include

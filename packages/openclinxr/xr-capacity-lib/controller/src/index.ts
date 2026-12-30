@@ -4,6 +4,6 @@ export { createController } from "./controller/shell.js";
 export type { ControllerDescriptor, ControllerEvent, ControllerFrame, ControllerMetadata, ControllerMode, ControllerRecord, ControllerRelease } from "./controller/types.js";
 export { createControllerVisuals } from "./controller/visuals.js";
 export { createControllerStore } from "./controller/recorder.js";
-export { createControllerInput, validControllerPose } from "./controller/input.js";
+export { createControllerInput } from "./controller/input.js";
 export { createRecord } from "./controller/record.js";
 export { createSessionLoop } from "./controller/loop.js";

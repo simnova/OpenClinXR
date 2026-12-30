@@ -263,7 +263,7 @@ function normWord(w: string): string {
  * to STT words by order; a count or text mismatch is recorded and the pairing
  * truncates to the shorter side.
  */
-export function buildPhonePlan(
+function buildPhonePlan(
   referenceWords: string[],
   sttWords: SttWord[],
   pronunciations: Readonly<Record<string, string[]>>,

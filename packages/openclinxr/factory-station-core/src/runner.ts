@@ -71,7 +71,6 @@ export type {
   TeethSwapBlock,
 } from "./teeth-swap-lineage.js";
 export {
-  assertLineageContinuity,
   lineageLevels,
   validateT3LineageChain,
 } from "./teeth-swap-lineage.js";

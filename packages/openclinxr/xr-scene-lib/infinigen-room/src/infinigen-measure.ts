@@ -30,7 +30,7 @@ import { roomInteriorAndHull } from "./interior-preview-camera.js";
  */
 
 /** A named wall's measured inner face in world units, plus how it was obtained. */
-export type MeasuredWallPlane = {
+type MeasuredWallPlane = {
   wall: NamedShellWall;
   planeCoordinate: number;
   /** "hull_inset" = outer hull inset by the measured wall thickness. Otherwise a guess. */
@@ -70,7 +70,7 @@ export type MeasuredWallPlane = {
  * strikes nothing (an open side, a hole) falls back to the AABB face and SAYS so, so a
  * caller can tell a measurement from a guess rather than infer it from a number.
  */
-export function measureRoomInteriorPlanes(roomRoot: Object3D): MeasuredWallPlane[] {
+function measureRoomInteriorPlanes(roomRoot: Object3D): MeasuredWallPlane[] {
   const { interior, hull } = roomInteriorAndHull(roomRoot);
   if (interior === null) return [];
   const room: Box3 = interior;

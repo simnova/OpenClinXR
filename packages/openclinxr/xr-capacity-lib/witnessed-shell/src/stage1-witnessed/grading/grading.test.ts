@@ -5,7 +5,6 @@ import { DUPLEX_AUDIO_CONFIG } from "@xr-capacity-lib/stage1-audio";
 import type { AudioCounters, AudioHealthWindow, AudioNodeRecord, DuplexAudioRecord, Stage1Record, Stage1Release } from "@xr-capacity-lib/stage1-audio";
 import { WITNESSED_AUDIO_CONFIG, WITNESSED_AUDIO_MEMORY } from "@xr-capacity-lib/witnessed-audio";
 import type { WitnessCounters, WitnessRecord, WitnessedAudioRecord } from "@xr-capacity-lib/witnessed-audio";
-import { IMMUTABLE_TARGET_WORKLET_SHA256, WITNESSED_PROTOCOL_SHA256 } from "@xr-capacity-lib/witnessed-shell";
 import { gradeWitnessedCohort } from "@xr-capacity-lib/witnessed-shell";
 import { parseWitnessedStage1Record } from "@xr-capacity-lib/witnessed-shell";
 import { gradeWitnessedRun } from "@xr-capacity-lib/witnessed-shell";
@@ -56,7 +55,7 @@ const priorScalarRelease = releaseFixture;
 /** Scalar-only test construction; no old record is relabeled or admitted by a runtime adapter. */
 function witnessedReleaseFixture(): WitnessedStage1Release {
   const prior = priorScalarRelease();
-  return { schema: "quest-stage1-witnessed-release.v1", releaseId: "witnessed-new-scalar-release", identity: { ...prior.identity, bundleSha256: "d".repeat(64), protocolSha256: WITNESSED_PROTOCOL_SHA256 }, profile: prior.profile, emptyBaseline: prior.emptyBaseline, audioConfigSha256: "b".repeat(64), workletSha256: IMMUTABLE_TARGET_WORKLET_SHA256, witnessWorkletSha256: "f".repeat(64), effectiveAudio: prior.effectiveAudio, slots: prior.slots.map((s, i) => ({ ...s, nonce: `witnessed-scalar-slot-${i}-unique` })) };
+  return { schema: "quest-stage1-witnessed-release.v1", releaseId: "witnessed-new-scalar-release", identity: { ...prior.identity, bundleSha256: "d".repeat(64), protocolSha256: "efc633be9fa8d8fb86e65951b7cd89be08498b7331d7c23eb2d8f37319a83245" }, profile: prior.profile, emptyBaseline: prior.emptyBaseline, audioConfigSha256: "b".repeat(64), workletSha256: "bcfdec6d19b9b794e7915e21b79601e3f03e4124308192ec774c03c0949aebf4", witnessWorkletSha256: "f".repeat(64), effectiveAudio: prior.effectiveAudio, slots: prior.slots.map((s, i) => ({ ...s, nonce: `witnessed-scalar-slot-${i}-unique` })) };
 }
 function witnessCounter(start: number, end: number): WitnessCounters {
   return { frameStart: start, frameEnd: end, sampleRate: 48000, blocks: (end - start) / 128, frames: end - start, quantumMin: 128, quantumMax: 128, frameDiscontinuities: 0, sampleRateChanges: 0, nonfiniteOutputSamples: 0, nonzeroOutputSamples: 0 };

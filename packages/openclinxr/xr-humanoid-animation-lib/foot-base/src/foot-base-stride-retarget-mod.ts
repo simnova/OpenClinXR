@@ -2,7 +2,6 @@ import { budgetSwingTarget } from "./foot-base-knee-budget-mod.js";
 import type { FootBasePathRow } from "@xr-humanoid-animation-lib/footstep-planning";
 import {
   FOOT_BASE_HEIGHT_DATUM,
-  FOOT_BASE_LIFT_PHASE,
   FOOT_BASE_STANCE_FRACTION,
   type FootBaseSide,
   footBaseBandHoldSides,
@@ -38,7 +37,6 @@ import {
  * importers keep working. Behaviour is unchanged.
  */
 export {
-  FOOT_BASE_LIFT_PHASE,
   FOOT_BASE_STANCE_FRACTION,
   type FootBaseSide,
   footBaseHalfBounds,

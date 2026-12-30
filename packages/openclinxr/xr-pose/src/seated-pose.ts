@@ -19,7 +19,6 @@ import {
   type ActorPosture,
   clipBindingForPosture,
   SEATED_CLIP_NAME,
-  STANDING_CLIP_NAME,
 } from "@openclinxr/asset-registry/actor-posture";
 import type { Object3D } from "three";
 import { resolveRotationMap, sanitiseBoneName } from "@xr-pose-lib/supine-support";
@@ -530,4 +529,4 @@ export function restSeatedHandsOnThighs(
   };
 }
 
-export { SEATED_CLIP_NAME, STANDING_CLIP_NAME };
+export { SEATED_CLIP_NAME };

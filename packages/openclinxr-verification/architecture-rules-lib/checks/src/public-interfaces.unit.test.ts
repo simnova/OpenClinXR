@@ -49,6 +49,12 @@ describe("public-interface checker logic (temp fixtures)", () => {
         ].join("\n"),
       );
       write("packages/openclinxr/foo/src/helper.ts", `export const helper = 4;\n`);
+      write("packages/openclinxr/foo/src/external.ts", `export type ExternalParam = { v: number };\n`);
+      write("packages/openclinxr/foo/src/def.ts", `export default { v: 1 };\n`);
+      write(
+        "packages/openclinxr/foo/src/internal.ts",
+        `import type { InternalSigOnly } from "./index.js";\nexport function unpublishedPub(input: InternalSigOnly): number { return input.v; }\n`,
+      );
       write(
         "packages/openclinxr/foo/src/index.test.ts",
         `import { testOnly, usedOutside } from './index.js';\nexport const seen = [testOnly, usedOutside];\n`,
@@ -692,6 +698,108 @@ describe("clause A reads HTML module scripts, and the re-export advisory lists (
         "@openclinxr/foo | reExportOnly [no-external-production-consumer]",
         "@openclinxr/foo | scriptless [no-external-production-consumer]",
         "@openclinxr/foo | testOnlySym [no-external-production-consumer]",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+describe("published signatures credit the types they name (RI25 temp fixture)", () => {
+  it("credits parameter, return and field types of published declarations transitively, but not body-only or internal-only types", () => {
+    const root = mkdtempSync(join(tmpdir(), `public-interfaces-signature-${process.pid}-`));
+    try {
+      const write = (rel: string, content: string): void => {
+        const abs = join(root, rel);
+        mkdirSync(join(abs, ".."), { recursive: true });
+        writeFileSync(abs, content);
+      };
+      write(
+        "packages/openclinxr-verification/architecture-rules/src/archunit-tests/public-interface-extracted-packages.json",
+        JSON.stringify({ extractedPackages: ["@openclinxr/foo"] }),
+      );
+      write(
+        "packages/openclinxr/foo/package.json",
+        JSON.stringify({
+          name: "@openclinxr/foo",
+          exports: { ".": { "openclinxr-source": "./src/index.ts" } },
+        }),
+      );
+      write(
+        "packages/openclinxr/foo/src/index.ts",
+        [
+          `export type SigReturn = { v: number };`,
+          `export type SigParam = { v: number };`,
+          `export type BodyOnly = { v: number };`,
+          `export type InternalSigOnly = { v: number };`,
+          `export type FieldType = { v: number };`,
+          `export type OuterType = { f: FieldType };`,
+          `export type SelfRef = { child?: SelfRef };`,
+          `export function pubFn(input: SigParam): SigReturn {`,
+          `  const local: BodyOnly = { v: input.v };`,
+          `  return { v: local.v };`,
+          `}`,
+          `function internalFn(input: InternalSigOnly): number { return input.v; }`,
+          `export const internalResult = internalFn({ v: 1 });`,
+          `export const neverUsedConst = 1;`,
+          `import type { ExternalParam } from "./external.js";`,
+          `import defValue from "./def.js";`,
+          `export function pubUsesImport(input: ExternalParam): SigReturn { return { v: input.v }; }`,
+          `export function pubUsesDef(input: typeof defValue): SigReturn { return { v: input.v }; }`,
+          ``,
+        ].join("\n"),
+      );
+      write(
+        "packages/openclinxr/foo/src/index.test.ts",
+        `import type { BodyOnly, InternalSigOnly, SigReturn } from "@openclinxr/foo";\nexport const seen: SigReturn[] = [];\nexport const seenInternal: InternalSigOnly[] = [];\nexport const seenBody: BodyOnly[] = [];\n`,
+      );
+      write(
+        "packages/openclinxr/bar/package.json",
+        JSON.stringify({
+          name: "@openclinxr/bar",
+          dependencies: { "@openclinxr/foo": "workspace:*" },
+          exports: { ".": { "openclinxr-source": "./src/index.ts" } },
+        }),
+      );
+      write(
+        "packages/openclinxr/bar/src/index.ts",
+        `import { pubFn } from "@openclinxr/foo";\nexport const barValue = pubFn({ v: 1 }).v;\n`,
+      );
+
+      const scan = scanPublicInterfaces(root);
+      const row = (r: { packageName: string; symbol: string }): string =>
+        formatBaselineRow(r.packageName, r.symbol);
+      // Gated lists are unchanged by the credit: SigReturn still has only a
+      // test consumer there, and SigParam has none at all.
+      expect(scan.testOnly.map(row)).toContain("@openclinxr/foo | SigReturn");
+      expect(scan.unused.map(row)).toContain("@openclinxr/foo | SigParam");
+      // Following lists: pubFn's parameter and return types and OuterType's
+      // field type are used by their published signatures; the body-only
+      // type and the internal function's parameter type are not.
+      expect(scan.testOnlyFollowingReExports.map(row)).toEqual([
+        "@openclinxr/foo | BodyOnly",
+        "@openclinxr/foo | InternalSigOnly",
+      ]);
+      expect(scan.unusedFollowingReExports.map(row)).toEqual([
+        "@openclinxr/bar | barValue",
+        "@openclinxr/foo | internalResult",
+        "@openclinxr/foo | neverUsedConst",
+        "@openclinxr/foo | OuterType",
+        "@openclinxr/foo | pubUsesDef",
+        "@openclinxr/foo | pubUsesImport",
+        "@openclinxr/foo | SelfRef",
+      ]);
+      const strictRow = (v: { packageName: string; symbol: string | null; reason: string }): string =>
+        `${v.packageName}${v.symbol === null ? "" : ` | ${v.symbol}`} [${v.reason}]`;
+      expect(scan.strictViolationsFollowingReExports.map(strictRow)).toEqual([
+        "@openclinxr/foo | BodyOnly [no-external-production-consumer]",
+        "@openclinxr/foo | internalResult [no-external-production-consumer]",
+        "@openclinxr/foo | InternalSigOnly [no-external-production-consumer]",
+        "@openclinxr/foo | neverUsedConst [no-external-production-consumer]",
+        "@openclinxr/foo | OuterType [no-external-production-consumer]",
+        "@openclinxr/foo | pubUsesDef [no-external-production-consumer]",
+        "@openclinxr/foo | pubUsesImport [no-external-production-consumer]",
+        "@openclinxr/foo | SelfRef [no-external-production-consumer]",
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });

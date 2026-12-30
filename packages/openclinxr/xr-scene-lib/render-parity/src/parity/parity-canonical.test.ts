@@ -5,7 +5,7 @@
  */
 
 import { computePointOpticalDepth } from "@openclinxr/xr-strand-hair";
-import { isParitySpec, parseCanonicalHair } from "@xr-scene-lib/render-parity";
+import { dispatchLabBoot, parseCanonicalHair } from "@xr-scene-lib/render-parity";
 import { describe, expect, it } from "vitest";
 
 function makeCanonical(records: number[][], childCount: number, pointsPerChild: number): ArrayBuffer {
@@ -121,8 +121,16 @@ describe("A22 directional optical depth", () => {
 
 describe("A22 default routing unchanged", () => {
   it("advancedHair routes parity-ward; absent spec stays on the restored lab", () => {
-    expect(isParitySpec({ advancedHair: { canonicalUrl: "/x.bin" } } as never)).toBe(true);
-    expect(isParitySpec({ subjectId: "s", subjectKind: "glb" } as never)).toBe(false);
-    expect(isParitySpec({ strandHair: true } as never)).toBe(true);
+    const routesParity = (spec: never): string => {
+      let routed = "";
+      dispatchLabBoot(spec, {
+        lab: () => { routed = "lab"; },
+        parity: () => { routed = "parity"; },
+      });
+      return routed;
+    };
+    expect(routesParity({ advancedHair: { canonicalUrl: "/x.bin" } } as never)).toBe("parity");
+    expect(routesParity({ subjectId: "s", subjectKind: "glb" } as never)).toBe("lab");
+    expect(routesParity({ strandHair: true } as never)).toBe("parity");
   });
 });

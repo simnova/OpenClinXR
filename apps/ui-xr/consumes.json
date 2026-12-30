@@ -714,10 +714,6 @@
       {
         "name": "registerLiveActorTurn",
         "kind": "runtime"
-      },
-      {
-        "name": "resolveMorphIndex",
-        "kind": "runtime"
       }
     ]
   },
@@ -897,10 +893,6 @@
       },
       {
         "name": "recordStationOutcome",
-        "kind": "runtime"
-      },
-      {
-        "name": "recordStationOutcomeOnFormRun",
         "kind": "runtime"
       }
     ]

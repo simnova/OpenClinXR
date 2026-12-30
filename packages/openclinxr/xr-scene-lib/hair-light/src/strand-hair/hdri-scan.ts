@@ -64,7 +64,7 @@ export function hdrRgbHalfRgba(
 }
 
 /** Deterministic Halton radical-inverse sequence. */
-export function halton(index: number, base: number): number {
+function halton(index: number, base: number): number {
   let f = 1;
   let r = 0;
   let i = Math.max(1, index);

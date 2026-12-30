@@ -58,6 +58,16 @@ export type ModuleRecord = {
    * to `x`, while a file that also calls or reads `x` does.
    */
   referencedLocalNames: string[];
+  /**
+   * For each declaration this file exports (directly or through a local export
+   * block), the local names its signature refers to: parameter/return types
+   * for functions, member types for classes and interfaces, the aliased type
+   * for type aliases, and the annotation for variables. Bodies are excluded,
+   * and a declaration never lists itself. A type named here is part of that
+   * published declaration's surface, so a caller outside can need its name
+   * even when no file imports it directly.
+   */
+  signatureTypesByExport: { exported: string; referenced: string[] }[];
 };
 
 export function scriptKindFor(fileName: string): ts.ScriptKind {
@@ -230,7 +240,72 @@ export function parseModuleRecord(text: string, fileName: string): ModuleRecord 
     referencedLocalNames.sort(byText);
   }
 
-  return { statements, declaredExports, localExports, hasDefaultExport, referencedLocalNames };
+  const localExportedNames = new Set(localExports.map((binding) => binding.imported));
+  const collectTypeIdentifiers = (root: ts.Node | undefined, out: Set<string>): void => {
+    if (root === undefined) return;
+    const visit = (node: ts.Node | undefined): void => {
+      if (node === undefined) return;
+      if (ts.isIdentifier(node)) out.add(node.text);
+      // Method/constructor/accessor bodies are behaviour, not signature:
+      // walk only their parameter and return types.
+      if (
+        ts.isMethodDeclaration(node) ||
+        ts.isConstructorDeclaration(node) ||
+        ts.isGetAccessorDeclaration(node) ||
+        ts.isSetAccessorDeclaration(node)
+      ) {
+        for (const parameter of node.parameters) visit(parameter.type);
+        visit(node.type);
+        return;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(root);
+  };
+  const signatureTypesByExport: { exported: string; referenced: string[] }[] = [];
+  for (const statement of source.statements) {
+    const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : [];
+    const directlyExported = modifiers.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    const consider = (exportedName: string, referenced: Set<string>): void => {
+      referenced.delete(exportedName);
+      if (referenced.size > 0) {
+        signatureTypesByExport.push({ exported: exportedName, referenced: [...referenced].sort(byText) });
+      }
+    };
+    if (ts.isFunctionDeclaration(statement) && statement.name !== undefined) {
+      if (!directlyExported && !localExportedNames.has(statement.name.text)) continue;
+      const referenced = new Set<string>();
+      for (const parameter of statement.parameters) collectTypeIdentifiers(parameter.type, referenced);
+      collectTypeIdentifiers(statement.type, referenced);
+      for (const typeParameter of statement.typeParameters ?? []) {
+        collectTypeIdentifiers(typeParameter.constraint, referenced);
+        collectTypeIdentifiers(typeParameter.default, referenced);
+      }
+      consider(statement.name.text, referenced);
+    } else if (
+      (ts.isClassDeclaration(statement) || ts.isInterfaceDeclaration(statement)) &&
+      statement.name !== undefined
+    ) {
+      if (!directlyExported && !localExportedNames.has(statement.name.text)) continue;
+      const referenced = new Set<string>();
+      collectTypeIdentifiers(statement, referenced);
+      consider(statement.name.text, referenced);
+    } else if (ts.isTypeAliasDeclaration(statement)) {
+      if (!directlyExported && !localExportedNames.has(statement.name.text)) continue;
+      const referenced = new Set<string>();
+      collectTypeIdentifiers(statement.type, referenced);
+      consider(statement.name.text, referenced);
+    } else if (ts.isVariableStatement(statement) && directlyExported) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (declaration.type === undefined) continue;
+        const referenced = new Set<string>();
+        collectTypeIdentifiers(declaration.type, referenced);
+        if (ts.isIdentifier(declaration.name)) consider(declaration.name.text, referenced);
+      }
+    }
+  }
+
+  return { statements, declaredExports, localExports, hasDefaultExport, referencedLocalNames, signatureTypesByExport };
 }
 
 /** Every import/export/dynamic statement in one source text, from the AST. */

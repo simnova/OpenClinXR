@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EncounterBundlePromotionPanel } from "@ui-route-admin-lib/review-promotion";
 import {
   FACULTY_ENCOUNTER_BUNDLE_FACTORY_KINDS,
-  learnerLaunchHref,
   type FacultyEncounterBundleMemberSelection,
   type FacultyEncounterBundlePromotionSelection,
 } from "@ui-route-admin-lib/review-promotion";
@@ -45,7 +44,7 @@ describe("EncounterBundlePromotionPanel", () => {
         selection={completeSelection()}
         onPromote={onPromote}
         submitStatus="submitted"
-        launchIdentity={{ bundleId, href: learnerLaunchHref(bundleId) }}
+        launchIdentity={{ bundleId, href: `/runtime/asset-bundles/${encodeURIComponent(bundleId)}` }}
       />,
     );
     const panel = screen.getByLabelText("Encounter bundle promotion");

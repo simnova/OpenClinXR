@@ -9,4 +9,4 @@
  * entrypoint re-exports the state-machine names. This package is strict under
  * the recursive public-interface rules.
  */
-export { advanceExamFormRunBreak, appendBreakPhaseTransition, buildExamTimingPlan, createExamFormRunClockFromQueue, defaultExamFormRunPhase, occupiedBreakAfterStation, parseExamFormRunState, resumeExamFormRun, tickExamFormRunClock } from "./exam-form-breaks.js";
+export { advanceExamFormRunBreak, appendBreakPhaseTransition, buildExamTimingPlan, createExamFormRunClockFromQueue, defaultExamFormRunPhase, occupiedBreakAfterStation, resumeExamFormRun, tickExamFormRunClock } from "./exam-form-breaks.js";

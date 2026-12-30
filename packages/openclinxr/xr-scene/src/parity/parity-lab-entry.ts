@@ -15,7 +15,7 @@ import { bootIsolatedSubjectLab as bootRestoredLab } from "../isolated-subject-l
 import { parseIsolatedSubjectSpec } from "../isolated-subject-spec-params.js";
 import { bootParityLab, type ParityLabSpec } from "./parity-lab.js";
 
-export { dispatchLabBoot, type EntrySpec, isParitySpec, type LabBootTarget } from "@xr-scene-lib/render-parity";
+export { dispatchLabBoot, type EntrySpec, type LabBootTarget } from "@xr-scene-lib/render-parity";
 /** Boot the isolated-subject lab from the #app element and URL spec (probe-only entry). */
 export function bootIsolatedSubjectLab(): void {
   const spec = parseIsolatedSubjectSpec() as unknown as EntrySpec;

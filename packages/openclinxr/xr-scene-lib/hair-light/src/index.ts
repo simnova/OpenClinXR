@@ -11,7 +11,7 @@ export type { StrandHairShading } from "./strand-hair/hair-shading-request.js";
 export { requestedHairShading } from "./strand-hair/hair-shading-request.js";
 export { BODY_OCCLUSION_FLOOR, BODY_OCCLUSION_RANGE_M, HAIR_TRANSMITTANCE_CAP, hemisphereRadianceForDirection, PROXIMAL_TRANSMITTANCE_CAP, ROOT_AO_FLOOR, SKULL_AMBIENT_COMPENSATION, SKULL_SHADOW_PENUMBRA_M } from "./strand-hair/hair-visibility.js";
 export type { EnvDirectionSamples, EnvSampleOptions, HdriBrightest } from "./strand-hair/hdri-scan.js";
-export { brightestDirection, brightestFromLuminance, buildEnvDirectionSamples, halton, hdrLuminanceHalfRgba, hdrRgbHalfRgba, keyLightFromLuminance } from "./strand-hair/hdri-scan.js";
+export { brightestDirection, brightestFromLuminance, buildEnvDirectionSamples, hdrLuminanceHalfRgba, hdrRgbHalfRgba, keyLightFromLuminance } from "./strand-hair/hdri-scan.js";
 export type { ResolvedHairFrameInfo } from "./strand-hair/resolved-hair-pass.js";
 export { acquireResolvedHairPass, releaseResolvedHairPass, resolvedHairPassInfo } from "./strand-hair/resolved-hair-pass.js";
 export { strandHairDtSeconds } from "./strand-hair/strand-hair-frame-dt.js";

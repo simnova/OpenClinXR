@@ -46,7 +46,6 @@
       "DEFAULT_PATIENT_CHAIR_POSITION",
       "DEFAULT_STRETCHER_POSITION",
       "SEATED_CLIP_NAME",
-      "STANDING_CLIP_NAME",
       "SUPINE_CLIP_NAME",
       "clipBindingForPosture",
       "composeSupportedActorWorldPosition",

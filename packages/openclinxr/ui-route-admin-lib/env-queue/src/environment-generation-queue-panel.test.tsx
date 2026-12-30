@@ -1,11 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import type { EnvironmentGenerationQueue, ScenarioSceneGenerationPipelineWorkOrderQueue } from "@openclinxr/asset-registry";
 import { assertSafeClaimLanguage } from "@openclinxr/domain/claim-language";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildCompileGraphModel, CompileGraphCanvas } from "@openclinxr/ui-shared/admin-compile-graph-canvas";
-import { EnvironmentGenerationQueuePanel, mergeFacultyCompileLockRows, SeedWorldviewQueue, useFacultyCompileLocks, type FacultyCompileLockRow } from "@ui-route-admin-lib/env-queue";
+import { EnvironmentGenerationQueuePanel, SeedWorldviewQueue, useFacultyCompileLocks, type FacultyCompileLockRow } from "@ui-route-admin-lib/env-queue";
 import type { FacultyCompileLockClient } from "@ui-route-admin-lib/review-promotion";
 
 type EvidenceCompileNode = NonNullable<Parameters<typeof useFacultyCompileLocks>[3]>[number];
@@ -1137,23 +1137,87 @@ describe("EnvironmentGenerationQueuePanel", () => {
     expect(assertSafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toBe(screen.getByLabelText("3D environment generation queue").textContent ?? "");
   });
 
-  it("merges locked flags, override paths, and override values onto fresh queue rows by row identity", () => {
-    const previousRows: FacultyCompileLockRow[] = [
-      { rowId: "lock:actor:patient_maya_johnson_v1", kind: "actor", compileSubject: "patient_maya_johnson_v1", locked: true, stale: false, overridePath: "/garmentLayers", overrideValue: "scrub_shirt" },
-      { rowId: "lock:equipment:nebulizer", kind: "equipment", compileSubject: "nebulizer", locked: false, stale: false },
-    ];
-    const nextRows: FacultyCompileLockRow[] = [
-      { rowId: "lock:actor:patient_maya_johnson_v1", kind: "actor", compileSubject: "patient_maya_johnson_v1", locked: false, stale: false },
-      { rowId: "lock:equipment:nebulizer", kind: "equipment", compileSubject: "nebulizer", locked: false, stale: false },
-      { rowId: "lock:equipment:12-lead ECG machine", kind: "equipment", compileSubject: "12-lead ECG machine", locked: false, stale: false },
-    ];
+  it("merges locked flags, override paths, and override values onto fresh queue rows by row identity", async () => {
+    const captured: {
+      rows: FacultyCompileLockRow[];
+      lock?: (rowId: string, locked: boolean) => void;
+      overridePath?: (rowId: string, path: "/garmentLayers") => void;
+      overrideValue?: (rowId: string, value: unknown) => void;
+    } = { rows: [] };
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock: vi.fn(async () => ({})) as never,
+    };
+    function HookProbe({ queue }: { queue: ScenarioSceneGenerationPipelineWorkOrderQueue }) {
+      const hook = useFacultyCompileLocks(queue, client);
+      captured.rows = hook.facultyCompileLockRows;
+      captured.lock = hook.handleFacultyCompileLockChange;
+      captured.overridePath = hook.handleFacultyCompileOverrideChange;
+      captured.overrideValue = hook.handleFacultyCompileOverrideValueChange;
+      return null;
+    }
+    const firstQueue = sceneGenerationPipelineQueueFixture();
+    const { rerender, unmount } = render(<HookProbe queue={firstQueue} />);
+    await waitFor(() => {
+      expect(captured.rows.length).toBeGreaterThan(0);
+    });
+    const actorRowId = "lock:actor:patient_actor_v1";
+    act(() => { captured.lock?.(actorRowId, true); });
+    act(() => { captured.overridePath?.(actorRowId, "/garmentLayers"); });
+    act(() => { captured.overrideValue?.(actorRowId, "scrub_shirt"); });
+    rerender(<HookProbe queue={structuredClone(firstQueue)} />);
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)?.overrideValue).toBe("scrub_shirt");
+    });
+    expect(captured.rows).toContainEqual(expect.objectContaining({
+      rowId: actorRowId, locked: true, stale: false, overridePath: "/garmentLayers", overrideValue: "scrub_shirt",
+    }));
+    expect(captured.rows.find((row) => row.rowId === "lock:equipment:nebulizer")).toMatchObject({ locked: false, stale: false });
+    unmount();
+  });
 
-    const merged = mergeFacultyCompileLockRows(nextRows, previousRows);
-
-    expect(merged).toContainEqual({ rowId: "lock:actor:patient_maya_johnson_v1", kind: "actor", compileSubject: "patient_maya_johnson_v1", locked: true, stale: false, overridePath: "/garmentLayers", overrideValue: "scrub_shirt" });
-    expect(merged).toContainEqual({ rowId: "lock:equipment:nebulizer", kind: "equipment", compileSubject: "nebulizer", locked: false, stale: false });
-    // Rows absent from the previous snapshot keep their derived defaults.
-    expect(merged).toContainEqual({ rowId: "lock:equipment:12-lead ECG machine", kind: "equipment", compileSubject: "12-lead ECG machine", locked: false, stale: false });
+  it("marks a merged lock stale when the reviewed content hash moves, and current when it matches", async () => {
+    const nodeAt = (contentHash: string): EvidenceCompileNode[] => [
+      { nodeId: "actor:patient_actor_v1:wardrobe", contentHash, lock: { locked: true, lockedContentHash: contentHash } },
+    ];
+    const captured: {
+      rows: FacultyCompileLockRow[];
+      lock?: (rowId: string, locked: boolean) => void;
+    } = { rows: [] };
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock: vi.fn(async () => ({})) as never,
+    };
+    const queue = sceneGenerationPipelineQueueFixture();
+    function HookProbe({ nodes }: { nodes: EvidenceCompileNode[] }) {
+      const hook = useFacultyCompileLocks(queue, client, undefined, nodes);
+      captured.rows = hook.facultyCompileLockRows;
+      captured.lock = hook.handleFacultyCompileLockChange;
+      return null;
+    }
+    const actorRowId = "lock:actor:patient_actor_v1";
+    const { rerender, unmount } = render(<HookProbe nodes={nodeAt("hash-at-lock")} />);
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)?.contentHash).toBe("hash-at-lock");
+    });
+    act(() => { captured.lock?.(actorRowId, true); });
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject({
+        locked: true, stale: false, contentHash: "hash-at-lock",
+      });
+    });
+    rerender(<HookProbe nodes={nodeAt("hash-after-edit")} />);
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)?.stale).toBe(true);
+    });
+    expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject({
+      locked: true, stale: true, contentHash: "hash-after-edit",
+    });
+    rerender(<HookProbe nodes={nodeAt("hash-after-edit")} />);
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject({
+        locked: true, stale: false, contentHash: "hash-after-edit",
+      });
+    });
+    unmount();
   });
 
   it("stamps evidence.v1 contentHash and stale onto faculty compile lock rows by compile-graph node id", async () => {

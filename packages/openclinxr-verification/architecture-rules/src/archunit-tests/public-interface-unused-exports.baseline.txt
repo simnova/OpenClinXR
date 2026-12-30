@@ -1,2 +1,7 @@
-# Clause A unused published symbols: no consumer at all (separate shrink-only
-# exact baseline from test-only exports; same stale/new rules). 2026-12-27.
+# Clause A unused published symbols, following re-exports (RI25 enforced
+# reading): no consumer at all, and a re-export is not a use. Separate
+# shrink-only exact baseline from test-only exports; same stale/new rules.
+# The row below is skin code (SKIN_F0 beside SKIN_IOR in the test-only
+# baseline), left as published with the other skin constants, waiting for
+# a real use.
+@xr-scene-lib/subject-lab | SKIN_F0

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLipVisemeWeights, applyVisemeWeights, LIP_VISEME_GAIN } from "@xr-dialogue-lib/viseme-core";
+import { applyLipVisemeWeights, applyVisemeWeights } from "@xr-dialogue-lib/viseme-core";
 import { resolveMorphTarget } from "@openclinxr/asset-registry";
 
 /**
@@ -167,7 +167,7 @@ function scaledWeightsForReference(
       return lower.startsWith("viseme_") ? lower.slice("viseme_".length) : lower;
     });
     const contact = tokens.some((token) => ["pp", "ff", "th"].includes(token));
-    const gain = contact ? 1 : resolved?.toLowerCase().startsWith("viseme_") ? LIP_VISEME_GAIN : 1;
+    const gain = contact ? 1 : resolved?.toLowerCase().startsWith("viseme_") ? 0.5 : 1;
     scaled[key] = weight * gain;
   }
   return scaled;

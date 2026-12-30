@@ -44,4 +44,3 @@ export {
   loadBakedMouthCuesForUtterance,
   mouthCuesToPhonemeCues,
 } from "@xr-dialogue-lib/cue-prep";
-export { resolveMorphIndex } from "@xr-dialogue-lib/viseme-core";

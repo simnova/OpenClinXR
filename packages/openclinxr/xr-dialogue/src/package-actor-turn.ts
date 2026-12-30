@@ -14,6 +14,5 @@ export { phonemesForText, visemesForText } from "@xr-dialogue-lib/actor-turn-pla
 export type { InitialDialogueScenarioInput } from "@xr-dialogue-lib/actor-turn-playback";
 export { initialDialogueTextForScenario } from "@xr-dialogue-lib/actor-turn-playback";
 export type { SttWord } from "@xr-dialogue-lib/live-stt";
-export { buildPhonePlan } from "@xr-dialogue-lib/live-stt";
 export { requestUnscriptedLiveTurn } from "./live-voice-turn-client.js";
 export { attachBakedCuesToSpeech } from "@xr-dialogue-lib/cue-prep";
