@@ -89,9 +89,11 @@ export function resolveLearnerEventRecording(
 
   const previousId = previous ? recordedEventId(previous) : undefined;
   const eventType = isChange ? LEARNER_HYPOTHESIS_CHANGED_EVENT_TYPE : LEARNER_HYPOTHESIS_EVENT_TYPE;
+  const incomingPayload: Record<string, unknown> = { ...(input.payload ?? {}) };
+  delete incomingPayload["previousHypothesisEventId"];
   const payload: Record<string, unknown> = stampIdentity(
     {
-      ...(input.payload ?? {}),
+      ...incomingPayload,
       hypothesis,
       citedEventIds: uniquePreserve(citedEventIds),
       claimScope: REASONING_CAPTURE_CLAIM_SCOPE,
