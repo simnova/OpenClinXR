@@ -15,6 +15,7 @@ import {
   materializeEntry,
   prefetchBlobs,
   prefetchHistoryBlobs,
+  publishCi,
   runCheck,
   sha256Of,
   validateHistoryManifest,
@@ -163,6 +164,22 @@ describe("runtime assets: bytes in the store, recipe and provenance in git", () 
     const manifest: AssetManifest = { schemaVersion: 1, entries: [] };
     const once = withGitignoreBlock("node_modules\n", manifest);
     expect(withGitignoreBlock(once, manifest)).toBe(once);
+  });
+});
+
+describe("asset upload to origin", () => {
+  it("uploads a file two entries share once, and every blob becomes fetchable", () => {
+    const { repo } = fixture();
+    const origin = mkdtempSync(join(tmpdir(), "runtime-assets-origin-"));
+    git(origin, ["init", "-q", "--bare"]);
+    git(repo, ["remote", "add", "origin", origin]);
+    const entries = [["public/a.bin", "same"], ["public/b.bin", "same"], ["public/c.bin", "other"]].map(([path = "", text = ""]) => {
+      put(repo, path, text);
+      return { path, sha256: "0".repeat(64), bytes: text.length, gitBlob: gitBlobOf(Buffer.from(text)), provenance: "public/actor.provenance.json", recipe: [] };
+    });
+    publishCi(repo, { schemaVersion: 1, entries }, entries.map((entry) => entry.path));
+    const uploaded = git(origin, ["for-each-ref", "--format=%(objectname)"]).split("\n").sort();
+    expect(uploaded).toEqual([...new Set(entries.map((entry) => entry.gitBlob))].sort());
   });
 });
 
