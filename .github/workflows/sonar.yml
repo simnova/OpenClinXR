@@ -23,7 +23,7 @@ jobs:
   sonar:
     name: sonar
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: ${{ github.event_name == 'push' && 90 || 30 }}
     # Fork pull requests do not receive repository secrets such as SONAR_TOKEN, so this job is skipped for them.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
@@ -81,6 +81,13 @@ jobs:
           SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
           SONAR_EVENT: ${{ github.event_name }}
         run: pnpm spine --only sonar-coverage
+
+      # The scanner lists every file before it applies the exclusions and follows
+      # links. Each package folder links its dependencies, which link theirs, so
+      # with the install in place the listing did not finish within an hour.
+      - name: Remove install folders before the scan
+        if: github.event_name != 'merge_group'
+        run: find . -name node_modules -type d -prune -exec rm -rf {} +
 
       # The SonarQube Cloud main branch for this project is named "master"
       # there; the scan below does not rename it. A missing SONAR_TOKEN fails
