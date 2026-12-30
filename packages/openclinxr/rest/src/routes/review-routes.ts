@@ -15,7 +15,7 @@ import type { Context, Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { coerceRubricScores, createApiFacultyScoreDraftRecord, persistTraceSnapshot, sessionErrorResponse, summarizeClinicalEventReviewProjections, summarizeReviewReplayReadiness } from "../api-route-support.js";
-import { denyUnlessRunReadable } from "../station-run-access.js";
+import { stationRunOwnershipResponse } from "../station-run-access.js";
 import { isRecord, parseStringArray, stripLearnerBranchScheduling } from "../api-support.js";
 import type { ApiAppVariables, ApiCounterfactualAlternativeRecord, ApiFacultyReviewDecisionRecord, ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "../api-types.js";
 
@@ -122,8 +122,8 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     read: (stationRunId: string, sessionRuntime: ApiAppContext["runtime"]) => Promise<Response>,
   ): Promise<Response> {
     const stationRunId = context.req.param("stationRunId") ?? "";
-    const denied = await denyUnlessRunReadable(ctx, context.get("identity"), stationRunId);
-    if (denied) return context.json(denied.body, denied.status);
+    const denied = await stationRunOwnershipResponse(ctx, context);
+    if (denied) return denied;
     try {
       return await read(stationRunId, ctx.perSessionRuntime.get(stationRunId) ?? runtime);
     } catch (error) {

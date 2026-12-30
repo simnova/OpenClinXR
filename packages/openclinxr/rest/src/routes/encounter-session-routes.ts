@@ -12,7 +12,8 @@ import {
   type PendingActorMovementEntry,
 } from "../actor-movement-store.js";
 import type { ApiAppContext } from "../api-app-context.js";
-import { denyIfCannotReadStationRun, parseActorInteractionSource, persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
+import { parseActorInteractionSource, persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
+import { stationRunOwnershipMiddleware } from "../station-run-access.js";
 import { asRealTelemetryRecorder, parseStringArray, stripLearnerBranchScheduling } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { detectExamRequest, type ExamMovementId } from "@rest-lib/exam-request-detection";
@@ -86,15 +87,31 @@ const MOVEMENT_LABEL_BY_ID: Readonly<Record<ExamMovementId, string>> = {
 
 let movementCounter = 0;
 
+const ACTOR_MOVEMENT_PATH = "/sessions/:stationRunId/actor-movements/:movementRefId";
+
 /** EncounterSession domain routes (composition-root migration). */
 export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
-  const { persistence, telemetry, sessionOwners } = ctx;
+  const { persistence, telemetry } = ctx;
   // PHY10/PHY12: in-flight exam movements started by /actor-response live on
   // ctx (actor-movement-store.ts) so end-encounter can drop them (fix 11).
   // The spoken reply never waits for these: the job runs detached and the
   // learner fetches its outcome from GET .../actor-movements/:movementRefId.
   const pendingMovements = ctx.actorMovements;
   const lastRaisedSideByActor = ctx.lastRaisedSideByActor;
+
+  const requireRunOwnership = stationRunOwnershipMiddleware(ctx);
+  for (const path of [
+    routeById("start-encounter").path,
+    routeById("append-trace-event").path,
+    routeById("record-clinical-action").path,
+    routeById("actor-interaction-route").path,
+    routeById("actor-response").path,
+    routeById("voice-synthesis").path,
+    routeById("submit-note").path,
+    ACTOR_MOVEMENT_PATH,
+  ]) {
+    app.use(path, requireRunOwnership);
+  }
 
   const markSettled = (refId: string, entry: PendingActorMovementEntry): void => {
     if (entry.settledAtMs !== null) return;
@@ -401,7 +418,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
   // by reference id, like the built-bundle file slots). 200 with the
   // checked clip, 200 with state "none" + recorded reason, or 202 while
   // the detached job is still running.
-  app.get("/sessions/:stationRunId/actor-movements/:movementRefId", async (context) => {
+  app.get(ACTOR_MOVEMENT_PATH, async (context) => {
     const stationRunId = context.req.param("stationRunId");
     const movementRefId = context.req.param("movementRefId");
     const pending = pendingMovements.get(movementRefId);

@@ -1,5 +1,7 @@
 import { type AuthIdentity, canReadStationRun, hasFacultyAccess } from "@openclinxr/auth";
+import type { Context, Next } from "hono";
 import type { ApiAppContext } from "./api-app-context.js";
+import type { ApiAppVariables } from "./api-types.js";
 import { currentCaseSnapshot } from "./current-case-identity.js";
 
 const DENIED = { status: 403, body: { error: "forbidden", reason: "run_ownership_required" } } as const;
@@ -26,4 +28,23 @@ export async function denyUnlessRunReadable(
   if (scenarioId === "") return DENIED;
   const { version } = await currentCaseSnapshot(scenarioId, ctx.persistence);
   return version === undefined ? DENIED : undefined;
+}
+
+/** The ownership refusal for the run named in the path, or undefined when the caller may act on that run. */
+export async function stationRunOwnershipResponse(
+  ctx: Pick<ApiAppContext, "sessionOwners" | "persistence">,
+  context: Context<{ Variables: ApiAppVariables }>,
+): Promise<Response | undefined> {
+  const denied = await denyUnlessRunReadable(ctx, context.get("identity"), context.req.param("stationRunId") ?? "");
+  return denied ? context.json(denied.body, denied.status) : undefined;
+}
+
+/** Middleware form of the same check, for routes whose handlers keep their own error handling. */
+export function stationRunOwnershipMiddleware(ctx: Pick<ApiAppContext, "sessionOwners" | "persistence">) {
+  return async (context: Context<{ Variables: ApiAppVariables }>, next: Next): Promise<Response | undefined> => {
+    const denied = await stationRunOwnershipResponse(ctx, context);
+    if (denied) return denied;
+    await next();
+    return undefined;
+  };
 }

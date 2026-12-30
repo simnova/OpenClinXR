@@ -15,6 +15,7 @@ import { persistTraceSnapshot, sessionErrorResponse } from "../api-route-support
 import { asRealTelemetryRecorder } from "../api-support.js";
 import type { ApiAppVariables, ApiAssembledStationContext, ApiStartSessionRequest } from "../api-types.js";
 import { createScenarioRuntimeDurableStoreFromApiPersistence } from "../runtime-durable-store.js";
+import { stationRunOwnershipMiddleware } from "../station-run-access.js";
 
 export function resolveSessionRuntime(ctx: ApiAppContext, stationRunId: string): ScenarioRuntime {
   return ctx.perSessionRuntime.get(stationRunId) ?? ctx.runtime;
@@ -22,9 +23,14 @@ export function resolveSessionRuntime(ctx: ApiAppContext, stationRunId: string):
 
 export function registerSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
   const { persistence } = ctx;
+  const endEncounterPath = "/sessions/:stationRunId/end-encounter";
+  const startNotePath = "/sessions/:stationRunId/start-note";
+  const requireRunOwnership = stationRunOwnershipMiddleware(ctx);
+  app.use(endEncounterPath, requireRunOwnership);
+  app.use(startNotePath, requireRunOwnership);
   app.post(routeById("start-session").path, (context) => handleStartStationSession(context, ctx));
 
-  app.post("/sessions/:stationRunId/end-encounter", async (context) => {
+  app.post(endEncounterPath, async (context) => {
     const stationRunId = context.req.param("stationRunId");
     const body = (await readJsonBody(context)) as { atSecond?: number };
     const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
@@ -46,7 +52,7 @@ export function registerSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>,
     }
   });
 
-  app.post("/sessions/:stationRunId/start-note", async (context) => {
+  app.post(startNotePath, async (context) => {
     const stationRunId = context.req.param("stationRunId");
     const body = (await readJsonBody(context)) as { atSecond?: number };
     const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
