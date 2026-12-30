@@ -106,6 +106,18 @@ export function getScheduledEventsDue(
   atSecond: number,
   emittedEventIds: ReadonlySet<string>,
 ): ScheduledEvent[] {
+  // Uniqueness is enforced over the whole authored schedule, before any due/emitted filtering.
+  // A duplicate that is not due yet, or whose id is already in emittedEventIds, would otherwise
+  // fire twice in one poll or be silently suppressed forever. The first repeat in authored
+  // order is the deterministic offender.
+  const seenEventIds = new Set<string>();
+  for (const event of scenario.eventSchedule) {
+    if (seenEventIds.has(event.eventId)) {
+      throw new Error(`duplicated scheduled event id: ${event.eventId}`);
+    }
+    seenEventIds.add(event.eventId);
+  }
+
   return [...scenario.eventSchedule.filter((event) => event.atSecond <= atSecond && !emittedEventIds.has(event.eventId))]
     .sort((left, right) => left.atSecond - right.atSecond || left.eventId.localeCompare(right.eventId));
 }
