@@ -7,7 +7,7 @@
     "agent-methodology": 118,
     "current-reference": 204,
     "archive-candidate": 161,
-    "evidence": 230,
+    "evidence": 231,
     "temporary": 54,
     "protected-policy": 10,
     "agent-memory": 34,
@@ -3970,6 +3970,13 @@
       "agentInstructionWeight": "low",
       "action": "treat-as-evidence",
       "rationale": "Evidence or gate artifact; use only when it verifies touched behavior or unlocks a named implementation decision."
+    },
+    {
+      "path": "docs/openclinxr/golden-path-seam-map-2026-12-30.md",
+      "authority": "evidence",
+      "agentInstructionWeight": "low",
+      "action": "treat-as-evidence",
+      "rationale": "Retained read-only spike record (golden path phase 0.5): file:line map of the HTTP-session-runtime to xr-sync-room seam and the bridge needed; use to avoid repeating settled investigation, never as instruction."
     },
     {
       "path": "docs/openclinxr/hand-built-asset-replacement-audit-2026-08-23.md",
