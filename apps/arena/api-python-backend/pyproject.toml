@@ -21,3 +21,9 @@ mlx-moshi-qwen-notes = []
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/api_python_backend"]
+
+# Read by tools/spine/python-coverage.ts, which runs from the repo root.
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["apps/arena/api-python-backend/src"]

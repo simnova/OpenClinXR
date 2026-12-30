@@ -1,0 +1,5 @@
+# What the server's own tests need. After a change here, rebuild the pinned list with the
+# command at the top of requirements-test.txt (packages at least a week old).
+coverage
+fastapi
+httpx2

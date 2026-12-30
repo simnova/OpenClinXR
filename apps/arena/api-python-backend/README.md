@@ -38,3 +38,7 @@ source files or directories and rejects remote URLs; model downloads and
 runtime package installs stay outside this repo and outside default verify.
 `voice:evidence` uses the same candidate list and will not mark a manually
 dropped unapproved model directory as ready.
+
+`tests/test_main.py` drives the routes without opening a socket. It needs the packages in
+`requirements-test.txt`, which are pinned with hashes. The spine `python` check runs it, and
+Sonar gets its coverage.

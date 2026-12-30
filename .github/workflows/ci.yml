@@ -213,10 +213,14 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/spine/python-requirements.txt
+          cache-dependency-path: |
+            tools/spine/python-requirements.txt
+            apps/arena/api-python-backend/requirements-test.txt
 
       - name: Install python test deps
-        run: python -m pip install -r tools/spine/python-requirements.txt
+        run: |
+          python -m pip install -r tools/spine/python-requirements.txt
+          python -m pip install --require-hashes -r apps/arena/api-python-backend/requirements-test.txt
 
       - name: Spine shard unit (build, typecheck, unit)
         id: spine
@@ -493,10 +497,14 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/spine/python-requirements.txt
+          cache-dependency-path: |
+            tools/spine/python-requirements.txt
+            apps/arena/api-python-backend/requirements-test.txt
 
       - name: Install python test deps
-        run: python -m pip install -r tools/spine/python-requirements.txt
+        run: |
+          python -m pip install -r tools/spine/python-requirements.txt
+          python -m pip install --require-hashes -r apps/arena/api-python-backend/requirements-test.txt
 
       - name: Spine shard suite (build, admin-ui, python, exam-review, actor, replay, licences, audit, factory-table, site, references, tool-safety, assets)
         id: spine

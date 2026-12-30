@@ -503,7 +503,7 @@ export function relevanceForTargets(
 }
 
 export function pythonRelevantFile(file: string): boolean {
-  return file.endsWith(".py") || file.startsWith("tools/") || file.startsWith("apps/ui-xr/public/");
+  return file.endsWith(".py") || file.endsWith("/requirements-test.txt") || file.startsWith("tools/") || file.startsWith("apps/ui-xr/public/");
 }
 
 /**

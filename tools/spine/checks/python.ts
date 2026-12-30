@@ -1,44 +1,41 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { runProgram } from "../../openclinxr/safety/run-program.js";
+import { MEASURED_PYTHON, pythonCommand } from "../python-coverage.js";
 import { affectedContext, type Check, fail, logMode, pythonRelevantFile, REPO, runCmd, tailOf, tmpDir } from "../lib.js";
 
 /**
- * Python tests under tools/ (asset-pipeline garment refit, skin, hair, teeth, Anny) ran in
- * nothing: the unit check lists only packages/ and apps/ .test.ts files. Each file runs as
+ * Python tests (asset-pipeline garment refit, skin, hair, teeth, Anny, body and room steps, the
+ * voice server) ran in nothing: the unit check lists only packages/ and apps/ .test.ts files. Each file runs as
  * `python3 <path>` from the repo root, which is how its own docstring says to run it.
  */
 const GAPS_FILE = "tools/spine/known-gaps.txt";
 const GAP_PREFIX = "python: ";
 const REQUIREMENTS = "tools/spine/python-requirements.txt";
-/** Import names of tools/spine/python-requirements.txt, checked before any test runs. */
-const IMPORTS = ["numpy", "PIL", "scipy", "trimesh", "cv2", "skimage", "embreex"];
+const SERVER_REQUIREMENTS = MEASURED_PYTHON.map(({ dir }) => `${dir}/requirements-test.txt`);
+/** Import names of the requirement files, checked before any test runs. */
+const IMPORTS = ["numpy", "PIL", "scipy", "trimesh", "cv2", "skimage", "embreex", "fastapi", "httpx2", "coverage"];
+/** Tests that compare against renders kept only in the asset store on the build Mac; elsewhere they are named as not run. */
+const NEEDS_LOCAL_FOLDER: Readonly<Record<string, string>> = {
+  "packages/openclinxr/stations/render-parity/src/drivers/compare_test.py": "/Volumes/files/openclinxr-assets/store/aisha-parity",
+  "packages/openclinxr/stations/render-parity/src/drivers/eye_shade_proof_test.py": "/Volumes/files/openclinxr-assets/store/aisha-parity",
+};
 const CONCURRENCY = 4;
 const FILE_TIMEOUT_MS = 600_000;
 /** A whole-file failure (import error, script-style test exiting non-zero) has no test name. */
 const WHOLE_FILE = "*";
 
 export function isPythonTest(path: string): boolean {
-  if (!path.startsWith("tools/") || !path.endsWith(".py")) return false;
+  if (!/^(?:tools|apps|packages)\//u.test(path) || !path.endsWith(".py")) return false;
   const base = path.slice(path.lastIndexOf("/") + 1);
   return base.endsWith("_test.py") || base.startsWith("test_");
 }
 
+/** In path order, as git lists them. */
 function pythonTestFiles(): string[] {
-  return execFileSync("git", ["ls-files", "tools"], { cwd: REPO, encoding: "utf8" })
+  return runProgram("git", ["ls-files", "tools", "apps", "packages"], { cwd: REPO })
     .split("\n")
-    .filter(isPythonTest)
-    .sort();
-}
-
-/** mise owns the interpreter locally; CI installs the same minor with actions/setup-python. */
-function pythonCommand(): string[] {
-  try {
-    execFileSync("mise", ["--version"], { stdio: "ignore" });
-    return ["mise", "exec", "--", "python3"];
-  } catch {
-    return ["python3"];
-  }
+    .filter(isPythonTest);
 }
 
 export type FileResult = { path: string; code: number; failing: string[]; output: string };
@@ -166,8 +163,10 @@ export const pythonCheck: Check = {
     const probe = await runCmd(python[0] ?? "python3", [...python.slice(1), "-c", `import ${IMPORTS.join(", ")}`], {
       env: { PYTHONUNBUFFERED: "1" },
     });
-    if (probe.code !== 0) fail(`python deps missing; install ${REQUIREMENTS}\n${tailOf(probe.output, 10)}`);
-    const files = pythonTestFiles();
+    if (probe.code !== 0) fail(`python deps missing; install ${[REQUIREMENTS, ...SERVER_REQUIREMENTS].join(" and ")}\n${tailOf(probe.output, 10)}`);
+    const listed = pythonTestFiles();
+    const files = listed.filter((path) => existsSync(NEEDS_LOCAL_FOLDER[path] ?? REPO));
+    for (const path of listed.filter((candidate) => !files.includes(candidate))) console.log(`  python: not run, needs ${NEEDS_LOCAL_FOLDER[path]}: ${path}`);
     if (files.length < 20) fail(`suspiciously few python test files listed: ${files.length}`);
     const results = await runAll(python, files, REPO);
     const verdict = judge(results, readGaps(readFileSync(join(REPO, GAPS_FILE), "utf8")));
@@ -176,11 +175,11 @@ export const pythonCheck: Check = {
     for (const gap of verdict.known) console.log(`    known red: ${gap}`);
   },
   plant: async () => {
-    // (1) discovery names both conventions under tools/ and nothing outside it.
-    for (const path of ["tools/a/garment_refit_tuck_test.py", "tools/a/test_hairbox.py"]) {
+    // (1) discovery names both conventions under tools/, apps/ and packages/, and nothing outside them.
+    for (const path of ["tools/a/garment_refit_tuck_test.py", "tools/a/test_hairbox.py", "apps/a/x_test.py", "packages/a/test_x.py"]) {
       if (!isPythonTest(path)) fail(`discovery misses ${path}`);
     }
-    if (isPythonTest("apps/a/x_test.py") || isPythonTest("tools/a/helper.py")) fail("discovery over-matches");
+    if (isPythonTest("docs/a/x_test.py") || isPythonTest("tools/a/helper.py")) fail("discovery over-matches");
     // (2) a real failing unittest and a failing script-style test, run through the same runner.
     const dir = tmpDir("spine-python-plant-");
     writeFileSync(
