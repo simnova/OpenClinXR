@@ -6,7 +6,7 @@ packages/openclinxr-verification/architecture-rules/src/archunit-tests/workspace
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/xr-sync-server-has-no-import-cycles.test.ts ratchet
 packages/openclinxr/agent-loop/src/slice-team.test.ts volumes
 packages/openclinxr/capability-gateway/src/asset-generation-jobs.test.ts blender
-packages/openclinxr/data-mongodb/src/api-mongo-boot.integration.test.ts integration
+tools/openclinxr/api-mongo-boot.integration.test.ts integration
 packages/openclinxr/data-mongodb/src/api-persistence-sink.integration.test.ts integration
 packages/openclinxr/data-mongodb/src/exam-form-encounter-bundle-pin-repository.integration.test.ts integration
 packages/openclinxr/data-mongodb/src/mongodb-repositories.integration.test.ts integration

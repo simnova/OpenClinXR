@@ -144,7 +144,7 @@
     "packages/openclinxr/xr-capacity/src/stage0/entry.ts",
     "packages/openclinxr/xr-capacity/src/stage1/shell/entry.ts",
     "packages/openclinxr/xr-capacity/src/stage1-witnessed/shell/entry.ts",
-    "packages/openclinxr/xr-capacity/src/stage1/audio/host-sanity.mjs",
+    "packages/openclinxr/xr-capacity-lib/stage1-audio/src/stage1/audio/host-sanity.mjs",
     "**/vitest.config.ts"
   ],
   "project": [
@@ -322,9 +322,11 @@
         "src/controller/entry.ts",
         "src/stage0/entry.ts",
         "src/stage1/shell/entry.ts",
-        "src/stage1-witnessed/shell/entry.ts",
-        "src/stage1/audio/host-sanity.mjs"
+        "src/stage1-witnessed/shell/entry.ts"
       ]
+    },
+    "packages/openclinxr/xr-capacity-lib/stage1-audio": {
+      "entry": ["src/stage1/audio/host-sanity.mjs"]
     },
     "packages/openclinxr/xr-humanoid-animation": {
       "entry": ["src/fixed-clock-query-flag-mod.ts"]

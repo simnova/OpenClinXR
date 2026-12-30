@@ -25,5 +25,8 @@
   },
   "dependencies": {
     "typescript-native": "npm:typescript@7.1.2"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
   }
 }
