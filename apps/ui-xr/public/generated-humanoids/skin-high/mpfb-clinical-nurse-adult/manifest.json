@@ -1,0 +1,42 @@
+{
+  "materialTuning": {
+    "envMapIntensity": 0.85,
+    "normalScale": 1.0,
+    "roughness": 1.0
+  },
+  "provenance": {
+    "files": {
+      "albedo": {
+        "bytes": 2225246,
+        "sha256": "b370dd0df1348213cb400d884d1170a851a7f595a326995a8edbb5f30bd38520"
+      },
+      "normal": {
+        "bytes": 14937793,
+        "sha256": "a7c6fe6e9e521883fa53702abf7cb6dbbf758c772c8f138ebcaf9929e9048e49"
+      },
+      "roughness": {
+        "bytes": 2033390,
+        "sha256": "c1e1f68d0d736a3ccb8b2c7ec2cb73ec1acc2a7b57bab2169ac821c412f1d0a5"
+      }
+    },
+    "licence": "CC0-1.0",
+    "madeFrom": {
+      "chain": "4b35d22bc8507338c2c0e990ca0b565082e7cc6e47b16a346cafcb49b5ce98b4",
+      "settings": "d7f02bedc044d0ac173f828912b33cac29ed114ff783ae225de486f019578b6b",
+      "skin2kSha256": "eb695adc76f690095ab422938e7edba234fe35f683e983017cbc2bd8213947f5",
+      "tools": "d24fb9c34c847586e75c414eef2f52fa2e35e9c14c7ab3190472765d8c038d8b"
+    },
+    "matte": 0.18,
+    "maxRoughness": 0.92,
+    "minRoughness": 0.44,
+    "sourceLabel": "case-skin-4096-plus-cc0-vitruvian-relief"
+  },
+  "resolution": 4096,
+  "schema": "openclinxr.skin-high.v1",
+  "stem": "mpfb-clinical-nurse-adult",
+  "textures": {
+    "albedo": "albedo.webp",
+    "normal": "normal.png",
+    "roughness": "roughness.png"
+  }
+}

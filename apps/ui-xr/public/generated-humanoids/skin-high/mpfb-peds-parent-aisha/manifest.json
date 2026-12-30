@@ -7,23 +7,29 @@
   "provenance": {
     "files": {
       "albedo": {
-        "bytes": 981662,
-        "sha256": "9695ff3a71774c4fef20a8244c1e7683c32a25c99189af079e4fba4bc508d310"
+        "bytes": 2360090,
+        "sha256": "55e1f7d6711db83c9c7936009ed0e69bb1195e21f466d82469de5284cbb014cf"
       },
       "normal": {
-        "bytes": 14456508,
-        "sha256": "de446313bdc4a71e9475ff84357838d9a39c7204458e39a6b22f3c3a205d6377"
+        "bytes": 14978785,
+        "sha256": "2e9452cda5cabf58b4721c87d5fa0f6f598b74164ad56522d4c7bfbe9a4ed3d9"
       },
       "roughness": {
-        "bytes": 2843961,
-        "sha256": "8ebf7d9fd3937f33565a83f426aa68c86c8ada7c4b6edde3c75f0b3988210370"
+        "bytes": 2088923,
+        "sha256": "30f2dfa7bf2d669ab590f45992b8a24cc2b3b17590b68397082b22eb7842ce4d"
       }
     },
     "licence": "CC0 base, modified with MiniMax H3 Image, AI-generated",
+    "madeFrom": {
+      "chain": "8c8e76ee5893fcd0e25bd68eb361793d9f40e091071683b762eead3789b553fa",
+      "settings": "89ddfec2ee8763115438720d86034f9045ca2fda2302cada2ac52d17634e6f8d",
+      "skin2kSha256": "f42518ccc88af12b22793c5cd22db59e86040d03f4cf83fb10766386765de05a",
+      "tools": "d24fb9c34c847586e75c414eef2f52fa2e35e9c14c7ab3190472765d8c038d8b"
+    },
     "matte": 0.18,
     "maxRoughness": 0.92,
     "minRoughness": 0.44,
-    "sourceLabel": "m4-minimax-skin-station-parent-t25-4k-cc0-pore-relief"
+    "sourceLabel": "case-skin-4096-plus-cc0-vitruvian-relief"
   },
   "resolution": 4096,
   "schema": "openclinxr.skin-high.v1",
