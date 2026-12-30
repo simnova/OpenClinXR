@@ -154,6 +154,10 @@
     "entrypoint": ".",
     "names": [
       {
+        "name": "compareEventIdsByCodeUnit",
+        "kind": "runtime"
+      },
+      {
         "name": "createStationRun",
         "kind": "runtime"
       },

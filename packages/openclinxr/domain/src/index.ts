@@ -26,6 +26,7 @@ export type {
   StationRun,
 } from "./station-state.js";
 export {
+  compareEventIdsByCodeUnit,
   createStationRun,
   evaluateRequiredTraceTags,
   getScheduledEventsDue,

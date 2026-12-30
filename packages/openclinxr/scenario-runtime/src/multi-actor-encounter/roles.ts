@@ -1,4 +1,4 @@
-import { getScheduledEventsDue, type ScheduledEvent } from "@openclinxr/domain";
+import { compareEventIdsByCodeUnit, getScheduledEventsDue, type ScheduledEvent } from "@openclinxr/domain";
 import type { Scenario } from "@openclinxr/shared-schemas";
 
 /** Ensemble turn owner: case cast mapped onto the three-role clock. */
@@ -28,7 +28,7 @@ export function encounterRoleForActorId(
   return "parent";
 }
 
-/** Due scheduled events annotated with case-defined role, ordered by second, role, eventId. */
+/** Due scheduled events annotated with case-defined role, ordered by second, role, then eventId in UTF-16 code unit order. */
 export function getEncounterRolesDue(
   scenario: Pick<Scenario, "actors" | "eventSchedule">,
   atSecond: number,
@@ -40,6 +40,6 @@ export function getEncounterRolesDue(
       (left, right) =>
         left.atSecond - right.atSecond
         || ROLE_PRECEDENCE[left.role] - ROLE_PRECEDENCE[right.role]
-        || left.eventId.localeCompare(right.eventId),
+        || compareEventIdsByCodeUnit(left.eventId, right.eventId),
     );
 }

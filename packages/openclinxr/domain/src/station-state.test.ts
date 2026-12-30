@@ -1,6 +1,12 @@
+import {
+  compareEventIdsByCodeUnit,
+  createStationRun,
+  evaluateRequiredTraceTags,
+  getScheduledEventsDue,
+  type ScheduledEvent,
+  transitionStation,
+} from "@openclinxr/domain";
 import { describe, expect, it } from "vitest";
-import { createStationRun, evaluateRequiredTraceTags, transitionStation } from "@openclinxr/domain";
-import { getScheduledEventsDue } from "@openclinxr/domain";
 
 describe("station state domain", () => {
   it("moves from doorway to encounter to note to review", () => {
@@ -82,6 +88,78 @@ describe("station state domain", () => {
       "nurse_call_ecg",
       "nurse_repeat_vitals",
     ]);
+  });
+});
+
+describe("same-second scheduled events tie-break by eventId in UTF-16 code unit order", () => {
+  // `localeCompare` with no locale argument collates by the host default locale, where a
+  // case-insensitive collation orders "a" before "Z". The scheduled-effects sequence a
+  // replay shows must not depend on the machine that produced it, so the tie-break is
+  // UTF-16 code unit order: "Z" (U+005A) precedes "a" (U+0061) on every runtime.
+
+  /** mulberry32: a tiny deterministic PRNG, so the shuffle clauses never touch Math.random. */
+  function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let mixed = state;
+      mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+      mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /** Fisher-Yates over a copy, driven only by the seeded PRNG above. */
+  function seededShuffle<T>(items: readonly T[], seed: number): T[] {
+    const shuffled = [...items];
+    const random = seededRandom(seed);
+    for (let lastUnshuffled = shuffled.length - 1; lastUnshuffled > 0; lastUnshuffled -= 1) {
+      const pick = Math.floor(random() * (lastUnshuffled + 1));
+      const picked = shuffled[pick];
+      const tail = shuffled[lastUnshuffled];
+      if (picked === undefined || tail === undefined) {
+        throw new Error("seededShuffle walked out of range");
+      }
+      shuffled[pick] = tail;
+      shuffled[lastUnshuffled] = picked;
+    }
+    return shuffled;
+  }
+
+  const tieBreakSchedule: ScheduledEvent[] = [
+    { eventId: "a", atSecond: 420, actorId: "nurse_maria_alvarez_v1", tag: "same_second_lowercase" },
+    { eventId: "nurse_call_ecg", atSecond: 600, actorId: "nurse_maria_alvarez_v1", tag: "ecg_request" },
+    { eventId: "Z", atSecond: 420, actorId: "nurse_maria_alvarez_v1", tag: "same_second_uppercase" },
+    { eventId: "nurse_repeat_vitals", atSecond: 300, actorId: "nurse_maria_alvarez_v1", tag: "vitals_review" },
+  ];
+
+  const canonicalOrder = ["nurse_repeat_vitals", "Z", "a", "nurse_call_ecg"];
+
+  it("orders same-second eventIds \"Z\" and \"a\" with \"Z\" first, keeping atSecond ascending", () => {
+    expect(getScheduledEventsDue({ eventSchedule: tieBreakSchedule }, 600, new Set()).map((event) => event.eventId)).toEqual(
+      canonicalOrder,
+    );
+  });
+
+  it("returns the same order from every deterministic seeded shuffle of the schedule", () => {
+    const seeds = [1, 7, 42, 1337, 20261230, 4294967291];
+
+    // Non-vacuity guard: the fixed seeds must actually produce more than one input
+    // permutation, otherwise the invariance below would hold without ever shuffling.
+    const distinctInputs = new Set(seeds.map((seed) => seededShuffle(tieBreakSchedule, seed).map((event) => event.eventId).join("|")));
+    expect(distinctInputs.size).toBeGreaterThan(1);
+
+    for (const seed of seeds) {
+      expect(getScheduledEventsDue({ eventSchedule: seededShuffle(tieBreakSchedule, seed) }, 600, new Set()).map((event) => event.eventId)).toEqual(
+        canonicalOrder,
+      );
+    }
+  });
+
+  it("compares raw ids by code unit: equal ids tie, \"Z\" sorts before \"a\"", () => {
+    expect(compareEventIdsByCodeUnit("Z", "a")).toBe(-1);
+    expect(compareEventIdsByCodeUnit("a", "Z")).toBe(1);
+    expect(compareEventIdsByCodeUnit("same_event", "same_event")).toBe(0);
   });
 });
 

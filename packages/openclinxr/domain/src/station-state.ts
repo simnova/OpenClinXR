@@ -101,13 +101,29 @@ export function transitionStation(run: StationRun, command: StationCommand): Sta
   };
 }
 
+/**
+ * Deterministic final tie-break between simultaneous scheduled events: UTF-16 code unit
+ * order, never a locale. `localeCompare` with no locale argument collates by the host's
+ * default locale — a case-insensitive collation sorts "a" before "Z" — so two events due
+ * at the same second could sequence differently per machine and a replay would diverge.
+ * The relational operators are specified as UTF-16 code unit order, so "Z" (U+005A)
+ * precedes "a" (U+0061) on every runtime, in every locale.
+ */
+export function compareEventIdsByCodeUnit(left: string, right: string): number {
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
+}
+
+/** Due scheduled events ordered by atSecond ascending, then eventId in UTF-16 code unit order. */
 export function getScheduledEventsDue(
   scenario: { eventSchedule: ScheduledEvent[] },
   atSecond: number,
   emittedEventIds: ReadonlySet<string>,
 ): ScheduledEvent[] {
   return [...scenario.eventSchedule.filter((event) => event.atSecond <= atSecond && !emittedEventIds.has(event.eventId))]
-    .sort((left, right) => left.atSecond - right.atSecond || left.eventId.localeCompare(right.eventId));
+    .sort((left, right) => left.atSecond - right.atSecond || compareEventIdsByCodeUnit(left.eventId, right.eventId));
 }
 
 export function evaluateRequiredTraceTags(
