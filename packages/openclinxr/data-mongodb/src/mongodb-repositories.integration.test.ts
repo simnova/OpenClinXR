@@ -773,6 +773,10 @@ describe("MongoDB memory repositories", () => {
 
     await repository.saveExamForm(form);
 
+    // The admin GraphQL examForm query round-trips through this read.
+    await expect(repository.loadExamForm("form_openclinxr_pilot_001")).resolves.toEqual(form);
+    await expect(repository.loadExamForm("form_openclinxr_pilot_missing")).resolves.toBeUndefined();
+
     await expect(context.db.collection("exam_forms").findOne({ examFormId: "form_openclinxr_pilot_001" }, { projection: { _id: 0 } })).resolves.toMatchObject({
       examFormId: "form_openclinxr_pilot_001",
       blueprintId: "blueprint_openclinxr_clinical_skills_pilot_v1",

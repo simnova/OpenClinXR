@@ -1,13 +1,10 @@
 import {
-  assembleExamForm,
   createDefaultClinicalSkillsBlueprint,
   createExamStationRunQueue,
   createExamTimingPlan,
   createStep2CsStyleSeedBlueprint,
   evaluateBlueprintScenarioReadiness,
   evaluateScenarioVersionDrift,
-  STEP2CS_STATION_COUNT,
-  selectExamStationScenarios,
 } from "@openclinxr/exam-assembly";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import {
@@ -18,7 +15,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
-import { createSeedStationRunQueueSnapshot, isExamForm } from "../api-route-support.js";
+import { assembleExamFormFromAssemblyPool, createSeedStationRunQueueSnapshot, isExamForm } from "../api-route-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { buildExamAssemblyScenarioPool } from "@rest-lib/exam-assembly";
 
@@ -73,33 +70,13 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
 
   app.post(routeById("create-exam-form").path, async (context) => {
     // Multi-station pilot form from the assembly pool (not a hardcoded ED singleton).
-    // Decisions (#108):
-    // - Optional body.stationCount; default STEP2CS_STATION_COUNT (12).
-    // - Blueprint slots from selectExamStationScenarios over the pool (includes drafts as slot
-    //   definitions so breakAfterStationOrders stay consistent).
-    // - Form scenarios: only status===approved members of that selection, in selection order.
-    // - When approved count < slot count: assemble short form against the full multi-station
-    //   blueprint (stationCount.ok false / assemblyIssues) — fail soft, not throw. Rejected:
-    //   shrinking the blueprint to approved-only (hides incomplete capacity); including drafts
-    //   (breaks approval gate); throwing when pool is short (breaks 1-approved pilot demos).
+    // Assembly decisions (#108) live in assembleExamFormFromAssemblyPool, shared
+    // with the admin GraphQL assembleExamForm mutation so both entries run one path.
     const body = (await readJsonBody(context)) as {
       examFormId?: string;
       stationCount?: unknown;
     };
-    const pool = await buildExamAssemblyScenarioPool(persistence);
-    const stationCount =
-      typeof body.stationCount === "number" && Number.isFinite(body.stationCount) && body.stationCount > 0
-        ? Math.floor(body.stationCount)
-        : STEP2CS_STATION_COUNT;
-    const blueprint = createDefaultClinicalSkillsBlueprint(pool, { stationCount });
-    const selected = selectExamStationScenarios(pool, stationCount);
-    const approvedSelected = selected.filter((scenario) => scenario.status === "approved");
-    const form = assembleExamForm({
-      examFormId: body.examFormId ?? "form_openclinxr_pilot_001",
-      blueprint,
-      scenarios: approvedSelected,
-    });
-    await persistence.saveExamForm?.(form);
+    const form = await assembleExamFormFromAssemblyPool(persistence, body);
     return context.json(form, 201);
   });
 

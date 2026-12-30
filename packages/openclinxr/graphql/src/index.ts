@@ -6,7 +6,9 @@ export { buildAdminGraphqlSchema, openClinXrAdminSchemaSdl } from "./schema.js";
 import type {
   AssetReadiness,
   DurableClinicalEventReviewSummary,
+  ExamForm,
   MutationAppendAssembledExamFacultyDispositionArgs,
+  MutationAssembleExamFormArgs,
   MutationCreateStationRunQueueSnapshotArgs,
   MutationSaveFacultyScoreDraftArgs,
   MutationSubmitScenarioReviewArgs,
@@ -14,6 +16,7 @@ import type {
   QueryAssembledExamFacultyDispositionArgs,
   QueryAssetReadinessArgs,
   QueryClinicalEventReviewSummaryArgs,
+  QueryExamFormArgs,
   QueryFacultyScenarioCaseArgs,
   QueryReviewPacketArgs,
   QueryReviewReplayReadinessSummaryArgs,
@@ -66,6 +69,9 @@ export type AdminGraphqlRootValue = {
   scenarios?: (
     args: QueryScenariosArgs,
   ) => Promise<AdminGraphqlScenario[]> | AdminGraphqlScenario[];
+  examForm?: (
+    args: QueryExamFormArgs,
+  ) => Promise<ExamForm | null | undefined> | ExamForm | null | undefined;
   scenarioReviewDecisions?: (
     args: QueryScenarioReviewDecisionsArgs,
   ) => Promise<ScenarioReviewDecisionRecord[]> | ScenarioReviewDecisionRecord[];
@@ -84,6 +90,9 @@ export type AdminGraphqlRootValue = {
   traceEvents?: (
     args: QueryTraceEventsArgs,
   ) => Promise<TraceEvent[]> | TraceEvent[];
+  assembleExamForm?: (
+    args: MutationAssembleExamFormArgs,
+  ) => Promise<ExamForm> | ExamForm;
   createStationRunQueueSnapshot?: (
     args: MutationCreateStationRunQueueSnapshotArgs,
   ) => Promise<StationRunQueueSnapshot> | StationRunQueueSnapshot;

@@ -37,10 +37,14 @@ export type AppendFacultyDispositionInput = {
 
 export type AppendFacultyDispositionResult = FacultyDispositionIdentityMutation | FacultyDispositionOverwriteRefused | FacultyDispositionPostFinalization | FacultyDispositionProducerSelfReview | FacultyDispositionStaleDigest | FacultyDispositionTrail;
 
+/**
+ * Mirrors the REST POST /exam-forms body so both entries run the same
+ * assembly: the server builds the pool, blueprint and station selection
+ * (decision #108) and applies the same defaults when fields are omitted.
+ */
 export type AssembleExamFormInput = {
-  blueprintId?: InputMaybe<Scalars['ID']['input']>;
-  examFormId: Scalars['ID']['input'];
-  scenarioIds: Array<Scalars['ID']['input']>;
+  examFormId?: InputMaybe<Scalars['ID']['input']>;
+  stationCount?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type AssembledExamEvidencePacket = {

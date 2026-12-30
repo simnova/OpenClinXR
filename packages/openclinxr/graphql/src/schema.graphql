@@ -573,10 +573,14 @@ type TraceEvent {
   payload: JSON! @deprecated(reason: "Use review-safe replay summaries for faculty/admin UI; raw payload is not review-safe.")
 }
 
+"""
+Mirrors the REST POST /exam-forms body so both entries run the same
+assembly: the server builds the pool, blueprint and station selection
+(decision #108) and applies the same defaults when fields are omitted.
+"""
 input AssembleExamFormInput {
-  examFormId: ID!
-  blueprintId: ID
-  scenarioIds: [ID!]!
+  examFormId: ID
+  stationCount: Int
 }
 
 input CreateStationRunQueueSnapshotInput {

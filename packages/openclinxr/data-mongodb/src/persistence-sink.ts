@@ -80,6 +80,10 @@ export class MongoApiPersistenceSink {
     await this.examForms.save(form);
   }
 
+  async loadExamForm(examFormId: string): Promise<ExamForm | undefined> {
+    return this.examForms.findByExamFormId(examFormId);
+  }
+
   async saveStationRunQueueSnapshot(snapshot: ExamStationRunQueueSnapshot): Promise<void> {
     await this.stationRunQueueSnapshots.save(snapshot);
   }

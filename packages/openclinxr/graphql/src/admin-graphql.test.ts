@@ -2,7 +2,29 @@ import { readFileSync } from "node:fs";
 import { GraphQLObjectType, parse, validate } from "graphql";
 import { describe, expect, it } from "vitest";
 import { adminGraphqlDocumentByOperationName, adminGraphqlDocuments } from "@openclinxr/graphql/documents";
-import { buildAdminGraphqlSchema, createGraphqlCodegenPlan, openClinXrAdminSchemaSdl } from "@openclinxr/graphql";
+import {
+  type AdminGraphqlRootValue,
+  buildAdminGraphqlSchema,
+  createGraphqlCodegenPlan,
+  executeAdminGraphql,
+  openClinXrAdminSchemaSdl,
+} from "@openclinxr/graphql";
+
+const EXAM_FORM_READ_DOCUMENT = `
+  query ExamFormRead($examFormId: ID!) {
+    examForm(examFormId: $examFormId) {
+      examFormId
+      blueprintId
+      status
+      stationRefs {
+        order
+        scenarioId
+        scenarioVersion
+        title
+      }
+    }
+  }
+`;
 
 describe("OpenClinXR admin GraphQL contract", () => {
   it("builds a schema with admin workbench query and mutation roots", () => {
@@ -29,6 +51,48 @@ describe("OpenClinXR admin GraphQL contract", () => {
     expect(mutation?.getFields()).toHaveProperty("submitScenarioReview");
     expect(mutation?.getFields()).toHaveProperty("saveFacultyScoreDraft");
     expect(mutation?.getFields()).toHaveProperty("createStationRunQueueSnapshot");
+  });
+
+  it("executes the shipped AssembleExamForm document against a durable store and reads the form back by id", async () => {
+    const store = createExamFormDurableStoreRoot();
+
+    const assembled = await executeAdminGraphql(
+      {
+        query: adminGraphqlDocumentByOperationName("AssembleExamForm").source,
+        operationName: "AssembleExamForm",
+        variables: { input: { examFormId: "form_assemble_contract_001", stationCount: 2 } },
+      },
+      store,
+    );
+    expect(assembled.errors).toBeUndefined();
+    const form = assembled.data?.["assembleExamForm"] as Record<string, unknown>;
+    expect(form).toMatchObject({
+      examFormId: "form_assemble_contract_001",
+      stationRefs: [
+        { order: 1, scenarioId: "ed_chest_pain_priority_v1" },
+        { order: 2, scenarioId: "ward_delirium_med_rec_v1" },
+      ],
+    });
+
+    const read = await executeAdminGraphql(
+      {
+        query: EXAM_FORM_READ_DOCUMENT,
+        variables: { examFormId: "form_assemble_contract_001" },
+      },
+      store,
+    );
+    expect(read.errors).toBeUndefined();
+    expect(read.data?.["examForm"]).toEqual(form);
+
+    const missing = await executeAdminGraphql(
+      {
+        query: EXAM_FORM_READ_DOCUMENT,
+        variables: { examFormId: "form_assemble_contract_missing" },
+      },
+      store,
+    );
+    expect(missing.errors).toBeUndefined();
+    expect(missing.data?.["examForm"]).toBeNull();
   });
 
   it("includes clinical governance and trace quality types needed by the admin UI", () => {
@@ -135,3 +199,38 @@ describe("OpenClinXR admin GraphQL contract", () => {
     }
   });
 });
+
+/**
+ * Root-value stand-in mirroring the REST root's resolver contract for the
+ * exam-form workbench: assembleExamForm persists the assembled form on a
+ * durable store and examForm reads it back by id. The round-trip against the
+ * real root, the real assembly path and REST parity run in @openclinxr/rest
+ * (the-admin-graphql-root-assembles-exam-forms-on-the-rest-assembly-path).
+ */
+function createExamFormDurableStoreRoot(): AdminGraphqlRootValue {
+  type StoredForm = {
+    examFormId: string;
+    blueprintId: string;
+    status: string;
+    coverage: Record<string, unknown>;
+    stationRefs: Array<{ order: number; scenarioId: string; scenarioVersion: number; title: string }>;
+  };
+  const forms = new Map<string, StoredForm>();
+  return {
+    examForm: ({ examFormId }) => forms.get(String(examFormId)),
+    assembleExamForm: ({ input }) => {
+      const form: StoredForm = {
+        examFormId: input.examFormId ?? "form_openclinxr_pilot_001",
+        blueprintId: "blueprint_openclinxr_clinical_skills_pilot_v1",
+        status: "assembled",
+        coverage: { stationCount: { required: 2, actual: 2, ok: true } },
+        stationRefs: [
+          { order: 1, scenarioId: "ed_chest_pain_priority_v1", scenarioVersion: 1, title: "ED Chest Pain" },
+          { order: 2, scenarioId: "ward_delirium_med_rec_v1", scenarioVersion: 1, title: "Ward Delirium" },
+        ].slice(0, input.stationCount ?? 2),
+      };
+      forms.set(form.examFormId, form);
+      return form;
+    },
+  };
+}

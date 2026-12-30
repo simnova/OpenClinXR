@@ -27,6 +27,11 @@ export class MongoExamFormRepository {
     );
   }
 
+  async findByExamFormId(examFormId: string): Promise<ExamForm | undefined> {
+    const form = await this.collection.findOne({ examFormId }, { projection: { _id: 0 } });
+    return form ?? undefined;
+  }
+
 }
 
 export class MongoStationRunQueueRepository {

@@ -18,10 +18,14 @@ export type AppendFacultyDispositionInput = {
   status: FacultyDispositionStatus;
 };
 
+/**
+ * Mirrors the REST POST /exam-forms body so both entries run the same
+ * assembly: the server builds the pool, blueprint and station selection
+ * (decision #108) and applies the same defaults when fields are omitted.
+ */
 export type AssembleExamFormInput = {
-  blueprintId?: string | number | null | undefined;
-  examFormId: string | number;
-  scenarioIds: Array<string | number>;
+  examFormId?: string | number | null | undefined;
+  stationCount?: number | null | undefined;
 };
 
 export type CreateStationRunQueueSnapshotInput = {

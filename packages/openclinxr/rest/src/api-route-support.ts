@@ -25,8 +25,12 @@ import type {
   RuntimeProfile,
 } from "@openclinxr/capability-gateway";
 import {
+  assembleExamForm,
+  createDefaultClinicalSkillsBlueprint,
   createExamStationRunQueue,
   createStep2CsStyleSeedBlueprint,
+  selectExamStationScenarios,
+  STEP2CS_STATION_COUNT,
   type ExamForm,
 } from "@openclinxr/exam-assembly";
 import {
@@ -315,6 +319,38 @@ export function createSeedStationRunQueueSnapshot(
     ...(typeof input.reviewerId === "string" && input.reviewerId.length > 0 ? { reviewerId: input.reviewerId } : {}),
     queue: createExamStationRunQueue(createStep2CsStyleSeedBlueprint(scenarios), scenarios),
   };
+}
+
+/**
+ * One exam-form assembly path for both entry points — REST POST /exam-forms
+ * and the admin GraphQL assembleExamForm mutation — so the two cannot
+ * diverge. Decisions (#108), unchanged from the REST route:
+ * - Optional stationCount; default STEP2CS_STATION_COUNT (12).
+ * - Blueprint slots from selectExamStationScenarios over the assembly pool
+ *   (includes drafts as slot definitions so breakAfterStationOrders stay
+ *   consistent).
+ * - Form scenarios: only status===approved members of that selection, in
+ *   selection order.
+ * - When approved count < slot count: assemble the short form against the
+ *   full multi-station blueprint (stationCount.ok false / assemblyIssues) —
+ *   fail soft, not throw.
+ */
+export async function assembleExamFormFromAssemblyPool(
+  persistence: ApiPersistenceSink,
+  input: { examFormId?: string | null | undefined; stationCount?: unknown },
+): Promise<ExamForm> {
+  const pool = await buildExamAssemblyScenarioPool(persistence);
+  const stationCount =
+    typeof input.stationCount === "number" && Number.isFinite(input.stationCount) && input.stationCount > 0
+      ? Math.floor(input.stationCount)
+      : STEP2CS_STATION_COUNT;
+  const form = assembleExamForm({
+    examFormId: input.examFormId ?? "form_openclinxr_pilot_001",
+    blueprint: createDefaultClinicalSkillsBlueprint(pool, { stationCount }),
+    scenarios: selectExamStationScenarios(pool, stationCount).filter((scenario) => scenario.status === "approved"),
+  });
+  await persistence.saveExamForm?.(form);
+  return form;
 }
 
 export function buildAssetReleaseLadderReplayProjection(scenarioId: string): ApiAssetReleaseLadderReplayProjection | undefined {
@@ -918,6 +954,7 @@ export function createAdminGraphqlRoot(
       ),
     scenarios: async ({ status }) =>
       (await listAdminGraphqlScenarios(persistence, scenarioOverrides)).filter((scenario) => status === undefined || scenario.status === status),
+    examForm: async ({ examFormId }) => persistence.loadExamForm?.(String(examFormId)),
     scenarioReviewDecisions: async ({ scenarioId, version }) =>
       (await listScenarioReviewDecisionRecords(persistence))
         .filter((decision) => decision.scenarioId === String(scenarioId) && decision.version === version),
@@ -945,6 +982,13 @@ export function createAdminGraphqlRoot(
       });
     },
     traceEvents: ({ stationRunId }) => runtime.traceEvents(String(stationRunId)),
+    assembleExamForm: async ({ input }) =>
+      // Same assembly path as REST POST /exam-forms (assembleExamFormFromAssemblyPool),
+      // including persistence, so neither entry can drift from the other.
+      assembleExamFormFromAssemblyPool(persistence, {
+        examFormId: input.examFormId,
+        stationCount: input.stationCount,
+      }),
     submitScenarioReview: async ({ input }) => {
       const adminScenarios = await listAdminGraphqlScenarios(persistence, scenarioOverrides);
       const scenario = adminScenarios.find((candidate) => candidate.scenarioId === input.scenarioId && candidate.version === input.version);

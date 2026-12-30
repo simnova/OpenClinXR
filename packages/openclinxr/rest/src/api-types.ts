@@ -324,6 +324,8 @@ export type ApiExamCodeRecord = {
 
 export type ApiPersistenceSink = {
   saveExamForm?: (form: ExamForm) => Promise<void> | void;
+  /** Optional durable exam-form read; the admin GraphQL examForm query round-trips through it. */
+  loadExamForm?: (examFormId: string) => Promise<ExamForm | undefined> | ExamForm | undefined;
   saveStationRunQueueSnapshot?: (snapshot: ApiStationRunQueueSnapshot) => Promise<void> | void;
   listStationRunQueueSnapshots?: (blueprintId: string) => Promise<ApiStationRunQueueSnapshot[]> | ApiStationRunQueueSnapshot[];
   saveScenarioReviewDecision?: (record: ApiScenarioReviewDecisionRecord) => Promise<void> | void;
