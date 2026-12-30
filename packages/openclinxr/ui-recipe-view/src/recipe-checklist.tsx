@@ -1079,7 +1079,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
 
       <Row
         title="Face and skin"
-        status={statusFor(["case_skin", "eye_texture"])}
+        status={statusFor(["case_skin", "eye_texture", "skin_high"])}
         picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "eye_texture"), nodeOf(graph, actorId, "case_skin")].filter((n): n is RecipeNode => n !== undefined)), "head_three_quarter")}
       >
         {actorIds.map((actorId) => {

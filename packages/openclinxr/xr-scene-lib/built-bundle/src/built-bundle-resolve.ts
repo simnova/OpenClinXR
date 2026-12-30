@@ -10,6 +10,7 @@ export type BuiltBundleActorManifest = {
   hairGroom?: string | undefined;
   /** PHY9: settled resting-pose JSON slot (absent = typed pose rules). */
   restingPose?: string | undefined;
+  skinHigh?: string | undefined;
   sha256?: { glb?: string | undefined; restingPose?: string | undefined } | undefined;
 };
 
@@ -90,6 +91,7 @@ export type BuiltBundlePlay =
         hairIndex?: string | undefined;
         hairGroom?: string | undefined;
         restingPose?: string | undefined;
+        skinHigh?: string | undefined;
         glbSha256?: string | undefined;
       }>;
       room: { glb: string; rig?: string | undefined };
@@ -260,6 +262,7 @@ export function resolveBuiltBundlePlay(
       ...(typeof a["hairIndex"] === "string" ? { hairIndex: absolutize(a["hairIndex"], input.apiBaseUrl) } : {}),
       ...(typeof a["hairGroom"] === "string" ? { hairGroom: absolutize(a["hairGroom"], input.apiBaseUrl) } : {}),
       ...(typeof a["restingPose"] === "string" ? { restingPose: absolutize(a["restingPose"], input.apiBaseUrl) } : {}),
+      ...(typeof a["skinHigh"] === "string" ? { skinHigh: absolutize(a["skinHigh"], input.apiBaseUrl) } : {}),
       ...(isRecord(a["sha256"]) && typeof a["sha256"]["glb"] === "string" ? { glbSha256: a["sha256"]["glb"] } : {}),
     }));
   const room = isRecord(body["room"]) && typeof body["room"]["glb"] === "string" ? body["room"] : null;

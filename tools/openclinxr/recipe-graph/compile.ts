@@ -50,6 +50,7 @@ import { humanoidLodStep } from "./steps/humanoid-lod.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 import { measureRoomLayoutSizes } from "./room-layout-measure.js";
 import { restingPoseStep } from "./steps/resting-pose.js";
+import { skinHighStep } from "./steps/skin-high.js";
 import { roomChainStep } from "./steps/room-chain.js";
 import { roomLayoutStep } from "./steps/room-layout.js";
 import { hairGenerateStep, strandHairStep } from "./steps/strand-hair.js";
@@ -102,9 +103,10 @@ const ACTOR_STEPS: RecipeStepDef[] = [
  * instead of the legacy groom-finish step; build entry is mpfb_bake (the
  * anny node stays as the phenotype display the checklist reads).
  */
-const SUPPLIED_ACTOR_STEPS: RecipeStepDef[] = ACTOR_STEPS.map((step) =>
-  step.stepId === "strand_hair" ? hairGenerateStep : step,
-);
+const SUPPLIED_ACTOR_STEPS: RecipeStepDef[] = ACTOR_STEPS.flatMap((step) => {
+  if (step.stepId === "strand_hair") return [hairGenerateStep];
+  return step.stepId === "eye_texture" ? [step, skinHighStep] : [step];
+});
 
 /**
  * K5: true when this actor's recipe picks the hospital gown -- the
@@ -2089,6 +2091,7 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
           !actorIsChild && actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype),
           skinRefusal !== undefined,
         )) {
+          if (actorIsChild && step.stepId === skinHighStep.stepId) continue;
           const useStep = actorIsChild && skinRefusal === undefined && step.stepId === "case_skin"
             ? childCaseSkinStep
             : step;

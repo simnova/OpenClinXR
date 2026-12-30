@@ -90,6 +90,7 @@ const manifest: BuiltBundleManifestBody = {
       hairIndex: `/scenarios/${CASE_ID}/built-bundle/files/a0hairindex`,
       hairGroom: `/scenarios/${CASE_ID}/built-bundle/files/a0hair`,
       restingPose: `/scenarios/${CASE_ID}/built-bundle/files/a0pose`,
+      skinHigh: `/scenarios/${CASE_ID}/built-bundle/skin/a0/manifest.json`,
       sha256: { glb: "b".repeat(64), restingPose: "c".repeat(64) },
     },
   ],
@@ -179,6 +180,7 @@ describe("resolveBuiltBundlePlay (F4)", () => {
     expect(bundle.actors[0]?.model.provenanceRefs).toContain(`built-bundle-hair-groom:${API}/scenarios/${CASE_ID}/built-bundle/files/a0hair`);
     // PHY9: the resting-pose slot rides provenance like lod/hair.
     expect(bundle.actors[0]?.model.provenanceRefs).toContain(`built-bundle-resting-pose:${API}/scenarios/${CASE_ID}/built-bundle/files/a0pose`);
+    expect(bundle.actors[0]?.model.provenanceRefs).toContain(`built-bundle-skin-high:${API}/scenarios/${CASE_ID}/built-bundle/skin/a0/manifest.json`);
     expect(bundle.environment.blob.url).toBe(`${API}/scenarios/${CASE_ID}/built-bundle/files/roomglb`);
     expect(bundle.equipment.map((row) => row.equipmentId)).toEqual(["ecg_cart_equipment"]);
     expect(bundle.equipment[0]?.model.blob.url).toBe(`${API}/scenarios/${CASE_ID}/built-bundle/files/e0glb`);

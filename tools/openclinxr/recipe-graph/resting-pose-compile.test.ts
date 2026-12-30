@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -202,12 +202,26 @@ describe("resting_pose compile (PHY9)", () => {
     // Missing declared pose file: no bundle.
     expect(await writeBundle(graph, record)).toBeUndefined();
     writeFileSync(posePath, '{"pose":1}\n');
+    // A 4K skin pack is written whole or the person is not playable yet.
+    const pack = join(runDir, "pack");
+    mkdirSync(pack);
+    graph.nodes.push(node("skin_high", [{ name: "pack", kind: "dir", path: pack, resolvedPath: pack, exists: true }]));
+    for (const file of ["manifest.json", "albedo.webp", "normal.png"]) writeFileSync(join(pack, file), file);
+    expect(await writeBundle(graph, record)).toBeUndefined();
+    writeFileSync(join(pack, "roughness.png"), "roughness.png");
     const bundlePath = await writeBundle(graph, record);
     expect(bundlePath).toBe(join(runDir, "bundle-v1.json"));
     const bundle = JSON.parse(readFileSync(bundlePath as string, "utf8")) as {
-      actors: Array<{ actorId: string; restingPose?: string; hashes: Record<string, string> }>;
+      actors: Array<{ actorId: string; restingPose?: string; skinHigh?: Record<string, string>; hashes: Record<string, string> }>;
     };
     expect(bundle.actors[0]?.restingPose).toBe(posePath);
+    expect(bundle.actors[0]?.skinHigh).toEqual({
+      manifest: join(pack, "manifest.json"),
+      albedo: join(pack, "albedo.webp"),
+      normal: join(pack, "normal.png"),
+      roughness: join(pack, "roughness.png"),
+    });
+    expect(bundle.actors[0]?.hashes[join(pack, "normal.png")]).toBe(createHash("sha256").update("normal.png").digest("hex"));
     expect(bundle.actors[0]?.hashes[posePath]).toBe(createHash("sha256").update('{"pose":1}\n').digest("hex"));
   });
 });

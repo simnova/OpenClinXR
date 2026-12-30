@@ -108,7 +108,9 @@ export type ServedLayout = {
   learnerStart?: { position: { x: number; y: number; z: number }; lookAt: { x: number; y: number; z: number } } | undefined;
 };
 
+const SKIN_HIGH_PARTS = ["manifest", "albedo", "normal", "roughness"] as const;
 export type BundleFileRef = { abs: string; rel: string; sha?: string | undefined };
+export type SkinHighRefs = Record<(typeof SKIN_HIGH_PARTS)[number], BundleFileRef>;
 export type ResolvedActor = {
   actorId: string;
   role: string;
@@ -120,6 +122,8 @@ export type ResolvedActor = {
   hairManifest: BundleFileRef | null;
   /** PHY9: settled resting-pose JSON, where the bundle declares one. */
   restingPose: BundleFileRef | null;
+  /** 4K skin pack files, where the bundle declares one. */
+  skinHigh: SkinHighRefs | null;
   ok: boolean;
 };
 export type ResolvedEquipment = { equipmentId: string; glb: BundleFileRef };
@@ -150,6 +154,7 @@ export type BundleShape = {
     lod?: string | null;
     hair?: { groom?: string; manifest?: string; index?: string };
     restingPose?: string;
+    skinHigh?: Partial<Record<(typeof SKIN_HIGH_PARTS)[number], string>>;
     hashes?: Record<string, string>;
   }>;
   room?: { glb?: string; rig?: string; report?: string; layoutPlan?: string; hashes?: Record<string, string> };
@@ -261,6 +266,17 @@ async function resolveActors(
     if (entry.restingPose !== undefined) {
       ok = ok && (await verifyRef(restingPose));
     }
+    let skinHigh: SkinHighRefs | null = null;
+    if (entry.skinHigh !== undefined) {
+      const refs: Partial<SkinHighRefs> = {};
+      for (const part of SKIN_HIGH_PARTS) {
+        const path = entry.skinHigh[part];
+        const ref = path === undefined ? null : refFor(path, caseDir, baseDir, hashes[path]);
+        if (ref !== null && (await verifyRef(ref))) refs[part] = ref;
+        else ok = false;
+      }
+      if (SKIN_HIGH_PARTS.every((part) => refs[part] !== undefined)) skinHigh = refs as SkinHighRefs;
+    }
     // Hair counts where the bundle declares it: groom, index AND manifest.
     if (entry.hair !== undefined && entry.hair !== null) {
       ok = ok && (await verifyRef(hairGroom)) && (await verifyRef(hairIndex)) && (await verifyRef(hairManifest));
@@ -302,7 +318,7 @@ async function resolveActors(
         }
       }
     }
-    actors.push({ actorId: entry.actorId, role, glb, lodManifest, tiers, hairGroom, hairIndex, hairManifest, restingPose, ok });
+    actors.push({ actorId: entry.actorId, role, glb, lodManifest, tiers, hairGroom, hairIndex, hairManifest, restingPose, skinHigh, ok });
   }
   tierShas.sort();
   return { actors, tierShas, lodManifestDamaged };
@@ -599,7 +615,7 @@ async function snapshotBundle(args: {
 
 function snapshotFilesOf(resolved: ResolvedParts): BundleFileRef[] {
   return [
-    ...resolved.actors.flatMap((a) => [a.glb, a.lodManifest, a.hairGroom, a.hairIndex, a.hairManifest, a.restingPose, ...Object.values(a.tiers)]),
+    ...resolved.actors.flatMap((a) => [a.glb, a.lodManifest, a.hairGroom, a.hairIndex, a.hairManifest, a.restingPose, ...Object.values(a.skinHigh ?? {}), ...Object.values(a.tiers)]),
     resolved.room.glb,
     resolved.room.rig,
     resolved.room.report,

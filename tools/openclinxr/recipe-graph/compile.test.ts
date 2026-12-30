@@ -1143,6 +1143,8 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(skin.unavailable).toBeUndefined();
     expect(skin.state.kind).not.toBe("unavailable");
     expect(skin.tool).toContain("child_skin.py");
+    // A child's skin has no pore maps, so there is no 4K pack to make from it.
+    expect(graph.nodes.some((n) => n.actorId === G1_ACTOR && n.stepId === "skin_high")).toBe(false);
     const flagVal = (flag: string): string | undefined => {
       const at = skin.command.indexOf(flag);
       return at >= 0 ? skin.command[at + 1] : undefined;
@@ -1375,6 +1377,7 @@ describe("compileRecipeGraph supplied person (G1)", () => {
       "garment_refit",
       "teeth_swap",
       "eye_texture",
+      "skin_high",
       "strand_hair",
       "cast_bind_check",
       "humanoid_lod",
@@ -1434,6 +1437,7 @@ describe("compileRecipeGraph supplied person (G1)", () => {
       "garment_refit",
       "teeth_swap",
       "eye_texture",
+      "skin_high",
       "strand_hair",
       "cast_bind_check",
       "humanoid_lod",
@@ -1675,6 +1679,7 @@ describe("compileRecipeGraph supplied person (G1)", () => {
       "garment_refit",
       "teeth_swap",
       "eye_texture",
+      "skin_high",
       "strand_hair",
       "cast_bind_check",
       "humanoid_lod",

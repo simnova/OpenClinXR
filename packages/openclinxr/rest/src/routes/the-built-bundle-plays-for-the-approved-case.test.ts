@@ -158,7 +158,7 @@ function layoutPlanFixture(extraItems: unknown[] = []): Record<string, unknown> 
   };
 }
 
-function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[]; restingPose?: boolean } = {}): Fixture {
+function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[]; restingPose?: boolean; skinHigh?: boolean } = {}): Fixture {
   const runsDir = mkdtempSync(join(tmpdir(), "f4-runs-"));
   const caseDir = join(runsDir, CASE_ID);
   const stemDir = join(caseDir, `${CASE_ID}__v1__${ACTOR_ID}`);
@@ -187,6 +187,17 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
     mkdirSync(join(stemDir, "resting_pose"), { recursive: true });
     writeFileSync(restingPosePath, JSON.stringify({ schema: "openclinxr.settled-pose.v1", posture: "supine" }));
   }
+  const skinDir = join(stemDir, "skin_high", "pack");
+  const skinHigh = {
+    manifest: join(skinDir, "manifest.json"),
+    albedo: join(skinDir, "albedo.webp"),
+    normal: join(skinDir, "normal.png"),
+    roughness: join(skinDir, "roughness.png"),
+  };
+  if (opts.skinHigh === true) {
+    mkdirSync(skinDir, { recursive: true });
+    for (const path of Object.values(skinHigh)) writeFileSync(path, `{"bytes":"${path.split("/").pop()}"}`);
+  }
   writeFileSync(join(roomDir, "room.glb"), opts.layout === true && opts.unmeasurableRoom !== true ? MEASURABLE_ROOM : "ROOMGLB");
   writeFileSync(join(roomDir, "room.rig.json"), JSON.stringify({ schemaVersion: "openclinxr.lighting-rig.v1" }));
   writeFileSync(join(roomDir, "room.report.json"), JSON.stringify({ ok: true, note: SENTINELS[2] }));
@@ -207,6 +218,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
     hashFile(join(hairDir, "strand-hair.json"));
     hashFile(join(hairDir, "manifest.json"));
     if (opts.restingPose === true) hashFile(restingPosePath);
+    if (opts.skinHigh === true) for (const path of Object.values(skinHigh)) hashFile(path);
     const roomHashes: Record<string, string> = {};
     for (const name of ["room.glb", "room.rig.json", "room.report.json"]) {
       const p = join(roomDir, name);
@@ -234,6 +246,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
             index: join(hairDir, "strand-hair.json"),
           },
           ...(opts.restingPose === true ? { restingPose: restingPosePath } : {}),
+          ...(opts.skinHigh === true ? { skinHigh } : {}),
           hashes,
         },
       ],
@@ -278,6 +291,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
     layoutPlan: join(caseDir, "room-layout", "ob_triage_room_v1", "room-layout-plan.json"),
     equipment: equipmentPath,
     restingPose: restingPosePath,
+    skinNormal: skinHigh.normal,
   };
   return { runsDir, caseDir, personPath, bundlePath: join(caseDir, "bundle-v1.json"), files, writeBundle };
 }
@@ -393,7 +407,7 @@ afterEach(() => {
   for (const dir of cleanups.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[]; restingPose?: boolean; scenario?: Scenario } = {}) {
+function setup(opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[]; restingPose?: boolean; skinHigh?: boolean; scenario?: Scenario } = {}) {
   const scenario = opts.scenario ?? draftScenario();
   const fixture = makeFixture(scenario, opts);
   cleanups.push(fixture.runsDir);
@@ -1128,6 +1142,34 @@ describe("P1 built bundle play (server)", { timeout: 60_000 }, () => {
     const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
     const facultyBody = (await faculty.json()) as { reason: string };
     expect(facultyBody.reason).toBe("damaged_bundle");
+  });
+
+  it("serves a built person's 4K skin pack file by file, hash-checked like the other files", async () => {
+    {
+      const { app } = setup();
+      await approveFour(app);
+      const body = (await (await learnerGet(app)).json()) as { actors: Array<Record<string, unknown>> };
+      expect(body.actors[0]).not.toHaveProperty("skinHigh");
+      expect((await app.request(`/scenarios/${CASE_ID}/built-bundle/skin/a0/manifest.json`)).status).toBe(404);
+    }
+    const { fixture, sink, app } = setup({ skinHigh: true });
+    await approveFour(app);
+    const body = (await (await learnerGet(app)).json()) as { actors: Array<{ skinHigh?: string }> };
+    const manifestUrl = body.actors[0]!.skinHigh!;
+    expect(manifestUrl).toMatch(/\/built-bundle\/skin\/a0\/manifest\.json$/u);
+    for (const [file, type] of [["manifest.json", "application/json"], ["albedo.webp", "image/webp"], ["normal.png", "image/png"], ["roughness.png", "image/png"]]) {
+      const served = await app.request(manifestUrl.replace("manifest.json", file!));
+      expect(served.status).toBe(200);
+      expect(served.headers.get("content-type")).toBe(type);
+      expect(await served.text()).toBe(`{"bytes":"${file}"}`);
+    }
+    for (const missing of ["skin/a0/other.png", "skin/a1/normal.png", "skin/a0/..%2F..%2Fbundle-v1.json"]) {
+      expect((await app.request(`/scenarios/${CASE_ID}/built-bundle/${missing}`)).status).toBe(404);
+    }
+    writeFileSync(snapshotPath(fixture, pinFromSink(sink) as string, fixture.files["skinNormal"]!), "CORRUPTED!");
+    const learner = await learnerGet(app);
+    expect(learner.status).toBe(409);
+    expect(await learner.json()).toEqual({ error: LEARNER_MESSAGE });
   });
 
   it("LAY2: a damaged plan file in the snapshot refuses learners (hash-checked like the other files)", async () => {

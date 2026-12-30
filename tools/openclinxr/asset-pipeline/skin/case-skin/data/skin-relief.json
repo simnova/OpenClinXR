@@ -1,0 +1,12 @@
+{
+  "face": {
+    "sha256": "94ca59866db8f1324d0282eee2988e45f911f48d10a73a8c01fb3e06d9aee15a",
+    "gitBlob": "ecc6b43a0a6cda7a70997faecf849e5756df0035"
+  },
+  "body": {
+    "sha256": "b9e64f3d084cc5075cefe7f3e2608242307253235af9ddb17c9719f4968dc81e",
+    "gitBlob": "cd36ed0b809403bf6bf67b0e2afe4828fcf4a889"
+  },
+  "licence": "CC0-1.0",
+  "source": "Vitruvian Project 4K skin relief, moved onto the hm08 UV layout the MPFB people share"
+}

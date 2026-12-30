@@ -40,6 +40,8 @@ export interface UpgradeHumanoidSkinToHighTierOptions {
   actorId?: string;
   tier?: SkinTier;
   baseUrl?: string;
+  /** Manifest of this person's own pack (people built from a case); skips the shipped index. */
+  packManifestUrl?: string | undefined;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   loadTexture?: (url: string) => Promise<Texture>;
@@ -97,11 +99,12 @@ function skinHighStemFromAssetPath(assetPath: string): string | null {
   }
   const cutIndex = assetPath.search(/[?#]/);
   const pathOnly = cutIndex >= 0 ? assetPath.slice(0, cutIndex) : assetPath;
-  const match = /(?:^|\/)generated-humanoids\/([^/]+)\.glb$/i.exec(pathOnly);
+  // A motion-bind file is the same person with movement clips; it wears the same skin.
+  const match = /(?:^|\/)(?:generated-humanoids\/([^/]+)|humanoids\/candidates\/([^/]+)\.motion-bind)\.glb$/i.exec(pathOnly);
   if (!match) {
     return null;
   }
-  const stem = match[1] ?? "";
+  const stem = match[1] ?? match[2] ?? "";
   if (!stem.toLowerCase().startsWith("mpfb-")) {
     return null;
   }
@@ -175,6 +178,13 @@ function resolveTextureUrl(baseUrl: string, stem: string, texturePath: string): 
   }
   const base = baseUrl.replace(/\/+$/, "");
   return `${base}/${stem}/${texturePath}`;
+}
+
+/** A pack file next to its manifest, keeping the manifest's query (the faculty preview flag). */
+function besideManifest(manifestUrl: string, file: string): string {
+  const cut = manifestUrl.indexOf("?");
+  const path = cut < 0 ? manifestUrl : manifestUrl.slice(0, cut);
+  return `${path.slice(0, path.lastIndexOf("/") + 1)}${file}${cut < 0 ? "" : manifestUrl.slice(cut)}`;
 }
 
 function isSkinHighManifest(value: unknown): value is SkinHighManifest {
@@ -257,7 +267,8 @@ export async function upgradeHumanoidSkinToHighTier(
 ): Promise<UpgradeHumanoidSkinToHighTierResult> {
   const startMs = nowMs();
   const tier: SkinTier = options.tier ?? resolveSkinTier();
-  const stem = skinHighStemFromAssetPath(options.assetPath);
+  const packUrl = options.packManifestUrl;
+  const stem = packUrl === undefined ? skinHighStemFromAssetPath(options.assetPath) : (options.actorId ?? "built-person");
   const baseUrl = options.baseUrl ?? "/generated-humanoids/skin-high";
   const windowKey = options.actorId ?? stem ?? "unknown";
   let loadedTextures: Texture[] = [];
@@ -310,20 +321,22 @@ export async function upgradeHumanoidSkinToHighTier(
     }
 
     const normalizedBaseUrl = baseUrl.replace(/\/+$/, "");
-    const indexStems = await skinHighIndexStems(
-      normalizedBaseUrl,
-      fetchImpl,
-      options.signal,
-      usingDefaultFetch,
-    );
-    if (options.signal?.aborted) {
-      return aborted();
-    }
-    if (!indexStems.has(stem)) {
-      return unavailable();
+    if (packUrl === undefined) {
+      const indexStems = await skinHighIndexStems(
+        normalizedBaseUrl,
+        fetchImpl,
+        options.signal,
+        usingDefaultFetch,
+      );
+      if (options.signal?.aborted) {
+        return aborted();
+      }
+      if (!indexStems.has(stem)) {
+        return unavailable();
+      }
     }
 
-    const manifestUrl = `${normalizedBaseUrl}/${stem}/manifest.json`;
+    const manifestUrl = packUrl ?? `${normalizedBaseUrl}/${stem}/manifest.json`;
     let response: Response;
     try {
       response = options.signal
@@ -353,10 +366,12 @@ export async function upgradeHumanoidSkinToHighTier(
     const textureLoader = new TextureLoader();
     const loadTexture = options.loadTexture
       ?? ((url: string) => textureLoader.loadAsync(url));
+    const textureUrl = (file: string): string =>
+      packUrl === undefined ? resolveTextureUrl(baseUrl, stem, file) : besideManifest(packUrl, file);
     const settled = await Promise.allSettled([
-      loadTexture(resolveTextureUrl(baseUrl, stem, manifest.textures.albedo)),
-      loadTexture(resolveTextureUrl(baseUrl, stem, manifest.textures.normal)),
-      loadTexture(resolveTextureUrl(baseUrl, stem, manifest.textures.roughness)),
+      loadTexture(textureUrl(manifest.textures.albedo)),
+      loadTexture(textureUrl(manifest.textures.normal)),
+      loadTexture(textureUrl(manifest.textures.roughness)),
     ]);
     const fulfilledTextures = settled
       .filter((entry): entry is PromiseFulfilledResult<Texture> => entry.status === "fulfilled")
@@ -414,6 +429,8 @@ export async function upgradeHumanoidSkinToHighTier(
       material.map = albedoTex;
       material.normalMap = normalTex;
       material.roughnessMap = roughnessTex;
+      // A body detail-level swap leaves these three maps alone (see lod-swap).
+      material.userData["openClinXrSkinHigh"] = true;
       const tuning = manifest.materialTuning;
       if (tuning) {
         if (typeof tuning.roughness === "number") {

@@ -239,6 +239,14 @@ export async function readLatestPersistedRun(runDir: string): Promise<RunRecord 
   return best?.record;
 }
 
+/** Files of a 4K skin pack, as build_high_tier.py names them. */
+const SKIN_HIGH_FILES = {
+  manifest: "manifest.json",
+  albedo: "albedo.webp",
+  normal: "normal.png",
+  roughness: "roughness.png",
+} as const;
+
 /** G1: heavy steps run through the machine heavy-slot, one at a time. */
 const HEAVY_STEP_IDS = new Set([
   "anny_guide",
@@ -247,6 +255,7 @@ const HEAVY_STEP_IDS = new Set([
   "case_skin",
   "garment_refit",
   "teeth_swap",
+  "skin_high",
   "strand_hair",
   "room_chain",
   "equipment_generate",
@@ -312,12 +321,25 @@ export async function writeBundle(graph: RecipeGraph, record: RunRecord): Promis
       const h = await hashOutputPath(restingPose);
       if (h !== undefined) hashes[restingPose] = h;
     }
+    // The 4K skin pack rides the bundle file by file, so each is hash-checked.
+    const skinPack = outOf("skin_high", "pack");
+    const skinHigh: Record<string, string> = {};
+    if (skinPack !== undefined) {
+      for (const [name, file] of Object.entries(SKIN_HIGH_FILES)) {
+        const path = join(skinPack, file);
+        const h = existsSync(path) ? await hashOutputPath(path) : undefined;
+        if (h === undefined) return undefined;
+        skinHigh[name] = path;
+        hashes[path] = h;
+      }
+    }
     actors.push({
       actorId,
       glb,
       lod: lodManifest ?? null,
       hair,
       ...(restingPose !== undefined ? { restingPose } : {}),
+      ...(skinPack !== undefined ? { skinHigh } : {}),
       hashes,
     });
   }

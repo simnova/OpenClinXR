@@ -16,7 +16,7 @@
  *   as a file slot) are not served at all.
  */
 import { readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, extname, join } from "node:path";
 
 import { hasFacultyAccess } from "@openclinxr/auth";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
@@ -38,6 +38,12 @@ import {
 } from "@openclinxr/case-approval";
 import { pediatricianClinicalApprovalCounts } from "@openclinxr/case-approval";
 import { retiredAtOrAbove } from "@rest-lib/exam-assembly";
+
+const SLOT_TYPES: Readonly<Record<string, string>> = {
+  ".json": "application/json",
+  ".png": "image/png",
+  ".webp": "image/webp",
+};
 
 const SCENARIO_SLUG = /^[a-z0-9][a-z0-9_-]{0,127}$/u;
 
@@ -98,6 +104,7 @@ export function registerBuiltBundleRoutes(
         a.hairGroom?.abs ?? null,
         a.hairIndex?.abs ?? null,
         a.restingPose?.abs ?? null,
+        ...Object.values(a.skinHigh ?? {}).map((ref) => ref.abs),
         ...Object.values(a.tiers).map((t) => t?.abs ?? null),
       ]),
       resolution.room.glb?.abs ?? null,
@@ -138,6 +145,7 @@ export function registerBuiltBundleRoutes(
       put(`a${i}hair`, actor.hairGroom);
       put(`a${i}hairindex`, actor.hairIndex);
       put(`a${i}pose`, actor.restingPose);
+      for (const ref of Object.values(actor.skinHigh ?? {})) put(`skin/a${i}/${basename(ref.rel)}`, ref);
     });
     if (resolution.kind === "built") {
       put("roomglb", resolution.room.glb);
@@ -168,6 +176,7 @@ export function registerBuiltBundleRoutes(
           hairIndex: `${base}/files/a${i}hairindex${suffix}`,
           hairGroom: `${base}/files/a${i}hair${suffix}`,
           ...(actor.restingPose !== null ? { restingPose: `${base}/files/a${i}pose${suffix}` } : {}),
+          ...(actor.skinHigh !== null ? { skinHigh: `${base}/skin/a${i}/manifest.json${suffix}` } : {}),
           sha256: { glb: actor.glb?.sha, ...(actor.restingPose !== null ? { restingPose: actor.restingPose.sha } : {}) },
         })),
         room: resolution.room.glb !== null ? { glb: `${base}/files/roomglb${suffix}`, rig: `${base}/files/roomrig${suffix}` } : null,
@@ -195,6 +204,7 @@ export function registerBuiltBundleRoutes(
                 hairIndex: `${base}/files/a${i}hairindex${suffix}`,
                 hairGroom: `${base}/files/a${i}hair${suffix}`,
                 ...(actor.restingPose !== null ? { restingPose: `${base}/files/a${i}pose${suffix}` } : {}),
+                ...(actor.skinHigh !== null ? { skinHigh: `${base}/skin/a${i}/manifest.json${suffix}` } : {}),
               }
             : {}),
         })),
@@ -265,11 +275,14 @@ export function registerBuiltBundleRoutes(
     }
     const bytes = await readFile(entry.abs).catch(() => undefined);
     if (bytes === undefined) return damagedRefusal(context, scenarioId, preview);
-    const type = slot.endsWith("hair") ? "application/octet-stream" : entry.abs.endsWith(".json") ? "application/json" : "model/gltf-binary";
+    const type = slot.endsWith("hair") ? "application/octet-stream" : (SLOT_TYPES[extname(entry.abs)] ?? "model/gltf-binary");
     return context.body(new Uint8Array(bytes), 200, { "content-type": type, "content-length": String(bytes.length) });
   };
 
   app.get("/scenarios/:scenarioId/built-bundle/files/:slot", (context) => serveSlot(context, context.req.param("slot") ?? ""));
+
+  app.get("/scenarios/:scenarioId/built-bundle/skin/:aidx/:file", (context) =>
+    serveSlot(context, `skin/${context.req.param("aidx") ?? ""}/${context.req.param("file") ?? ""}`));
 
   app.get("/scenarios/:scenarioId/built-bundle/lod/:aidx/manifest.json", async (context) => {
     const scenarioId = guardScenarioId(context);
