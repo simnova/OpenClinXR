@@ -368,23 +368,22 @@ function parseAuthoredAffordance(
     opensAtSecond,
     consequence,
   };
-  if (typeof fields["actorId"] === "string") {
-    if (!actorSet.has(fields["actorId"])) {
-      throw new Error("stale affordance identity");
-    }
-    affordance.actorId = fields["actorId"];
+  const actorId = parseOptionalBoundId(fields, "actorId", index, (value) => actorSet.has(value));
+  if (actorId !== undefined) {
+    affordance.actorId = actorId;
   }
-  if (typeof fields["equipmentId"] === "string") {
-    if (!equipmentSet.has(fields["equipmentId"])) {
-      throw new Error("stale affordance identity");
-    }
-    affordance.equipmentId = fields["equipmentId"];
+  const equipmentId = parseOptionalBoundId(fields, "equipmentId", index, (value) => equipmentSet.has(value));
+  if (equipmentId !== undefined) {
+    affordance.equipmentId = equipmentId;
   }
-  if (typeof fields["scenarioId"] === "string") {
-    affordance.scenarioId = fields["scenarioId"];
-    if (affordance.scenarioId !== scenarioId) {
-      throw new Error("stale affordance identity");
-    }
+  const boundScenarioId = parseOptionalBoundId(
+    fields,
+    "scenarioId",
+    index,
+    (value) => value === scenarioId,
+  );
+  if (boundScenarioId !== undefined) {
+    affordance.scenarioId = boundScenarioId;
   }
   if (fields["closesAtSecond"] !== undefined) {
     affordance.closesAtSecond = requiredSecond(fields["closesAtSecond"], `worldAffordances[${index}].closesAtSecond`);
@@ -439,6 +438,25 @@ function parsePriorIds(value: unknown, index: number): readonly string[] {
     ids.push(entry);
   }
   return Object.freeze(ids);
+}
+
+function parseOptionalBoundId(
+  fields: Record<string, unknown>,
+  key: "actorId" | "equipmentId" | "scenarioId",
+  index: number,
+  isKnown: (value: string) => boolean,
+): string | undefined {
+  if (!Object.hasOwn(fields, key) || fields[key] === undefined) {
+    return undefined;
+  }
+  const value = fields[key];
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new Error(`worldAffordances[${index}].${key} must be a non-empty string when supplied`);
+  }
+  if (!isKnown(value)) {
+    throw new Error("stale affordance identity");
+  }
+  return value;
 }
 
 function requiredString(value: unknown, label: string): string {

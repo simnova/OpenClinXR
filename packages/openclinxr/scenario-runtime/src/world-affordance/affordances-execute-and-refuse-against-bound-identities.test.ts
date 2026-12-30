@@ -323,6 +323,69 @@ describe("world affordances execute and refuse against bound identities", () => 
     expect(unreviewedEvents.filter((event) => event.eventType === "world_affordance.executed")).toHaveLength(0);
   });
 
+  it("rejects malformed optional identity bindings and never yields an executable graph", async () => {
+    const cases: Array<{
+      name: string;
+      patch: Record<string, unknown>;
+      message: RegExp;
+    }> = [
+      { name: "null actorId", patch: { actorId: null }, message: /worldAffordances\[0\]\.actorId must be a non-empty string when supplied/ },
+      { name: "numeric actorId", patch: { actorId: 7 }, message: /worldAffordances\[0\]\.actorId must be a non-empty string when supplied/ },
+      { name: "object actorId", patch: { actorId: { id: ACTOR } }, message: /worldAffordances\[0\]\.actorId must be a non-empty string when supplied/ },
+      { name: "blank actorId", patch: { actorId: "   " }, message: /worldAffordances\[0\]\.actorId must be a non-empty string when supplied/ },
+      { name: "null equipmentId", patch: { equipmentId: null }, message: /worldAffordances\[0\]\.equipmentId must be a non-empty string when supplied/ },
+      { name: "numeric equipmentId", patch: { equipmentId: 42 }, message: /worldAffordances\[0\]\.equipmentId must be a non-empty string when supplied/ },
+      { name: "object equipmentId", patch: { equipmentId: [EQUIPMENT] }, message: /worldAffordances\[0\]\.equipmentId must be a non-empty string when supplied/ },
+      { name: "blank equipmentId", patch: { equipmentId: "" }, message: /worldAffordances\[0\]\.equipmentId must be a non-empty string when supplied/ },
+      { name: "null scenarioId", patch: { scenarioId: null }, message: /worldAffordances\[0\]\.scenarioId must be a non-empty string when supplied/ },
+      { name: "numeric scenarioId", patch: { scenarioId: 1 }, message: /worldAffordances\[0\]\.scenarioId must be a non-empty string when supplied/ },
+      { name: "object scenarioId", patch: { scenarioId: { scenarioId: STATION } }, message: /worldAffordances\[0\]\.scenarioId must be a non-empty string when supplied/ },
+      { name: "blank scenarioId", patch: { scenarioId: "\t" }, message: /worldAffordances\[0\]\.scenarioId must be a non-empty string when supplied/ },
+    ];
+
+    for (const testCase of cases) {
+      const runtime = createDefaultScenarioRuntime({
+        scenario: scenarioWithAffordances({
+          worldAffordances: [
+            {
+              affordanceId: "inspect_ecg",
+              kind: "inspect",
+              stationId: STATION,
+              bundleId: BUNDLE,
+              equipmentId: EQUIPMENT,
+              opensAtSecond: 0,
+              availableInPhases: ["doorway", "encounter"],
+              consequence: {
+                eventType: "equipment.inspected",
+                traceTag: "ecg_inspect",
+                detail: "leads seated on chest",
+              },
+              ...testCase.patch,
+            },
+          ],
+        }),
+      });
+
+      const session = await runtime.startSession({ learnerId: "learner_001", consentAccepted: true });
+      expect(
+        () => runtime.availableWorldAffordances(session.stationRunId, 0),
+        testCase.name,
+      ).toThrow(testCase.message);
+      expect(
+        () =>
+          runtime.executeWorldAffordance(session.stationRunId, {
+            affordanceId: "inspect_ecg",
+            kind: "inspect",
+            atSecond: 0,
+            stationId: STATION,
+            bundleId: BUNDLE,
+            equipmentId: EQUIPMENT,
+          }),
+        `${testCase.name} execute`,
+      ).toThrow(testCase.message);
+    }
+  });
+
   it("observe-result followed is only the case-authored consequence and never hidden truth", async () => {
     const hiddenFact = "Father died of myocardial infarction at 54";
     const authored = {
