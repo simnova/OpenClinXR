@@ -1661,7 +1661,7 @@
     },
     {
       "name": "@turbo/darwin-arm64",
-      "version": "2.11.17",
+      "version": "2.11.18",
       "license": "MIT",
       "scope": "dependency"
     },
@@ -5309,7 +5309,7 @@
     },
     {
       "name": "turbo",
-      "version": "2.11.17",
+      "version": "2.11.18",
       "license": "MIT",
       "scope": "dependency"
     },

@@ -6310,7 +6310,7 @@ importers:
         version: link:../xr-sync-client
       tsx:
         specifier: 'catalog:'
-        version: 4.21.0
+        version: 4.23.16
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
