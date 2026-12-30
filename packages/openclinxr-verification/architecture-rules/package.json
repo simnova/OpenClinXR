@@ -22,6 +22,7 @@
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",
     "@cellix/config-typescript": "workspace:*",
-    "@openclinxr/factory-station-core": "workspace:*"
+    "@openclinxr/factory-station-core": "workspace:*",
+    "@openclinxr/xr-runtime-state": "workspace:*"
   }
 }

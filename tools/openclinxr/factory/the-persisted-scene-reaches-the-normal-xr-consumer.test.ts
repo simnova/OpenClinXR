@@ -1,14 +1,15 @@
+import { createApiApp } from "@openclinxr/api";
 import { authoredCasePlacements } from "@openclinxr/asset-registry/case-actor-placements";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle, resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
-import { signAuthToken } from "../test/test-auth-token.js";
+import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
-import { authoredScenarioContentIdentity } from "@openclinxr/case-approval";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { createApiApp } from "./index.js";
+import { signAuthToken } from "../../../apps/api/test/test-auth-token.js";
+import * as caseSourceModule from "./scene-closure-case-source.js";
 
 /**
  * SC-01 — a PERSISTED synthetic encounter determines who the normal runtime consumer stages.
@@ -71,41 +72,9 @@ import { createApiApp } from "./index.js";
  * readiness, or that any reviewer with clinical credentials approved this case.
  */
 
-/** The manifest is AUTHORING INPUT under `tools/`. Loaded through a runtime-computed specifier so
- * no static `apps/` -> `tools/` import edge exists and no production module can reach it. */
-const CASE_SOURCE_SPECIFIER = "../../../tools/openclinxr/factory/scene-closure-case-source.js";
-
 type CaseDocument = Scenario;
 
-type CaseSourceModule = {
-  SCENE_CLOSURE_CASE_ID: string;
-  SCENE_CLOSURE_ENVIRONMENT_ID: string;
-  SCENE_CLOSURE_PINNED_CAST: { patient: string; physician: string };
-  SCENE_CLOSURE_EQUIPMENT_DECISIONS: {
-    requirementSources: Record<string, string>;
-    reviewedAliases: Record<string, string[]>;
-    optional: string[];
-    intentionallyAbsent: string[];
-    copies: Record<string, number>;
-  };
-  sceneClosureCaseDocument: () => CaseDocument;
-  refuseIfCastDriftsFromSelection: (document: CaseDocument) => Array<{
-    pinnedRole: string;
-    expectedActorId: string;
-    foundActorId: string;
-    reason: string;
-  }>;
-};
-
-async function caseSource(): Promise<CaseSourceModule> {
-  // Resolved against THIS MODULE, not the process cwd. `@vite-ignore` hands the bare relative
-  // string to Node, which resolves it from wherever the runner happened to start — so under
-  // `vitest --root apps/api`, which is what `pnpm --filter @openclinxr/api test` runs, it became
-  // `/tools/openclinxr/factory/scene-closure-case-source.js` and every clause died on
-  // `Cannot find module`. The runtime-computed specifier still keeps `apps/` free of any static
-  // edge into `tools/`; only its base changes.
-  return (await import(/* @vite-ignore */ new URL(CASE_SOURCE_SPECIFIER, import.meta.url).href)) as CaseSourceModule;
-}
+type CaseSourceModule = typeof caseSourceModule;
 
 /** The two real-GLB fixtures the local encounter bundle can realize. */
 const ECG = "ecg_cart_equipment";
@@ -254,7 +223,7 @@ function equipmentIds(bundle: ServedBundle): string[] {
 async function persistedSceneClosureCase(
   overrides: (document: CaseDocument) => CaseDocument = (document) => document,
 ): Promise<{ app: ApiApp; source: CaseSourceModule; approved: Scenario }> {
-  const source = await caseSource();
+  const source = caseSourceModule;
   const app = createApiApp(undefined, memorySink());
   const saved = await saveCase(app, overrides(source.sceneClosureCaseDocument()));
   expect(saved.status).toBe(201);
@@ -340,7 +309,7 @@ describe("the persisted scene reaches the normal xr consumer", () => {
   });
 
   it("(3) a reordered asset list leaves the served scene and its binding unchanged", async () => {
-    const source = await caseSource();
+    const source = caseSourceModule;
     const document = source.sceneClosureCaseDocument();
     const reordered: CaseDocument = {
       ...document,
@@ -447,7 +416,7 @@ describe("the persisted scene reaches the normal xr consumer", () => {
   });
 
   it("(7) a misidentified physician is named and refused rather than silently substituted", async () => {
-    const source = await caseSource();
+    const source = caseSourceModule;
 
     // NOT SUBSTITUTED, observed at the served scene: the runtime stages whoever the persisted
     // document names, and never quietly restores the pinned identity in that slot.

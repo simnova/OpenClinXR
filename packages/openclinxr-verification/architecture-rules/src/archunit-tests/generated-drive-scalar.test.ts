@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { generatedDriveScalar } from "@openclinxr/xr-runtime-state";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -38,12 +39,12 @@ import { describe, expect, it } from "vitest";
  * counterweight; a sane default, or the D9-correct redesign where drive channels carry scalars
  * with prose as a label beside the number, passes it.
  *
- * THE VACUITY GUARD (#361's wrong-reason green, not reproduced). The resolver is imported
- * DYNAMICALLY inside the RED clause, never at module top level: a top-level import of a missing
- * export fails the whole module and the `it.fails` clause then "passes" for the wrong reason. The
- * source scan is a plain `it` sibling asserting at least 3 literals are found, so the enum net is
- * provably live independent of the resolver. The scan skips this test file and the resolver module
- * itself — their headers document the literals and must not self-match.
+ * THE VACUITY GUARD (#361's wrong-reason green, not reproduced). The source scan is a plain
+ * `it` sibling asserting at least 3 literals are found, so the enum net is provably live
+ * independent of the resolver. The resolver is statically imported through the declared
+ * `@openclinxr/xr-runtime-state` devDependency: a missing export fails module load and every
+ * clause fails, so no clause can pass for the wrong reason. The scan skips this test file and
+ * the resolver module itself — their headers document the literals and must not self-match.
  *
  * SCOPE (D4). Pure code-path test: no renderer, no booted scene, no GLB read. It asserts that
  * every drive-channel prose string in the tree resolves to a number, nothing about how it looks.
@@ -78,9 +79,7 @@ import { describe, expect, it } from "vitest";
  *   lipSyncViseme (peds + ed)                | 0.55 ("medium from hints")
  *
  * The RED below is flipped to a live assertion: every drive-channel prose string in the tree
- * resolves non-null. The vacuity guard is unchanged — the resolver is imported dynamically inside
- * the clause and the source scan is a plain `it` sibling, so a missing export cannot make the
- * clause pass for the wrong reason (#361's trap).
+ * resolves non-null.
  */
 
 const REPO_ROOT = resolve(fileURLToPath(new URL("../../../../../", import.meta.url)));
@@ -138,21 +137,6 @@ function enumerateDriveChannelProse(): DriveProseHit[] {
   return hits;
 }
 
-async function requireResolver(): Promise<(value: unknown) => number | null> {
-  const specifier = "@openclinxr/xr-runtime-state";
-  const mod = (await import(/* @vite-ignore */ specifier).catch(() => null)) as {
-    generatedDriveScalar?: unknown;
-  } | null;
-  const resolver =
-    typeof mod?.generatedDriveScalar === "function"
-      ? (mod.generatedDriveScalar as (value: unknown) => number | null)
-      : null;
-  if (resolver === null) {
-    throw new Error("apps/ui-xr/src/generated-drive-scalar.ts must export generatedDriveScalar");
-  }
-  return resolver;
-}
-
 describe("generated drive channels resolve to a scalar, never a silent null (#362)", () => {
   const proseHits = enumerateDriveChannelProse();
 
@@ -161,23 +145,17 @@ describe("generated drive channels resolve to a scalar, never a silent null (#36
     expect(distinct.size, `drive-channel prose found: ${[...distinct].join(" | ")}`).toBeGreaterThanOrEqual(3);
   });
 
-  it(
-    "(RED flipped) every drive-channel prose string in the tree resolves to a non-null scalar",
-    async () => {
-      const resolver = await requireResolver();
-      const dead = proseHits.filter((hit) => resolver(hit.literal) === null);
-      expect(
-        dead,
-        `drive-channel prose resolving to null is a silently dead channel: ${dead.map((d) => d.literal).join(" | ")}`,
-      ).toEqual([]);
-    },
-  );
-
-  it("(COUNTERWEIGHT) a synthetic literal present in no keyword list still resolves non-null", async () => {
-    const resolver = await requireResolver();
-
+  it("(RED flipped) every drive-channel prose string in the tree resolves to a non-null scalar", () => {
+    const dead = proseHits.filter((hit) => generatedDriveScalar(hit.literal) === null);
     expect(
-      resolver("on parental worry from case"),
+      dead,
+      `drive-channel prose resolving to null is a silently dead channel: ${dead.map((d) => d.literal).join(" | ")}`,
+    ).toEqual([]);
+  });
+
+  it("(COUNTERWEIGHT) a synthetic literal present in no keyword list still resolves non-null", () => {
+    expect(
+      generatedDriveScalar("on parental worry from case"),
       'synthetic literal "on parental worry from case" must degrade to a scalar, not null',
     ).not.toBeNull();
   });

@@ -24,6 +24,7 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/checks/sonar.test.ts",
   "tools/spine/checks/snyk.test.ts",
   "tools/spine/repo-wide-tests.test.ts",
+  "tools/openclinxr/factory/the-persisted-scene-reaches-the-normal-xr-consumer.test.ts",
 ]);
 
 const ARCH_RULES_PREFIX = "packages/openclinxr-verification/architecture-rules/";

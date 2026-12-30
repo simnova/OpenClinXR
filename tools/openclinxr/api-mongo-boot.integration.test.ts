@@ -1,70 +1,18 @@
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { bootApiPersistence, createBootedOpenClinXrApiStartup } from "./api-mongo-boot.js";
 
 type MongoMemoryTestContext = Awaited<ReturnType<typeof createMongoMemoryTestContext>>;
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-/**
- * Boot module lives in tools/ (composition root). Load via absolute file URL so:
- * - vitest resolves the tools file (variable relative import breaks under Vite)
- * - package composite typecheck (rootDir: src) stays free of tools/ + apps/api graph
- */
-const bootModuleHref = pathToFileURL(
-  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../tools/openclinxr/api-mongo-boot.ts"),
-).href;
-
-type BootApiPersistence = (env?: {
-  OPENCLINXR_PERSISTENCE?: string;
-  OPENCLINXR_PERSISTENCE_ALLOW_MEMORY_FALLBACK?: string;
-  MONGODB_URI?: string;
-  OPENCLINXR_MONGODB_DB?: string;
-}) => Promise<{
-  mode: string;
-  persistence?: unknown;
-  fallbackReason?: string;
-  close: () => Promise<void>;
-}>;
-
-type CreateBootedOpenClinXrApiStartup = (env?: {
-  OPENCLINXR_PERSISTENCE?: string;
-  MONGODB_URI?: string;
-  OPENCLINXR_MONGODB_DB?: string;
-}) => Promise<{
-  startup: { fetch: (req: Request) => Response | Promise<Response> };
-  boot: {
-    mode: string;
-    persistence?: unknown;
-    fallbackReason?: string;
-    close: () => Promise<void>;
-  };
-}>;
-
-async function loadBootModule(): Promise<{
-  bootApiPersistence: BootApiPersistence;
-  createBootedOpenClinXrApiStartup: CreateBootedOpenClinXrApiStartup;
-}> {
-  return (await import(bootModuleHref)) as {
-    bootApiPersistence: BootApiPersistence;
-    createBootedOpenClinXrApiStartup: CreateBootedOpenClinXrApiStartup;
-  };
-}
 
 describe("API Mongo boot cross-restart persistence", () => {
   let context: MongoMemoryTestContext;
   let uri: string;
   let dbName: string;
-  let bootApiPersistence: BootApiPersistence;
-  let createBootedOpenClinXrApiStartup: CreateBootedOpenClinXrApiStartup;
-
   beforeAll(async () => {
     context = await createMongoMemoryTestContext();
     uri = context.server.getUri();
     // MUST match the default databaseName parameter in @cellix/server-mongodb-memory-mock
     dbName = "test_db";
-    const bootModule = await loadBootModule();
-    bootApiPersistence = bootModule.bootApiPersistence;
-    createBootedOpenClinXrApiStartup = bootModule.createBootedOpenClinXrApiStartup;
   }, 120_000);
 
   afterAll(async () => {

@@ -42,7 +42,6 @@
     "@cellix/config-typescript": "workspace:*",
     "@cellix/config-vitest": "workspace:*",
     "@types/three": "catalog:",
-    "playwright": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
