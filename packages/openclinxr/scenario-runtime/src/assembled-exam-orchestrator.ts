@@ -162,6 +162,20 @@ function requirePositiveInt(value: number, fieldName: string): number {
   return value;
 }
 
+function validateDurableEventRefs(events: readonly AssembledExamAdmittedPhaseEvent[]): void {
+  const seen = new Set<string>();
+  for (const event of events) {
+    const ref = (event as { durableEventRef?: unknown }).durableEventRef;
+    if (typeof ref !== "string" || ref.trim().length === 0) {
+      throw new Error("assembled exam orchestrator requires nonblank string durableEventRef");
+    }
+    if (seen.has(ref)) {
+      throw new Error(`assembled exam orchestrator rejects duplicated durableEventRef: ${ref}`);
+    }
+    seen.add(ref);
+  }
+}
+
 function isCanonicalType(value: string): value is AssembledExamPhaseTransitionType {
   return (ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES as readonly string[]).includes(value);
 }
@@ -347,6 +361,8 @@ export function resumeAssembledExam(input: ResumeAssembledExamInput): AssembledE
       throw new Error(`out-of-form station identity: event stationRunId ${event.stationRunId}`);
     }
   }
+
+  validateDurableEventRefs(projection.admittedPhaseEvents);
 
   const eventsByRun = new Map<string, AssembledExamAdmittedPhaseEvent[]>();
   for (const station of bound) {
