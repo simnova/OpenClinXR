@@ -764,6 +764,9 @@ describe("EnvironmentGenerationQueuePanel", () => {
     expect(panel).toHaveTextContent("Admin-initiated scene generation starts after scenario configuration");
     expect(panel).toHaveTextContent("humanoids, hair, clothing, rigging, animation, equipment, environment assets, blob publication, runtime bundle binding, and review evidence");
     expect(panel).toHaveTextContent("Planning/review packet only; no generated asset, runtime dependency, or Quest evidence is implied.");
+    expect(within(panel).getByLabelText("Asset pipeline tool matrix")).toBeInTheDocument();
+    expect(panel).toHaveTextContent("7 recommended pipeline tools. Authoring-ready: anny, blender, makehuman_outputs, mesh2motion.");
+    expect(panel).toHaveTextContent("Sidecar candidates: skintokens_tokenrig, audio2face_adapter. Blocked: stablegen. Production runtime: none. Environment lane authoring tools: blender.");
     expect(within(panel).getByText("9 pending pipeline stages")).toBeInTheDocument();
     expect(within(panel).getByText("scene_generation_pipeline_queue_not_asset_production")).toBeInTheDocument();
     expect(within(panel).getByText("factory target peds_asthma_parent_anxiety_v1")).toBeInTheDocument();

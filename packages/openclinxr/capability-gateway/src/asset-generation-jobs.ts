@@ -1068,6 +1068,8 @@ export async function processNextEncounterAssetGenerationQueueMessage(options: {
   ) => Promise<void>;
   now?: () => string;
   runStage?: EncounterAssetGenerationStageHandler;
+  sharedAssetLibraryEntries?: EncounterSharedAssetLibraryEntry[];
+  maxSharedAssetLibraryEntries?: number;
   deleteProcessedMessage?: boolean;
 }): Promise<EncounterAssetGenerationQueueProcessingResult> {
   const envelope = await options.queueClient.receiveEncounterAssetGenerationMessage();
@@ -1082,6 +1084,8 @@ export async function processNextEncounterAssetGenerationQueueMessage(options: {
     const execution = await processEncounterAssetGenerationQueueMessage(envelope.messageText, {
       ...(options.now ? { now: options.now } : {}),
       ...(options.runStage ? { runStage: options.runStage } : {}),
+      ...(options.sharedAssetLibraryEntries ? { sharedAssetLibraryEntries: options.sharedAssetLibraryEntries } : {}),
+      ...(options.maxSharedAssetLibraryEntries ? { maxSharedAssetLibraryEntries: options.maxSharedAssetLibraryEntries } : {}),
     });
     await options.persistExecution(execution, envelope);
     const shouldDelete = options.deleteProcessedMessage ?? execution.status !== "failed";

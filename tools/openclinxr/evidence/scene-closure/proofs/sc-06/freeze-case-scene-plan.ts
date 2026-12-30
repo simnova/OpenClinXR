@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   composeSupportedActorWorldPosition,
   supineActorWorldPosition,
@@ -12,6 +13,7 @@ import {
   type FreezeScenePlanInput,
   freezeAcceptedScenePlan,
 } from "@openclinxr/asset-registry/scene-plan-freeze";
+import { verifyCommittedScenePlanAgainstDisk } from "@openclinxr/asset-registry/scene-plan-disk-verification";
 import { acceptedScenePlanProblems } from "@openclinxr/session-state/accepted-scene-plan";
 import { observeMountedApproachGeometry } from "@openclinxr/xr-humanoid-animation/mounted-approach-geometry";
 import {
@@ -634,6 +636,21 @@ async function freezeOneCase(config: CaseConfig) {
     throw new Error(
       `${config.caseId}: freeze wrote ${frozen.record.revisions.geometryRevision}, `
         + `not the hull-loaded digest ${hullDigest}`,
+    );
+  }
+  const diskCheck = verifyCommittedScenePlanAgainstDisk({
+    record: frozen.record,
+    caseSourcePath: config.caseSourcePath,
+    bundleContent,
+    geometry,
+    patientWorldPosition: patientWorld,
+    start,
+    readBytes: (repoRelativePath) =>
+      readFileSync(fileURLToPath(new URL(`../../../../../../${repoRelativePath}`, import.meta.url))),
+  });
+  if (!diskCheck.ok) {
+    throw new Error(
+      `${config.caseId}: frozen record does not match the files on disk: ${diskCheck.problems.join("; ")}`,
     );
   }
   process.stdout.write(

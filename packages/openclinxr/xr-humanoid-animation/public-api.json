@@ -37,7 +37,7 @@
       "stepFixedClockFrame"
     ],
     "./locomotion-clip-playback": [
-      "playLocomotionClip"
+      "driveSlotLocomotion"
     ],
     "./manifest-motion-clip-playback": [
       "playManifestMotionClip"

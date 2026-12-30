@@ -1,7 +1,7 @@
 import { CLINICIAN_WALK_SPEED_MPS } from "@openclinxr/asset-registry/approach-executor";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { playLocomotionClip } from "@openclinxr/xr-humanoid-animation/locomotion-clip-playback";
+import { driveSlotLocomotion } from "@openclinxr/xr-humanoid-animation/locomotion-clip-playback";
 import type { GeneratedHumanoidAnimationSlot } from "@openclinxr/xr-humanoid-animation";
 
 /** The shape `resolveLocomotionClipTimeScale` caches on the root, read back here rather than
@@ -85,7 +85,8 @@ function timescaleSlot(): GeneratedHumanoidAnimationSlot {
 describe("the walk action timescale matches the executor", () => {
   it("measures the clip's own stance speed and plays at plan speed over clip speed", () => {
     const slot = timescaleSlot();
-    expect(playLocomotionClip(slot, 1, 1 / 60), "the walk action started").toBe(true);
+    driveSlotLocomotion(slot, 1, 1 / 60, 1, 1);
+    expect(slot.root.userData["openClinXrLocomotionClipPlayback"], "the walk action started").toMatchObject({ playing: true });
     const measurement = slot.root.userData["openClinXrLocomotionClipSpeed"] as
       | CachedLocomotionClipSpeed
       | undefined;
@@ -98,7 +99,8 @@ describe("the walk action timescale matches the executor", () => {
 
   it("the playing walk action carries that timescale", () => {
     const slot = timescaleSlot();
-    expect(playLocomotionClip(slot, 1, 1 / 60)).toBe(true);
+    driveSlotLocomotion(slot, 1, 1 / 60, 1, 1);
+    expect(slot.root.userData["openClinXrLocomotionClipPlayback"]).toMatchObject({ playing: true });
     const clip = slot.responseClips!.find(
       (candidate) => candidate.name === slot.locomotionClipName,
     )!;

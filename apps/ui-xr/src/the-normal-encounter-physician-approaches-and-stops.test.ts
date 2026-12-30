@@ -31,7 +31,7 @@ import {
   measureStanceGroundAdvance,
   sampleLocomotionStanceTrack,
 } from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
-import { playLocomotionClip } from "@openclinxr/xr-humanoid-animation/locomotion-clip-playback";
+import { driveSlotLocomotion } from "@openclinxr/xr-humanoid-animation/locomotion-clip-playback";
 import { observeMountedApproachGeometry } from "@openclinxr/xr-humanoid-animation/mounted-approach-geometry";
 import { resolveEffectiveVerticalOffsetMeters } from "@openclinxr/xr-pose/actor-floor-composition";
 import { supportedActorPlacementPosition } from "@openclinxr/xr-runtime-state";
@@ -455,7 +455,7 @@ function footSlide(
  *
  * The order per frame is the frame loop's: `animation-loop.ts` calls `mixer.update(deltaSeconds)`
  * before it reads the drive, so the skeleton the stance lock measures is this frame's pose, and
- * `playLocomotionClip` is called with the drive the producer returned — which is what settles the
+ * `driveSlotLocomotion` is called with the drive the producer returned — which is what settles the
  * actor on the clip's rest frame when the walk ends.
  */
 function runApproach(input: {
@@ -506,7 +506,7 @@ function runApproach(input: {
   const clip = gaitClip();
   const mixer = new AnimationMixer(humanoid);
   // `actorSlot` matches `GeneratedHumanoidAnimationSlot`'s real shape (types.ts): it is the
-  // reference frame `resolveLocomotionStanceLabels` (called from `playLocomotionClip` below)
+  // reference frame `resolveLocomotionStanceLabels` (called from `driveSlotLocomotion` below)
   // samples toe tracks against, and must be `slot` — the same frame this file's own direct
   // `sampleLocomotionStanceTrack` call below already uses — not the default `slot.root` fallback.
   const animationSlot = { root: humanoid, actorSlot: slot, mixer, locomotionClipName: clip.name, responseClips: [clip] };
@@ -540,9 +540,9 @@ function runApproach(input: {
   // updates the drive is already non-zero; a harness that sampled frame zero with no clip applied
   // would record the idle-to-walk pose change as a 0.228 m foot displacement that no runtime shows.
   if (input.freezeMixer !== true) {
-    playLocomotionClip(animationSlot as never, 1, 0);
+    driveSlotLocomotion(animationSlot as never, 1, 0, 1, 1);
     mixer.update(0);
-    // `playLocomotionClip` (locomotion-clip-playback-mod.ts) also calls
+    // `driveSlotLocomotion` (locomotion-clip-playback-mod.ts) also calls
     // `resolveLocomotionStanceLabels` and caches the result on
     // `animationSlot.root.userData["openClinXrLocomotionStanceLabels"]`. Wiring it onto the
     // approach here is what makes `applyCaseOwnedStanceLock` crown by the clip's own labelled
@@ -579,7 +579,7 @@ function runApproach(input: {
       supportAccepted: override?.supportAccepted ?? true,
     });
     if (frame === null) throw new Error("advanceCaseOwnedBedsideApproach returned null for a live approach");
-    playLocomotionClip(animationSlot as never, frame.locomotion, dt, frame.locomotionTimeScaleFactor, frame.locomotionLegWeight);
+    driveSlotLocomotion(animationSlot as never, frame.locomotion, dt, frame.locomotionTimeScaleFactor, frame.locomotionLegWeight);
     // THE FRAME LOOP'S IDLE TERMS, in the loop's own order — after the mixer and the clip, before
     // the stance lock, because `main.ts` calls the lock after `updateGeneratedHumanoidAnimations`.
     // `breathing` is `animation-loop.ts:140` verbatim; the scale line is `:180` verbatim and is the
@@ -885,7 +885,7 @@ describe("the normal encounter physician approaches and stops", () => {
       );
     }, 0);
     expect(walkLimbTravel).toBeGreaterThan(PERCEPTUAL_FLOOR_METERS);
-    // AND THE STOP IS A STAND, not a frozen mid-stride: `playLocomotionClip` fades the
+    // AND THE STOP IS A STAND, not a frozen mid-stride: `driveSlotLocomotion` fades the
     // action out over the crossfade and releases the chain (`faded_to_idle`), which puts
     // both toes back inside the contact band.
     expect(run.settledOn).toBe("faded_to_idle");

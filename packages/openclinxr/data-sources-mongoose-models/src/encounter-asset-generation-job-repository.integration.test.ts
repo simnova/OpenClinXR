@@ -3,7 +3,7 @@ import {
   createEncounterAssetGenerationQueueMessage,
   type EncounterAssetGenerationQueueMessageEnvelope,
   encodeAzureStorageQueueMessage,
-  processEncounterAssetGenerationQueueMessage,
+  processNextEncounterAssetGenerationQueueMessage,
 } from "@openclinxr/capability-gateway";
 import { createEncounterAssetGenerationJobModel, EncounterAssetGenerationJobMongooseRepository } from "@openclinxr/data-sources-mongoose-models";
 import { createMongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
@@ -69,18 +69,36 @@ describe("Encounter asset generation job Mongoose repository", () => {
         productionReadinessClaimed: false,
       },
     });
-    let clock = 0;
-    const execution = await processEncounterAssetGenerationQueueMessage(encodeAzureStorageQueueMessage(message), {
-      now: () => `2026-05-23T12:${String(clock++).padStart(2, "0")}:00.000Z`,
-    });
     const envelope: EncounterAssetGenerationQueueMessageEnvelope = {
       messageId: "queue-message-1",
       popReceipt: "receipt-1",
       messageText: encodeAzureStorageQueueMessage(message),
       dequeueCount: 1,
     };
+    let clock = 0;
+    const calls: string[] = [];
+    const result = await processNextEncounterAssetGenerationQueueMessage({
+      queueClient: {
+        async receiveEncounterAssetGenerationMessage() {
+          calls.push("receive");
+          return envelope;
+        },
+        async deleteEncounterAssetGenerationMessage(messageId, popReceipt) {
+          calls.push(`delete:${messageId}:${popReceipt}`);
+        },
+      },
+      now: () => `2026-05-23T12:${String(clock++).padStart(2, "0")}:00.000Z`,
+      persistExecution: async (execution, receivedEnvelope) => {
+        calls.push("persist");
+        await repository.saveWorkerExecution(message, receivedEnvelope, execution);
+      },
+    });
 
-    await repository.saveWorkerExecution(message, envelope, execution);
+    expect(result.status).toBe("processed");
+    if (result.status === "processed") {
+      expect(result.execution.status).toBe("review_blocked");
+    }
+    expect(calls).toEqual(["receive", "persist", "delete:queue-message-1:receipt-1"]);
 
     await expect(repository.findByRequestId("encounter_assets_ed_chest_pain_001")).resolves.toMatchObject({
       requestId: "encounter_assets_ed_chest_pain_001",

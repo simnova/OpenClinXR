@@ -34,7 +34,7 @@
         "kind": "type"
       },
       {
-        "name": "processEncounterAssetGenerationQueueMessage",
+        "name": "processNextEncounterAssetGenerationQueueMessage",
         "kind": "runtime"
       }
     ]
