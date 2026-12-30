@@ -23,7 +23,7 @@ jobs:
   sonar:
     name: sonar
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ github.event_name == 'push' && 90 || 30 }}
+    timeout-minutes: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 90 || 30 }}
     # Fork pull requests do not receive repository secrets such as SONAR_TOKEN, so this job is skipped for them.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
