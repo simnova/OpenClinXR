@@ -263,6 +263,16 @@ class HighTierDetailTest(unittest.TestCase):
         np.testing.assert_array_equal(detail.cavity(flat, 5.0), np.zeros((64, 64)))
 
 
+    def test_only_people_from_known_folders_are_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            person = Path(tmp).resolve() / "person.glb"
+            person.touch()
+            self.assertEqual(detail.person_file(person), person)
+            for refused in (Path("/etc/person.glb"), Path(tmp) / "../../../../../../../etc/person.glb", Path(tmp) / "notes.txt"):
+                with self.assertRaises(SystemExit):
+                    detail.person_file(refused)
+
+
 class BuildHelpTest(unittest.TestCase):
     def test_build_help_includes_size_and_normal_base(self):
         r = run_ok([sys.executable, str(HERE / "build.py"), "--help"], cwd=HERE)
