@@ -22,6 +22,7 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/checks/pages.test.ts",
   "tools/spine/checks/workflows.test.ts",
   "tools/spine/checks/sonar.test.ts",
+  "tools/spine/new-code-coverage.test.ts",
   "tools/spine/checks/snyk.test.ts",
   "tools/spine/repo-wide-tests.test.ts",
   "tools/openclinxr/factory/the-persisted-scene-reaches-the-normal-xr-consumer.test.ts",

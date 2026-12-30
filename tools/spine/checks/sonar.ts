@@ -4,12 +4,19 @@ import {
   affectedContext,
   type Check,
   fail,
+  KEPT_OUTPUT_CHARS,
   logMode,
   REPO,
   runCmd,
   runPackagesBuild,
   tailOf,
 } from "../lib.js";
+import {
+  NEW_CODE_COVERAGE_MINIMUM_PERCENT,
+  newCodeCoverage,
+  parseChangedLines,
+  parseSonarExclusionPatterns,
+} from "../new-code-coverage.js";
 
 /**
  * Coverage generation for the SonarQube Cloud workflow, moved here from the
@@ -22,6 +29,9 @@ import {
  * tests, and the quality gate judges new code only. On main it measures all.
  * It runs the same `test:unit` lists as the unit check; the longer `test`
  * scripts hold tests that need Blender or local caches and cannot pass in CI.
+ * After the coverage run, when the affected base is usable, it also judges
+ * new-code coverage the way Sonar counts it and names untested new lines;
+ * a full scan (main) is not judged, because its new-code period is empty.
  */
 
 export type CoveragePackage = { name: string; dir: string; testScript: string };
@@ -147,6 +157,61 @@ function manifestOf(dir: string): { name: string; testScript: string } | undefin
   }
 }
 
+const CODE_FILES = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"];
+
+/**
+ * Judge the combined lcov against the lines this diff changed since `base`,
+ * reusing the affected base the package selection already used. Prints the
+ * percentage and, per file, the untested new lines; returns a failure
+ * message when the percentage is below Sonar's own limit. No usable base
+ * (main's full scan) is not judged.
+ */
+async function judgeNewCodeCoverage(base: string | undefined, lcovText: string): Promise<string | undefined> {
+  if (base === undefined) {
+    console.log("sonar-coverage: new-code coverage not judged (no usable affected base; full scan)");
+    return undefined;
+  }
+  const diff = await runCmd("git", ["diff", "-U0", "--merge-base", base, "--", ...CODE_FILES], { timeoutMs: 120_000 });
+  if (diff.code !== 0) {
+    fail(`sonar-coverage: git diff -U0 --merge-base ${base} failed (${tailOf(diff.output, 3)}); refusing to guess the changed lines`);
+  }
+  // The runner keeps only the end of very long output; the start would be missing without a word.
+  if (diff.output.length >= KEPT_OUTPUT_CHARS) fail("sonar-coverage: the diff is too long to judge; split the change");
+  const patterns = parseSonarExclusionPatterns(readFileSync(join(REPO, "sonar-project.properties"), "utf8"));
+  const result = newCodeCoverage(lcovText, parseChangedLines(diff.output), patterns);
+  const codeWithoutData = result.filesWithoutCoverageData;
+  if (codeWithoutData.length > 0) {
+    console.log(`sonar-coverage: new lines with no coverage record, not counted: ${codeWithoutData.join(", ")}`);
+  }
+  if (result.percent === null) {
+    console.log("sonar-coverage: new-code coverage: no coverable new lines (nothing to cover); pass");
+    return undefined;
+  }
+  const covered = result.coveredLines + result.coveredBranches;
+  const toCover = result.linesToCover + result.branchesToCover;
+  const percent = result.percent.toFixed(1);
+  console.log(
+    `sonar-coverage: new-code coverage ${percent}% (${covered}/${toCover} covered: ${result.coveredLines}/${result.linesToCover} lines, ${result.coveredBranches}/${result.branchesToCover} branch conditions)`,
+  );
+  const untested: string[] = [];
+  for (const file of result.files) {
+    if (file.uncoveredLines.length === 0 && file.uncoveredBranchLines.length === 0) continue;
+    const parts: string[] = [];
+    if (file.uncoveredLines.length > 0) parts.push(`uncovered lines ${file.uncoveredLines.join(",")}`);
+    if (file.uncoveredBranchLines.length > 0) parts.push(`uncovered branch conditions at lines ${file.uncoveredBranchLines.join(",")}`);
+    const line = `${file.file}: ${parts.join("; ")}`;
+    console.log(`sonar-coverage: untested new code ${line}`);
+    untested.push(line);
+  }
+  if (result.percent < NEW_CODE_COVERAGE_MINIMUM_PERCENT) {
+    return [
+      `sonar-coverage: new-code coverage ${percent}% is below Sonar's own ${NEW_CODE_COVERAGE_MINIMUM_PERCENT}% limit (${covered}/${toCover})`,
+      ...untested.map((line) => `sonar-coverage: untested new code ${line}`),
+    ].join("\n");
+  }
+  return undefined;
+}
+
 async function coveragePackages(): Promise<CoveragePackage[]> {
   const listed = await runCmd("pnpm", ["ls", "-r", "--parseable"], { timeoutMs: 120_000 });
   if (listed.code !== 0) fail(`sonar-coverage: pnpm ls -r --parseable exited ${listed.code}\n${tailOf(listed.output, 20)}`);
@@ -191,6 +256,8 @@ export const sonarCoverageCheck: Check = {
       mkdirSync(join(REPO, "coverage"), { recursive: true });
       writeFileSync(join(REPO, "coverage", "lcov.info"), "");
       console.log("sonar-coverage: no affected Vitest packages; wrote an empty coverage/lcov.info");
+      const emptyJudgement = await judgeNewCodeCoverage(ctx.base, "");
+      if (emptyJudgement !== undefined) fail(emptyJudgement);
       return;
     }
     const build = await runPackagesBuild(1_200_000);
@@ -228,7 +295,11 @@ export const sonarCoverageCheck: Check = {
     console.log(`sonar-coverage: combined lcov SF records=${records} failedPackages=${failed.length}`);
     // A changed package may have no tests; a full run without a single record means the measuring broke.
     if (records === 0 && affectedNames === undefined) fail("sonar-coverage: no lcov coverage was generated for the selected packages");
-    if (failed.length > 0) fail(`sonar-coverage: coverage test run failed in: ${failed.join(", ")}`);
+    const judgement = await judgeNewCodeCoverage(ctx.base, merged);
+    const failures: string[] = [];
+    if (failed.length > 0) failures.push(`sonar-coverage: coverage test run failed in: ${failed.join(", ")}`);
+    if (judgement !== undefined) failures.push(judgement);
+    if (failures.length > 0) fail(failures.join("\n"));
   },
   plant: async () => {
     // (1) Path rewriting: relative paths gain the package prefix, already-prefixed and absolute paths stay.
@@ -284,5 +355,46 @@ export const sonarCoverageCheck: Check = {
     );
     if (listed.length !== 1 || listed[0] !== "packages/openclinxr/rest") fail("sonar plant: pnpm listing parse kept the root or lost a package");
     if (workspacePackageDirsFromPnpmOutput("", REPO).length !== 0) fail("sonar plant: empty pnpm listing parsed to packages");
+
+    // (6) New-code judgement: lines plus branch conditions on changed lines only,
+    // merged across duplicate records; excluded files and non-executable changed
+    // lines do not count; nothing coverable is a pass, not a percentage.
+    const plantDiff = [
+      "diff --git a/packages/x/src/a.ts b/packages/x/src/a.ts",
+      "--- a/packages/x/src/a.ts",
+      "+++ b/packages/x/src/a.ts",
+      "@@ -1,0 +2,2 @@",
+      "+const covered = branch();",
+      "+const typedOnly = 1;",
+    ].join("\n");
+    const plantChanged = parseChangedLines(plantDiff);
+    const plantLcov = [
+      "SF:packages/x/src/a.ts",
+      "DA:2,0",
+      "BRDA:2,0,0,-",
+      "BRDA:2,0,1,1",
+      "end_of_record",
+      "SF:packages/x/src/a.ts",
+      "DA:2,3",
+      "BRDA:2,0,0,2",
+      "BRDA:2,0,1,0",
+      "end_of_record",
+    ].join("\n");
+    const mergedResult = newCodeCoverage(plantLcov, plantChanged, []);
+    if (mergedResult.percent !== 100) fail("sonar plant: duplicate lcov records were not merged into covered");
+    if (mergedResult.linesToCover !== 1 || mergedResult.branchesToCover !== 2) {
+      fail("sonar plant: a changed line the record does not name was counted, or a branch was counted twice");
+    }
+    const failingResult = newCodeCoverage("SF:packages/x/src/a.ts\nDA:2,0\nBRDA:2,0,0,-\nend_of_record", plantChanged, []);
+    if (failingResult.percent === null || failingResult.percent >= NEW_CODE_COVERAGE_MINIMUM_PERCENT) {
+      fail("sonar plant: an uncovered changed line and condition passed the new-code judgement");
+    }
+    if (failingResult.files[0]?.uncoveredLines.join(",") !== "2" || failingResult.files[0]?.uncoveredBranchLines.join(",") !== "2") {
+      fail("sonar plant: the untested new-code lines were not named");
+    }
+    const excludedResult = newCodeCoverage(plantLcov, plantChanged, ["packages/x/src/a.ts"]);
+    if (excludedResult.percent !== null) fail("sonar plant: an excluded file was judged");
+    const actualPatterns = parseSonarExclusionPatterns(readFileSync(join(REPO, "sonar-project.properties"), "utf8"));
+    if (actualPatterns.length === 0) fail("sonar plant: no Sonar exclusions were read from sonar-project.properties");
   },
 };

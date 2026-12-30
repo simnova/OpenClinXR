@@ -99,8 +99,12 @@ jobs:
       # Builds the packages, then runs each selected package's unit tests with v8 lcov
       # (changed packages only on pull requests, all packages otherwise) and
       # combines the reports into coverage/lcov.info. A failed package run
-      # fails the check. Root tools tests are not measured: that suite is slow
+      # fails the check, as does new-code coverage below Sonar's limit when a
+      # base is usable. Root tools tests are not measured: that suite is slow
       # and asset-dependent, and tools/** is excluded in sonar-project.properties.
+      # On a pull request a failure here does not skip the scan below: the scan
+      # still uploads its report, and this failed step keeps the job red. On main
+      # it does skip it, so main's coverage never comes from a broken run.
       - name: Generate coverage (sonar-coverage spine check)
         id: coverage
         env:
@@ -122,12 +126,12 @@ jobs:
       # links. Each package folder links its dependencies, which link theirs, so
       # with the install in place the listing did not finish within an hour.
       - name: Remove install folders before the scan
-        if: github.event_name != 'merge_group'
+        if: ${{ !cancelled() && github.event_name != 'merge_group' && (steps.coverage.outcome == 'success' || (steps.coverage.outcome == 'failure' && github.event_name == 'pull_request')) }}
         run: find . -name node_modules -type d -prune -exec rm -rf {} +
 
       # A missing SONAR_TOKEN fails this step (the scan action refuses to run without it).
       - name: SonarQube Cloud Scan
-        if: github.event_name != 'merge_group'
+        if: ${{ !cancelled() && github.event_name != 'merge_group' && (steps.coverage.outcome == 'success' || (steps.coverage.outcome == 'failure' && github.event_name == 'pull_request')) }}
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
         with:
           # Fail this job when the SonarQube Cloud Quality Gate fails.
