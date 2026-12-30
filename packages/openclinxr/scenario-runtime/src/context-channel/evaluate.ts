@@ -3,7 +3,10 @@
  *
  * A case may author chart-fragment, ems-handoff, nurse-whisper, vital-stream, and
  * doorway channels. Availability is timing + phase. Hidden truth and reviewer-only
- * context fail closed and never become learner-visible.
+ * context fail closed and never become learner-visible. channelId values must be
+ * unique per case: a duplicate under any audience or modality is rejected before
+ * the channels are returned, so acknowledgement can never pick the wrong first
+ * match.
  */
 
 export const CONTEXT_CHANNEL_KINDS = [
@@ -90,6 +93,7 @@ export function authoredContextChannelsFromCase(scenario: {
   const hiddenFacts = hiddenFactsFromCase(scenario);
   const caseFingerprint = hiddenTruthFingerprintFromFacts(hiddenFacts);
   const parsed = raw.map((entry, index) => parseAuthoredChannel(entry, index, scenario.scenarioId, caseFingerprint));
+  refuseDuplicateChannelIds(parsed);
   return Object.freeze(parsed);
 }
 
@@ -159,6 +163,24 @@ function refuseMalformedIdentity(
   }
   if (channel.hiddenTruthFingerprint !== undefined && channel.hiddenTruthFingerprint !== caseFingerprint) {
     throw new Error("authored hidden-truth fingerprint diverged");
+  }
+}
+
+/**
+ * One channelId must name one briefing channel. Acknowledgement selects by
+ * channelId, so a duplicate — across audiences, modalities, or an identical
+ * repeat — would leave the learner acknowledging an ambiguous channel while the
+ * trace names only the first match. The message reports positions, never the
+ * channelId value or channel content.
+ */
+function refuseDuplicateChannelIds(channels: readonly AuthoredContextChannel[]): void {
+  const firstAuthoredIndex = new Map<string, number>();
+  for (const [index, channel] of channels.entries()) {
+    const firstIndex = firstAuthoredIndex.get(channel.channelId);
+    if (firstIndex !== undefined) {
+      throw new Error(`contextChannels[${index}] duplicates the channelId authored at contextChannels[${firstIndex}]`);
+    }
+    firstAuthoredIndex.set(channel.channelId, index);
   }
 }
 
