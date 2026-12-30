@@ -125,9 +125,7 @@ jobs:
         if: github.event_name != 'merge_group'
         run: find . -name node_modules -type d -prune -exec rm -rf {} +
 
-      # The SonarQube Cloud main branch for this project is named "master"
-      # there; the scan below does not rename it. A missing SONAR_TOKEN fails
-      # this step (the scan action refuses to run without it).
+      # A missing SONAR_TOKEN fails this step (the scan action refuses to run without it).
       - name: SonarQube Cloud Scan
         if: github.event_name != 'merge_group'
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6

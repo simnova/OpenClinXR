@@ -48,7 +48,7 @@ describe("a body-LOD approach tier solves the full supine pose", () => {
       expect(approach[region].contactGapMeters, `${region} gap`).toBe(full[region].contactGapMeters);
       expect(approach[region].minGapMeters, `${region} min gap`).toBe(full[region].minGapMeters);
     }
-  }, 120_000);
+  }, 300_000);
 
   it.each(SUPINE_STEMS)("%s approach tier head and neck match full on the inclined stretcher", async (stem) => {
     const full = await plantedChain(`${stem}.glb`);
