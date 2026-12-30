@@ -84,6 +84,8 @@ export type RecipeStepDef = {
   title: string;
   family: "actor" | "room" | "equipment";
   tool: string;
+  /** Repo paths of the other files that decide this step's output: when one changes, the saved output is out of date. */
+  helperFiles?: readonly string[];
   runKind: "python" | "blender" | "node";
   /** argparse dest -> source. Dests not named here are shown as params with the parser default. */
   bind: Record<string, ParamSource>;

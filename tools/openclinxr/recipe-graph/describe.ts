@@ -48,3 +48,15 @@ export function describeTool(toolRepoPath: string): ArgparseDescription {
   cache.set(abs, desc);
   return desc;
 }
+
+/**
+ * The version stamp of a step's code: the tool file alone, or, for a step that
+ * names helper files, the tool and those files together. A step whose stamp
+ * changed no longer matches its saved output and is built again.
+ */
+export function stepToolSha256(toolSha256: string, helperFiles: readonly string[] | undefined): string {
+  if (helperFiles === undefined || helperFiles.length === 0) return toolSha256;
+  const hash = createHash("sha256").update(toolSha256);
+  for (const file of helperFiles) hash.update(file).update(createHash("sha256").update(readFileSync(resolve(REPO, file))).digest("hex"));
+  return hash.digest("hex");
+}

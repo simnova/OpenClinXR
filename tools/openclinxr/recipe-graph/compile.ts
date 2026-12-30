@@ -31,7 +31,7 @@ import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/room-bui
 import { planRoomLayout, roomLayoutCoordinates, type RoomLayoutCaseInput } from "@openclinxr/room-building/room-layout";
 import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
-import { describeTool, REPO } from "./describe.js";
+import { describeTool, REPO, stepToolSha256 } from "./describe.js";
 import { findFactoryPick, overrideObject, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
 import { actorAgeYears, caseAgeClassification, childSafetyProblems, isChildActor } from "@openclinxr/shared-schemas";
 import { bindScenarioEquipment } from "@openclinxr/equipment-binding";
@@ -1079,7 +1079,7 @@ function buildRegistryNode(
       : {}),
     ...(stem ? { stem } : {}),
     tool: step.tool,
-    toolSha256: desc.toolSha256,
+    toolSha256: stepToolSha256(desc.toolSha256, step.helperFiles),
     runKind: step.runKind,
     params,
     outputs,

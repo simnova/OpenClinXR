@@ -1,6 +1,9 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { describeTool } from "./describe.js";
+import { describeTool, REPO, stepToolSha256 } from "./describe.js";
+import { skinHighStep } from "./steps/skin-high.js";
 
 describe("describeTool", () => {
   it("reads python argparse flags without running the tool body", () => {
@@ -26,5 +29,38 @@ describe("describeTool", () => {
 
   it("refuses unknown extensions", () => {
     expect(() => describeTool("tools/openclinxr/recipe-graph/types.ts")).toThrow();
+  });
+});
+
+describe("stepToolSha256", () => {
+  it("keeps the tool's own stamp for a step without helper files", () => {
+    expect(stepToolSha256("abc", undefined)).toBe("abc");
+    expect(stepToolSha256("abc", [])).toBe("abc");
+  });
+
+  it("changes with the tool and with the helper files' contents", () => {
+    const one = stepToolSha256("abc", ["tools/openclinxr/recipe-graph/describe.ts"]);
+    expect(one).not.toBe("abc");
+    expect(stepToolSha256("abc", ["tools/openclinxr/recipe-graph/describe.ts"])).toBe(one);
+    expect(stepToolSha256("abd", ["tools/openclinxr/recipe-graph/describe.ts"])).not.toBe(one);
+    expect(stepToolSha256("abc", ["tools/openclinxr/recipe-graph/types.ts"])).not.toBe(one);
+  });
+
+  it("the 4K skin step names every local script its tool runs or imports", () => {
+    const home = dirname(skinHighStep.tool);
+    const named = new Set([skinHighStep.tool, ...(skinHighStep.helperFiles ?? [])]);
+    const missing: string[] = [];
+    for (const file of named) {
+      if (!file.endsWith(".py")) continue;
+      const text = readFileSync(resolve(REPO, file), "utf8");
+      const used = [
+        ...[...text.matchAll(/HERE \/ "data" \/ "([\w.-]+)"/g)].map((m) => `data/${m[1]}`),
+        ...[...text.matchAll(/^\s*\("(\w+\.py)",/gm)].map((m) => String(m[1])),
+        ...[...text.matchAll(/^\s*from (ops|lib) import (\w+)/gm)].map((m) => `${m[1]}/${m[2]}.py`),
+        ...[...text.matchAll(/^\s*from (ops|lib)\.(\w+) import/gm)].map((m) => `${m[1]}/${m[2]}.py`),
+      ].map((path) => `${home}/${path}`);
+      for (const path of used) if (existsSync(resolve(REPO, path)) && !named.has(path)) missing.push(`${file} uses ${path}`);
+    }
+    expect(missing).toEqual([]);
   });
 });
