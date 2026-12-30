@@ -213,8 +213,8 @@ describe("PipelineAdminApp", () => {
     renderAdmin();
     await screen.findByText("Pipeline Administration & Model Vetting");
     const checkboxes = await screen.findAllByRole("checkbox");
-    // antd Table: first checkbox is header select-all; pick two row boxes
-    const rowBoxes = checkboxes.filter((el) => el.getAttribute("aria-label") !== "Select all");
+    // The header's select-all box sits outside the table body; pick two row boxes.
+    const rowBoxes = checkboxes.filter((el) => el.closest("tbody") !== null);
     expect(rowBoxes.length).toBeGreaterThanOrEqual(2);
     fireEvent.click(rowBoxes[0]!);
     fireEvent.click(rowBoxes[1]!);

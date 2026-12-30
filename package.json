@@ -219,10 +219,10 @@
     "meshoptimizer": "catalog:",
     "mongoose": "catalog:",
     "playwright": "catalog:",
-    "pyright": "1.1.411",
+    "pyright": "1.1.414",
     "three": "catalog:",
     "three-mesh-bvh": "0.9.14",
-    "tinyglobby": "0.2.16",
+    "tinyglobby": "0.2.17",
     "std-env": "4.3.0",
     "tsx": "catalog:",
     "turbo": "2.11.17",
@@ -233,6 +233,6 @@
     "ws": "catalog:",
     "@types/ws": "catalog:",
     "@cellix/config-typescript": "workspace:*",
-    "yaml": "2.9.0"
+    "yaml": "2.9.1"
   }
 }

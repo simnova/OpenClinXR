@@ -5,7 +5,6 @@ import type {
 } from "@openclinxr/factory-station-core/recipe-graph";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { message } from "antd";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecipeGraphRoute } from "@openclinxr/ui-recipe-view";
@@ -202,12 +201,6 @@ describe("RecipeGraphDetail", () => {
   let runFails: boolean;
 
   beforeEach(() => {
-    // antd's static message holder lives on document.body, outside the tree
-    // cleanup() unmounts, and its leave motion never finishes in jsdom, so a
-    // real notice's 3 s auto-close timer can outlive the test file and fire
-    // after vitest tears down jsdom ("window is not defined"). Keep notices
-    // from being created; the tests that assert on messages spy it themselves.
-    vi.spyOn(message, "success").mockReturnValue(undefined as never);
     navigationMocks.fitRecipeNode.mockClear();
     graph = buildGraph();
     pollCount = 0;
@@ -316,7 +309,6 @@ describe("RecipeGraphDetail", () => {
   }
 
   it("renders three nodes with their param values, then edits, locks, runs, and previews", async () => {
-    const messageSuccess = vi.spyOn(message, "success").mockReturnValue(undefined as never);
     renderDetail();
 
     const fetchCases = await screen.findAllByText("Fetch case");
@@ -367,7 +359,7 @@ describe("RecipeGraphDetail", () => {
       ]);
     });
     expect(await within(buildNode).findByText("body-b")).toBeInTheDocument();
-    await waitFor(() => expect(messageSuccess).toHaveBeenCalledWith({ content: "wrote cases/demo/recipe.yaml", duration: 3 }));
+    expect(await screen.findByText("wrote cases/demo/recipe.yaml")).toBeInTheDocument();
     expect(screen.queryByTestId("param-write-toast")).not.toBeInTheDocument();
 
     // Read-only param has no editor.
@@ -509,13 +501,20 @@ describe("RecipeGraphDetail", () => {
     expect(paramBodies).toEqual([{ nodeId: "build-body", dest: "label", value: "discard-me", dryRun: true }]);
   });
 
+  it("takes its notices away when the page closes", async () => {
+    await beginLabelChange("body-c");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm write" }));
+    expect(await screen.findByText("wrote cases/demo/recipe.yaml")).toBeInTheDocument();
+    cleanup();
+    expect(document.body).not.toHaveTextContent("wrote cases/demo/recipe.yaml");
+  });
+
   it("undo writes the confirmed before value directly and enables redo", async () => {
-    const messageSuccess = vi.spyOn(message, "success").mockReturnValue(undefined as never);
     await beginLabelChange("body-c");
     fireEvent.click(screen.getByRole("button", { name: "Confirm write" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Undo parameter change" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Undo parameter change" }));
-    await waitFor(() => expect(messageSuccess).toHaveBeenCalledWith({ content: "Undid label", duration: 3 }));
+    expect(await screen.findByText("Undid label")).toBeInTheDocument();
     const realBodies = fetchMock.mock.calls
       .filter((call) => (call[0] as string).endsWith("/param"))
       .map((call) => JSON.parse(call[1]?.body as string) as Record<string, unknown>)
