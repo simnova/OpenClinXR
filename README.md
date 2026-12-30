@@ -293,3 +293,5 @@ pnpm --filter @openclinxr/api test -- app.test.ts -t "name"
 ```
 
 Run `pnpm spine` before pushing: it builds, type-checks, runs the product tests (including the admin `.test.tsx` suites) and drives the app (about 8 minutes locally). Use focused filters while working. See [docs/TOOLING.md](docs/TOOLING.md) for turbo agent vs human scripts and known tooling constraints.
+
+SonarQube Cloud refuses a pull request whose new code is under 80% covered, and names no line. Run `git fetch origin main && SPINE_AFFECTED_BASE=origin/main pnpm spine --only sonar-coverage` before pushing to get the same judgement locally, with the untested new lines named: it runs the changed packages' unit tests under coverage, then prints new-code coverage (covered lines plus branch conditions over lines plus conditions to cover, on changed lines only) and fails below 80%. With no coverable new lines it passes and says so, and main's full scan is not judged.

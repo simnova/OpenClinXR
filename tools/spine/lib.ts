@@ -48,7 +48,7 @@ function killProcessTree(child: ChildProcess): void {
 }
 
 /** One failing page test prints whole DOM trees, so a small limit loses the start of its report. */
-const KEPT_OUTPUT_CHARS = 4_000_000;
+export const KEPT_OUTPUT_CHARS = 4_000_000;
 
 export function runCmd(
   cmd: string,
