@@ -10,6 +10,12 @@ const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
 /** Self-contained tools tests admitted to unit: temp-dir git/store fixtures, offline, no local asset store. */
 const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/openclinxr/asset-store/runtime-assets.test.ts",
+  "tools/openclinxr/admin-replay-from-emission.test.ts",
+  "tools/openclinxr/encounter-runtime-emission.test.ts",
+  "tools/openclinxr/asset-pipeline/eyes/the-iris-texture-stays-centred-on-the-uv.test.ts",
+  "tools/openclinxr/factory/actor-audio-package-integration/historical-test-compatibility.test.ts",
+  "tools/openclinxr/factory/equipment-lane/source-contract.test.ts",
+  "tools/openclinxr/factory/the-placement-node-carries-the-authored-offset.test.ts",
   "tools/agent-run.test.ts",
   "tools/spine/checks/unit.test.ts",
   "tools/spine/lib.test.ts",

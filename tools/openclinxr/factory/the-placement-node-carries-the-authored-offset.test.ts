@@ -308,7 +308,7 @@ describe("The factory resolves actor placement from the case, not from the actor
 
     // Resolve the case descriptor for clinic-knee-pain to get authored placements
     // PUBLIC: scenarioBank is the admitted export; .find is the exact equivalent lookup.
-    const { scenarioBank } = await import("@openclinxr/scenario-fixtures");
+    const { scenarioBank } = await import("@openclinxr/scenario-fixtures/scenario-bank");
     const caseDescriptor = scenarioBank.find((s: Loose) => s.scenarioId === clinicKneePainScenarioId) as Loose;
 
     const nodes = emitCompileNodes(report, [], caseDescriptor);

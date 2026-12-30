@@ -53,7 +53,8 @@ describe("the coherent normal binds and replays byte-exact", () => {
       const si = j.materials.findIndex((m) => (m.name ?? "").includes(skinSub));
       if (si < 0) throw new Error(`skin material missing in ${actor}`);
       const nt = j.materials[si].normalTexture;
-      if (!nt || !(nt.scale >= 1)) throw new Error(`normalTexture unbound in ${actor}`);
+      // glTF: an absent normalTexture.scale is the default 1.0.
+      if (!nt || !((nt.scale ?? 1) >= 1)) throw new Error(`normalTexture unbound in ${actor}`);
       if (nt.index == null || !j.textures[nt.index]) throw new Error(`texture missing in ${actor}`);
     }
   });

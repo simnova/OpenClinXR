@@ -11,7 +11,7 @@ const TEST_FILE = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(TEST_FILE, "..", "..", "..", "..", "..");
 
 const BUILDERS_REL = "packages/openclinxr/xr-station/src/station-equipment-builders.ts";
-const CATALOG_REL = "packages/openclinxr/xr-station/src/station-equipment-catalog.ts";
+const CATALOG_REL = "packages/openclinxr/equipment-binding/src/room-equipment.ts";
 const BARREL_REL = "packages/openclinxr/xr-station/src/station-equipment.ts";
 
 function makeFixtureRoot(): string {
@@ -103,7 +103,7 @@ describe("equipment source contract (MADR 0054/0055)", () => {
       const canonical = readFileSync(path.join(root, CATALOG_REL), "utf8");
       writeCanonicalCatalog(
         root,
-        canonical.replace(/^\s*bedside_monitor_equipment:.*$/mu, ""),
+        canonical.replace(/^\s*\{ id: "bedside_monitor_equipment".*$/mu, ""),
       );
       const doc = rebuildEquipmentCatalog(root);
       const row = doc.rows.find((r) => r.equipmentId === "bedside_monitor_equipment");

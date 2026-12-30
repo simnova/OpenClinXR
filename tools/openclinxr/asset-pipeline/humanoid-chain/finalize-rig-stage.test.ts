@@ -18,8 +18,8 @@ const shipped = (): Buffer => readFileSync(path.join(process.cwd(), SHIPPED));
 const runFinalize = (a: string[]) => spawnSync("python3", ["-I", path.join(process.cwd(), FINALIZE), ...a], { encoding: "utf8" });
 function stageRegistry(dir: string, tool: string, joints: string[]): string {
   const src = path.join(process.cwd(), "packages/openclinxr/factory-station-core/src");
-  for (const f of ["post-export-stage-registry.ts", "glb-geometry-digest.ts", "post-export-stage-mint.ts"]) copyFileSync(path.join(src, f), path.join(dir, f === "post-export-stage-registry.ts" ? "registry.ts" : f));
-  const reg = realpathSync(path.join(dir, "registry.ts"));
+  for (const f of ["post-export-stage-registry.ts", "glb-geometry-digest.ts", "post-export-stage-mint.ts"]) copyFileSync(path.join(src, f), path.join(dir, f));
+  const reg = realpathSync(path.join(dir, "post-export-stage-registry.ts"));
   const maps = tool === MAPS;
   const entry = `  "${tool}": { mutates: ${maps ? '["materials", "textures", "images"]' : '["rig"]'}, preserves: ${maps ? '["geometry", "rig", "animations", "procedural-gown-lineage", "teeth-swap-evidence"]' : '["geometry", "rig"]'}, rigJoints: [${joints.map((j) => `"${j}"`).join(", ")}] },\n`;
   writeFileSync(reg, readFileSync(reg, "utf8").replace("\n};\n\nconst INTERPRETERS", `\n${entry}};\n\nconst INTERPRETERS`));

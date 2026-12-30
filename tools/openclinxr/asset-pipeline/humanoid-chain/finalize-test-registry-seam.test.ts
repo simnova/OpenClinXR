@@ -20,10 +20,10 @@ const snap = (d: string): string[] => readdirSync(d).sort();
 /** X1: working registry copy under the fixture root (plus its local imports). */
 function stageRegistry(dir: string): string {
   const src = path.join(process.cwd(), "packages/openclinxr/factory-station-core/src");
-  copyFileSync(path.join(src, "post-export-stage-registry.ts"), path.join(dir, "registry.ts"));
+  copyFileSync(path.join(src, "post-export-stage-registry.ts"), path.join(dir, "post-export-stage-registry.ts"));
   copyFileSync(path.join(src, "glb-geometry-digest.ts"), path.join(dir, "glb-geometry-digest.ts"));
   copyFileSync(path.join(src, "post-export-stage-mint.ts"), path.join(dir, "post-export-stage-mint.ts"));
-  return realpathSync(path.join(dir, "registry.ts"));
+  return realpathSync(path.join(dir, "post-export-stage-registry.ts"));
 }
 
 function runFinalize(args: string[]) {
