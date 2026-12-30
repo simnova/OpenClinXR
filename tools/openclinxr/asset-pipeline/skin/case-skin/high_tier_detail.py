@@ -22,8 +22,10 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import struct
 import sys
+import tempfile
 from pathlib import Path
 
 import cv2
@@ -34,9 +36,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ops import normal_base as nb  # noqa: E402
 
 
+STORE = "/Volumes/files/openclinxr-assets/store"
+
+
+def person_file(path: Path) -> Path:
+    """`path` when it is a GLB in the repository, the asset store, the recipe runs or a temporary folder."""
+    found = path.resolve()
+    roots = (Path(__file__).resolve().parents[5], os.environ.get("OPENCLINXR_ASSET_STORE", STORE),
+             os.environ.get("OPENCLINXR_RECIPE_RUNS_DIR", STORE), tempfile.gettempdir())
+    for root in roots:
+        if found.suffix == ".glb" and found.is_relative_to(Path(root).resolve()):
+            return found
+    raise SystemExit(f"high_tier_detail: {found} is not a person's GLB in the repository, the asset store or a recipe run")
+
+
 def glb_skin_bytes(path: Path) -> bytes:
     """The colour picture of the visible skin material embedded in a GLB, as stored."""
-    data = path.read_bytes()
+    data = person_file(path).read_bytes()
     json_len = struct.unpack("<I", data[12:16])[0]
     doc = json.loads(data[20:20 + json_len])
     binary = 20 + json_len + 8
