@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildReviewPacket } from "@openclinxr/review-workflow";
 
+type TraceEvent = Parameters<typeof buildReviewPacket>[0]["traceEvents"][number];
+
 const NOT_EVIDENCE_FOR = [
   "exam_equivalence",
   "clinical_validity",
@@ -252,5 +254,125 @@ describe("faculty causal chain via buildReviewPacket", () => {
       },
     ];
     expect(JSON.stringify(packet(events).causalChain)).toBe(JSON.stringify(packet(events).causalChain));
+  });
+});
+
+describe("same-sequence, same-second causal-chain events tie-break by eventId in UTF-16 code unit order", () => {
+  // `localeCompare` with no locale argument collates by the host default locale, where a
+  // case-insensitive collation orders "a" before "Z". The faculty causal chain a replay shows
+  // must not depend on the machine that produced it, so the final tie-break (after sequence
+  // and atSecond) is UTF-16 code unit order through the shared `compareEventIdsByCodeUnit`
+  // from @openclinxr/domain: "Z" (U+005A) precedes "a" (U+0061) on every runtime.
+
+  /** mulberry32: a tiny deterministic PRNG, so the shuffle clause never touches Math.random. */
+  function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let mixed = state;
+      mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+      mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /** Fisher-Yates over a copy, driven only by the seeded PRNG above. */
+  function seededShuffle<T>(items: readonly T[], seed: number): T[] {
+    const shuffled = [...items];
+    const random = seededRandom(seed);
+    for (let lastUnshuffled = shuffled.length - 1; lastUnshuffled > 0; lastUnshuffled -= 1) {
+      const pick = Math.floor(random() * (lastUnshuffled + 1));
+      const picked = shuffled[pick];
+      const tail = shuffled[lastUnshuffled];
+      if (picked === undefined || tail === undefined) {
+        throw new Error("seededShuffle walked out of range");
+      }
+      shuffled[pick] = tail;
+      shuffled[lastUnshuffled] = picked;
+    }
+    return shuffled;
+  }
+
+  function sourceEventIdOf(event: TraceEvent): string {
+    const payload = event.payload ?? {};
+    return typeof payload["eventId"] === "string" ? payload["eventId"] : "";
+  }
+
+  const tieBreakTrace = (): TraceEvent[] => [
+    {
+      sequence: 0,
+      eventType: "learner.hypothesis",
+      source: "learner",
+      atSecond: 60,
+      payload: { eventId: "evt_hyp_acs", hypothesis: "ACS until proven otherwise" },
+    },
+    {
+      sequence: 7,
+      eventType: "learner.observation",
+      source: "learner",
+      atSecond: 240,
+      payload: {
+        eventId: "a",
+        observation: "crushing chest pain",
+        relation: "supports",
+        relatedHypothesisEventId: "evt_hyp_acs",
+      },
+    },
+    {
+      sequence: 7,
+      eventType: "learner.observation",
+      source: "learner",
+      atSecond: 240,
+      payload: {
+        eventId: "Z",
+        observation: "ST elevation on ECG",
+        relation: "supports",
+        relatedHypothesisEventId: "evt_hyp_acs",
+      },
+    },
+    {
+      sequence: 9,
+      eventType: "note.submitted",
+      source: "learner",
+      atSecond: 1260,
+      payload: {
+        eventId: "evt_note_001",
+        noteSummary: "ECG requested; concern for ACS",
+        relatedHypothesisEventId: "evt_hyp_acs",
+      },
+    },
+  ];
+
+  it('orders same-sequence, same-second eventIds "Z" and "a" with "Z" first, keeping sequence ascending', () => {
+    const result = packet(tieBreakTrace());
+
+    expect(result.causalChain.links.map((link) => link.sourceEventId)).toEqual([
+      "evt_hyp_acs",
+      "Z",
+      "a",
+      "evt_note_001",
+    ]);
+    expect(result.causalChain.links.map((link) => link.statement)).toEqual([
+      "ACS until proven otherwise",
+      "ST elevation on ECG",
+      "crushing chest pain",
+      "ECG requested; concern for ACS",
+    ]);
+  });
+
+  it("returns the same causal chain from every deterministic seeded shuffle of the trace", () => {
+    const seeds = [1, 7, 42, 1337, 20261230, 4294967291];
+
+    // Non-vacuity guard: the fixed seeds must actually produce more than one input
+    // permutation, otherwise the invariance below would hold without ever shuffling.
+    const distinctInputs = new Set(
+      seeds.map((seed) => seededShuffle(tieBreakTrace(), seed).map(sourceEventIdOf).join("|")),
+    );
+    expect(distinctInputs.size).toBeGreaterThan(1);
+
+    const canonicalChain = JSON.stringify(packet(tieBreakTrace()).causalChain);
+    for (const seed of seeds) {
+      expect(JSON.stringify(packet(seededShuffle(tieBreakTrace(), seed)).causalChain)).toBe(canonicalChain);
+    }
   });
 });

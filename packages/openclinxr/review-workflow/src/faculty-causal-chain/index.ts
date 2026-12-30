@@ -10,6 +10,8 @@
  * reasoning that is not present on the cited events.
  */
 
+import { compareEventIdsByCodeUnit } from "@openclinxr/domain";
+
 export const FACULTY_CAUSAL_CHAIN_CLAIM_SCOPE = "faculty_causal_chain_not_score_use" as const;
 
 export const FACULTY_CAUSAL_CHAIN_NOT_EVIDENCE_FOR = [
@@ -294,9 +296,12 @@ function missingEvidenceFor(links: readonly FacultyCausalChainLink[]): FacultyCa
 function compareIndexedEvents(left: IndexedEvent, right: IndexedEvent): number {
   const leftSequence = left.event.sequence ?? Number.MAX_SAFE_INTEGER;
   const rightSequence = right.event.sequence ?? Number.MAX_SAFE_INTEGER;
+  // Final tie-break is UTF-16 code unit order (shared domain comparator), never a
+  // locale: the faculty causal chain a replay shows must not depend on the machine
+  // that produced it.
   return leftSequence - rightSequence
     || left.event.atSecond - right.event.atSecond
-    || left.eventId.localeCompare(right.eventId);
+    || compareEventIdsByCodeUnit(left.eventId, right.eventId);
 }
 
 function payloadString(payload: Record<string, unknown> | undefined, key: string): string {

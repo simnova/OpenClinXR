@@ -1,3 +1,4 @@
+import { compareEventIdsByCodeUnit } from "@openclinxr/domain";
 import type { ActorCard, Scenario } from "@openclinxr/shared-schemas";
 import type {
   ActorMemory,
@@ -135,6 +136,10 @@ export function summarizeDurableClinicalEventReviewProjections(
   };
 }
 
+// Same-second listing tie-breaks order ids by UTF-16 code unit via the shared domain
+// comparator (`compareEventIdsByCodeUnit`), never a `localeCompare`: these listings feed
+// review/replay projections, and a host-default collation would order the same stored
+// records differently per machine.
 export class InMemoryDurableMultiActorSessionStore implements DurableMultiActorSessionStore {
   private readonly conversationTurns = new Map<string, DurableConversationTurnRecord[]>();
   private readonly emotionalStateTimeline = new Map<string, DurableEmotionalStateTimelineRecord[]>();
@@ -148,7 +153,7 @@ export class InMemoryDurableMultiActorSessionStore implements DurableMultiActorS
 
   listConversationTurns(stationRunId: string): DurableConversationTurnRecord[] {
     return [...(this.conversationTurns.get(stationRunId) ?? [])]
-      .sort((left, right) => left.atSecond - right.atSecond || left.turnId.localeCompare(right.turnId))
+      .sort((left, right) => left.atSecond - right.atSecond || compareEventIdsByCodeUnit(left.turnId, right.turnId))
       .map(cloneConversationTurn);
   }
 
@@ -161,7 +166,7 @@ export class InMemoryDurableMultiActorSessionStore implements DurableMultiActorS
 
   listEmotionalStateTimeline(stationRunId: string, actorId: string): DurableEmotionalStateTimelineRecord[] {
     return [...(this.emotionalStateTimeline.get(emotionalStateTimelineKey(stationRunId, actorId)) ?? [])]
-      .sort((left, right) => left.atSecond - right.atSecond || left.sourceTurnId.localeCompare(right.sourceTurnId))
+      .sort((left, right) => left.atSecond - right.atSecond || compareEventIdsByCodeUnit(left.sourceTurnId, right.sourceTurnId))
       .map(cloneEmotionalStateRecord);
   }
 
@@ -176,7 +181,7 @@ export class InMemoryDurableMultiActorSessionStore implements DurableMultiActorS
 
   listClinicalEvents(stationRunId: string): DurableClinicalEventRecord[] {
     return [...(this.clinicalEvents.get(stationRunId) ?? [])]
-      .sort((left, right) => left.atSecond - right.atSecond || left.clinicalEventId.localeCompare(right.clinicalEventId))
+      .sort((left, right) => left.atSecond - right.atSecond || compareEventIdsByCodeUnit(left.clinicalEventId, right.clinicalEventId))
       .map(cloneClinicalEventRecord);
   }
 

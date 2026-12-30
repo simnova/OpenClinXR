@@ -10,6 +10,16 @@
     ]
   },
   {
+    "provider": "@openclinxr/domain",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "compareEventIdsByCodeUnit",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/shared-schemas",
     "entrypoint": ".",
     "names": [

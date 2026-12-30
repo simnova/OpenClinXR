@@ -2983,6 +2983,9 @@ importers:
 
   packages/openclinxr/session-state-lib/session-records:
     dependencies:
+      '@openclinxr/domain':
+        specifier: workspace:*
+        version: link:../../domain
       '@openclinxr/shared-schemas':
         specifier: workspace:*
         version: link:../../shared-schemas

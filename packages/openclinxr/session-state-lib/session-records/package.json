@@ -14,10 +14,12 @@
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root . --passWithNoTests",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/durable-listing-tie-break.test.ts",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
+    "@openclinxr/domain": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*"
   },
   "devDependencies": {
