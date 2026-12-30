@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 import {
   affectedContext,
   type Check,
@@ -56,7 +56,10 @@ export function changedPackageNames(changed: readonly string[], packages: readon
   return names;
 }
 
-/** Vitest writes SF paths relative to the package; prefix them repo-relative for SonarQube Cloud. */
+/**
+ * Vitest writes SF paths relative to the package (`../` for another package its tests ran); make
+ * them repo-relative for SonarQube Cloud, which adds up the records of a file.
+ */
 export function rewriteLcovPaths(lcov: string, pkgDir: string): string {
   const prefix = pkgDir.endsWith("/") ? pkgDir : `${pkgDir}/`;
   return lcov
@@ -65,7 +68,7 @@ export function rewriteLcovPaths(lcov: string, pkgDir: string): string {
       if (!line.startsWith("SF:")) return line;
       const path = line.slice(3);
       if (path.startsWith("/") || path.startsWith(prefix)) return line;
-      return `SF:${prefix}${path}`;
+      return `SF:${posix.join(prefix, path)}`;
     })
     .join("\n");
 }
@@ -74,6 +77,9 @@ export function rewriteLcovPaths(lcov: string, pkgDir: string): string {
 export function unitTestFiles(script: string): string[] {
   return script.split(/\s+/u).filter((token) => /\.test\.[cm]?tsx?$/u.test(token));
 }
+
+/** Reads workspace imports from `src/`, so tests that import the built package still credit its source. */
+const COVERAGE_CONFIG = "tools/spine/coverage.vitest.config.ts";
 
 /**
  * The coverage vitest arguments for one package. Timeouts are raised for the
@@ -84,6 +90,8 @@ export function coverageVitestArgs(pkg: CoveragePackage): string[] {
   const args = [
     "--root",
     ".",
+    "--config",
+    posix.relative(pkg.dir, COVERAGE_CONFIG),
     "--passWithNoTests",
     "--testTimeout=300000",
     "--hookTimeout=300000",
@@ -229,6 +237,9 @@ export const sonarCoverageCheck: Check = {
     if (rewritten.split("\n")[0] !== "SF:packages/openclinxr/rest/src/index.ts") fail("sonar plant: relative SF path was not prefixed");
     if (!rewritten.includes("SF:packages/openclinxr/rest/src/a.ts")) fail("sonar plant: already-prefixed SF path was changed");
     if (!rewritten.includes("SF:/abs/b.ts")) fail("sonar plant: absolute SF path was changed");
+    if (rewriteLcovPaths("SF:../case-approval/src/b.ts", "packages/openclinxr/rest") !== "SF:packages/openclinxr/case-approval/src/b.ts") {
+      fail("sonar plant: another package's file was not credited to it");
+    }
     if (!rewritten.includes("DA:1,1")) fail("sonar plant: non-SF line was changed");
 
     // (2) Selection: Vitest packages only; affected mode keeps only affected names; nested -lib dirs are ordinary entries.
