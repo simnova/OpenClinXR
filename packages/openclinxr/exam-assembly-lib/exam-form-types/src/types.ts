@@ -38,6 +38,8 @@ export type ExamCoverage = {
 export type ExamFormStatus = "ready_for_review" | "coverage_incomplete" | "blueprint_incomplete";
 
 export type ExamForm = {
+  /** Assembly snapshot. Older records only retained blueprintId. */
+  blueprint?: ExamBlueprint;
   examFormId: string;
   blueprintId: string;
   title: string;

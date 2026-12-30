@@ -1301,3 +1301,19 @@ export function scenarioStatusForReview(review: AdminGraphqlScenario["review"]):
   }
   return AdminGraphqlScenarioStatus.ReadyForReview;
 }
+
+export function parseApprovedForm(value: unknown): ExamForm | undefined {
+  if (!isExamForm(value) || typeof value.blueprintId !== "string" || value.blueprintId.trim().length === 0) {
+    return undefined;
+  }
+  if (value.status !== "ready_for_review" || value.coverage?.stationCount?.ok !== true) {
+    return undefined;
+  }
+  if (!Array.isArray(value.assemblyIssues) || value.assemblyIssues.length > 0) {
+    return undefined;
+  }
+  if (value.stationRefs.length === 0) {
+    return undefined;
+  }
+  return value;
+}

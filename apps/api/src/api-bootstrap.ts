@@ -18,6 +18,7 @@ import {
   createOpenClinXrApiProtocolPostureFromEnvironment,
   createScenarioRuntimeDurableStoreFromApiPersistence,
   parsePort,
+  resolveExamRoomForm,
   type OpenClinXrApiProtocolPosture,
   type OpenClinXrApiProtocolSupport,
 } from "@openclinxr/rest";
@@ -125,6 +126,8 @@ export const EXAM_ROOM_PATH_PREFIX = "/exam-room";
 export type ExamRoomEnvironment = Readonly<{
   [key: string]: string | undefined;
   OPENCLINXR_EXAM_ROOM?: string;
+  OPENCLINXR_EXAM_ROOM_EXAM_FORM_ID?: string;
+  OPENCLINXR_EXAM_ROOM_TRACE_DIR?: string;
   OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR?: string;
 }>;
 
@@ -138,6 +141,26 @@ export function resolveExamRoomCheckpointDir(environment: ExamRoomEnvironment, c
   const configured = environment["OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR"]?.trim();
   if (hosted && (configured === undefined || configured.length === 0)) throw new Error("Hosted mode requires OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR to name a folder that survives deployment.");
   return configured !== undefined && configured.length > 0 ? configured : join(cwd, "exam-room-checkpoints");
+}
+
+/**
+ * Create the form via POST /exam-forms, then restart against the same MongoDB
+ * database with OPENCLINXR_EXAM_ROOM_EXAM_FORM_ID set. Memory forms disappear
+ * on restart. Older forms without a blueprint snapshot require reassembly.
+ * Leave both form settings unset to run the brief room.
+ */
+export async function resolveExamRoomOptions(environment: ExamRoomEnvironment, persistence: ApiPersistenceSink, hosted: boolean, cwd = process.cwd()) {
+  const checkpointDir = resolveExamRoomCheckpointDir(environment, cwd, hosted);
+  const id = environment.OPENCLINXR_EXAM_ROOM_EXAM_FORM_ID;
+  const traceDir = environment.OPENCLINXR_EXAM_ROOM_TRACE_DIR?.trim();
+  if (id === undefined && traceDir === undefined) return { checkpointDir };
+  if (!id?.trim()) throw new Error("Missing OPENCLINXR_EXAM_ROOM_EXAM_FORM_ID");
+  if (hosted && !traceDir) throw new Error("Hosted mode requires OPENCLINXR_EXAM_ROOM_TRACE_DIR");
+  return {
+    checkpointDir,
+    traceDir: traceDir || join(cwd, "exam-room-traces"),
+    ...await resolveExamRoomForm(persistence, id.trim()),
+  };
 }
 
 export type ScriptedRepliesEnvironment = Readonly<{
@@ -365,6 +388,7 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
   const counterfactualAlternativesByStationRunId = new Map<string, ApiCounterfactualAlternativeRecord[]>();
 
   return {
+    getExamForm: (id) => examForms.get(id),
     saveExamForm: (form) => {
       examForms.set(form.examFormId, form);
     },

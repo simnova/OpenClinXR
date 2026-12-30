@@ -1,4 +1,5 @@
 
+export { resolveExamRoomForm } from "./exam-room-form.js";
 export { toAdminGraphqlScenario } from "./admin-scenario-listing.js";
 export type { ApiAppContext } from "./api-app-context.js";
 export type { ApiApp, ComposedApiApp } from "./api-application.js";

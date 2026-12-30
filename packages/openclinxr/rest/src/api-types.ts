@@ -323,6 +323,7 @@ export type ApiExamCodeRecord = {
 };
 
 export type ApiPersistenceSink = {
+  getExamForm?: (id: string) => Promise<ExamForm | undefined> | ExamForm | undefined;
   saveExamForm?: (form: ExamForm) => Promise<void> | void;
   saveStationRunQueueSnapshot?: (snapshot: ApiStationRunQueueSnapshot) => Promise<void> | void;
   listStationRunQueueSnapshots?: (blueprintId: string) => Promise<ApiStationRunQueueSnapshot[]> | ApiStationRunQueueSnapshot[];
