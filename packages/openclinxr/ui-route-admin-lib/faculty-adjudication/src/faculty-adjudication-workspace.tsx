@@ -86,6 +86,58 @@ function replyFactsText(replay: {
   ];
 }
 
+function branchWords(value: string): string {
+  return value.replace(/[._-]+/gu, " ").replace(/\s+/gu, " ").trim();
+}
+
+function capitalizedBranchWords(value: string): string {
+  const words = branchWords(value);
+  return words.length > 0 ? `${words.charAt(0).toUpperCase()}${words.slice(1)}` : words;
+}
+
+type BranchReplayView = NonNullable<AdminAssembledExamReviewPacket["stations"][number]["branchReplays"]>[number];
+
+function branchMomentText(stationOrder: number, replay: BranchReplayView): string {
+  return typeof replay.atSecond === "number"
+    ? `At ${replay.atSecond}s in station ${stationOrder}`
+    : `In station ${stationOrder}`;
+}
+
+function takenBranchSentence(stationOrder: number, replay: BranchReplayView): string {
+  const branch = branchWords(replay.toBranchId);
+  const actionWords = branchWords(replay.tag ?? replay.eventType ?? "");
+  const actionClause = actionWords.length > 0
+    ? `the learner recorded ${actionWords} and the case moved to ${branch}`
+    : `the case moved to ${branch}`;
+  const line = replay.actorCue?.payload?.["line"]?.trim();
+  const roomWords = Object.values(replay.environmentCue?.payload ?? {})
+    .map((value) => branchWords(value))
+    .filter((value) => value.length > 0);
+  const changed = line
+    ? ` ${line}`
+    : roomWords.length > 0
+      ? ` What changed in the room: ${roomWords.join(", ")}.`
+      : "";
+  return `${branchMomentText(stationOrder, replay)}, ${actionClause}.${changed}`;
+}
+
+function notTakenBranchSentence(
+  stationOrder: number,
+  replay: BranchReplayView,
+  withheld: BranchReplayView["withheldAlternatives"][number],
+): string {
+  const reasonSentence = withheld.reason === "predicates_unsatisfied"
+    ? "Its conditions were not met."
+    : withheld.reason === "not_selected"
+      ? "Its conditions were met, but another branch was taken first."
+      : "It was not taken.";
+  return `${branchMomentText(stationOrder, replay)}, ${capitalizedBranchWords(withheld.toBranchId)} was available but not taken. ${reasonSentence}`;
+}
+
+function compareBranchReplays(left: BranchReplayView, right: BranchReplayView): number {
+  return (left.atSecond ?? 0) - (right.atSecond ?? 0) || (left.sequence ?? 0) - (right.sequence ?? 0);
+}
+
 export function assembledExamStationReplaySliceFromPacketStation(
   station: AdminAssembledExamReviewPacket["stations"][number],
 ): AdminAssembledExamStationReplaySlice {
@@ -209,6 +261,7 @@ function parseStation(station: unknown, examRunId: string): void {
   }
   parsePatientNote(reviewPacket["patientNote"]);
   parseActorTurnReplays(reviewPacket["actorTurnReplays"]);
+  parseBranchReplays(station["branchReplays"]);
 }
 
 function parsePhaseTransition(event: unknown): void {
@@ -263,6 +316,55 @@ function parseActorTurnReplays(replays: unknown): void {
     }
     if (!isRecord(execution) || !isRecord(execution["interruption"]) || typeof execution["interruption"]["kind"] !== "string") {
       throw new Error("assembled_exam_review_packet_invalid:malformed_station");
+    }
+  }
+}
+
+function parseBranchReplays(replays: unknown): void {
+  if (replays === undefined) {
+    return;
+  }
+  if (!Array.isArray(replays)) {
+    throw new Error("assembled_exam_review_packet_invalid:malformed_station");
+  }
+  for (const replay of replays) {
+    if (!isRecord(replay) || !nonemptyString(replay["fromBranchId"]) || !nonemptyString(replay["toBranchId"])) {
+      throw new Error("assembled_exam_review_packet_invalid:malformed_station");
+    }
+    if (
+      replay["selectedTransitionId"] !== null
+      && replay["selectedTransitionId"] !== undefined
+      && typeof replay["selectedTransitionId"] !== "string"
+    ) {
+      throw new Error("assembled_exam_review_packet_invalid:malformed_station");
+    }
+    if (
+      (replay["atSecond"] !== undefined && !isNonNegativeInteger(replay["atSecond"]))
+      || (replay["sequence"] !== undefined && !isNonNegativeInteger(replay["sequence"]))
+      || (replay["eventType"] !== undefined && typeof replay["eventType"] !== "string")
+      || (replay["tag"] !== undefined && typeof replay["tag"] !== "string")
+    ) {
+      throw new Error("assembled_exam_review_packet_invalid:malformed_station");
+    }
+    const withheld = replay["withheldAlternatives"];
+    if (withheld !== undefined) {
+      if (!Array.isArray(withheld)) {
+        throw new Error("assembled_exam_review_packet_invalid:malformed_station");
+      }
+      for (const row of withheld) {
+        if (!isRecord(row) || !nonemptyString(row["toBranchId"]) || typeof row["reason"] !== "string") {
+          throw new Error("assembled_exam_review_packet_invalid:malformed_station");
+        }
+      }
+    }
+    for (const cueKey of ["environmentCue", "actorCue"] as const) {
+      const cue = replay[cueKey];
+      if (cue === undefined) {
+        continue;
+      }
+      if (!isRecord(cue) || !isRecord(cue["payload"]) || !Object.values(cue["payload"]).every((entry) => typeof entry === "string")) {
+        throw new Error("assembled_exam_review_packet_invalid:malformed_station");
+      }
     }
   }
 }
@@ -379,6 +481,35 @@ export function FacultyAdjudicationWorkspace({
     ...packet.omissions,
     ...packet.stations.flatMap((station) => [...station.blockers, ...station.omissions]),
   ]) : [];
+  const takenBranches = packet
+    ? packet.stations.flatMap((station) =>
+      [...(station.branchReplays ?? [])]
+        .filter((replay) => replay.selectedTransitionId !== null)
+        .map((replay) => ({ stationOrder: station.identity.stationOrder, replay })),
+    ).sort((left, right) =>
+      left.stationOrder - right.stationOrder || compareBranchReplays(left.replay, right.replay))
+    : [];
+  const takenBranchIds = new Set(takenBranches.map((entry) => entry.replay.toBranchId));
+  const notTakenBranches: Array<{
+    stationOrder: number;
+    replay: BranchReplayView;
+    withheld: BranchReplayView["withheldAlternatives"][number];
+  }> = [];
+  if (packet) {
+    const seenNotTaken = new Set<string>();
+    for (const station of [...packet.stations].sort((left, right) => left.identity.stationOrder - right.identity.stationOrder)) {
+      for (const replay of [...(station.branchReplays ?? [])].sort(compareBranchReplays)) {
+        for (const withheld of replay.withheldAlternatives) {
+          if (takenBranchIds.has(withheld.toBranchId) || seenNotTaken.has(withheld.toBranchId)) {
+            continue;
+          }
+          seenNotTaken.add(withheld.toBranchId);
+          notTakenBranches.push({ stationOrder: station.identity.stationOrder, replay, withheld });
+        }
+      }
+    }
+  }
+  const hasBranchData = packet?.stations.some((station) => (station.branchReplays?.length ?? 0) > 0) ?? false;
 
   return (
     <section className="workbench-panel" aria-label="Faculty adjudication workspace">
@@ -469,6 +600,39 @@ export function FacultyAdjudicationWorkspace({
           </section>
 
           <AssembledExamReplayTimeline projection={projection} />
+
+          <section aria-label="Branches taken">
+            <Typography.Text strong>Branches taken</Typography.Text>
+            {!hasBranchData ? (
+              <Typography.Paragraph>No branch decisions were recorded for this run.</Typography.Paragraph>
+            ) : (
+              <>
+                {takenBranches.length > 0 ? (
+                  <ol className="compact-list" aria-label="Taken branches">
+                    {takenBranches.map((entry) => (
+                      <li key={`taken:${entry.stationOrder}:${entry.replay.sequence}:${entry.replay.toBranchId}`}>
+                        <Typography.Text>{takenBranchSentence(entry.stationOrder, entry.replay)}</Typography.Text>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <Typography.Paragraph>No branch was taken in this run.</Typography.Paragraph>
+                )}
+                {notTakenBranches.length > 0 ? (
+                  <>
+                    <Typography.Text strong>Branches not taken</Typography.Text>
+                    <ul className="compact-list" aria-label="Branches not taken">
+                      {notTakenBranches.map((entry) => (
+                        <li key={`not-taken:${entry.stationOrder}:${entry.withheld.toBranchId}`}>
+                          <Typography.Text>{notTakenBranchSentence(entry.stationOrder, entry.replay, entry.withheld)}</Typography.Text>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+              </>
+            )}
+          </section>
 
           <section aria-label="Submitted notes">
             <Typography.Text strong>Submitted notes</Typography.Text>

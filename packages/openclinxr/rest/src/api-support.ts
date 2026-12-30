@@ -1,11 +1,40 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { type AuthIdentity, hasFacultyAccess } from "@openclinxr/auth";
 import { type RealTelemetryRecorder, summarizeTelemetrySpans, type TelemetryRecorder, type TelemetryRunCounters, type TelemetrySnapshot, type TelemetrySpanRecord } from "@openclinxr/telemetry";
 import type { RealtimeVoiceGatewayPostureInput, RealtimeVoiceProtocolLaneId } from "@openclinxr/voice-gateway";
 import type { ApiMaterializationInputReviewDecision, ApiMaterializationInputReviewDecisionRecord, ApiRuntimeRealismEvidenceAttachmentSummary, ApiRuntimeRealismEvidenceInputReviewDecision, ApiRuntimeRealismEvidenceInputReviewDecisionRecord, ApiRuntimeVisualEvidenceAttachment, ApiRuntimeVisualEvidenceAttachmentActionPacket, ApiRuntimeVisualEvidenceAttachmentRecord } from "./api-types.js";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The one learner-facing boundary for branch decisions: a stored scheduler
+ * decision (`payload.branchScheduling`) names locked lines and what unlocks
+ * them, so non-faculty answers carry none of it at any depth. Faculty reads
+ * and the server store keep the decisions untouched.
+ */
+export function stripLearnerBranchScheduling<T>(value: T, identity: AuthIdentity): T {
+  if (hasFacultyAccess(identity)) {
+    return value;
+  }
+  return withoutBranchScheduling(value) as T;
+}
+
+function withoutBranchScheduling(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((entry) => withoutBranchScheduling(entry));
+  }
+  if (isRecord(value)) {
+    const cleaned: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (key === "branchScheduling" || key === "lockedUntilTag") continue;
+      cleaned[key] = withoutBranchScheduling(entry);
+    }
+    return cleaned;
+  }
+  return value;
 }
 
 /** Null when the file is absent, including when it is removed between two reads. */

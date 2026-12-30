@@ -19,7 +19,8 @@
   },
   "dependencies": {
     "@colyseus/schema": "catalog:",
-    "@openclinxr/conversation-policy": "workspace:*"
+    "@openclinxr/conversation-policy": "workspace:*",
+    "@openclinxr/shared-schemas": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

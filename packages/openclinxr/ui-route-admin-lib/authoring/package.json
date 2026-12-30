@@ -19,6 +19,7 @@
     "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/dialogue-seed-authoring-panel.test.tsx src/the-worldview-authors-phenotype-identity-numbers.test.tsx src/the-worldview-authors-phenotype-pose-and-accessories.test.tsx"
   },
   "dependencies": {
+    "@openclinxr/shared-schemas": "workspace:*",
     "@ui-route-admin-lib/dialogue-preview": "workspace:*",
     "antd": "catalog:",
     "react": "catalog:"

@@ -2,6 +2,8 @@
   "entrypoints": {
     ".": [
       "AdmittedLearnerEvent",
+      "BranchDecisionRecord",
+      "BranchSchedulerResult",
       "BranchState",
       "FrozenCaseSeed",
       "evaluateBranchScheduler",

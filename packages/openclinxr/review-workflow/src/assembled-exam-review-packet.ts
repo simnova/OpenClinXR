@@ -10,6 +10,10 @@ import {
   toPhaseTransitionRecord,
 } from "./attempt-replay-manifest/assembled-exam-evidence-ordering.js";
 import {
+  facultyBranchReplayFromTraceEvents,
+  type FacultyBranchReplay,
+} from "./branch-replay/index.js";
+import {
   extractFacultyActorTurnReplays,
 } from "./faculty-actor-turn-replay.js";
 import {
@@ -74,6 +78,8 @@ export type AssembledExamStationEvidenceInput = {
   advanceReason?: string | null;
   facultyScoreDraft: ReviewPacket["facultyScoreDraft"];
   xrTraceInteractionEvidence?: StationXrTraceEvidenceSummary | null;
+  /** Plain refusal carried onto the sealed station when no server trace backs its branch decisions. */
+  branchReplaysUnavailable?: string;
 };
 
 export type BuildAssembledExamReviewPacketInput = {
@@ -135,6 +141,8 @@ export type AssembledExamStationReviewSlice = {
     omissions: readonly string[];
   };
   reviewPacket: ReviewPacketWithEmotionTimeline;
+  branchReplays?: readonly FacultyBranchReplay[];
+  branchReplaysUnavailable?: string;
 };
 
 export type AssembledExamReviewPacket = {
@@ -207,6 +215,16 @@ function projectStationSlice(
       : {}),
   };
   const reviewPacket = buildReviewPacket(packetInput);
+  const branchReplays = facultyBranchReplayFromTraceEvents(
+    station.traceEvents.map((event, index) => ({
+      stationRunId: event.stationRunId ?? station.stationRunId,
+      sequence: event.sequence ?? index,
+      atSecond: event.atSecond,
+      eventType: event.eventType,
+      tag: event.tag,
+      payload: event.payload,
+    })),
+  );
   const phaseTransitions = station.phaseTransitions
     .map(toPhaseTransitionRecord)
     .sort((left, right) => left.sequence - right.sequence);
@@ -229,6 +247,8 @@ function projectStationSlice(
     phaseTransitions,
     encounterBundle,
     reviewPacket,
+    branchReplays,
+    ...(station.branchReplaysUnavailable ? { branchReplaysUnavailable: station.branchReplaysUnavailable } : {}),
   };
 }
 

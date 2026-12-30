@@ -122,6 +122,8 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
   private castVoice: Map<string, CastVoiceActor> | null = null;
   /** C23 scenario-authored topic answers for this station (live text never traced). */
   private topicAnswers: TopicAnswer[] = [];
+  /** Tags resolved by earlier turns in this room; unlocks locked answers. */
+  private admittedTags = new Set<string>();
   /** C27 scenario-authored fallback line for unmatched free text (null when none). */
   private utteranceFallbackLine: string | null = null;
   private utteranceFallbackMinConfidence = 0;
@@ -162,6 +164,9 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
     }
     this.selectedActor = new Map(Object.entries(checkpoint.selectedActors));
     this.actorTurnCounts = new Map(Object.entries(checkpoint.actorTurnCounts));
+    this.admittedTags = new Set(
+      Array.isArray(checkpoint.admittedTags) ? checkpoint.admittedTags.filter((tag) => typeof tag === "string") : [],
+    );
     this.notes.restore(checkpoint.note);
   }
 
@@ -177,7 +182,7 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
     return {
       version: 1, resumeKey: this.resumeKey, savedAtMs: Date.now(),
       state: { serverTick: this.state.serverTick, phase: this.state.phase, phaseRemainingS: this.state.phaseRemainingS, stationStarted: this.state.stationStarted, turnId: this.state.turnId, turnOwner: this.state.turnOwner, noteStatus: this.state.noteStatus, noteChars: this.state.noteChars, noteSource: this.state.noteSource, actors, learners },
-      selectedActors: Object.fromEntries(this.selectedActor), actorTurnCounts: Object.fromEntries(this.actorTurnCounts), note: this.notes.checkpoint(),
+      selectedActors: Object.fromEntries(this.selectedActor), actorTurnCounts: Object.fromEntries(this.actorTurnCounts), admittedTags: [...this.admittedTags], note: this.notes.checkpoint(),
     };
   }
 
@@ -282,7 +287,7 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
       this.utteranceFallbackLine = cast.utteranceFallback?.line ?? null;
       this.utteranceFallbackMinConfidence = cast.utteranceFallback?.minSpeechConfidence ?? 0;
       const policy = stationEmotionPolicy(cast);
-      this.tracer.setStationCast({ scenarioId: cast.scenarioId, actors: [...cast.actorIds], baseline: policy.baseline as string, emotionPolicy: policy, topicAnswers: cast.topicAnswers.map(({ actorId, topicTags, replyId, affect }) => ({ actorId, topicTags: [...topicTags], replyId, ...(affect === undefined ? {} : { affect }) })) });
+      this.tracer.setStationCast({ scenarioId: cast.scenarioId, actors: [...cast.actorIds], baseline: policy.baseline as string, emotionPolicy: policy, topicAnswers: cast.topicAnswers.map(({ actorId, topicTags, replyId, affect, lockedUntilTag }) => ({ actorId, topicTags: [...topicTags], replyId, ...(affect === undefined ? {} : { affect }), ...(lockedUntilTag === undefined ? {} : { lockedUntilTag }) })) });
       trackAskedTopics(this.state, this.tracer, cast);
     } else {
       populateActorRoster(this.state.actors, options);
@@ -614,6 +619,7 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
         castVoice: this.castVoice === null ? null : { actors: this.castVoice },
         topicMenu: this.castVoice === null ? null : topicMenuTags(this.state),
         topicAnswers: this.topicAnswers,
+        admittedTags: this.admittedTags,
         utteranceFallbackLine: this.utteranceFallbackLine,
         utteranceFallbackMinConfidence: this.utteranceFallbackMinConfidence,
         onChanged: () => { this.queueCheckpoint(); },

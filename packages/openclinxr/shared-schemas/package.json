@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-turn-plan-forbids-dialogue-pain.test.ts src/child-safety.test.ts src/clinical-block.test.ts src/face-phenotype/the-face-phenotype-fields-are-declared.test.ts src/factory-recipe.test.ts src/reviewer-specialty.test.ts src/schemas.test.ts src/the-actor-card-schema-authors-placement.test.ts src/the-last-station-is-never-followed-by-a-break.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/actor-turn-plan-forbids-dialogue-pain.test.ts src/child-safety.test.ts src/clinical-block.test.ts src/dialogue-lock.test.ts src/face-phenotype/the-face-phenotype-fields-are-declared.test.ts src/factory-recipe.test.ts src/reviewer-specialty.test.ts src/schemas.test.ts src/the-actor-card-schema-authors-placement.test.ts src/the-last-station-is-never-followed-by-a-break.test.ts"
   },
   "dependencies": {
     "@cellix/provider-contracts": "workspace:*",

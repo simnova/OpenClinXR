@@ -128,13 +128,13 @@ export function readCastContext(raw: unknown, traceFile: string): ConversationCa
       ? {
           topicAnswers: record.topicAnswers.map((answer) => {
             if (typeof answer !== "object" || answer === null) throw new Error(`replay-bad-trace: ${traceFile} holds malformed topic answers`);
-            const item = answer as { actorId?: unknown; topicTags?: unknown; replyId?: unknown; affect?: unknown };
-            if (typeof item.actorId !== "string" || !Array.isArray(item.topicTags) || !item.topicTags.every((tag) => typeof tag === "string") || typeof item.replyId !== "string" || (item.affect !== undefined && !isTopicAffect(item.affect))) {
+            const item = answer as { actorId?: unknown; topicTags?: unknown; replyId?: unknown; affect?: unknown; lockedUntilTag?: unknown };
+            if (typeof item.actorId !== "string" || !Array.isArray(item.topicTags) || !item.topicTags.every((tag) => typeof tag === "string") || typeof item.replyId !== "string" || (item.affect !== undefined && !isTopicAffect(item.affect)) || (item.lockedUntilTag !== undefined && typeof item.lockedUntilTag !== "string")) {
               throw new Error(`replay-bad-trace: ${traceFile} holds malformed topic answers`);
             }
             if (item.topicTags.includes(UNMATCHED_TOPIC_TAG)) throw new Error(`replay-bad-trace: ${traceFile} holds an answer with the reserved tag ${UNMATCHED_TOPIC_TAG}`);
             if (item.topicTags.includes(SPEECH_LOW_CONFIDENCE_TAG)) throw new Error(`replay-bad-trace: ${traceFile} holds an answer with the reserved tag ${SPEECH_LOW_CONFIDENCE_TAG}`);
-            return { actorId: item.actorId, topicTags: [...item.topicTags] as string[], replyId: item.replyId, ...(item.affect === undefined ? {} : { affect: item.affect as TopicAffect }) };
+            return { actorId: item.actorId, topicTags: [...item.topicTags] as string[], replyId: item.replyId, ...(item.affect === undefined ? {} : { affect: item.affect as TopicAffect }), ...(item.lockedUntilTag === undefined ? {} : { lockedUntilTag: item.lockedUntilTag as string }) };
           }),
         }
       : {}),

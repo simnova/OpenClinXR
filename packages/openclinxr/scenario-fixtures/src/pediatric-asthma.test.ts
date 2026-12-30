@@ -65,6 +65,43 @@ describe("pediatric asthma authored actor floor", () => {
     }
   });
 
+  it("records the fallback line for the locked seed while it is locked, by seed, plan, and tag", () => {
+    const bySeed = resolveAuthoredUtteranceRecord({
+      scenarioId: PEDS_ASTHMA_SCENARIO_ID,
+      seedId: "peds_parent_inhaler_history",
+      unlockedSeedIds: [],
+    });
+    expect(bySeed?.spokenText).toBe("I am really worried about Maya's breathing.");
+    expect(bySeed?.caption).toBe("I am really worried about Maya's breathing.");
+    expect(bySeed?.seedId).toBeUndefined();
+    expect(bySeed?.planId).toBeUndefined();
+    expect(bySeed?.authoredBindingId).not.toContain("peds_parent_inhaler_history");
+
+    const byPlan = resolveAuthoredUtteranceRecord({
+      scenarioId: PEDS_ASTHMA_SCENARIO_ID,
+      planId: "plan:peds_parent_inhaler_history",
+      unlockedSeedIds: [],
+    });
+    expect(byPlan?.bindingKind).toBe("plan");
+    expect(byPlan?.spokenText).not.toContain("rescue inhaler ran out");
+
+    const unlocked = resolveAuthoredUtteranceRecord({
+      scenarioId: PEDS_ASTHMA_SCENARIO_ID,
+      planId: "plan:peds_parent_inhaler_history",
+      unlockedSeedIds: ["peds_parent_inhaler_history"],
+    });
+    expect(unlocked?.spokenText).toBe("Her rescue inhaler ran out yesterday.");
+
+    const byTag = resolveAuthoredUtteranceRecord({
+      scenarioId: PEDS_ASTHMA_SCENARIO_ID,
+      actorId: "parent_tara_johnson_v1",
+      traceTags: ["inhaler_history"],
+      unlockedSeedIds: [],
+    });
+    expect(byTag?.spokenText).toBe("I am really worried about Maya's breathing.");
+    expect(byTag?.caption).not.toContain("rescue inhaler ran out");
+  });
+
   it("does not let keyword-affect fallback override the authored affect", () => {
     const maya = pediatricAsthmaScenario.actors.find((actor) => actor.actorId === "patient_maya_johnson_v1");
     const kevin = pediatricAsthmaScenario.actors.find((actor) => actor.actorId === "nurse_kevin_lee_v1");

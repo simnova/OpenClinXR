@@ -51,6 +51,10 @@ export type AuthoredDialogueSeedDraft = {
   safetyExpectation: DialogueSafetyExpectation;
   spokenText?: string;
   affect?: DialogueEmotion;
+  /** Tag that unlocks this line in the run; absent = never locked. */
+  lockedUntilTag?: string;
+  /** Trace tags speaking this line records, when the draft carries them (lock validation reads them). */
+  expectedTraceTags?: readonly string[];
 };
 
 export type DialogueSeedDisclosurePolicy = {
@@ -335,6 +339,8 @@ export function seedToCatalogPayload(
     safetyExpectation: seed.safetyExpectation,
     ...(seed.spokenText !== undefined ? { spokenText: seed.spokenText } : {}),
     ...(seed.affect !== undefined ? { affect: seed.affect } : {}),
+    ...(seed.lockedUntilTag !== undefined ? { lockedUntilTag: seed.lockedUntilTag } : {}),
+    ...(seed.expectedTraceTags !== undefined ? { expectedTraceTags: [...seed.expectedTraceTags] } : {}),
   };
 }
 

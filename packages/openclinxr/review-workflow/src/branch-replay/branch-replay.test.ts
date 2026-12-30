@@ -61,6 +61,10 @@ describe("branch replay projections", () => {
     expect(faculty.evaluatedPredicates).toHaveLength(2);
     expect(faculty.environmentCue.cueId).toBe("monitor_on");
     expect(faculty.actorCue.cueId).toBe("nurse_alert");
+    expect(faculty.atSecond).toBe(42);
+    expect(faculty.sequence).toBe(3);
+    expect(faculty.eventType).toBe("learner.hypothesis");
+    expect(faculty.tag).toBeUndefined();
     expect(faculty.claimScope).toBe("faculty_branch_replay_not_score_use");
     expect(faculty.notEvidenceFor).toEqual([
       "exam_equivalence",

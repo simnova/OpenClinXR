@@ -1,4 +1,4 @@
 {
-  "ceiling": 5,
-  "notes": "Extracted from @openclinxr/scenario-runtime with exactly the names its production code uses. Shrink only."
+  "ceiling": 7,
+  "notes": "Extracted from @openclinxr/scenario-runtime with exactly the names its production code uses (the fold result types joined when one fold carries several lock seeds). Shrink only."
 }

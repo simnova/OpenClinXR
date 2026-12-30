@@ -225,6 +225,7 @@ export function reduceConversationEvents(
   const turns: ConversationTraceTurn[] = [];
   const emotions: EmotionTransition[] = [];
   let openTurnId: number | null = null;
+  const admittedTags = new Set<string>();
   const policy = cast?.emotionPolicy ?? PROBE_CASE_EMOTION_POLICY;
   const baseline = (cast?.baseline ?? PROBE_CASE_EMOTION_POLICY.baseline) as EmotionEngine["currentEmotion"];
   const castActors = cast !== undefined ? new Set(cast.actors) : null;
@@ -277,7 +278,13 @@ export function reduceConversationEvents(
         // same 1-based per-actor count the live room uses.
         const isOpening = isCastOpening(castActors, actorId, turnCount);
         const reply = pickC3Reply(turnCount);
-        const answer = isOpening || event.match === "fallback" ? undefined : pickTopicAnswer(cast?.topicAnswers, actorId, event.tag);
+        const answer = isOpening || event.match === "fallback" ? undefined : pickTopicAnswer(cast?.topicAnswers, actorId, event.tag, admittedTags);
+        if (event.tag !== undefined && event.tag !== UNMATCHED_TOPIC_TAG && event.tag !== SPEECH_LOW_CONFIDENCE_TAG) {
+          admittedTags.add(event.tag);
+        }
+        for (const covered of event.coveredTags ?? []) {
+          admittedTags.add(covered);
+        }
         const replyId = isOpening ? castOpeningReplyId(actorId) : answer?.replyId ?? reply.id;
         const cueId = resolveTurnCueId({ isOpening, openingCueId: CAST_TRACE_OPENING_CUE_ID, answerReplyId: answer?.replyId, fallbackCueId: reply.cueId });
         const turnId = turns.length + 1;

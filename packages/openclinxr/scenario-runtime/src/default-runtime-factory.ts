@@ -5,6 +5,7 @@ import { createActorDialogueModelGateway } from "@openclinxr/model-gateway";
 import { edChestPainDialogueSeeds, type DialogueFixtureSeed } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaDialogueSeeds, pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
+import { compileBranchSchedulingFromLockedSeeds } from "./branch-lock-compiler.js";
 import {
   authoredDialogueCatalogFromScenario,
   createDeterministicDialoguePort,
@@ -36,16 +37,23 @@ export function createDefaultScenarioRuntime(
     assetRegistry.upsert(manifest);
   }
 
+  const dialogueSeeds = scriptedDialogueSeedsForScenario(scenario.scenarioId);
   const deterministicDialogue =
     options?.deterministicDialogue ??
     (options?.scriptedReplies
-      ? createDeterministicDialoguePort(
-          authoredDialogueCatalogFromScenario(scenario, scriptedDialogueSeedsForScenario(scenario.scenarioId)),
-        )
+      ? createDeterministicDialoguePort(authoredDialogueCatalogFromScenario(scenario, dialogueSeeds))
       : undefined);
+  const branchScheduling =
+    options?.branchScheduling ??
+    compileBranchSchedulingFromLockedSeeds({
+      scenarioId: scenario.scenarioId,
+      scenarioVersion: scenario.version,
+      seeds: dialogueSeeds,
+    });
 
   return new ScenarioRuntime({
     scenario,
+    ...(branchScheduling ? { branchScheduling } : {}),
     ...(deterministicDialogue ? { deterministicDialogue } : {}),
     ledger: new InMemoryTraceLedger(),
     assetRegistry,

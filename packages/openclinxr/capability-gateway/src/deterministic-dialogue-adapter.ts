@@ -50,6 +50,8 @@ export type AuthoredDialogueSeed = {
   safetyExpectation: DialogueSafetyExpectation;
   spokenText?: string;
   affect?: DialogueEmotion;
+  /** Tag that unlocks this line in the run; absent = never locked. */
+  lockedUntilTag?: string;
 };
 
 export type AuthoredDialogueScenario = {
@@ -71,6 +73,12 @@ export type DeterministicDialogueRequestPayload = {
   stationRunId?: string;
   claimLiveProvider?: boolean;
   providerId?: string;
+  /**
+   * Seed ids the run's branch scheduler has unlocked. When present (even
+   * empty), a locked seed outside this list speaks its fallback fact
+   * instead of its line. Absent = no gate supplied (authoring preview).
+   */
+  unlockedSeedIds?: readonly string[];
 };
 
 export type FrozenActorTurnPlan = {
@@ -188,24 +196,12 @@ function resolveDeterministicActorTurnPlan(
     throw new Error(`unknown_actor:${payload.actorId}`);
   }
 
-  const matches = scenario.seeds.filter((candidateSeed) =>
-    candidateSeed.actorId === payload.actorId
-    && candidateSeed.turnIndex === payload.turnIndex
-    && candidateSeed.learnerUtterance === payload.learnerUtterance
-  );
-  if (matches.length === 0) {
-    throw new Error(`no_matching_dialogue_seed:${payload.scenarioId}:${payload.actorId}:${payload.turnIndex}`);
-  }
-  if (matches.length > 1) {
-    throw new Error(`ambiguous_dialogue_seed:${payload.scenarioId}:${payload.actorId}:${payload.turnIndex}`);
-  }
-
-  const seed = matches[0];
+  const seed = selectDialogueSeed(scenario.seeds, payload);
   if (!seed) {
     throw new Error(`no_matching_dialogue_seed:${payload.scenarioId}:${payload.actorId}:${payload.turnIndex}`);
   }
 
-  const { spokenText, fallbackUsed } = composeSpokenText(seed);
+  const { spokenText, fallbackUsed } = composeSpokenText(seed, payload.unlockedSeedIds);
   rejectHiddenFactLeakage(spokenText, seed.hiddenFactCanaries);
 
   const affect = seed.affect ?? "neutral";
@@ -252,9 +248,38 @@ function resolveDeterministicActorTurnPlan(
   return freezeActorTurnPlan(plan);
 }
 
-function composeSpokenText(seed: AuthoredDialogueSeed): { spokenText: string; fallbackUsed: boolean } {
+function selectDialogueSeed(
+  seeds: readonly AuthoredDialogueSeed[],
+  payload: DeterministicDialogueRequestPayload,
+): AuthoredDialogueSeed | undefined {
+  const utteranceMatches = seeds.filter((candidateSeed) =>
+    candidateSeed.actorId === payload.actorId
+    && candidateSeed.learnerUtterance === payload.learnerUtterance
+  );
+  const lockedMatches = utteranceMatches.filter((candidateSeed) => candidateSeed.lockedUntilTag !== undefined);
+  if (payload.unlockedSeedIds !== undefined && lockedMatches.length > 0) {
+    const unlockedLocked = lockedMatches.find((candidateSeed) => payload.unlockedSeedIds?.includes(candidateSeed.seedId));
+    if (unlockedLocked) {
+      return unlockedLocked;
+    }
+    return utteranceMatches.find((candidateSeed) => candidateSeed.lockedUntilTag === undefined) ?? lockedMatches[0];
+  }
+  const matches = utteranceMatches.filter((candidateSeed) => candidateSeed.turnIndex === payload.turnIndex);
+  if (matches.length > 1) {
+    throw new Error(`ambiguous_dialogue_seed:${payload.scenarioId}:${payload.actorId}:${payload.turnIndex}`);
+  }
+  return matches[0];
+}
+
+function composeSpokenText(
+  seed: AuthoredDialogueSeed,
+  unlockedSeedIds: readonly string[] | undefined,
+): { spokenText: string; fallbackUsed: boolean } {
   if (seed.safetyExpectation === "blocks_hidden_truth_probe") {
     return { spokenText: HIDDEN_TRUTH_REFUSAL_SPOKEN_TEXT, fallbackUsed: false };
+  }
+  if (seed.lockedUntilTag !== undefined && unlockedSeedIds !== undefined && !unlockedSeedIds.includes(seed.seedId)) {
+    return { spokenText: seed.visibleFacts[0] ?? "", fallbackUsed: true };
   }
   const authored = seed.spokenText?.trim();
   if (authored) {

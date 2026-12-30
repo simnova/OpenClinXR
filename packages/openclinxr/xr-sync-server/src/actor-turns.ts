@@ -67,6 +67,8 @@ export interface ActorTurnBindings {
   topicMenu?: readonly string[] | null;
   /** C23 validated answers for this station's scenario. */
   topicAnswers?: readonly TopicAnswer[] | null;
+  /** Tags resolved by earlier turns in this room; unlocks locked answers fed to the picker. */
+  admittedTags?: Set<string>;
   /** C27 scenario-authored fallback line for unmatched free text. */
   utteranceFallbackLine?: string | null;
   /** C29 authored minimum speech confidence gating the fallback (0 when unauthored). */
@@ -262,9 +264,16 @@ export function applyUtteranceIntent(
   // table from the first turn.
   const opening = turnCount === 1 ? bindings.castVoice?.actors.get(actorId) : undefined;
   const table = pickC3Reply(turnCount);
-  const answer = opening === undefined && matchKind !== "fallback" ? pickTopicAnswer(bindings.topicAnswers, actorId, resolvedTag) : undefined;
-  const replyId = opening !== undefined ? `${actorId}:opening` : answer?.replyId ?? table.id;
-  const cueId = resolveTurnCueId({ isOpening: opening !== undefined, openingCueId: CAST_OPENING_CUE_ID, answerReplyId: answer?.replyId, fallbackCueId: table.cueId });
+  const admittedTags = bindings.admittedTags ?? new Set<string>();
+  const picked = opening === undefined && matchKind !== "fallback" ? pickTopicAnswer(bindings.topicAnswers, actorId, resolvedTag, admittedTags) : undefined;
+  const lockedOut = picked?.lockedUntilTag !== undefined && !admittedTags.has(picked.lockedUntilTag);
+  const answer = lockedOut && picked.fallbackLine === undefined ? undefined : picked;
+  const answerLine = lockedOut ? (picked.fallbackLine as string) : picked?.line;
+  // While locked, the fallback speaks under the plain table identity: the
+  // locked answer's replyId (and the cue derived from it) names its seed.
+  const visibleReplyId = lockedOut ? undefined : answer?.replyId;
+  const replyId = opening !== undefined ? `${actorId}:opening` : visibleReplyId ?? table.id;
+  const cueId = resolveTurnCueId({ isOpening: opening !== undefined, openingCueId: CAST_OPENING_CUE_ID, answerReplyId: visibleReplyId, fallbackCueId: table.cueId });
   const durationMs = opening !== undefined || answer !== undefined ? pickC3Reply(1).durationMs : table.durationMs;
   const turnId = bindings.turnId + 1;
   bindings.setTurnId(turnId);
@@ -279,7 +288,7 @@ export function applyUtteranceIntent(
   actor.caption = opening !== undefined
     ? openingCaption(opening.displayName, opening.openingUtterance)
     : answer !== undefined
-      ? openingCaption(displayName, answer.line)
+      ? openingCaption(displayName, answerLine as string)
       : matchKind === "fallback"
         ? (fallbackLine !== null && fallbackLine !== "" ? `${displayName}: ${fallbackLine}` : "")
         : "";
@@ -287,6 +296,12 @@ export function applyUtteranceIntent(
   actor.emotion = bindings.tracer.transition(actorId, acknowledgement, turnId, answer?.affect).to;
   const priorLow = actor.retries;
   bindings.tracer.push({ seq, kind: "utterance-end", actorId, turnId, ...(resolvedTag === undefined ? {} : { tag: resolvedTag }), ...(matchKind === undefined ? {} : { match: matchKind }), ...(coveredTags === undefined ? {} : { coveredTags }), modality: modality === "speech" ? "speech" : "typed", ...(modality === "speech" ? { confidence: Math.round((confidence as number) * 100) / 100 } : {}), ...(priorLow > 0 ? { retry: Math.min(priorLow, 99) } : {}) });
+  if (resolvedTag !== undefined && resolvedTag !== UNMATCHED_TOPIC_TAG && resolvedTag !== SPEECH_LOW_CONFIDENCE_TAG) {
+    admittedTags.add(resolvedTag);
+  }
+  for (const covered of coveredTags ?? []) {
+    admittedTags.add(covered);
+  }
   actor.intake = resolvedTag ?? "";
   actor.retries = resolvedTag === SPEECH_LOW_CONFIDENCE_TAG ? Math.min(priorLow + 1, 99) : 0;
   bindings.setTurnOwner("actor");

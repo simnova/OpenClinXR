@@ -87,10 +87,11 @@ export function registerAssembledExamReviewRoutes(
     }
 
     try {
+      const sealedStations = await withServerBranchDecisions(ctx, stations);
       const packet = buildAssembledExamReviewPacket({
         examRunId,
         ...(learnerId ? { learnerId } : {}),
-        stations,
+        stations: sealedStations,
       } satisfies BuildAssembledExamReviewPacketInput);
 
       await persistAssembledExamReviewPacket(
@@ -313,6 +314,89 @@ function assembledExamError(
     reason: message,
     notEvidenceFor: [...assembledExamReviewNotEvidenceFor],
   }, 400);
+}
+
+const BRANCH_INFORMATION_UNAVAILABLE =
+  "Branch information is unavailable for this station because the server has no stored trace for it.";
+
+/**
+ * Branch decisions for a sealed packet come from the server's own stored
+ * trace of the station run, never from the posted copy: learners no longer
+ * receive decisions, so a browser-posted trace cannot carry them, and a
+ * forged one must not reach faculty. Posted decisions are stripped first,
+ * then the server's decision for the same event sequence is put back.
+ */
+async function withServerBranchDecisions(
+  ctx: ApiAppContext,
+  stations: readonly AssembledExamStationEvidenceInput[],
+): Promise<AssembledExamStationEvidenceInput[]> {
+  const sealed: AssembledExamStationEvidenceInput[] = [];
+  for (const station of stations) {
+    const stored = await storedTraceEvents(ctx, station.stationRunId);
+    if (!stored || stored.length === 0) {
+      sealed.push({
+        ...station,
+        traceEvents: station.traceEvents.map((event) => postedEventWithServerDecision(event, undefined)),
+        branchReplaysUnavailable: BRANCH_INFORMATION_UNAVAILABLE,
+      });
+      continue;
+    }
+    const schedulingBySequence = new Map<number, unknown>();
+    stored.forEach((event, index) => {
+      const scheduling = event.payload?.["branchScheduling"];
+      if (scheduling !== undefined) {
+        schedulingBySequence.set(typeof event.sequence === "number" ? event.sequence : index, scheduling);
+      }
+    });
+    sealed.push({
+      ...station,
+      traceEvents: station.traceEvents.map((event, index) =>
+        postedEventWithServerDecision(
+          event,
+          schedulingBySequence.get(typeof event.sequence === "number" ? event.sequence : index),
+        ),
+      ),
+    });
+  }
+  return sealed;
+}
+
+function postedEventWithServerDecision(
+  event: AssembledExamStationEvidenceInput["traceEvents"][number],
+  scheduling: unknown,
+): AssembledExamStationEvidenceInput["traceEvents"][number] {
+  const payload: Record<string, unknown> = isRecord(event.payload) ? { ...event.payload } : {};
+  delete payload["branchScheduling"];
+  if (scheduling !== undefined) {
+    payload["branchScheduling"] = scheduling;
+  }
+  if (event.payload === undefined && Object.keys(payload).length === 0) {
+    return event;
+  }
+  return { ...event, payload };
+}
+
+type StoredTraceEventLike = { sequence?: number; payload?: Record<string, unknown> };
+
+async function storedTraceEvents(ctx: ApiAppContext, stationRunId: string): Promise<StoredTraceEventLike[] | undefined> {
+  const perSession = ctx.perSessionRuntime.get(stationRunId);
+  if (perSession) {
+    try {
+      return perSession.traceEvents(stationRunId);
+    } catch {
+      // Fall through to the shared runtime and the persistence sink.
+    }
+  }
+  try {
+    return ctx.runtime.traceEvents(stationRunId);
+  } catch {
+    // No live session: the persisted trace (if any) is the server copy.
+  }
+  try {
+    return await ctx.persistence.loadTraceEvents?.(stationRunId);
+  } catch {
+    return undefined;
+  }
 }
 
 function parseOptionalStationRunIds(value: unknown): string[] | undefined {

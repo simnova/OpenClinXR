@@ -82,11 +82,20 @@ describe("the branch scheduler is reachable from the composition root", () => {
     expect(start, "appendLearnerEvent must exist").toBeGreaterThan(-1);
     const body = runtime.slice(start, runtime.indexOf("\n  }", start) + 4);
     // The module's own header names this seam: composeAdmittedLearnerEventPath folds "the same
-    // records ScenarioRuntime.appendLearnerEvent already writes to the ledger".
+    // records ScenarioRuntime.appendLearnerEvent already writes to the ledger". Several lock
+    // seeds fold through one helper shared with the actor-turn gate, so the seam reaches the
+    // scheduler through evaluateBranchFold, whose own body must call it.
     expect(
-      /composeAdmittedLearnerEventPath|evaluateBranchScheduler/u.test(body),
-      "appendLearnerEvent does not reach the scheduler. Its own module header names this method as "
+      /evaluateBranchFold/u.test(body),
+      "appendLearnerEvent does not reach the scheduler fold. Its own module header names this method as "
         + "the composition seam; wiring anywhere else contradicts the design note.",
+    ).toBe(true);
+    const foldStart = runtime.indexOf("private evaluateBranchFold(");
+    expect(foldStart, "evaluateBranchFold must exist").toBeGreaterThan(-1);
+    const foldBody = runtime.slice(foldStart, runtime.indexOf("\n  }", foldStart) + 4);
+    expect(
+      /evaluateBranchScheduler/u.test(foldBody),
+      "evaluateBranchFold does not call the scheduler it exists to fold through.",
     ).toBe(true);
   });
 

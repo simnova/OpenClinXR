@@ -582,6 +582,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
           actors={dialogueActors}
           disclosurePolicy={baseDraft.governance.hiddenFactPolicy}
           {...(initialSeeds !== undefined ? { initialSeeds } : {})}
+          lockableActions={baseDraft.requiredTraceTags}
           claimLiveProvider={claimLiveProvider}
           {...(providerId !== undefined ? { providerId } : {})}
           {...(previewCatalog ? { previewCatalog } : {})}

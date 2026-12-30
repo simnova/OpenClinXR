@@ -125,6 +125,17 @@ export type ActorTurnGenerationHost = {
   durableStore?: ScenarioRuntimeDurableStore;
   /** Optional capability-gateway local-fixture dialogue. Absent → live model-gateway path. */
   deterministicDialogue?: DeterministicDialoguePort;
+  /**
+   * Folds this turn's primary tag through the branch scheduler before the
+   * answer is picked. Returns the seed ids unlocked in this session and the
+   * scheduling payload to store on the learner utterance event.
+   */
+  branchGate?: (input: {
+    session: SessionRecord;
+    actorId: string;
+    atSecond: number;
+    traceContextTags: readonly string[];
+  }) => { unlockedSeedIds: readonly string[]; branchScheduling?: unknown };
   appendTrace: ActorTurnTraceAppend;
   applyEmotionEvent: (
     stationRunId: string,
@@ -150,6 +161,12 @@ export async function generateActorResponseFromContext(
 
   const traceContextTags = [...(input.traceContextTags ?? [])];
   const primaryTag = traceContextTags[0];
+  const branchGate = host.branchGate?.({
+    session,
+    actorId: input.actorId,
+    atSecond: input.atSecond,
+    traceContextTags,
+  });
   const learnerEvent = host.appendTrace(session, {
     eventType: "learner.utterance",
     atSecond: input.atSecond,
@@ -160,6 +177,7 @@ export async function generateActorResponseFromContext(
       text: input.learnerUtterance,
       traceContextTags,
       durableEventRef: durableEventRef(session.run.stationRunId, session.nextSequence),
+      ...(branchGate?.branchScheduling !== undefined ? { branchScheduling: branchGate.branchScheduling } : {}),
     },
   });
 
@@ -191,6 +209,7 @@ export async function generateActorResponseFromContext(
         ...(host.deterministicDialogue.providerId !== undefined
           ? { providerId: host.deterministicDialogue.providerId }
           : {}),
+        ...(branchGate !== undefined ? { unlockedSeedIds: branchGate.unlockedSeedIds } : {}),
       })
     : undefined;
 
@@ -219,6 +238,7 @@ export async function generateActorResponseFromContext(
       committedPlan: deterministicPlan,
       generatedSource: "capability-gateway",
       lockSpokenTextToPlan: true,
+      ...(branchGate !== undefined ? { unlockedSeedIds: branchGate.unlockedSeedIds } : {}),
     });
   }
 
@@ -290,6 +310,7 @@ export async function generateActorResponseFromContext(
     traceContextTags,
     responseText: response.text,
     engineEmotion: session.emotionEngines.get(input.actorId)?.currentEmotion,
+    ...(branchGate !== undefined ? { unlockedSeedIds: branchGate.unlockedSeedIds } : {}),
     base: {
       turnId,
       stationRunId: session.run.stationRunId,
@@ -335,6 +356,7 @@ export async function generateActorResponseFromContext(
     committedPlan,
     generatedSource: "model-gateway",
     lockSpokenTextToPlan: false,
+    ...(branchGate !== undefined ? { unlockedSeedIds: branchGate.unlockedSeedIds } : {}),
   });
 }
 
@@ -351,6 +373,7 @@ async function finalizeCommittedActorTurn(args: {
   committedPlan: ActorTurnPlan;
   generatedSource: string;
   lockSpokenTextToPlan: boolean;
+  unlockedSeedIds?: readonly string[];
 }): Promise<GenerateActorResponseResult> {
   const {
     host,
@@ -388,6 +411,7 @@ async function finalizeCommittedActorTurn(args: {
     traceContextTags,
     responseText,
     engineEmotion: session.emotionEngines.get(input.actorId)?.currentEmotion,
+    ...(args.unlockedSeedIds !== undefined ? { unlockedSeedIds: args.unlockedSeedIds } : {}),
     base: {
       turnId: committedPlan.turnId,
       stationRunId: session.run.stationRunId,

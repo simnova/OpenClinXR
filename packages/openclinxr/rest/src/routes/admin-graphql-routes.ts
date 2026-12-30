@@ -1,4 +1,4 @@
-import { hasFacultyAccess } from "@openclinxr/auth";
+import { canReadStationRun, hasFacultyAccess } from "@openclinxr/auth";
 import { createGraphqlCodegenPlan, executeAdminGraphql, openClinXrAdminSchemaSdl } from "@openclinxr/graphql";
 import { adminGraphqlDocuments } from "@openclinxr/graphql/documents";
 import { routeById } from "@openclinxr/rest/route-catalog";
@@ -7,12 +7,12 @@ import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { createAdminGraphqlRoot, isFacultyOnlyGraphqlOperation } from "../api-route-support.js";
 import { recordGraphqlOperationSpan } from "@rest-lib/telemetry-spans";
-import { isRecord } from "../api-support.js";
+import { isRecord, stripLearnerBranchScheduling } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 
 /** AdminGraphql domain routes (composition-root migration). */
 export function registerAdminGraphqlRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
-  const { runtime, persistence, telemetry, adminScenarioOverrides } = ctx;
+  const { runtime, persistence, telemetry, adminScenarioOverrides, sessionOwners } = ctx;
 
   app.get(routeById("admin-graphql-schema").path, () =>
     new Response(openClinXrAdminSchemaSdl, {
@@ -53,6 +53,7 @@ export function registerAdminGraphqlRoutes(app: Hono<{ Variables: ApiAppVariable
       return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
     }
 
+    const identity = context.get("identity");
     const result = await executeAdminGraphql(
       {
         query: body.query,
@@ -62,6 +63,10 @@ export function registerAdminGraphqlRoutes(app: Hono<{ Variables: ApiAppVariable
       createAdminGraphqlRoot(runtime, persistence, adminScenarioOverrides, {
         ...(ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord ? { runtimeRealismEvidenceInputReviewDecisionRecord: ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord } : {}),
         ...(ctx.state.runtimeVisualEvidenceAttachmentRecord ? { runtimeVisualEvidenceAttachmentRecord: ctx.state.runtimeVisualEvidenceAttachmentRecord } : {}),
+        canReadRun: (stationRunId) => {
+          const owner = sessionOwners.get(stationRunId);
+          return owner === undefined ? hasFacultyAccess(identity) : canReadStationRun(identity, owner);
+        },
       }),
     );
     await recordGraphqlOperationSpan(telemetry, {
@@ -71,7 +76,7 @@ export function registerAdminGraphqlRoutes(app: Hono<{ Variables: ApiAppVariable
       hasErrors: Boolean(result.errors?.length),
     });
 
-    return context.json(result);
+    return context.json(stripLearnerBranchScheduling(result, identity));
   });
 
 }

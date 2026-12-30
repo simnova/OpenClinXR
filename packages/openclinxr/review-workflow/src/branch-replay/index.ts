@@ -10,8 +10,6 @@
  * alternatives away from learners.
  */
 
-import type { TraceEvent } from "@openclinxr/shared-schemas";
-
 export const BRANCH_REPLAY_CLAIM_SCOPE = "faculty_branch_replay_not_score_use" as const;
 
 export const BRANCH_REPLAY_NOT_EVIDENCE_FOR = [
@@ -61,6 +59,10 @@ export type BranchDecisionReplayRecord = {
   environmentCue: BranchDecisionReplayCue;
   actorCue: BranchDecisionReplayCue;
   eventPrefixFingerprint: string;
+  atSecond?: number;
+  sequence?: number;
+  eventType?: string;
+  tag?: string;
 };
 
 export type FacultyBranchReplay = {
@@ -75,6 +77,10 @@ export type FacultyBranchReplay = {
   environmentCue: BranchDecisionReplayCue;
   actorCue: BranchDecisionReplayCue;
   eventPrefixFingerprint: string;
+  atSecond: number;
+  sequence: number;
+  eventType: string;
+  tag?: string;
   claimScope: typeof BRANCH_REPLAY_CLAIM_SCOPE;
   notEvidenceFor: typeof BRANCH_REPLAY_NOT_EVIDENCE_FOR;
 };
@@ -92,6 +98,10 @@ export function projectFacultyBranchReplay(record: BranchDecisionReplayRecord): 
     environmentCue: record.environmentCue,
     actorCue: record.actorCue,
     eventPrefixFingerprint: record.eventPrefixFingerprint,
+    atSecond: record.atSecond ?? 0,
+    sequence: record.sequence ?? 0,
+    eventType: record.eventType ?? "",
+    ...(record.tag ? { tag: record.tag } : {}),
     claimScope: BRANCH_REPLAY_CLAIM_SCOPE,
     notEvidenceFor: BRANCH_REPLAY_NOT_EVIDENCE_FOR,
   };
@@ -99,33 +109,66 @@ export function projectFacultyBranchReplay(record: BranchDecisionReplayRecord): 
 
 /**
  * Faculty replay for every branch decision the runtime stored on a trace
- * event (`payload.branchScheduling.decision`, written by scenario-runtime
- * when branch scheduling is enabled). Events without a well-formed accepted
- * decision are skipped, as are decisions recorded for another station run.
+ * event (`payload.branchScheduling.decision`, or one entry of
+ * `payload.branchScheduling.decisions` for several locks, written by
+ * scenario-runtime when branch scheduling is enabled). Events without a
+ * well-formed accepted decision are skipped, as are decisions recorded for
+ * another station run.
+ * The moment and learner action are carried from the event that recorded
+ * the decision, because the decision record itself stores neither.
  */
 export function facultyBranchReplayFromTraceEvents(
-  events: readonly TraceEvent[],
+  events: readonly {
+    stationRunId?: string | undefined;
+    sequence?: number | undefined;
+    atSecond: number;
+    eventType?: string | undefined;
+    tag?: string | undefined;
+    payload?: Record<string, unknown> | undefined;
+  }[],
 ): FacultyBranchReplay[] {
   const replays: FacultyBranchReplay[] = [];
-  for (const event of events) {
-    const decision = branchDecisionReplayFromTracePayload(event);
-    if (decision) {
+  for (const [index, event] of events.entries()) {
+    for (const decision of branchDecisionsReplayFromTracePayload(event, index)) {
       replays.push(projectFacultyBranchReplay(decision));
     }
   }
   return replays;
 }
 
-function branchDecisionReplayFromTracePayload(event: TraceEvent): BranchDecisionReplayRecord | undefined {
-  const scheduling = asRecord(event.payload["branchScheduling"]);
+function branchDecisionsReplayFromTracePayload(
+  event: {
+    stationRunId?: string | undefined;
+    sequence?: number | undefined;
+    atSecond: number;
+    eventType?: string | undefined;
+    tag?: string | undefined;
+    payload?: Record<string, unknown> | undefined;
+  },
+  index: number,
+): BranchDecisionReplayRecord[] {
+  const scheduling = event.payload ? asRecord(event.payload["branchScheduling"]) : undefined;
   if (!scheduling || scheduling["ok"] !== true) {
-    return undefined;
+    return [];
   }
-  const decision = parseBranchDecisionReplayRecord(scheduling["decision"]);
-  if (!decision || decision.stationRunId !== event.stationRunId) {
-    return undefined;
+  // Several locks store one decision per lock seed (`decisions`); older
+  // events store the single `decision`. Both read the same way here.
+  const stored = Array.isArray(scheduling["decisions"]) ? scheduling["decisions"] : [scheduling["decision"]];
+  const records: BranchDecisionReplayRecord[] = [];
+  for (const value of stored) {
+    const parsed = parseBranchDecisionReplayRecord(value);
+    if (!parsed || (event.stationRunId !== undefined && parsed.stationRunId !== event.stationRunId)) {
+      continue;
+    }
+    records.push({
+      ...parsed,
+      atSecond: event.atSecond,
+      sequence: event.sequence ?? index,
+      eventType: event.eventType ?? "",
+      ...(event.tag ? { tag: event.tag } : {}),
+    });
   }
-  return decision;
+  return records;
 }
 
 function parseBranchDecisionReplayRecord(value: unknown): BranchDecisionReplayRecord | undefined {

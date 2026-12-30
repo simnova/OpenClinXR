@@ -27,6 +27,7 @@ export function resolvePedsAuthoredTurn(input: {
   learnerUtterance: string;
   traceContextTags: readonly string[];
   actorDemeanor: string;
+  unlockedSeedIds?: readonly string[];
 }): AuthoredUtteranceRecord | undefined {
   if (input.scenarioId !== PEDS_ASTHMA_SCENARIO_ID) {
     return undefined;
@@ -36,6 +37,7 @@ export function resolvePedsAuthoredTurn(input: {
     actorId: input.actorId,
     learnerUtterance: input.learnerUtterance,
     traceTags: input.traceContextTags,
+    ...(input.unlockedSeedIds !== undefined ? { unlockedSeedIds: input.unlockedSeedIds } : {}),
   });
   if (!record) {
     return undefined;
@@ -54,6 +56,7 @@ export function bindPersistedActorTurn(input: {
   traceContextTags: string[];
   responseText: string;
   engineEmotion: InteractionEmotion | undefined;
+  unlockedSeedIds?: readonly string[];
   base: Omit<ScenarioRuntimeActorTurn, "responseText" | "currentEmotion">;
 }): {
   turn: ScenarioRuntimeActorTurn;
@@ -66,6 +69,7 @@ export function bindPersistedActorTurn(input: {
     learnerUtterance: input.learnerUtterance,
     traceContextTags: input.traceContextTags,
     actorDemeanor: input.actorDemeanor,
+    ...(input.unlockedSeedIds !== undefined ? { unlockedSeedIds: input.unlockedSeedIds } : {}),
   });
 
   if (!record) {

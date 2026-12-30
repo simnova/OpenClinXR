@@ -878,8 +878,15 @@ export function createAdminGraphqlRoot(
   state: {
     runtimeRealismEvidenceInputReviewDecisionRecord?: ApiRuntimeRealismEvidenceInputReviewDecisionRecord;
     runtimeVisualEvidenceAttachmentRecord?: ApiRuntimeVisualEvidenceAttachmentRecord;
+    /** Whether the caller may read this station run. Another learner's run answers like a missing one. */
+    canReadRun?: (stationRunId: string) => boolean;
   } = {},
 ): AdminGraphqlRootValue {
+  const readableRunId = (stationRunId: unknown): string => {
+    const id = String(stationRunId);
+    if (state.canReadRun?.(id) === false) throw new Error(`Session not found: ${id}`);
+    return id;
+  };
   return {
     assetReadiness: async ({ scenarioId, version }) => {
       const id = String(scenarioId);
@@ -925,13 +932,20 @@ export function createAdminGraphqlRoot(
       const complete = await findCompleteScenarioForFacultyCase(persistence, String(scenarioId), version);
       return complete === undefined ? null : await projectFacultyScenarioCase(complete);
     },
-    reviewPacket: ({ stationRunId }) => runtime.reviewPacket(String(stationRunId)),
-    clinicalEventReviewSummary: async ({ stationRunId }) =>
-      summarizeClinicalEventReviewProjections(
-        await persistence.listClinicalEventReviewProjections?.(String(stationRunId)) ?? [],
-      ),
+    reviewPacket: async ({ stationRunId }) => {
+      const id = readableRunId(stationRunId);
+      try {
+        return runtime.reviewPacket(id);
+      } catch {
+        return await persistence.loadReviewPacket?.(id);
+      }
+    },
+    clinicalEventReviewSummary: async ({ stationRunId }) => {
+      const id = readableRunId(stationRunId);
+      return summarizeClinicalEventReviewProjections(await persistence.listClinicalEventReviewProjections?.(id) ?? []);
+    },
     reviewReplayReadinessSummary: async ({ stationRunId }) => {
-      const stationRunIdString = String(stationRunId);
+      const stationRunIdString = readableRunId(stationRunId);
       const clinicalEventReviewSummary = summarizeClinicalEventReviewProjections(
         await persistence.listClinicalEventReviewProjections?.(stationRunIdString) ?? [],
       );
@@ -944,7 +958,16 @@ export function createAdminGraphqlRoot(
         ...(state.runtimeVisualEvidenceAttachmentRecord ? { runtimeVisualEvidenceAttachmentRecord: state.runtimeVisualEvidenceAttachmentRecord } : {}),
       });
     },
-    traceEvents: ({ stationRunId }) => runtime.traceEvents(String(stationRunId)),
+    traceEvents: async ({ stationRunId }) => {
+      const id = readableRunId(stationRunId);
+      try {
+        return runtime.traceEvents(id);
+      } catch {
+        const persisted = await persistence.loadTraceEvents?.(id);
+        if (persisted !== undefined) return persisted;
+        throw new Error(`Session not found: ${id}`);
+      }
+    },
     submitScenarioReview: async ({ input }) => {
       const adminScenarios = await listAdminGraphqlScenarios(persistence, scenarioOverrides);
       const scenario = adminScenarios.find((candidate) => candidate.scenarioId === input.scenarioId && candidate.version === input.version);

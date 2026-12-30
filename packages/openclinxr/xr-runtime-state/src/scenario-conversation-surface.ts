@@ -192,6 +192,7 @@ function turnFromSeedBank(scenarioId: string, tag: string): ScenarioRemoteActorT
   const seed = entry.seeds.find(
     (candidate) =>
       candidate.safetyExpectation !== "blocks_hidden_truth_probe"
+      && candidate.lockedUntilTag === undefined
       && candidate.expectedTraceTags.includes(tag),
   );
   if (!seed) {

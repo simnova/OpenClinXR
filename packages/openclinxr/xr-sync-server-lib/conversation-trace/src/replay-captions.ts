@@ -24,6 +24,8 @@ export interface ReplayStationLike {
     kind: string;
     turnId: number | null;
     match?: "exact" | "phrase" | "fallback";
+    tag?: string;
+    coveredTags?: readonly string[];
   }[];
 }
 import { type TopicMenuEntry, topicMenuForCast } from "@xr-sync-server-lib/topic-menu";
@@ -36,6 +38,7 @@ export interface ReplayCaptionBank {
     actorId: string,
     replyId: string,
     match: "exact" | "phrase" | "fallback" | undefined,
+    admittedTags?: ReadonlySet<string>,
   ): string | null;
   menu(scenarioId: string): TopicMenuEntry[] | null;
 }
@@ -62,7 +65,7 @@ export function createReplayCaptionBank(
       const cast = byScenario.get(scenarioId);
       return cast === undefined ? null : topicMenuForCast(cast);
     },
-    resolve(scenarioId, actorId, replyId, match) {
+    resolve(scenarioId, actorId, replyId, match, admittedTags) {
       const cast = byScenario.get(scenarioId);
       if (cast === undefined) {
         return null;
@@ -78,6 +81,9 @@ export function createReplayCaptionBank(
         (entry) => entry.actorId === actorId && entry.replyId === replyId,
       );
       if (answer !== undefined) {
+        if (answer.lockedUntilTag !== undefined && !(admittedTags?.has(answer.lockedUntilTag) ?? false)) {
+          return answer.fallbackLine !== undefined ? openingCaption(opening.displayName, answer.fallbackLine) : "";
+        }
         return openingCaption(opening.displayName, answer.line);
       }
       if (C3_REPLY_TABLE.some((row) => row.id === replyId)) {
@@ -109,16 +115,23 @@ export function firstUnresolvedReply(
   bank: ReplayCaptionBank,
   station: ReplayStationLike,
 ): string | null {
+  const admittedTags = new Set<string>();
   for (const turn of station.turns) {
-    const match = station.events.find(
+    const endEvent = station.events.find(
       (event) => event.kind === "utterance-end" && event.turnId === turn.turnId,
-    )?.match;
-    const caption = bank.resolve(station.scenarioId, turn.actorId, turn.replyId, match);
+    );
+    const caption = bank.resolve(station.scenarioId, turn.actorId, turn.replyId, endEvent?.match, admittedTags);
     // Only null refuses: it names nothing in the bank (forged seed id,
     // foreign opening, unknown scenario). An empty caption is a resolved
     // silence (scheduled interjection, unlined fallback) and replays as "".
     if (caption === null) {
       return turn.replyId;
+    }
+    if (endEvent?.tag !== undefined) {
+      admittedTags.add(endEvent.tag);
+    }
+    for (const covered of endEvent?.coveredTags ?? []) {
+      admittedTags.add(covered);
     }
   }
   return null;

@@ -23,7 +23,7 @@ import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { denyIfCannotReadStationRun, isExamForm } from "../api-route-support.js";
-import { isRecord } from "../api-support.js";
+import { isRecord, stripLearnerBranchScheduling } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 import {
   type ApiAssembledExamAdmittedPhaseEvent,
@@ -238,11 +238,11 @@ export function registerAssembledExamRunRoutes(
       }, 409);
     }
     try {
-      return context.json({
+      return context.json(stripLearnerBranchScheduling({
         examRunId: record.examRunId,
         record: record.sealedRecord,
         replayOrder: reconstructOrderedAttemptSegmentsFromManifest(record.sealedRecord),
-      });
+      }, context.get("identity")));
     } catch (error) {
       return assembledExamRunError(context, error);
     }

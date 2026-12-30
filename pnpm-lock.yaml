@@ -3668,6 +3668,9 @@ importers:
 
   packages/openclinxr/ui-route-admin-lib/authoring:
     dependencies:
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:../../shared-schemas
       '@ui-route-admin-lib/dialogue-preview':
         specifier: workspace:*
         version: link:../dialogue-preview
@@ -6447,6 +6450,9 @@ importers:
       '@openclinxr/conversation-policy':
         specifier: workspace:*
         version: link:../../conversation-policy
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:../../shared-schemas
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*

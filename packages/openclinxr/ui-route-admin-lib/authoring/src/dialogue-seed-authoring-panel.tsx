@@ -1,3 +1,4 @@
+import { dialogueLockProblems, type DialogueLockLine } from "@openclinxr/shared-schemas";
 import { Alert, Button, Card, Input, InputNumber, Select, Space, Tag, Typography } from "antd";
 import { type ReactElement, useEffect, useMemo, useState } from "react";
 import {
@@ -28,6 +29,8 @@ export type DialogueSeedAuthoringPanelProps = {
   claimLiveProvider?: boolean;
   providerId?: string;
   previewCatalog?: DialogueSeedCatalogPreviewFn;
+  /** Tags this case's own lines produce; the only choices for "Locked until". */
+  lockableActions?: readonly string[];
 };
 
 const EMPTY_GATE: DialogueSeedPublicationGate = {
@@ -46,6 +49,7 @@ export function DialogueSeedAuthoringPanel({
   claimLiveProvider = false,
   providerId,
   previewCatalog = previewAuthoredDialogueCatalog,
+  lockableActions,
 }: DialogueSeedAuthoringPanelProps): ReactElement {
   const [seeds, setSeeds] = useState<AuthoredDialogueSeedDraft[]>(() => initialSeeds.map(cloneSeed));
   const [gate, setGate] = useState<DialogueSeedPublicationGate>(EMPTY_GATE);
@@ -115,6 +119,36 @@ export function DialogueSeedAuthoringPanel({
     setSeeds((current) => current.map((seed, i) => (i === index ? { ...seed, ...patch } : seed)));
   };
 
+  const lockFailures =
+    lockableActions === undefined
+      ? []
+      : seeds.filter(
+          (seed) => seed.lockedUntilTag !== undefined && !lockableActions.includes(seed.lockedUntilTag),
+        );
+
+  const lockProblems = dialogueLockProblems(
+    seeds.map(
+      (seed): DialogueLockLine => ({
+        seedId: seed.seedId,
+        ...(seed.lockedUntilTag !== undefined ? { lockedUntilTag: seed.lockedUntilTag } : {}),
+        ...(seed.expectedTraceTags !== undefined ? { producedTags: seed.expectedTraceTags } : {}),
+        questionKeys: [`${seed.actorId}\n${seed.learnerUtterance}`],
+        hasVisibleFallbackFact:
+          seed.safetyExpectation === "blocks_hidden_truth_probe" || seed.visibleFacts.some((fact) => fact.trim() !== ""),
+      }),
+    ),
+  );
+  const lockProblemCode =
+    lockProblems[0]?.kind === "unopenable_cycle"
+      ? "locked_line_unopenable"
+      : lockProblems[0]?.kind === "no_fallback"
+        ? "locked_line_no_fallback"
+        : lockProblems[0] !== undefined
+          ? "locked_line_tag_not_produced"
+          : undefined;
+  const lockBlockedCode =
+    lockFailures.length > 0 ? "locked_until_not_a_case_action" : lockProblemCode;
+
   return (
     <Card aria-label="Deterministic dialogue seed authoring">
       <Typography.Title level={3}>Deterministic dialogue seeds</Typography.Title>
@@ -183,6 +217,33 @@ export function DialogueSeedAuthoringPanel({
                 onChange={(value) => patchSeed(index, { safetyExpectation: value })}
                 style={{ width: "100%" }}
               />
+              {lockableActions !== undefined ? (
+                <Select
+                  aria-label={`${seed.seedId} locked until`}
+                  value={seed.lockedUntilTag ?? ""}
+                  options={[
+                    { label: "Not locked", value: "" },
+                    ...lockableActions.map((tag) => ({ label: tag.replace(/[._-]/gu, " "), value: tag })),
+                    ...(seed.lockedUntilTag !== undefined && !lockableActions.includes(seed.lockedUntilTag)
+                      ? [{ label: seed.lockedUntilTag.replace(/[._-]/gu, " "), value: seed.lockedUntilTag }]
+                      : []),
+                  ]}
+                  onChange={(value) => {
+                    if (value === "") {
+                      setSeeds((current) =>
+                        current.map((currentSeed, currentIndex) => {
+                          if (currentIndex !== index) return currentSeed;
+                          const { lockedUntilTag: _dropped, ...rest } = currentSeed;
+                          return rest;
+                        }),
+                      );
+                    } else {
+                      patchSeed(index, { lockedUntilTag: value });
+                    }
+                  }}
+                  style={{ width: "100%" }}
+                />
+              ) : null}
             </Space>
           </Card>
         ))}
@@ -190,13 +251,21 @@ export function DialogueSeedAuthoringPanel({
         <div aria-label="Seed validation failures">
           {gate.failures.length === 0 ? "none" : gate.failures.map((failure) => failure.detail).join(" | ")}
         </div>
+        {lockFailures.length > 0 || lockProblems.length > 0 ? (
+          <div aria-label="Locked until validation">
+            {[
+              ...lockFailures.map((seed) => `Locked until for ${seed.seedId} must be one of this case's actions.`),
+              ...lockProblems.map((problem) => problem.message),
+            ].join(" ")}
+          </div>
+        ) : null}
         <Input.TextArea aria-label="Frozen ActorTurnPlan preview" readOnly value={previewJson} rows={12} />
         <Alert
           aria-label="Dialogue seed publication gate"
-          type={gate.canPublish ? "success" : "error"}
-          message={gate.canPublish
+          type={gate.canPublish && lockBlockedCode === undefined ? "success" : "error"}
+          message={gate.canPublish && lockBlockedCode === undefined
             ? "ready for review (authored-local-fixture only)"
-            : `blocked: ${gate.failures.map((failure) => failure.code).join(", ") || "no_matching_dialogue_seed"}`}
+            : `blocked: ${lockBlockedCode ?? (gate.failures.map((failure) => failure.code).join(", ") || "no_matching_dialogue_seed")}`}
           description="Publication stays on the authored seed contract. Unreviewed live providers stay disabled."
         />
       </Space>
