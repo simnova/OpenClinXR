@@ -1,6 +1,6 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { resolveScenarioById, type ScenarioCatalogPort } from "./scenario-catalog.js";
+import { resolveScenarioById, type ScenarioCatalogPort } from "@openclinxr/scenario-runtime";
 
 describe("scenario catalog", () => {
   it("rejects mismatched authored scenario for a known fixture key", async () => {
