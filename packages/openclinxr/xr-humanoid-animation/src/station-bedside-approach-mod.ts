@@ -421,7 +421,7 @@ export function publishBedsideApproachRuntimeEvidence(
   if (appendSample && posed && approach !== null && frame !== null) {
     approach.actorSlot.updateMatrixWorld(true);
     samples.push({
-      atMs: frame.travelledMeters >= 0 ? Date.now() : Date.now(),
+      atMs: Date.now(),
       phase: frame.phase,
       locomotion: frame.locomotion,
       slot: {

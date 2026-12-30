@@ -229,7 +229,10 @@ export async function listAdminGraphqlScenarios(
     const recordsForScenario = reviewDecisions
       .filter((d) => d.scenarioId === baseScenario.scenarioId && d.version === baseScenario.version)
       .sort(compareScenarioReviewDecisions);
-    const withReviews = recordsForScenario.reduce(applyScenarioReviewDecision, baseScenario);
+    const withReviews = recordsForScenario.reduce(
+      (current, decision) => applyScenarioReviewDecision(current, decision),
+      baseScenario,
+    );
     return [withCatalogSourceMarker(withoutNonCountingClinicalApproval(withReviews, recordsForScenario), "fixture")];
   });
 
@@ -251,7 +254,10 @@ export async function listAdminGraphqlScenarios(
     const recordsForScenario = reviewDecisions
       .filter((d) => d.scenarioId === baseScenario.scenarioId && d.version === baseScenario.version)
       .sort(compareScenarioReviewDecisions);
-    const withReviews = recordsForScenario.reduce(applyScenarioReviewDecision, baseScenario);
+    const withReviews = recordsForScenario.reduce(
+      (current, decision) => applyScenarioReviewDecision(current, decision),
+      baseScenario,
+    );
     return withCatalogSourceMarker(withStoredRetirement(withoutNonCountingClinicalApproval(withReviews, recordsForScenario), scenario), "authored");
   });
 

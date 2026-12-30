@@ -254,7 +254,10 @@ def scene_bbox() -> Dict[str, float]:
 
 
 def find_bsdf(mat: bpy.types.Material):
-    for node in mat.node_tree.nodes:
+    tree = mat.node_tree
+    if tree is None:
+        return None
+    for node in tree.nodes:
         if node.type == "BSDF_PRINCIPLED":
             return node
     return None

@@ -122,7 +122,7 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
       }
       const scenarios = (await persistence.listAuthoredScenarios?.()) ?? [];
       return context.json({
-        scenarios: address === "admin" ? scenarios : scenarios.map(createLearnerScenarioView),
+        scenarios: address === "admin" ? scenarios : scenarios.map((scenario) => createLearnerScenarioView(scenario)),
       });
     };
 

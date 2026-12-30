@@ -13,6 +13,7 @@ import path from "node:path";
 import { collectVoiceStream, createDefaultVoiceGateway, realtimeVoiceProtocol } from "@openclinxr/voice-gateway";
 import type { AudioEvent } from "@openclinxr/voice-gateway";
 import type { BunRealtimeVoiceWebSocket } from "./api-types.js";
+import { sendFrameToVoiceClient } from "./bun-realtime-voice-send.js";
 
 /**
  * Server-side Grok voice replay settings. Replay reads the content-addressed
@@ -149,12 +150,12 @@ function errorCodeOf(error: unknown): string {
     : "voice_replay_failed";
 }
 
-function sendJson(socket: BunRealtimeVoiceWebSocket, payload: Record<string, unknown>): void {
-  socket.send(JSON.stringify(payload));
+function sendJson(socket: BunRealtimeVoiceWebSocket, payload: Record<string, unknown>): boolean {
+  return sendFrameToVoiceClient(socket, JSON.stringify(payload));
 }
 
-function sendReplayError(socket: BunRealtimeVoiceWebSocket, error: unknown, requestId?: string): void {
-  sendJson(socket, {
+function sendReplayError(socket: BunRealtimeVoiceWebSocket, error: unknown, requestId?: string): boolean {
+  return sendJson(socket, {
     type: "voice.error",
     code: errorCodeOf(error),
     providerId: "grok-voice",
@@ -237,9 +238,10 @@ export function serveGrokVoiceReplayTurn(
   replay: ResolvedBunRealtimeVoiceReplayOptions,
 ): void {
   serveGrokVoiceReplayTurnAsync(socket, control, replay).catch((error) => {
-    // An unexpected throw past the shaped sends (socket.send mid-emission,
-    // cache read, gateway surprise) must still end the turn or the client
-    // waits forever. Same voice.error shape; guarded in case the socket is closed.
+    // An unexpected throw past the shaped sends (cache read, gateway
+    // surprise) must still end the turn or the client waits forever. Same
+    // voice.error shape; guarded in case the socket is closed. Client send
+    // failures never reach here: they stop the turn where they happen.
     try {
       sendReplayError(socket, error, fallbackReplayRequestId(control, replay));
     } catch {
@@ -345,7 +347,7 @@ async function serveGrokVoiceReplayTurnAsync(
     return;
   }
 
-  sendJson(socket, {
+  const startedSent = sendJson(socket, {
     type: realtimeVoiceProtocol.serverEvents.voiceStarted,
     requestId,
     text,
@@ -355,6 +357,9 @@ async function serveGrokVoiceReplayTurnAsync(
     chunkCount: audioEvents.length,
     voice: replay.voice,
   });
+  if (!startedSent) {
+    return;
+  }
 
   const slices = splitReplayAudio(
     audioBytes,
@@ -362,7 +367,7 @@ async function serveGrokVoiceReplayTurnAsync(
   );
   const partials = transcriptEvents.filter((event) => event.eventType === "partial_transcript");
   for (const [index, audio] of audioEvents.entries()) {
-    sendJson(socket, {
+    const chunkSent = sendJson(socket, {
       type: realtimeVoiceProtocol.serverEvents.audioChunk,
       requestId,
       chunkIndex: audio.chunkIndex,
@@ -370,10 +375,15 @@ async function serveGrokVoiceReplayTurnAsync(
       audioFormat: "audio/mpeg",
       chunkCount: audioEvents.length,
     });
-    socket.send(slices[index] ?? new Uint8Array(0));
+    if (!chunkSent) {
+      return;
+    }
+    if (!sendFrameToVoiceClient(socket, slices[index] ?? new Uint8Array(0))) {
+      return;
+    }
     const word = entry.words[index];
     const partial = partials[index];
-    sendJson(socket, {
+    const partialSent = sendJson(socket, {
       type: realtimeVoiceProtocol.serverEvents.transcriptPartial,
       requestId,
       wordIndex: index,
@@ -383,15 +393,21 @@ async function serveGrokVoiceReplayTurnAsync(
       endS: word?.end ?? 0,
       atMs: partial?.atMs ?? 0,
     });
+    if (!partialSent) {
+      return;
+    }
   }
 
   const final = transcriptEvents.find((event) => event.eventType === "final_transcript");
-  sendJson(socket, {
+  const finalSent = sendJson(socket, {
     type: realtimeVoiceProtocol.serverEvents.transcriptFinal,
     requestId,
     text: final?.text ?? text,
     atMs: final?.atMs ?? 0,
   });
+  if (!finalSent) {
+    return;
+  }
   sendJson(socket, {
     type: realtimeVoiceProtocol.serverEvents.voiceStopped,
     requestId,

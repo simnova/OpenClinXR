@@ -383,6 +383,7 @@ export function updateHumanoidSpeechCue(
   }
   let viseme = "rest";
   let openness = 0.35;
+  let bundleVisemeAssigned = false;
   let activeDialogueTurnRef: {
     traceTag: string;
     turnId: unknown;
@@ -412,6 +413,7 @@ export function updateHumanoidSpeechCue(
         const lidx = Math.min(vseq.length - 1, Math.max(0, Math.floor(p * vseq.length)));
         viseme = vseq[lidx] ?? "rest";
         openness = visemeOpenness(viseme) * (0.65 + Math.sin(nowMs / 58) * 0.18);
+        bundleVisemeAssigned = true;
         const timeline = rtTurn.affectTimeline ?? matchingTurn.affectTimeline;
         const liveTurn = ctx.liveTurnForCue(matchingTurn.cue);
         const turnEmotion = liveTurn?.faceEmotion ?? speech.emotion;
@@ -448,7 +450,7 @@ export function updateHumanoidSpeechCue(
       }
     }
   }
-  if (viseme === "rest" && openness === 0.35 && speech.visemeSequence?.length) {
+  if (viseme === "rest" && !bundleVisemeAssigned && speech.visemeSequence?.length) {
     const index = Math.min(speech.visemeSequence.length - 1, Math.max(0, Math.floor(progress * speech.visemeSequence.length)));
     viseme = speech.visemeSequence[index] ?? "rest";
     openness = visemeOpenness(viseme) * (0.65 + Math.sin(nowMs / 58) * 0.18);

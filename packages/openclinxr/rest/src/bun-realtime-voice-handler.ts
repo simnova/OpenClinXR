@@ -29,9 +29,44 @@ import {
   serveGrokVoiceReplayTurn,
   type ResolvedBunRealtimeVoiceReplayOptions,
 } from "./bun-realtime-voice-replay.js";
+import { sendFrameToVoiceClient } from "./bun-realtime-voice-send.js";
+
+function errorMessageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 function sendBunWebSocketJson(socket: BunRealtimeVoiceWebSocket, payload: Record<string, unknown>): void {
-  socket.send(JSON.stringify(payload));
+  sendFrameToVoiceClient(socket, JSON.stringify(payload));
+}
+
+function handleBackendSendFailure(
+  socket: BunRealtimeVoiceWebSocket,
+  backendSocket: BunRealtimeVoiceBackendWebSocket,
+  error: unknown,
+): void {
+  console.error("[voice] backend send failed:", errorMessageOf(error));
+  sendBunWebSocketJson(socket, {
+    type: "backend.error",
+    reason: "backend_send_failed",
+    message: errorMessageOf(error),
+  });
+  try {
+    backendSocket.close();
+  } catch (closeError) {
+    console.error("[voice] closing backend socket after a send failure failed:", errorMessageOf(closeError));
+  }
+}
+
+function sendFrameToBackend(
+  socket: BunRealtimeVoiceWebSocket,
+  backendSocket: BunRealtimeVoiceBackendWebSocket,
+  frame: string | Uint8Array,
+): void {
+  try {
+    backendSocket.send(frame);
+  } catch (error) {
+    handleBackendSendFailure(socket, backendSocket, error);
+  }
 }
 
 function toUint8Array(message: ArrayBuffer | ArrayBufferView): Uint8Array {
@@ -75,8 +110,20 @@ function flushQueuedBackendFrames(socket: BunRealtimeVoiceWebSocket): void {
   if (data === undefined || backendSocket === undefined || backendSocket.readyState !== 1) {
     return;
   }
-  for (const frame of data.queuedBackendFrames.splice(0)) {
-    backendSocket.send(frame);
+  // A frame leaves the queue only after its send returns, so a failed send
+  // keeps its frame (and everything behind it) queued instead of losing it.
+  while (data.queuedBackendFrames.length > 0) {
+    const frame = data.queuedBackendFrames[0];
+    if (frame === undefined) {
+      return;
+    }
+    try {
+      backendSocket.send(frame);
+    } catch (error) {
+      handleBackendSendFailure(socket, backendSocket, error);
+      return;
+    }
+    data.queuedBackendFrames.shift();
   }
 }
 
@@ -115,7 +162,7 @@ function connectPythonVoiceBackend(
     backendSocket.addEventListener("message", (event) => {
       const frame = backendEventDataToFrame(event.data);
       if (frame) {
-        socket.send(frame);
+        sendFrameToVoiceClient(socket, frame);
       }
     });
     backendSocket.addEventListener("close", () => {
@@ -151,7 +198,7 @@ function forwardRealtimeVoiceFrameToBackend(
     return;
   }
   if (data.backendSocket.readyState === 1) {
-    data.backendSocket.send(frame);
+    sendFrameToBackend(socket, data.backendSocket, frame);
     return;
   }
   data.queuedBackendFrames.push(frame);
@@ -291,7 +338,7 @@ export function createBunRealtimeVoiceWebSocketHandler(
         isFinal: false,
         sourceChunkIndex: data.audioChunks,
       });
-      socket.send(chunk);
+      sendFrameToVoiceClient(socket, chunk);
     },
     close(socket) {
       socket.data?.backendSocket?.close();

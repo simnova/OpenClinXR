@@ -164,9 +164,8 @@ function requestedClipIdForProgram(program: unknown): string | undefined {
     if (DECLARED_COMPLIANCE_REGIONS.has(region)) requested.add(region);
   }
   if (requested.size !== 1) return undefined;
-  // Exactly one member; returning from the first (only) iteration needs no assertion.
-  for (const region of requested) return responseClipForBodyRegion(region);
-  return undefined;
+  const region = requested.values().next().value;
+  return region === undefined ? undefined : responseClipForBodyRegion(region);
 }
 
 /**

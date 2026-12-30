@@ -69,12 +69,14 @@ export type BunRealtimeVoiceWebSocket = {
     backendSocket?: BunRealtimeVoiceBackendWebSocket;
     queuedBackendFrames: Array<string | Uint8Array>;
   };
-  send(frame: string | Uint8Array): number | undefined | Promise<number | undefined>;
+  send(frame: string | Uint8Array): number;
+  /** Bun server sockets can be closed by the handler; optional so test fakes may omit it. */
+  close?(): void;
 };
 
 export type BunRealtimeVoiceBackendWebSocket = {
   readyState?: number;
-  send(frame: string | Uint8Array): number | undefined | Promise<number | undefined>;
+  send(frame: string | Uint8Array): void;
   close(): void;
   addEventListener(
     type: "open" | "message" | "close" | "error",
