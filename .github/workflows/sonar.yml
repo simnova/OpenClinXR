@@ -74,7 +74,11 @@ jobs:
       # The measured unit tests read store-held assets and spawn python3, as in ci.yml.
       - name: Materialize store-held assets
         if: github.event_name != 'merge_group'
-        run: pnpm assets:materialize --from any --strict
+        # This is a full clone (the scan needs history), where a single asset cannot be
+        # fetched by its blob id as ci.yml does, so all asset refs come at once (about 1.2 GB).
+        run: |
+          git fetch -q --no-tags origin 'refs/openclinxr-assets/*:refs/openclinxr-assets/*'
+          pnpm assets:materialize --from any --strict
 
       - name: Prefetch historical test blobs
         if: github.event_name != 'merge_group'
