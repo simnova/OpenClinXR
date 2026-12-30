@@ -20,6 +20,8 @@ import {
  * sonar-coverage`. On a pull request it measures coverage only for the
  * packages holding a changed file: a package's coverage comes from its own
  * tests, and the quality gate judges new code only. On main it measures all.
+ * It runs the same `test:unit` lists as the unit check; the longer `test`
+ * scripts hold tests that need Blender or local caches and cannot pass in CI.
  */
 
 export type CoveragePackage = { name: string; dir: string; testScript: string };
@@ -30,7 +32,7 @@ export function hasVitestTest(pkg: CoveragePackage): boolean {
 
 /**
  * Packages whose tests run under coverage: every workspace package with a
- * Vitest test script (pnpm lists nested `-lib/<folder>` packages too), or
+ * Vitest unit test script (pnpm lists nested `-lib/<folder>` packages too), or
  * only the affected ones when `affectedNames` is given.
  */
 export function selectCoveragePackages(
@@ -68,6 +70,11 @@ export function rewriteLcovPaths(lcov: string, pkgDir: string): string {
     .join("\n");
 }
 
+/** The test files a `test:unit` script names. */
+export function unitTestFiles(script: string): string[] {
+  return script.split(/\s+/u).filter((token) => /\.test\.[cm]?tsx?$/u.test(token));
+}
+
 /**
  * The coverage vitest arguments for one package. Timeouts are raised for the
  * coverage run only (instrumentation slows asset-heavy tests); package test
@@ -85,8 +92,7 @@ export function coverageVitestArgs(pkg: CoveragePackage): string[] {
     "--coverage.reporter=lcov",
     "--coverage.reportsDirectory=coverage",
   ];
-  // A package whose test script excludes integration tests keeps them out of coverage too.
-  if (pkg.testScript.includes("--exclude")) args.push("--exclude", "**/*.integration.test.ts");
+  args.push(...unitTestFiles(pkg.testScript));
   // apps/ui-xr has a test with a hardcoded timeout that v8 instrumentation slows past its limit,
   // and a failed run writes no lcov, so that one test stays out of the coverage run only.
   if (pkg.dir === "apps/ui-xr") {
@@ -126,7 +132,7 @@ function manifestOf(dir: string): { name: string; testScript: string } | undefin
       scripts?: Record<string, unknown>;
     };
     if (typeof parsed.name !== "string" || parsed.name.length === 0) return undefined;
-    const test = parsed.scripts?.["test"];
+    const test = parsed.scripts?.["test:unit"];
     return { name: parsed.name, testScript: typeof test === "string" ? test : "" };
   } catch {
     return undefined;
@@ -242,12 +248,12 @@ export const sonarCoverageCheck: Check = {
     if (affected.join(",") !== "@openclinxr/rest") fail("sonar plant: affected selection kept the wrong packages");
     if (selectCoveragePackages(pkgs, new Set()).length !== 0) fail("sonar plant: empty affected set selected packages");
 
-    // (3) Coverage arguments: lcov always; integration exclude only when the package script excludes;
+    // (3) Coverage arguments: lcov always; only the files the unit script names;
     // the ui-xr timeout test only for apps/ui-xr.
     const base = coverageVitestArgs({ name: "x", dir: "packages/openclinxr/x", testScript: "vitest run" });
     if (!base.includes("--coverage.reporter=lcov")) fail("sonar plant: lcov reporter missing");
-    const withExclude = coverageVitestArgs({ name: "x", dir: "packages/openclinxr/x", testScript: "vitest run --exclude '**/*.integration.test.ts'" });
-    if (!withExclude.includes("**/*.integration.test.ts")) fail("sonar plant: integration-test exclude not propagated");
+    const unitOnly = coverageVitestArgs({ name: "x", dir: "packages/openclinxr/x", testScript: "vitest run --root . --testTimeout 30000 src/a.test.ts src/b.test.tsx" });
+    if (unitOnly.slice(-2).join() !== "src/a.test.ts,src/b.test.tsx" || unitOnly.includes("30000")) fail("sonar plant: the unit script's files were not the ones measured");
     const uiXr = coverageVitestArgs({ name: "@openclinxr/ui-xr", dir: "apps/ui-xr", testScript: "vitest run" });
     if (!uiXr.includes("src/the-normal-consumer-replays-and-invalidates-the-frozen-scene.test.ts")) {
       fail("sonar plant: ui-xr coverage exclude missing");
