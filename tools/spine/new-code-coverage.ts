@@ -49,7 +49,7 @@ export function parseSonarExclusionPatterns(propertiesText: string): string[] {
   return patterns;
 }
 
-function globToRegExp(pattern: string): RegExp {
+export function globToRegExp(pattern: string): RegExp {
   let source = "^";
   let index = 0;
   while (index < pattern.length) {
@@ -116,6 +116,22 @@ export function parseChangedLines(diffText: string): Map<string, Set<number>> {
     }
   }
   return changed;
+}
+
+/**
+ * Changed lines with code in a file Sonar analyses but gets no coverage data
+ * for: it counts every one as untested. Python never has data, a script none
+ * when no test loads it. TypeScript is left to the caller's note, since a file
+ * without data may hold types only.
+ */
+export function untestedLinesWithoutData(file: string, text: string, changed: ReadonlySet<number>): number[] {
+  const comment = file.endsWith(".py") ? /^\s*#/u : /^\s*(?:\/\/|\/?\*)/u;
+  if (!/\.(?:py|[cm]?js)$/u.test(file)) return [];
+  const lines = text.split("\n");
+  return [...changed].filter((line) => {
+    const code = lines[line - 1] ?? "";
+    return /\w/u.test(code) && !comment.test(code);
+  });
 }
 
 type LcovRecord = {
@@ -268,4 +284,20 @@ export function newCodeCoverage(
     files,
     filesWithoutCoverageData: filesWithoutCoverageData.sort((a, b) => a.localeCompare(b)),
   };
+}
+
+/** Adds to `result` the changed code that no report names, as untested lines; `readSource` answers undefined for a deleted file. */
+export function countFilesWithoutData(
+  result: NewCodeCoverage,
+  changed: ReadonlyMap<string, ReadonlySet<number>>,
+  readSource: (file: string) => string | undefined,
+): void {
+  for (const file of result.filesWithoutCoverageData) {
+    const text = readSource(file);
+    const uncoveredLines = text === undefined ? [] : untestedLinesWithoutData(file, text, changed.get(file) ?? new Set());
+    if (uncoveredLines.length === 0) continue;
+    result.linesToCover += uncoveredLines.length;
+    result.files.push({ file, linesToCover: uncoveredLines.length, coveredLines: 0, branchesToCover: 0, coveredBranches: 0, uncoveredLines, uncoveredBranchLines: [] });
+    result.percent = (100 * (result.coveredLines + result.coveredBranches)) / (result.linesToCover + result.branchesToCover);
+  }
 }

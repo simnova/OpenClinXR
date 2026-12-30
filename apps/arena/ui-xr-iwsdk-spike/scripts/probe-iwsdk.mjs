@@ -15,13 +15,11 @@
 //       where document exists (build/typecheck green); the Node probe records the DOM reason,
 //       it does not mock it.
 //
-// Usage: node scripts/probe-iwsdk.mjs [out.json]
-// Writes a JSON report ({ cwd, results }) to out.json, or pretty-prints to stdout.
+// Usage: node scripts/probe-iwsdk.mjs > out.json
+// Prints a JSON report ({ cwd, results }). It takes no file path of its own.
 // Exit 0 when every specifier imports; exit 1 when any import() fails (expected on the
 // licensed 0.4.2 pin under bare Node — see above).
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import { createRequire } from "node:module";
 
 const specifiers = ["@iwsdk/core", "@iwsdk/xr-input", "three"];
@@ -52,11 +50,5 @@ for (const specifier of specifiers) {
 }
 
 const report = { cwd: process.cwd(), results };
-const outPath = process.argv[2];
-if (outPath) {
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
-} else {
-  console.log(JSON.stringify(report, null, 2));
-}
+console.log(JSON.stringify(report, null, 2));
 process.exitCode = Object.values(results).some((row) => row.imported === false) ? 1 : 0;
