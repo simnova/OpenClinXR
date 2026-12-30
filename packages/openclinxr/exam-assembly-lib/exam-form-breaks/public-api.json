@@ -7,7 +7,6 @@
       "createExamFormRunClockFromQueue",
       "defaultExamFormRunPhase",
       "occupiedBreakAfterStation",
-      "parseExamFormRunState",
       "resumeExamFormRun",
       "tickExamFormRunClock"
     ]

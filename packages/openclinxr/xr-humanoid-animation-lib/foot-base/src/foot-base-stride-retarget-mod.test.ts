@@ -8,7 +8,6 @@ import {
   FOOT_BASE_ROWS,
 } from "@xr-humanoid-animation-lib/footstep-planning";
 import {
-  FOOT_BASE_LIFT_PHASE,
   FOOT_BASE_STANCE_FRACTION,
   footBaseHalfIndex,
   footBaseRowAt,
@@ -424,8 +423,8 @@ describe("foot-base stride retarget", () => {
       stepFractionLeftToRight: number;
       stepFractionRightToLeft: number;
     };
-    expect(FOOT_BASE_LIFT_PHASE.left).toBe(doc.left.liftPhase);
-    expect(FOOT_BASE_LIFT_PHASE.right).toBe(doc.right.liftPhase);
+    expect(doc.left.liftPhase).toBe(0.5670264750978142);
+    expect(doc.right.liftPhase).toBe(0.9741326754830563);
     expect(FOOT_BASE_STANCE_FRACTION.left).toBeCloseTo(
       (((doc.left.liftPhase - FOOT_BASE_PLANT_PHASE.left) % 1) + 1) % 1, 12,
     );

@@ -40,10 +40,6 @@
         "kind": "runtime"
       },
       {
-        "name": "STANDING_CLIP_NAME",
-        "kind": "runtime"
-      },
-      {
         "name": "SUPINE_CLIP_NAME",
         "kind": "runtime"
       }

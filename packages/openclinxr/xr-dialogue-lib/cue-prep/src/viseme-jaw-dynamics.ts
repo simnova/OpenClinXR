@@ -1,7 +1,6 @@
 /** Deterministic fixed-step jaw dynamics for canonical OVR cue tracks. */
 import type { VisemeCue } from "./viseme-cue-track.js";
 import { CONTACT_ATTACK_S } from "@xr-dialogue-lib/viseme-core";
-export { createLipDynamicsSampler, lipDynamicsConstants } from "@xr-dialogue-lib/viseme-core";
 
 const APERTURE = Object.freeze({
   sil: 0, PP: 0, FF: 0.15, TH: 0.25, DD: 0.25, kk: 0.25, CH: 0.25, SS: 0.2,

@@ -3,7 +3,6 @@
     ".": [
       "ExamStationBundlePinTarget",
       "ExamStationEncounterBundlePin",
-      "ExamStationEncounterBundlePinNotEvidenceFor",
       "PinExamStationEncounterBundlesInput",
       "PinExamStationEncounterBundlesRefusal",
       "PinExamStationEncounterBundlesResult",

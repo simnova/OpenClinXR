@@ -80,7 +80,7 @@ export function mouthCuesToPhonemeCues(doc: MouthCuesDocument): PhonemeCue[] {
 }
 
 /** Total wall-clock length of a baked cue timeline, in ms (same dwell semantics as frameDurationSeconds). */
-export function bakedCuesDurationMs(cues: readonly PhonemeCue[]): number {
+function bakedCuesDurationMs(cues: readonly PhonemeCue[]): number {
   let totalSeconds = 0;
   for (let i = 0; i < cues.length; i += 1) {
     const cue = cues[i]!;

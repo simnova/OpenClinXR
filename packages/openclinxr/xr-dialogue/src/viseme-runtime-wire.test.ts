@@ -4,13 +4,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { jawOpenRadiansForPhoneme } from "@openclinxr/xr-dialogue/viseme-timeline";
 import {
-  applyDialogueVisemeTimelineToRoot,
   applyGeneratedScalarVisemeToRoot,
   applyNamedSpeechVisemes,
   JAW_TEETH_GAIN,
 } from "@xr-dialogue-lib/viseme-runtime";
 import { applyUpperLipRaiseToRoot } from "@xr-dialogue-lib/viseme-core";
-import { JAW_OPEN_TEETH_CLEAR_RADIANS, LIP_VISEME_GAIN, mapDialoguePhonemeToArkit } from "@xr-dialogue-lib/viseme-core";
+import { JAW_OPEN_TEETH_CLEAR_RADIANS, mapDialoguePhonemesToCues } from "@xr-dialogue-lib/viseme-core";
 import { mouthCuesToPhonemeCues } from "@xr-dialogue-lib/cue-prep";
 
 /** Mirrors shipped peds_patient_child.glb: viseme_* not at index 0. */
@@ -41,6 +40,29 @@ function rootWith(mesh: {
       callback(mesh);
     },
   };
+}
+
+/** Drives the timeline through applyNamedSpeechVisemes (the production caller). */
+function driveTimeline(
+  root: Parameters<typeof applyNamedSpeechVisemes>[0]["root"],
+  input: {
+    phonemeSequence: readonly string[];
+    progress: number;
+    bakedCues?: readonly { phoneme: string; atSecond: number; durationSeconds?: number }[];
+  },
+) {
+  return applyNamedSpeechVisemes(
+    {
+      root,
+      activeSpeech: {
+        phonemeSequence: input.phonemeSequence,
+        startedAtMs: 0,
+        durationMs: 1000,
+        ...(input.bakedCues ? { bakedCues: input.bakedCues } : {}),
+      },
+    },
+    input.progress * 1000,
+  );
 }
 
 type Step3Cue = { phoneme: string; atSecond: number; durationSeconds: number; intensity: number };
@@ -159,9 +181,7 @@ function driveAt(mediaS: number): Step3Drive {
 }
 
 describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  it("maps dialogue vowels to ARKit tokens that land on real viseme_* targets", () => {
-    expect(mapDialoguePhonemeToArkit("a")).toBe("AA");
-    expect(mapDialoguePhonemeToArkit("e")).toBe("E");
-    expect(mapDialoguePhonemeToArkit("sil")).toBe("sil");
+    expect(mapDialoguePhonemesToCues(["a", "e", "sil"]).map((cue) => cue.phoneme)).toEqual(["AA", "E", "sil"]);
   });
 
   it("applies changing named viseme weights across a phoneme timeline (not index 0)", () => {
@@ -169,7 +189,7 @@ describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  i
     const root = rootWith(mesh);
     const phonemes = ["sil", "a", "e", "o", "sil"];
 
-    const mid = applyDialogueVisemeTimelineToRoot(root, {
+    const mid = driveTimeline(root, {
       phonemeSequence: phonemes,
       progress: 0.3,
     });
@@ -177,7 +197,7 @@ describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  i
     expect(mid.influence).toBeGreaterThanOrEqual(0.5);
     expect(mesh.morphTargetInfluences[0]).toBe(0);
 
-    const later = applyDialogueVisemeTimelineToRoot(root, {
+    const later = driveTimeline(root, {
       phonemeSequence: phonemes,
       progress: 0.55,
     });
@@ -212,12 +232,12 @@ describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  i
         callback(jaw);
       },
     };
-    const result = applyDialogueVisemeTimelineToRoot(root, {
+    const result = driveTimeline(root, {
       phonemeSequence: ["AA"],
       progress: 0,
     });
     const drivenJaw = Number(jawOpenRadiansForPhoneme("AA").toFixed(6));
-    expect(body.morphTargetInfluences[body.morphTargetDictionary.viseme_AA]!).toBe(LIP_VISEME_GAIN);
+    expect(body.morphTargetInfluences[body.morphTargetDictionary.viseme_AA]!).toBe(0.5);
     expect(teeth.morphTargetInfluences[0]).toBe(JAW_TEETH_GAIN);
     expect(result.jawOpenRadians).toBeCloseTo(drivenJaw * JAW_TEETH_GAIN, 5);
     expect(jaw.rotation.x).toBeCloseTo(0.1 + drivenJaw * JAW_TEETH_GAIN, 5);
@@ -276,7 +296,7 @@ describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  i
     const phonemes = ["sil", "a", "e", "o", "u", "sil"];
 
     // frame 1 of 6 -> "a" -> AA -> mouth-open via the FACS alias map
-    const aa = applyDialogueVisemeTimelineToRoot(root, {
+    const aa = driveTimeline(root, {
       phonemeSequence: phonemes,
       progress: 0.3,
     });
@@ -287,7 +307,7 @@ describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  i
     expect(mesh.morphTargetInfluences[mesh.morphTargetDictionary["mouth-open"]!]).toBe(0.3);
 
     // frame 3 of 6 -> "o" -> OH -> mouth-eversion; the previous viseme's target returns to 0
-    const oh = applyDialogueVisemeTimelineToRoot(root, {
+    const oh = driveTimeline(root, {
       phonemeSequence: phonemes,
       progress: 0.55,
     });
@@ -321,28 +341,28 @@ describe("viseme runtime wire (#63) — driver → applier → mesh", () => {  i
       expect(cues[3]).toMatchObject({ phoneme: "SS", atSecond: 0.18, durationSeconds: 0.13 });
     });
 
-    it("applyDialogueVisemeTimelineToRoot with bakedCues plays the baked frame count on named targets", () => {
+    it("the named-speech drive with bakedCues plays the baked frame count on named targets", () => {
       // Old pin (B->viseme_E) encoded the misread Rhubarb table. Under the README map the bake
       // is sil,PP,E,SS,E,SS; the fixture mesh carries viseme_silence/AA/E/OH/OU only, so the C
       // (E) frame drives viseme_E and the B (SS) frame honestly resolves to nothing on this mesh.
       const mesh = meshLike();
       const root = rootWith(mesh);
       const cues = mouthCuesToPhonemeCues(bakedDoc);
-      const eFrame = applyDialogueVisemeTimelineToRoot(root, {
+      const eFrame = driveTimeline(root, {
         phonemeSequence: ["sil"],
         progress: 0.3, // t = 0.3 * 0.45 s -> the C frame (E) is active
         bakedCues: cues,
       });
       expect(eFrame.frameCount).toBe(6);
       expect(eFrame.activeTargetName).toBe("viseme_E");
-      expect(mesh.morphTargetInfluences[mesh.morphTargetDictionary.viseme_E!]).toBe(LIP_VISEME_GAIN);
-      const ssFrame = applyDialogueVisemeTimelineToRoot(root, {
+      expect(mesh.morphTargetInfluences[mesh.morphTargetDictionary.viseme_E!]).toBe(0.5);
+      const ssFrame = driveTimeline(root, {
         phonemeSequence: ["sil"],
         progress: 0.5, // t = 0.5 * 0.45 s -> the B frame (SS); no SS target on this mesh
         bakedCues: cues,
       });
       expect(ssFrame.activeTargetName).toBeNull();
-      const later = applyDialogueVisemeTimelineToRoot(root, {
+      const later = driveTimeline(root, {
         phonemeSequence: ["sil"],
         progress: 0.75, // t = 0.75 * 0.45 s -> the second C (E) frame per the bake
         bakedCues: cues,
@@ -741,7 +761,7 @@ describe("upper-lip raise (upper-incisor-show P2) — mouth-elevation follows th
     expect(elevationOf(direct.first)).toBe(0.5);
     expect(elevationOf(direct.second)).toBe(0.5);
     const wired = raiseRoot();
-    applyDialogueVisemeTimelineToRoot(wired.root, { phonemeSequence: ["AA"], progress: 0 });
+    driveTimeline(wired.root, { phonemeSequence: ["AA"], progress: 0 });
     expect(elevationOf(wired.first)).toBe(1);
     expect(elevationOf(wired.second)).toBe(1);
   });
@@ -750,12 +770,12 @@ describe("upper-lip raise (upper-incisor-show P2) — mouth-elevation follows th
     const { first, second, root } = raiseRoot();
     first.morphTargetInfluences[first.morphTargetDictionary["mouth-elevation"]!] = 0.7;
     second.morphTargetInfluences[second.morphTargetDictionary["mouth-elevation"]!] = 0.7;
-    applyDialogueVisemeTimelineToRoot(root, { phonemeSequence: ["E"], progress: 0 });
+    driveTimeline(root, { phonemeSequence: ["E"], progress: 0 });
     expect(elevationOf(first)).toBe(1);
     expect(elevationOf(second)).toBe(1);
   });
 
-  it("(iv) applyDialogueVisemeTimelineToRoot sil after aa leaves 0", () => {
+  it("(iv) named-speech sil after aa leaves 0", () => {
     const { first, second, root } = raiseRoot();
     applyNamedSpeechVisemes(
       {
@@ -765,7 +785,7 @@ describe("upper-lip raise (upper-incisor-show P2) — mouth-elevation follows th
       500,
     );
     expect(elevationOf(first)).toBe(1);
-    applyDialogueVisemeTimelineToRoot(root, { phonemeSequence: ["sil"], progress: 0 });
+    driveTimeline(root, { phonemeSequence: ["sil"], progress: 0 });
     expect(elevationOf(first)).toBe(0);
     expect(elevationOf(second)).toBe(0);
   });
@@ -814,7 +834,7 @@ describe("upper-lip raise (upper-incisor-show P2) — mouth-elevation follows th
       500,
     );
     expect(elevationOf(first)).toBe(1);
-    applyDialogueVisemeTimelineToRoot(root, { phonemeSequence: ["sil"], progress: 0 });
+    driveTimeline(root, { phonemeSequence: ["sil"], progress: 0 });
     expect(elevationOf(first)).toBe(0);
     expect(elevationOf(second)).toBe(0);
   });
@@ -933,7 +953,7 @@ describe("#lipbones — O/U weights drive oris corner rounding", () => {
         for (const m of extraMeshes) callback(m);
       },
     };
-    const result = applyDialogueVisemeTimelineToRoot(root, {
+    const result = driveTimeline(root, {
       phonemeSequence: ["sil"],
       progress: 0,
       bakedCues: [{ phoneme, atSecond: 0, durationSeconds: 1 }],

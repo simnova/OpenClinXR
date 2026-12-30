@@ -6,7 +6,6 @@
       "HOST_LIMITS",
       "compareRuns",
       "evaluateRun",
-      "makeFixtureCampaign",
       "makeMetric",
       "makeRun",
       "parseRunRecord",

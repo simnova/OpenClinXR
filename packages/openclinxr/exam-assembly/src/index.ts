@@ -30,7 +30,6 @@ export {
 } from "./exam-run.js";
 export {
   advanceExamFormRunBreak,
-  parseExamFormRunState,
   resumeExamFormRun,
   tickExamFormRunClock,
 } from "@exam-assembly-lib/exam-form-breaks";

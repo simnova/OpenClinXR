@@ -1,4 +1,4 @@
 {
-  "ceiling": 65,
+  "ceiling": 62,
   "notes": "64 -> 65 on 2026-12-29 (MVP7): cleanupActorTurnLiveSlot published from the root, consumed in production by apps/ui-xr/src/main.ts learner-speech-start handler (mouth closes when the learner interrupts). Prior: 76 -> 77 on 2026-12-19 (U7): InitialDialogueScenarioInput published from ./package-actor-turn, consumed outside the package by @openclinxr/xr-actor-dialogue (resolved-case dialogue deps) and apps/ui-xr/src/main.ts."
 }

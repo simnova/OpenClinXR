@@ -491,8 +491,6 @@ export function applyAndPlantSupineOnDeck(
 // Body align helpers — re-exported for callers that import from this module.
 export {
   alignSupineHeadToPillow,
-  alignSupineHeadToPillowSoft,
-  alignSupineHeadToPillowWorld,
   centerSupineBodyOnDeck,
   holdSupinePlantFrame,
   liftSupineBodyAboveDeck,

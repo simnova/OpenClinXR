@@ -5,7 +5,6 @@ export {
 export type {
   ExamStationBundlePinTarget,
   ExamStationEncounterBundlePin,
-  ExamStationEncounterBundlePinNotEvidenceFor,
   PinExamStationEncounterBundlesInput,
   PinExamStationEncounterBundlesRefusal,
   PinExamStationEncounterBundlesResult,

@@ -16,8 +16,6 @@ export {
   createExamFlowAdvanceStatus,
   createExamFlowStore,
   createFormRunState,
-  persistFormRunQueueSnapshot,
   readExamRunSummaryOutcomes,
   recordStationOutcome,
-  recordStationOutcomeOnFormRun,
 } from "./index-mod.js";

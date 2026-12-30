@@ -2,7 +2,7 @@
  * H6: the post-stage neckline skin follows the runtime viseme drive (phys-neck-h6).
  *
  * Same driver contract as h4/h5 (imported, not reimplemented):
- * `applyDialogueVisemeTimelineToRoot` from ./viseme-runtime-wire.js traverses
+ * `applyNamedSpeechVisemes` (the production viseme drive) traverses
  * every mesh with a morph dictionary, so a material-name-resolving driver that
  * skipped the new primitives would leave their influences at 0 and fail.
  *
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { type Group, SkinnedMesh } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
-import { applyDialogueVisemeTimelineToRoot } from "@openclinxr/xr-dialogue/viseme-runtime";
+import { applyNamedSpeechVisemes } from "@xr-dialogue-lib/viseme-runtime";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* Shipped bytes (installed by the neck card; no .openclinxr stage path is read). */
@@ -92,7 +92,7 @@ function hiddenMeshesOf(scene: Group): SkinnedMesh[] {
 
 describe("post-stage neckline primitives follow the runtime viseme drive", () => {
   for (const body of BODIES) {
-    it(`drives the new skin primitives through applyDialogueVisemeTimelineToRoot (${body.key})`, async () => {
+    it(`drives the new skin primitives through the named-speech viseme drive (${body.key})`, async () => {
       const scene = await loadPostStage(body.glb);
       const skins = skinMeshesOf(scene, body.skinPrefix);
       expect(skins.length).toBeGreaterThan(1);
@@ -104,10 +104,10 @@ describe("post-stage neckline primitives follow the runtime viseme drive", () =>
         expect(mesh.geometry.index!.count).toBeLessThan(bodySkin.geometry.index!.count);
       }
 
-      const result = applyDialogueVisemeTimelineToRoot(scene, {
-        phonemeSequence: ["AA"],
-        progress: 0.5,
-      });
+      const result = applyNamedSpeechVisemes(
+        { root: scene, activeSpeech: { phonemeSequence: ["AA"], startedAtMs: 0, durationMs: 1000 } },
+        500,
+      );
       // The driver touched morph meshes (appliedMeshCount counts every mesh it
       // wrote through lipVisemeWeights); zero would mean a material-name filter.
       expect(result.appliedMeshCount).toBeGreaterThan(0);

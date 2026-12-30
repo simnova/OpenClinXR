@@ -13,7 +13,7 @@ export interface FixtureCampaignResult {
 }
 
 /** Deterministic software adversaries. Every fixture remains synthetic regardless of its expected outcome. */
-export function makeFixtureCampaign(): FixtureCase[] {
+function makeFixtureCampaign(): FixtureCase[] {
 	const metric = makeMetric({
 		id: "fixture.cpu-ms",
 		samples: Array.from({ length: 120 }, (_, i) => ({

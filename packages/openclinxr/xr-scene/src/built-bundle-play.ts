@@ -22,8 +22,6 @@ import {
   LEARNER_REFUSAL_MESSAGE,
   REFUSAL_FALLBACK,
   resolveBuiltBundlePlay,
-  type BuiltBundleActorManifest,
-  type BuiltBundleManifestBody,
   type BuiltBundlePlay,
   type BuiltLayout,
 } from "@xr-scene-lib/built-bundle";
@@ -34,8 +32,6 @@ export {
   synthesizeLearnerBundleFromBuiltBundle,
   LEARNER_REFUSAL_MESSAGE,
   resolveBuiltBundlePlay,
-  type BuiltBundleActorManifest,
-  type BuiltBundleManifestBody,
   type BuiltBundlePlay,
   type BuiltLayout,
 };

@@ -30,7 +30,7 @@ export type InteriorPreviewCamera = {
 /** Fixture node names that are a door leaf / fixture-slot door — not hull geometry. */
 export const DOOR_LEAF_OCCLUDER_NAME = /door_leaf|fixture-slot\.door/i;
 
-export function isDoorLeafOccluderName(name: string): boolean {
+function isDoorLeafOccluderName(name: string): boolean {
   return DOOR_LEAF_OCCLUDER_NAME.test(name);
 }
 
@@ -64,7 +64,7 @@ export function roomInteriorAndHull(roomRoot: Object3D): { interior: Box3 | null
  * Slab test: true when the segment origin→target intersects the AABB strictly before the
  * target. t=0 (origin inside) counts as a hit; a box behind the look point does not.
  */
-export function lookRayHitsAabb(
+function lookRayHitsAabb(
   origin: Vec3Tuple,
   target: Vec3Tuple,
   box: WorldBoxTuple,
@@ -102,7 +102,7 @@ export function lookRayHitsAabb(
 }
 
 /** Door-leaf / fixture-slot.door world AABBs. Search root is the station, not only the room. */
-export function collectDoorLeafWorldBoxes(root: Object3D): WorldBoxTuple[] {
+function collectDoorLeafWorldBoxes(root: Object3D): WorldBoxTuple[] {
   const boxes: WorldBoxTuple[] = [];
   root.updateMatrixWorld(true);
   root.traverse((obj: Object3D) => {

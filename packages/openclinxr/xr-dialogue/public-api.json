@@ -16,8 +16,7 @@
       "mouthCuesToPhonemeCues",
       "playFrozenActorTurn",
       "playIdentityBoundActorTurn",
-      "registerLiveActorTurn",
-      "resolveMorphIndex"
+      "registerLiveActorTurn"
     ],
     "./actor-audio-runtime": [
       "createActorAudioRuntime"
@@ -28,7 +27,6 @@
     "./package-actor-turn": [
       "ActorTurnPlayback",
       "attachBakedCuesToSpeech",
-      "buildPhonePlan",
       "initialDialogueTextForScenario",
       "LiveActorTurnConsumption",
       "SttWord",
@@ -62,7 +60,6 @@
       "applyVisemeWeights"
     ],
     "./viseme-runtime": [
-      "applyDialogueVisemeTimelineToRoot",
       "applyJawOpenToRoot",
       "JAW_TEETH_GAIN"
     ],

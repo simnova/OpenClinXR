@@ -15,7 +15,6 @@ import {
   LEARNER_REFUSAL_MESSAGE,
   resolveBuiltBundlePlay,
   synthesizeLearnerBundleFromBuiltBundle,
-  type BuiltBundleManifestBody,
 } from "@xr-scene-lib/built-bundle";
 import { builtBundlePlay, createExplicitLearnerCaseContext } from "@openclinxr/xr-scene";
 
@@ -77,7 +76,7 @@ function realPageDocument() {
   return { doc, q };
 }
 
-const manifest: BuiltBundleManifestBody = {
+const manifest = {
   play: "built",
   bundleIdentity: "a".repeat(64),
   version: 1,
@@ -113,7 +112,7 @@ describe("resolveBuiltBundlePlay (F4)", () => {
   });
 
   it("PHY12 fix 7: the built bundle's cast carries display names into the learner bundle", () => {
-    const named: BuiltBundleManifestBody = {
+    const named = {
       ...manifest,
       actors: [
         { ...manifest.actors[0]!, displayName: "Robert Hayes" },
@@ -193,7 +192,7 @@ describe("resolveBuiltBundlePlay (F4)", () => {
   });
 
   it("LAY2: a served layout becomes planned actor/equipment placements, support mount and learner start", () => {
-    const withLayout: BuiltBundleManifestBody = {
+    const withLayout = {
       ...manifest,
       layout: {
         supports: [

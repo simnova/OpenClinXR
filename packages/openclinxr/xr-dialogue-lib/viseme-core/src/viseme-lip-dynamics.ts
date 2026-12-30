@@ -66,7 +66,7 @@ function targetWeights(cues: readonly PhonemeCue[], frames: readonly WeightFrame
 
 export type LipDynamicsSample = { weights: Record<string, number>; cueIndex: number; hardClosure: boolean };
 
-export function createLipDynamicsSampler(cues: readonly PhonemeCue[], frames: readonly WeightFrame[]) {
+function createLipDynamicsSampler(cues: readonly PhonemeCue[], frames: readonly WeightFrame[]) {
   const keys = keysFor(frames);
   let state: State = { tick: 0, weights: Object.fromEntries(keys.map((key) => [key, 0])), velocity: Object.fromEntries(keys.map((key) => [key, 0])) };
   const reset = () => { state = { tick: 0, weights: Object.fromEntries(keys.map((key) => [key, 0])), velocity: Object.fromEntries(keys.map((key) => [key, 0])) }; };
@@ -167,4 +167,3 @@ export function applyPreparedLipDynamics<T extends Result>(result: T, root: Root
   return next;
 }
 
-export const lipDynamicsConstants = Object.freeze({ fixedStepS: STEP_S, naturalFrequency: NATURAL_FREQUENCY, timeConstantS: 1 / NATURAL_FREQUENCY, shortCueThresholdS: SHORT_CUE_S, ppClosureCompletePhase: 0 });

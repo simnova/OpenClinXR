@@ -10,7 +10,6 @@ export {
   SEATED_CLIP_NAME,
   seatedActorWorldPosition,
   seatedVerticalOffsetForSeatHeight,
-  STANDING_CLIP_NAME,
   SUPINE_CLIP_NAME,
   supineActorWorldPosition,
   supineVerticalOffsetSeed,

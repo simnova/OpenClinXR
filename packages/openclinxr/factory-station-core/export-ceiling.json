@@ -1,4 +1,4 @@
 {
-  "ceiling": 40,
+  "ceiling": 39,
   "notes": "39 -> 40 on 2026-12-19 (F1): RecipeParamPickView published from ./recipe-graph, consumed outside the package by the recipe tools (tools/openclinxr/recipe-graph/types.ts) for saved-case pick metadata."
 }

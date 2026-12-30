@@ -12,7 +12,7 @@ export { loadParityHdri } from "./parity/parity-hdri.js";
 export { applyClothPhysical, applyEyePhysical, applySkinPhysical, DEFAULT_SSS_WRAP } from "./parity/parity-materials.js";
 export { buildParityPipeline } from "./parity/parity-pipeline.js";
 export type { EntrySpec, LabBootTarget } from "./parity/parity-routing.js";
-export { dispatchLabBoot, isParitySpec } from "./parity/parity-routing.js";
+export { dispatchLabBoot } from "./parity/parity-routing.js";
 export { applyParityShadow } from "./parity/parity-shadow.js";
 export { updateSssViewUniforms } from "./parity/parity-sss-uniforms.js";
 export { attachParityStrandHair, installParitySwatchCard, settleParityStrandHair } from "./parity/parity-strand-hair.js";

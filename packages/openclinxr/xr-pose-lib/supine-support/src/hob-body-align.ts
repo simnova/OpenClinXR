@@ -141,7 +141,7 @@ export function alignSupineHeadToPillow(
  * Match head bone to the live pillow in world XYZ (#171 inclined HOB).
  * XZ-only left the head ~0.3–0.4 m above a raised pillow after tip + sink lift.
  */
-export function alignSupineHeadToPillowWorld(
+function alignSupineHeadToPillowWorld(
   humanoidRoot: Object3D,
   pillowWorld: { x: number; y: number; z: number },
 ): { deltaX: number; deltaY: number; deltaZ: number } {
@@ -152,7 +152,7 @@ export function alignSupineHeadToPillowWorld(
  * Head→pillow with optional Y blend. yBlend=1 is full XYZ; yBlend=0 is XZ-only.
  * Rigid whole-body tip cannot put head on pillow AND keep feet on the seat; blend trades both.
  */
-export function alignSupineHeadToPillowSoft(
+function alignSupineHeadToPillowSoft(
   humanoidRoot: Object3D,
   pillowWorld: { x: number; y: number; z: number },
   yBlend: number,

@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from "three";
 import { Bone } from "three";
 import { describe, expect, it } from "vitest";
-import { applyDialogueVisemeTimelineToRoot } from "@openclinxr/xr-dialogue/viseme-runtime";
+import { applyNamedSpeechVisemes } from "@xr-dialogue-lib/viseme-runtime";
 
 const TARGETS = [
   "viseme_sil",
@@ -88,8 +88,8 @@ describe("viseme runtime index parity", () => {
       const input = silent
         ? { phonemeSequence: ["sil"], progress: 0 }
         : { phonemeSequence: ["sil", "a", "e", "o", "u"], progress: frame / 29 };
-      const realResult = applyDialogueVisemeTimelineToRoot(real.root, input);
-      const structuralResult = applyDialogueVisemeTimelineToRoot(structural.root, input);
+      const realResult = applyNamedSpeechVisemes({ root: real.root, activeSpeech: { phonemeSequence: input.phonemeSequence, startedAtMs: 0, durationMs: 1000 } }, input.progress * 1000);
+      const structuralResult = applyNamedSpeechVisemes({ root: structural.root, activeSpeech: { phonemeSequence: input.phonemeSequence, startedAtMs: 0, durationMs: 1000 } }, input.progress * 1000);
       expect(structuralResult.appliedMeshCount).toBe(realResult.appliedMeshCount);
       expect(structuralResult.jawBonesTouched).toBe(realResult.jawBonesTouched);
       expect(structural.meshes.map((mesh) => [...mesh.morphTargetInfluences])).toEqual(

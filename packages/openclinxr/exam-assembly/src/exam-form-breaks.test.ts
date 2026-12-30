@@ -1,6 +1,6 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-import { advanceExamFormRunBreak, advanceExamFormRunStation, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, nextExamFormRunStation, parseExamFormRunState, resumeExamFormRun, startExamFormRun, tickExamFormRunClock } from "@openclinxr/exam-assembly";
+import { advanceExamFormRunBreak, advanceExamFormRunStation, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, nextExamFormRunStation, resumeExamFormRun, startExamFormRun, tickExamFormRunClock } from "@openclinxr/exam-assembly";
 
 /** Step 2 CS-style occupied break: 10 minutes. */
 const STEP2CS_BREAK_SECONDS = 600;
@@ -229,8 +229,8 @@ describe("exam-form break phases", () => {
       completed.queue.breakWindows[0]!.endsAtSecond + completed.queue.stationQueue[2]!.timing.doorway.durationSeconds,
     );
 
-    expect(() => parseExamFormRunState("{")).toThrow(/not JSON/);
-    expect(() => parseExamFormRunState(JSON.stringify({ examRunId: "x" }))).toThrow(/examEquivalenceGate/);
+    expect(() => resumeExamFormRun("{")).toThrow(/not JSON/);
+    expect(() => resumeExamFormRun(JSON.stringify({ examRunId: "x" }))).toThrow(/examEquivalenceGate/);
   });
 
   it("keeps the occupied break until form time reaches the window end, then advances station 4 exactly once", () => {

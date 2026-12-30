@@ -166,7 +166,7 @@ export function defaultExamFormRunPhase(): ExamFormRunActivePhase {
 }
 
 
-export function parseExamFormRunState(serialized: string): ExamFormRunState {
+function parseExamFormRunState(serialized: string): ExamFormRunState {
   let parsed: unknown;
   try {
     parsed = JSON.parse(serialized);

@@ -1,5 +1,5 @@
 /** Public interface of @xr-pose-lib/supine-support, a part of @openclinxr/xr-pose. */
-export { alignSupineHeadToPillow, alignSupineHeadToPillowSoft, alignSupineHeadToPillowWorld, captureSupineRestHeadReference, centerSupineBodyOnDeck, clearSupineRestHeadReference, holdSupinePlantFrame, liftSupineBodyAboveDeck, lowerSupineBodyOntoDeck, reapplySupineRestHeadToStoredPillow, settleSupineFloatOntoDeck } from "./hob-body-align.js";
+export { alignSupineHeadToPillow, captureSupineRestHeadReference, centerSupineBodyOnDeck, clearSupineRestHeadReference, holdSupinePlantFrame, liftSupineBodyAboveDeck, lowerSupineBodyOntoDeck, reapplySupineRestHeadToStoredPillow, settleSupineFloatOntoDeck } from "./hob-body-align.js";
 export { measureBackToDeckGap, measureHeadPillowGapMeters, measurePelvisOnSeat, measureSeatClearanceMeters, readBackSectionPlane, settleSupineOntoBackSection, settleSupineOntoBackSectionPreservingSeat } from "./hob-contact-metrics.js";
 export { findSupineBone, raiseSupineFeetOntoSeat, reapplyStoredSupineFootFlex } from "./hob-extremity-flex.js";
 export { collectJointNames, findBonesBySanitisedName, resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";

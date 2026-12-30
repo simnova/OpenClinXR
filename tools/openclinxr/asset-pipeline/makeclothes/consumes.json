@@ -88,10 +88,6 @@
     "entrypoint": "./viseme-runtime",
     "names": [
       {
-        "name": "applyDialogueVisemeTimelineToRoot",
-        "kind": "runtime"
-      },
-      {
         "name": "applyJawOpenToRoot",
         "kind": "runtime"
       },

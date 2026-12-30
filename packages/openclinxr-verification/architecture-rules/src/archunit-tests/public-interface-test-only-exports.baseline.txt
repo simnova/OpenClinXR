@@ -1,4 +1,42 @@
-# Clause A test-only published symbols: imported by tests, by no non-test file.
-# Shrink-only exact baseline (2026-12-27 IS85 landing): a row here that stops
-# violating fails as stale; a violating row absent here fails as new. Keyed by
-# package + symbol (never subpath). Remove a row in the same change that fixes it.
+# Clause A test-only published symbols, following re-exports (RI25 enforced
+# reading): imported by tests, by no non-test file, and passing a name on
+# through a re-export does not count as a use. Shrink-only exact baseline:
+# a row here that stops violating fails as stale; a violating row absent
+# here fails as new. Keyed by package + symbol (never subpath). Each row is
+# a FEATURE WITHOUT A USER (see the RI25 result): a working, tested feature
+# no screen or command uses in production yet, waiting for a real use.
+# Remove a row in the same change that gives it a production consumer and
+# deletes it here.
+@exam-assembly-lib/exam-form-breaks | advanceExamFormRunBreak
+@exam-assembly-lib/exam-form-breaks | resumeExamFormRun
+@openclinxr/exam-assembly | advanceExamFormRunBreak
+@openclinxr/exam-assembly | assembleExamFormWithPinnedEncounterBundles
+@openclinxr/exam-assembly | resumeExamFormRun
+@openclinxr/session-state | createActorInteractionRouteMessage
+@openclinxr/session-state | createActorInteractionRoutedMessage
+@openclinxr/session-state | createSessionStateClinicalEventMessage
+@openclinxr/session-state | createSessionStateSnapshotMessage
+@openclinxr/session-state | createSpatialActorTransformMessage
+@openclinxr/session-state | evaluateSessionStateWebSocketMessageDesign
+@openclinxr/station-humanoid-lod | applyRegionalUpgrade
+@openclinxr/ui-route-admin | facultyCompileLockIdentityMoved
+@openclinxr/ui-route-admin | mergeFacultyCompileLockRows
+@openclinxr/xr-pose | settleSupineOntoBackSection
+@openclinxr/xr-sync-server | replayConversationTrace
+@session-state-lib/session-messaging | createActorInteractionRouteMessage
+@session-state-lib/session-messaging | createActorInteractionRoutedMessage
+@session-state-lib/session-messaging | createSessionStateClinicalEventMessage
+@session-state-lib/session-messaging | createSessionStateSnapshotMessage
+@session-state-lib/session-messaging | createSpatialActorTransformMessage
+@session-state-lib/session-messaging | evaluateSessionStateWebSocketMessageDesign
+@station-humanoid-lod-lib/regional-upgrade | applyRegionalUpgrade
+@ui-route-admin-lib/env-queue | facultyCompileLockIdentityMoved
+@ui-route-admin-lib/env-queue | mergeFacultyCompileLockRows
+@xr-capacity-lib/controller | INVENTORY
+@xr-capacity-lib/stage1-audio | DUPLEX_WORKLET_SOURCE
+@xr-capacity-lib/witnessed-audio | WITNESS_WORKLET_SOURCE
+@xr-capacity-lib/witnessed-audio | WitnessedAudioPreparationError
+@xr-capacity-lib/witnessed-shell | gradeWitnessedCohort
+@xr-pose-lib/supine-support | settleSupineOntoBackSection
+@xr-scene-lib/subject-lab | SKIN_IOR
+@xr-sync-server-lib/conversation-trace | replayConversationTrace

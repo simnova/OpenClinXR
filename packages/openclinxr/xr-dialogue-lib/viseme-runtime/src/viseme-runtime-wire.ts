@@ -31,20 +31,18 @@ import { applyPreparedLipDynamics } from "@xr-dialogue-lib/viseme-core";
 import { applyLipBoneRoundingToRoot } from "@xr-dialogue-lib/viseme-core";
 import { applyLipPurseToRoot } from "@xr-dialogue-lib/viseme-core";
 import { applyUpperLipRaiseToRoot } from "@xr-dialogue-lib/viseme-core";
-export { JAW_TEETH_GAIN, LIP_VISEME_GAIN } from "@xr-dialogue-lib/viseme-core";
+export { JAW_TEETH_GAIN } from "@xr-dialogue-lib/viseme-core";
 export {
   attachBakedCuesToSpeech,
-  bakedCuesDurationMs,
   loadBakedMouthCuesForUtterance,
   mouthCuesToPhonemeCues,
   type BakedMouthCuesLoad,
   type MouthCuesDocument,
 } from "@xr-dialogue-lib/cue-prep";
-export { resolveMorphIndex } from "@xr-dialogue-lib/viseme-core";
 export { JAW_OPEN_TEETH_CLEAR_RADIANS, type PhonemeCue } from "@xr-dialogue-lib/viseme-core";
 import { mapDialoguePhonemesToCues } from "@xr-dialogue-lib/viseme-core";
 import { actorRigIndex } from "@xr-dialogue-lib/viseme-core";
-export { mapDialoguePhonemeToArkit, mapDialoguePhonemesToCues } from "@xr-dialogue-lib/viseme-core";
+export { mapDialoguePhonemesToCues } from "@xr-dialogue-lib/viseme-core";
 
 export type MorphRootLike = {
   traverse: (callback: (object: unknown) => void) => void;

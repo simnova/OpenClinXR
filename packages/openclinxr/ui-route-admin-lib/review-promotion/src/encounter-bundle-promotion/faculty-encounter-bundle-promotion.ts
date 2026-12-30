@@ -94,13 +94,6 @@ export function collectFacultyEncounterBundleAttestations(
   return rows;
 }
 
-export function learnerLaunchHref(bundleId: string): string {
-  return `/runtime/asset-bundles/${encodeURIComponent(bundleId)}`;
-}
-
-export const FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH = "/faculty/encounter-bundle-promotion";
-export const FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH = "/faculty/encounter-bundle-promotion/preview";
-
 export function defaultFacultyEncounterBundlePromotionSelection(
   scenarioId: string,
   stationId: string,

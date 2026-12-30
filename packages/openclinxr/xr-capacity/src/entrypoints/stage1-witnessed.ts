@@ -8,5 +8,5 @@ export type { WitnessedStage1Metadata } from "@xr-capacity-lib/witnessed-shell";
 export { WitnessedAudioPreparationError } from "@xr-capacity-lib/witnessed-audio";
 export type { WitnessedAudioRecord, PrepareWitnessedAudioOptions, WitnessCounters, AudioCounters } from "@xr-capacity-lib/witnessed-audio";
 export { WitnessRecorder } from "@xr-capacity-lib/witnessed-audio";
-export { IMMUTABLE_TARGET_WORKLET_SHA256, WITNESSED_PROTOCOL_SHA256, gradeWitnessedCohort, gradeWitnessedRun, parseWitnessedStage1Record } from "@xr-capacity-lib/witnessed-shell";
+export { gradeWitnessedCohort, gradeWitnessedRun, parseWitnessedStage1Record } from "@xr-capacity-lib/witnessed-shell";
 export type { WitnessedStage1Record, WitnessedStage1Release } from "@xr-capacity-lib/witnessed-shell";

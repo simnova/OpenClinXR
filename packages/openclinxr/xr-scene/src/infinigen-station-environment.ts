@@ -34,10 +34,7 @@ export {
 } from "./infinigen-room-primitive-materials.js";
 export {
   collectActorWorldBoxes,
-  collectDoorLeafWorldBoxes,
   deriveInteriorPreviewCamera,
-  isDoorLeafOccluderName,
-  lookRayHitsAabb,
 } from "@xr-scene-lib/infinigen-room";
 export type { InteriorPreviewCamera, Vec3Tuple, WorldBoxTuple } from "@xr-scene-lib/infinigen-room";
 
@@ -47,7 +44,7 @@ import { reanchorWallFixturesToRoom } from "@xr-scene-lib/infinigen-room";
 
 export { resolveInfinigenEnvironmentAsset } from "@xr-scene-lib/infinigen-room";
 export { hideProceduralShellMeshes, positionInfinigenRoom } from "@xr-scene-lib/infinigen-room";
-export { measureRoomInteriorPlanes, reanchorWallFixturesToRoom, type MeasuredWallPlane } from "@xr-scene-lib/infinigen-room";
+export { reanchorWallFixturesToRoom } from "@xr-scene-lib/infinigen-room";
 
 export type InfinigenEnvironmentStatus = {
   environmentId: string;

@@ -6,7 +6,6 @@
  * makeclothes tongue tool binds it beside applyJawOpenToRoot.
  */
 export {
-  applyDialogueVisemeTimelineToRoot,
   applyJawOpenToRoot,
   JAW_TEETH_GAIN,
 } from "@xr-dialogue-lib/viseme-runtime";

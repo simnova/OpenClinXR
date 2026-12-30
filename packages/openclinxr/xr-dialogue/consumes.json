@@ -111,11 +111,6 @@
         "via": "own-test"
       },
       {
-        "name": "buildPhonePlan",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "SttWord",
         "kind": "type",
         "via": "own-test"
@@ -146,13 +141,7 @@
   {
     "provider": "@openclinxr/xr-dialogue",
     "entrypoint": "./viseme-runtime",
-    "names": [
-      {
-        "name": "applyDialogueVisemeTimelineToRoot",
-        "kind": "runtime",
-        "via": "own-test"
-      }
-    ]
+    "names": []
   },
   {
     "provider": "@openclinxr/xr-dialogue",

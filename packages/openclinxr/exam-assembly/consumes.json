@@ -205,10 +205,6 @@
         "kind": "type"
       },
       {
-        "name": "ExamStationEncounterBundlePinNotEvidenceFor",
-        "kind": "type"
-      },
-      {
         "name": "PromotedEncounterBundleRuntimeEligibility",
         "kind": "type"
       }
@@ -386,10 +382,6 @@
       },
       {
         "name": "occupiedBreakAfterStation",
-        "kind": "runtime"
-      },
-      {
-        "name": "parseExamFormRunState",
         "kind": "runtime"
       },
       {
