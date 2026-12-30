@@ -14,6 +14,14 @@ import { describe, expect, it, vi } from "vitest";
 import { buildAdminGraphqlEndpoint, createAdminControlPlaneClient } from "@openclinxr/ui-route-shared";
 
 describe("admin control-plane API client", () => {
+  it("discovers the room from the configured API", async () => {
+    const room = { enabled: true, wsUrl: "wss://api.example.org/exam-room" };
+    const fetcher = vi.fn(async () => Response.json(room));
+    const client = createAdminControlPlaneClient({ baseUrl: "https://api.example.org/", fetch: fetcher });
+    expect(await client.getExamRoom?.()).toEqual(room);
+    expect(fetcher).toHaveBeenCalledWith("https://api.example.org/exam-room", expect.objectContaining({ method: "GET" }));
+  });
+
   it("builds the Apollo endpoint from the same base URL as fetch-backed GraphQL requests", () => {
     expect(buildAdminGraphqlEndpoint("http://127.0.0.1:3001/")).toBe("http://127.0.0.1:3001/admin/graphql");
     expect(buildAdminGraphqlEndpoint("")).toBe("/admin/graphql");

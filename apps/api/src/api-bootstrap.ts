@@ -1,3 +1,4 @@
+import { routeById } from "@openclinxr/rest/route-catalog";
 import { join } from "node:path";
 import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 import type { ExamForm } from "@openclinxr/exam-assembly";
@@ -119,7 +120,7 @@ export type BunServerConfigOptions = {
 
 /** Env bag for the scripted-replies setting (OPENCLINXR_SCRIPTED_REPLIES). */
 /** Path prefix the shared exam room lives under on the API host. */
-export const EXAM_ROOM_PATH_PREFIX = "/exam-room";
+export const EXAM_ROOM_PATH_PREFIX = routeById("get-exam-room").path;
 
 /** Env bag for the shared exam-room hosting switches. */
 export type ExamRoomEnvironment = Readonly<{
@@ -328,7 +329,7 @@ function defaultApplicationServicesFactory(context: ApiStartupContext, scriptedR
     realtimeVoiceGatewayPosture: context.realtimeVoiceGatewayPosture,
     apiProtocolPosture: context.apiProtocolPosture,
     scriptedReplies,
-  });
+  }, examRoomEnabled(process.env));
   return {
     app,
     fetch: (request) => app.app.fetch(request),

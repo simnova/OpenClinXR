@@ -6,6 +6,7 @@ const localApiTarget = "http://localhost:3000";
 export function createOpenClinXrApiProxy(apiTarget = process.env['OPENCLINXR_API_PROXY_TARGET'] ?? localApiTarget) {
   const recipeApiTarget = `http://127.0.0.1:${process.env['RECIPE_PORT'] ?? "8787"}`;
   return Object.freeze({
+    "/exam-room": localApiProxyTarget(apiTarget),
     "/health": localApiProxyTarget(apiTarget),
     "/providers": localApiProxyTarget(apiTarget),
     "/runtime": localApiProxyTarget(apiTarget),

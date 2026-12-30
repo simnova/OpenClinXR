@@ -74,6 +74,7 @@ export type ScenarioReviewGatePanelProps = {
    * can be tried with stand-in people and room.
    */
   xrBaseUrl?: string | undefined;
+  wsUrl?: string | null | undefined;
   /**
    * RV1: supplied by the case page from the faculty case's actor ages when
    * any actor is under 18. The server enforces the pediatrician statement
@@ -195,6 +196,7 @@ export function ScenarioReviewGatePanel({
   assetsNotPrepared,
   builtBundleLine,
   xrBaseUrl,
+  wsUrl,
   clinicalPediatricianRequired,
 }: ScenarioReviewGatePanelProps): ReactElement {
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -433,7 +435,7 @@ export function ScenarioReviewGatePanel({
     .filter((dimension) => gateDisplays[dimension] !== "approved")
     .map((dimension) => formatPlainLabel(dimension));
   // The labels alone do not prove current decisions: wait for the history.
-  const tryCaseInRoomUrl = facultyReviewComplete && history !== null ? buildTryCaseInRoomUrl(xrBaseUrl, scenario.scenarioId) : null;
+  const tryCaseInRoomUrl = facultyReviewComplete && history !== null ? buildTryCaseInRoomUrl(xrBaseUrl, scenario.scenarioId, wsUrl) : null;
   const facultyReviewStatusText = facultyReviewComplete
     ? assetsNotPrepared === true
       ? tryCaseInRoomUrl !== null

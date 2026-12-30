@@ -8,7 +8,7 @@
  * the address unusable, and the case id is encoded — no token or
  * secret ever goes into the address.
  */
-export function buildTryCaseInRoomUrl(xrBaseUrl: string | undefined, scenarioId: string): string | null {
+export function buildTryCaseInRoomUrl(xrBaseUrl: string | undefined, scenarioId: string, wsUrl?: string | null): string | null {
   const base = xrBaseUrl?.trim() ?? "";
   const id = scenarioId.trim();
   if (base.length === 0 || id.length === 0) {
@@ -29,7 +29,13 @@ export function buildTryCaseInRoomUrl(xrBaseUrl: string | undefined, scenarioId:
   if (!url.pathname.endsWith("/")) {
     url.pathname = `${url.pathname}/`;
   }
-  return `${url.origin}${url.pathname}?scenarioId=${encodeURIComponent(id)}`;
+  const link = `${url.origin}${url.pathname}?scenarioId=${encodeURIComponent(id)}`;
+  if (wsUrl === undefined) return link;
+  if (!wsUrl || !URL.canParse(wsUrl)) return null;
+  const room = new URL(wsUrl);
+  if ((room.protocol !== "ws:" && room.protocol !== "wss:") || room.username || room.password ||
+      room.search || room.hash || room.pathname !== "/exam-room") return null;
+  return `${link}&encounterSync=${encodeURIComponent(room.href)}`;
 }
 
 /** An approved case whose four review decisions are all approved. */

@@ -14,6 +14,16 @@ describe("buildTryCaseInRoomUrl", () => {
     );
   });
 
+  it("carries only the case and a clean room address", () => {
+    const base = "https://xr.example.org";
+    const room = "wss://api.example.org:444/exam-room";
+    const link = new URL(buildTryCaseInRoomUrl(base, "case&one", room) ?? "");
+    expect([...link.searchParams]).toEqual([["scenarioId", "case&one"], ["encounterSync", room]]);
+    for (const invalid of [null, "bad", "https://api.example.org/exam-room", "ws://user@host/exam-room", `${room}?key=x`, `${room}#fragment`, `${room}/other`]) {
+      expect(buildTryCaseInRoomUrl(base, "case", invalid)).toBeNull();
+    }
+  });
+
   it("accepts only http and https room addresses", () => {
     expect(buildTryCaseInRoomUrl(undefined, "case_one_v1")).toBeNull();
     expect(buildTryCaseInRoomUrl("", "case_one_v1")).toBeNull();

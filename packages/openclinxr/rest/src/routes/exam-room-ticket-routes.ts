@@ -23,7 +23,15 @@ function isTicketPurpose(value: unknown): value is ExamRoomTicketPurpose {
 export function registerExamRoomTicketRoutes(
   app: Hono<{ Variables: ApiAppVariables }>,
   ctx: ApiAppContext,
+  enabled = false,
 ): void {
+  const path = routeById("get-exam-room").path;
+  app.get(path, (context) => {
+    const address = new URL(path, context.req.url);
+    address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
+    return context.json({ enabled, wsUrl: enabled ? address.href : null });
+  });
+
   app.post(routeById("create-exam-room-ticket").path, async (context) => {
     const body: unknown = await readJsonBody(context);
     if (!isRecord(body)) {

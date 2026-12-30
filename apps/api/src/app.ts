@@ -44,11 +44,12 @@ export function createComposedApiApp(
   runtime: ScenarioRuntime = createDefaultScenarioRuntime(),
   persistence: ApiPersistenceSink = {},
   options: ApiAppOptions = {},
+  roomEnabled = false,
 ): ComposedApiApp {
   return ApiApplication.create()
     .withContext(runtime, persistence, options)
     .withCoreMiddleware()
-    .withRoutes(registerAllRoutes)
+    .withRoutes((app, ctx) => registerAllRoutes(app, ctx, roomEnabled))
     .build();
 }
 
@@ -111,7 +112,7 @@ function registerHealthDiagnostics(app: ApiApp): void {
 }
 
 /** Route registration surface — one line per domain (routes still inline here are mid-migration). */
-function registerAllRoutes(app: ApiApp, ctx: ApiAppContext): void {
+function registerAllRoutes(app: ApiApp, ctx: ApiAppContext, roomEnabled: boolean): void {
   const repoRootProvider: RepoRootProvider = { repoRoot };
   registerHealthDiagnostics(app);
   registerPlatformRoutes(app, ctx);
@@ -123,7 +124,7 @@ function registerAllRoutes(app: ApiApp, ctx: ApiAppContext): void {
   registerAuthoringRoutes(app, ctx);
   registerDialogueSeedAuthoringRoutes(app, ctx);
   registerCapabilityJobRoutes(app, ctx);
-  registerExamRoomTicketRoutes(app, ctx);
+  registerExamRoomTicketRoutes(app, ctx, roomEnabled);
   registerExamCodeRoutes(app, ctx);
   registerSessionRoutes(app, ctx);
   registerEncounterSessionRoutes(app, ctx);

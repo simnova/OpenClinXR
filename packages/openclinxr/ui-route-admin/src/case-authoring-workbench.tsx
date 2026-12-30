@@ -54,6 +54,7 @@ const { TextArea } = Input;
 
 /** Minimal server client surface for authored-scenario persistence (supplied by the app shell). */
 export type CaseAuthoringApiClient = {
+  getExamRoom?(): Promise<{ enabled: boolean; wsUrl: string | null }>;
   saveAuthoredScenario: (scenario: Scenario) => Promise<unknown>;
   listAuthoredScenarios: () => Promise<unknown>;
   getAuthoredScenario: (scenarioId: string) => Promise<unknown>;

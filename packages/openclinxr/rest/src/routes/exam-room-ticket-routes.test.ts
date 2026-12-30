@@ -28,13 +28,13 @@ function stubHostedEnv(overrides: Record<string, string> = {}): void {
   }
 }
 
-function compose(options?: { auth?: { allowDevDefaultIdentity?: boolean } }) {
+function compose(options?: { auth?: { allowDevDefaultIdentity?: boolean } }, enabled = false) {
   return ApiApplication.create()
     .withContext(undefined, {}, options ?? {})
     .withCoreMiddleware()
     .withRoutes((app, ctx) => {
       registerPlatformRoutes(app, ctx);
-      registerExamRoomTicketRoutes(app, ctx);
+      registerExamRoomTicketRoutes(app, ctx, enabled);
     })
     .build();
 }
@@ -65,6 +65,20 @@ function decodePayload(ticket: string): Record<string, unknown> {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("GET /exam-room", () => {
+  it.each([
+    [false, "http://localhost:3456", null],
+    [true, "http://localhost:3456", "ws://localhost:3456/exam-room"],
+    [true, "https://api.example.org", "wss://api.example.org/exam-room"],
+  ] as const)("reports enabled=%s on %s without request parameters", async (enabled, origin, wsUrl) => {
+    stubLocalEnv();
+    const { app } = compose(undefined, enabled);
+    const response = await app.request(`${origin}/exam-room?extra=ignored`, { headers: bearer(FACULTY) });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ enabled, wsUrl });
+  });
 });
 
 describe("POST /exam-room/tickets (local mode)", () => {

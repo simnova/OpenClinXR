@@ -236,6 +236,7 @@ describe("ScenarioReviewGatePanel", () => {
         scenario={complete}
         assetsNotPrepared
         xrBaseUrl="http://localhost:5173"
+        wsUrl="ws://localhost:3000/exam-room"
         submitScenarioReview={vi.fn() as never}
         listScenarioReviewDecisions={history as never}
       />,
@@ -245,7 +246,7 @@ describe("ScenarioReviewGatePanel", () => {
       "Faculty review complete. You can try the case now with a stand-in patient and room; the team still has to prepare the real ones.",
     )).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Try this case in the room" });
-    expect(link).toHaveAttribute("href", "http://localhost:5173/?scenarioId=peds_asthma_parent_anxiety_v1");
+    expect(link).toHaveAttribute("href", "http://localhost:5173/?scenarioId=peds_asthma_parent_anxiety_v1&encounterSync=ws%3A%2F%2Flocalhost%3A3000%2Fexam-room");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
   });

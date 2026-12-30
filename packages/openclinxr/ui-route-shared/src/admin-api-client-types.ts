@@ -131,6 +131,7 @@ export type FacultyCompileLockClient = {
 };
 
 export type AdminControlPlaneClient = {
+  getExamRoom?(): Promise<{ enabled: boolean; wsUrl: string | null }>;
   getStep2CsSeedBlueprint(): Promise<ExamBlueprint>;
   getStep2CsSeedBlueprintReadiness(): Promise<BlueprintScenarioReadiness>;
   getStep2CsSeedTimingPlan(): Promise<ExamTimingPlan>;
