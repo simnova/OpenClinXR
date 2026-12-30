@@ -233,6 +233,79 @@ describe("exam-form break phases", () => {
     expect(() => parseExamFormRunState(JSON.stringify({ examRunId: "x" }))).toThrow(/examEquivalenceGate/);
   });
 
+  it("rejects malformed station timing before rebuilding the clock and keeps intact elapsed accounting", () => {
+    const { blueprint, scenarios } = blueprintWithBreaks(4, [2]);
+    let run = createExamFormRun({
+      examRunId: "exam_run_malformed_timing",
+      examFormId: "form_malformed_timing",
+      blueprint,
+      scenarios,
+      breakDurationSeconds: 40,
+    });
+    run = startExamFormRun(run);
+    run = completeStation(run, STATION_SECONDS);
+    run = tickExamFormRunClock(run, STATION_SECONDS + 30);
+    const serialized = JSON.stringify(run);
+
+    const mutate = (mutator: (value: Record<string, unknown>) => void): string => {
+      const value = JSON.parse(serialized) as Record<string, unknown>;
+      mutator(value);
+      return JSON.stringify(value);
+    };
+
+    expect(() =>
+      parseExamFormRunState(mutate((value) => {
+        delete (value["queue"] as Record<string, unknown>)["stationQueue"];
+      })),
+    ).toThrow(/queue\.stationQueue must be an array/);
+    expect(() =>
+      parseExamFormRunState(mutate((value) => {
+        (value["queue"] as Record<string, unknown>)["stationQueue"] = {};
+      })),
+    ).toThrow(/queue\.stationQueue must be an array/);
+
+    expect(() =>
+      parseExamFormRunState(mutate((value) => {
+        const queue = value["queue"] as { stationQueue: Array<{ timing: { doorway: Record<string, unknown> } }> };
+        queue.stationQueue[0]!.timing.doorway["startsAtSecond"] = -1;
+      })),
+    ).toThrow(/queue\.stationQueue\[0\]\.timing\.doorway\.startsAtSecond/);
+    expect(() =>
+      parseExamFormRunState(mutate((value) => {
+        const queue = value["queue"] as { stationQueue: Array<{ timing: { doorway: Record<string, unknown> } }> };
+        queue.stationQueue[1]!.timing.doorway["startsAtSecond"] = Number.NaN;
+      })),
+    ).toThrow(/queue\.stationQueue\[1\]\.timing\.doorway\.startsAtSecond/);
+    expect(() =>
+      parseExamFormRunState(mutate((value) => {
+        const queue = value["queue"] as { stationQueue: Array<{ timing: { note: Record<string, unknown> } }> };
+        delete queue.stationQueue[0]!.timing.note["endsAtSecond"];
+      })),
+    ).toThrow(/queue\.stationQueue\[0\]\.timing\.note\.endsAtSecond/);
+    expect(() =>
+      parseExamFormRunState(mutate((value) => {
+        const queue = value["queue"] as { stationQueue: Array<{ timing: { note: Record<string, unknown> } }> };
+        queue.stationQueue[2]!.timing.note["endsAtSecond"] = Number.POSITIVE_INFINITY;
+      })),
+    ).toThrow(/queue\.stationQueue\[2\]\.timing\.note\.endsAtSecond/);
+
+    expect(() =>
+      parseExamFormRunState(mutate((value) => {
+        const queue = value["queue"] as {
+          stationQueue: Array<{ timing: { doorway: Record<string, unknown>; note: Record<string, unknown> } }>;
+        };
+        queue.stationQueue[0]!.timing.doorway["startsAtSecond"] = 20;
+        queue.stationQueue[0]!.timing.note["endsAtSecond"] = 10;
+      })),
+    ).toThrow(/queue\.stationQueue\[0\].*end is before start/);
+
+    const intact = parseExamFormRunState(serialized);
+    expect(intact.clock.formElapsedSecond).toBe(run.clock.formElapsedSecond);
+    expect(intact.clock.stationElapsedSecond).toBe(run.clock.stationElapsedSecond);
+    expect(intact.clock.breakElapsedSecond).toBe(run.clock.breakElapsedSecond);
+    expect(intact.clock.formRemainingSecond).toBe(run.clock.formRemainingSecond);
+  });
+
   it("keeps the occupied break until form time reaches the window end, then advances station 4 exactly once", () => {
     const { blueprint, scenarios } = blueprintWithBreaks(4, [3]);
     let run = createExamFormRun({

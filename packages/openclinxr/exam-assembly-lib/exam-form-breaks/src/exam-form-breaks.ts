@@ -202,6 +202,7 @@ export function parseExamFormRunState(serialized: string): ExamFormRunState {
   }
   queue.totalBreakTimeSeconds = finiteNonNegative(queue.totalBreakTimeSeconds);
   queue.totalFormTimeSeconds = finiteNonNegative(queue.totalFormTimeSeconds ?? queue.totalStationTimeSeconds);
+  validateStationQueue(queue);
   const currentPhase = parseCurrentPhase(parsed["currentPhase"]);
   const breakPhaseTransitions = Array.isArray(parsed["breakPhaseTransitions"])
     ? parsed["breakPhaseTransitions"].filter(isBreakPhaseTransition)
@@ -217,6 +218,48 @@ export function parseExamFormRunState(serialized: string): ExamFormRunState {
     examEquivalenceGate: false,
     notEvidenceFor: examFormRunNotEvidenceFor,
   };
+}
+
+function validateStationQueue(queue: ExamStationRunQueue): void {
+  const stationQueue = (queue as unknown as Record<string, unknown>)["stationQueue"];
+  if (!Array.isArray(stationQueue)) {
+    throw new Error("OpenClinXR exam form run: queue.stationQueue must be an array");
+  }
+  for (let index = 0; index < stationQueue.length; index += 1) {
+    const entry = stationQueue[index] as unknown;
+    if (!isPlainRecord(entry)) {
+      throw new Error(`OpenClinXR exam form run: queue.stationQueue[${index}] must be an object`);
+    }
+    const timing = entry["timing"];
+    if (!isPlainRecord(timing)) {
+      throw new Error(`OpenClinXR exam form run: queue.stationQueue[${index}].timing must be an object`);
+    }
+    const doorway = timing["doorway"];
+    if (!isPlainRecord(doorway)) {
+      throw new Error(`OpenClinXR exam form run: queue.stationQueue[${index}].timing.doorway must be an object`);
+    }
+    const note = timing["note"];
+    if (!isPlainRecord(note)) {
+      throw new Error(`OpenClinXR exam form run: queue.stationQueue[${index}].timing.note must be an object`);
+    }
+    const startsAtSecond = doorway["startsAtSecond"];
+    if (typeof startsAtSecond !== "number" || !Number.isFinite(startsAtSecond) || startsAtSecond < 0) {
+      throw new Error(
+        `OpenClinXR exam form run: queue.stationQueue[${index}].timing.doorway.startsAtSecond must be a finite nonnegative number`,
+      );
+    }
+    const endsAtSecond = note["endsAtSecond"];
+    if (typeof endsAtSecond !== "number" || !Number.isFinite(endsAtSecond) || endsAtSecond < 0) {
+      throw new Error(
+        `OpenClinXR exam form run: queue.stationQueue[${index}].timing.note.endsAtSecond must be a finite nonnegative number`,
+      );
+    }
+    if (endsAtSecond < startsAtSecond) {
+      throw new Error(
+        `OpenClinXR exam form run: queue.stationQueue[${index}] timing end is before start (doorway.startsAtSecond=${startsAtSecond}, note.endsAtSecond=${endsAtSecond})`,
+      );
+    }
+  }
 }
 
 function parseCurrentPhase(value: unknown): ExamFormRunActivePhase {
