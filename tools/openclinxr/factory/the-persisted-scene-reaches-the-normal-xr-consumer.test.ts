@@ -26,12 +26,12 @@ import * as caseSourceModule from "./scene-closure-case-source.js";
  *    bundle was the ED bundle, ED `scenarioId` and ED cast together. That is the RED below.
  *
  * 2. INSIDE THE CONSTRUCTOR, a scenario id alone was not enough. `castFromScenarioBank`
- *    (`packages/openclinxr/asset-registry/src/actor-casting.ts:294`) resolves through a
+ *    (`packages/openclinxr/asset-registry/src/actor-casting.ts`) resolves through a
  *    module-level `scenarioBank.find()` and returns `[]` for an id the bank does not carry, and
- *    `resolveBundleCastActorIds` (`.../cast-actor-ids.ts:43-50`) then substitutes the ED literals.
- *    `apps/ui-xr/src/main.ts:650-652` passes an id and nothing else, so it hits this one and gets a
+ *    `resolveBundleCastActorIds` (`.../cast-actor-ids.ts`) then substitutes the ED literals.
+ *    `apps/ui-xr/src/main.ts` passes an id and nothing else, so it hits this one and gets a
  *    bundle whose only correct field is `scenarioId` — while `describeRuntimeBundleScenarioMatch`
- *    (`packages/openclinxr/xr-pose/src/actor-floor-composition.ts:191`) compares scenario ids only
+ *    (`packages/openclinxr/xr-pose/src/actor-floor-composition.ts`) compares scenario ids only
  *    and reports `matches: true`. The mismatch was silent.
  *
  * Every clause below therefore reads the SERVED BUNDLE. Asserting on a planner helper would prove
@@ -47,11 +47,11 @@ import * as caseSourceModule from "./scene-closure-case-source.js";
  * `GET /runtime/asset-bundles/:bundleId`, the route that resolves the authored scenario through the
  * existing `ScenarioCatalogPort`/`resolveScenarioById` and hands it to
  * `createEdChestPainLocalLearnerRuntimeAssetBundle` — the SAME constructor
- * `apps/ui-xr/src/main.ts:650-652` calls. No fixture is edited and no bundle is injected into a
+ * `apps/ui-xr/src/main.ts` calls. No fixture is edited and no bundle is injected into a
  * recorder.
  *
  * NOT TESTED / RESIDUAL, stated rather than implied:
- *   - `apps/ui-xr/src/main.ts:924` reaches this route through
+ *   - `apps/ui-xr/src/main.ts` reaches this route through
  *     `getLearnerRuntimeAssetBundle(bundleId)` (`packages/openclinxr/xr-station-lib/station-api/src/api-client.ts`),
  *     which takes no scenario argument, so the query parameter this slice adds has NO production
  *     caller yet. That client file is outside this card's frozen write roots and is owned by the
@@ -466,7 +466,7 @@ describe("the persisted scene reaches the normal xr consumer", () => {
     const app = createApiApp(undefined, memorySink());
 
     // KNOWN-GOOD COLUMN: the bundle the constructor produces with NO injection — byte for byte what
-    // `apps/ui-xr/src/main.ts:650-652` builds today. Field-by-field equality against the SERVED
+    // `apps/ui-xr/src/main.ts` builds today. Field-by-field equality against the SERVED
     // bundle is what catches a regression the earlier revision shipped, where injecting a resolved
     // fixture silently emptied `equipment` for every case that had not authored a decision.
     for (const scenarioId of [
