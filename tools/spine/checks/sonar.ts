@@ -198,7 +198,7 @@ export const sonarCoverageCheck: Check = {
       }
       if (result.code !== 0) {
         failed.push(pkg.dir);
-        console.log(tailOf(result.output, 15));
+        console.log(tailOf(result.output, 60));
         continue;
       }
       const lcovPath = join(REPO, pkg.dir, "coverage", "lcov.info");

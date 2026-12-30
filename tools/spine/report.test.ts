@@ -76,6 +76,34 @@ describe("extractFailures: vitest", () => {
     expect(first?.detail).toContain("expected 3, received 2");
   });
 
+  it("shows the message of a named error such as a missing element", () => {
+    const sample = [
+      " FAIL  src/panel.test.tsx > panel > shows the digest",
+      "TestingLibraryElementError: Unable to find a label with the text of: Digest",
+    ].join("\n");
+    expect(extractFailures("unit", sample, PACKAGES)[0]?.detail).toContain("Unable to find a label with the text of: Digest");
+  });
+
+  it("names the file and message of an error thrown outside every test", () => {
+    const sample = [
+      "⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯",
+      "",
+      "Vitest caught 1 unhandled error during the test run.",
+      "",
+      "⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯",
+      "ReferenceError: window is not defined",
+      " ❯ listOnTimeout node:internal/timers:605:17",
+      "",
+      'This error originated in "src/page.test.tsx" test file. It doesn\'t mean the error was thrown inside the file itself, but while it was running.',
+      "      Tests  11 passed (11)",
+      "     Errors  1 error",
+    ].join("\n");
+    const failures = extractFailures("sonar-coverage", sample, PACKAGES);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]?.file).toBe("src/page.test.tsx");
+    expect(failures[0]?.detail).toBe("outside any test: ReferenceError: window is not defined");
+  });
+
   it("flags a vitest timeout as timed out", () => {
     const failures = extractFailures("unit", VITEST_SAMPLE, PACKAGES);
     const timeout = failures.find((failure) => failure.test?.includes("timeout"));
