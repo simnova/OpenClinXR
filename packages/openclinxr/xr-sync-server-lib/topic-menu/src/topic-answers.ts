@@ -64,6 +64,25 @@ interface SeedableCast {
   actorIds: readonly string[];
   topicAnswers: TopicAnswer[];
   utteranceFallback: UtteranceFallback | null;
+  /** @GP-R3 the scenario's hidden facts; read only by the boot refusal below. */
+  hiddenFacts: readonly string[];
+}
+
+/**
+ * @GP-R3 True when a playable line quotes one of the scenario's hidden facts:
+ * both normalized the way matchUtterance normalizes learner text, then
+ * whole-word containment, so a line that IS the fact or embeds it refuses —
+ * the room's mirror of the HTTP guardrail (scenario-runtime
+ * context-channel/evaluate.ts channelCarriesHiddenTruth; the room has no
+ * model call, so refusing the only authored path that could speak the fact
+ * is the whole guardrail).
+ */
+function lineCarriesHiddenFact(line: string, hiddenFacts: readonly string[]): boolean {
+  const normalizedLine = ` ${normalizeUtterance(line)} `;
+  return hiddenFacts.some((fact) => {
+    const normalizedFact = normalizeUtterance(fact);
+    return normalizedFact !== "" && normalizedLine.includes(` ${normalizedFact} `);
+  });
 }
 
 export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: unknown): C[] {
@@ -148,6 +167,14 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
         phrases = (rawPhrases as string[]).map((entry) => normalizeUtterance(entry)).filter((entry) => entry !== "");
       }
       if (safety === "responds_from_visible_facts" && line !== null) {
+        // @GP-R3 the one authored path that can speak a hidden fact refuses
+        // boot before any room exists. The message names the seed, never the
+        // fact text (hidden facts stay cast-internal).
+        if (lineCarriesHiddenFact(line, cast.hiddenFacts)) {
+          throw new Error(
+            `bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${seedIndex}] (seed ${seedId.slice(0, 64)}) quotes a hidden fact of its scenario`,
+          );
+        }
         answers.push({ actorId, topicTags: [...(tags as string[])], replyId: `${actorId}:seed:${seedId}`, line, ...(affect === undefined ? {} : { affect: affect as TopicAffect }), phrases });
       }
     }

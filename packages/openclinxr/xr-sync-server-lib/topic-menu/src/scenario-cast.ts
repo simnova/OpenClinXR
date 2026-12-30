@@ -13,7 +13,8 @@
  * Boot refuses (every message names "scenarios" so the refusal is greppable):
  * scenarios without examBlueprint; scenarios.length !== slot count; any
  * scenario whose status is not "approved"; any scenario without a non-empty
- * actors[].actorId roster.
+ * actors[].actorId roster; any actors[].hiddenFacts that is present but not
+ * an array of strings.
  */
 
 import type { CaseEmotionPolicy } from "@openclinxr/conversation-policy";
@@ -63,6 +64,15 @@ export interface ScenarioCast {
   topicAnswers: TopicAnswer[];
   /** C27 scenario-authored fallback line for unmatched free text (null when none). */
   utteranceFallback: UtteranceFallback | null;
+  /**
+   * @GP-R3 the scenario's actors[].hiddenFacts, unioned in roster order.
+   * Cast-internal only: never synced (no schema state carries it), never
+   * traced (the recorded cast whitelists its fields), and never sent to a
+   * model (the room has no model call). Only the boot-time dialogueSeeds
+   * refusal reads it, mirroring the HTTP session route's hidden-truth
+   * guardrail (scenario-runtime context-channel/evaluate.ts).
+   */
+  hiddenFacts: string[];
 }
 
 function readStringArray(value: unknown, path: string): string[] {
@@ -112,6 +122,7 @@ function castForScenario(value: unknown, index: number): ScenarioCast {
   }
   const actorIds: string[] = [];
   const castActors: CastVoiceActor[] = [];
+  const hiddenFacts: string[] = [];
   for (const entry of actors) {
     if (!isRecord(entry) || typeof entry["actorId"] !== "string" || (entry["actorId"] as string).length === 0) {
       throw new Error(`bad-scenarios: scenarios[${index}] actors[].actorId must be a non-empty string`);
@@ -124,6 +135,14 @@ function castForScenario(value: unknown, index: number): ScenarioCast {
         : id;
       const opening = typeof entry["openingUtterance"] === "string" ? (entry["openingUtterance"] as string) : "";
       const role = typeof entry["role"] === "string" ? (entry["role"] as string) : "";
+      // @GP-R3 cast-internal hidden facts: absent means none; present but
+      // malformed refuses boot rather than silently dropping the guardrail.
+      const facts = entry["hiddenFacts"] === undefined
+        ? []
+        : readStringArray(entry["hiddenFacts"], `scenarios[${index}] actors[].hiddenFacts`);
+      for (const fact of facts) {
+        if (!hiddenFacts.includes(fact)) hiddenFacts.push(fact);
+      }
       castActors.push({ actorId: id, displayName, role, openingUtterance: opening });
     }
   }
@@ -144,6 +163,7 @@ function castForScenario(value: unknown, index: number): ScenarioCast {
     reviewRubric: readTraceRubric(value["reviewRubric"], index),
     topicAnswers: [],
     utteranceFallback: null,
+    hiddenFacts,
   };
 }
 
