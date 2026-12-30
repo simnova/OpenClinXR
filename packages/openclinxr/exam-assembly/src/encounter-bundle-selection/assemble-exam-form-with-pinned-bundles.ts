@@ -1,5 +1,9 @@
 import { assembleExamForm } from "../assembly.js";
-import type { AssembleExamFormInput, ExamForm } from "@exam-assembly-lib/exam-form-types";
+import type {
+  AssembleExamFormInput,
+  ExamForm,
+  ExamStationSlot,
+} from "@exam-assembly-lib/exam-form-types";
 import { pinExamStationEncounterBundles } from "@exam-assembly-lib/encounter-bundle-pins";
 import type {
   ExamStationBundlePinTarget,
@@ -76,11 +80,21 @@ export function pinTargetsFromAssembledForm(
   input: AssembleExamFormInput,
   form: ExamForm,
 ): ExamStationBundlePinTarget[] {
-  const slotsByOrder = new Map(
-    [...input.blueprint.stationSlots]
-      .sort((left, right) => left.order - right.order || left.slotId.localeCompare(right.slotId))
-      .map((slot) => [slot.order, slot] as const),
-  );
+  // Two slots claiming one order would make the order map silently keep only one of them,
+  // so ambiguous blueprints are refused before any target is built. Detection runs on the
+  // sorted slots so the reported pair is the same regardless of input array order.
+  const slotsByOrder = new Map<number, ExamStationSlot>();
+  for (const slot of [...input.blueprint.stationSlots].sort(
+    (left, right) => left.order - right.order || left.slotId.localeCompare(right.slotId),
+  )) {
+    const conflictingSlot = slotsByOrder.get(slot.order);
+    if (conflictingSlot) {
+      throw new Error(
+        `blueprint station order ${slot.order} is shared by slots ${conflictingSlot.slotId} and ${slot.slotId}: refusing ambiguous bundle pin targets`,
+      );
+    }
+    slotsByOrder.set(slot.order, slot);
+  }
   return form.stationRefs.map((ref) => {
     const slot = slotsByOrder.get(ref.order);
     if (!slot) {
