@@ -12,6 +12,10 @@ import {
 import { REPO } from "../lib.js";
 
 describe("rewriteLcovPaths", () => {
+  it("credits a file of another package to that package", () => {
+    expect(rewriteLcovPaths("SF:../case-approval/src/b.ts", "packages/openclinxr/rest")).toBe("SF:packages/openclinxr/case-approval/src/b.ts");
+  });
+
   it("prefixes relative SF paths with the package dir", () => {
     const out = rewriteLcovPaths("SF:src/index.ts\nDA:1,1", "packages/openclinxr/rest");
     expect(out.split("\n")[0]).toBe("SF:packages/openclinxr/rest/src/index.ts");
@@ -69,6 +73,11 @@ describe("changedPackageNames", () => {
 });
 
 describe("coverageVitestArgs", () => {
+  it("reads source files, so a package tested through its build is credited", () => {
+    const args = coverageVitestArgs({ name: "x", dir: "packages/openclinxr/rest-lib/part", testScript: "vitest run" });
+    expect(args[args.indexOf("--config") + 1]).toBe("../../../../tools/spine/coverage.vitest.config.ts");
+  });
+
   it("always requests v8 lcov into the package coverage dir", () => {
     const args = coverageVitestArgs({ name: "x", dir: "packages/openclinxr/x", testScript: "vitest run" });
     expect(args).toContain("--coverage");

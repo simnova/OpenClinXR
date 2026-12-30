@@ -23,23 +23,27 @@ vi.mock("three", () => {
  * through the mocked three WebGLRenderer and disposes it on unmount, so the
  * test asserts the real teardown contract (renderer.dispose on close).
  */
-const glbCanvasPath = vi.hoisted(() =>
-  decodeURIComponent(new URL("../dist/recipe-graph-glb-canvas.js", import.meta.url).pathname),
-);
-vi.mock(glbCanvasPath, async () => {
-  const React = await import("react");
-  const three = await import("three");
-  function MockRecipeGlbCanvas({ src }: { src: string }): React.ReactElement {
-    React.useEffect(() => {
-      const renderer = new (three.WebGLRenderer as unknown as new () => { dispose: () => void })();
-      return () => {
-        renderer.dispose();
-      };
-    }, []);
-    return React.createElement("canvas", { "data-testid": "mock-glb-canvas", "data-src": src });
-  }
-  return { __esModule: true, default: MockRecipeGlbCanvas, RecipeGlbCanvas: MockRecipeGlbCanvas };
-});
+const glbCanvas = vi.hoisted(() => ({
+  // The built chunk, and its source for the coverage run, which reads packages from src.
+  built: decodeURIComponent(new URL("../dist/recipe-graph-glb-canvas.js", import.meta.url).pathname),
+  source: decodeURIComponent(new URL("./recipe-graph-glb-canvas.tsx", import.meta.url).pathname),
+  mock: async () => {
+    const React = await import("react");
+    const three = await import("three");
+    function MockRecipeGlbCanvas({ src }: { src: string }): React.ReactElement {
+      React.useEffect(() => {
+        const renderer = new (three.WebGLRenderer as unknown as new () => { dispose: () => void })();
+        return () => {
+          renderer.dispose();
+        };
+      }, []);
+      return React.createElement("canvas", { "data-testid": "mock-glb-canvas", "data-src": src });
+    }
+    return { __esModule: true, default: MockRecipeGlbCanvas, RecipeGlbCanvas: MockRecipeGlbCanvas };
+  },
+}));
+vi.mock(glbCanvas.built, glbCanvas.mock);
+vi.mock(glbCanvas.source, glbCanvas.mock);
 
 function singleNodeGraph(output: RecipeNode["outputs"][number]): RecipeGraph {
   const node: RecipeNode = {
