@@ -13,6 +13,7 @@ import {
 } from "../lib.js";
 import {
   NEW_CODE_COVERAGE_MINIMUM_PERCENT,
+  countFilesWithoutData,
   newCodeCoverage,
   parseChangedLines,
   parseSonarExclusionPatterns,
@@ -157,7 +158,7 @@ function manifestOf(dir: string): { name: string; testScript: string } | undefin
   }
 }
 
-const CODE_FILES = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"];
+const CODE_FILES = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.py"];
 
 /**
  * Judge the combined lcov against the lines this diff changed since `base`,
@@ -178,7 +179,10 @@ async function judgeNewCodeCoverage(base: string | undefined, lcovText: string):
   // The runner keeps only the end of very long output; the start would be missing without a word.
   if (diff.output.length >= KEPT_OUTPUT_CHARS) fail("sonar-coverage: the diff is too long to judge; split the change");
   const patterns = parseSonarExclusionPatterns(readFileSync(join(REPO, "sonar-project.properties"), "utf8"));
-  const result = newCodeCoverage(lcovText, parseChangedLines(diff.output), patterns);
+  const changed = parseChangedLines(diff.output);
+  const testPatterns = ["**/test_*.py", "**/*_test.py"];
+  const result = newCodeCoverage(lcovText, changed, [...patterns, ...testPatterns]);
+  countFilesWithoutData(result, changed, (file) => (existsSync(join(REPO, file)) ? readFileSync(join(REPO, file), "utf8") : undefined));
   const codeWithoutData = result.filesWithoutCoverageData;
   if (codeWithoutData.length > 0) {
     console.log(`sonar-coverage: no test loads these files, so they are missing from the percentage below; Sonar counts any code in them as untested: ${codeWithoutData.join(", ")}`);

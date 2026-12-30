@@ -156,7 +156,9 @@ def main() -> int:
     args = parser.parse_args()
     started = time.time()
     args.out.mkdir(parents=True, exist_ok=True)
-    bundle = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    # Tensors and slices only: a full load would run any code stored in the file.
+    with torch.serialization.safe_globals([slice]):
+        bundle = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     vertices = bundle["vertices"].numpy()
     faces = bundle["faces"].numpy()
     treatment: dict = {"mode": args.mode, "pipeline": []}

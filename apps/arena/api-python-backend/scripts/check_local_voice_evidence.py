@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import json
 import pathlib
 import sys
+import tempfile
 from typing import Any
 
 from local_voice_candidates import APPROVED_MODEL_IDS, approved_candidate_metadata, model_storage_name
@@ -203,8 +204,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     payload = collect(args.cache_dir)
     if args.output is not None:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        output = args.output.resolve()
+        roots = [pathlib.Path.cwd().resolve(), pathlib.Path(tempfile.gettempdir()).resolve()]
+        if not any(output.is_relative_to(root) for root in roots):
+            raise SystemExit(f"--output goes under {roots[0]} or {roots[1]}, not {output}")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     json_dump(payload)
     return 0
 
