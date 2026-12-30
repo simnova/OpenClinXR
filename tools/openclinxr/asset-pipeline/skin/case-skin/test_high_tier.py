@@ -20,7 +20,8 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from ops.normal_base import blend_maps, blend_rnm, decode, encode, unit_normals  # noqa: E402
+import high_tier_detail as detail  # noqa: E402
+from ops.normal_base import blend_maps, blend_rnm, encode, unit_normals  # noqa: E402
 
 STEM = "mpfb-peds-nurse-kevin"
 
@@ -214,6 +215,52 @@ class NormalBaseTest(unittest.TestCase):
             assert_unit_normals(self, after)
             self.assertTrue(np.any(np.abs(after.astype(int) - before) > 0),
                             "non-flat base should change the normal map at mix 0.55")
+
+
+class LicenceLabelTest(unittest.TestCase):
+    def test_the_ai_label_reaches_the_manifest(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = synthetic_skin(Path(td) / "src")
+            for flags, want in (([], "CC0-1.0"), (["--licence", "CC0 base; AI-generated"], "CC0 base; AI-generated")):
+                run_ok([sys.executable, "build_high_tier.py", "--src", str(src), "--out", str(Path(td) / "out"),
+                        "--stem", STEM, "--size", "64", *flags])
+                manifest = json.loads((Path(td) / "out" / "manifest.json").read_text())
+                self.assertEqual(manifest["provenance"]["licence"], want)
+
+
+class HighTierDetailTest(unittest.TestCase):
+    def test_tone_follows_the_2k_map_and_fine_detail_follows_the_4k_map(self):
+        fine = np.full((128, 128, 3), 60.0, dtype=np.float32)
+        fine += np.where(np.indices((128, 128)).sum(0) % 2, 5.0, -5.0)[..., None].astype(np.float32)
+        anchor = np.full((64, 64, 3), (150.0, 110.0, 90.0), dtype=np.float32)
+        anchor[:, 32:] += 20.0
+        out = detail.anchor_to_2k(fine, anchor)
+        half = out.reshape(64, 2, 64, 2, 3).mean((1, 3))
+        np.testing.assert_allclose(half[:, :28], anchor[:, :28], atol=0.5)
+        np.testing.assert_allclose(half[:, 36:], anchor[:, 36:], atol=0.5)
+        self.assertAlmostEqual(float(out[:, :56, 0].std()), 5.0, delta=0.3)
+
+    def test_a_pit_darkens_and_a_bump_lightens(self):
+        y, x = np.mgrid[0:128, 0:128].astype(np.float32)
+        height = np.zeros((128, 128), dtype=np.float32)
+        for cx, sign in ((32, -1.0), (96, 1.0)):
+            height += sign * np.exp(-((x - cx) ** 2 + (y - 64) ** 2) / 18.0)
+        down, right = np.gradient(height)
+        relief = unit_normals(np.stack([-right, down, np.ones_like(height)], axis=-1))
+        # The two shapes stand alone, so nothing here is a folded rim.
+        signed = detail.cavity(relief, 5.0)
+        self.assertLess(signed[64, 32], -0.2)
+        self.assertGreater(signed[64, 96], 0.2)
+        skin = np.full((128, 128, 3), 100.0, dtype=np.float32)
+        tinted = detail.tint(skin, signed, 0.1)
+        self.assertLess(tinted[64, 32].max(), 100.0)
+        self.assertGreater(tinted[64, 96].min(), 100.0)
+        self.assertGreater(tinted[64, 32, 0], tinted[64, 32, 2])
+
+    def test_flat_relief_changes_nothing(self):
+        flat = np.zeros((64, 64, 3), dtype=np.float32)
+        flat[..., 2] = 1.0
+        np.testing.assert_array_equal(detail.cavity(flat, 5.0), np.zeros((64, 64)))
 
 
 class BuildHelpTest(unittest.TestCase):
