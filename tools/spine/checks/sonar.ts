@@ -18,6 +18,7 @@ import {
   parseChangedLines,
   parseSonarExclusionPatterns,
 } from "../new-code-coverage.js";
+import { pythonCoverageLcov } from "../python-coverage.js";
 
 /**
  * Coverage generation for the SonarQube Cloud workflow, moved here from the
@@ -256,11 +257,12 @@ export const sonarCoverageCheck: Check = {
     }
     const selected = selectCoveragePackages(packages, affectedNames);
     console.log(`sonar-coverage: ${selected.length} package(s) selected for coverage`);
+    const pythonLcov = await pythonCoverageLcov(ctx.base === undefined ? undefined : ctx.changed);
     if (selected.length === 0) {
       mkdirSync(join(REPO, "coverage"), { recursive: true });
       writeFileSync(join(REPO, "coverage", "lcov.info"), "");
       console.log("sonar-coverage: no affected Vitest packages; wrote an empty coverage/lcov.info");
-      const emptyJudgement = await judgeNewCodeCoverage(ctx.base, "");
+      const emptyJudgement = await judgeNewCodeCoverage(ctx.base, pythonLcov);
       if (emptyJudgement !== undefined) fail(emptyJudgement);
       return;
     }
@@ -299,7 +301,7 @@ export const sonarCoverageCheck: Check = {
     console.log(`sonar-coverage: combined lcov SF records=${records} failedPackages=${failed.length}`);
     // A changed package may have no tests; a full run without a single record means the measuring broke.
     if (records === 0 && affectedNames === undefined) fail("sonar-coverage: no lcov coverage was generated for the selected packages");
-    const judgement = await judgeNewCodeCoverage(ctx.base, merged);
+    const judgement = await judgeNewCodeCoverage(ctx.base, `${merged}\n${pythonLcov}`);
     const failures: string[] = [];
     if (failed.length > 0) failures.push(`sonar-coverage: coverage test run failed in: ${failed.join(", ")}`);
     if (judgement !== undefined) failures.push(judgement);

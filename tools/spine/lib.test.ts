@@ -159,6 +159,7 @@ describe("python relevance", () => {
     expect(pythonRelevantFile("tools/openclinxr/asset-pipeline/skin/x.py")).toBe(true);
     expect(pythonRelevantFile("packages/openclinxr/factory-stations/src/body_param/stage.py")).toBe(true);
     expect(pythonRelevantFile("apps/ui-xr/public/generated-humanoids/x.glb")).toBe(true);
+    expect(pythonRelevantFile("apps/arena/api-python-backend/requirements-test.txt")).toBe(true);
     expect(pythonRelevantFile("tools/openclinxr/evidence/promote.ts")).toBe(true);
     expect(pythonRelevantFile("packages/openclinxr/session-state/src/index.ts")).toBe(false);
     expect(pythonRelevantFile("apps/ui-admin/src/App.tsx")).toBe(false);
