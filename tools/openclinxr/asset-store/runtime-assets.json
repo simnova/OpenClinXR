@@ -602,123 +602,327 @@
       "recipe": []
     },
     {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-nurse-adult/albedo.webp",
+      "sha256": "b370dd0df1348213cb400d884d1170a851a7f595a326995a8edbb5f30bd38520",
+      "bytes": 2225246,
+      "gitBlob": "0845e0fa6203d3c148cdccee3ad15b824bb762b1",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-nurse-adult/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-nurse-adult/normal.png",
+      "sha256": "a7c6fe6e9e521883fa53702abf7cb6dbbf758c772c8f138ebcaf9929e9048e49",
+      "bytes": 14937793,
+      "gitBlob": "46c9fb39978519dc5d96567be1d843c8619b5b5a",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-nurse-adult/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-nurse-adult/roughness.png",
+      "sha256": "c1e1f68d0d736a3ccb8b2c7ec2cb73ec1acc2a7b57bab2169ac821c412f1d0a5",
+      "bytes": 2033390,
+      "gitBlob": "ce971f61e5faf2eb9c25fa848e13f452ebf007ab",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-nurse-adult/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-physician-adult/albedo.webp",
-      "sha256": "b8c14b5b07a27b8acb67f695e06cd941b4e5d39091cdfa33912829a41827bc72",
-      "bytes": 930506,
-      "gitBlob": "72eadd9c3655ef6b5e53ae0d4459e0e1acd867d2",
+      "sha256": "0c95459032073f76d66bd68830fb5f6b286b1d1b36acc741043ed5998431211f",
+      "bytes": 1235372,
+      "gitBlob": "f2ea8937b0e58be67c32ad235142534383e28871",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-physician-adult/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-physician-adult/normal.png",
-      "sha256": "16f58631ded7532eda86abd293f38d772e8656f045556c3bdab605aa2a38c7ab",
-      "bytes": 14495567,
-      "gitBlob": "5b14f4ee0f5dbd159fe5ddbe4899666bf47b82e4",
+      "sha256": "d1456d8680c715fb728c97b31c0b3273f8d8408b112d936e4e5074c038280e98",
+      "bytes": 14965168,
+      "gitBlob": "3adfaa06911cb60c915fc1c01d0c3ca6d014b94a",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-physician-adult/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-physician-adult/roughness.png",
-      "sha256": "c42adf5af8ddbb9a92d672259caee18614b83be057d0ae98e79490c7f2c51fa5",
-      "bytes": 2903352,
-      "gitBlob": "2b1bccca57e30a8df7107d7117665203972d2439",
+      "sha256": "58dfa4accc17b64429a482415064896f9830489af1c16cd588df0a652380b5df",
+      "bytes": 2204450,
+      "gitBlob": "c1519428396d91cc4011571cef7330c800f202ce",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-clinical-physician-adult/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/albedo.webp",
-      "sha256": "e04ce07f148f2d7d1ef9fc3b5d9dd9fa617fd6bbec865c04a3f11601daccece9",
-      "bytes": 916500,
-      "gitBlob": "808d76060a231c455d3a5d8fed57eb930b7b5722",
+      "sha256": "75c03e4d135ec8863e503958d8b35f20a95b9b35733b395d2e3eb8e182fb5665",
+      "bytes": 1306548,
+      "gitBlob": "2897f9d9c74c56def698a313837ca389a3c728e8",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/normal.png",
-      "sha256": "08e3759df4eede18211954c36e3d60cfee0afe7e2c9a298dc3c69afdaf1abc65",
-      "bytes": 14136599,
-      "gitBlob": "40ee21e3d978d369e1b89a87ff856113c181c457",
+      "sha256": "d35a41137813c200d2d08f70c905d80f9a64391fbc77f9dc22f40df17be2286e",
+      "bytes": 14926450,
+      "gitBlob": "e37ccfb76816dd1009f947d4e5ac98e2b9be0291",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/roughness.png",
-      "sha256": "4efa5109895d1e72476c70bd1e898681c6f2b52f62ab6f5c87b5aeaf0e755c03",
-      "bytes": 2287534,
-      "gitBlob": "3bd93d9602f0c730ee6c22c4c4d941304c7c905c",
+      "sha256": "48b082bac2e5ad4d7df0bb52c525a948e01ee99b5cb6f15f4fadac4fe090f089",
+      "bytes": 41735,
+      "gitBlob": "2c1f64c2236ca38f91585f000b2ec38760bbeca4",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-family-partner-adult/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-adult-patient/albedo.webp",
+      "sha256": "1acb93478092136f4e2b5e8edc24f75cfbae58eea643c8d80955c81e9144e00f",
+      "bytes": 2553288,
+      "gitBlob": "9cf94ca2e6e866da6ae7daf5bdfce23f84f6a79d",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-adult-patient/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-adult-patient/normal.png",
+      "sha256": "045d92dcfee337f763e22a0b504ace2ceee5fdee2ff898c56c0e3c50dbb9b657",
+      "bytes": 15043954,
+      "gitBlob": "2546903c4b83103600601baad7f13217b417be7b",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-adult-patient/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-adult-patient/roughness.png",
+      "sha256": "b415ce9f677838c17f2eee7844b31ddc4da23dcef431d3599568e22916e58922",
+      "bytes": 1003160,
+      "gitBlob": "21eea60ec8f5532addf56ccc0ac3e43712f06956",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-adult-patient/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/albedo.webp",
+      "sha256": "1acb93478092136f4e2b5e8edc24f75cfbae58eea643c8d80955c81e9144e00f",
+      "bytes": 2553288,
+      "gitBlob": "9cf94ca2e6e866da6ae7daf5bdfce23f84f6a79d",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/normal.png",
+      "sha256": "045d92dcfee337f763e22a0b504ace2ceee5fdee2ff898c56c0e3c50dbb9b657",
+      "bytes": 15043954,
+      "gitBlob": "2546903c4b83103600601baad7f13217b417be7b",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/roughness.png",
+      "sha256": "b415ce9f677838c17f2eee7844b31ddc4da23dcef431d3599568e22916e58922",
+      "bytes": 1003160,
+      "gitBlob": "21eea60ec8f5532addf56ccc0ac3e43712f06956",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-gown-ed-robert-hayes/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-ob-patient-aisha/albedo.webp",
+      "sha256": "4a60b56cc20c509307149131360a7a7f4e9b8b53398676d058f264294ea13747",
+      "bytes": 2250012,
+      "gitBlob": "0b78e391af0734e6e7ddef7a51dd890bdcdc5cd2",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-ob-patient-aisha/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-ob-patient-aisha/normal.png",
+      "sha256": "1d2bbd52656da080c0e3529ae7208f120712d6246d5316c9ebab4a1792514e10",
+      "bytes": 14974996,
+      "gitBlob": "650f0458cae64e879997f9550be49d05418c3d68",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-ob-patient-aisha/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-ob-patient-aisha/roughness.png",
+      "sha256": "52295aae70f5fd2b82ffa93891f840ab32f3248e547b9b768e150c80c78823f3",
+      "bytes": 2075526,
+      "gitBlob": "c1a2cb2993639aea4d0dff5f7423f566ef8ed428",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-ob-patient-aisha/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/albedo.webp",
-      "sha256": "20ea12a62eb84f13c6b2957026462a86567aadee69d0e3556bf7a268a0179b9c",
-      "bytes": 1191388,
-      "gitBlob": "de4fbdadfcc36ba524c76d8b8a13a5d153d083bd",
+      "sha256": "abd7520e30333166052616624a55f1d0d5e3e60952f19e2e8d38ef048b49d836",
+      "bytes": 1950496,
+      "gitBlob": "7d1bd2e5313c418a26642092e7015d7936fdf0da",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/normal.png",
-      "sha256": "be23313d51632e41985eea0ad574c33a54013ea6a46789afdac57bbf256af83f",
-      "bytes": 14639121,
-      "gitBlob": "54cee2b2dcd3cac508070c8f7c0199ed2e02fd69",
+      "sha256": "8851ab1118626993ba7dd517f52683908442cfa3761bad86bd52f3fe9266c3ab",
+      "bytes": 15119110,
+      "gitBlob": "ae4d5f4928bdd0cc0729e3103170e5d768b8259f",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/roughness.png",
-      "sha256": "78ad0c8a1c68a2d64302bdb7e756bce279753356afc0de3d46d2c70786beb077",
-      "bytes": 3094103,
-      "gitBlob": "639757613cb9ba787f7224cd62e68540ffcade3f",
+      "sha256": "51888dfac922541a26dff04c75efd811c69e4b7668f7715b45bc330b03499630",
+      "bytes": 2130360,
+      "gitBlob": "51e13bbed3165e37190b6d6cb4a7312c8ed7c69d",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-nurse-kevin/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-parent-aisha/albedo.webp",
-      "sha256": "9695ff3a71774c4fef20a8244c1e7683c32a25c99189af079e4fba4bc508d310",
-      "bytes": 981662,
-      "gitBlob": "e4b81cab9100c4fc59d02521d9a49269107fd822",
+      "sha256": "55e1f7d6711db83c9c7936009ed0e69bb1195e21f466d82469de5284cbb014cf",
+      "bytes": 2360090,
+      "gitBlob": "091545f68c087065f30a9cc4a355f65549f543c1",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-parent-aisha/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-parent-aisha/normal.png",
-      "sha256": "de446313bdc4a71e9475ff84357838d9a39c7204458e39a6b22f3c3a205d6377",
-      "bytes": 14456508,
-      "gitBlob": "36a896794d756c8f1c5d9a9d60bad6030db0aebe",
+      "sha256": "2e9452cda5cabf58b4721c87d5fa0f6f598b74164ad56522d4c7bfbe9a4ed3d9",
+      "bytes": 14978785,
+      "gitBlob": "30c7e00c344f4f587aaca4c7039da6ed334f4d60",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-parent-aisha/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-parent-aisha/roughness.png",
-      "sha256": "8ebf7d9fd3937f33565a83f426aa68c86c8ada7c4b6edde3c75f0b3988210370",
-      "bytes": 2843961,
-      "gitBlob": "795496c52b61040d9b0c3f711aedbfd900994a11",
+      "sha256": "30f2dfa7bf2d669ab590f45992b8a24cc2b3b17590b68397082b22eb7842ce4d",
+      "bytes": 2088923,
+      "gitBlob": "ef5722a52851a35f4f3b70e2dd3deaad7addf848",
       "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-peds-parent-aisha/manifest.json",
       "recipe": [
-        "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py"
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-street-adult-male/albedo.webp",
+      "sha256": "3559ddac71929015fa7f6aa82e4c1b346d99e3e9207a8c06d0bcbe730760952d",
+      "bytes": 2398890,
+      "gitBlob": "18729a826a3095441b5ee505d7907fedd7987cb4",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-street-adult-male/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-street-adult-male/normal.png",
+      "sha256": "0aefe2157203f9caed6c92b352ff608cdfd0138f73623d1bee18f8d51534161d",
+      "bytes": 15084943,
+      "gitBlob": "437d82f641cba3aad2aa1e17caef83214ac28758",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-street-adult-male/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-street-adult-male/roughness.png",
+      "sha256": "8cded5095a2f74d7273d09372c749c817b60b497989cb93e53133ad3e4555bdd",
+      "bytes": 2150308,
+      "gitBlob": "11e2cd2b9b93c3f0bc69e61530688b5081d72621",
+      "provenance": "apps/ui-xr/public/generated-humanoids/skin-high/mpfb-street-adult-male/manifest.json",
+      "recipe": [
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
+        "tools/openclinxr/asset-pipeline/skin/case-skin/high-tier-cast.json"
       ]
     },
     {

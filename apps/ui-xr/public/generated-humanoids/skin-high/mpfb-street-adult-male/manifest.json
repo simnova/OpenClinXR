@@ -1,0 +1,42 @@
+{
+  "materialTuning": {
+    "envMapIntensity": 0.85,
+    "normalScale": 1.0,
+    "roughness": 1.0
+  },
+  "provenance": {
+    "files": {
+      "albedo": {
+        "bytes": 2398890,
+        "sha256": "3559ddac71929015fa7f6aa82e4c1b346d99e3e9207a8c06d0bcbe730760952d"
+      },
+      "normal": {
+        "bytes": 15084943,
+        "sha256": "0aefe2157203f9caed6c92b352ff608cdfd0138f73623d1bee18f8d51534161d"
+      },
+      "roughness": {
+        "bytes": 2150308,
+        "sha256": "8cded5095a2f74d7273d09372c749c817b60b497989cb93e53133ad3e4555bdd"
+      }
+    },
+    "licence": "CC0-1.0",
+    "madeFrom": {
+      "chain": "70f40ce41b651d7ee41a0805e28b5e5f86ec144f1fdbfe6e961e961d123af1a3",
+      "settings": "d7f02bedc044d0ac173f828912b33cac29ed114ff783ae225de486f019578b6b",
+      "skin2kSha256": "937e1125c75021cca7614ff0ff22012b72e92381975e8b36ffcc0e8a7de60007",
+      "tools": "d24fb9c34c847586e75c414eef2f52fa2e35e9c14c7ab3190472765d8c038d8b"
+    },
+    "matte": 0.18,
+    "maxRoughness": 0.92,
+    "minRoughness": 0.44,
+    "sourceLabel": "case-skin-4096-plus-cc0-vitruvian-relief"
+  },
+  "resolution": 4096,
+  "schema": "openclinxr.skin-high.v1",
+  "stem": "mpfb-street-adult-male",
+  "textures": {
+    "albedo": "albedo.webp",
+    "normal": "normal.png",
+    "roughness": "roughness.png"
+  }
+}

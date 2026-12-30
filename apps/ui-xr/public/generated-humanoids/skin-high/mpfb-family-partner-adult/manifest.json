@@ -7,23 +7,29 @@
   "provenance": {
     "files": {
       "albedo": {
-        "bytes": 916500,
-        "sha256": "e04ce07f148f2d7d1ef9fc3b5d9dd9fa617fd6bbec865c04a3f11601daccece9"
+        "bytes": 1306548,
+        "sha256": "75c03e4d135ec8863e503958d8b35f20a95b9b35733b395d2e3eb8e182fb5665"
       },
       "normal": {
-        "bytes": 14136599,
-        "sha256": "08e3759df4eede18211954c36e3d60cfee0afe7e2c9a298dc3c69afdaf1abc65"
+        "bytes": 14926450,
+        "sha256": "d35a41137813c200d2d08f70c905d80f9a64391fbc77f9dc22f40df17be2286e"
       },
       "roughness": {
-        "bytes": 2287534,
-        "sha256": "4efa5109895d1e72476c70bd1e898681c6f2b52f62ab6f5c87b5aeaf0e755c03"
+        "bytes": 41735,
+        "sha256": "48b082bac2e5ad4d7df0bb52c525a948e01ee99b5cb6f15f4fadac4fe090f089"
       }
     },
     "licence": "CC0-1.0",
+    "madeFrom": {
+      "chain": "6f7a418f5495157fec23e5e9e5eaea315f83ceb4a427d33b9f7129d59962df55",
+      "settings": "30f17ede050627f9c1c7c6073fc38609d8d99fe6475ac15926081d27b39a2e57",
+      "skin2kSha256": "760ce22d5cb096e558590393974e0ebb865e3f3244787433a2bf9359d91b9553",
+      "tools": "d24fb9c34c847586e75c414eef2f52fa2e35e9c14c7ab3190472765d8c038d8b"
+    },
     "matte": 0.28,
     "maxRoughness": 0.92,
     "minRoughness": 0.54,
-    "sourceLabel": "cc0-case-skin-albedo-plus-m4-4k-pore-normal-matte"
+    "sourceLabel": "case-skin-4096-plus-cc0-vitruvian-relief"
   },
   "resolution": 4096,
   "schema": "openclinxr.skin-high.v1",

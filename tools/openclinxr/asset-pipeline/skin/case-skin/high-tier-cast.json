@@ -1,0 +1,31 @@
+{
+  "defaults": {
+    "detail": { "mix": 0.5, "cavity": 0.04, "cavity-sigma": 2.5 },
+    "pack": { "matte": 0.18, "min-roughness": 0.44, "env-map-intensity": 0.85 },
+    "licence": "CC0-1.0"
+  },
+  "people": {
+    "mpfb-clinical-nurse-adult": {},
+    "mpfb-clinical-physician-adult": {},
+    "mpfb-family-partner-adult": {
+      "why": "deep skin shows more shine and less pore contrast than light skin",
+      "detail": { "cavity": 0.05, "cavity-sigma": 3.5 },
+      "pack": { "matte": 0.28, "min-roughness": 0.54, "env-map-intensity": 0.82 }
+    },
+    "mpfb-gown-adult-patient": {},
+    "mpfb-gown-ed-robert-hayes": {
+      "why": "operator rule 2026-12-29: keep the AI-generated label",
+      "licence": "CC0 base; AI-generated, Created with Grok"
+    },
+    "mpfb-ob-patient-aisha": {},
+    "mpfb-peds-nurse-kevin": {},
+    "mpfb-peds-parent-aisha": {
+      "why": "operator rule 2026-12-29: keep the AI-generated label",
+      "licence": "CC0 base, modified with MiniMax H3 Image, AI-generated"
+    },
+    "mpfb-street-adult-male": {}
+  },
+  "staysAt2k": {
+    "mpfb-peds-patient-child": "child skin is computed without pores or relief on purpose, so a larger map would hold nothing new"
+  }
+}

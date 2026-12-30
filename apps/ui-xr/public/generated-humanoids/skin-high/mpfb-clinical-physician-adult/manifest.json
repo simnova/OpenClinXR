@@ -1,29 +1,35 @@
 {
   "materialTuning": {
-    "envMapIntensity": 0.82,
+    "envMapIntensity": 0.85,
     "normalScale": 1.0,
     "roughness": 1.0
   },
   "provenance": {
     "files": {
       "albedo": {
-        "bytes": 930506,
-        "sha256": "b8c14b5b07a27b8acb67f695e06cd941b4e5d39091cdfa33912829a41827bc72"
+        "bytes": 1235372,
+        "sha256": "0c95459032073f76d66bd68830fb5f6b286b1d1b36acc741043ed5998431211f"
       },
       "normal": {
-        "bytes": 14495567,
-        "sha256": "16f58631ded7532eda86abd293f38d772e8656f045556c3bdab605aa2a38c7ab"
+        "bytes": 14965168,
+        "sha256": "d1456d8680c715fb728c97b31c0b3273f8d8408b112d936e4e5074c038280e98"
       },
       "roughness": {
-        "bytes": 2903352,
-        "sha256": "c42adf5af8ddbb9a92d672259caee18614b83be057d0ae98e79490c7f2c51fa5"
+        "bytes": 2204450,
+        "sha256": "58dfa4accc17b64429a482415064896f9830489af1c16cd588df0a652380b5df"
       }
     },
     "licence": "CC0-1.0",
-    "matte": 0.28,
+    "madeFrom": {
+      "chain": "2f617ab5fd24c9e1d7609d860599bce926adf5f6222847ea757a0137ef19c621",
+      "settings": "d7f02bedc044d0ac173f828912b33cac29ed114ff783ae225de486f019578b6b",
+      "skin2kSha256": "db9267c10ddc6c65552ce1cedcd165d173e57704fabf9302c85534b95912a179",
+      "tools": "d24fb9c34c847586e75c414eef2f52fa2e35e9c14c7ab3190472765d8c038d8b"
+    },
+    "matte": 0.18,
     "maxRoughness": 0.92,
-    "minRoughness": 0.54,
-    "sourceLabel": "m4-minimax-skin-station-resident-r5-4k-cc0-pore-relief-matte"
+    "minRoughness": 0.44,
+    "sourceLabel": "case-skin-4096-plus-cc0-vitruvian-relief"
   },
   "resolution": 4096,
   "schema": "openclinxr.skin-high.v1",

@@ -1,0 +1,42 @@
+{
+  "materialTuning": {
+    "envMapIntensity": 0.85,
+    "normalScale": 1.0,
+    "roughness": 1.0
+  },
+  "provenance": {
+    "files": {
+      "albedo": {
+        "bytes": 2250012,
+        "sha256": "4a60b56cc20c509307149131360a7a7f4e9b8b53398676d058f264294ea13747"
+      },
+      "normal": {
+        "bytes": 14974996,
+        "sha256": "1d2bbd52656da080c0e3529ae7208f120712d6246d5316c9ebab4a1792514e10"
+      },
+      "roughness": {
+        "bytes": 2075526,
+        "sha256": "52295aae70f5fd2b82ffa93891f840ab32f3248e547b9b768e150c80c78823f3"
+      }
+    },
+    "licence": "CC0-1.0",
+    "madeFrom": {
+      "chain": "aec0c1d01c76fd5aba96b9bd109ea37f425d3d939a66364608ba896bded8e7b0",
+      "settings": "d7f02bedc044d0ac173f828912b33cac29ed114ff783ae225de486f019578b6b",
+      "skin2kSha256": "e4ffb97522d5d66eefb87fea174dbfd562a695c09ba7a4536a084c5ec3b68928",
+      "tools": "d24fb9c34c847586e75c414eef2f52fa2e35e9c14c7ab3190472765d8c038d8b"
+    },
+    "matte": 0.18,
+    "maxRoughness": 0.92,
+    "minRoughness": 0.44,
+    "sourceLabel": "case-skin-4096-plus-cc0-vitruvian-relief"
+  },
+  "resolution": 4096,
+  "schema": "openclinxr.skin-high.v1",
+  "stem": "mpfb-ob-patient-aisha",
+  "textures": {
+    "albedo": "albedo.webp",
+    "normal": "normal.png",
+    "roughness": "roughness.png"
+  }
+}
