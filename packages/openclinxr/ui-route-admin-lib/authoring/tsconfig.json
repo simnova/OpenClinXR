@@ -30,16 +30,7 @@
   ],
   "references": [
     {
-      "path": "../../case-authoring"
-    },
-    {
-      "path": "../../shared-schemas"
-    },
-    {
       "path": "../dialogue-preview"
-    },
-    {
-      "path": "../scenario-preview"
     }
   ]
 }

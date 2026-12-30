@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { affectedContext, type Check, fail, logMode, REPO } from "../lib.js";
+import { referencesOutsideDependencies, tsconfigReferences } from "../build-order.js";
+import { affectedContext, type Check, fail, logMode, REPO, workspacePackages } from "../lib.js";
 
 /**
  * Deleted helpers break callers the type checker cannot see: Python imports and
@@ -53,6 +54,8 @@ export const referencesCheck: Check = {
   run: async () => {
     const ctx = affectedContext();
     logMode("references", "full", `repository-wide check always runs full${ctx.base ? ` (affected base=${ctx.base} does not narrow it)` : ""}`);
+    const unordered = referencesOutsideDependencies(workspacePackages(), tsconfigReferences);
+    if (unordered.length > 0) fail(`two compilers can write one dist folder at once; add the dependency or drop the reference:\n${unordered.join("\n")}`);
     const tracked = new Set(git("ls-files"));
     const files = new Map<string, string>();
     for (const path of tracked) {
