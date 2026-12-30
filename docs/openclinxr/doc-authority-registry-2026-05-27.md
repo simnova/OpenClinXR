@@ -13,7 +13,7 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 - agent-memory: 34
 - agent-methodology: 118
 - archive-candidate: 161
-- current-reference: 204
+- current-reference: 205
 - decision-record: 55
 - evidence: 230
 - generated-evidence: 11
@@ -193,6 +193,7 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 - `docs/openclinxr/garment-license-compatible-source-options-2026-05-27.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.
 - `docs/openclinxr/garment-pipeline-slices-2026-05-27.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.
 - `docs/openclinxr/generated-artifact-registry-2026-05-27.md` - protected-policy; Canonical OpenClaw/blueprint-factory control surface; agents must not weaken or bypass it.
+- `docs/openclinxr/golden-path-acceptance.md` - current-reference; Reviewed design for the golden-path acceptance suite, with Patrick's 2026-12-30 decisions; current reference for that work, subordinate to protected guardrails and active queue.
 - `docs/openclinxr/humanoid-clothing-tooling-research-2026-05-27.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.
 - `docs/openclinxr/humanoid-provider-upgrade-plan-2026-05-27.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.
 - `docs/openclinxr/humanoid-toolchain-options-2026-05-27.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.

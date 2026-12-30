@@ -5,7 +5,7 @@
   "usageRule": "Agents must consult this registry before treating Markdown outside the canonical control surfaces as active instructions.",
   "counts": {
     "agent-methodology": 118,
-    "current-reference": 204,
+    "current-reference": 205,
     "archive-candidate": 161,
     "evidence": 230,
     "temporary": 54,
@@ -3970,6 +3970,13 @@
       "agentInstructionWeight": "low",
       "action": "treat-as-evidence",
       "rationale": "Evidence or gate artifact; use only when it verifies touched behavior or unlocks a named implementation decision."
+    },
+    {
+      "path": "docs/openclinxr/golden-path-acceptance.md",
+      "authority": "current-reference",
+      "agentInstructionWeight": "medium",
+      "action": "use-as-current",
+      "rationale": "Reviewed design for the golden-path acceptance suite, with Patrick's 2026-12-30 decisions; current reference for that work, subordinate to protected guardrails and active queue."
     },
     {
       "path": "docs/openclinxr/hand-built-asset-replacement-audit-2026-08-23.md",
