@@ -104,6 +104,8 @@ export type CaseAuthoringWorkbenchProps = {
  */
 export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSection, initialSeeds, previewCatalog, claimLiveProvider = false, providerId }: CaseAuthoringWorkbenchProps): ReactElement {
   const [form] = Form.useForm<ScenarioFormValues>();
+  // Drawn inside this page, so a pop-up message goes away with it.
+  const [popup, popupHolder] = message.useMessage();
   // A fresh session mints a fresh case identity (never the shared placeholder
   // draft id), so two sessions cannot overwrite each other's save. Every
   // derived initial state reads the same baseDraft instance.
@@ -219,17 +221,17 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
     setServerBusy(true);
     try {
       await client.saveAuthoredScenario(merged);
-      message.success(`Saved ${merged.scenarioId} v${merged.version} to server`);
+      popup.success(`Saved ${merged.scenarioId} v${merged.version} to server`);
     } catch (error: unknown) {
       setSaveError(error instanceof Error ? error.message : "Save to server failed");
     } finally {
       setServerBusy(false);
     }
-  }, [baseDraft, client, form]);
+  }, [baseDraft, client, form, popup]);
 
   const handleRefreshServerList = useCallback(async () => {
     if (!client) {
-      message.error("No server client supplied");
+      popup.error("No server client supplied");
       return;
     }
     setServerBusy(true);
@@ -244,19 +246,19 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
         })),
       );
       if (scenarios.length === 0) {
-        message.info("No authored scenarios on server yet");
+        popup.info("No authored scenarios on server yet");
       }
     } catch (error: unknown) {
-      message.error(error instanceof Error ? error.message : "List from server failed");
+      popup.error(error instanceof Error ? error.message : "List from server failed");
     } finally {
       setServerBusy(false);
     }
-  }, [client]);
+  }, [client, popup]);
 
   const handleLoadFromServer = useCallback(
     async (scenarioId: string) => {
       if (!client) {
-        message.error("No server client supplied");
+        popup.error("No server client supplied");
         return;
       }
       setServerBusy(true);
@@ -264,18 +266,18 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
         const raw = await client.getAuthoredScenario(scenarioId);
         const scenario = extractScenario(raw);
         if (!scenario) {
-          message.error("Server returned no scenario payload");
+          popup.error("Server returned no scenario payload");
           return;
         }
         loadScenario(scenario);
-        message.success(`Loaded ${scenario.scenarioId} v${scenario.version} from server`);
+        popup.success(`Loaded ${scenario.scenarioId} v${scenario.version} from server`);
       } catch (error: unknown) {
-        message.error(error instanceof Error ? error.message : "Load from server failed");
+        popup.error(error instanceof Error ? error.message : "Load from server failed");
       } finally {
         setServerBusy(false);
       }
     },
-    [client, loadScenario],
+    [client, loadScenario, popup],
   );
 
   const handleCopy = useCallback(() => {
@@ -287,6 +289,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSect
 
   return (
     <section className="case-authoring-workbench" aria-label="Encounter case authoring">
+      {popupHolder}
       <div className="workbench-title-row">
         <div>
           <Typography.Text className="eyebrow">Blueprint input surface</Typography.Text>
