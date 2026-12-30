@@ -1,10 +1,8 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO } from "../lib.js";
 import {
-  commandPath,
   compareReviewed,
   formatUnreviewed,
   isSnykInput,
@@ -245,27 +243,5 @@ describe("constants and workflow agreement", () => {
     expect(snykMonitorEnabled("false")).toBe(false);
     expect(snykMonitorEnabled("1")).toBe(false);
     expect(snykMonitorEnabled(undefined)).toBe(false);
-  });
-});
-
-describe("commandPath", () => {
-  it("takes the first runnable file in an absolute folder and never one in a relative folder", () => {
-    const root = mkdtempSync(join(tmpdir(), "command-path-"));
-    try {
-      const [a, b, c] = ["a", "b", "c"].map((name) => {
-        const dir = join(root, name);
-        mkdirSync(dir);
-        return dir;
-      }) as [string, string, string];
-      writeFileSync(join(a, "tool"), "not runnable");
-      chmodSync(join(a, "tool"), 0o644);
-      mkdirSync(join(b, "tool"));
-      writeFileSync(join(c, "tool"), "runnable");
-      chmodSync(join(c, "tool"), 0o755);
-      expect(commandPath("tool", [a, b, c].join(delimiter))).toBe(join(c, "tool"));
-      expect(commandPath("tool", ["", ".", relative(process.cwd(), c)].join(delimiter))).toBeUndefined();
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });

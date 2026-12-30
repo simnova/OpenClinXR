@@ -14,6 +14,7 @@ import { replayCheck } from "./checks/replay.js";
 import { siteCheck } from "./checks/site.js";
 import { snykCheck } from "./checks/snyk.js";
 import { sonarCoverageCheck } from "./checks/sonar.js";
+import { toolSafetyCheck } from "./checks/tool-safety.js";
 import { typecheckCheck } from "./checks/typecheck.js";
 import { unitCheck } from "./checks/unit.js";
 import { workflowsCheck } from "./checks/workflows.js";
@@ -57,6 +58,7 @@ const ALL: Check[] = [
   siteCheck,
   pagesCheck,
   referencesCheck,
+  toolSafetyCheck,
   assetsCheck,
   hostedApiCheck,
   workflowsCheck,

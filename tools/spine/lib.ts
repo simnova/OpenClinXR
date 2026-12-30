@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { programPath } from "../openclinxr/safety/run-program.js";
 import { checkCaptureStorage, parseTurboCacheStats, recordCaptureOutput } from "./report.js";
 
 export const REPO = process.cwd();
@@ -62,7 +63,12 @@ export function runCmd(
       reject(signal.reason instanceof Error ? signal.reason : new Error(`aborted: ${cmd} ${args.join(" ")}`));
       return;
     }
-    const child = spawn(cmd, args, {
+    const program = cmd.includes("/") ? cmd : programPath(cmd);
+    if (program === undefined) {
+      reject(new Error(`${cmd} is not installed in an absolute PATH folder outside this checkout`));
+      return;
+    }
+    const child = spawn(program, args, {
       cwd: opts.cwd ?? REPO,
       env: { ...process.env, ...opts.env },
       stdio: ["ignore", "pipe", "pipe"],

@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest import mock
@@ -736,6 +737,27 @@ class HttpTest(unittest.TestCase):
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read())
+
+    def test_another_website_is_refused_before_any_work(self):
+        eng = MotionEngine(_SlowStub(0.0))
+        base = self._start(eng)
+        port = base.rsplit(":", 1)[1]
+        for headers in ({"Origin": "https://example.com"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"}, {"Host": f"rebound.example.com:{port}"}):
+            for path, data in (("/health", None), ("/generate", b"{}")):
+                with self.subTest(headers=headers, path=path):
+                    req = urllib.request.Request(base + path, data=data, headers=headers)
+                    with self.assertRaises(urllib.error.HTTPError) as refused:
+                        urllib.request.urlopen(req, timeout=60)
+                    self.assertEqual(refused.exception.code, 403)
+                    refused.exception.close()
+        local = urllib.request.Request(base + "/health", headers={"Origin": "http://localhost:5173"})
+        try:
+            with urllib.request.urlopen(local, timeout=60) as resp:
+                status = resp.status
+        except urllib.error.HTTPError as not_ready:
+            status = not_ready.code
+            not_ready.close()
+        self.assertIn(status, (200, 503))
 
     def test_bad_request_over_http_then_good_request(self):
         import tempfile

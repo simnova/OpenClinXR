@@ -368,6 +368,7 @@ describe("CI shards (--shard / --checks)", () => {
     "site",
     "pages",
     "references",
+    "tool-safety",
     "assets",
     "hosted-api",
     "workflows",
@@ -391,6 +392,7 @@ describe("CI shards (--shard / --checks)", () => {
       "factory-table",
       "site",
       "references",
+      "tool-safety",
       "assets",
     ]);
   });
