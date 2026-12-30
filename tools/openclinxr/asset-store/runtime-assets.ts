@@ -598,7 +598,8 @@ export function publishCi(repo: string, manifest: AssetManifest, repoPaths: stri
     if (oid !== entry.gitBlob) refuse(`${p} on disk is blob ${oid}, manifest says ${entry.gitBlob}; run pnpm assets:ingest first`);
     const ref = `${ASSET_REF_PREFIX}${oid}`;
     git(repo, ["update-ref", ref, oid]);
-    refs.push(ref);
+    // Two people can share the same file; git refuses a push that names one ref twice.
+    if (!refs.includes(ref)) refs.push(ref);
   }
   if (refs.length > 0) git(repo, ["push", "origin", ...refs.map((r) => `${r}:${r}`)]);
   return refs;
