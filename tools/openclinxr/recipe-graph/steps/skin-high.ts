@@ -13,6 +13,14 @@ export const skinHighStep: RecipeStepDef = {
   family: "actor",
   tool: "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_person.py",
   runKind: "python",
+  helperFiles: [
+    "tools/openclinxr/asset-pipeline/skin/case-skin/high_tier_detail.py",
+    "tools/openclinxr/asset-pipeline/skin/case-skin/build_high_tier.py",
+    "tools/openclinxr/asset-pipeline/skin/case-skin/ops/normal_base.py",
+    "tools/openclinxr/asset-pipeline/skin/case-skin/lib/skinlib.py",
+    "tools/openclinxr/asset-pipeline/skin/case-skin/lib/paths.py",
+    "tools/openclinxr/asset-pipeline/skin/case-skin/data/skin-relief.json",
+  ],
   bind: {
     glb: { from: "artifact", ref: "eye_texture.glb" },
     case_skin_work: { from: "artifact", ref: "case_skin.work" },

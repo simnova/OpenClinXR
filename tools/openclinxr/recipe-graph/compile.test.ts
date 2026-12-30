@@ -1445,6 +1445,9 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     const bake = nodes.find((n) => n.stepId === "mpfb_bake")!;
     const skin = nodes.find((n) => n.stepId === "case_skin")!;
     expect(skin.params.find((p) => p.dest === "glb")!.value).toBe(bake.outputs[0]!.resolvedPath);
+    // The 4K pack is stamped with its helper scripts too, so changing one of them rebuilds it.
+    const high = nodes.find((n) => n.stepId === "skin_high")!;
+    expect(high.toolSha256).not.toBe(describeTool(high.tool).toolSha256);
     expect(graph.edges.filter((e) => e.to === skin.nodeId).map((e) => e.from)).toEqual([bake.nodeId]);
 
     // Shipped cases: no gown pick, no gown_fit node anywhere.
