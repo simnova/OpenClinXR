@@ -33,7 +33,7 @@
     "test:unit": "pnpm run generate:check && vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/admin-graphql.test.ts src/the-faculty-disposition-contract-is-append-only.test.ts src/the-review-packet-replay-includes-actor-turn-layers.test.ts"
   },
   "dependencies": {
-    "@graphql-typed-document-node/core": "3.2.0",
+    "@graphql-typed-document-node/core": "3.3.0",
     "@openclinxr/domain": "workspace:*",
     "graphql": "catalog:"
   },

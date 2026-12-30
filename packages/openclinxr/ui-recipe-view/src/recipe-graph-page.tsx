@@ -414,14 +414,12 @@ export function RecipeGraphDetail({
     return body;
   }, [scenarioId, replaceGraph]);
 
+  // The notice belongs to this page, so it leaves with the page.
+  const [notices, noticeHolder] = message.useMessage();
   const announceWrite = useCallback((notice: string): void => {
     setWriteError(null);
-    try {
-      message.success({ content: notice, duration: 3 });
-    } catch {
-      // jsdom-safe: successful writes intentionally have no permanent inline notice.
-    }
-  }, []);
+    void notices.success({ content: notice, duration: 3 });
+  }, [notices]);
 
   /** F1: lock/unlock a saved-case pick. The server refuses a stale write with a plain reason. */
   const handleToggleKeep = useCallback(async (nodeId: string, dest: string, kept: boolean): Promise<void> => {
@@ -793,6 +791,7 @@ export function RecipeGraphDetail({
         ? { position: "fixed", top: 0, right: 0, bottom: 0, left: focusLeft, height: "100vh", boxSizing: "border-box", minHeight: 560, display: "flex", flexDirection: "column", zIndex: 100, padding: "10px 14px 12px", background: "#f5f7f8" }
         : { height: sectionHeight, minHeight: 560, display: "flex", flexDirection: "column" }}
     >
+      {noticeHolder}
       <style>{`
         .rg-edge .react-flow__edge-text { display: none; }
         .rg-edge:hover .react-flow__edge-text { display: block; }
