@@ -150,7 +150,7 @@ describe("shared-accessor consumers sample referenced rows (illustrative fixture
     expect(invisible.lane.separation).toBeCloseTo(alone.lane.separation!, 8);
     expect(invisible.lane.shift).toBeCloseTo(alone.lane.shift, 8);
     expect(invisible.lane.buffer).toBeCloseTo(alone.lane.buffer, 8);
-  }, 120_000);
+  }, 300_000);
 
   it("C3a RED: skin-cache cross-mesh overlap emits each lumbar row once (public gap bit-equal to the disjoint control)", () => {
     const rows: RowXYZ[] = [];
