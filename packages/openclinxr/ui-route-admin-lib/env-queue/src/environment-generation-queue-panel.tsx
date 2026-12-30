@@ -1,9 +1,13 @@
 import {
   buildEnvironmentGenerationWorkOrder,
   buildEnvironmentGenerationWorkOrderQueue,
+  evaluateAssetPipelineTool,
+  evaluateAssetPipelineToolMatrix,
   type EnvironmentGenerationPacket,
   type EnvironmentGenerationQueue,
   type EnvironmentGenerationWorkOrderQueue,
+  recommendedAssetPipelineTools,
+  selectAssetPipelineToolsForLane,
   type ScenarioSceneGenerationPipelineWorkOrderQueue,
 } from "@openclinxr/asset-registry";
 import { PlacementAuthoringRow } from "./placement-authoring-row.js";
@@ -154,6 +158,10 @@ export function EnvironmentGenerationQueuePanel({
   const prohibitedActionSummary = summarizeEnvironmentWorkOrderCounts(workOrderQueue.prohibitedActionCounts);
   const missingEvidenceCountSummary = summarizeEnvironmentWorkOrderCounts(workOrderQueue.missingEvidenceCounts);
   const prohibitedActionEntries = summarizeEnvironmentWorkOrderCountEntries(workOrderQueue.prohibitedActionCounts);
+  const toolMatrix = evaluateAssetPipelineToolMatrix();
+  const environmentLaneAuthoringToolIds = selectAssetPipelineToolsForLane("environment_equipment")
+    .filter((tool) => evaluateAssetPipelineTool(tool).authoringAllowedNow)
+    .map((tool) => tool.toolId);
   const featuredPackets = environmentGenerationQueue.packets.slice(0, 3);
   const featuredPipeline = sceneGenerationPipelineQueue?.workOrders.find((workOrder) =>
     workOrder.workOrderId === sceneGenerationPipelineQueue.featuredFactoryPlanningWorkOrderId
@@ -261,6 +269,13 @@ export function EnvironmentGenerationQueuePanel({
           <EnvironmentQueueMetric label={`${sceneGenerationRequestQueue.requestCount} scene generation requests`} detail={sceneGenerationRequestQueue.claimBoundary} />
         ) : null}
       </div>
+      <fieldset className="station-queue-row" aria-label="Asset pipeline tool matrix">
+        <Typography.Text strong>Asset pipeline tool matrix</Typography.Text>
+        <Typography.Text type="secondary">
+          {`${recommendedAssetPipelineTools.length} recommended pipeline tools. Authoring-ready: ${toolMatrix.authoringReadyToolIds.join(", ") || "none"}. Sidecar candidates: ${toolMatrix.sidecarCandidateToolIds.join(", ") || "none"}. Blocked: ${toolMatrix.blockedToolIds.join(", ") || "none"}. Production runtime: ${toolMatrix.productionRuntimeToolIds.join(", ") || "none"}. Environment lane authoring tools: ${environmentLaneAuthoringToolIds.join(", ") || "none"}.`}
+        </Typography.Text>
+        <Typography.Text type="secondary">{`Policy blockers: ${toolMatrix.policyBlockers.join(", ") || "none"}.`}</Typography.Text>
+      </fieldset>
       {featuredPipeline ? (
         <div className="station-queue-row">
           <Typography.Text strong>{`Scene pipeline: ${featuredPipeline.scenarioId}`}</Typography.Text>

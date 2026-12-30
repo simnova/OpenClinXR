@@ -360,7 +360,7 @@
     "entrypoint": "./locomotion-clip-playback",
     "names": [
       {
-        "name": "playLocomotionClip",
+        "name": "driveSlotLocomotion",
         "kind": "runtime",
         "via": "own-test"
       }

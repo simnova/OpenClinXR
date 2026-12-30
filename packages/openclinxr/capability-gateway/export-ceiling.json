@@ -1,4 +1,4 @@
 {
-  "ceiling": 37,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. MVP1 feature 3: 36 -> 37 \u2014 AUTHORED_LOCAL_FIXTURE_PROVIDER_ID re-published; the restored deterministic-dialogue port in scenario-runtime is its production consumer."
+  "ceiling": 36,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. MVP1 feature 3: 36 -> 37 \u2014 AUTHORED_LOCAL_FIXTURE_PROVIDER_ID re-published; the restored deterministic-dialogue port in scenario-runtime is its production consumer. RI23: 37 -> 36, processEncounterAssetGenerationQueueMessage unpublished; tests reach the same execution through processNextEncounterAssetGenerationQueueMessage, the name the factory worker uses."
 }

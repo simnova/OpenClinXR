@@ -3,13 +3,7 @@
 # violating fails as stale; a violating row absent here fails as new. Keyed by
 # package + symbol (never subpath). Remove a row in the same change that fixes it.
 @openclinxr/asset-registry | evaluateAssetManifest
-@openclinxr/asset-registry | evaluateAssetPipelineTool
-@openclinxr/asset-registry | evaluateAssetPipelineToolMatrix
 @openclinxr/asset-registry | observeScenePlanEvidence
-@openclinxr/asset-registry | recommendedAssetPipelineTools
-@openclinxr/asset-registry | selectAssetPipelineToolsForLane
-@openclinxr/asset-registry | verifyCommittedScenePlanAgainstDisk
-@openclinxr/capability-gateway | processEncounterAssetGenerationQueueMessage
 @openclinxr/domain | findUnsafeClaimLanguage
 @openclinxr/rest-promotion-harness | CONTROL_SCENARIO_ID
 @openclinxr/rest-promotion-harness | PRE_FIX_ARTIFACT_RELATIVE_PATH
@@ -18,6 +12,5 @@
 @openclinxr/rest-promotion-harness | inspectStageZeroStaysBlocking
 @openclinxr/rest-promotion-harness | measureBankBaseline
 @openclinxr/shared-schemas | CHILD_GARMENT_MARKS
-@openclinxr/xr-humanoid-animation | playLocomotionClip
 @openclinxr/xr-humanoid-animation | sampleHumanoidBlinkSchedule
 @openclinxr/xr-runtime-state | buildIwsdkStationMcpSmokePlan

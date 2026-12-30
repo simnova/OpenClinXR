@@ -27,7 +27,6 @@
       "decodeAzureStorageQueueMessage",
       "encodeAzureStorageQueueMessage",
       "evaluateRuntimeProviderReadinessSurface",
-      "processEncounterAssetGenerationQueueMessage",
       "processNextEncounterAssetGenerationQueueMessage"
     ]
   }

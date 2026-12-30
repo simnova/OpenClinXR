@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AssetGenerationCapabilityFacade, buildEncounterAssetGenerationPlan, buildEncounterAssetGenerationPublicationTargets, createEncounterAssetGenerationQueueMessage, decodeAzureStorageQueueMessage, type EncounterAssetGenerationQueueClient, type EncounterExecutableAssetGenerationRequest, type EncounterHumanoidRealismRequirements, encodeAzureStorageQueueMessage, processEncounterAssetGenerationQueueMessage, processNextEncounterAssetGenerationQueueMessage } from "@openclinxr/capability-gateway";
+import { AssetGenerationCapabilityFacade, type AzureStorageQueueEncounterAssetMessage, buildEncounterAssetGenerationPlan, buildEncounterAssetGenerationPublicationTargets, createEncounterAssetGenerationQueueMessage, decodeAzureStorageQueueMessage, type EncounterAssetGenerationQueueClient, type EncounterAssetGenerationWorkerExecution, type EncounterExecutableAssetGenerationRequest, type EncounterHumanoidRealismRequirements, encodeAzureStorageQueueMessage, processNextEncounterAssetGenerationQueueMessage } from "@openclinxr/capability-gateway";
 
 /** Worker/job shapes derived from the published facade's own signatures. */
 type FacadeOptions = NonNullable<ConstructorParameters<typeof AssetGenerationCapabilityFacade>[0]>;
@@ -9,6 +9,45 @@ type AssetGenerationWorkerAdapter = NonNullable<FacadeOptions["adapters"]>[numbe
 type CommandRunner = NonNullable<FacadeOptions["commandRunner"]>;
 type AssetGenerationWorkerResult = Awaited<ReturnType<AssetGenerationWorkerAdapter["run"]>>;
 type AssetGenerationJobRequest = Parameters<AssetGenerationCapabilityFacade["submit"]>[0];
+type ProcessNextOptions = Parameters<typeof processNextEncounterAssetGenerationQueueMessage>[0];
+
+/**
+ * Drive one message through the production queue-next entry the factory worker uses, and
+ * return its execution. Persistence is a no-op sink here; the queue-next tests below pin the
+ * persist-before-delete ordering with a recording client.
+ */
+async function processMessageViaQueueNext(
+  input: string | AzureStorageQueueEncounterAssetMessage,
+  options: {
+    now?: ProcessNextOptions["now"];
+    runStage?: ProcessNextOptions["runStage"];
+    sharedAssetLibraryEntries?: ProcessNextOptions["sharedAssetLibraryEntries"];
+    maxSharedAssetLibraryEntries?: ProcessNextOptions["maxSharedAssetLibraryEntries"];
+  } = {},
+): Promise<EncounterAssetGenerationWorkerExecution> {
+  const result = await processNextEncounterAssetGenerationQueueMessage({
+    queueClient: {
+      async receiveEncounterAssetGenerationMessage() {
+        return {
+          messageId: "message-1",
+          popReceipt: "receipt-1",
+          messageText: typeof input === "string" ? input : encodeAzureStorageQueueMessage(input),
+          dequeueCount: 1,
+        };
+      },
+      async deleteEncounterAssetGenerationMessage() {},
+    },
+    persistExecution: async () => {},
+    ...(options.now ? { now: options.now } : {}),
+    ...(options.runStage ? { runStage: options.runStage } : {}),
+    ...(options.sharedAssetLibraryEntries ? { sharedAssetLibraryEntries: options.sharedAssetLibraryEntries } : {}),
+    ...(options.maxSharedAssetLibraryEntries ? { maxSharedAssetLibraryEntries: options.maxSharedAssetLibraryEntries } : {}),
+  });
+  if (result.status !== "processed") {
+    throw new Error(`queue processing produced no execution: ${result.status}`);
+  }
+  return result.execution;
+}
 
 describe("asset-generation job facade", () => {
   it("creates Azure Storage Queue messages for long-running executable encounter generation", () => {
@@ -492,7 +531,7 @@ describe("asset-generation job facade", () => {
       },
     });
     let clock = 0;
-    const execution = await processEncounterAssetGenerationQueueMessage(encodeAzureStorageQueueMessage(message), {
+    const execution = await processMessageViaQueueNext(encodeAzureStorageQueueMessage(message), {
       now: () => `2026-05-23T12:${String(clock++).padStart(2, "0")}:00.000Z`,
     });
 
@@ -622,7 +661,7 @@ describe("asset-generation job facade", () => {
     const reusableWorkOrder = plan.generationWorkOrders.find((workOrder) => workOrder.targetKind === "role_specific_humanoid_glb");
     expect(reusableWorkOrder).toBeDefined();
 
-    const execution = await processEncounterAssetGenerationQueueMessage(message, {
+    const execution = await processMessageViaQueueNext(message, {
       now: () => "2026-05-25T10:00:00.000Z",
       sharedAssetLibraryEntries: reusableWorkOrder
         ? [{
@@ -721,7 +760,7 @@ describe("asset-generation job facade", () => {
       policy: { allowPaidCloudApis: false, allowProductionDeployment: false, productionReadinessClaimed: false },
     });
 
-    const execution = await processEncounterAssetGenerationQueueMessage(message);
+    const execution = await processMessageViaQueueNext(message);
     expect(execution.evidenceGateRefs.map((gateRef) => gateRef.gateId)).toEqual([
       "asset_production_review",
       "runtime_realism_evidence",
@@ -758,7 +797,7 @@ describe("asset-generation job facade", () => {
       policy: { allowPaidCloudApis: false, allowProductionDeployment: false, productionReadinessClaimed: false },
     });
 
-    const execution = await processEncounterAssetGenerationQueueMessage(message, {
+    const execution = await processMessageViaQueueNext(message, {
       now: () => "2026-05-23T12:00:00.000Z",
       runStage: ({ stage }) => {
         if (stage === "character-generation") {

@@ -31,7 +31,6 @@ export {
   createEncounterAssetGenerationQueueMessage,
   decodeAzureStorageQueueMessage,
   encodeAzureStorageQueueMessage,
-  processEncounterAssetGenerationQueueMessage,
   processNextEncounterAssetGenerationQueueMessage,
 } from "./asset-generation-jobs.js";
 export type {
