@@ -170,6 +170,12 @@ export function validateAssembledStationContext(
   ) {
     throw new Error("incomplete assembled-station context");
   }
+  if (timing.doorway && timing.doorway.endsAtSecond > timing.encounter.startsAtSecond) {
+    throw new Error("assembled-station doorway window must not end after encounter starts");
+  }
+  if (timing.encounter.endsAtSecond > timing.note.startsAtSecond) {
+    throw new Error("assembled-station encounter window must not end after note starts");
+  }
   if (!Number.isInteger(value.stationOrder) || value.stationOrder < 1) {
     throw new Error("assembled-station order must be a positive integer");
   }
