@@ -30,6 +30,9 @@
     },
     {
       "path": "../asset-registry-lib/bedside-geometry"
+    },
+    {
+      "path": "../asset-registry-lib/manifest-readiness"
     }
   ]
 }

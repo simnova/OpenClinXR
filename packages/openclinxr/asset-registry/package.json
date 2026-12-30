@@ -140,6 +140,7 @@
   },
   "dependencies": {
     "@asset-registry-lib/bedside-geometry": "workspace:*",
+    "@asset-registry-lib/manifest-readiness": "workspace:*",
     "@openclinxr/equipment-binding": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*"

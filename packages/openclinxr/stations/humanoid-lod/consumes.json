@@ -24,16 +24,6 @@
         "via": "own-test"
       },
       {
-        "name": "RegionalPreparation",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "applyRegionalUpgrade",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "loadHumanoidLodCatalog",
         "kind": "runtime",
         "via": "own-test"

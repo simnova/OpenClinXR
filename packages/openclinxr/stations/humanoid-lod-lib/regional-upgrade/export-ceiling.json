@@ -1,0 +1,4 @@
+{
+  "ceiling": 2,
+  "notes": "Created 2026-12-30 (RI24): extracted from @openclinxr/station-humanoid-lod with exactly the names its owner publishes and consumes \u2014 applyRegionalUpgrade and its RegionalPreparation type. Shrink only; strict automatically (absent from the existing-packages manifest)."
+}

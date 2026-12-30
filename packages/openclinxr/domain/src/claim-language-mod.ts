@@ -9,13 +9,6 @@ export type UnsafeClaimLanguageFinding = {
   guidance: string;
 };
 
-export type ScenarioGovernanceCopy = {
-  scoreUseNotice: string;
-  validationNotice: string;
-  syntheticCaseNotice: string;
-  humanReviewNotice: string;
-};
-
 type UnsafeClaimLanguageRule = {
   ruleId: string;
   pattern: RegExp;
@@ -87,13 +80,4 @@ export function assertSafeClaimLanguage(copy: string): string {
     throw new Error(`Unsafe claim language: ${findings.map((finding) => finding.ruleId).join(", ")}`);
   }
   return copy;
-}
-
-export function buildScenarioGovernanceCopy(governance: ScenarioGovernance): ScenarioGovernanceCopy {
-  return {
-    scoreUseNotice: assertSafeClaimLanguage(scoreUseCopy[governance.scoreUseLabel]),
-    validationNotice: assertSafeClaimLanguage(validationStageCopy[governance.validationStage]),
-    syntheticCaseNotice: safeUserFacingClaimLanguage.syntheticScenario,
-    humanReviewNotice: safeUserFacingClaimLanguage.humanReview,
-  };
 }

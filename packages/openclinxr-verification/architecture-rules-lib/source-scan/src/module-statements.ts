@@ -1,6 +1,12 @@
 import { sep } from "node:path";
 import ts from "typescript";
 
+/** Plain character order, the order `sort()` gives without a compare function. */
+const byText = (a: string, b: string): number => {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+};
+
 /**
  * Pure source-text scanning primitives extracted from architecture-rules
  * `public-interfaces.ts` (RI11): test-path classification and AST module
@@ -45,6 +51,13 @@ export type ModuleRecord = {
   /** Local export blocks: `export { local as exported }` with no module specifier. */
   localExports: NamedBinding[];
   hasDefaultExport: boolean;
+  /**
+   * Local binding names referenced outside import/export declarations, sorted.
+   * Computed only when the file has a local export block, so a file that imports
+   * a name only to re-export it (`import {x}; export {x}`) reports no reference
+   * to `x`, while a file that also calls or reads `x` does.
+   */
+  referencedLocalNames: string[];
 };
 
 export function scriptKindFor(fileName: string): ts.ScriptKind {
@@ -200,7 +213,24 @@ export function parseModuleRecord(text: string, fileName: string): ModuleRecord 
     }
   }
 
-  return { statements, declaredExports, localExports, hasDefaultExport };
+  const referencedLocalNames: string[] = [];
+  if (localExports.length > 0) {
+    const seen = new Set<string>();
+    const visit = (node: ts.Node): void => {
+      if (ts.isIdentifier(node) && !seen.has(node.text)) {
+        seen.add(node.text);
+        referencedLocalNames.push(node.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    for (const statement of source.statements) {
+      if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) continue;
+      visit(statement);
+    }
+    referencedLocalNames.sort(byText);
+  }
+
+  return { statements, declaredExports, localExports, hasDefaultExport, referencedLocalNames };
 }
 
 /** Every import/export/dynamic statement in one source text, from the AST. */

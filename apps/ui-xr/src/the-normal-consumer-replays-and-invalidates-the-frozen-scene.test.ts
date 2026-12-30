@@ -37,7 +37,6 @@ import {
   canonicalJson,
   type FreezeScenePlanInput,
   freezeAcceptedScenePlan,
-  observeScenePlanEvidence,
 } from "@openclinxr/asset-registry/scene-plan-freeze";
 import { observeMountedApproachGeometry } from "@openclinxr/xr-humanoid-animation/mounted-approach-geometry";
 import { buildStationEnvironment } from "@openclinxr/xr-station";
@@ -88,8 +87,9 @@ import {
  *
  * A-row A09. This drives the production modules a browser entry calls:
  * `observeMountedApproachGeometry` for the room, `freezeAcceptedScenePlan` for the server-side
- * freeze, `observeScenePlanEvidence` for what is on disk now, and `reopenFrozenScene` for the
- * reopen. Every refusal below comes back from that consumer; none is asserted about a fixture.
+ * freeze, the frozen record's own bound evidence (as production admission carries it)
+ * and `reopenFrozenScene` for the reopen. Every refusal below comes back from that
+ * consumer; none is asserted about a fixture.
  *
  * THE THREE MEASURED DEFECTS ON THE UNCHANGED BASELINE 27efa3d2. Captured by
  * `tools/openclinxr/evidence/scene-closure/proofs/sc-06/baseline-replay-probe.ts`, which runs
@@ -293,25 +293,33 @@ function reopen(
   return reopenFrozenScene(read.record, observation);
 }
 
-/** What the tree shows right now, observed from real files by the production observer. */
+/**
+ * The evidence production admission carries into the reopen: the fresh
+ * freeze's own bound digests and revisions, exactly as
+ * `admitFrozenScenePlanForObservedRoom` assembles them from the record.
+ * Byte identity against disk is the separate node check below.
+ */
 function observeNow(
   ward: ReturnType<typeof stageWard>,
-  overrides: Partial<Parameters<typeof observeScenePlanEvidence>[0]> = {},
-): ReturnType<typeof observeScenePlanEvidence> {
+  overrides: Partial<Parameters<typeof reopenFrozenScene>[1]["evidence"]> = {},
+): Parameters<typeof reopenFrozenScene>[1]["evidence"] {
   const record = freezeOrThrow(freezeInput(ward));
-  return observeScenePlanEvidence({
-    // Same cwd hazard as freezeInput: the observation retrieves the case document and the four
-    // selected bodies by repo-relative path, and its default reader is cwd-relative.
-    readBytes: (repoRelativePath: string) => readFileSync(repoPath(repoRelativePath)),
-    caseSourcePath: CASE_SOURCE_PATH,
-    bundleContent: BUNDLE_CONTENT,
-    assetPaths: SELECTED_ASSET_PATHS,
-    rigRevision: RIG_REVISION,
-    clipRevision: CLIP_REVISION,
+  return {
+    caseContentSha256: record.case.caseContentSha256,
+    bundleSha256: record.bundle.bundleSha256,
+    assetSha256ByPath: Object.fromEntries(
+      record.instances
+        .filter((instance) => instance.assetPath !== undefined)
+        .map((instance) => [instance.assetPath as string, instance.assetSha256]),
+    ),
+    corruptPaths: [],
+    solverVersion: record.revisions.solverVersion,
+    rigRevision: record.revisions.rigRevision,
+    clipRevision: record.revisions.clipRevision,
     geometryRevision: record.revisions.geometryRevision,
     stationRunId: record.run.stationRunId,
     ...overrides,
-  });
+  };
 }
 
 /** Builds the repaired record the reopen-after-repair case needs: new revision, fresh clip revision, acknowledgment bound to the new revision. */

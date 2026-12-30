@@ -286,10 +286,6 @@
       {
         "name": "FreezeScenePlanInput",
         "kind": "type"
-      },
-      {
-        "name": "observeScenePlanEvidence",
-        "kind": "runtime"
       }
     ]
   },

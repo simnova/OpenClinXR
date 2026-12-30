@@ -120,10 +120,23 @@ import {
  * augmented sampler it already imports from xr-humanoid-animation, so apps/ui-xr no
  * longer depends on the new package at all. xr-humanoid-animation stopped publishing
  * `humanoidBlinkIntervalMs` (ceiling 40 -> 39) but keeps publishing the augmented
- * `sampleHumanoidBlinkSchedule` from `isolated-eye-motion-entry.ts` (its clause-A row
- * stays baselined: the isolated-subject lab in apps/ui-xr reaches it through the
- * augmented properties, and the HTML lab page is outside this AST scan).
+ * `sampleHumanoidBlinkSchedule` from `isolated-eye-motion-entry.ts`; its clause-A row
+ * left the baseline in RI24, when this scan began reading the inline module scripts
+ * of HTML files under `apps/` and `packages/` (the isolated-subject lab is a real
+ * consumer there), so the row went honestly rather than by exemption.
  * New-package ceiling 4 (was 5 in the earlier draft, with the interval published).
+ *
+ * RI24 RE-EXPORT READING (advisory, not gated). The scan also computes clause-A
+ * and strict-(b)/(c) lists under the stricter reading that a re-export is not a
+ * use (`testOnlyFollowingReExports` and kin on the scan result; export-from
+ * never counts there, and import-then-re-export counts only when the local
+ * binding is referenced elsewhere, while a downstream import through a
+ * re-export still resolves to the origin). Following re-exports uncovers more
+ * names than the fifteen-name threshold set for landing that reading as a
+ * gate, so the gated lists above remain the enforced contract, the advisory
+ * lists are unit-proven on temp fixtures in the checks part, and no baseline
+ * rows were added for them; the measured advisory list is reported with the
+ * RI24 result instead.
 
  * CLAUSE C1 (tests reaching inside their own package), MEASURED 2026-12-28 (TI1).
  * A test file of any package under `packages/` may import that package's non-test
@@ -235,9 +248,8 @@ import {
  * `exports` map (they publish nothing to clause A); wildcard `exports` entries for
  * clause A (none exist today); and the relative half of clause B beyond the production
  * clause below (its shrink-only total ceiling stays in
- * `package-internals-stay-behind-the-exports-map.test.ts`); and non-TypeScript
- * consumers such as HTML pages (the isolated-subject lab reaches the augmented
- * blink sampler from HTML, which this AST scan does not read).
+ * `package-internals-stay-behind-the-exports-map.test.ts`); and HTML scripts with
+ * a `src` attribute or a non-module `type` (inline module scripts are read).
  */
 
 const ARCH_TESTS_DIR = join(

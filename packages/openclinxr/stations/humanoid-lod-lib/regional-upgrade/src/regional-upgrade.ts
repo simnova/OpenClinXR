@@ -1,3 +1,10 @@
+/**
+ * Regional (face) texture upgrade application, extracted from
+ * `@openclinxr/station-humanoid-lod` (RI24): the owner publishes it from
+ * its entry, and this part's own test exercises the corrupt-bundle
+ * refusal through this public entry.
+ */
+
 import {
   ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial,
   NearestFilter, NoColorSpace, RGBAFormat, ShaderChunk, SRGBColorSpace, Texture, UnsignedByteType, Vector2, Vector3, Vector4,

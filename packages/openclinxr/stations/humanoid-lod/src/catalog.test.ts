@@ -1,16 +1,10 @@
-import { Group, Mesh, MeshStandardMaterial } from "three";
-import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   type HumanoidLodCatalog,
   type HumanoidLodTier,
   loadHumanoidLodCatalog,
   resolveHumanoidLodSelection,
-} from "@openclinxr/station-humanoid-lod";import {
-  applyRegionalUpgrade,
-  type RegionalPreparation,
-} from "./upgrade.js";
-
+} from "@openclinxr/station-humanoid-lod";
 const url = "https://example.test/actors/an-actor/manifest.json";
 const sha256 = "b".repeat(64);
 const catalog: HumanoidLodCatalog = {
@@ -90,21 +84,4 @@ describe("humanoid LOD browser API", () => {
     } finally { fetch.mockRestore(); }
   });
 
-  it("keeps current actor materials and skips renderer preparation after a corrupt bundle", async () => {
-    const original = new MeshStandardMaterial();
-    const mesh = new Mesh(undefined, original);
-    const scene = new Group();
-    scene.add(mesh);
-    const actor = { scene } as GLTF;
-    const prepare = vi.fn<(ready: RegionalPreparation) => Promise<void>>(async ready => {
-      ready.withMaterials(() => { throw new Error("Invalid bundles must never stage materials"); });
-    });
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("invalid bundle"));
-    try {
-      await expect(applyRegionalUpgrade(actor, url, { prepare })).rejects.toThrow("Expected a W2F1 face upgrade");
-      expect(prepare).not.toHaveBeenCalled();
-      expect(mesh.material).toBe(original);
-      expect(scene.children).toEqual([mesh]);
-    } finally { fetch.mockRestore(); }
-  });
 });

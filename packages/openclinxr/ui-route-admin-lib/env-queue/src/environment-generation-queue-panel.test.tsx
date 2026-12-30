@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import type { EnvironmentGenerationQueue, ScenarioSceneGenerationPipelineWorkOrderQueue } from "@openclinxr/asset-registry";
-import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
+import { assertSafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -841,7 +841,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     expect(onCheckSceneGenerationPublicationReadiness).toHaveBeenCalledWith(expect.objectContaining({
       requestId: "scene_generation_request:ed_chest_pain_priority_v1:local-admin",
     }));
-    expect(findUnsafeClaimLanguage(panel.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(panel.textContent ?? "")).toBe(panel.textContent ?? "");
   });
 
   it("colors attached scene generation review status as the attached state", () => {
@@ -878,7 +878,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
 
     const reviewStatusTag = screen.getByText("runtime_asset_review_attached").closest(".ant-tag");
     expect(reviewStatusTag).toHaveClass("ant-tag-blue");
-    expect(findUnsafeClaimLanguage(screen.getByLabelText("Latest scene generation request review status").textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(screen.getByLabelText("Latest scene generation request review status").textContent ?? "")).toBe(screen.getByLabelText("Latest scene generation request review status").textContent ?? "");
 
     const projectionArtifactStatusTag = screen.getByText("projection artifact review attached").closest(".ant-tag");
     expect(projectionArtifactStatusTag).toHaveClass("ant-tag-blue");
@@ -950,7 +950,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
       "Factory planning context: scene_generation_pipeline:peds_asthma_parent_anxiety_v1; featured=true; review_gated_factory_metadata_only; generation approval inferred false",
     );
     expect(panel).not.toHaveTextContent("Publication gate: ready to run generated bundle publisher");
-    expect(findUnsafeClaimLanguage(panel.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(panel.textContent ?? "")).toBe(panel.textContent ?? "");
   });
 
   it("renders the faculty compile/materialization lock table with Lock switches and Override selects", () => {
@@ -984,7 +984,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     expect(within(lockTable).getByRole("switch", { name: "Lock patient_maya_johnson_v1" })).toBeChecked();
     expect(within(lockTable).getByRole("switch", { name: "Lock nebulizer_mask_equipment" })).not.toBeChecked();
     expect(lockTable).toHaveTextContent("Lock and override changes are faculty review metadata persisted to the local compile-lock store; they do not promote or publish a compile/materialization packet.");
-    expect(findUnsafeClaimLanguage(panel.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(panel.textContent ?? "")).toBe(panel.textContent ?? "");
   });
 
   it("renders the faculty compile/materialization lock table with an empty state when no rows are attached", () => {
@@ -1026,7 +1026,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     expect(lockSwitches).toHaveLength(rows.length);
     expect(lockSwitches.every((node) => node.getAttribute("aria-checked") === "false")).toBe(true);
     expect(lockTable).toHaveTextContent("Lock and override changes are faculty review metadata persisted to the local compile-lock store; they do not promote or publish a compile/materialization packet.");
-    expect(findUnsafeClaimLanguage(panel.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(panel.textContent ?? "")).toBe(panel.textContent ?? "");
   });
 
   it("keeps a locked row locked across a re-render when the parent owns lock state", () => {
@@ -1061,7 +1061,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     // A plain re-render with the same parent state must not reset the lock.
     rerender(<LockRowHarness />);
     expect(lockSwitch()).toBeChecked();
-    expect(findUnsafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toBe(screen.getByLabelText("3D environment generation queue").textContent ?? "");
   });
 
   it("offers only the four ActorPhenotypeSchema override paths and refuses free text", async () => {
@@ -1093,7 +1093,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     }
     fireEvent.click(wardrobeOption);
     expect(onFacultyCompileOverrideChange).toHaveBeenCalledWith("lock:actor:patient_maya_johnson_v1", "/wardrobeRole");
-    expect(findUnsafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toBe(screen.getByLabelText("3D environment generation queue").textContent ?? "");
   });
 
   it("persists the override VALUE with the chosen override path when the value input changes", () => {
@@ -1117,7 +1117,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
 
     fireEvent.change(valueInput, { target: { value: "hospital_gown" } });
     expect(onFacultyCompileOverrideValueChange).toHaveBeenCalledWith("lock:actor:patient_maya_johnson_v1", "hospital_gown");
-    expect(findUnsafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toBe(screen.getByLabelText("3D environment generation queue").textContent ?? "");
   });
 
   it("shows the override value as read-only metadata when no value change handler is wired", () => {
@@ -1134,7 +1134,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     const lockTable = screen.getByLabelText("Faculty compile/materialization lock table");
     expect(lockTable).toHaveTextContent("scrub_shirt");
     expect(within(lockTable).queryByLabelText("Override value for patient_maya_johnson_v1")).toBeNull();
-    expect(findUnsafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(screen.getByLabelText("3D environment generation queue").textContent ?? "")).toBe(screen.getByLabelText("3D environment generation queue").textContent ?? "");
   });
 
   it("merges locked flags, override paths, and override values onto fresh queue rows by row identity", () => {
@@ -1220,7 +1220,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     const panel = screen.getByLabelText("3D environment generation queue");
     const graph = within(panel).getByLabelText("Compile/materialization dependency graph");
     expect(graph).toHaveTextContent(`${edges.length} compile dependency edges`);
-    expect(findUnsafeClaimLanguage(panel.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(panel.textContent ?? "")).toBe(panel.textContent ?? "");
   });
 
   it("prefers stored evidence.v1 compileEdges over scene-pipeline queue pairs when present", async () => {
@@ -1255,7 +1255,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     expect(graph).toHaveTextContent("0 compile dependency edges");
     expect(graph).toHaveTextContent("read-only view; writes stay on the faculty compile lock table.");
     expect(graph).toHaveTextContent("no write path, Mongo persistence, or lock-API enforcement is implied");
-    expect(findUnsafeClaimLanguage(graph.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(graph.textContent ?? "")).toBe(graph.textContent ?? "");
   });
 
   it("renders a single compile edge as a read-only graph view", async () => {
@@ -1273,7 +1273,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     expect(await screen.findByText(/^Wardrobe\s/)).toBeInTheDocument();
     expect((await screen.findAllByText(/patient_maya/)).length).toBe(2);
     expect(await screen.findByText("body_to_clothing")).toBeInTheDocument();
-    expect(findUnsafeClaimLanguage(graph.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(graph.textContent ?? "")).toBe(graph.textContent ?? "");
   });
 
   it("renders compile graph nodes as read-only (not connectable or draggable)", async () => {

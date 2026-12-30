@@ -1,4 +1,4 @@
 {
-  "ceiling": 4,
-  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only."
+  "ceiling": 6,
+  "notes": "Measured 2026-12-18 after surface S3 (see package-export-surface test header). Shrink only. 4 -> 6 on 2026-12-30 (RI24): applyRegionalUpgrade + RegionalPreparation published from \".\", implemented in @station-humanoid-lod-lib/regional-upgrade."
 }

@@ -84,11 +84,6 @@
         "via": "own-test"
       },
       {
-        "name": "evaluateAssetManifest",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "evaluateAssetPipelineTool",
         "kind": "runtime",
         "via": "own-test"

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import type { DurableAcceptedScenePlanRecord } from "./accepted-scene-plan-record.js";
-import type { ObservedScenePlanEvidence } from "./scene-plan-admission-comparison.js";
 import { canonicalJson } from "./canonical-json.js";
 import { ACCEPTED_SCENE_PLAN_SCHEMA_VERSION } from "./frozen-scene-replay-mod.js";
 
@@ -288,62 +287,4 @@ function routeLengthMeters(plan: CaseOwnedScenePlan): number {
     total += Math.hypot(to.x - from.x, to.z - from.z);
   }
   return total;
-}
-
-/**
- * Observe, right now, the evidence a frozen plan bound — for the reopen to compare against.
- *
- * The three outcomes are produced HERE, from the filesystem, rather than being described by a
- * caller: a path that does not exist is left out of the map (`missing`), a path that exists but
- * whose bytes will not decode is listed in `corruptPaths` (`corrupt`), and everything else gets its
- * real digest, which the reopen compares (`changed` or clean). A caller cannot assert a verdict.
- */
-export function observeScenePlanEvidence(input: {
-  caseSourcePath: string;
-  bundleContent: unknown;
-  assetPaths: readonly string[];
-  solverVersion?: string | undefined;
-  rigRevision: string;
-  clipRevision: string;
-  geometryRevision: string;
-  stationRunId?: string | undefined;
-  readBytes?: ((repoRelativePath: string) => Buffer) | undefined;
-  /** Treated as corrupt: present on disk, refusing to decode. Named by the caller's decoder. */
-  corruptPaths?: readonly string[] | undefined;
-}): ObservedScenePlanEvidence {
-  const read = input.readBytes ?? ((repoRelativePath: string): Buffer => readFileSync(repoRelativePath));
-  const corrupt = new Set(input.corruptPaths ?? []);
-  const assetSha256ByPath: Record<string, string | undefined> = {};
-  for (const assetPath of input.assetPaths) {
-    if (corrupt.has(assetPath)) continue;
-    try {
-      assetSha256ByPath[assetPath] = sha256Hex(read(assetPath));
-    } catch {
-      // Absent, unreadable or a directory: leave it out of the map so the reopen reports `missing`
-      // rather than inventing a digest. `statSync` is consulted only to keep the distinction honest
-      // when a path exists but the read failed for another reason.
-      try {
-        if (statSync(assetPath).isFile()) corrupt.add(assetPath);
-      } catch {
-        /* genuinely absent */
-      }
-    }
-  }
-  let caseContentSha256: string | undefined;
-  try {
-    caseContentSha256 = sha256Hex(read(input.caseSourcePath));
-  } catch {
-    caseContentSha256 = undefined;
-  }
-  return {
-    ...(caseContentSha256 === undefined ? {} : { caseContentSha256 }),
-    bundleSha256: sha256Hex(canonicalJson(input.bundleContent)),
-    assetSha256ByPath,
-    corruptPaths: [...corrupt],
-    solverVersion: input.solverVersion ?? CASE_SCENE_PLAN_SOLVER_VERSION,
-    rigRevision: input.rigRevision,
-    clipRevision: input.clipRevision,
-    geometryRevision: input.geometryRevision,
-    ...(input.stationRunId === undefined ? {} : { stationRunId: input.stationRunId }),
-  };
 }

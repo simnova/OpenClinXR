@@ -32,7 +32,8 @@
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
-    "@openclinxr/shared-schemas": "workspace:*"
+    "@openclinxr/shared-schemas": "workspace:*",
+    "@xr-runtime-state-lib/iwsdk-smoke-plan": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

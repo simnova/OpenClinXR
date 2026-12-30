@@ -14,7 +14,7 @@
     "entrypoint": "./claim-language",
     "names": [
       {
-        "name": "findUnsafeClaimLanguage",
+        "name": "assertSafeClaimLanguage",
         "kind": "runtime"
       }
     ]

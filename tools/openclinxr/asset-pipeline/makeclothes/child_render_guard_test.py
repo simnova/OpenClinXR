@@ -2,7 +2,7 @@
 
 Synthetic tube bodies/garments exercise the real guard; mesh names are
 the REAL names found in the six CH2 refit GLBs. The agreement test pins
-the guard's fragments to CHILD_GARMENT_MARKS in shared-schemas.
+the guard's fragments to CHILD_GARMENT_MARKS in shared-schemas-lib.
 assert_blender_scene_clothed is driven through a fake bpy scene.
 """
 import math
@@ -112,7 +112,7 @@ class MarkedFragmentsAgreementTest(unittest.TestCase):
 
     def test_guard_fragments_agree_with_child_garment_marks(self):
         repo = Path(__file__).resolve().parents[4]
-        source = (repo / "packages/openclinxr/shared-schemas/src/child-safety.ts").read_text(encoding="utf-8")
+        source = (repo / "packages/openclinxr/shared-schemas-lib/child-garment-marks/src/child-garment-marks.ts").read_text(encoding="utf-8")
         marks_block = source[source.index("export const CHILD_GARMENT_MARKS"):]
         marks_block = marks_block[:marks_block.index("];")]
         tokens = set(re.findall(r'token:\s*"([^"]+)"', marks_block))

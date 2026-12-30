@@ -1,0 +1,4 @@
+{
+  "ceiling": 4,
+  "notes": "Created 2026-12-30 (RI24): extracted from @openclinxr/shared-schemas with exactly the names its production code consumes \u2014 the child garment mark list, its type, the token aliases that resolve case tokens to marks, and the mark lookup. The list and every check that reads it keep their present behaviour. Shrink only; strict automatically (absent from the existing-packages manifest)."
+}

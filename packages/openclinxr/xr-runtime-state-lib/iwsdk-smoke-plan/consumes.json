@@ -1,0 +1,28 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@xr-runtime-state-lib/iwsdk-smoke-plan",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "buildIwsdkStationMcpSmokePlan",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "iwsdkStationSceneObjectNames",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

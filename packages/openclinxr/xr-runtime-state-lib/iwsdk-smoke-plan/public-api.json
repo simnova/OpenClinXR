@@ -1,0 +1,10 @@
+{
+  "entrypoints": {
+    ".": [
+      "IwsdkStationMcpSmokePlan",
+      "buildIwsdkStationMcpSmokePlan",
+      "iwsdkStationSceneObjectNames",
+      "iwsdkStationSceneObjects"
+    ]
+  }
+}

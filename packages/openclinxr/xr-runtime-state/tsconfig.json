@@ -38,6 +38,9 @@
     },
     {
       "path": "../shared-schemas"
+    },
+    {
+      "path": "../xr-runtime-state-lib/iwsdk-smoke-plan"
     }
   ]
 }

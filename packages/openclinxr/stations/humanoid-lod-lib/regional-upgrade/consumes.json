@@ -1,0 +1,28 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@station-humanoid-lod-lib/regional-upgrade",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "applyRegionalUpgrade",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "RegionalPreparation",
+        "kind": "type",
+        "via": "own-test"
+      }
+    ]
+  }
+]

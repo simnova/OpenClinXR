@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import type { EnvironmentGenerationQueue, ScenarioAssetReadiness } from "@openclinxr/asset-registry";
-import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
+import { assertSafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SeedExamReadinessBoundaryPanel } from "@ui-route-admin-lib/review-promotion";
@@ -159,7 +159,7 @@ describe("SeedExamReadinessBoundaryPanel", () => {
     expect(missingVoiceGatesText).toHaveTextContent("lip_sync_timing:attach_lip_sync_timing_and_viseme_alignment_evidence");
     expect(screen.getByText("1 planned provider capabilities")).toBeInTheDocument();
     expect(screen.getByText("0 blocked, 0 not configured")).toBeInTheDocument();
-    expect(findUnsafeClaimLanguage(screen.getByLabelText("Seed exam readiness boundary").textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(screen.getByLabelText("Seed exam readiness boundary").textContent ?? "")).toBe(screen.getByLabelText("Seed exam readiness boundary").textContent ?? "");
   });
 });
 

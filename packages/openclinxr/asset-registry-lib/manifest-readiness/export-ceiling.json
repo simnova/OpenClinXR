@@ -1,0 +1,4 @@
+{
+  "ceiling": 3,
+  "notes": "Created 2026-12-30 (RI24): extracted from @openclinxr/asset-registry with exactly the names its production code consumes — evaluateAssetManifest and its input/readiness types. Shrink only; strict automatically (absent from the existing-packages manifest)."
+}

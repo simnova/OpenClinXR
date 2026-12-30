@@ -1,27 +1,28 @@
 /**
- * Write the #166 pre-fix baseline artifact.
+ * Write the #166 pre-fix baseline artifact, then print the promotion report.
  *
- * Records all 14 shipped scenarios (status / validationStage / four review flags /
+ * Records all shipped scenarios (status / validationStage / four review flags /
  * isActivationEligible) measured through the REAL api routes and the REAL learner resolver
  * (`createApiApp` + in-process fetch + `resolveLearnerExamScenarios`), before any product edit.
  *
  * Run: pnpm --filter @openclinxr/api exec tsx scripts/write-issue-166-pre-fix.ts
  */
 
+import { PRE_FIX_ARTIFACT_RELATIVE_PATH, writePreFixArtifact } from "@openclinxr/rest-promotion-harness";
 import { createApiFetchTransport } from "../src/api-fetch-transport.js";
-import { writePreFixArtifact } from "@openclinxr/rest-promotion-harness";
-import {
-  createApiAppHarnessBridge,
-  loadLearnerScenarioResolver,
-} from "../src/scenario-promotion-bridge.js";
+import { createApiAppHarnessBridge, loadLearnerScenarioResolver } from "../src/scenario-promotion-bridge.js";
+import { scenarioPromotionReport } from "./scenario-promotion-report.js";
 
 const bridge = createApiAppHarnessBridge();
-const artifactPath = await writePreFixArtifact({
+const ctx = {
   ...bridge,
   loadLearnerScenarioResolver,
-  wrapFetch: (dispatch) =>
+  wrapFetch: (dispatch: (call: { url: string; method: string; headers?: unknown; body?: unknown }) => Promise<Response> | Response) =>
     createApiFetchTransport((call) =>
       dispatch({ url: call.url, method: call.method, headers: call.headers, body: call.body }),
     ) as typeof fetch,
-});
-console.log(`pre-fix artifact written: ${artifactPath}`);
+};
+
+await writePreFixArtifact(ctx);
+console.log(`wrote ${PRE_FIX_ARTIFACT_RELATIVE_PATH}`);
+for (const line of await scenarioPromotionReport(ctx)) console.log(line);

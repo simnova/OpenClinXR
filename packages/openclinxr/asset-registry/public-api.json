@@ -26,7 +26,6 @@
       "createEdChestPainLocalAssetEvidenceFixtureManifests",
       "createEdChestPainPlaceholderManifests",
       "createScenarioPlaceholderManifests",
-      "evaluateAssetManifest",
       "evaluateAssetPipelineTool",
       "evaluateAssetPipelineToolMatrix",
       "evaluateScenarioAssetBudget",
@@ -171,8 +170,7 @@
     "./scene-plan-freeze": [
       "FreezeScenePlanInput",
       "canonicalJson",
-      "freezeAcceptedScenePlan",
-      "observeScenePlanEvidence"
+      "freezeAcceptedScenePlan"
     ],
     "./scene-plan-disk-verification": [
       "verifyCommittedScenePlanAgainstDisk"

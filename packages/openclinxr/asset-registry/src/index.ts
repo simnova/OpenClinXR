@@ -18,6 +18,11 @@ import {
   type EnvironmentSpatialZone,
 } from "./environment-spatial-zones.js";
 
+import {
+  type AssetManifestReadiness,
+  type AssetManifestReadinessInput,
+  evaluateAssetManifest,
+} from "@asset-registry-lib/manifest-readiness";
 import { isPlaceholderAsset } from "./scenario-readiness-evidence.js";
 
 export {
@@ -222,15 +227,6 @@ export type AssetManifest = {
   };
   pipelineStages: AssetPipelineStage[];
   tags: string[];
-};
-
-type AssetReadiness = {
-  assetId: string;
-  devReady: boolean;
-  productionReady: boolean;
-  blockers: string[];
-  productionBlockers: string[];
-  warnings: string[];
 };
 
 type AssetProductionReadinessStepName =
@@ -1019,71 +1015,9 @@ export function selectAssetPipelineToolsForLane(
     .sort((left, right) => Number(right.preferredForInitialBuild) - Number(left.preferredForInitialBuild));
 }
 
-export function evaluateAssetManifest(manifest: AssetManifest): AssetReadiness {
-  const blockers: string[] = [];
-  const productionBlockers: string[] = [];
-  const warnings: string[] = [];
-  const runtimeManifest = manifest as AssetManifest & {
-    geometryBudget?: AssetManifest["geometryBudget"];
-    pipelineStages?: AssetManifest["pipelineStages"];
-    provenance?: AssetManifest["provenance"];
-    questQaStatus?: AssetQuestQaStatus;
-  };
-  const stages = new Set((runtimeManifest.pipelineStages ?? []).map((pipelineStage) => pipelineStage.stage));
-  const licenseStatus = runtimeManifest.provenance?.licenseStatus;
-
-  if (!licenseStatus) {
-    blockers.push("license_status_missing");
-  }
-  if (!runtimeManifest.geometryBudget) {
-    blockers.push("optimization_target_missing");
-  }
-  if (!runtimeManifest.questQaStatus) {
-    blockers.push("quest_qa_status_missing");
-  }
-  if (licenseStatus === "copyleft_blocked") {
-    blockers.push("license_copyleft_blocked");
-  }
-  if (licenseStatus === "unknown") {
-    blockers.push("license_unknown");
-  }
-  if (licenseStatus === "permissive_review_required") {
-    blockers.push("license_review_required");
-  }
-  if (runtimeManifest.questQaStatus?.status === "not_reviewed") {
-    blockers.push("quest_qa_not_reviewed");
-  }
-  if (runtimeManifest.questQaStatus?.status === "failed") {
-    blockers.push("quest_qa_failed");
-  }
-  if (!stages.has("qa_ready")) {
-    blockers.push("missing_qa_ready_stage");
-  }
-  if (!stages.has("optimized")) {
-    warnings.push("missing_optimized_stage");
-  }
-  if (!isPlaceholderAsset(manifest) && hasProductionLimitingQuestQaStatus(runtimeManifest.questQaStatus)) {
-    productionBlockers.push("quest_qa_production_limitations_present");
-  }
-  if (isPlaceholderAsset(manifest)) {
-    if (runtimeManifest.questQaStatus?.status !== "placeholder_dev_ready" && runtimeManifest.questQaStatus?.status !== "sim_qa_ready") {
-      blockers.push("placeholder_quest_qa_status_missing");
-    }
-    productionBlockers.push("placeholder_asset_not_clinical_release_ready");
-  }
-
-  return {
-    assetId: manifest.assetId,
-    devReady: blockers.length === 0,
-    productionReady: blockers.length === 0 && productionBlockers.length === 0,
-    blockers,
-    productionBlockers,
-    warnings,
-  };
-}
-
 function evaluateAssetProductionReadinessLadder(manifest: AssetManifest): AssetProductionReadinessLadder {
-  const readiness = evaluateAssetManifest(manifest);
+  const manifestInput: AssetManifestReadinessInput = manifest;
+  const readiness: AssetManifestReadiness = evaluateAssetManifest(manifestInput);
   const generationEvidenceRefs = assetGenerationEvidenceRefs(manifest);
   const generationEvidenceBlockers = assetGenerationEvidenceBlockers(manifest);
   const optimizationEvidenceRefs = assetOptimizationEvidenceRefs(manifest);
@@ -2016,7 +1950,8 @@ export class InMemoryAssetRegistry {
       }
       presentRequiredManifests.push(manifest);
 
-      const readiness = evaluateAssetManifest(manifest);
+      const manifestInput: AssetManifestReadinessInput = manifest;
+      const readiness: AssetManifestReadiness = evaluateAssetManifest(manifestInput);
       if (!readiness.productionReady) {
         if (readiness.productionBlockers.length > 0) {
           productionBlockedAssets.push({
@@ -2693,16 +2628,6 @@ function stage(stageName: AssetPipelineStageName, notes: string): AssetPipelineS
     completedAt: "2026-05-03T16:15:00.000Z",
     notes,
   };
-}
-
-function hasProductionLimitingQuestQaStatus(status: AssetQuestQaStatus | undefined): boolean {
-  return status?.limitations.some((limitation) => {
-    const normalized = limitation.toLowerCase();
-    return normalized.includes("local fixture")
-      || normalized.includes("not a production")
-      || normalized.includes("not production")
-      || normalized.includes("simulation qa only");
-  }) ?? false;
 }
 
 export { ED_CHEST_PAIN_SCENARIO_ID, listShippedCastScenarioIds } from "./actor-casting.js";
