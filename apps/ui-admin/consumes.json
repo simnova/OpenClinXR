@@ -129,24 +129,6 @@
   },
   {
     "provider": "@openclinxr/ui-route-admin",
-    "entrypoint": "./faculty-compile-lock",
-    "names": [
-      {
-        "name": "facultyCompileLockIdentityMoved",
-        "kind": "runtime"
-      },
-      {
-        "name": "FacultyCompileLockRow",
-        "kind": "type"
-      },
-      {
-        "name": "mergeFacultyCompileLockRows",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/ui-route-admin",
     "entrypoint": "./faculty-compile-lock-types",
     "names": [
       {

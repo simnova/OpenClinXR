@@ -289,7 +289,15 @@ export type ApiFacultyCompileLockRecord = {
     overridePath?: string;
     /** ActorPhenotypeSchema value the override applies (the value half of the overridePatch). Opaque review metadata. */
     overrideValue?: unknown;
+    /** Case identity the lock was set against, worked out by the server from the saved case. */
+    reviewedCaseIdentity?: string;
+    /** Case version the lock was set against. */
+    reviewedVersion?: number;
   }>;
+  /** Identity of the case as it stands now, worked out by the server; never sent by the browser. */
+  currentCaseIdentity?: string;
+  /** Version of the case as it stands now. */
+  currentCaseVersion?: number;
 };
 
 

@@ -55,6 +55,8 @@ export type FacultyCompileLock = {
   overrideValue?: unknown;
   /** Content identity of the case this lock was set against, written by the admin lock API. */
   reviewedCaseIdentity?: string;
+  /** Case version this lock was set against, written by the admin lock API. */
+  reviewedVersion?: number;
 };
 
 export type PersistFacultyCompileLocksOptions = {
@@ -120,6 +122,9 @@ export async function readFacultyCompileLocksFile(
     }
     if (typeof entry["reviewedCaseIdentity"] === "string") {
       lock.reviewedCaseIdentity = entry["reviewedCaseIdentity"];
+    }
+    if (typeof entry["reviewedVersion"] === "number") {
+      lock.reviewedVersion = entry["reviewedVersion"];
     }
     compiled.push(lock);
   }

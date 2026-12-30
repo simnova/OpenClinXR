@@ -176,6 +176,44 @@ describe("faculty compile-lock REST route", () => {
     }
   });
 
+  it("GET /internal/faculty-compile-locks reads back the locks and overrides a POST saved", async () => {
+    const app = createApiApp();
+    const scenarioId = `compile_lock_read_test_${Date.now()}`;
+    try {
+      await app.request("/internal/faculty-compile-locks", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          scenarioId,
+          nodeId: "actor:patient_maya_johnson_v1:wardrobe",
+          locked: true,
+          overridePath: "/clothing_style",
+          overrideValue: "hospital_gown",
+        }),
+      });
+
+      const response = await app.request(`/internal/faculty-compile-locks?scenarioId=${scenarioId}`);
+      expect(response.status).toBe(200);
+      const record = (await json(response)) as {
+        scenarioId: string;
+        locks: Array<{ nodeId: string; locked: boolean; overridePath?: string; overrideValue?: unknown }>;
+      };
+      expect(record.scenarioId).toBe(scenarioId);
+      expect(record.locks).toEqual([
+        { nodeId: "actor:patient_maya_johnson_v1:wardrobe", locked: true, overridePath: "/clothing_style", overrideValue: "hospital_gown" },
+      ]);
+    } finally {
+      await rm(join(repoRoot(), FACULTY_COMPILE_LOCKS_DIR, `${scenarioId}.json`), { force: true });
+    }
+  });
+
+  it("GET /internal/faculty-compile-locks without a scenarioId is refused with 400", async () => {
+    const app = createApiApp();
+    const response = await app.request("/internal/faculty-compile-locks");
+    expect(response.status).toBe(400);
+    expect(await json(response)).toEqual({ error: "invalid_body", reason: "scenarioId_required" });
+  });
+
   it("rejects a scenarioId that escapes the compile-locks directory", async () => {
     const app = createApiApp();
     const response = await app.request("/internal/faculty-compile-locks", {

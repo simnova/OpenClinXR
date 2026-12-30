@@ -86,6 +86,8 @@ export type PersistFacultyCompileLockInput = {
   locked: boolean;
   /** True when the faculty member sets the lock itself, which counts as reviewing the case as it is now. */
   reviewed?: boolean;
+  /** The case identity the page showed. The server only compares it, and refuses when the case has changed since. */
+  seenCaseIdentity?: string;
   /** ActorPhenotypeSchema pointer; only the four constant paths are accepted (400 otherwise). */
   overridePath?: string;
   /**
@@ -124,6 +126,8 @@ export type FacultyLearnerLaunchIdentity = {
 
 export type FacultyCompileLockClient = {
   persistFacultyCompileLock(input: PersistFacultyCompileLockInput): Promise<AdminFacultyCompileLockRecord>;
+  /** Stored locks for one case, read back after a reload; absent on older clients, which then list nothing. */
+  listFacultyCompileLocks?(input: { scenarioId: string }): Promise<AdminFacultyCompileLockRecord>;
 };
 
 export type AdminControlPlaneClient = {

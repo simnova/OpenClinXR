@@ -109,6 +109,7 @@ export const openClinXrRestRoutes = Object.freeze([
   route("list-counterfactual-alternatives", "GET", "/sessions/:stationRunId/counterfactual-alternatives", "control-plane", true),
   /** Faculty compile-lock persistence (local review metadata only; no packet promote). */
   route("save-faculty-compile-lock", "POST", "/internal/faculty-compile-locks", "control-plane"),
+  route("list-faculty-compile-locks", "GET", "/internal/faculty-compile-locks", "control-plane"),
   /** Exam-room join ticket: the API signs a 60-second ticket for the shared room. */
   route("create-exam-room-ticket", "POST", "/exam-room/tickets", "xr-runtime"),
   /** Exam codes: faculty make and withdraw them; learners sign in with one. */

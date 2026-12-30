@@ -231,6 +231,8 @@ export type CompileEncounterMaterializationOptions = {
    * if a saved lock was set against another version of the case.
    */
   caseContentIdentity?: string;
+  /** Version of the case being compiled; a saved lock recorded against another version refuses the compile. */
+  caseVersion?: number;
   /**
    * Faculty compile graph from POST /internal/world-compile (W14a). When
    * present and non-empty, these nodes are the copy-prior source instead of
@@ -499,8 +501,11 @@ async function resolveFacultyCompileLocks(
   }
   const filePath = opts.compileLocksPath ?? facultyCompileLocksPathForScenario(scenarioId);
   const fileLocks = await readFacultyCompileLocksFile(filePath, scenarioId);
-  const outdated = fileLocks.filter((lock) => lock.locked && lock.reviewedCaseIdentity !== opts.caseContentIdentity);
-  if (opts.caseContentIdentity !== undefined && outdated.length > 0) {
+  const outdated = fileLocks.filter((lock) => lock.locked && (
+    (opts.caseContentIdentity !== undefined && lock.reviewedCaseIdentity !== opts.caseContentIdentity)
+    || (opts.caseVersion !== undefined && lock.reviewedVersion !== undefined && lock.reviewedVersion !== opts.caseVersion)
+  ));
+  if ((opts.caseContentIdentity !== undefined || opts.caseVersion !== undefined) && outdated.length > 0) {
     throw new Error(
       `outdated_faculty_locks: the case has changed since these items were locked: ${outdated.map((lock) => lock.nodeId).join(", ")}`,
     );

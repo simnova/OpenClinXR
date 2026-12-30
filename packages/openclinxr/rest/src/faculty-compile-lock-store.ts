@@ -39,6 +39,8 @@ export type FacultyCompileLockFileLock = {
   overrideValue?: unknown;
   /** The case content the faculty member locked against. Absent when the case was unknown at the time. */
   reviewedCaseIdentity?: string;
+  /** The case version the faculty member locked against. Absent on locks saved before it was recorded. */
+  reviewedVersion?: number;
 };
 
 export type FacultyCompileLockFile = {
@@ -126,6 +128,7 @@ export async function readFacultyCompileLocksRecord(scenarioId: string, repoRoot
       ...(typeof entry.overridePath === "string" ? { overridePath: entry.overridePath } : {}),
       ...(entry.overrideValue === undefined ? {} : { overrideValue: entry.overrideValue }),
       ...(typeof entry.reviewedCaseIdentity === "string" ? { reviewedCaseIdentity: entry.reviewedCaseIdentity } : {}),
+      ...(typeof entry.reviewedVersion === "number" ? { reviewedVersion: entry.reviewedVersion } : {}),
     })),
   };
 }
@@ -150,6 +153,7 @@ export async function writeFacultyCompileLock(
   const withoutNode = existing.locks.filter((entry) => entry.nodeId !== lock.nodeId);
   const previous = existing.locks.find((entry) => entry.nodeId === lock.nodeId);
   const reviewedCaseIdentity = previous?.locked && !reviewed ? previous.reviewedCaseIdentity : lock.reviewedCaseIdentity;
+  const reviewedVersion = previous?.locked && !reviewed ? previous.reviewedVersion : lock.reviewedVersion;
   const next: FacultyCompileLockFile = {
     scenarioId,
     updatedAt: new Date().toISOString(),
@@ -163,6 +167,7 @@ export async function writeFacultyCompileLock(
         ...(lock.overridePath === undefined ? {} : { overridePath: lock.overridePath }),
         ...(lock.overrideValue === undefined ? {} : { overrideValue: lock.overrideValue }),
         ...(lock.locked && reviewedCaseIdentity !== undefined ? { reviewedCaseIdentity } : {}),
+        ...(lock.locked && reviewedVersion !== undefined ? { reviewedVersion } : {}),
       },
     ],
   };
@@ -177,10 +182,15 @@ export async function outdatedFacultyCompileLocks(
   scenarioId: string,
   currentCaseIdentity: string | undefined,
   repoRoot?: string,
+  currentCaseVersion?: number,
 ): Promise<string[]> {
   const record = await readFacultyCompileLocksRecord(scenarioId, repoRoot);
   return record.locks
-    .filter((lock) => lock.locked && (lock.reviewedCaseIdentity === undefined || lock.reviewedCaseIdentity !== currentCaseIdentity))
+    .filter((lock) => lock.locked && (
+      lock.reviewedCaseIdentity === undefined
+      || lock.reviewedCaseIdentity !== currentCaseIdentity
+      || (currentCaseVersion !== undefined && lock.reviewedVersion !== undefined && lock.reviewedVersion !== currentCaseVersion)
+    ))
     .map((lock) => lock.nodeId);
 }
 
@@ -206,6 +216,7 @@ type ParsedCompileLockEntry = {
   overridePath?: unknown;
   overrideValue?: unknown;
   reviewedCaseIdentity?: unknown;
+  reviewedVersion?: unknown;
 };
 
 function isObject(value: unknown): value is ParsedCompileLockFile & ParsedCompileLockEntry {
