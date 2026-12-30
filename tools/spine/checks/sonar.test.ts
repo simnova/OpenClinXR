@@ -77,15 +77,14 @@ describe("coverageVitestArgs", () => {
     expect(args).toContain("--coverage.reportsDirectory=coverage");
   });
 
-  it("propagates the integration-test exclusion only when the package script excludes", () => {
-    const withExclude = coverageVitestArgs({
+  it("measures exactly the files the unit script names, so integration and Blender tests stay out", () => {
+    const args = coverageVitestArgs({
       name: "x",
       dir: "packages/openclinxr/x",
-      testScript: "vitest run --exclude '**/*.integration.test.ts'",
+      testScript: "vitest run --root . --testTimeout 30000 src/a.test.ts src/b.test.tsx",
     });
-    expect(withExclude).toContain("**/*.integration.test.ts");
-    const plain = coverageVitestArgs({ name: "x", dir: "packages/openclinxr/x", testScript: "vitest run" });
-    expect(plain).not.toContain("**/*.integration.test.ts");
+    expect(args.filter((arg) => arg.includes(".test."))).toEqual(["src/a.test.ts", "src/b.test.tsx"]);
+    expect(args).not.toContain("30000");
   });
 
   it("excludes the ui-xr timeout-sensitive test only for apps/ui-xr", () => {
