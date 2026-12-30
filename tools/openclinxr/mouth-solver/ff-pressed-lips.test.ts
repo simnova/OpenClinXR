@@ -20,13 +20,15 @@
  * dominant joint not head. Gap is signed vertical (upper minus lower):
  * positive parts the slit, negative overlaps it.
  */
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
-import { Matrix4, Vector3 } from "three";
-import { describe, expect, it, beforeAll } from "vitest";
+import { evaluate, probePremise, readEvaluatorTrack } from "@openclinxr/station-mouth-verifier";
 import { applyJawOpenToRoot } from "@openclinxr/xr-dialogue/viseme-runtime";
 import { jawOpenRadiansForPhoneme } from "@openclinxr/xr-dialogue/viseme-timeline";
+import { Matrix4, Vector3 } from "three";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   frontShellIndices,
   lowerLipLandmark,
@@ -36,7 +38,6 @@ import {
   readProducerReceipt,
 } from "../asset-pipeline/makeclothes/producer-preimage.js";
 import { loadHeadlessScene } from "./headless-scene.js";
-import { evaluate, probePremise, readEvaluatorTrack } from "@openclinxr/station-mouth-verifier";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../../..");
@@ -44,6 +45,16 @@ const GLB = path.join(REPO, "apps/ui-xr/public/generated-humanoids/mpfb-peds-par
 const GLB_REL = "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb";
 const RECEIPT_REL = `${GLB_REL.slice(0, -".glb".length)}.provenance.json`;
 const STEP3_TRACK = path.join(REPO, "docs/openclinxr/mouth-dynamics/step3/metrics.json");
+
+// The receipt pre-image bytes live in the asset store; git history has
+// no matching revision, so a fresh checkout without the store skips.
+const PREIMAGE_SHA = readProducerReceipt(REPO, RECEIPT_REL).preImageSha256;
+const STORE_DIR = process.env["OPENCLINXR_ASSET_STORE"]?.trim() || "/Volumes/files/openclinxr-assets/store";
+const PREIMAGE_STORE_PATH = path.join(STORE_DIR, "sha256", PREIMAGE_SHA, path.posix.basename(GLB_REL));
+const PREIMAGE_READY = existsSync(PREIMAGE_STORE_PATH);
+if (!PREIMAGE_READY) {
+  console.log(`SKIP FF pressed lips: producer pre-image ${PREIMAGE_SHA} absent from asset store at ${PREIMAGE_STORE_PATH}`);
+}
 
 /** Central slit seal band (mm, signed vertical). */
 const GAP_BAND_MM = 0.5;
@@ -305,7 +316,7 @@ function adjacentJumpMm(delta: Float32Array): number {
   return jump * 1000;
 }
 
-describe("FF pressed lips", () => {
+describe.skipIf(!PREIMAGE_READY)("FF pressed lips", () => {
   beforeAll(async () => {
     doc = await readDoc(GLB);
     const receipt = readProducerReceipt(REPO, RECEIPT_REL);

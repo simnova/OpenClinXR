@@ -20,12 +20,12 @@ const shaFile = (p: string): string => sha256(readFileSync(p));
 function stageRegistry(dir: string): string {
   const root = process.cwd();
   const src = path.join(root, "packages/openclinxr/factory-station-core/src");
-  copyFileSync(path.join(src, "post-export-stage-registry.ts"), path.join(dir, "registry.ts"));
+  copyFileSync(path.join(src, "post-export-stage-registry.ts"), path.join(dir, "post-export-stage-registry.ts"));
   copyFileSync(path.join(src, "glb-geometry-digest.ts"), path.join(dir, "glb-geometry-digest.ts"));
   copyFileSync(path.join(src, "post-export-stage-mint.ts"), path.join(dir, "post-export-stage-mint.ts"));
   // realpath: /tmp is a symlink (/private/tmp); without it tsx sees a
   // non-equal argv[1] and the registry CLI silently runs nothing.
-  return realpathSync(path.join(dir, "registry.ts"));
+  return realpathSync(path.join(dir, "post-export-stage-registry.ts"));
 }
 
 function writeConsumers(dir: string, rows: unknown[]): string {

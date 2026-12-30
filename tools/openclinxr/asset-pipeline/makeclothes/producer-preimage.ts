@@ -9,7 +9,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -62,11 +62,40 @@ export function producerArgvFromReceipt(repoRoot: string, receiptRel: string): s
   return argv;
 }
 
-/** Temp path holding the pre-image bytes. Throws when no revision matches.
+function writePreimage(bytes: Buffer, expectedBytes: number): string {
+  if (bytes.length !== expectedBytes) {
+    throw new Error(`pre-image byte count moved: ${bytes.length} vs receipt ${expectedBytes}`);
+  }
+  const dir = mkdtempSync(path.join(tmpdir(), "producer-preimage-"));
+  const out = path.join(dir, "preimage.glb");
+  writeFileSync(out, bytes);
+  return out;
+}
+
+/** Undefined when the revision does not hold the path, as when the file moved to the asset store. */
+function bytesAtRevision(repoRoot: string, revision: string, glbRel: string): Buffer | undefined {
+  try {
+    const bytes = execFileSync("git", ["show", `${revision}:${glbRel}`], {
+      cwd: repoRoot,
+      maxBuffer: 128 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    }) as Buffer;
+    return bytes;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Temp path holding the pre-image bytes, located by sha256 in the asset
+ * store or git history. Throws when neither matches.
  *
- * The walk follows renames (`git log --follow`): the rim-seat pre-image
- * predates a GLB path rename, so a plain rev-list never reaches it. Depth
- * 32 covers the rename plus the seat chain with margin.
+ * The store is keyed by content hash, so a pre-image whose bytes were
+ * never committed (or whose path left git when large files moved to the
+ * store) is still found. The git walk follows renames
+ * (`git log --follow`): the rim-seat pre-image predates a GLB path
+ * rename, so a plain rev-list never reaches it. Depth 32 covers the
+ * rename plus the seat chain with margin. Revisions where the path
+ * does not exist (the deletion/rename commit) are skipped, not fatal.
  */
 export function loadProducerPreimage(
   repoRoot: string,
@@ -75,6 +104,12 @@ export function loadProducerPreimage(
   expectedBytes: number,
   searchDepth = 32,
 ): string {
+  const storeDir = process.env["OPENCLINXR_ASSET_STORE"]?.trim() || "/Volumes/files/openclinxr-assets/store";
+  const stored = path.join(storeDir, "sha256", expectedSha256, path.posix.basename(glbRel));
+  if (existsSync(stored)) {
+    const bytes = readFileSync(stored);
+    if (sha256(bytes) === expectedSha256) return writePreimage(bytes, expectedBytes);
+  }
   const revisions = execFileSync("git", ["log", "--follow", "--format=%H", "HEAD", "--", glbRel], {
     cwd: repoRoot,
     encoding: "utf8",
@@ -84,19 +119,8 @@ export function loadProducerPreimage(
     .filter((line) => line.length > 0)
     .slice(0, searchDepth);
   for (const revision of revisions) {
-    const bytes = execFileSync("git", ["show", `${revision}:${glbRel}`], {
-      cwd: repoRoot,
-      maxBuffer: 128 * 1024 * 1024,
-    }) as Buffer;
-    if (sha256(bytes) === expectedSha256) {
-      if (bytes.length !== expectedBytes) {
-        throw new Error(`pre-image byte count moved: ${bytes.length} vs receipt ${expectedBytes}`);
-      }
-      const dir = mkdtempSync(path.join(tmpdir(), "producer-preimage-"));
-      const out = path.join(dir, "preimage.glb");
-      writeFileSync(out, bytes);
-      return out;
-    }
+    const bytes = bytesAtRevision(repoRoot, revision, glbRel);
+    if (bytes !== undefined && sha256(bytes) === expectedSha256) return writePreimage(bytes, expectedBytes);
   }
-  throw new Error(`no revision in the last ${searchDepth} matches preImageSha256 ${expectedSha256}`);
+  throw new Error(`no revision in the last ${searchDepth} matches preImageSha256 ${expectedSha256} and no asset-store copy at ${stored}`);
 }

@@ -58,7 +58,7 @@ it('cleanup preserves a replacement speech and reader rather than clearing a new
   const reader = () => 2;
   const f = fixture('newer-owner', { start(slot) { slot.activeSpeech = replacement; slot.mediaPositionSeconds = reader; } });
   expect(startPreparedActorTurnAudioOutcome({ actorId: f.actorId, spokenText: 'Prepared' }))
-    .toEqual({ kind: 'refused', reason: 'playback_failed' });
+    .toEqual({ kind: 'refused', reason: 'prepared_speech_replaced' });
   expect(f.counts).toMatchObject({ starts: 1, stops: 1, disconnects: 1 });
   expect(f.slot.activeSpeech).toBe(replacement);
   expect(f.slot.mediaPositionSeconds).toBe(reader);

@@ -28,12 +28,10 @@ function parseBuilderCases(buildersPath: string): string[] {
   return [...new Set(ids)].sort();
 }
 
-function parseGlbMap(stationEquipmentPath: string): Record<string, string> {
-  const src = readFileSync(stationEquipmentPath, "utf8");
+function parseGlbMap(roomEquipmentPath: string): Record<string, string> {
+  const src = readFileSync(roomEquipmentPath, "utf8");
   const map: Record<string, string> = {};
-  const block = src.match(/REAL_EQUIPMENT_GLTF_BY_ID[^=]*=\s*\{([^}]+)\}/s);
-  if (!block) return map;
-  for (const m of block[1]!.matchAll(/([a-z0-9_]+)\s*:\s*"([^"]+\.glb)"/g)) {
+  for (const m of src.matchAll(/id:\s*"([a-z0-9_]+)"[^}]*?gltfFileName:\s*"([^"]+\.glb)"/g)) {
     map[m[1]!] = m[2]!;
   }
   return map;
@@ -45,12 +43,12 @@ function medicalEquipmentDir(): string {
 
 export function rebuildEquipmentCatalog(repoRoot: string = REPO_ROOT): EquipmentCatalogDocument {
   const buildersPath = path.join(repoRoot, "packages/openclinxr/xr-station/src/station-equipment-builders.ts");
-  // Canonical GLB map lives in station-equipment-catalog.ts (split from the
-  // station-equipment.ts barrel, which only re-exports it). Read the canonical
-  // implementation so bank rows resolve their gltfFileName.
-  const stationPath = path.join(repoRoot, "packages/openclinxr/xr-station/src/station-equipment-catalog.ts");
+  // Canonical GLB map lives in the room equipment list in
+  // @openclinxr/equipment-binding; the station catalog derives from it.
+  // Read the canonical list so bank rows resolve their gltfFileName.
+  const roomEquipmentPath = path.join(repoRoot, "packages/openclinxr/equipment-binding/src/room-equipment.ts");
   const builderIds = parseBuilderCases(buildersPath);
-  const glbMap = parseGlbMap(stationPath);
+  const glbMap = parseGlbMap(roomEquipmentPath);
   const glbDir = path.join(repoRoot, "apps/ui-xr/public/xr-assets/medical-equipment");
 
   // prose → scenarios
