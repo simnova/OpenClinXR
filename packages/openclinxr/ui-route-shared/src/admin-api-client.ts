@@ -428,9 +428,17 @@ export function createAdminControlPlaneClient(options: AdminControlPlaneClientOp
           nodeId: input.nodeId,
           locked: input.locked,
           ...(input.reviewed ? { reviewed: true } : {}),
+          ...(input.seenCaseIdentity === undefined ? {} : { seenCaseIdentity: input.seenCaseIdentity }),
           ...(input.overridePath === undefined ? {} : { overridePath: input.overridePath }),
           ...(input.overrideValue === undefined ? {} : { overrideValue: input.overrideValue }),
         },
+        await authHeaders(),
+      ),
+    listFacultyCompileLocks: async (input) =>
+      get(
+        fetcher,
+        baseUrl,
+        `${routeById("list-faculty-compile-locks").path}?scenarioId=${encodeURIComponent(input.scenarioId)}`,
         await authHeaders(),
       ),
     listStep2CsSeedStationRunQueueSnapshots: async () => {

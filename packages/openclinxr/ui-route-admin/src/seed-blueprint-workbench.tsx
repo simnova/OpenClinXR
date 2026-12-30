@@ -106,6 +106,7 @@ export interface SeedBlueprintWorkbenchContextState {
   placementAuthorValues: Record<string, PlacementAuthorValue>;
   infinigenPrompt: string;
   factoryRunTable: FactoryRunTable;
+  facultyCompileLocks: ReturnType<typeof useFacultyCompileLocks>;
 }
 
 export interface SeedBlueprintWorkbenchContextActions {
@@ -378,6 +379,7 @@ export function SeedBlueprintWorkbenchProvider({
       placementAuthorValues,
       infinigenPrompt,
       factoryRunTable,
+      facultyCompileLocks: { facultyCompileLockRows, handleFacultyCompileLockChange, handleFacultyCompileOverrideChange, handleFacultyCompileOverrideValueChange, compileEdges },
     },
     actions: {
       createSnapshot,
@@ -393,25 +395,18 @@ export function SeedBlueprintWorkbenchProvider({
   };
 
   void featuredScenarioId;
-  void facultyCompileLockRows;
-  void handleFacultyCompileLockChange;
-  void handleFacultyCompileOverrideChange;
-  void handleFacultyCompileOverrideValueChange;
-  void compileEdges;
 
   return <SeedBlueprintWorkbenchContext.Provider value={contextValue}>{children}</SeedBlueprintWorkbenchContext.Provider>;
 }
 
 export function SeedBlueprintWorkbenchUI(): ReactElement {
   const {
-    state: { state, snapshotState, sceneGenerationRequestState, compileEncounterState, sceneGenerationPublicationReadiness, runtimeVisualEvidenceAttachmentSubmitState, placementAuthorValues, infinigenPrompt, factoryRunTable },
+    state: { state, snapshotState, sceneGenerationRequestState, compileEncounterState, sceneGenerationPublicationReadiness, runtimeVisualEvidenceAttachmentSubmitState, placementAuthorValues, infinigenPrompt, factoryRunTable, facultyCompileLocks },
     actions: { createSnapshot, initiateSceneGeneration, compileEncounter, attachSceneGenerationReview, checkSceneGenerationPublicationReadiness, submitRuntimeVisualEvidenceAttachment, setPlacementAuthorValues, setInfinigenPrompt },
     meta: { controlPlaneClient },
   } = useSeedBlueprintWorkbenchContext();
 
-  const sceneGenerationPipelineQueue = state.status === "ready" ? state.sceneGenerationPipelineQueue : undefined;
-  const { facultyCompileLockRows, handleFacultyCompileLockChange, handleFacultyCompileOverrideChange, handleFacultyCompileOverrideValueChange, compileEdges } =
-    useFacultyCompileLocks(sceneGenerationPipelineQueue, controlPlaneClient);
+  const { facultyCompileLockRows, handleFacultyCompileLockChange, handleFacultyCompileOverrideChange, handleFacultyCompileOverrideValueChange, compileEdges } = facultyCompileLocks;
 
   if (state.status === "loading") {
     return (

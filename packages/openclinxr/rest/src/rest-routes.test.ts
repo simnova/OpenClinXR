@@ -71,6 +71,7 @@ describe("OpenClinXR REST route contract", () => {
       "save-counterfactual-alternative",
       "list-counterfactual-alternatives",
       "save-faculty-compile-lock",
+      "list-faculty-compile-locks",
       "create-exam-room-ticket",
       "create-exam-code",
       "list-exam-codes",
@@ -328,6 +329,9 @@ describe("OpenClinXR REST route contract", () => {
     );
     expect(matchOpenClinXrRestRoute("POST", "/internal/faculty-compile-locks")).toMatchObject({
       route: { id: "save-faculty-compile-lock" },
+    });
+    expect(matchOpenClinXrRestRoute("GET", "/internal/faculty-compile-locks?scenarioId=peds_asthma_parent_anxiety_v1")).toMatchObject({
+      route: { id: "list-faculty-compile-locks" },
     });
     expect(routeById("create-exam-room-ticket")).toMatchObject({
       method: "POST",

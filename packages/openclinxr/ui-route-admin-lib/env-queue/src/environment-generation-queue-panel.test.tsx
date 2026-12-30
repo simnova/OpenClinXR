@@ -38,6 +38,43 @@ async function lockRowsAndEdgesViaHook(
   return captured;
 }
 
+type StoredLockRecord = Awaited<ReturnType<NonNullable<FacultyCompileLockClient["listFacultyCompileLocks"]>>>;
+
+function storedLockRecord(locks: StoredLockRecord["locks"], current: { identity?: string; version?: number }): StoredLockRecord {
+  return {
+    scenarioId: "ed_chest_pain_priority_v1",
+    updatedAt: "2026-12-30T00:00:00.000Z",
+    claimBoundary: "faculty_compile_lock_review_metadata_only",
+    notEvidenceFor: ["review_packet_promotion"],
+    locks,
+    ...(current.identity === undefined ? {} : { currentCaseIdentity: current.identity }),
+    ...(current.version === undefined ? {} : { currentCaseVersion: current.version }),
+  };
+}
+
+/** Hook probe backed by a stored-locks record, the way a reload reads it back. */
+function renderStoredLockHook(client: FacultyCompileLockClient, nodes?: EvidenceCompileNode[]) {
+  const captured: {
+    rows: FacultyCompileLockRow[];
+    lock?: (rowId: string, locked: boolean) => void;
+  } = { rows: [] };
+  const queue = sceneGenerationPipelineQueueFixture();
+  function HookProbe({ currentQueue, currentNodes }: { currentQueue: ScenarioSceneGenerationPipelineWorkOrderQueue; currentNodes?: EvidenceCompileNode[] | undefined }) {
+    const hook = useFacultyCompileLocks(currentQueue, client, undefined, currentNodes);
+    captured.rows = hook.facultyCompileLockRows;
+    captured.lock = hook.handleFacultyCompileLockChange;
+    return null;
+  }
+  const rendered = render(<HookProbe currentQueue={queue} currentNodes={nodes} />);
+  return {
+    captured,
+    rerenderQueue: (nextQueue: ScenarioSceneGenerationPipelineWorkOrderQueue) =>
+      rendered.rerender(<HookProbe currentQueue={nextQueue} currentNodes={nodes} />),
+    unmount: rendered.unmount,
+    queue,
+  };
+}
+
 describe("EnvironmentGenerationQueuePanel", () => {
   beforeAll(() => {
     // antd Table's responsive observer requires window.matchMedia, which jsdom does not implement.
@@ -1209,15 +1246,216 @@ describe("EnvironmentGenerationQueuePanel", () => {
       expect(captured.rows.find((row) => row.rowId === actorRowId)?.stale).toBe(true);
     });
     expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject({
-      locked: true, stale: true, contentHash: "hash-after-edit",
+      locked: true, stale: true, staleReason: "built_file_changed", contentHash: "hash-after-edit",
     });
+    // A second refresh with the same new hash keeps the out-of-date mark.
     rerender(<HookProbe nodes={nodeAt("hash-after-edit")} />);
     await waitFor(() => {
       expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject({
-        locked: true, stale: false, contentHash: "hash-after-edit",
+        locked: true, stale: true, staleReason: "built_file_changed", contentHash: "hash-after-edit",
       });
     });
     unmount();
+  });
+
+  it("shows a stored lock and override after a reload, current when the case is unchanged", async () => {
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock: vi.fn(async () => ({})) as never,
+      listFacultyCompileLocks: vi.fn(async () => storedLockRecord([
+        {
+          nodeId: "actor:patient_actor_v1:wardrobe",
+          locked: true,
+          overridePath: "/garmentLayers",
+          overrideValue: "scrub_shirt",
+          reviewedCaseIdentity: "identity-v1",
+          reviewedVersion: 1,
+        },
+      ], { identity: "identity-v1", version: 1 })),
+    };
+    const { captured, unmount } = renderStoredLockHook(client);
+    const actorRowId = "lock:actor:patient_actor_v1";
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject({
+        locked: true, stale: false, overridePath: "/garmentLayers", overrideValue: "scrub_shirt",
+        authoredContentIdentity: "identity-v1", reviewedVersion: 1,
+        currentCaseIdentity: "identity-v1", currentCaseVersion: 1,
+      });
+    });
+    expect(captured.rows.find((row) => row.rowId === "lock:equipment:nebulizer")).toMatchObject({ locked: false, stale: false });
+    unmount();
+  });
+
+  it("marks a stored lock out of date when the case text changed, keeps it so on refresh, and clears it on relock", async () => {
+    const persistFacultyCompileLock = vi.fn(async () => ({})) as never;
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock,
+      listFacultyCompileLocks: vi.fn(async () => storedLockRecord([
+        {
+          nodeId: "actor:patient_actor_v1:wardrobe",
+          locked: true,
+          reviewedCaseIdentity: "identity-v1",
+          reviewedVersion: 1,
+        },
+      ], { identity: "identity-v2", version: 1 })),
+    };
+    const { captured, rerenderQueue, queue, unmount } = renderStoredLockHook(client);
+    const actorRowId = "lock:actor:patient_actor_v1";
+    const outOfDate = {
+      locked: true, stale: true, staleReason: "case_text_changed",
+      authoredContentIdentity: "identity-v1", reviewedVersion: 1,
+      currentCaseIdentity: "identity-v2", currentCaseVersion: 1,
+    };
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject(outOfDate);
+    });
+    rerenderQueue(structuredClone(queue));
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject(outOfDate);
+    });
+    act(() => { captured.lock?.(actorRowId, false); });
+    act(() => { captured.lock?.(actorRowId, true); });
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === actorRowId)).toMatchObject({
+        locked: true, stale: false, authoredContentIdentity: "identity-v2", reviewedVersion: 1,
+      });
+    });
+    expect(captured.rows.find((row) => row.rowId === actorRowId)?.staleReason).toBeUndefined();
+    expect(persistFacultyCompileLock).toHaveBeenCalledWith(expect.objectContaining({ locked: true, reviewed: true }));
+    unmount();
+  });
+
+  it("marks a lock out of date when the case is edited while the page is open", async () => {
+    let identity = "identity-v1";
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock: vi.fn(async () => ({})) as never,
+      listFacultyCompileLocks: vi.fn(async () => storedLockRecord([
+        { nodeId: "actor:patient_actor_v1:wardrobe", locked: true, reviewedCaseIdentity: "identity-v1", reviewedVersion: 1 },
+      ], { identity, version: 1 })),
+    };
+    const { captured, rerenderQueue, queue, unmount } = renderStoredLockHook(client);
+    const row = () => captured.rows.find((candidate) => candidate.rowId === "lock:actor:patient_actor_v1");
+    await waitFor(() => expect(row()).toMatchObject({ locked: true, stale: false }));
+    identity = "identity-v2";
+    rerenderQueue(structuredClone(queue));
+    await waitFor(() => expect(row()).toMatchObject({ locked: true, stale: true, staleReason: "case_text_changed" }));
+    identity = "identity-v1";
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => expect(row()).toMatchObject({ locked: true, stale: false }));
+    unmount();
+  });
+
+  it("sends the case identity it showed, and shows the stored state when the server refuses the lock", async () => {
+    let refuse: (reason: Error) => void = () => undefined;
+    const persistFacultyCompileLock = vi.fn(() => new Promise<never>((_resolve, reject) => { refuse = reject; }));
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock,
+      listFacultyCompileLocks: vi.fn(async () => storedLockRecord([], { identity: "identity-v1", version: 1 })),
+    };
+    const { captured, unmount } = renderStoredLockHook(client);
+    const row = () => captured.rows.find((candidate) => candidate.rowId === "lock:actor:patient_actor_v1");
+    await waitFor(() => expect(row()?.currentCaseIdentity).toBe("identity-v1"));
+    act(() => { captured.lock?.("lock:actor:patient_actor_v1", true); });
+    expect(row()?.locked).toBe(true);
+    expect(persistFacultyCompileLock).toHaveBeenCalledWith(expect.objectContaining({ reviewed: true, seenCaseIdentity: "identity-v1" }));
+    act(() => { refuse(new Error("case_changed")); });
+    await waitFor(() => expect(row()?.locked).toBe(false));
+    unmount();
+  });
+
+  it("takes the reviewed case from the server's answer when the lock is set before the stored locks arrive", async () => {
+    const saved = storedLockRecord([
+      { nodeId: "actor:patient_actor_v1:wardrobe", locked: true, reviewedCaseIdentity: "identity-v1", reviewedVersion: 1 },
+    ], { identity: "identity-v1", version: 1 });
+    const client: FacultyCompileLockClient = { persistFacultyCompileLock: vi.fn(async () => saved) };
+    const { captured, unmount } = renderStoredLockHook(client);
+    const row = () => captured.rows.find((candidate) => candidate.rowId === "lock:actor:patient_actor_v1");
+    await waitFor(() => expect(row()).toBeDefined());
+    act(() => { captured.lock?.("lock:actor:patient_actor_v1", true); });
+    await waitFor(() => expect(row()).toMatchObject({ locked: true, stale: false, authoredContentIdentity: "identity-v1", currentCaseIdentity: "identity-v1" }));
+    unmount();
+  });
+
+  it("marks a stored lock out of date when only the case version moved", async () => {
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock: vi.fn(async () => ({})) as never,
+      listFacultyCompileLocks: vi.fn(async () => storedLockRecord([
+        {
+          nodeId: "equip:nebulizer",
+          locked: true,
+          reviewedCaseIdentity: "identity-v1",
+          reviewedVersion: 1,
+        },
+      ], { identity: "identity-v1", version: 2 })),
+    };
+    const { captured, unmount } = renderStoredLockHook(client);
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === "lock:equipment:nebulizer")).toMatchObject({
+        locked: true, stale: true, staleReason: "case_text_changed", reviewedVersion: 1, currentCaseVersion: 2,
+      });
+    });
+    unmount();
+  });
+
+  it("marks a lock saved before case changes were tracked out of date with that reason", async () => {
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock: vi.fn(async () => ({})) as never,
+      listFacultyCompileLocks: vi.fn(async () => storedLockRecord([
+        { nodeId: "actor:patient_actor_v1:wardrobe", locked: true },
+      ], { identity: "identity-v2", version: 2 })),
+    };
+    const { captured, unmount } = renderStoredLockHook(client);
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === "lock:actor:patient_actor_v1")).toMatchObject({
+        locked: true, stale: true, staleReason: "locked_before_case_changes_tracked",
+      });
+    });
+    expect(captured.rows.find((row) => row.rowId === "lock:actor:patient_actor_v1")?.authoredContentIdentity).toBeUndefined();
+    unmount();
+  });
+
+  it("marks a stored lock out of date when the built file changed after it was locked", async () => {
+    const client: FacultyCompileLockClient = {
+      persistFacultyCompileLock: vi.fn(async () => ({})) as never,
+      listFacultyCompileLocks: vi.fn(async () => storedLockRecord([
+        {
+          nodeId: "actor:patient_actor_v1:wardrobe",
+          locked: true,
+          reviewedCaseIdentity: "identity-v1",
+          reviewedVersion: 1,
+        },
+      ], { identity: "identity-v1", version: 1 })),
+    };
+    const { captured, unmount } = renderStoredLockHook(client, [
+      { nodeId: "actor:patient_actor_v1:wardrobe", contentHash: "hash-after-edit", lock: { locked: true, lockedContentHash: "hash-at-lock" } },
+    ]);
+    await waitFor(() => {
+      expect(captured.rows.find((row) => row.rowId === "lock:actor:patient_actor_v1")).toMatchObject({
+        locked: true, stale: true, staleReason: "built_file_changed",
+        contentHash: "hash-after-edit", reviewedContentHash: "hash-at-lock",
+      });
+    });
+    unmount();
+  });
+
+  it("renders out-of-date locks with the reason the case or built file changed", () => {
+    render(
+      <EnvironmentGenerationQueuePanel
+        environmentGenerationQueue={environmentGenerationQueueFixture()}
+        sceneGenerationPipelineQueue={sceneGenerationPipelineQueueFixture()}
+        facultyCompileLockRows={[
+          { rowId: "lock:actor:patient_actor_v1", kind: "actor", compileSubject: "patient_actor_v1", locked: true, stale: true, staleReason: "case_text_changed" },
+          { rowId: "lock:equipment:nebulizer", kind: "equipment", compileSubject: "nebulizer", locked: true, stale: true, staleReason: "built_file_changed" },
+          { rowId: "lock:equipment:12-lead ECG machine", kind: "equipment", compileSubject: "12-lead ECG machine", locked: true, stale: true, staleReason: "locked_before_case_changes_tracked" },
+        ]}
+      />,
+    );
+    const lockTable = within(screen.getByLabelText("3D environment generation queue")).getByLabelText("Faculty compile/materialization lock table");
+    expect(lockTable).toHaveTextContent("out of date");
+    expect(lockTable).toHaveTextContent("case text changed");
+    expect(lockTable).toHaveTextContent("built file changed");
+    expect(lockTable).toHaveTextContent("locked before case changes were tracked");
+    expect(within(lockTable).getByRole("switch", { name: "Lock patient_actor_v1" })).toBeChecked();
+    expect(within(lockTable).getByRole("switch", { name: "Lock nebulizer" })).toBeChecked();
   });
 
   it("stamps evidence.v1 contentHash and stale onto faculty compile lock rows by compile-graph node id", async () => {

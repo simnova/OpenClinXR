@@ -19,8 +19,6 @@
 @openclinxr/session-state | createSpatialActorTransformMessage
 @openclinxr/session-state | evaluateSessionStateWebSocketMessageDesign
 @openclinxr/station-humanoid-lod | applyRegionalUpgrade
-@openclinxr/ui-route-admin | facultyCompileLockIdentityMoved
-@openclinxr/ui-route-admin | mergeFacultyCompileLockRows
 @openclinxr/xr-pose | settleSupineOntoBackSection
 @openclinxr/xr-sync-server | replayConversationTrace
 @session-state-lib/session-messaging | createActorInteractionRouteMessage
@@ -30,8 +28,6 @@
 @session-state-lib/session-messaging | createSpatialActorTransformMessage
 @session-state-lib/session-messaging | evaluateSessionStateWebSocketMessageDesign
 @station-humanoid-lod-lib/regional-upgrade | applyRegionalUpgrade
-@ui-route-admin-lib/env-queue | facultyCompileLockIdentityMoved
-@ui-route-admin-lib/env-queue | mergeFacultyCompileLockRows
 @xr-capacity-lib/controller | INVENTORY
 @xr-capacity-lib/stage1-audio | DUPLEX_WORKLET_SOURCE
 @xr-capacity-lib/witnessed-audio | WITNESS_WORKLET_SOURCE

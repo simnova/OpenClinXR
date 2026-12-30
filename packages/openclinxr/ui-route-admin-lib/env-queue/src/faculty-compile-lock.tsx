@@ -1,8 +1,22 @@
 import type { CompileEdge } from "@openclinxr/ui-shared/admin-compile-graph-canvas";
 import { Input, Select, Space, Switch, type TableColumnsType, Tag, Typography } from "antd";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import type { ScenarioSceneGenerationPipelineWorkOrderQueue } from "@ui-route-admin-lib/review-promotion";
 import type { FacultyCompileLockClient } from "@ui-route-admin-lib/review-promotion";
+
+/** Stored locks read back for one case; structurally the client's lock record. */
+type StoredFacultyCompileLockRecord = {
+  locks: Array<{
+    nodeId: string;
+    locked: boolean;
+    overridePath?: string;
+    overrideValue?: unknown;
+    reviewedCaseIdentity?: string;
+    reviewedVersion?: number;
+  }>;
+  currentCaseIdentity?: string;
+  currentCaseVersion?: number;
+};
 
 /** ActorPhenotypeSchema pointer paths a faculty compile lock may override. Review metadata only. */
 const FACULTY_COMPILE_OVERRIDE_PATHS = [
@@ -56,7 +70,20 @@ export type FacultyCompileLockRow = {
    * contentHash (artifact bytes). Optional; omitted on queue-derived rows.
    */
   authoredContentIdentity?: string;
+  /** Built-file hash the lock reviewed, when known. Distinct from contentHash, which is the hash now. */
+  reviewedContentHash?: string;
+  /** Authored scenario content identity of the case as it stands now, when the server reported it. */
+  currentCaseIdentity?: string;
+  /** Scenario version of the case as it stands now, when the server reported it. */
+  currentCaseVersion?: number;
+  /** Why a locked row is out of date, when that is known. */
+  staleReason?: FacultyCompileLockStaleReason;
 };
+
+export type FacultyCompileLockStaleReason =
+  | "case_text_changed"
+  | "built_file_changed"
+  | "locked_before_case_changes_tracked";
 
 /**
  * Structural slice of an evidence.v1 compile node the lock table reads
@@ -84,7 +111,7 @@ export type EvidenceCompileNode = {
 export function resolveFacultyCompileLockEvidence(
   row: FacultyCompileLockRow,
   evidenceCompileNodes: readonly EvidenceCompileNode[] | undefined,
-): { contentHash?: string; stale: boolean } {
+): { contentHash?: string; stale: boolean; reviewedContentHash?: string } {
   if (!evidenceCompileNodes) {
     return { stale: false };
   }
@@ -95,10 +122,15 @@ export function resolveFacultyCompileLockEvidence(
   const node = evidenceCompileNodes.find((candidate) => nodeIdCandidates.includes(candidate.nodeId));
   const contentHash = node?.contentHash ?? undefined;
   const locked = node?.lock?.locked === true;
+  const lockedContentHash = node?.lock?.lockedContentHash ?? undefined;
   const lockHashMoved =
     node?.lock?.lockedContentHash != null && node.lock.lockedContentHash !== node.contentHash;
   const stale = locked && (contentHash === undefined || lockHashMoved);
-  return { ...(contentHash === undefined ? {} : { contentHash }), stale };
+  return {
+    ...(contentHash === undefined ? {} : { contentHash }),
+    stale,
+    ...(lockedContentHash === undefined ? {} : { reviewedContentHash: lockedContentHash }),
+  };
 }
 
 /**
@@ -137,54 +169,93 @@ function buildFacultyCompileLockRows(
 }
 
 /**
- * True when the previous lock reviewed a different artifact hash, authored
- * scenario identity, or scenario version than the freshly derived row.
+ * True when a lock reviewed a different authored scenario identity or version
+ * than the case as it stands now (`next` carries the current fields). The
+ * reviewed fields stay on the merged row, so this keeps answering true on
+ * every later refresh until the lock is set again.
  */
-export function facultyCompileLockIdentityMoved(
-  previous: FacultyCompileLockRow,
-  next: FacultyCompileLockRow,
+function facultyCompileLockIdentityMoved(
+  reviewed: FacultyCompileLockRow,
+  current: FacultyCompileLockRow,
 ): boolean {
-  if (previous.contentHash !== undefined && previous.contentHash !== next.contentHash) {
-    return true;
-  }
   if (
-    previous.authoredContentIdentity !== undefined &&
-    previous.authoredContentIdentity !== next.authoredContentIdentity
+    reviewed.authoredContentIdentity !== undefined &&
+    current.currentCaseIdentity !== undefined &&
+    reviewed.authoredContentIdentity !== current.currentCaseIdentity
   ) {
     return true;
   }
-  if (previous.reviewedVersion !== undefined && previous.reviewedVersion !== next.reviewedVersion) {
+  if (
+    reviewed.reviewedVersion !== undefined &&
+    current.currentCaseVersion !== undefined &&
+    reviewed.reviewedVersion !== current.currentCaseVersion
+  ) {
     return true;
   }
   return false;
 }
 
 /**
- * Merges faculty compile lock rows by queue identity (rowId): locked flags and
- * override paths/values from `previousRows` survive onto the freshly derived rows.
- * A lock whose reviewed identity moved is marked stale so compile/learner-use
- * cannot inherit the prior lock. Review metadata only.
+ * Merges stored and session lock state onto freshly derived rows by rowId.
+ * Session locks (set in this page since it loaded) win over stored locks;
+ * either way the reviewed identity, version, and built-file hash the lock was
+ * set against stay on the row, so a lock whose case or built file has moved
+ * stays out of date, with its reason, on every refresh until it is set again.
+ * Review metadata only.
  */
-export function mergeFacultyCompileLockRows(
+function mergeFacultyCompileLockRows(
   nextRows: FacultyCompileLockRow[],
-  previousRows: FacultyCompileLockRow[],
+  storedRows: readonly FacultyCompileLockRow[],
+  sessionRows: readonly FacultyCompileLockRow[],
 ): FacultyCompileLockRow[] {
-  const previousById = new Map(previousRows.map((row) => [row.rowId, row]));
+  const storedById = new Map(storedRows.map((row) => [row.rowId, row]));
+  const sessionById = new Map(sessionRows.map((row) => [row.rowId, row]));
   return nextRows.map((row) => {
-    const previous = previousById.get(row.rowId);
-    if (!previous) {
-      return row;
+    const session = sessionById.get(row.rowId);
+    const state = session ?? storedById.get(row.rowId);
+    if (!state) {
+      return withoutReviewedContentHash(row);
     }
-    const locked = previous.locked;
-    const identityMoved = facultyCompileLockIdentityMoved(previous, row);
+    const locked = state.locked;
+    if (!locked) {
+      return withoutReviewedContentHash({
+        ...row,
+        locked: false,
+        ...(state.overridePath === undefined ? {} : { overridePath: state.overridePath }),
+        ...(state.overrideValue === undefined ? {} : { overrideValue: state.overrideValue }),
+      });
+    }
+    const reviewedContentHash = state.reviewedContentHash ?? row.reviewedContentHash;
+    const staleReason: FacultyCompileLockStaleReason | undefined = facultyCompileLockIdentityMoved(state, row)
+      ? "case_text_changed"
+      : reviewedContentHash !== undefined && row.contentHash !== reviewedContentHash
+        ? "built_file_changed"
+        : state.authoredContentIdentity === undefined &&
+            (row.currentCaseIdentity !== undefined || row.currentCaseVersion !== undefined)
+          ? "locked_before_case_changes_tracked"
+          : session === undefined && row.stale
+            ? "built_file_changed"
+            : undefined;
     return {
       ...row,
       locked,
-      stale: row.stale || (locked && identityMoved),
-      ...(previous.overridePath === undefined ? {} : { overridePath: previous.overridePath }),
-      ...(previous.overrideValue === undefined ? {} : { overrideValue: previous.overrideValue }),
+      stale: staleReason !== undefined,
+      ...(staleReason === undefined ? {} : { staleReason }),
+      ...(state.authoredContentIdentity === undefined ? {} : { authoredContentIdentity: state.authoredContentIdentity }),
+      ...(state.reviewedVersion === undefined ? {} : { reviewedVersion: state.reviewedVersion }),
+      ...(reviewedContentHash === undefined ? {} : { reviewedContentHash }),
+      ...(state.overridePath === undefined ? {} : { overridePath: state.overridePath }),
+      ...(state.overrideValue === undefined ? {} : { overrideValue: state.overrideValue }),
     };
   });
+}
+
+function withoutReviewedContentHash(row: FacultyCompileLockRow): FacultyCompileLockRow {
+  if (row.reviewedContentHash === undefined) {
+    return row;
+  }
+  const { reviewedContentHash: _reviewedContentHash, ...rest } = row;
+  return rest;
 }
 
 /**
@@ -216,6 +287,54 @@ export function findFacultyCompileLockContext(
     }
   }
   return undefined;
+}
+
+/** Stamp the server-reported current case identity/version for the row's scenario onto a derived row. */
+function withCurrentCaseFields(
+  row: FacultyCompileLockRow,
+  queue: ScenarioSceneGenerationPipelineWorkOrderQueue,
+  storedByScenario: Readonly<Record<string, StoredFacultyCompileLockRecord>>,
+): FacultyCompileLockRow {
+  const context = findFacultyCompileLockContext(queue, row.compileSubject, row.kind);
+  const record = context === undefined ? undefined : storedByScenario[context.scenarioId];
+  return {
+    ...row,
+    ...(record?.currentCaseIdentity === undefined ? {} : { currentCaseIdentity: record.currentCaseIdentity }),
+    ...(record?.currentCaseVersion === undefined ? {} : { currentCaseVersion: record.currentCaseVersion }),
+  };
+}
+
+/** Lock-state rows built from the stored locks read back for each scenario in the queue. */
+function storedLockStateRows(
+  baseRows: readonly FacultyCompileLockRow[],
+  queue: ScenarioSceneGenerationPipelineWorkOrderQueue,
+  storedByScenario: Readonly<Record<string, StoredFacultyCompileLockRecord>>,
+): FacultyCompileLockRow[] {
+  const rows: FacultyCompileLockRow[] = [];
+  for (const row of baseRows) {
+    const context = findFacultyCompileLockContext(queue, row.compileSubject, row.kind);
+    const record = context === undefined ? undefined : storedByScenario[context.scenarioId];
+    const unsplitNodeId = `actor:${row.compileSubject}`;
+    const lock = record?.locks.find(
+      (candidate) => candidate.nodeId === context?.nodeId || (row.kind === "actor" && candidate.nodeId === unsplitNodeId),
+    );
+    if (!lock) {
+      continue;
+    }
+    const overridePath = lock.overridePath !== undefined &&
+      (FACULTY_COMPILE_OVERRIDE_PATHS as readonly string[]).includes(lock.overridePath)
+      ? (lock.overridePath as FacultyCompileOverridePath)
+      : undefined;
+    rows.push({
+      ...row,
+      locked: lock.locked,
+      ...(overridePath === undefined ? {} : { overridePath }),
+      ...(lock.overrideValue === undefined ? {} : { overrideValue: lock.overrideValue }),
+      ...(lock.reviewedCaseIdentity === undefined ? {} : { authoredContentIdentity: lock.reviewedCaseIdentity }),
+      ...(lock.reviewedVersion === undefined ? {} : { reviewedVersion: lock.reviewedVersion }),
+    });
+  }
+  return rows;
 }
 
 /**
@@ -275,9 +394,11 @@ function buildCompileEdges(
 }
 
 /**
- * Parent-owned faculty compile lock rows: seeded from the scene pipeline queue and
- * merged on queue identity so toggled locks survive re-renders, persisted to the
- * compile-lock store on each toggle (the World Compile Graph compile runner reads
+ * Parent-owned faculty compile lock rows: seeded from the scene pipeline queue,
+ * with the stored locks for each queued case read back through the client so a
+ * reload shows them again. Session toggles are kept as lock state and win over
+ * the stored record until the page reloads; persisted to the compile-lock
+ * store on each toggle (the World Compile Graph compile runner reads
  * .openclinxr/compile-locks/<scenarioId>.json). Evidence.v1 compile nodes stamp
  * contentHash/staleness onto each row when supplied. Review metadata only.
  */
@@ -293,20 +414,67 @@ export function useFacultyCompileLocks(
   handleFacultyCompileOverrideValueChange: (rowId: string, overrideValue: unknown) => void;
   compileEdges: CompileEdge[];
 } {
-  const [facultyCompileLockRows, setFacultyCompileLockRows] = useState<FacultyCompileLockRow[]>([]);
+  const [storedByScenario, setStoredByScenario] = useState<Record<string, StoredFacultyCompileLockRecord>>({});
+  const [sessionLockRows, setSessionLockRows] = useState<FacultyCompileLockRow[]>([]);
+  const clientRef = useRef(controlPlaneClient);
+  clientRef.current = controlPlaneClient;
+
+  // Read again whenever the queue reloads or the page gets the focus back, so a
+  // case edited in another tab or by a colleague marks its locks out of date.
+  const [reloadCount, setReloadCount] = useState(0);
+  const reloadStoredLocks = (): void => setReloadCount((count) => count + 1);
   useEffect(() => {
-    if (!sceneGenerationPipelineQueue) {
+    window.addEventListener("focus", reloadStoredLocks);
+    return () => window.removeEventListener("focus", reloadStoredLocks);
+  }, []);
+  useEffect(() => {
+    const listFacultyCompileLocks = clientRef.current.listFacultyCompileLocks;
+    if (!sceneGenerationPipelineQueue || !listFacultyCompileLocks) {
       return;
     }
-    setFacultyCompileLockRows((currentRows) =>
-      mergeFacultyCompileLockRows(buildFacultyCompileLockRows(sceneGenerationPipelineQueue, evidenceCompileNodes), currentRows),
+    let active = true;
+    for (const scenarioId of new Set(sceneGenerationPipelineQueue.workOrders.map((workOrder) => workOrder.scenarioId))) {
+      void listFacultyCompileLocks({ scenarioId })
+        .then((record) => {
+          if (active && record.locks) {
+            setStoredByScenario((current) => ({ ...current, [scenarioId]: record }));
+          }
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      active = false;
+    };
+  }, [sceneGenerationPipelineQueue, reloadCount]);
+
+  const facultyCompileLockRows = useMemo(() => {
+    if (!sceneGenerationPipelineQueue) {
+      return [];
+    }
+    const baseRows = buildFacultyCompileLockRows(sceneGenerationPipelineQueue, evidenceCompileNodes).map((row) =>
+      withCurrentCaseFields(row, sceneGenerationPipelineQueue, storedByScenario),
     );
-  }, [sceneGenerationPipelineQueue, evidenceCompileNodes]);
+    return mergeFacultyCompileLockRows(
+      baseRows,
+      storedLockStateRows(baseRows, sceneGenerationPipelineQueue, storedByScenario),
+      sessionLockRows,
+    );
+  }, [sceneGenerationPipelineQueue, evidenceCompileNodes, storedByScenario, sessionLockRows]);
+
+  const upsertSessionLockRow = (snapshot: FacultyCompileLockRow): void => {
+    setSessionLockRows((current) =>
+      current.some((candidate) => candidate.rowId === snapshot.rowId)
+        ? current.map((candidate) => (candidate.rowId === snapshot.rowId ? snapshot : candidate))
+        : [...current, snapshot],
+    );
+  };
 
   // Persist each faculty lock/override toggle to the compile-lock store (the World
   // Compile Graph compile runner reads .openclinxr/compile-locks/<scenarioId>.json).
   // The compile-lock client surface lives in faculty-compile-lock-types.ts as
   // FacultyCompileLockClient.
+  // The page first shows the new state, then what the server answered: the case
+  // it recorded the review for, or, when it refused, the state that is stored.
   const persistCompileLock = (row: FacultyCompileLockRow, patch: { locked: boolean; reviewed?: boolean; overridePath: FacultyCompileOverridePath | undefined; overrideValue: unknown }): void => {
     const context = findFacultyCompileLockContext(sceneGenerationPipelineQueue, row.compileSubject, row.kind);
     if (!context) {
@@ -318,71 +486,75 @@ export function useFacultyCompileLocks(
         nodeId: context.nodeId,
         locked: patch.locked,
         ...(patch.reviewed ? { reviewed: true } : {}),
+        ...(patch.reviewed && row.currentCaseIdentity !== undefined ? { seenCaseIdentity: row.currentCaseIdentity } : {}),
         ...(patch.overridePath === undefined ? {} : { overridePath: patch.overridePath }),
         ...(patch.overrideValue === undefined ? {} : { overrideValue: patch.overrideValue }),
       })
-      .catch(() => undefined);
+      .then((record) => {
+        const saved = record.locks?.find((lock) => lock.nodeId === context.nodeId);
+        if (!saved) {
+          return;
+        }
+        setStoredByScenario((current) => ({ ...current, [context.scenarioId]: record }));
+        setSessionLockRows((current) => current.map((candidate) => candidate.rowId !== row.rowId || !candidate.locked || !saved.locked
+          ? candidate
+          : {
+              ...candidate,
+              ...(saved.reviewedCaseIdentity === undefined ? {} : { authoredContentIdentity: saved.reviewedCaseIdentity }),
+              ...(saved.reviewedVersion === undefined ? {} : { reviewedVersion: saved.reviewedVersion }),
+            }));
+      })
+      .catch(() => {
+        setSessionLockRows((current) => current.filter((candidate) => candidate.rowId !== row.rowId));
+        reloadStoredLocks();
+      });
   };
   const handleFacultyCompileLockChange = (rowId: string, locked: boolean): void => {
     const row = facultyCompileLockRows.find((candidate) => candidate.rowId === rowId);
-    setFacultyCompileLockRows((currentRows) =>
-      currentRows.map((candidate) => {
-        if (candidate.rowId !== rowId) {
-          return candidate;
-        }
-        if (!locked) {
-          return { ...candidate, locked: false };
-        }
-        return {
-          ...candidate,
-          locked: true,
-          stale: candidate.contentHash === undefined ? candidate.stale : false,
-        };
-      }),
-    );
-    if (row) {
-      persistCompileLock(row, { locked, reviewed: locked, overridePath: row.overridePath, overrideValue: row.overrideValue });
+    if (!row) {
+      return;
     }
+    // Setting the lock counts as reviewing the case and built file as they are
+    // now; switching it off keeps the reviewed fields but no longer locks.
+    upsertSessionLockRow({
+      ...row,
+      locked,
+      stale: false,
+      ...(locked && row.currentCaseIdentity !== undefined ? { authoredContentIdentity: row.currentCaseIdentity } : {}),
+      ...(locked && row.currentCaseVersion !== undefined ? { reviewedVersion: row.currentCaseVersion } : {}),
+      ...(locked && row.contentHash !== undefined ? { reviewedContentHash: row.contentHash } : {}),
+    });
+    persistCompileLock(row, { locked, reviewed: locked, overridePath: row.overridePath, overrideValue: row.overrideValue });
   };
   const handleFacultyCompileOverrideChange = (rowId: string, overridePath: FacultyCompileOverridePath | undefined): void => {
     const row = facultyCompileLockRows.find((candidate) => candidate.rowId === rowId);
-    setFacultyCompileLockRows((currentRows) =>
-      currentRows.map((candidate) => {
-        if (candidate.rowId !== rowId) {
-          return candidate;
-        }
-        if (overridePath === undefined) {
-          const { overridePath: _clearedPath, overrideValue: _clearedValue, ...rest } = candidate;
-          return rest;
-        }
-        return { ...candidate, overridePath };
-      }),
-    );
-    if (row) {
-      persistCompileLock(row, {
-        locked: row.locked,
-        overridePath,
-        overrideValue: overridePath === undefined ? undefined : row.overrideValue,
-      });
+    if (!row) {
+      return;
     }
+    if (overridePath === undefined) {
+      const { overridePath: _clearedPath, overrideValue: _clearedValue, ...rest } = row;
+      upsertSessionLockRow(rest);
+    } else {
+      upsertSessionLockRow({ ...row, overridePath });
+    }
+    persistCompileLock(row, {
+      locked: row.locked,
+      overridePath,
+      overrideValue: overridePath === undefined ? undefined : row.overrideValue,
+    });
   };
   const handleFacultyCompileOverrideValueChange = (rowId: string, overrideValue: unknown): void => {
     const row = facultyCompileLockRows.find((candidate) => candidate.rowId === rowId);
-    setFacultyCompileLockRows((currentRows) =>
-      currentRows.map((candidate) => {
-        if (candidate.rowId !== rowId) {
-          return candidate;
-        }
-        if (overrideValue === undefined) {
-          const { overrideValue: _clearedValue, ...rest } = candidate;
-          return rest;
-        }
-        return { ...candidate, overrideValue };
-      }),
-    );
-    if (row) {
-      persistCompileLock(row, { locked: row.locked, overridePath: row.overridePath, overrideValue });
+    if (!row) {
+      return;
     }
+    if (overrideValue === undefined) {
+      const { overrideValue: _clearedValue, ...rest } = row;
+      upsertSessionLockRow(rest);
+    } else {
+      upsertSessionLockRow({ ...row, overrideValue });
+    }
+    persistCompileLock(row, { locked: row.locked, overridePath: row.overridePath, overrideValue });
   };
   const compileEdges = sceneGenerationPipelineQueue
     ? buildCompileEdges(sceneGenerationPipelineQueue, compileEdgesFromEvidence)
@@ -400,6 +572,16 @@ export function ProposedVsAcceptedList({ rows }: { rows: readonly FacultyCompile
       ))}
     </ul>
   );
+}
+
+function staleReasonText(reason: FacultyCompileLockStaleReason): string {
+  if (reason === "case_text_changed") {
+    return "case text changed";
+  }
+  if (reason === "built_file_changed") {
+    return "built file changed";
+  }
+  return "locked before case changes were tracked";
 }
 
 /** antd Table columns for the faculty compile/materialization lock table. */
@@ -440,8 +622,17 @@ export function buildFacultyCompileLockColumns({
       title: "Stale",
       dataIndex: "stale",
       key: "stale",
-      render: (stale: boolean) =>
-        stale ? <Tag color="red">stale</Tag> : <Typography.Text type="secondary">current</Typography.Text>,
+      render: (stale: boolean, row: FacultyCompileLockRow) =>
+        !stale ? (
+          <Typography.Text type="secondary">current</Typography.Text>
+        ) : row.staleReason === undefined ? (
+          <Tag color="red">stale</Tag>
+        ) : (
+          <Space orientation="vertical" size={2}>
+            <Tag color="red">out of date</Tag>
+            <Typography.Text type="danger">{staleReasonText(row.staleReason)}</Typography.Text>
+          </Space>
+        ),
     },
     {
       title: "Content hash",

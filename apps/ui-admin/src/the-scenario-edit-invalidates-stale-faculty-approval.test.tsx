@@ -1,10 +1,5 @@
 import "@testing-library/jest-dom/vitest";
 import {
-  type FacultyCompileLockRow,
-  facultyCompileLockIdentityMoved,
-  mergeFacultyCompileLockRows,
-} from "@openclinxr/ui-route-admin/faculty-compile-lock";
-import {
   SCENARIO_REVIEW_RECORDABLE_DIMENSIONS,
   ScenarioReviewGatePanel,
 } from "@openclinxr/ui-route-admin/scenario-review-gate-panel";
@@ -296,92 +291,4 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     ));
   });
 
-  it("marks a faculty compile lock stale when compile-node contentHash moves and refuses compile", () => {
-    const previous: FacultyCompileLockRow[] = [
-      {
-        rowId: "lock:actor:patient_maya_johnson_v1",
-        kind: "actor",
-        compileSubject: "patient_maya_johnson_v1",
-        locked: true,
-        stale: false,
-        contentHash: "hash-at-lock",
-        reviewedVersion: 1,
-        authoredContentIdentity: "identity-v1",
-      },
-    ];
-    const next: FacultyCompileLockRow[] = [
-      {
-        rowId: "lock:actor:patient_maya_johnson_v1",
-        kind: "actor",
-        compileSubject: "patient_maya_johnson_v1",
-        locked: false,
-        stale: false,
-        contentHash: "hash-after-edit",
-        reviewedVersion: 2,
-        authoredContentIdentity: "identity-v2",
-      },
-    ];
-
-    const previousRow = previous[0];
-    const nextRow = next[0];
-    expect(previousRow).toBeDefined();
-    expect(nextRow).toBeDefined();
-    expect(previousRow && nextRow ? facultyCompileLockIdentityMoved(previousRow, nextRow) : false).toBe(true);
-    const merged = mergeFacultyCompileLockRows(next, previous);
-    expect(merged[0]).toMatchObject({
-      locked: true,
-      stale: true,
-      contentHash: "hash-after-edit",
-      reviewedVersion: 2,
-    });
-    expect(merged.some(({ stale }) => stale)).toBe(true);
-  });
-
-  it("does not inherit compile readiness from an unchanged lock label when authored identity moved", () => {
-    const previous: FacultyCompileLockRow[] = [
-      {
-        rowId: "lock:equipment:nebulizer",
-        kind: "equipment",
-        compileSubject: "nebulizer",
-        locked: true,
-        stale: false,
-        contentHash: "same-artifact-hash",
-        reviewedVersion: 1,
-        authoredContentIdentity: "identity-v1",
-      },
-    ];
-    const next: FacultyCompileLockRow[] = [
-      {
-        rowId: "lock:equipment:nebulizer",
-        kind: "equipment",
-        compileSubject: "nebulizer",
-        locked: true,
-        stale: false,
-        contentHash: "same-artifact-hash",
-        reviewedVersion: 1,
-        authoredContentIdentity: "identity-after-stem-edit",
-      },
-    ];
-
-    const merged = mergeFacultyCompileLockRows(next, previous);
-    expect(merged[0]?.locked).toBe(true);
-    expect(merged[0]?.stale).toBe(true);
-    expect(merged.some(({ stale }) => stale)).toBe(true);
-  });
-
-  it("keeps a lock current when version, authored identity, and contentHash all match", () => {
-    const row: FacultyCompileLockRow = {
-      rowId: "lock:actor:patient_maya_johnson_v1",
-      kind: "actor",
-      compileSubject: "patient_maya_johnson_v1",
-      locked: true,
-      stale: false,
-      contentHash: "same-hash",
-      reviewedVersion: 1,
-      authoredContentIdentity: "same-identity",
-    };
-    const merged = mergeFacultyCompileLockRows([{ ...row, locked: false }], [row]);
-    expect(merged[0]).toMatchObject({ locked: true, stale: false, contentHash: "same-hash" });
-    expect(merged.some(({ stale }) => stale)).toBe(false);
-  });
 });

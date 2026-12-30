@@ -27,9 +27,7 @@
       "EnvironmentGenerationQueuePanel"
     ],
     "./faculty-compile-lock": [
-      "FacultyCompileLockRow",
-      "facultyCompileLockIdentityMoved",
-      "mergeFacultyCompileLockRows"
+      "FacultyCompileLockRow"
     ],
     "./faculty-compile-lock-types": [
       "FacultyCompileLockClient"

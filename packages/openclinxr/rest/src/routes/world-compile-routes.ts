@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { hasFacultyAccess } from "@openclinxr/auth";
 import type { Hono } from "hono";
 import type { ApiAppVariables, ApiPersistenceSink } from "../api-types.js";
-import { currentCaseIdentity } from "../current-case-identity.js";
+import { currentCaseSnapshot } from "../current-case-identity.js";
 import { outdatedFacultyCompileLocks } from "../faculty-compile-lock-store.js";
 import { readJsonBody } from "../json-body.js";
 import { parseStationPayloads } from "../station-payload-validation.js";
@@ -76,7 +76,8 @@ export function registerWorldCompileRoutes(app: Hono<{ Variables: ApiAppVariable
     // A lock keeps an item as it was reviewed. Once the case has changed, keeping
     // it would carry old clothing or equipment into the new version.
     try {
-      const outdatedLocks = await outdatedFacultyCompileLocks(scenarioId, await currentCaseIdentity(scenarioId, ctx.persistence), repoRoot());
+      const current = await currentCaseSnapshot(scenarioId, ctx.persistence);
+      const outdatedLocks = await outdatedFacultyCompileLocks(scenarioId, current.authoredContentIdentity, repoRoot(), current.version);
       if (outdatedLocks.length > 0) {
         return context.json(
           {

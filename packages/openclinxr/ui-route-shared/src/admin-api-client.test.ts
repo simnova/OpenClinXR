@@ -2453,6 +2453,35 @@ describe("admin control-plane API client", () => {
     await configuredClient.getAuthoredScenario("proof_case_one_v1");
     expect(seen[1]?.authorization).toBe("Bearer configured-token");
   });
+
+  it("reads stored faculty compile locks through the list route for one case", async () => {
+    const requests: RecordedRequest[] = [];
+    const client = createAdminControlPlaneClient({
+      baseUrl: "http://localhost:8787/",
+      fetch: recordingFetch(requests, {
+        "GET /internal/faculty-compile-locks": {
+          scenarioId: "peds_asthma_parent_anxiety_v1",
+          updatedAt: "2026-12-30T00:00:00.000Z",
+          claimBoundary: "faculty_compile_lock_review_metadata_only",
+          notEvidenceFor: ["review_packet_promotion"],
+          locks: [{ nodeId: "equip:nebulizer", locked: true, reviewedCaseIdentity: "identity-v1", reviewedVersion: 1 }],
+          currentCaseIdentity: "identity-v2",
+          currentCaseVersion: 2,
+        },
+      }),
+    });
+
+    const record = await client.listFacultyCompileLocks?.({ scenarioId: "peds_asthma_parent_anxiety_v1" });
+
+    expect(record?.locks).toEqual([
+      { nodeId: "equip:nebulizer", locked: true, reviewedCaseIdentity: "identity-v1", reviewedVersion: 1 },
+    ]);
+    expect(record?.currentCaseIdentity).toBe("identity-v2");
+    expect(record?.currentCaseVersion).toBe(2);
+    expect(requests).toEqual([
+      { url: "http://localhost:8787/internal/faculty-compile-locks?scenarioId=peds_asthma_parent_anxiety_v1", method: "GET" },
+    ]);
+  });
 });
 
 type RecordedRequest = {
