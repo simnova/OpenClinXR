@@ -77,10 +77,21 @@ jobs:
       # fails the check. Root tools tests are not measured: that suite is slow
       # and asset-dependent, and tools/** is excluded in sonar-project.properties.
       - name: Generate coverage (sonar-coverage spine check)
+        id: coverage
         env:
           SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
           SONAR_EVENT: ${{ github.event_name }}
         run: pnpm spine --only sonar-coverage
+
+      - name: Upload full coverage log
+        # The full command output behind the short failure report, kept 7 days.
+        if: ${{ failure() && steps.coverage.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonar-coverage-log-${{ github.run_attempt }}
+          path: .ci-logs/spine.log
+          retention-days: 7
+          if-no-files-found: warn
 
       # The scanner lists every file before it applies the exclusions and follows
       # links. Each package folder links its dependencies, which link theirs, so

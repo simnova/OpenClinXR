@@ -248,7 +248,7 @@ function vitestFailures(check: string, lines: NormLine[], packages: readonly Pac
     const blockEnd = Math.min(lines.length, i + 16, nextHead < 0 ? lines.length : nextHead);
     const span = lines.slice(i + 1, blockEnd);
     const timedOut = span.some((line) => /Test timed out|timed out in/i.test(line.text));
-    const assertion = detailAfter(lines, i + 1, blockEnd - i - 1, /^\s*(?:AssertionError|Error|TestTimeoutError):\s*(.+)$/);
+    const assertion = detailAfter(lines, i + 1, blockEnd - i - 1, /^\s*(?:[A-Za-z]*Error):\s*(.+)$/);
     const diffValue = (marker: string) => {
       for (let j = i + 1; j < blockEnd; j += 1) {
         const diffText = (lines[j]?.text ?? "").trim();
@@ -282,6 +282,36 @@ function vitestFailures(check: string, lines: NormLine[], packages: readonly Pac
       ...(test !== undefined ? { test } : {}),
       detail,
       ...(timedOut ? { timedOut: true } : {}),
+    };
+    failures.push({ ...failure, reproduce: reproduceFor(failure) });
+  }
+  return failures;
+}
+
+/**
+ * An error thrown outside every test (left-over work after a test file ended)
+ * fails a run whose tests all passed, so there is no FAIL line to read.
+ */
+function unhandledVitestErrors(check: string, lines: NormLine[], packages: readonly PackageRef[]): Failure[] {
+  const failures: Failure[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const origin = /^This error originated in "([^"]+)" test file/.exec(lines[i]?.text.trim() ?? "");
+    if (origin?.[1] === undefined) continue;
+    let detail = "error outside any test";
+    for (let j = i - 1; j >= Math.max(0, i - 80); j -= 1) {
+      const text = (lines[j]?.text ?? "").trim();
+      if (/^⎯+\s*(?:Uncaught Exception|Unhandled Rejection|Unhandled Errors?)/.test(text)) {
+        const message = lines.slice(j + 1, i).find((line) => line.text.trim().length > 0)?.text.trim();
+        if (message !== undefined) detail = `outside any test: ${message}`;
+        break;
+      }
+    }
+    const pkg = lines[i]?.pkg;
+    const failure: Omit<Failure, "reproduce"> = {
+      check,
+      ...(pkg !== undefined ? { pkg } : {}),
+      file: repoRelativeFile(origin[1], pkg, packages),
+      detail: truncate(detail, 180),
     };
     failures.push({ ...failure, reproduce: reproduceFor(failure) });
   }
@@ -408,6 +438,7 @@ export function extractFailures(check: string, text: string, packages: readonly 
   const lines = normalizeLines(text);
   const all = [
     ...vitestFailures(check, lines, packages),
+    ...unhandledVitestErrors(check, lines, packages),
     ...tscFailures(check, lines, packages),
     ...pythonFailures(check, lines, packages),
     ...diagnosticFailures(check, lines, packages),
