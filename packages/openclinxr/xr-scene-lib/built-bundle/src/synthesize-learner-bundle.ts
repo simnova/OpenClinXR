@@ -135,6 +135,7 @@ export function synthesizeLearnerBundleFromBuiltBundle(
     if (actor.hairIndex !== undefined) provenanceRefs.push(`built-bundle-hair-index:${actor.hairIndex}`);
     if (actor.hairGroom !== undefined) provenanceRefs.push(`built-bundle-hair-groom:${actor.hairGroom}`);
     if (actor.restingPose !== undefined) provenanceRefs.push(`built-bundle-resting-pose:${actor.restingPose}`);
+    if (actor.skinHigh !== undefined) provenanceRefs.push(`built-bundle-skin-high:${actor.skinHigh}`);
     return {
       actorId: actor.actorId,
       embodiment: "humanoid",

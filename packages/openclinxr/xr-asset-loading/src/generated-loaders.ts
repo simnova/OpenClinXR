@@ -54,6 +54,8 @@ export type LoadHumanoidOptions = {
     hairGroomUrl?: string | undefined;
     /** PHY9: settled resting-pose JSON slot for this actor (absent = typed pose rules). */
     restingPoseUrl?: string | undefined;
+    /** Manifest of the built person's own 4K skin pack. */
+    skinHighUrl?: string | undefined;
   } | undefined;
 };
 
@@ -418,7 +420,7 @@ export function loadGeneratedHumanoidIntoActorSlot(
         ...(humanoidSourceProvenance ? { humanoidSourceProvenance } : {}),
       });
       ctx.recordBootPhase("generated_humanoid_asset_loaded");
-      void upgradeHumanoidSkinToHighTier({ humanoid, assetPath: actorSpecificAssetPath, actorId: options.actorId });
+      void upgradeHumanoidSkinToHighTier({ humanoid, assetPath: actorSpecificAssetPath, actorId: options.actorId, packManifestUrl: options.builtBundle?.skinHighUrl });
       } catch (composeError) {
         // Loud-and-degrade (#187): keep the session up, restore the primitive, surface the cause.
         console.error("[ui-xr] humanoid compose failed after GLB load", actorSpecificAssetPath, composeError);

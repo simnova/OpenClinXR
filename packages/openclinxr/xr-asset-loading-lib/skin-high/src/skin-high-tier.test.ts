@@ -175,6 +175,12 @@ describe("skinHighStemFromAssetPath through upgradeHumanoidSkinToHighTier", () =
     return result.stem;
   }
 
+  it("gives a person's motion-bind file the skin of that person", async () => {
+    expect(await stemViaUpgrade("/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb")).toBe(
+      "mpfb-peds-parent-aisha",
+    );
+  });
+
   it("extracts the stem from a valid mpfb path", async () => {
     expect(await stemViaUpgrade(ASSET_PATH)).toBe(STEM);
     expect(await stemViaUpgrade("/generated-humanoids/MPFB-Other-Patient.glb")).toBe(
@@ -192,6 +198,7 @@ describe("skinHighStemFromAssetPath through upgradeHumanoidSkinToHighTier", () =
     expect(await stemViaUpgrade("/generated-humanoids/anny-patient.glb")).toBeNull();
     expect(await stemViaUpgrade("/somewhere-else/mpfb-ob-patient-aisha.glb")).toBeNull();
     expect(await stemViaUpgrade("/generated-humanoids/mpfb-ob-patient-aisha.gltf")).toBeNull();
+    expect(await stemViaUpgrade("/xr-assets/humanoids/candidates/mpfb-library-body.glb")).toBeNull();
     expect(await stemViaUpgrade("")).toBeNull();
   });
 });
@@ -691,6 +698,48 @@ describe("upgradeHumanoidSkinToHighTier", () => {
     });
 
     expect(result).toEqual({ status: "skipped", tier: "standard", stem: STEM });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("a person built from a case", () => {
+  const PACK = "http://api.test/scenarios/c1/built-bundle/skin/a0/manifest.json";
+
+  it.each([
+    ["", ""],
+    ["?preview=faculty", "?preview=faculty"],
+  ])("loads their own pack beside its manifest%s, without the shipped index", async (query, kept) => {
+    const { material } = makeSkinMaterialWithOldMaps();
+    const created: Texture[] = [];
+    const loadTexture = trackingLoadTexture(created);
+    const fetchImpl = fetchOk();
+    const result = await upgradeHumanoidSkinToHighTier({
+      humanoid: makeHumanoid(material),
+      assetPath: "http://api.test/scenarios/c1/built-bundle/files/a0glb",
+      actorId: "patient",
+      packManifestUrl: `${PACK}${query}`,
+      tier: "high",
+      fetchImpl,
+      loadTexture,
+    });
+    expect(result.status).toBe("upgraded");
+    expect(vi.mocked(fetchImpl).mock.calls.map(([url]) => url)).toEqual([`${PACK}${query}`]);
+    expect(vi.mocked(loadTexture).mock.calls.map(([url]) => url)).toEqual(
+      ["albedo.webp", "normal.webp", "roughness.webp"].map((file) => `http://api.test/scenarios/c1/built-bundle/skin/a0/${file}${kept}`),
+    );
+    expect(material.userData["openClinXrSkinHigh"]).toBe(true);
+  });
+
+  it("keeps the 2K skin in the standalone Quest browser", async () => {
+    const fetchImpl = fetchOk();
+    const result = await upgradeHumanoidSkinToHighTier({
+      humanoid: makeHumanoid(new MeshStandardMaterial()),
+      assetPath: "a0glb",
+      packManifestUrl: PACK,
+      tier: "standard",
+      fetchImpl,
+    });
+    expect(result.status).toBe("skipped");
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

@@ -82,6 +82,30 @@ describe("swapHumanoidLodTier", () => {
     expect(result).toEqual({ swapped: ["Body", "Teeth"], unmatchedLive: [], unmatchedTier: [] });
   });
 
+  it("keeps a 4K skin through a detail-level change, and still swaps the tier's other maps", () => {
+    const swapWith = (highSkin: boolean) => {
+      const bone = new Bone();
+      const live = new MeshStandardMaterial({ map: new Texture(), normalMap: new Texture(), roughnessMap: new Texture(), aoMap: new Texture() });
+      if (highSkin) live.userData["openClinXrSkinHigh"] = true;
+      const tier = new MeshStandardMaterial({ map: new Texture(), normalMap: new Texture(), roughnessMap: new Texture(), aoMap: new Texture() });
+      const before = { map: live.map, normalMap: live.normalMap, roughnessMap: live.roughnessMap };
+      const disposed = vi.fn();
+      live.map!.addEventListener("dispose", disposed);
+      swapHumanoidLodTier(
+        new Group().add(skinned("Body", geometry([]), new Skeleton([bone]), live)),
+        new Group().add(skinned("Body", geometry([]), new Skeleton([new Bone()]), tier)),
+      );
+      return { live, tier, before, disposed };
+    };
+    const high = swapWith(true);
+    expect(high.live).toMatchObject(high.before);
+    expect(high.disposed).not.toHaveBeenCalled();
+    expect(high.live.aoMap).toBe(high.tier.aoMap);
+    const plain = swapWith(false);
+    expect(plain.live.map).toBe(plain.tier.map);
+    expect(plain.disposed).toHaveBeenCalledOnce();
+  });
+
   it("restores kept influences by name when the tier drops morph targets", () => {
     const liveRoot = new Group();
     const tierRoot = new Group();

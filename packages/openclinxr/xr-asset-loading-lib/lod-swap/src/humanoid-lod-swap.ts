@@ -42,6 +42,9 @@ function release<T extends object & { dispose: () => void }>(
   if (remaining === 0 && !retained.has(value)) value.dispose();
 }
 
+/** Every tier shares one UV layout, so a 4K skin fits them all; a tier's smaller copy must not replace it. */
+const SKIN_HIGH_MAPS: ReadonlySet<string> = new Set(["map", "normalMap", "roughnessMap"]);
+
 function copyTextureProperties(
   liveMaterial: Material,
   tierMaterial: Material,
@@ -49,7 +52,9 @@ function copyTextureProperties(
 ): void {
   const liveRecord = liveMaterial as unknown as Record<string, unknown>;
   const tierRecord = tierMaterial as unknown as Record<string, unknown>;
+  const keepsHighSkin = liveMaterial.userData["openClinXrSkinHigh"] === true;
   for (const key of Object.keys(tierRecord)) {
+    if (keepsHighSkin && SKIN_HIGH_MAPS.has(key)) continue;
     const value = tierRecord[key];
     if (value instanceof Texture) {
       const replaced = liveRecord[key];

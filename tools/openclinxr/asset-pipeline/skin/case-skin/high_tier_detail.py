@@ -19,6 +19,7 @@ Writes albedo.png, normal.png, roughness.png and detail.json; pack them with bui
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import struct
@@ -33,8 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ops import normal_base as nb  # noqa: E402
 
 
-def glb_skin_albedo(path: Path) -> np.ndarray:
-    """The colour map of the visible skin material embedded in a GLB, float32 RGB 0..255."""
+def glb_skin_bytes(path: Path) -> bytes:
+    """The colour picture of the visible skin material embedded in a GLB, as stored."""
     data = path.read_bytes()
     json_len = struct.unpack("<I", data[12:16])[0]
     doc = json.loads(data[20:20 + json_len])
@@ -48,9 +49,18 @@ def glb_skin_albedo(path: Path) -> np.ndarray:
         source = tex.get("source", tex.get("extensions", {}).get("EXT_texture_webp", {}).get("source"))
         view = doc["bufferViews"][doc["images"][source]["bufferView"]]
         start = binary + view.get("byteOffset", 0)
-        with Image.open(io.BytesIO(data[start:start + view["byteLength"]])) as im:
-            return np.asarray(im.convert("RGB")).astype(np.float32)
+        return data[start:start + view["byteLength"]]
     raise SystemExit(f"high_tier_detail: {path} has no visible skin material with a colour map")
+
+
+def glb_skin_sha256(path: Path) -> str:
+    return hashlib.sha256(glb_skin_bytes(path)).hexdigest()
+
+
+def glb_skin_albedo(path: Path) -> np.ndarray:
+    """That picture as float32 RGB 0..255."""
+    with Image.open(io.BytesIO(glb_skin_bytes(path))) as im:
+        return np.asarray(im.convert("RGB")).astype(np.float32)
 
 
 def anchor_to_2k(fine: np.ndarray, anchor: np.ndarray) -> np.ndarray:
