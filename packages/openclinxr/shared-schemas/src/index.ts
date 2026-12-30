@@ -14,7 +14,6 @@ export {
   actorAgeYears,
   caseAgeClassification,
   caseNeedsPediatricianClinicalSignoff,
-  CHILD_GARMENT_MARKS,
   CHILD_SENSITIVE_EXAM_MESSAGE,
   childGarmentMarkForToken,
   childMovementAllowed,

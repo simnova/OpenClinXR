@@ -1,0 +1,28 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@shared-schemas-lib/child-garment-marks",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "CHILD_GARMENT_MARKS",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "childGarmentMarkForToken",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

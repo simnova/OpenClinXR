@@ -1,0 +1,4 @@
+{
+  "ceiling": 4,
+  "notes": "Created 2026-12-30 (RI24): extracted from @openclinxr/xr-runtime-state with exactly the names its production code consumes — the IWSDK station scene-object names, the MCP smoke plan, and its plan type. Shrink only; strict automatically (absent from the existing-packages manifest)."
+}

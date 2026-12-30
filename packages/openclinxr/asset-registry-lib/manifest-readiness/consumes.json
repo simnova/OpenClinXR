@@ -1,0 +1,23 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@asset-registry-lib/manifest-readiness",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "evaluateAssetManifest",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

@@ -1202,6 +1202,9 @@ importers:
       '@asset-registry-lib/bedside-geometry':
         specifier: workspace:*
         version: link:../asset-registry-lib/bedside-geometry
+      '@asset-registry-lib/manifest-readiness':
+        specifier: workspace:*
+        version: link:../asset-registry-lib/manifest-readiness
       '@openclinxr/equipment-binding':
         specifier: workspace:*
         version: link:../equipment-binding
@@ -1226,6 +1229,21 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/openclinxr/asset-registry-lib/bedside-geometry:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/openclinxr/asset-registry-lib/manifest-readiness:
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -2990,6 +3008,9 @@ importers:
       '@shared-schemas-lib/actor-phenotype':
         specifier: workspace:*
         version: link:../shared-schemas-lib/actor-phenotype
+      '@shared-schemas-lib/child-garment-marks':
+        specifier: workspace:*
+        version: link:../shared-schemas-lib/child-garment-marks
       '@sinclair/typebox':
         specifier: 'catalog:'
         version: 0.34.52
@@ -3018,6 +3039,21 @@ importers:
       '@sinclair/typebox':
         specifier: 'catalog:'
         version: 0.34.52
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/openclinxr/shared-schemas-lib/child-garment-marks:
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -3108,6 +3144,9 @@ importers:
       '@station-humanoid-lod-lib/glb':
         specifier: workspace:*
         version: link:../humanoid-lod-lib/glb
+      '@station-humanoid-lod-lib/regional-upgrade':
+        specifier: workspace:*
+        version: link:../humanoid-lod-lib/regional-upgrade
       '@station-humanoid-lod-lib/room':
         specifier: workspace:*
         version: link:../humanoid-lod-lib/room
@@ -3150,6 +3189,28 @@ importers:
       sharp:
         specifier: 0.35.5
         version: 0.35.5(@types/node@25.6.0)
+
+  packages/openclinxr/stations/humanoid-lod-lib/regional-upgrade:
+    dependencies:
+      three:
+        specifier: 0.184.0
+        version: 0.184.0
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-vitest
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/openclinxr/stations/humanoid-lod-lib/room:
     dependencies:
@@ -5575,6 +5636,9 @@ importers:
       '@openclinxr/shared-schemas':
         specifier: workspace:*
         version: link:../shared-schemas
+      '@xr-runtime-state-lib/iwsdk-smoke-plan':
+        specifier: workspace:*
+        version: link:../xr-runtime-state-lib/iwsdk-smoke-plan
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
@@ -5582,6 +5646,25 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/openclinxr/xr-runtime-state-lib/iwsdk-smoke-plan:
+    dependencies:
+      '@openclinxr/scenario-fixtures':
+        specifier: workspace:*
+        version: link:../../scenario-fixtures
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

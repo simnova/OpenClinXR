@@ -24,6 +24,12 @@ export {
 } from "@architecture-rules-lib/source-scan";
 import { workspacePackages } from "./package-export-surface.js";
 
+/** Plain character order, the order `sort()` gives without a compare function. */
+const byText = (a: string, b: string): number => {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+};
+
 export { packageInternalsImports } from "./package-internals-imports.js";
 
 /**
@@ -46,10 +52,19 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * same instrument as the export-ceiling test), followed through re-exports to its origin
  * module. Its consumers are every named / default / namespace / side-effect / dynamic
  * import of that origin anywhere under `apps/`, `packages/` and `tools/`, parsed from
- * the AST (so a specifier inside a comment or a template literal is not a consumer).
- * `import type` counts (conservative). Re-export statements in an entry file of the
- * origin's own package are publishing, not consumption, and are excluded; an entry file
- * that imports a name only to re-export it locally gets the same exclusion. A symbol
+ * the AST (so a specifier inside a comment or a template literal is not a consumer),
+ * plus the inline module scripts of `.html` files under `apps/` and `packages/`,
+ * parsed with the same parser. `import type` counts (conservative). Re-export
+ * statements in an entry file of the origin's own package are publishing, not
+ * consumption, and are excluded from the gated lists, as is an entry file that
+ * imports a name only to re-export it locally. The scan also computes advisory
+ * lists under the stricter reading that any re-export is not a use
+ * (`testOnlyFollowingReExports` and kin on `PublicInterfaceScan`): there,
+ * `export ... from` never counts and an import-then-re-export counts only when
+ * the local binding is referenced elsewhere, while a downstream import of a
+ * re-exported name still resolves to the origin and counts. The gated lists
+ * above remain the enforced contract; the advisory lists are reported, not
+ * baselined. A symbol
  * with a test consumer and no non-test consumer (production under `apps/`/`packages/`,
  * or any non-test file under `tools/`) is test-only; a symbol with no consumer at all is
  * unused. The two classes have separate shrink-only baselines (see the archunit test):
@@ -160,7 +175,9 @@ export { packageInternalsImports } from "./package-internals-imports.js";
  * whose return type is an exported type — un-exporting that type does not break
  * inference, and the package typecheck gates prove it); runtime string references to
  * export names or specifiers built at runtime; `require()` calls; import-type queries
- * (`import("...").T`); files outside `apps/`, `packages/` and `tools/`; and packages
+ * (`import("...").T`); files outside `apps/`, `packages/` and `tools/`; HTML scripts
+ * with a `src` attribute (the file it names is scanned as a source file in its own
+ * right) and non-module `<script>` bodies; and packages
  * with no `exports` map, which publish nothing this check can see (the export-ceiling
  * check counts them the same way). Wildcard `exports` entries are resolved for clause
  * B-bare published-ness but contribute no entry files to clause A, exactly as in the
@@ -188,6 +205,48 @@ function walk(dir: string, out: string[]): void {
     if (entry.isDirectory()) walk(full, out);
     else if (SOURCE_FILE.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(full);
   }
+}
+
+function walkHtml(dir: string, out: string[]): void {
+  if (!existsSync(dir)) return;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(entry.name)) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walkHtml(full, out);
+    else if (entry.name.endsWith(".html")) out.push(full);
+  }
+}
+
+/** Inline bodies of `<script type="module">` tags (a `src` script has no inline body to read). */
+function moduleScriptsInHtml(text: string): string[] {
+  const bodies: string[] = [];
+  const pattern = /<script\b[^>]*\btype\s*=\s*(["'])module\1[^>]*>([\s\S]*?)<\/script\s*>/giu;
+  for (const match of text.matchAll(pattern)) {
+    if (match[2] !== undefined && match[2].trim() !== "") bodies.push(match[2]);
+  }
+  return bodies;
+}
+
+function htmlModuleRecord(text: string, file: string): ModuleRecord {
+  const merged: ModuleRecord = {
+    statements: [],
+    declaredExports: [],
+    localExports: [],
+    hasDefaultExport: false,
+    referencedLocalNames: [],
+  };
+  for (const body of moduleScriptsInHtml(text)) {
+    const record = parseModuleRecord(body, file);
+    merged.statements.push(...record.statements);
+    merged.declaredExports.push(...record.declaredExports);
+    merged.localExports.push(...record.localExports);
+    merged.hasDefaultExport = merged.hasDefaultExport || record.hasDefaultExport;
+    for (const name of record.referencedLocalNames) {
+      if (!merged.referencedLocalNames.includes(name)) merged.referencedLocalNames.push(name);
+    }
+  }
+  merged.referencedLocalNames.sort();
+  return merged;
 }
 
 
@@ -615,6 +674,18 @@ export type PublicInterfaceScan = {
    * `TESTS_REACHING_INSIDE_BASELINE_REL_PATH` baseline.
    */
   testsReachingInsideOwnPackage: string[];
+  /**
+   * Advisory clause-A lists under the stricter reading that a re-export is not
+   * a use (export-from never counts; import-then-re-export counts only when the
+   * local binding is referenced elsewhere). The archunit test does not gate
+   * these lists: following re-exports to a real import uncovers more names
+   * than the threshold set for landing that reading as a gate, so the lists
+   * are reported by the scan and unit-proven on fixtures instead of baselined.
+   */
+  testOnlyFollowingReExports: TestOnlyExport[];
+  unusedFollowingReExports: { packageName: string; symbol: string }[];
+  /** Advisory strict (b)/(c) violations under the same stricter reading. */
+  strictViolationsFollowingReExports: ExtractedViolation[];
 };
 
 function declaredDependencies(packageDir: string): Set<string> {
@@ -633,7 +704,11 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
   const files: string[] = [];
   for (const root of SCAN_ROOTS) walk(join(repoRoot, root), files);
   files.sort();
-  const fileSet = new Set(files);
+  const htmlFiles: string[] = [];
+  for (const root of ["apps", "packages"] as const) walkHtml(join(repoRoot, root), htmlFiles);
+  htmlFiles.sort(byText);
+  const allFiles = [...files, ...htmlFiles];
+  const fileSet = new Set(allFiles);
 
   const packagesByName: WorkspaceContext["packagesByName"] = new Map();
   const entryPackagesByFile = new Map<string, Set<string>>();
@@ -739,6 +814,9 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
   for (const file of files) {
     records.set(file, parseModuleRecord(readFileSync(file, "utf8"), file));
   }
+  for (const file of htmlFiles) {
+    records.set(file, htmlModuleRecord(readFileSync(file, "utf8"), file));
+  }
 
   const ctx: WorkspaceContext = {
     repoRoot,
@@ -783,27 +861,61 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     (originPackage?.startsWith("@architecture-rules-lib/") ?? false) &&
     importerRel.startsWith(ARCH_TESTS_PREFIX);
 
-  const consumersByOrigin = new Map<string, Map<string, { file: string; kind: "test" | "non-test" }>>();
-  const addConsumer = (origin: Origin, importerFile: string): void => {
+  type ConsumerMap = Map<string, Map<string, { file: string; kind: "test" | "non-test" }>>;
+  const consumersByOrigin: ConsumerMap = new Map();
+  const consumersByOriginFollowingReExports: ConsumerMap = new Map();
+  // Advisory strict clause (c) tracking, by origin under the stricter reading:
+  // a non-test import of a name whose origin is in a strict package credits the
+  // importer's package, however the name was routed (directly, through an
+  // owner's re-export, or through a relative shim).
+  const extractedProdConsumersFollowingReExports = new Map<string, Set<string>>();
+  const recordConsumer = (
+    byOrigin: ConsumerMap,
+    origin: Origin,
+    importerFile: string,
+    strictProdConsumers: Map<string, Set<string>> | null,
+  ): void => {
     if (origin.file === importerFile || origin.name === "*") return;
     const importerRel = toPosix(repoRoot, importerFile);
-    const kind = countsAsArchitectureConsumer(importerRel, ownerPackageOf(ctx, origin.file))
+    const originPackage = ownerPackageOf(ctx, origin.file);
+    const kind = countsAsArchitectureConsumer(importerRel, originPackage)
       ? "non-test"
       : isTestFilePath(importerRel)
         ? "test"
         : "non-test";
     const key = `${origin.file}\u0000${origin.name}`;
-    const byConsumer = consumersByOrigin.get(key) ?? new Map<string, { file: string; kind: "test" | "non-test" }>();
+    const byConsumer = byOrigin.get(key) ?? new Map<string, { file: string; kind: "test" | "non-test" }>();
     byConsumer.set(`${importerRel}\u0000${kind}`, { file: importerRel, kind });
-    consumersByOrigin.set(key, byConsumer);
+    byOrigin.set(key, byConsumer);
+    if (strictProdConsumers !== null && kind === "non-test" && originPackage !== null && strictSet.has(originPackage)) {
+      const importerPackage = ownerPackageOf(ctx, importerFile);
+      if (importerPackage !== null && importerPackage !== originPackage) {
+        const consumers = strictProdConsumers.get(originPackage) ?? new Set<string>();
+        consumers.add(importerPackage);
+        strictProdConsumers.set(originPackage, consumers);
+      }
+    }
   };
-  const addWildcardConsumers = (targetFile: string, importerFile: string): void => {
-    for (const origin of exportsOf(ctx, targetFile).values()) addConsumer(origin, importerFile);
+  const addConsumer = (origin: Origin, importerFile: string): void => {
+    recordConsumer(consumersByOrigin, origin, importerFile, null);
+  };
+  const addConsumerFollowingReExports = (origin: Origin, importerFile: string): void => {
+    recordConsumer(
+      consumersByOriginFollowingReExports,
+      origin,
+      importerFile,
+      extractedProdConsumersFollowingReExports,
+    );
+  };
+  const addWildcardConsumers = (targetFile: string, importerFile: string, followingReExports: boolean): void => {
+    for (const origin of exportsOf(ctx, targetFile).values()) {
+      if (followingReExports) addConsumerFollowingReExports(origin, importerFile);
+      else addConsumer(origin, importerFile);
+    }
   };
   /** True when `file` is a publishing entry of the origin's own package. */
   const isOwnEntryPublishing = (file: string, originPackage: string | null): boolean =>
     originPackage !== null && (ctx.entryPackagesByFile.get(file)?.has(originPackage) ?? false);
-
   const bareViolations: BareViolation[] = [];
   const undeclaredDependencies = new Set<string>();
   const declaredByPackage = new Map(packages.map((pkg) => [pkg.name, declaredDependencies(pkg.dir)]));
@@ -813,7 +925,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
   const extractedProdConsumers = new Map<string, Set<string>>();
   const extractedTestImportSeen = new Set<string>();
 
-  for (const file of files) {
+  for (const file of allFiles) {
     const record = records.get(file);
     if (record === undefined) continue;
     const importerRel = toPosix(repoRoot, file);
@@ -821,6 +933,11 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     const importerPackage = ownerPackageOf(ctx, file);
     // Local names this file re-exports without a specifier (import-then-export pattern).
     const locallyReExported = new Set(record.localExports.map((b) => b.imported));
+    const referencedLocals = new Set(record.referencedLocalNames);
+    // Import-then-re-export with no other reference to the local binding is
+    // publishing, not consumption; a referenced binding counts as a real use.
+    const onlyReExported = (local: string): boolean =>
+      locallyReExported.has(local) && !referencedLocals.has(local);
 
     for (const statement of record.statements) {
       const { file: target, bare } = resolveSpecifier(ctx, statement.specifier, file);
@@ -893,20 +1010,26 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
       if (target === null) continue;
 
       if (statement.kind === "dynamic" || statement.kind === "side-effect") {
-        addWildcardConsumers(target, file);
+        addWildcardConsumers(target, file, false);
+        addWildcardConsumers(target, file, true);
         continue;
       }
 
       if (statement.kind === "import") {
         if (statement.namespace) {
-          addWildcardConsumers(target, file);
+          addWildcardConsumers(target, file, false);
+          if (!(statement.namespaceLocal !== null && onlyReExported(statement.namespaceLocal))) {
+            addWildcardConsumers(target, file, true);
+          }
           continue;
         }
         for (const binding of statement.named) {
           const origin = originForImport(ctx, target, binding.imported);
           const originPackage = ownerPackageOf(ctx, origin.file);
-          if (isOwnEntryPublishing(file, originPackage) && locallyReExported.has(binding.localOrExported)) continue;
-          addConsumer(origin, file);
+          if (!(isOwnEntryPublishing(file, originPackage) && locallyReExported.has(binding.localOrExported))) {
+            addConsumer(origin, file);
+          }
+          if (!onlyReExported(binding.localOrExported)) addConsumerFollowingReExports(origin, file);
         }
         if (statement.defaultImport) {
           const origin = originForImport(ctx, target, "default");
@@ -914,20 +1037,26 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
           if (!(isOwnEntryPublishing(file, originPackage) && statement.defaultLocal !== null && locallyReExported.has(statement.defaultLocal))) {
             addConsumer(origin, file);
           }
+          if (statement.defaultLocal !== null && !onlyReExported(statement.defaultLocal)) {
+            addConsumerFollowingReExports(origin, file);
+          }
         }
         continue;
       }
 
       // Export-from statements: publishing when this file is an entry of the origin's
-      // package, consumption otherwise.
+      // package, consumption otherwise, in the gated lists. Under the advisory
+      // stricter reading they never count (a downstream import of the re-exported
+      // name still resolves to the origin and counts there). The production-graph
+      // edge above still records the module dependency in both readings.
       if (statement.star) {
         const targetPackage = ownerPackageOf(ctx, target);
-        if (!isOwnEntryPublishing(file, targetPackage)) addWildcardConsumers(target, file);
+        if (!isOwnEntryPublishing(file, targetPackage)) addWildcardConsumers(target, file, false);
         continue;
       }
       if (statement.namespace) {
         const targetPackage = ownerPackageOf(ctx, target);
-        if (!isOwnEntryPublishing(file, targetPackage)) addWildcardConsumers(target, file);
+        if (!isOwnEntryPublishing(file, targetPackage)) addWildcardConsumers(target, file, false);
         continue;
       }
       for (const binding of statement.named) {
@@ -941,27 +1070,36 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
 
   bareViolations.sort((a, b) => a.file.localeCompare(b.file) || a.specifier.localeCompare(b.specifier));
 
-  const testOnly: TestOnlyExport[] = [];
-  const unused: { packageName: string; symbol: string }[] = [];
-  for (const row of [...publishedRows.values()].sort(
-    (a, b) => a.packageName.localeCompare(b.packageName) || a.symbol.localeCompare(b.symbol),
-  )) {
-    const consumers = new Map<string, { file: string; kind: "test" | "non-test" }>();
-    for (const originKey of row.origins) {
-      for (const [consumerKey, consumer] of consumersByOrigin.get(originKey) ?? []) consumers.set(consumerKey, consumer);
+  const classifyByConsumers = (byOrigin: ConsumerMap): {
+    testOnly: TestOnlyExport[];
+    unused: { packageName: string; symbol: string }[];
+  } => {
+    const testOnlyRows: TestOnlyExport[] = [];
+    const unusedRows: { packageName: string; symbol: string }[] = [];
+    for (const row of [...publishedRows.values()].sort(
+      (a, b) => a.packageName.localeCompare(b.packageName) || a.symbol.localeCompare(b.symbol),
+    )) {
+      const consumers = new Map<string, { file: string; kind: "test" | "non-test" }>();
+      for (const originKey of row.origins) {
+        for (const [consumerKey, consumer] of byOrigin.get(originKey) ?? []) consumers.set(consumerKey, consumer);
+      }
+      const list = [...consumers.values()];
+      if (list.some((c) => c.kind === "non-test")) continue;
+      if (list.some((c) => c.kind === "test")) {
+        testOnlyRows.push({
+          packageName: row.packageName,
+          symbol: row.symbol,
+          testConsumers: [...new Set(list.map((c) => c.file))].sort(),
+        });
+      } else {
+        unusedRows.push({ packageName: row.packageName, symbol: row.symbol });
+      }
     }
-    const list = [...consumers.values()];
-    if (list.some((c) => c.kind === "non-test")) continue;
-    if (list.some((c) => c.kind === "test")) {
-      testOnly.push({
-        packageName: row.packageName,
-        symbol: row.symbol,
-        testConsumers: [...new Set(list.map((c) => c.file))].sort(),
-      });
-    } else {
-      unused.push({ packageName: row.packageName, symbol: row.symbol });
-    }
-  }
+    return { testOnly: testOnlyRows, unused: unusedRows };
+  };
+  const { testOnly, unused } = classifyByConsumers(consumersByOrigin);
+  const { testOnly: testOnlyFollowingReExports, unused: unusedFollowingReExports } =
+    classifyByConsumers(consumersByOriginFollowingReExports);
 
   // Strict clause (b): every published symbol of a strict package must have a
   // non-test consumer outside that package (`tools/` files have no owner package
@@ -1033,6 +1171,69 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
       (a.specifier ?? "").localeCompare(b.specifier ?? ""),
   );
 
+  // Advisory strict clauses (b)/(c) under the stricter re-export reading, using
+  // the following-re-exports consumer map and its by-origin production tracking.
+  const strictViolationsFollowingReExports: ExtractedViolation[] = [];
+  for (const row of [...publishedRows.values()].sort(
+    (a, b) => a.packageName.localeCompare(b.packageName) || a.symbol.localeCompare(b.symbol),
+  )) {
+    if (!strictSet.has(row.packageName)) continue;
+    const consumers = new Map<string, { file: string; kind: "test" | "non-test" }>();
+    for (const originKey of row.origins) {
+      for (const [consumerKey, consumer] of consumersByOriginFollowingReExports.get(originKey) ?? []) {
+        consumers.set(consumerKey, consumer);
+      }
+    }
+    const list = [...consumers.values()];
+    const externalProd = list.filter((c) => c.kind === "non-test" && ownerOfRel(c.file) !== row.packageName);
+    if (externalProd.length > 0) continue;
+    const testFiles = [...new Set(list.filter((c) => c.kind === "test").map((c) => c.file))].sort(byText);
+    const internalProd = [...new Set(list.filter((c) => c.kind === "non-test").map((c) => c.file))].sort(byText);
+    strictViolationsFollowingReExports.push({
+      packageName: row.packageName,
+      symbol: row.symbol,
+      file: null,
+      specifier: null,
+      reason: "no-external-production-consumer",
+      detail:
+        testFiles.length > 0
+          ? `only test consumers: ${testFiles.join(", ")}`
+          : internalProd.length > 0
+            ? `only consumers inside ${row.packageName}: ${internalProd.join(", ")}`
+            : "no consumers at all",
+    });
+  }
+  for (const name of strictPackages) {
+    if (!packagesByName.has(name)) {
+      strictViolationsFollowingReExports.push({
+        packageName: name,
+        symbol: null,
+        file: EXTRACTED_PACKAGES_REL_PATH,
+        specifier: null,
+        reason: "declared-package-missing",
+        detail: "declared extracted package does not exist in the workspace",
+      });
+    } else if ((extractedProdConsumersFollowingReExports.get(name)?.size ?? 0) === 0) {
+      strictViolationsFollowingReExports.push({
+        packageName: name,
+        symbol: null,
+        file: extractedPackages.includes(name) ? EXTRACTED_PACKAGES_REL_PATH : EXISTING_PACKAGES_REL_PATH,
+        specifier: null,
+        reason: "declared-package-not-consumed-by-production",
+        detail:
+          "no non-test file of another workspace package or app imports this strict (new or declared extracted) package following re-exports to a real import; a new package with no production consumer fails",
+      });
+    }
+  }
+  strictViolationsFollowingReExports.sort(
+    (a, b) =>
+      a.packageName.localeCompare(b.packageName) ||
+      a.reason.localeCompare(b.reason) ||
+      (a.symbol ?? "").localeCompare(b.symbol ?? "") ||
+      (a.file ?? "").localeCompare(b.file ?? "") ||
+      (a.specifier ?? "").localeCompare(b.specifier ?? ""),
+  );
+
   const fileGraphRel = new Map<string, Set<string>>();
   for (const [from, targets] of productionGraph) {
     const relFrom = toPosix(repoRoot, from);
@@ -1088,7 +1289,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
 
   return {
     publishedCount: publishedRows.size,
-    scannedFiles: files.length,
+    scannedFiles: allFiles.length,
     testOnly,
     unused,
     undeclaredDependencies: [...undeclaredDependencies].sort(),
@@ -1103,5 +1304,8 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     extractedViolations,
     crossPackageFsReadViolations,
     testsReachingInsideOwnPackage,
+    testOnlyFollowingReExports,
+    unusedFollowingReExports,
+    strictViolationsFollowingReExports,
   };
 }

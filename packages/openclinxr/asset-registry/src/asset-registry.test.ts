@@ -30,7 +30,6 @@ import {
   createEdChestPainLocalAssetEvidenceFixtureManifests,
   createEdChestPainPlaceholderManifests,
   createScenarioPlaceholderManifests,
-  evaluateAssetManifest,
   evaluateAssetPipelineTool,
   evaluateAssetPipelineToolMatrix,
   evaluateScenarioGenerationEvidence,
@@ -79,80 +78,6 @@ const edChestPainEquipmentAssetIds = [
 ];
 
 describe("asset registry", () => {
-  it("marks approved placeholder assets as dev ready but not production ready", () => {
-    const patient = requireManifest(createEdChestPainPlaceholderManifests(), 0);
-    const readiness = evaluateAssetManifest(patient);
-
-    expect(readiness).toEqual({
-      assetId: "patient_robert_hayes_character",
-      devReady: true,
-      productionReady: false,
-      blockers: [],
-      productionBlockers: ["placeholder_asset_not_clinical_release_ready"],
-      warnings: [],
-    });
-  });
-
-  it("blocks assets with copyleft or unknown license posture", () => {
-    const patient = requireManifest(createEdChestPainPlaceholderManifests(), 0);
-    const readiness = evaluateAssetManifest({
-      ...patient,
-      assetId: "blocked_patient_mesh",
-      provenance: {
-        ...patient.provenance,
-        licenseStatus: "copyleft_blocked",
-        sourceRefs: ["agpl-character-generator"],
-      },
-    });
-
-    expect(readiness.productionReady).toBe(false);
-    expect(readiness.blockers).toContain("license_copyleft_blocked");
-
-    const unknownReadiness = evaluateAssetManifest({
-      ...patient,
-      assetId: "unknown_patient_mesh",
-      provenance: {
-        ...patient.provenance,
-        licenseStatus: "unknown",
-        sourceRefs: ["unreviewed-character-source"],
-      },
-    });
-    expect(unknownReadiness.productionReady).toBe(false);
-    expect(unknownReadiness.blockers).toContain("license_unknown");
-  });
-
-  it("requires license, optimization target, and explicit Quest QA status", () => {
-    const patient = requireManifest(createEdChestPainPlaceholderManifests(), 0);
-
-    const missingLicenseReadiness = evaluateAssetManifest({
-      ...patient,
-      provenance: {
-        ...patient.provenance,
-        licenseStatus: undefined as unknown as AssetManifest["provenance"]["licenseStatus"],
-      },
-    });
-    expect(missingLicenseReadiness.blockers).toContain("license_status_missing");
-
-    const missingProvenanceReadiness = evaluateAssetManifest({
-      ...patient,
-      provenance: undefined as unknown as AssetManifest["provenance"],
-    });
-    expect(missingProvenanceReadiness.blockers).toContain("license_status_missing");
-
-    const missingOptimizationReadiness = evaluateAssetManifest({
-      ...patient,
-      geometryBudget: undefined as unknown as AssetManifest["geometryBudget"],
-    });
-    expect(missingOptimizationReadiness.blockers).toContain("optimization_target_missing");
-
-    const missingQuestQaReadiness = evaluateAssetManifest({
-      ...patient,
-      questQaStatus: undefined as unknown as AssetManifest["questQaStatus"],
-    });
-    expect(missingQuestQaReadiness.blockers).toContain("quest_qa_status_missing");
-    expect(missingQuestQaReadiness.blockers).toContain("placeholder_quest_qa_status_missing");
-  });
-
   it("rejects structurally invalid manifests before registry upsert", () => {
     const registry = new InMemoryAssetRegistry();
     const patient = requireManifest(createEdChestPainPlaceholderManifests(), 0);
@@ -295,7 +220,15 @@ describe("asset registry", () => {
 
     const readiness = registry.evaluateScenarioReadiness(scenario);
 
-    expect(manifests.map((manifest) => evaluateAssetManifest(manifest).blockers)).toEqual([[], [], []]);
+    expect(manifests.map((manifest) => registry.evaluateScenarioReadiness({
+      ...scenario,
+      assetNeeds: [{
+        assetId: manifest.assetId,
+        assetType: manifest.kind,
+        description: manifest.description,
+        licenseStatus: "placeholder-approved",
+      }],
+    }).blockedAssets)).toEqual([[], [], []]);
     expect(readiness.blockedAssets).toEqual([]);
     expect(readiness.devReady).toBe(true);
     expect(readiness.stationBudget).toEqual({
@@ -398,12 +331,23 @@ describe("asset registry", () => {
       placeholderOnly: false,
       blockers: [],
     });
-    expect(evaluateAssetManifest(requireManifest(fixtureManifests, 0))).toMatchObject({
-      assetId: "patient_robert_hayes_character",
-      devReady: true,
-      productionReady: false,
-      productionBlockers: ["quest_qa_production_limitations_present"],
+    const fixtureRegistry = new InMemoryAssetRegistry();
+    const fixtureManifest = requireManifest(fixtureManifests, 0);
+    fixtureRegistry.upsert(fixtureManifest);
+    const fixtureReadiness = fixtureRegistry.evaluateScenarioReadiness({
+      ...edChestPainScenario,
+      assetNeeds: [{
+        assetId: fixtureManifest.assetId,
+        assetType: fixtureManifest.kind,
+        description: fixtureManifest.description,
+        licenseStatus: "placeholder-approved",
+      }],
     });
+    expect(fixtureReadiness.blockedAssets).toEqual([]);
+    expect(fixtureReadiness.productionBlockedAssets).toEqual([{
+      assetId: "patient_robert_hayes_character",
+      blockers: ["quest_qa_production_limitations_present"],
+    }]);
   });
 
   it("builds a frozen encounter runtime asset bundle for dynamic XR asset resolution", () => {

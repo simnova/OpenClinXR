@@ -1,5 +1,5 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
-import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
+import { assertSafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import {
@@ -187,7 +187,7 @@ describe("case authoring model", () => {
 
   it("keeps generated draft copy free of unsafe claim language", () => {
     const draft = createEmptyScenarioDraft();
-    expect(findUnsafeClaimLanguage(draft.governance.syntheticCaseDisclosure)).toEqual([]);
-    expect(findUnsafeClaimLanguage(draft.title)).toEqual([]);
+    expect(assertSafeClaimLanguage(draft.governance.syntheticCaseDisclosure)).toBe(draft.governance.syntheticCaseDisclosure);
+    expect(assertSafeClaimLanguage(draft.title)).toBe(draft.title);
   });
 });

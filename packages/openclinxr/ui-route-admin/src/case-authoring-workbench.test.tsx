@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
+import { assertSafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { validateScenario } from "@openclinxr/shared-schemas";
@@ -81,7 +81,7 @@ describe("CaseAuthoringWorkbench", () => {
     expect(screen.getByLabelText("Case validation status")).toHaveTextContent("valid against ScenarioSchema");
 
     const region = screen.getByLabelText("Encounter case authoring");
-    expect(findUnsafeClaimLanguage(region.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(region.textContent ?? "")).toBe(region.textContent ?? "");
   });
 
   it("CH1: a breaking child case shows its child-safety problems in the validation list", () => {

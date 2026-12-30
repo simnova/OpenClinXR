@@ -545,6 +545,160 @@ describe("public-interface checker logic (temp fixtures)", () => {
   }, 60_000);
 });
 
+describe("clause A reads HTML module scripts, and the re-export advisory lists (temp fixtures)", () => {
+  it("credits an HTML module-script import, ignores comments/templates/non-module scripts, and follows re-exports only in the advisory lists", () => {
+    const root = mkdtempSync(join(tmpdir(), `public-interfaces-html-reexport-${process.pid}-`));
+    try {
+      const write = (rel: string, content: string): void => {
+        const abs = join(root, rel);
+        mkdirSync(join(abs, ".."), { recursive: true });
+        writeFileSync(abs, content);
+      };
+      write(
+        "packages/openclinxr-verification/architecture-rules/src/archunit-tests/public-interface-extracted-packages.json",
+        JSON.stringify({ extractedPackages: ["@openclinxr/foo"] }),
+      );
+      write(
+        "packages/openclinxr/foo/package.json",
+        JSON.stringify({
+          name: "@openclinxr/foo",
+          exports: { ".": { "openclinxr-source": "./src/index.ts" } },
+        }),
+      );
+      write(
+        "packages/openclinxr/foo/src/index.ts",
+        [
+          `export const htmlUsed = 1;`,
+          `export const commentOnly = 2;`,
+          `export const phantom = 3;`,
+          `export const scriptless = 4;`,
+          `export const testOnlySym = 5;`,
+          `export const reExportOnly = 6;`,
+          `export const downstreamUsed = 7;`,
+          `export const localOnly = 8;`,
+          `export const localUsed = 9;`,
+          `export const realUsed = 10;`,
+          `export const neverUsed = 11;`,
+          ``,
+        ].join("\n"),
+      );
+      write(
+        "packages/openclinxr/foo/src/index.test.ts",
+        `import { commentOnly, localOnly, phantom, reExportOnly, scriptless, testOnlySym } from "@openclinxr/foo";\nexport const seen = [commentOnly, localOnly, phantom, reExportOnly, scriptless, testOnlySym];\n`,
+      );
+      write(
+        "apps/ui-xr/index.html",
+        [
+          `<!doctype html>`,
+          `<script type="module">`,
+          `import { htmlUsed } from "@openclinxr/foo";`,
+          `// import { commentOnly } from "@openclinxr/foo";`,
+          "const text = `import { phantom } from \"@openclinxr/foo\";`;",
+          `export const seenHtml = [htmlUsed, text];`,
+          `</script>`,
+          `<script>import { scriptless } from "@openclinxr/foo";</script>`,
+          ``,
+        ].join("\n"),
+      );
+      write(
+        "packages/openclinxr/bar/package.json",
+        JSON.stringify({
+          name: "@openclinxr/bar",
+          dependencies: { "@openclinxr/foo": "workspace:*" },
+          exports: { ".": { "openclinxr-source": "./src/index.ts" } },
+        }),
+      );
+      write(
+        "packages/openclinxr/bar/src/index.ts",
+        `export { downstreamUsed, reExportOnly } from "./shim.js";\nexport const barValue = 1;\n`,
+      );
+      write(
+        "packages/openclinxr/bar/src/shim.ts",
+        `export { downstreamUsed, reExportOnly } from "@openclinxr/foo";\n`,
+      );
+      write(
+        "packages/openclinxr/bar/src/local-shim.ts",
+        `import { localOnly } from "@openclinxr/foo";\nexport { localOnly };\n`,
+      );
+      write(
+        "packages/openclinxr/bar/src/local-used.ts",
+        `import { localUsed } from "@openclinxr/foo";\nexport { localUsed };\nexport const localUsedPlus = localUsed + 1;\n`,
+      );
+      write(
+        "packages/openclinxr/bar/src/real.ts",
+        `import { realUsed } from "@openclinxr/foo";\nexport const realValue = realUsed + 1;\n`,
+      );
+      write(
+        "packages/openclinxr/baz/package.json",
+        JSON.stringify({
+          name: "@openclinxr/baz",
+          dependencies: { "@openclinxr/bar": "workspace:*" },
+          exports: { ".": { "openclinxr-source": "./src/index.ts" } },
+        }),
+      );
+      write(
+        "packages/openclinxr/baz/src/index.ts",
+        `import { downstreamUsed } from "@openclinxr/bar";\nexport const bazValue = downstreamUsed + 1;\n`,
+      );
+
+      const scan = scanPublicInterfaces(root);
+      const row = (r: { packageName: string; symbol: string }): string =>
+        formatBaselineRow(r.packageName, r.symbol);
+      // Gated lists: the HTML import is a real consumer; the comment, the
+      // template literal and the non-module script are not; re-exports count.
+      expect(scan.testOnly.map(row)).toEqual([
+        "@openclinxr/foo | commentOnly",
+        "@openclinxr/foo | phantom",
+        "@openclinxr/foo | scriptless",
+        "@openclinxr/foo | testOnlySym",
+      ]);
+      expect(scan.unused.map(row)).toEqual([
+        "@openclinxr/bar | barValue",
+        "@openclinxr/baz | bazValue",
+        "@openclinxr/foo | neverUsed",
+      ]);
+      // Advisory lists: a re-export is not a use, so the shim-only and
+      // import-then-re-export-only names join the planted list, while the
+      // downstream import through the shim and the referenced local
+      // re-export stay consumed.
+      expect(scan.testOnlyFollowingReExports.map(row)).toEqual([
+        "@openclinxr/bar | reExportOnly",
+        "@openclinxr/foo | commentOnly",
+        "@openclinxr/foo | localOnly",
+        "@openclinxr/foo | phantom",
+        "@openclinxr/foo | reExportOnly",
+        "@openclinxr/foo | scriptless",
+        "@openclinxr/foo | testOnlySym",
+      ]);
+      expect(scan.unusedFollowingReExports.map(row)).toEqual([
+        "@openclinxr/bar | barValue",
+        "@openclinxr/baz | bazValue",
+        "@openclinxr/foo | neverUsed",
+      ]);
+      const strictRow = (v: { packageName: string; symbol: string | null; reason: string }): string =>
+        `${v.packageName}${v.symbol === null ? "" : ` | ${v.symbol}`} [${v.reason}]`;
+      expect(scan.extractedViolations.map(strictRow)).toEqual([
+        "@openclinxr/foo | commentOnly [no-external-production-consumer]",
+        "@openclinxr/foo | neverUsed [no-external-production-consumer]",
+        "@openclinxr/foo | phantom [no-external-production-consumer]",
+        "@openclinxr/foo | scriptless [no-external-production-consumer]",
+        "@openclinxr/foo | testOnlySym [no-external-production-consumer]",
+      ]);
+      expect(scan.strictViolationsFollowingReExports.map(strictRow)).toEqual([
+        "@openclinxr/foo | commentOnly [no-external-production-consumer]",
+        "@openclinxr/foo | localOnly [no-external-production-consumer]",
+        "@openclinxr/foo | neverUsed [no-external-production-consumer]",
+        "@openclinxr/foo | phantom [no-external-production-consumer]",
+        "@openclinxr/foo | reExportOnly [no-external-production-consumer]",
+        "@openclinxr/foo | scriptless [no-external-production-consumer]",
+        "@openclinxr/foo | testOnlySym [no-external-production-consumer]",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
 describe("architecture-rules archunit-tests as consumers (RI11 step 6)", () => {
   it("archunit-tests files count as consumers of @architecture-rules-lib/* names", () => {
     const root = mkdtempSync(join(tmpdir(), `ri11-step6-lib-${process.pid}-`));

@@ -4,5 +4,4 @@ export {
   canonicalJson,
   type FreezeScenePlanInput,
   freezeAcceptedScenePlan,
-  observeScenePlanEvidence,
 } from "./scene-plan-freeze-mod.js";

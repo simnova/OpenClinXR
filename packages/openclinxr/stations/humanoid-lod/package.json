@@ -20,6 +20,7 @@
   "dependencies": {
     "@station-humanoid-lod-lib/cast-profile": "workspace:*",
     "@station-humanoid-lod-lib/glb": "workspace:*",
+    "@station-humanoid-lod-lib/regional-upgrade": "workspace:*",
     "@station-humanoid-lod-lib/room": "workspace:*",
     "sharp": "catalog:",
     "three": "catalog:"

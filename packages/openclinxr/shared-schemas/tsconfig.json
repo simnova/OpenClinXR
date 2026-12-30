@@ -23,6 +23,9 @@
     },
     {
       "path": "../shared-schemas-lib/actor-phenotype"
+    },
+    {
+      "path": "../shared-schemas-lib/child-garment-marks"
     }
   ]
 }

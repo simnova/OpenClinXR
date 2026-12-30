@@ -17,6 +17,7 @@ import {
   loadLearnerScenarioResolver,
   repoRoot,
 } from "./scenario-promotion-bridge.js";
+import { scenarioPromotionReport } from "../scripts/scenario-promotion-report.js";
 
 function promotionContext(): Parameters<typeof inspectScenarioPromotionPath>[0] {
   const bridge = createApiAppHarnessBridge();
@@ -238,6 +239,18 @@ describe("a real bank draft is promoted by real review decisions, per hop (#166)
       .not.toBe("activation_ready");
     expect(baseline.canStartLearnerExam, "canStartLearnerExam flipped true on the untouched bank")
       .toBe(false);
+  }, 900_000);
+
+  it("the operator's report shows the refused draft, each review, and the draft held at stage zero", async () => {
+    const report = await scenarioPromotionReport(promotionContext());
+    expect(report).toHaveLength(8);
+    expect(report[0]).toBe("shipped: 15 scenarios, 1 approved, 1 ready for an exam");
+    expect(report[1]).toContain(`unreviewed ${CONTROL_SCENARIO_ID}: queue=draft_blocked ready=false`);
+    expect(report.slice(2, 6).map((line) => line.split(" queue=")[1])).toEqual([
+      "draft_blocked", "draft_blocked", "draft_blocked", "activation_ready",
+    ]);
+    expect(report[6]).toBe(`reviewed ${PROMOTED_SCENARIO_ID}: status=approved ready=true`);
+    expect(report[7]).toContain("queue=governance_blocked blockers=synthetic_draft_validation_stage ready=false");
   }, 900_000);
 
   it("the pre-fix artifact exists and still matches the current bank (staleness guard)", async () => {

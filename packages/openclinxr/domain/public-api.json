@@ -18,8 +18,8 @@
       "transitionStation"
     ],
     "./claim-language": [
+      "assertSafeClaimLanguage",
       "buildScenarioGovernanceCopy",
-      "findUnsafeClaimLanguage",
       "safeUserFacingClaimLanguage",
       "scoreUseCopy",
       "validationStageCopy"

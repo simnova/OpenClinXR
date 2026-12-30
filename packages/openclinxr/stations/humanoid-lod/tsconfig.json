@@ -1,7 +1,10 @@
 {
   "extends": "@cellix/config-typescript/base",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM"],
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
     "rootDir": "src",
     "composite": true,
     "noEmit": false,
@@ -9,6 +12,17 @@
     "declarationMap": true,
     "outDir": "dist"
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["**/*.test.ts", "**/*.spec.ts", "dist"]
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "dist"
+  ],
+  "references": [
+    {
+      "path": "../humanoid-lod-lib/regional-upgrade"
+    }
+  ]
 }

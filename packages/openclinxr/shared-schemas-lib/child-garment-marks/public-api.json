@@ -1,0 +1,10 @@
+{
+  "entrypoints": {
+    ".": [
+      "CHILD_GARMENT_MARKS",
+      "CHILD_GARMENT_TOKEN_ALIASES",
+      "ChildGarmentMark",
+      "childGarmentMarkForToken"
+    ]
+  }
+}

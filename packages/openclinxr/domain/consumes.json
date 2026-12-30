@@ -55,7 +55,7 @@
         "via": "own-test"
       },
       {
-        "name": "findUnsafeClaimLanguage",
+        "name": "assertSafeClaimLanguage",
         "kind": "runtime",
         "via": "own-test"
       }

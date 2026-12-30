@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
+import { assertSafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import type { FacultyCompileLockClient } from "@openclinxr/ui-route-admin/faculty-compile-lock-types";
 import type { AdminControlPlaneClient } from "@openclinxr/ui-route-shared";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -203,7 +203,7 @@ describe("AdminApp", () => {
     expect(screen.getAllByText("clinic_abdominal_pain_interpreter_v1").length).toBeGreaterThan(0);
 
     const governanceNotice = labelled("Seed exam governance notice");
-    expect(findUnsafeClaimLanguage(governanceNotice.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(governanceNotice.textContent ?? "")).toBe(governanceNotice.textContent ?? "");
   });
 
   it("wires the control-plane client into case authoring save", async () => {
@@ -359,7 +359,7 @@ describe("AdminApp", () => {
     expect(within(scenarioBankMaturity).getByText("This admin/report surface summarizes authoring, visual-loop, and asset maturity signals. It does not claim Quest, learner, or production readiness.")).toBeInTheDocument();
 
     const scenarioBank = screen.getByLabelText("Scenario bank governance");
-    expect(findUnsafeClaimLanguage(scenarioBank.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(scenarioBank.textContent ?? "")).toBe(scenarioBank.textContent ?? "");
     expect(scenarioBank.textContent).not.toContain("Father died of myocardial infarction");
     expect(scenarioBank.textContent).not.toContain("hiddenFacts");
     expect(scenarioBank.textContent).not.toContain("__typename");
@@ -396,7 +396,7 @@ describe("AdminApp", () => {
     expect(screen.getByRole("link", { name: "Back to Scenario Bank" })).toHaveAttribute("href", "/scenarios");
 
     const scenarioDetail = screen.getByLabelText("Scenario detail governance");
-    expect(findUnsafeClaimLanguage(scenarioDetail.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(scenarioDetail.textContent ?? "")).toBe(scenarioDetail.textContent ?? "");
     expect(scenarioDetail.textContent).not.toContain("Father died of myocardial infarction");
     expect(scenarioDetail.textContent).not.toContain("hiddenFacts");
     expect(scenarioDetail.textContent).not.toContain("__typename");
@@ -553,7 +553,7 @@ describe("AdminApp", () => {
     expect(within(assessmentBoundary).getByRole("heading", { name: "Assessment Use Boundary" })).toBeInTheDocument();
     expect(within(assessmentBoundary).getByText("Formative local practice only")).toBeInTheDocument();
     expect(within(assessmentBoundary).getByText("Use only for local formative practice and debrief preparation until approved score-use evidence is complete.")).toBeInTheDocument();
-    expect(findUnsafeClaimLanguage(assessmentBoundary.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(assessmentBoundary.textContent ?? "")).toBe(assessmentBoundary.textContent ?? "");
     const facultyActionChecklist = screen.getByLabelText("Faculty action checklist");
     expect(within(facultyActionChecklist).getByRole("heading", { name: "Faculty Action Checklist" })).toBeInTheDocument();
     expect(within(facultyActionChecklist).getByText("Address missing required behavior evidence")).toBeInTheDocument();
@@ -589,7 +589,7 @@ describe("AdminApp", () => {
 
     const replayWorkbench = screen.getByRole("heading", { name: "Review Replay" }).closest("section");
     expect(replayWorkbench).not.toBeNull();
-    expect(findUnsafeClaimLanguage(replayWorkbench?.textContent ?? "")).toEqual([]);
+    expect(assertSafeClaimLanguage(replayWorkbench?.textContent ?? "")).toBe(replayWorkbench?.textContent ?? "");
     expect(replayWorkbench?.textContent).not.toContain("Father died of myocardial infarction");
     expect(replayWorkbench?.textContent).not.toContain("hiddenFacts");
   });

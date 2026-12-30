@@ -81,7 +81,6 @@ export {
   advanceExamFormRunStation,
   applyLearnerExamFlowIntent,
   buildConversationTurnStateEvidence,
-  buildIwsdkStationMcpSmokePlan,
   buildManualPerformanceCaptureSummary,
   buildManualPerformanceDraft,
   buildManualPerformanceEvidencePayload,

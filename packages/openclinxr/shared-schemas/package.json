@@ -21,6 +21,7 @@
   "dependencies": {
     "@cellix/provider-contracts": "workspace:*",
     "@shared-schemas-lib/actor-phenotype": "workspace:*",
+    "@shared-schemas-lib/child-garment-marks": "workspace:*",
     "@sinclair/typebox": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:"

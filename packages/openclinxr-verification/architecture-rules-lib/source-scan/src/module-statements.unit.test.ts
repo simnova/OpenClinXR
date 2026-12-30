@@ -39,4 +39,22 @@ describe("module statement parsing", () => {
     ]);
     expect(first?.defaultImport).toBe(true);
   });
+
+  it("reports referenced locals only for files with a local export block", () => {
+    const onlyReExported = parseModuleRecord(
+      'import { x } from "./x.js";\nexport { x };\n',
+      "fixture.ts",
+    );
+    expect(onlyReExported.referencedLocalNames).toEqual([]);
+    const alsoUsed = parseModuleRecord(
+      'import { x } from "./x.js";\nexport { x };\nexport const y = x + 1;\n',
+      "fixture.ts",
+    );
+    expect(alsoUsed.referencedLocalNames).toContain("x");
+    const noLocalExport = parseModuleRecord(
+      'import { x } from "./x.js";\nexport const y = x + 1;\n',
+      "fixture.ts",
+    );
+    expect(noLocalExport.referencedLocalNames).toEqual([]);
+  });
 });

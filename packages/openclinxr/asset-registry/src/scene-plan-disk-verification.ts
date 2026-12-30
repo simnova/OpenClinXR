@@ -8,10 +8,10 @@ import { sha256Hex } from "./sha256-hex.js";
  * DOES THE COMMITTED RECORD STILL DESCRIBE THE FILES ON DISK. Runs in node: it rehashes bytes.
  *
  * The browser admission above cannot rehash an 11 MB GLB, so it carries the record's own digests
- * instead and answers geometry only (stated in the module header). The verifier CLI and
- * `observeScenePlanEvidence` DO rehash from the filesystem. This is the same check, callable
- * without a report: it compares the committed record's four asset digests, the
- * case document digest, the bundle digest and the re-derived route length against disk.
+ * instead and answers geometry only (stated in the module header). This check rehashes
+ * from the filesystem and is callable without a report: it compares the committed
+ * record's four asset digests, the case document digest, the bundle digest and the
+ * re-derived route length against disk.
  *
  * `readBytes` is injected so the behavior test can drive it without touching disk. The record is
  * passed in rather than imported, so the clause fails on a drifted record, not a drifted import.

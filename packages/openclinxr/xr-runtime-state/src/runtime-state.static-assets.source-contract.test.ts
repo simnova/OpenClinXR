@@ -44,14 +44,8 @@ describe('static-assets source contract: runtime-state', () => {
     expect(source).toContain("interactionCollisionEvidence");
     expect(source).toContain("runtime_proxy_cues_with_offline_rapier_gate");
     expect(source).toContain("humanoid_camera_framing_decluttered_three_actor_environment_review");
-    expect(source).toContain("generatedEcgCart: \"openclinxr.ed-chest-pain.ecg-cart-12-lead.generated-glb\"");
-    expect(source).toContain("generatedIvPoleWithPump: \"openclinxr.ed-chest-pain.iv-pole-with-pump.generated-glb\"");
-    expect(source).toContain("generatedEnvironmentShell: \"openclinxr.ed-chest-pain.environment-shell.generated-glb\"");
-    expect(source).toContain("patientRobertHayesGeneratedHumanoid: \"openclinxr.ed-chest-pain.patient-robert-hayes.generated-humanoid-glb\"");
-    expect(source).toContain("nurseMariaAlvarezGeneratedHumanoid: \"openclinxr.ed-chest-pain.nurse-maria-alvarez.generated-humanoid-glb\"");
-    expect(source).toContain("spouseAnnaHayesGeneratedHumanoid: \"openclinxr.ed-chest-pain.spouse-anna-hayes.generated-humanoid-glb\"");
-    expect(source).toContain("ecgCart: \"openclinxr.ed-chest-pain.ecg-cart-12-lead\"");
-    expect(source).toContain("ivPoleWithPump: \"openclinxr.ed-chest-pain.iv-pole-with-pump\"");
+    expect(source).toContain('from "@xr-runtime-state-lib/iwsdk-smoke-plan"');
+    expect(source).toContain("export { iwsdkStationSceneObjectNames, iwsdkStationSceneObjects };");
     expect(source).toContain("stationContextChiefConcern");
   });
 });

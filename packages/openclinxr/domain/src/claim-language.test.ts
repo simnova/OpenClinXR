@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildScenarioGovernanceCopy, safeUserFacingClaimLanguage, scoreUseCopy, validationStageCopy } from "@openclinxr/domain/claim-language";
-import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
+import { assertSafeClaimLanguage, buildScenarioGovernanceCopy, safeUserFacingClaimLanguage, scoreUseCopy, validationStageCopy } from "@openclinxr/domain/claim-language";
 
 describe("safe claim language", () => {
   it("keeps approved user-facing copy free of exam, licensure, diagnosis, and score-use overclaims", () => {
@@ -10,23 +9,20 @@ describe("safe claim language", () => {
       ...Object.values(validationStageCopy),
     ] as string[];
 
-    expect(approvedCopy.flatMap((copy) => findUnsafeClaimLanguage(copy))).toEqual([]);
+    expect(approvedCopy.map((copy) => assertSafeClaimLanguage(copy))).toEqual(approvedCopy);
   });
 
   it("flags common unsafe assessment and clinical claims before they reach UI surfaces", () => {
-    const findings = findUnsafeClaimLanguage(
-      "OpenClinXR replaces Step 2 CS, certifies licensure readiness, and provides diagnostic performance for high-stakes scoring.",
+    expect(() =>
+      assertSafeClaimLanguage(
+        "OpenClinXR replaces Step 2 CS, certifies licensure readiness, and provides diagnostic performance for high-stakes scoring.",
+      ),
+    ).toThrow(
+      "Unsafe claim language: exam-equivalence, licensure-or-credentialing, diagnostic-performance, high-stakes-score-use",
     );
-
-    expect(findings.map((finding) => finding.ruleId)).toEqual([
-      "exam-equivalence",
-      "licensure-or-credentialing",
-      "diagnostic-performance",
-      "high-stakes-score-use",
-    ]);
-    expect(
-      findUnsafeClaimLanguage("USMLE-equivalent high-stakes assessment").map((finding) => finding.ruleId),
-    ).toEqual(["exam-equivalence", "high-stakes-score-use"]);
+    expect(() =>
+      assertSafeClaimLanguage("USMLE-equivalent high-stakes assessment"),
+    ).toThrow("Unsafe claim language: exam-equivalence, high-stakes-score-use");
   });
 
   it("builds scenario governance notices from the schema-owned score-use and validation labels", () => {

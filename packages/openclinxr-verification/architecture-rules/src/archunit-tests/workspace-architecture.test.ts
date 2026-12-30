@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, matchesGlob, relative, sep } from "node:path";
 import { buildOpenClinXrCapabilityRoutingMatrix } from "@openclinxr/capability-gateway";
-import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
+import { assertSafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { projectFiles } from "archunit";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -1628,13 +1628,18 @@ describe("workspace architecture rules", () => {
       .filter((filePath) => !filePath.includes(".test."))
       .filter((filePath) => filePath.endsWith(".tsx") || /^packages\/openclinxr\/ui-route-[^/]+\/src\/index\.ts$/.test(filePath));
     const violations = productionUiSource.flatMap((filePath) =>
-      userFacingTextFragments(filePath).flatMap((fragment) =>
-        findUnsafeClaimLanguage(fragment).map((finding) => ({
-          filePath,
-          ruleId: finding.ruleId,
-          match: finding.match,
-        })),
-      ),
+      userFacingTextFragments(filePath).flatMap((fragment) => {
+        try {
+          assertSafeClaimLanguage(fragment);
+          return [];
+        } catch (error) {
+          return [{
+            filePath,
+            ruleIds: error instanceof Error ? error.message : String(error),
+            fragment,
+          }];
+        }
+      }),
     );
 
     expect(violations).toEqual([]);

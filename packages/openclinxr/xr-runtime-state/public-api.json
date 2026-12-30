@@ -58,7 +58,6 @@
       "applyLearnerExamFlowIntent",
       "assignRuntimeActorSlots",
       "buildConversationTurnStateEvidence",
-      "buildIwsdkStationMcpSmokePlan",
       "buildManualPerformanceCaptureSummary",
       "buildManualPerformanceDraft",
       "buildManualPerformanceEvidencePayload",
