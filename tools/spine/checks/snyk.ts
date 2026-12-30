@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { accessSync, constants, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { delimiter, isAbsolute, join } from "node:path";
 import {
   affectedContext,
   type Check,
@@ -27,6 +27,34 @@ export const SNYK_ORG = "1bba1810-90d1-4e80-9b9b-d92f47a79060";
 export const SNYK_SEVERITY_THRESHOLD = "high";
 const REVIEWED_FILE = join(REPO, "tools/spine/checks/snyk-reviewed.json");
 const SCAN_TIMEOUT_MS = 900_000;
+
+/** Plain text order, the same on every machine. */
+function byText(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/**
+ * The full path of a command, searching absolute PATH folders only: a relative
+ * entry such as "." could run a file from the checkout under the scanner's name.
+ */
+export function commandPath(name: string, path: string): string | undefined {
+  for (const dir of path.split(delimiter)) {
+    if (!isAbsolute(dir)) continue;
+    const file = join(dir, name);
+    try {
+      accessSync(file, constants.X_OK);
+      if (statSync(file).isFile()) return file;
+    } catch {
+      // Not in this folder.
+    }
+  }
+  return undefined;
+}
+
+function snykPath(): string {
+  return commandPath("snyk", process.env["PATH"] ?? "") ?? fail("snyk: the snyk command is not in an absolute PATH folder");
+}
 
 export type CodeFinding = {
   ruleId: string;
@@ -77,7 +105,7 @@ function fingerprintOf(result: Record<string, unknown>): string {
   const fingerprints = asRecord(result["fingerprints"]) ?? {};
   const str = (rec: Record<string, unknown>, key: string) =>
     typeof rec[key] === "string" && (rec[key] as string).length > 0 ? (rec[key] as string) : undefined;
-  const partialKeys = Object.keys(partial).sort();
+  const partialKeys = Object.keys(partial).sort(byText);
   const candidates = [
     partialKeys.filter((key) => key.includes("codeFindingHash")).map((key) => str(partial, key)),
     [str(fingerprints, "0")],
@@ -85,7 +113,7 @@ function fingerprintOf(result: Record<string, unknown>): string {
     partialKeys.map((key) => str(partial, key)),
     Object.keys(fingerprints)
       .filter((key) => key !== "identity" && key !== "snyk/asset/finding/v1")
-      .sort()
+      .sort(byText)
       .map((key) => str(fingerprints, key)),
   ];
   for (const group of candidates) {
@@ -306,7 +334,7 @@ function killTree(pid: number | undefined): void {
 /** Capture stdout separately from stderr, so scanner progress cannot corrupt the JSON. */
 function captureScan(args: string[]): Promise<ScanRun> {
   return new Promise((resolve, reject) => {
-    const child = spawn("snyk", args, {
+    const child = spawn(snykPath(), args, {
       cwd: REPO,
       env: process.env,
       stdio: ["ignore", "pipe", "pipe"],
@@ -346,7 +374,7 @@ function captureScan(args: string[]): Promise<ScanRun> {
 
 async function cliAvailable(): Promise<boolean> {
   try {
-    const probe = await runCmd("snyk", ["--version"], { timeoutMs: 30_000 });
+    const probe = await runCmd(snykPath(), ["--version"], { timeoutMs: 30_000 });
     return probe.code === 0;
   } catch {
     return false;
@@ -356,7 +384,7 @@ async function cliAvailable(): Promise<boolean> {
 async function loggedIn(): Promise<boolean> {
   if ((process.env["SNYK_TOKEN"] ?? "").trim().length > 0) return true;
   try {
-    const probe = await runCmd("snyk", ["whoami"], { timeoutMs: 60_000 });
+    const probe = await runCmd(snykPath(), ["whoami"], { timeoutMs: 60_000 });
     return probe.code === 0;
   } catch {
     return false;
