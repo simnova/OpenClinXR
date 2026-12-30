@@ -17,6 +17,7 @@ import {
   relevanceForTargets,
   renamedFilesSince,
   runCmd,
+  runTurboUnit,
   touchesRootConfig,
   unknownCodeFiles,
   withTurboMutex,
@@ -221,6 +222,21 @@ describe("rename-aware changed files", () => {
 
 describe("turbo mutex", () => {
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  it("queues the actor build behind affected test:unit build dependencies", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "spine-turbo-"));
+    try {
+      const marker = join(dir, "finished");
+      writeFileSync(join(dir, "pnpm"), '#!/bin/sh\necho "$@" > "$MARKER"\n', { mode: 0o755 });
+      const unit = runTurboUnit(["--affected"], { PATH: dir, MARKER: marker });
+      const actor = withTurboMutex(async () => (existsSync(marker) ? readFileSync(marker, "utf8").trim() : "overlap"));
+      const [result, observed] = await Promise.all([unit, actor]);
+      expect(result.code).toBe(0);
+      expect(observed).toBe("exec turbo run test:unit --output-logs=errors-only --affected");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   it("serialises concurrent tasks in acquisition order", async () => {
     let active = 0;

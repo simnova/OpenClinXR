@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir, turboCacheDir, workspacePackagesOrEmpty } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, REPO, runCmd, runTurboUnit, tailOf, tmpDir, turboCacheDir, workspacePackagesOrEmpty } from "../lib.js";
 import { repoWideTestFiles } from "../repo-wide-tests.js";
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
@@ -171,10 +171,10 @@ export const unitCheck: Check = {
 
     // Failed suites only: runCmd keeps the last 60,000 characters, and passing suites pushed the error out.
     let mode = "full";
-    let turboArgs: string[] = ["exec", "turbo", "run", "test:unit", "--output-logs=errors-only", "--concurrency", String(workers)];
+    const turboArgs = ["--concurrency", String(workers)];
     const turboEnv: Record<string, string> = { TURBO_CACHE_DIR: turboCacheDir() };
     if (ctx.base !== undefined && ctx.globalReason === undefined) {
-      turboArgs = ["exec", "turbo", "run", "test:unit", "--output-logs=errors-only", "--affected", "--concurrency", String(workers)];
+      turboArgs.unshift("--affected");
       turboEnv["TURBO_SCM_BASE"] = ctx.base;
       mode = `affected base=${ctx.base} changedFiles=${ctx.changed.length}`;
       logMode("unit", "affected", `base=${ctx.base} changed=${ctx.changed.length}; turbo --affected selects per-package test:unit tasks (file-set parity pre-checked)`);
@@ -184,7 +184,7 @@ export const unitCheck: Check = {
       logMode("unit", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
 
-    const turboResult = await runCmd("pnpm", turboArgs, { timeoutMs: 900_000, env: turboEnv });
+    const turboResult = await runTurboUnit(turboArgs, turboEnv);
     const turboOk = turboResult.code === 0;
     console.log(`unit: turbo test:unit ${turboOk ? "PASS" : "FAIL"} mode=${mode}`);
 
