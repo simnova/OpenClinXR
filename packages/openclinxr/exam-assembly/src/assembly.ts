@@ -352,8 +352,11 @@ function examFormStatus(input: {
   return "ready_for_review";
 }
 
+const requiredReviewRoles = ["clinical", "psychometric", "legal", "simulationQa"] as const;
+
 function isActivationEligible(scenario: Scenario): boolean {
   return scenario.status === "approved"
+    && requiredReviewRoles.every((role) => scenario.review?.[role] === "approved")
     && Object.values(scenario.review).every((state) => state === "approved")
     && scenario.governance.validationStage !== "stage_0_synthetic_draft"
     && scenario.governance.scoreUseLabel !== "validated_summative"
@@ -379,7 +382,8 @@ function stationRunQueueBlockers(scenario: Scenario, status: ExamStationRunQueue
   }
 
   const blockers: string[] = [];
-  for (const [reviewRole, reviewStatus] of Object.entries(scenario.review)) {
+  for (const reviewRole of requiredReviewRoles) {
+    const reviewStatus = scenario.review?.[reviewRole] ?? "missing";
     if (reviewStatus !== "approved") {
       blockers.push(`${reviewRole}_review_${reviewStatus}`);
     }
