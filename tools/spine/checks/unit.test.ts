@@ -3,11 +3,25 @@ import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
-import { runCmd } from "../lib.js";
-import { failedTaskOutput, failingTestNames, includedTestFiles, wallClockLimits } from "./unit.js";
+import { describe, expect, it, vi } from "vitest";
+import * as lib from "../lib.js";
+import { failedTaskOutput, failingTestNames, includedTestFiles, unitCheck, wallClockLimits } from "./unit.js";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
+it("waits for other turbo users before starting test:unit", async () => {
+  const stop = new Error("stop after observing the turbo command");
+  const command = vi.spyOn(lib, "runCmd").mockRejectedValue(stop);
+  try {
+    const other = lib.withTurboMutex(async () => {
+      expect(command).not.toHaveBeenCalled();
+    });
+    await Promise.all([other, expect(unitCheck.run()).rejects.toBe(stop)]);
+    expect(command.mock.calls[0]?.[1].slice(0, 4)).toEqual(["exec", "turbo", "run", "test:unit"]);
+  } finally {
+    command.mockRestore();
+  }
+});
 
 describe("failingTestNames", () => {
   it("finds a failed test and its error above other packages' passing output", () => {
@@ -63,7 +77,7 @@ describe("failure reports longer than one screen", () => {
   });
 
   it("keeps the first line of a report of 200,000 characters", async () => {
-    const result = await runCmd(process.execPath, ["-e", "console.log('::group::first'); console.log('x'.repeat(200000)); process.exitCode = 1"]);
+    const result = await lib.runCmd(process.execPath, ["-e", "console.log('::group::first'); console.log('x'.repeat(200000)); process.exitCode = 1"]);
     expect(result.code).toBe(1);
     expect(result.output.startsWith("::group::first")).toBe(true);
   });

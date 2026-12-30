@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir, turboCacheDir, workspacePackagesOrEmpty } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir, turboCacheDir, withTurboMutex, workspacePackagesOrEmpty } from "../lib.js";
 import { repoWideTestFiles } from "../repo-wide-tests.js";
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
@@ -196,7 +196,7 @@ export const unitCheck: Check = {
       logMode("unit", "full", ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base");
     }
 
-    const turboResult = await runCmd("pnpm", turboArgs, { timeoutMs: 900_000, env: turboEnv });
+    const turboResult = await withTurboMutex(() => runCmd("pnpm", turboArgs, { timeoutMs: 900_000, env: turboEnv }));
     const turboOk = turboResult.code === 0;
     console.log(`unit: turbo test:unit ${turboOk ? "PASS" : "FAIL"} mode=${mode}`);
 
