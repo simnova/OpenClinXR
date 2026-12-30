@@ -4588,9 +4588,6 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../../cellix/config-vitest
-      playwright:
-        specifier: 'catalog:'
-        version: 1.66.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
