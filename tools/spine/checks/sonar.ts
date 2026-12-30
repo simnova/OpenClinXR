@@ -181,7 +181,7 @@ async function judgeNewCodeCoverage(base: string | undefined, lcovText: string):
   const result = newCodeCoverage(lcovText, parseChangedLines(diff.output), patterns);
   const codeWithoutData = result.filesWithoutCoverageData;
   if (codeWithoutData.length > 0) {
-    console.log(`sonar-coverage: new lines with no coverage record, not counted: ${codeWithoutData.join(", ")}`);
+    console.log(`sonar-coverage: no test loads these files, so they are missing from the percentage below; Sonar counts any code in them as untested: ${codeWithoutData.join(", ")}`);
   }
   if (result.percent === null) {
     console.log("sonar-coverage: new-code coverage: no coverable new lines (nothing to cover); pass");
