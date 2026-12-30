@@ -186,6 +186,11 @@ describe("CaseAuthoringWorkbench", () => {
     });
     const exportField = screen.getByLabelText<HTMLTextAreaElement>("Exported scenario JSON");
     expect(exportField.value).toContain("Unsaved Proof Title");
+
+    // The confirmation belongs to this page: one that outlives it renders into the next page.
+    expect(await screen.findByText(/^Saved .* to server$/)).toBeInTheDocument();
+    cleanup();
+    expect(screen.queryByText(/^Saved .* to server$/)).not.toBeInTheDocument();
   });
 
   it("surfaces authored touch-response trace tags for review", () => {
