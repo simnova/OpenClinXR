@@ -121,6 +121,37 @@ describe("review routes", () => {
     expect(await restartedTraceResponse.json()).toEqual(liveTrace);
   });
 
+  it("keeps a saved run to its own learner and to faculty after a server restart", async () => {
+    const packets = new Map<string, RuntimeReviewPacket>();
+    const traces = new Map<string, RuntimeTraceEvents>();
+    const sink: ApiPersistenceSink = {
+      saveReviewPacket: (runId, packet) => { packets.set(runId, packet); },
+      loadReviewPacket: (runId) => packets.get(runId),
+      saveTraceEvents: (runId, events) => { traces.set(runId, events); },
+      loadTraceEvents: (runId) => traces.get(runId),
+    };
+    const learner = (id: string) => authHeader({ subject: id, role: "learner", learnerId: id });
+    const live = compose(sink);
+    const stationRunId = await startSession(live, "peds_asthma_parent_anxiety_v1");
+    const routes = ["review-packet", "trace-events", "review-replay-readiness"];
+    const statuses = async (app: ReturnType<typeof compose>, headers: Record<string, string>, runId = stationRunId) =>
+      Promise.all(routes.map(async (route) => (await app.request(`/sessions/${runId}/${route}`, { headers })).status));
+
+    expect(await statuses(live, learner("someone-else"))).toEqual([403, 403, 403]);
+    expect(await statuses(live, learner("review-route-test"))).toEqual([200, 200, 200]);
+
+    const restarted = compose(sink);
+    expect(await statuses(restarted, learner("review-route-test"))).toEqual([200, 200, 200]);
+    expect(await statuses(restarted, authHeader({ subject: "faculty_1", role: "faculty" }))).toEqual([200, 200, 200]);
+    for (const other of ["someone-else", "test", "route-test"]) {
+      expect(await statuses(restarted, learner(other)), other).toEqual([403, 403, 403]);
+    }
+    const longer = "run_peds_asthma_parent_anxiety_v1_ann_lee";
+    traces.set(longer, traces.get(stationRunId) ?? []);
+    expect((await restarted.request(`/sessions/${longer}/trace-events`, { headers: learner("lee") })).status).toBe(403);
+    expect((await restarted.request(`/sessions/${longer}/trace-events`, { headers: learner("ann_lee") })).status).toBe(200);
+  });
+
   it("serves stored branch decisions to faculty only, with withheld alternatives hidden from learners", async () => {
     const traces = new Map<string, RuntimeTraceEvents>([
       ["run_branch_001", [branchDecisionTraceEvent()]],

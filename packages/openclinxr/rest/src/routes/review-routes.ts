@@ -11,10 +11,11 @@ import {
   type LearnerAttemptRecord,
   type ReviewedAlternative,
 } from "@openclinxr/review-workflow";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
-import { coerceRubricScores, createApiFacultyScoreDraftRecord, denyIfCannotReadStationRun, persistTraceSnapshot, sessionErrorResponse, summarizeClinicalEventReviewProjections, summarizeReviewReplayReadiness } from "../api-route-support.js";
+import { coerceRubricScores, createApiFacultyScoreDraftRecord, persistTraceSnapshot, sessionErrorResponse, summarizeClinicalEventReviewProjections, summarizeReviewReplayReadiness } from "../api-route-support.js";
+import { denyUnlessRunReadable } from "../station-run-access.js";
 import { isRecord, parseStringArray, stripLearnerBranchScheduling } from "../api-support.js";
 import type { ApiAppVariables, ApiCounterfactualAlternativeRecord, ApiFacultyReviewDecisionRecord, ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "../api-types.js";
 
@@ -113,38 +114,35 @@ function stringField(value: unknown): string {
 
 /** Review domain routes (composition-root migration). */
 export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
-  const { runtime, persistence, sessionOwners } = ctx;
+  const { runtime, persistence } = ctx;
+
+  /** Runs `read` only for someone who may read the run named in the path. */
+  async function withReadableRun(
+    context: Context<{ Variables: ApiAppVariables }>,
+    read: (stationRunId: string, sessionRuntime: ApiAppContext["runtime"]) => Promise<Response>,
+  ): Promise<Response> {
+    const stationRunId = context.req.param("stationRunId") ?? "";
+    const denied = await denyUnlessRunReadable(ctx, context.get("identity"), stationRunId);
+    if (denied) return context.json(denied.body, denied.status);
+    try {
+      return await read(stationRunId, ctx.perSessionRuntime.get(stationRunId) ?? runtime);
+    } catch (error) {
+      return sessionErrorResponse(context, error);
+    }
+  }
 
   app.get(routeById("review-packet").path, async (context) => {
-    const stationRunId = context.req.param("stationRunId");
-    const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
-    if (ownershipDenied) {
-      return context.json(ownershipDenied.body, ownershipDenied.status);
-    }
-
-    try {
-      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+    return withReadableRun(context, async (stationRunId, sessionRuntime) => {
       const packet = await reviewPacketFor(sessionRuntime, persistence, stationRunId);
       await persistence.saveReviewPacket?.(stationRunId, packet);
       return context.json(stripLearnerBranchScheduling(packet, context.get("identity")));
-    } catch (error) {
-      return sessionErrorResponse(context, error);
-    }
+    });
   });
 
   app.get(routeById("trace-events").path, async (context) => {
-    const stationRunId = context.req.param("stationRunId");
-    const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
-    if (ownershipDenied) {
-      return context.json(ownershipDenied.body, ownershipDenied.status);
-    }
-
-    try {
-      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+    return withReadableRun(context, async (stationRunId, sessionRuntime) => {
       return context.json(stripLearnerBranchScheduling(await traceEventsFor(sessionRuntime, persistence, stationRunId), context.get("identity")));
-    } catch (error) {
-      return sessionErrorResponse(context, error);
-    }
+    });
   });
 
   app.get(BRANCH_REPLAY_PATH, async (context) => {
@@ -152,26 +150,14 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
       return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
     }
 
-    const stationRunId = context.req.param("stationRunId");
-    const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
-    if (ownershipDenied) {
-      return context.json(ownershipDenied.body, ownershipDenied.status);
-    }
-
-    try {
-      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+    return withReadableRun(context, async (stationRunId, sessionRuntime) => {
       const events = await traceEventsFor(sessionRuntime, persistence, stationRunId);
       return context.json({ stationRunId, branchReplays: facultyBranchReplayFromTraceEvents(events) });
-    } catch (error) {
-      return sessionErrorResponse(context, error);
-    }
+    });
   });
 
   app.get(routeById("review-replay-readiness-summary").path, async (context) => {
-    const stationRunId = context.req.param("stationRunId");
-
-    try {
-      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+    return withReadableRun(context, async (stationRunId, sessionRuntime) => {
       const clinicalEventReviewSummary = summarizeClinicalEventReviewProjections(
         await persistence.listClinicalEventReviewProjections?.(stationRunId) ?? [],
       );
@@ -187,9 +173,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
           ? { runtimeVisualEvidenceAttachmentRecord: ctx.state.runtimeVisualEvidenceAttachmentRecord }
           : {}),
       }), context.get("identity")));
-    } catch (error) {
-      return sessionErrorResponse(context, error);
-    }
+    });
   });
 
   /**
@@ -438,14 +422,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     if (!hasFacultyAccess(context.get("identity"))) {
       return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
     }
-    const stationRunId = context.req.param("stationRunId");
-    const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
-    if (ownershipDenied) {
-      return context.json(ownershipDenied.body, ownershipDenied.status);
-    }
-
-    try {
-      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+    return withReadableRun(context, async (stationRunId, sessionRuntime) => {
       const packet = await reviewPacketFor(sessionRuntime, persistence, stationRunId);
       let traceEvents: RuntimeTraceEvents;
       try {
@@ -472,9 +449,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
         claimScope: COUNTERFACTUAL_DEBRIEF_CLAIM_SCOPE,
         notEvidenceFor: COUNTERFACTUAL_DEBRIEF_NOT_EVIDENCE_FOR,
       });
-    } catch (error) {
-      return sessionErrorResponse(context, error);
-    }
+    });
   });
 
 }
