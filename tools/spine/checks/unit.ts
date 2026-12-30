@@ -30,6 +30,9 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/checks/sonar.test.ts",
   "tools/spine/new-code-coverage.test.ts",
   "tools/spine/checks/snyk.test.ts",
+  "tools/spine/checks/tool-safety.test.ts",
+  "tools/openclinxr/safety/run-program.test.ts",
+  "tools/openclinxr/recipe-graph/local-request.test.ts",
   "tools/spine/repo-wide-tests.test.ts",
   "tools/openclinxr/factory/the-persisted-scene-reaches-the-normal-xr-consumer.test.ts",
 ]);

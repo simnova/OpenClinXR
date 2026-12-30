@@ -146,6 +146,7 @@ export const SPINE_SHARDS: Readonly<Record<string, readonly string[]>> = {
     "factory-table",
     "site",
     "references",
+    "tool-safety",
     "assets",
   ],
 };

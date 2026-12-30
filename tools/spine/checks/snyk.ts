@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
-import { accessSync, constants, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { delimiter, isAbsolute, join } from "node:path";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { programPath } from "../../openclinxr/safety/run-program.js";
 import {
   affectedContext,
   type Check,
@@ -34,26 +35,8 @@ function byText(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-/**
- * The full path of a command, searching absolute PATH folders only: a relative
- * entry such as "." could run a file from the checkout under the scanner's name.
- */
-export function commandPath(name: string, path: string): string | undefined {
-  for (const dir of path.split(delimiter)) {
-    if (!isAbsolute(dir)) continue;
-    const file = join(dir, name);
-    try {
-      accessSync(file, constants.X_OK);
-      if (statSync(file).isFile()) return file;
-    } catch {
-      // Not in this folder.
-    }
-  }
-  return undefined;
-}
-
 function snykPath(): string {
-  return commandPath("snyk", process.env["PATH"] ?? "") ?? fail("snyk: the snyk command is not in an absolute PATH folder");
+  return programPath("snyk") ?? fail("snyk: the snyk command is not in an absolute PATH folder outside this checkout");
 }
 
 export type CodeFinding = {

@@ -16,10 +16,10 @@ DICTIONARY="${DICTIONARY:-english_us_arpa}"
 OS="$(uname -s)"
 ARCH="$(uname -m)"
 case "${OS}-${ARCH}" in
-  Darwin-arm64) MAMBA_PLATFORM="osx-arm64" ;;
-  Darwin-x86_64) MAMBA_PLATFORM="osx-64" ;;
-  Linux-x86_64) MAMBA_PLATFORM="linux-64" ;;
-  Linux-aarch64) MAMBA_PLATFORM="linux-aarch64" ;;
+  Darwin-arm64) MAMBA_PLATFORM="osx-arm64"; PINNED_SHA256="500f5074feb8d02c4296ef9921c3650ed2874171805a9fbb8fbb53896433646b" ;;
+  Darwin-x86_64) MAMBA_PLATFORM="osx-64"; PINNED_SHA256="0426ecdc41636d369f57b8fe6acbf4385a69eca45b56d9ee7d3a840a9965d44f" ;;
+  Linux-x86_64) MAMBA_PLATFORM="linux-64"; PINNED_SHA256="8761c382127e6363bd9e0a2451aa3ef90d071a79133f736e2f759a3bf13040dd" ;;
+  Linux-aarch64) MAMBA_PLATFORM="linux-aarch64"; PINNED_SHA256="e705ffeed90ce0659eb546e4b1e1028c9eaf0bc9cc854867b19ac5ce0ba5852f" ;;
   *) echo "install-mfa: unsupported platform ${OS}-${ARCH}" >&2; exit 1 ;;
 esac
 
@@ -34,7 +34,10 @@ else
   echo "install-mfa: fetching micromamba $MICROMAMBA_VERSION ($MAMBA_PLATFORM)"
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
-  curl -fsSL "https://micro.mamba.pm/api/micromamba/${MAMBA_PLATFORM}/${MICROMAMBA_VERSION}" -o "$TMP/micromamba.tar.bz2"
+  curl -fsSL "https://conda.anaconda.org/conda-forge/${MAMBA_PLATFORM}/micromamba-${MICROMAMBA_VERSION}-${MICROMAMBA_BUILD:-0}.tar.bz2" -o "$TMP/micromamba.tar.bz2"
+  # conda-forge's own sha256 for 2.9.0. Another version needs its hash in MICROMAMBA_SHA256.
+  echo "${MICROMAMBA_SHA256:-$PINNED_SHA256}  $TMP/micromamba.tar.bz2" | shasum -a 256 -c - >/dev/null \
+    || { echo "install-mfa: micromamba download does not match its sha256" >&2; exit 1; }
   tar -xjf "$TMP/micromamba.tar.bz2" -C "$TMP"
   mv "$TMP/bin/micromamba" "$MAMBA"
   chmod +x "$MAMBA"

@@ -24,6 +24,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createOpenAiDraftClient, draftProvidersFromEnv } from "./draft.js";
+import { refusedLocalRequest } from "./local-request.js";
 import { createRecipeServer } from "./server.js";
 import type { RecipeFetchHandler } from "./server.js";
 import { defaultRenderStill } from "./stills.js";
@@ -221,6 +222,12 @@ async function handleOne(
   handler: RecipeFetchHandler,
 ): Promise<void> {
   try {
+    const refused = refusedLocalRequest(httpReq.headers);
+    if (refused !== undefined) {
+      httpRes.writeHead(403, { "content-type": "application/json" });
+      httpRes.end(JSON.stringify({ error: refused }));
+      return;
+    }
     const chunks: Buffer[] = [];
     for await (const c of httpReq) chunks.push(c as Buffer);
     const body = Buffer.concat(chunks);
