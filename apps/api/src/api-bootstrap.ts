@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 import type { ExamForm } from "@openclinxr/exam-assembly";
 import { createDefaultScenarioRuntime, type ScenarioRuntime } from "@openclinxr/scenario-runtime";
@@ -18,7 +17,7 @@ import {
   createOpenClinXrApiProtocolPostureFromEnvironment,
   createScenarioRuntimeDurableStoreFromApiPersistence,
   parsePort,
-  resolveExamRoomForm,
+  ApiApplication,
   type OpenClinXrApiProtocolPosture,
   type OpenClinXrApiProtocolSupport,
 } from "@openclinxr/rest";
@@ -136,32 +135,9 @@ export function examRoomEnabled(environment: ExamRoomEnvironment): boolean {
   return environment["OPENCLINXR_EXAM_ROOM"]?.trim() === "1";
 }
 
-/** Exchange checkpoint folder: the setting when given, else exam-room-checkpoints under the working directory; hosted mode requires the setting. */
-export function resolveExamRoomCheckpointDir(environment: ExamRoomEnvironment, cwd: string = process.cwd(), hosted = false): string {
-  const configured = environment["OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR"]?.trim();
-  if (hosted && (configured === undefined || configured.length === 0)) throw new Error("Hosted mode requires OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR to name a folder that survives deployment.");
-  return configured !== undefined && configured.length > 0 ? configured : join(cwd, "exam-room-checkpoints");
-}
-
-/**
- * Create the form via POST /exam-forms, then restart against the same MongoDB
- * database with OPENCLINXR_EXAM_ROOM_EXAM_FORM_ID set. Memory forms disappear
- * on restart. Older forms without a blueprint snapshot require reassembly.
- * Leave both form settings unset to run the brief room.
- */
-export async function resolveExamRoomOptions(environment: ExamRoomEnvironment, persistence: ApiPersistenceSink, hosted: boolean, cwd = process.cwd()) {
-  const checkpointDir = resolveExamRoomCheckpointDir(environment, cwd, hosted);
-  const id = environment.OPENCLINXR_EXAM_ROOM_EXAM_FORM_ID;
-  const traceDir = environment.OPENCLINXR_EXAM_ROOM_TRACE_DIR?.trim();
-  if (id === undefined && traceDir === undefined) return { checkpointDir };
-  if (!id?.trim()) throw new Error("Missing OPENCLINXR_EXAM_ROOM_EXAM_FORM_ID");
-  if (hosted && !traceDir) throw new Error("Hosted mode requires OPENCLINXR_EXAM_ROOM_TRACE_DIR");
-  return {
-    checkpointDir,
-    traceDir: traceDir || join(cwd, "exam-room-traces"),
-    ...await resolveExamRoomForm(persistence, id.trim()),
-  };
-}
+/** Resolve the host directories and form against the API's persistence sink. */
+export const resolveExamRoomCheckpointDir: typeof ApiApplication.resolveExamRoomCheckpointDir = ApiApplication.resolveExamRoomCheckpointDir;
+export const resolveExamRoomOptions: typeof ApiApplication.resolveExamRoomOptions = ApiApplication.resolveExamRoomOptions;
 
 export type ScriptedRepliesEnvironment = Readonly<{
   [key: string]: string | undefined;

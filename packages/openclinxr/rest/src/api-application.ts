@@ -1,3 +1,4 @@
+import { resolveExamRoomCheckpointDir, resolveExamRoomOptions } from "./exam-room-form.js";
 import type { ScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { Hono } from "hono";
 import { type ApiAppContext, createApiAppContext } from "./api-app-context.js";
@@ -117,6 +118,9 @@ export type ComposedApiApp = {
  * class sequences phases and holds nothing domain-specific.
  */
 export class ApiApplication implements ApiContextStage, ApiMiddlewareStage, ApiRoutesStage, ApiBuildStage {
+  static readonly resolveExamRoomCheckpointDir = resolveExamRoomCheckpointDir;
+  static readonly resolveExamRoomOptions = resolveExamRoomOptions;
+
   private phase: "new" | "context" | "middleware" | "routes" | "built" = "new";
   private app: ApiApp | undefined;
   private ctx: ApiAppContext | undefined;
