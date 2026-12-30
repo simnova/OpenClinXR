@@ -22,7 +22,6 @@ async function processMessageViaQueueNext(
     now?: ProcessNextOptions["now"];
     runStage?: ProcessNextOptions["runStage"];
     sharedAssetLibraryEntries?: ProcessNextOptions["sharedAssetLibraryEntries"];
-    maxSharedAssetLibraryEntries?: ProcessNextOptions["maxSharedAssetLibraryEntries"];
   } = {},
 ): Promise<EncounterAssetGenerationWorkerExecution> {
   const result = await processNextEncounterAssetGenerationQueueMessage({
@@ -41,7 +40,6 @@ async function processMessageViaQueueNext(
     ...(options.now ? { now: options.now } : {}),
     ...(options.runStage ? { runStage: options.runStage } : {}),
     ...(options.sharedAssetLibraryEntries ? { sharedAssetLibraryEntries: options.sharedAssetLibraryEntries } : {}),
-    ...(options.maxSharedAssetLibraryEntries ? { maxSharedAssetLibraryEntries: options.maxSharedAssetLibraryEntries } : {}),
   });
   if (result.status !== "processed") {
     throw new Error(`queue processing produced no execution: ${result.status}`);
