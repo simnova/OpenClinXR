@@ -44,8 +44,6 @@ export type AssembledStartSessionRequest = StartSessionRequest & {
 
 export type AssembledStationApiClient = Omit<StationApiClient, "startSession"> & {
   startSession(input: AssembledStartSessionRequest): Promise<RuntimeSessionSummary>;
-  endEncounter(stationRunId: string, input: { atSecond: number }): Promise<RuntimeSessionSummary>;
-  startNote(stationRunId: string, input: { atSecond: number }): Promise<RuntimeSessionSummary>;
 };
 
 type RemoteAssembledPhaseSyncFailure = {
@@ -62,27 +60,9 @@ export type RemoteAssembledPhaseSyncResult =
 
 export function createStationApiClient(options: StationApiClientOptions): AssembledStationApiClient {
   const client = createBaseStationApiClient(options);
-  const baseUrl = options.baseUrl.replace(/\/$/, "");
-  const fetcher = options.fetch ?? fetch;
-  const post = async <T>(path: string, body: unknown): Promise<T> => {
-    const url = `${baseUrl}${path}`;
-    const response = await fetcher(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-      throw new Error(`OpenClinXR API request failed: POST ${url} ${response.status}`);
-    }
-    return response.json() as Promise<T>;
-  };
   return {
     ...client,
     startSession: (input) => client.startSession(input as StartSessionRequest),
-    endEncounter: (stationRunId, input) =>
-      post(`/sessions/${encodeURIComponent(stationRunId)}/end-encounter`, input),
-    startNote: (stationRunId, input) =>
-      post(`/sessions/${encodeURIComponent(stationRunId)}/start-note`, input),
   };
 }
 

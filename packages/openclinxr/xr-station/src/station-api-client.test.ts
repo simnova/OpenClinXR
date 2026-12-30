@@ -58,6 +58,25 @@ describe("syncRemoteAssembledPhase", () => {
     ]);
   });
 
+  it("ends the encounter and starts the note as the signed-in learner", async () => {
+    const seen: Array<[string, string | null]> = [];
+    const client = createAssembledStationApiClient({
+      baseUrl: "http://localhost:8787",
+      getAccessToken: () => "learner-token",
+      fetch: async (input, init) => {
+        seen.push([input.toString(), new Headers(init?.headers).get("authorization")]);
+        return new Response("{}", { status: 200 });
+      },
+    });
+
+    await client.endEncounter("run/1", { atSecond: 960 });
+    await client.startNote("run/1", { atSecond: 960 });
+    expect(seen).toEqual([
+      ["http://localhost:8787/sessions/run%2F1/end-encounter", "Bearer learner-token"],
+      ["http://localhost:8787/sessions/run%2F1/start-note", "Bearer learner-token"],
+    ]);
+  });
+
   it("reports both failures in attempt order when note-start and submission reject", async () => {
     const client = {
       startNote: vi.fn().mockRejectedValue(new Error("note already started")),

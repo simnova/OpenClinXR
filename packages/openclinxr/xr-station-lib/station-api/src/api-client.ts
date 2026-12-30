@@ -202,6 +202,8 @@ export type StationApiClient = {
   /** PHY10: fetch one exam movement started by an actor-response (202 while pending). */
   getActorMovement(stationRunId: string, movementRefId: string): Promise<unknown>;
   synthesizeActorSpeech(stationRunId: string, input: VoiceSynthesisRequest): Promise<unknown>;
+  endEncounter(stationRunId: string, input: { atSecond: number }): Promise<RuntimeSessionSummary>;
+  startNote(stationRunId: string, input: { atSecond: number }): Promise<RuntimeSessionSummary>;
   submitNote(stationRunId: string, input: SubmitNoteRequest): Promise<unknown>;
   listTraceEvents(stationRunId: string): Promise<TraceEventSummary[]>;
   /** Additive: POST seed station-run-queue snapshot via existing control-plane route. */
@@ -268,6 +270,10 @@ export function createStationApiClient(options: StationApiClientOptions): Statio
       get(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/actor-movements/${encodeURIComponent(movementRefId)}`, await resolveAuthHeaders()),
     synthesizeActorSpeech: async (stationRunId, input) =>
       request(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/voice-synthesis`, input, await resolveAuthHeaders()),
+    endEncounter: async (stationRunId, input) =>
+      request(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/end-encounter`, input, await resolveAuthHeaders()),
+    startNote: async (stationRunId, input) =>
+      request(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/start-note`, input, await resolveAuthHeaders()),
     submitNote: async (stationRunId, input) =>
       request(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/note`, input, await resolveAuthHeaders()),
     listTraceEvents: async (stationRunId) =>
