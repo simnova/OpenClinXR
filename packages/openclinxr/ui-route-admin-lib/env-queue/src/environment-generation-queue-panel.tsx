@@ -272,9 +272,9 @@ export function EnvironmentGenerationQueuePanel({
       <fieldset className="station-queue-row" aria-label="Asset pipeline tool matrix">
         <Typography.Text strong>Asset pipeline tool matrix</Typography.Text>
         <Typography.Text type="secondary">
-          {`${recommendedAssetPipelineTools.length} recommended pipeline tools. Authoring-ready: ${toolMatrix.authoringReadyToolIds.join(", ") || "none"}. Sidecar candidates: ${toolMatrix.sidecarCandidateToolIds.join(", ") || "none"}. Blocked: ${toolMatrix.blockedToolIds.join(", ") || "none"}. Production runtime: ${toolMatrix.productionRuntimeToolIds.join(", ") || "none"}. Environment lane authoring tools: ${environmentLaneAuthoringToolIds.join(", ") || "none"}.`}
+          {`${recommendedAssetPipelineTools.length} recommended pipeline tools. Authoring-ready: ${listOrNone(toolMatrix.authoringReadyToolIds)}. Sidecar candidates: ${listOrNone(toolMatrix.sidecarCandidateToolIds)}. Blocked: ${listOrNone(toolMatrix.blockedToolIds)}. Production runtime: ${listOrNone(toolMatrix.productionRuntimeToolIds)}. Environment lane authoring tools: ${listOrNone(environmentLaneAuthoringToolIds)}.`}
         </Typography.Text>
-        <Typography.Text type="secondary">{`Policy blockers: ${toolMatrix.policyBlockers.join(", ") || "none"}.`}</Typography.Text>
+        <Typography.Text type="secondary">{`Policy blockers: ${listOrNone(toolMatrix.policyBlockers)}.`}</Typography.Text>
       </fieldset>
       {featuredPipeline ? (
         <div className="station-queue-row">
@@ -562,3 +562,6 @@ function summarizeHumanoidRuntimeReadinessHandoff(
     : "No humanoid actor runtime handoff metadata attached";
 }
 
+function listOrNone(ids: readonly string[]): string {
+  return ids.join(", ") || "none";
+}
