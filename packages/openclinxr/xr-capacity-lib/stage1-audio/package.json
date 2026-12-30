@@ -22,7 +22,6 @@
     "@xr-capacity-lib/stage0": "workspace:*"
   },
   "devDependencies": {
-    "playwright": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",
