@@ -93,12 +93,12 @@ export type BunRealtimeVoiceWebSocket = {
     backendSocket?: BunRealtimeVoiceBackendWebSocket;
     queuedBackendFrames: Array<string | Uint8Array>;
   };
-  send(frame: string | Uint8Array): number | undefined | Promise<number | undefined>;
+  send(frame: string | Uint8Array): number;
 };
 
 export type BunRealtimeVoiceBackendWebSocket = {
   readyState?: number;
-  send(frame: string | Uint8Array): number | undefined | Promise<number | undefined>;
+  send(frame: string | Uint8Array): void;
   close(): void;
   addEventListener(type: "open" | "message" | "close" | "error", listener: (event: { data?: unknown; message?: string; error?: unknown }) => void): void;
 };

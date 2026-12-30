@@ -315,9 +315,7 @@ export function formatLearnerRuntimeUseGate(
     evidence.blockingGateIds.length > 0
       ? `blocking ${evidence.blockingGateIds.join(", ")}`
       : "required gates attached";
-  const sourceText = evidence.fallbackActive
-    ? `using ${evidence.activeBundleSource}`
-    : `using ${evidence.activeBundleSource}`;
+  const sourceText = `using ${evidence.activeBundleSource}`;
   const generatedText = evidence.generatedBundleLearnerUseBlocked
     ? "generated learner use blocked"
     : evidence.approvedLocalFixtureOnly

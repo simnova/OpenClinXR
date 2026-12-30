@@ -77,7 +77,7 @@ export class MongoDurableClinicalEventRepository {
 
   async listReviewProjectionsByStationRunId(stationRunId: string): Promise<DurableClinicalEventReviewProjection[]> {
     const records = await this.listByStationRunId(stationRunId);
-    return records.map(projectDurableClinicalEventForReview);
+    return records.map((record) => projectDurableClinicalEventForReview(record));
   }
 }
 

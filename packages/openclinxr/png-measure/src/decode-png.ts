@@ -96,7 +96,7 @@ export function decodePng(bytes: Uint8Array): DecodedPng | null {
     p += stride;
     for (let x = 0; x < w; x += 1) {
       const i = x * chans;
-      const R = chans >= 3 ? cur[i]! : cur[i]!;
+      const R = cur[i]!;
       const G = chans >= 3 ? cur[i + 1]! : cur[i]!;
       const B = chans >= 3 ? cur[i + 2]! : cur[i]!;
       const A = chans === 2 ? cur[i + 1]! : chans === 4 ? cur[i + 3]! : 255;

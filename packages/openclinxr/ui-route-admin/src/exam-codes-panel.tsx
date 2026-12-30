@@ -114,11 +114,20 @@ export function ExamCodesPanel({ baseUrl, fetchFn, getAccessToken }: ExamCodesPa
     await load();
   };
 
-  const copyCode = (code: string): void => {
+  const copyCode = async (code: string): Promise<void> => {
+    const clipboard = globalThis.navigator?.clipboard;
+    if (!clipboard) {
+      // No clipboard API at all (page not served over https): say so, and the
+      // code stays visible to copy by hand.
+      setError("Clipboard unavailable — copy the code by hand.");
+      return;
+    }
     try {
-      void globalThis.navigator?.clipboard?.writeText(code);
+      await clipboard.writeText(code);
     } catch {
-      // Clipboard unavailable: the code stays visible to copy by hand.
+      // The write rejects asynchronously (permission/focus): tell the
+      // faculty, and the code stays visible to copy by hand.
+      setError("Clipboard unavailable — copy the code by hand.");
     }
   };
 
@@ -164,7 +173,7 @@ export function ExamCodesPanel({ baseUrl, fetchFn, getAccessToken }: ExamCodesPa
               <li key={entry.code}>
                 <span>{entry.learnerLabel}</span>{" "}
                 <span>{entry.code}</span>{" "}
-                <button type="button" onClick={() => copyCode(entry.code)}>
+                <button type="button" onClick={() => void copyCode(entry.code)}>
                   Copy {entry.learnerLabel}
                 </button>
               </li>

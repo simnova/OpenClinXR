@@ -74,9 +74,7 @@ function hairOptionsFor(phenotype: Record<string, unknown>): {
   const styles =
     age !== undefined && sex !== undefined
       ? hairStylesOfferedTo(hairAudienceGroupFor(age, sex))
-      : HAIR_COLOURS.length > 0
-        ? null
-        : null;
+      : null;
   return {
     styleOptions: (styles ?? HAIR_LABELS.styles.map((s) => ({ id: s.id, label: s.label }))).map((s) => ({
       value: s.id,

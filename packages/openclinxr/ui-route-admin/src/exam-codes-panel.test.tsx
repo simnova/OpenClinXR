@@ -50,6 +50,7 @@ function fakeFetch(calls: RecordedCall[]): typeof fetch {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe("ExamCodesPanel", () => {
@@ -87,6 +88,53 @@ describe("ExamCodesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy Desk A" }));
     expect(writeText).toHaveBeenCalledWith("2345-6789");
     vi.unstubAllGlobals();
+  });
+
+  it("tells the faculty the clipboard write failed (and leaks no unhandled rejection) when it rejects", async () => {
+    const calls: RecordedCall[] = [];
+    const reasons: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      reasons.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    const writeText = vi.fn(async () => {
+      throw new Error("clipboard denied");
+    });
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    try {
+      render(<ExamCodesPanel baseUrl="http://api.test/" fetchFn={fakeFetch(calls)} />);
+      await screen.findByText("Seat 4");
+      fireEvent.change(screen.getByLabelText(/Learner labels/u), { target: { value: "Desk A" } });
+      fireEvent.click(screen.getByRole("button", { name: "Make codes" }));
+      expect(await screen.findByText("2345-6789")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Copy Desk A" }));
+      await waitFor(() => {
+        expect(writeText).toHaveBeenCalledWith("2345-6789");
+      });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+
+      expect(screen.getByText("2345-6789")).toBeTruthy();
+      expect(await screen.findByText(/Clipboard unavailable/u)).toBeTruthy();
+      expect(reasons).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("tells the faculty to copy by hand when navigator.clipboard does not exist at all", async () => {
+    const calls: RecordedCall[] = [];
+    vi.stubGlobal("navigator", {});
+    render(<ExamCodesPanel baseUrl="http://api.test/" fetchFn={fakeFetch(calls)} />);
+    await screen.findByText("Seat 4");
+    fireEvent.change(screen.getByLabelText(/Learner labels/u), { target: { value: "Desk A" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make codes" }));
+    expect(await screen.findByText("2345-6789")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy Desk A" }));
+    expect(screen.getByText("2345-6789")).toBeTruthy();
+    expect(await screen.findByText(/Clipboard unavailable/u)).toBeTruthy();
   });
 
   it("sends the faculty token from getAccessToken when one is supplied (SIGN4's hook)", async () => {

@@ -189,9 +189,7 @@ export function buildRepoAgentSpawnPrompt(input: {
   const multimodalNote = isMultimodal
     ? " MULTIMODAL: stay on muse-spark-1 (vision OK). Never nemotron (text-only) or DeepSeek (HOLD)."
     : "";
-  const escalateLadder = isMultimodal
-    ? "(muse-spark-1 → grok-4.6 → grok-build)"
-    : "(muse-spark-1 → grok-4.6 → grok-build)";
+  const escalateLadder = "(muse-spark-1 → grok-4.6 → grok-build)";
   const compositionPointer =
     isWriter
       ? "COMPOSITION-ROOTS: feature→packages; apps compose/boot only; tools CLI. Residual topology/DI/seedwork → architect. See docs/agent-ops/COMPOSITION-ROOTS.md."

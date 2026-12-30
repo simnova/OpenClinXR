@@ -57,7 +57,7 @@ export function DialogueSeedAuthoringPanel({
       setGate(EMPTY_GATE);
       return;
     }
-    const catalogActors = actors.map(actorToCatalogPayload);
+    const catalogActors = actors.map((actor) => actorToCatalogPayload(actor));
     const catalogSeeds = seeds.map((seed) => seedToCatalogPayload(seed, actors));
     void (async () => {
       const results = await Promise.all(

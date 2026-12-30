@@ -1670,7 +1670,7 @@ export function eventTypeForTraceTag(tag: string): string {
   };
   if (eventTypes[tag]) return eventTypes[tag];
   // Animation-driven multi-region clinical-touch tags surface as clinical.touch.* for faculty review (not scoring).
-  if (/^clinical_touch_|guard_(rlq|ruq|luq|llq|chest)|physical_exam_/i.test(tag)) {
+  if (/(^clinical_touch_|guard_(rlq|ruq|luq|llq|chest)|physical_exam_)/i.test(tag)) {
     return "clinical.touch.guarding";
   }
   if (/history|trigger|inhaler|medication|symptom|question|known_well/i.test(tag)) return "learner.history";

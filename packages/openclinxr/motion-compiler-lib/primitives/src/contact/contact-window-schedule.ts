@@ -166,7 +166,7 @@ export function planContactWindowKeys(windows: readonly ContactWindowInput[]): C
       const sameStartEarlierOrder =
         Math.abs(cur.w.startFraction - best.w.startFraction) <= EPS && cur.idx < best.idx;
       return startsEarlier || sameStartEarlierOrder ? cur : best;
-    });
+    }, candidates[0]!);
     segments.push({ start, end, window: winner.idx, hard: candidates.some((c) => c.w.preserveWhileActive) });
   }
 

@@ -220,7 +220,7 @@ function actionForTouchResponse(row: AuthoredTouchResponse, index: number): Moti
  */
 export function compileScenarioMotion(input: ScenarioMotionCompileInput): MotionProgram {
   const posture = postureForSupportSurface(input.placement?.supportSurface);
-  const actions = input.touchResponses.map(actionForTouchResponse);
+  const actions = input.touchResponses.map((row, index) => actionForTouchResponse(row, index));
 
   // The program's stable content is hashed BEFORE the seed is attached — the seed is derived FROM
   // this hash (card tsk_89fca85c7700ae13), so including it would be self-reference.
