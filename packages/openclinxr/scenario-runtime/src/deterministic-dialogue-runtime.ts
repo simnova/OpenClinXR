@@ -69,6 +69,7 @@ export function authoredDialogueCatalogFromScenario(
       safetyExpectation: seed.safetyExpectation,
       ...(seed.spokenText ? { spokenText: seed.spokenText } : {}),
       ...(seed.affect ? { affect: seed.affect } : {}),
+      ...(seed.lockedUntilTag ? { lockedUntilTag: seed.lockedUntilTag } : {}),
     };
   });
 

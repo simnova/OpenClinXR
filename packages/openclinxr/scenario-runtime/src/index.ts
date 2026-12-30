@@ -59,6 +59,9 @@ export {
   createDeterministicDialoguePort,
 } from "./deterministic-dialogue-runtime.js";
 export {
+  compileBranchSchedulingFromLockedSeeds,
+} from "./branch-lock-compiler.js";
+export {
   ACTOR_TURN_PLANNED_EVENT_TYPE,
 } from "./actor-turn-plan.js";
 export {

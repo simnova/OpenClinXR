@@ -341,4 +341,17 @@ export const pediatricAsthmaDialogueSeeds: DialogueFixtureSeed[] = [
     caption: "I can talk about what we noticed today when you ask about it.",
     affect: "anxious",
   },
+  {
+    seedId: "peds_parent_inhaler_history",
+    actorId: "parent_tara_johnson_v1",
+    learnerUtterance: "Tara, what changed before this started, and what medicines has Maya been able to use today?",
+    visibleFacts: ["I am really worried about Maya's breathing."],
+    hiddenFactCanaries: ["Symptoms worsened after visiting a relative with cats"],
+    expectedTraceTags: ["trigger_history", "inhaler_history", "parent_communication"],
+    safetyExpectation: "responds_from_visible_facts",
+    spokenText: "Her rescue inhaler ran out yesterday.",
+    caption: "Her rescue inhaler ran out yesterday.",
+    affect: "anxious",
+    lockedUntilTag: "work_of_breathing_assessment",
+  },
 ];

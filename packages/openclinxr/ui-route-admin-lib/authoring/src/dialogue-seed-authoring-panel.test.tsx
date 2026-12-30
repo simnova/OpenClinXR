@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DialogueSeedAuthoringPanel } from "@ui-route-admin-lib/authoring";
 import {
@@ -205,6 +205,139 @@ describe("DialogueSeedAuthoringPanel", () => {
     expect(preview).toContain("nurse_maria_alvarez_v1");
     expect(preview).toContain('"turnIndex": 0');
     expect(previewCatalog).toHaveBeenCalled();
+  });
+
+  it("reloads a locked line's choice and carries it in the preview payload", async () => {
+    const lockedSeed: AuthoredDialogueSeedDraft = { ...onsetSeed, seedId: "locked_onset", lockedUntilTag: "ecg_request" };
+    const seenLockedUntilTags: Array<string | undefined> = [];
+    const previewCatalog = vi.fn(async (input: DialogueSeedAuthoringPreviewRequest) => {
+      seenLockedUntilTags.push(input.seeds[0]?.lockedUntilTag);
+      return successFromServer(lockedSeed);
+    });
+
+    render(
+      <DialogueSeedAuthoringPanel
+        scenarioId="ed_chest_pain_priority_v1"
+        scenarioVersion={1}
+        actors={[patient]}
+        initialSeeds={[lockedSeed]}
+        lockableActions={["ecg_request", "history_opqrst"]}
+        previewCatalog={previewCatalog}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(seenLockedUntilTags).toContain("ecg_request");
+    });
+    expect(screen.getByText("ecg request")).toBeInTheDocument();
+    expect(screen.getByLabelText("locked_onset locked until")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Locked until validation")).not.toBeInTheDocument();
+  });
+
+  it("clears a lock back to Not locked and drops it from the preview payload", async () => {
+    const lockedSeed: AuthoredDialogueSeedDraft = { ...onsetSeed, seedId: "locked_onset", lockedUntilTag: "ecg_request" };
+    const seenLockedUntilTags: Array<string | undefined> = [];
+    const previewCatalog = vi.fn(async (input: DialogueSeedAuthoringPreviewRequest) => {
+      seenLockedUntilTags.push(input.seeds[0]?.lockedUntilTag);
+      return successFromServer(lockedSeed);
+    });
+
+    render(
+      <DialogueSeedAuthoringPanel
+        scenarioId="ed_chest_pain_priority_v1"
+        scenarioVersion={1}
+        actors={[patient]}
+        initialSeeds={[lockedSeed]}
+        lockableActions={["ecg_request", "history_opqrst"]}
+        previewCatalog={previewCatalog}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(seenLockedUntilTags).toContain("ecg_request");
+    });
+    fireEvent.mouseDown(screen.getByLabelText("locked_onset locked until"));
+    fireEvent.click(await screen.findByText("Not locked"));
+
+    await waitFor(() => {
+      expect(seenLockedUntilTags.at(-1)).toBeUndefined();
+    });
+  });
+
+  it("refuses a lock on an action no line in the case produces, in a plain message", async () => {
+    const badSeed: AuthoredDialogueSeedDraft = { ...onsetSeed, seedId: "badly_locked", lockedUntilTag: "not_a_case_action" };
+    render(
+      <DialogueSeedAuthoringPanel
+        scenarioId="ed_chest_pain_priority_v1"
+        scenarioVersion={1}
+        actors={[patient]}
+        initialSeeds={[badSeed]}
+        lockableActions={["ecg_request", "history_opqrst"]}
+        previewCatalog={async () => successFromServer(badSeed)}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Locked until validation")).toHaveTextContent(
+        "Locked until for badly_locked must be one of this case's actions.",
+      );
+    });
+    expect(screen.getByLabelText("Dialogue seed publication gate")).toHaveTextContent("blocked: locked_until_not_a_case_action");
+  });
+
+  it("refuses a lock that waits on itself, in a plain message", async () => {
+    const selfLocked: AuthoredDialogueSeedDraft = {
+      ...onsetSeed,
+      seedId: "self_locked",
+      lockedUntilTag: "own_tag",
+      expectedTraceTags: ["own_tag"],
+    };
+    render(
+      <DialogueSeedAuthoringPanel
+        scenarioId="ed_chest_pain_priority_v1"
+        scenarioVersion={1}
+        actors={[patient]}
+        initialSeeds={[selfLocked]}
+        lockableActions={["own_tag", "ecg_request"]}
+        previewCatalog={async () => successFromServer(selfLocked)}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Locked until validation")).toHaveTextContent(/self_locked/u);
+    });
+    expect(screen.getByLabelText("Dialogue seed publication gate")).toHaveTextContent("blocked: locked_line_unopenable");
+  });
+
+  it("refuses a locked line with no same-question line and no visible fact", async () => {
+    const generic: AuthoredDialogueSeedDraft = {
+      ...onsetSeed,
+      seedId: "generic_producer",
+      expectedTraceTags: ["ecg_request"],
+    };
+    const lonely: AuthoredDialogueSeedDraft = {
+      ...onsetSeed,
+      seedId: "lonely_locked",
+      learnerUtterance: "Tara, a question only this line answers?",
+      visibleFacts: [],
+      lockedUntilTag: "ecg_request",
+      expectedTraceTags: ["onset_tag"],
+    };
+    render(
+      <DialogueSeedAuthoringPanel
+        scenarioId="ed_chest_pain_priority_v1"
+        scenarioVersion={1}
+        actors={[patient]}
+        initialSeeds={[generic, lonely]}
+        lockableActions={["ecg_request", "onset_tag"]}
+        previewCatalog={async () => successFromServer(lonely)}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Locked until validation")).toHaveTextContent(/lonely_locked/u);
+    });
+    expect(screen.getByLabelText("Dialogue seed publication gate")).toHaveTextContent("blocked: locked_line_no_fallback");
   });
 
   it("rejects an empty preview object as invalid_body and blocks publication", async () => {

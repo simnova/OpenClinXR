@@ -13,6 +13,7 @@ import {
   createScenarioRuntimeDurableStoreFromApiPersistence,
 } from "../../runtime-durable-store.js";
 import { assembledExamPacketDigest } from "@rest-lib/exam-assembly";
+import { stripLearnerBranchScheduling } from "../../api-support.js";
 import { projectLearnerSafeFeedbackRelease } from "./learner-projection.js";
 import { feedbackReleaseCompleteness, feedbackReleasePolicyBlockers } from "./policy.js";
 
@@ -226,11 +227,11 @@ export function registerFeedbackReleaseRoutes(
       return context.json({ error: "feedback_release_not_available" }, 404);
     }
 
-    return context.json(projectLearnerSafeFeedbackRelease({
+    return context.json(stripLearnerBranchScheduling(projectLearnerSafeFeedbackRelease({
       release: active,
       packet,
       disposition: current.disposition,
-    }));
+    }), context.get("identity")));
   });
 }
 

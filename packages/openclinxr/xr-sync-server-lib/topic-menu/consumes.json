@@ -18,5 +18,19 @@
         "kind": "type"
       }
     ]
+  },
+  {
+    "provider": "@openclinxr/shared-schemas",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "DialogueLockLine",
+        "kind": "type"
+      },
+      {
+        "name": "dialogueLockProblems",
+        "kind": "runtime"
+      }
+    ]
   }
 ]

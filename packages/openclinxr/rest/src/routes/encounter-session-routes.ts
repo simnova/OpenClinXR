@@ -13,7 +13,7 @@ import {
 } from "../actor-movement-store.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { denyIfCannotReadStationRun, parseActorInteractionSource, persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
-import { asRealTelemetryRecorder, parseStringArray } from "../api-support.js";
+import { asRealTelemetryRecorder, parseStringArray, stripLearnerBranchScheduling } from "../api-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { detectExamRequest, type ExamMovementId } from "@rest-lib/exam-request-detection";
 import { readJsonBody } from "../json-body.js";
@@ -247,7 +247,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
         ...(body.actorId ? { actorId: body.actorId } : {}),
       });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
-      return context.json(event, 201);
+      return context.json(stripLearnerBranchScheduling(event, context.get("identity")), 201);
     } catch (error) {
       return sessionErrorResponse(context, error);
     }
@@ -277,7 +277,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
           tag: "child_sensitive_exam_not_simulated",
         });
         await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
-        return context.json({ ...attempt, childSafety: { ruleId: "CH1.R2", message: CHILD_SENSITIVE_EXAM_MESSAGE } }, 201);
+        return context.json(stripLearnerBranchScheduling({ ...attempt, childSafety: { ruleId: "CH1.R2", message: CHILD_SENSITIVE_EXAM_MESSAGE } }, context.get("identity")), 201);
       }
       const event = sessionRuntime.recordClinicalAction(stationRunId, {
         atSecond: typeof body.atSecond === "number" ? body.atSecond : 0,
@@ -287,7 +287,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
         label,
       });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
-      return context.json(event, 201);
+      return context.json(stripLearnerBranchScheduling(event, context.get("identity")), 201);
     } catch (error) {
       return sessionErrorResponse(context, error);
     }
@@ -312,12 +312,12 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
         ...(source ? { source } : {}),
       });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
-      return context.json({
+      return context.json(stripLearnerBranchScheduling({
         routedActorId: result.routedActorId,
         routingReason: result.routingReason,
         conversationTurn: result.conversationTurn,
         interactionEvent: result.interactionEvent,
-      }, 201);
+      }, context.get("identity")), 201);
     } catch (error) {
       return sessionErrorResponse(context, error);
     }
@@ -391,7 +391,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
       const routedActorId: string | undefined = (result as { routedActorId?: string }).routedActorId;
       const { movement } = early
         ?? beginActorMovement(stationRunId, routedActorId || result.actorTurnPlan.actorId, learnerUtterance, sessionRuntime.scenario, atSecond);
-      return context.json({ ...result, movement }, 201);
+      return context.json(stripLearnerBranchScheduling({ ...result, movement }, context.get("identity")), 201);
     } catch (error) {
       return sessionErrorResponse(context, error);
     }

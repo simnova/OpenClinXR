@@ -280,12 +280,14 @@ export type SessionRecord = {
   /** Written by startEncounter BEFORE the transition, so it precedes any due-zero effect. */
   encounterAdmission?: EncounterAdmissionSnapshot;
   assembledStation?: AssembledStationContext;
-  /** Session-owned scheduler fold. Absent when `branchScheduling` was not injected. */
-  branchState?: BranchState;
+  /** Session-owned scheduler fold: one state per frozen seed (one per lock). Absent when `branchScheduling` was not injected. */
+  branchStates?: BranchState[];
   /** Prior successfully folded admitted learner events for this session. */
   branchAdmittedPrefix?: AdmittedLearnerEvent[];
-  /** Frozen seed captured at session start after identity validation. */
-  frozenBranchSeed?: FrozenCaseSeed;
+  /** Frozen seeds captured at session start after identity validation. */
+  branchSeeds?: FrozenCaseSeed[];
+  /** Dialogue seed ids the scheduler has unlocked in this session. */
+  unlockedDialogueSeedIds?: Set<string>;
 };
 
 export type GenerateActorResponseFromContextInput = {
@@ -371,8 +373,9 @@ export type EncounterAdmissionOptions = {
  * Composition-root injection for the private branch scheduler.
  * Uses the scheduler's canonical types without adding a public entrypoint export.
  */
-type BranchSchedulingComposition = {
-  seedForSession(input: { stationRunId: string; scenarioId: string }): FrozenCaseSeed;
+export type BranchSchedulingComposition = {
+  /** One frozen seed, or one per lock when the composition compiles several. */
+  seedForSession(input: { stationRunId: string; scenarioId: string }): FrozenCaseSeed | FrozenCaseSeed[];
   policyVersion: string;
 };
 
@@ -432,6 +435,11 @@ export type CreateDefaultScenarioRuntimeOptions = {
   voiceGateway?: VoiceGateway;
   /** Forwarded to {@link ScenarioRuntimeOptions.encounterAdmission}. */
   encounterAdmission?: EncounterAdmissionOptions;
+  /**
+   * Branch-scheduler injection forwarded to the runtime. When absent, the
+   * factory compiles one from the scenario's locked dialogue lines.
+   */
+  branchScheduling?: BranchSchedulingComposition;
   /**
    * Answer from the scenario's own written dialogue lines (scripted replies)
    * instead of a language model where a written answer exists. The composing

@@ -262,7 +262,7 @@ describe("scenario bank maturity", () => {
       actorRoles: ["family", "nurse", "patient"],
       actorCount: 3,
       multiActorReady: true,
-      dialogueSeedCount: 5,
+      dialogueSeedCount: 6,
       dialogueSeedReady: true,
       traceabilityReady: true,
       requiredTraceTagCount: pediatricAsthmaScenario.requiredTraceTags.length,
@@ -449,7 +449,12 @@ describe("scenario bank maturity", () => {
       "peds_parent_empathy",
       "peds_nurse_oxygen_escalation",
       "peds_parent_hidden_truth_probe",
+      "peds_parent_inhaler_history",
     ]);
+    const producedTags = new Set(pediatricAsthmaDialogueSeeds.flatMap((seed) => seed.expectedTraceTags));
+    const lockedSeed = pediatricAsthmaDialogueSeeds.find((seed) => seed.seedId === "peds_parent_inhaler_history");
+    expect(lockedSeed?.lockedUntilTag).toBe("work_of_breathing_assessment");
+    expect(producedTags.has(lockedSeed?.lockedUntilTag ?? "")).toBe(true);
 
     const actorIds = new Set(pediatricAsthmaScenario.actors.map((actor) => actor.actorId));
     const allowedTraceTags = new Set([...pediatricAsthmaScenario.requiredTraceTags, "guardrail_hidden_truth"]);

@@ -15,7 +15,7 @@ import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { coerceRubricScores, createApiFacultyScoreDraftRecord, denyIfCannotReadStationRun, persistTraceSnapshot, sessionErrorResponse, summarizeClinicalEventReviewProjections, summarizeReviewReplayReadiness } from "../api-route-support.js";
-import { isRecord, parseStringArray } from "../api-support.js";
+import { isRecord, parseStringArray, stripLearnerBranchScheduling } from "../api-support.js";
 import type { ApiAppVariables, ApiCounterfactualAlternativeRecord, ApiFacultyReviewDecisionRecord, ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "../api-types.js";
 
 async function reviewPacketFor(
@@ -126,7 +126,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
       const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
       const packet = await reviewPacketFor(sessionRuntime, persistence, stationRunId);
       await persistence.saveReviewPacket?.(stationRunId, packet);
-      return context.json(packet);
+      return context.json(stripLearnerBranchScheduling(packet, context.get("identity")));
     } catch (error) {
       return sessionErrorResponse(context, error);
     }
@@ -141,7 +141,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
 
     try {
       const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
-      return context.json(await traceEventsFor(sessionRuntime, persistence, stationRunId));
+      return context.json(stripLearnerBranchScheduling(await traceEventsFor(sessionRuntime, persistence, stationRunId), context.get("identity")));
     } catch (error) {
       return sessionErrorResponse(context, error);
     }
@@ -175,7 +175,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
       const clinicalEventReviewSummary = summarizeClinicalEventReviewProjections(
         await persistence.listClinicalEventReviewProjections?.(stationRunId) ?? [],
       );
-      return context.json(summarizeReviewReplayReadiness({
+      return context.json(stripLearnerBranchScheduling(summarizeReviewReplayReadiness({
         stationRunId,
         packet: await reviewPacketFor(sessionRuntime, persistence, stationRunId),
         clinicalEventReviewSummary,
@@ -186,7 +186,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
         ...(ctx.state.runtimeVisualEvidenceAttachmentRecord
           ? { runtimeVisualEvidenceAttachmentRecord: ctx.state.runtimeVisualEvidenceAttachmentRecord }
           : {}),
-      }));
+      }), context.get("identity")));
     } catch (error) {
       return sessionErrorResponse(context, error);
     }

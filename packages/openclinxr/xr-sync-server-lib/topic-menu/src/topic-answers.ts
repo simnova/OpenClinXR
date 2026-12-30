@@ -1,3 +1,4 @@
+import { dialogueLockProblems, type DialogueLockLine } from "@openclinxr/shared-schemas";
 
 /** Authored dialogue affect carried by one topic-answer seed (mirrors DialogueFixtureSeed["affect"]). */
 export type TopicAffect = "anxious" | "concerned" | "reassured" | "neutral";
@@ -15,6 +16,10 @@ export interface TopicAnswer {
   line: string;
   affect?: TopicAffect;
   phrases: string[];
+  /** Tag that unlocks this line in the run; absent = never locked. */
+  lockedUntilTag?: string;
+  /** Case-authored fallback line spoken while this line is locked. */
+  fallbackLine?: string;
 }
 
 /** Scenario-authored fallback line for unmatched free text (live-room-only). */
@@ -51,6 +56,7 @@ export interface TraceTopicAnswer {
   topicTags: string[];
   replyId: string;
   affect?: TopicAffect;
+  lockedUntilTag?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,6 +109,17 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
     const answers = answersByScenario.get(scenarioId) ?? [];
     const seenSeedIds = seedIdsByScenario.get(scenarioId) ?? new Set<string>();
     seedIdsByScenario.set(scenarioId, seenSeedIds);
+    const pendingLocks: Array<{ seedIndex: number; lockedUntilTag: string }> = [];
+    const rawLockSeeds: Array<{
+      seedIndex: number;
+      seedId: string;
+      actorId: string;
+      tags: string[];
+      lockedUntilTag?: string;
+      firstVisibleFactNonEmpty: boolean;
+      safety: string;
+    }> = [];
+    const producedTagsInEntry = new Set<string>();
     for (const [seedIndex, rawSeed] of (rawEntry["seeds"] as unknown[]).entries()) {
       if (!isRecord(rawSeed)) {
         throw new Error(`bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${seedIndex}] must be an object`);
@@ -114,6 +131,8 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
       const caption = rawSeed["caption"];
       const spokenText = rawSeed["spokenText"];
       const affect = rawSeed["affect"];
+      const lockedUntilTag = rawSeed["lockedUntilTag"];
+      const visibleFacts = rawSeed["visibleFacts"];
       if (
         typeof seedId !== "string" || seedId === "" ||
         typeof actorId !== "string" || actorId === "" ||
@@ -121,7 +140,8 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
         (safety !== "responds_from_visible_facts" && safety !== "blocks_hidden_truth_probe") ||
         (caption !== undefined && typeof caption !== "string") ||
         (spokenText !== undefined && typeof spokenText !== "string") ||
-        (affect !== undefined && !isTopicAffect(affect))
+        (affect !== undefined && !isTopicAffect(affect)) ||
+        (lockedUntilTag !== undefined && (typeof lockedUntilTag !== "string" || lockedUntilTag.trim() === ""))
       ) {
         throw new Error(`bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${seedIndex}] is malformed`);
       }
@@ -147,23 +167,105 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
         }
         phrases = (rawPhrases as string[]).map((entry) => normalizeUtterance(entry)).filter((entry) => entry !== "");
       }
-      if (safety === "responds_from_visible_facts" && line !== null) {
-        answers.push({ actorId, topicTags: [...(tags as string[])], replyId: `${actorId}:seed:${seedId}`, line, ...(affect === undefined ? {} : { affect: affect as TopicAffect }), phrases });
+      for (const tag of tags as string[]) producedTagsInEntry.add(tag);
+      if (lockedUntilTag !== undefined) {
+        pendingLocks.push({ seedIndex, lockedUntilTag: lockedUntilTag as string });
       }
+      rawLockSeeds.push({
+        seedIndex,
+        seedId,
+        actorId,
+        tags: [...(tags as string[])],
+        ...(lockedUntilTag === undefined ? {} : { lockedUntilTag: lockedUntilTag as string }),
+        firstVisibleFactNonEmpty:
+          Array.isArray(visibleFacts) && typeof visibleFacts[0] === "string" && visibleFacts[0].trim() !== "",
+        safety,
+      });
+      if (safety === "responds_from_visible_facts" && line !== null) {
+        const fallbackLine =
+          lockedUntilTag !== undefined && Array.isArray(visibleFacts) && typeof visibleFacts[0] === "string" && visibleFacts[0].trim() !== ""
+            ? (visibleFacts[0] as string)
+            : undefined;
+        answers.push({
+          actorId,
+          topicTags: [...(tags as string[])],
+          replyId: `${actorId}:seed:${seedId}`,
+          line,
+          ...(affect === undefined ? {} : { affect: affect as TopicAffect }),
+          phrases,
+          ...(lockedUntilTag === undefined ? {} : { lockedUntilTag: lockedUntilTag as string }),
+          ...(fallbackLine === undefined ? {} : { fallbackLine }),
+        });
+      }
+    }
+    const producedTags = new Set<string>(producedTagsInEntry);
+    for (const answer of answers) {
+      for (const tag of answer.topicTags) producedTags.add(tag);
+    }
+    for (const lock of pendingLocks) {
+      if (!producedTags.has(lock.lockedUntilTag)) {
+        throw new Error(
+          `bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${lock.seedIndex}] lockedUntilTag ${lock.lockedUntilTag.slice(0, 64)} is not produced by any line in this scenario`,
+        );
+      }
+    }
+    // Room fallback, encoded for the shared rule: a locked answer can be
+    // asked by any of its topic tags, so it has a fallback only when it has a
+    // visible fact or an unlocked answer covers every one of its tags. Its
+    // question key stays its own; tag coverage is the fallback, not sameness.
+    const lockLines: DialogueLockLine[] = rawLockSeeds.map((rec) => ({
+      seedId: rec.seedId,
+      ...(rec.lockedUntilTag === undefined ? {} : { lockedUntilTag: rec.lockedUntilTag }),
+      producedTags: rec.tags,
+      questionKeys: [`${rec.actorId}:${rec.seedId}`],
+      hasVisibleFallbackFact:
+        rec.safety === "blocks_hidden_truth_probe"
+        || rec.firstVisibleFactNonEmpty
+        || (rec.lockedUntilTag !== undefined
+          && rec.tags.length > 0
+          && rec.tags.every((tag) =>
+            answers.some(
+              (answer) =>
+                answer.actorId === rec.actorId && answer.lockedUntilTag === undefined && answer.topicTags.includes(tag),
+            ),
+          )),
+    }));
+    const lockProblems = dialogueLockProblems(lockLines);
+    const firstProblem = lockProblems[0];
+    if (firstProblem) {
+      const seedIndex = rawLockSeeds.find((rec) => rec.seedId === firstProblem.seedId)?.seedIndex;
+      throw new Error(`bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${seedIndex}] ${firstProblem.message}`);
     }
     answersByScenario.set(scenarioId, answers);
   }
   return casts.map((cast) => ({ ...cast, topicAnswers: answersByScenario.get(cast.scenarioId) ?? [], utteranceFallback: fallbackByScenario.get(cast.scenarioId) ?? null }));
 }
 
-/** First authored match wins; caller separately protects the opening turn. */
+/**
+ * First authored match wins, except an unlocked locked answer beats an
+ * earlier generic answer for the same tag. While locked, the generic
+ * answer (when one exists) is picked; a locked-only match is returned so
+ * the caller can speak its fallback line instead of its line.
+ */
 export function pickTopicAnswer<T extends TraceTopicAnswer>(
   answers: readonly T[] | null | undefined,
   actorId: string,
   topicTag: string | undefined,
+  admittedTags?: readonly string[] | ReadonlySet<string>,
 ): T | undefined {
   if (topicTag === undefined) return undefined;
-  return answers?.find((answer) => answer.actorId === actorId && answer.topicTags.includes(topicTag));
+  const candidates = (answers ?? []).filter((answer) => answer.actorId === actorId && answer.topicTags.includes(topicTag));
+  const tagAdmitted = (tag: string) => {
+    if (admittedTags === undefined) return false;
+    if (admittedTags instanceof Set) return admittedTags.has(tag);
+    if (Array.isArray(admittedTags)) return admittedTags.includes(tag);
+    return (admittedTags as ReadonlySet<string>).has(tag);
+  };
+  const unlockedLocked = admittedTags
+    ? candidates.find((answer) => answer.lockedUntilTag !== undefined && tagAdmitted(answer.lockedUntilTag))
+    : undefined;
+  if (unlockedLocked) return unlockedLocked;
+  return candidates.find((answer) => answer.lockedUntilTag === undefined) ?? candidates[0];
 }
 
 /** Match learner free text against authored phrases: exact beats phrase; longest phrase (in words) wins, ties to first authored. */

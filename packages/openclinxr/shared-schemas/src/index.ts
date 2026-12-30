@@ -27,6 +27,11 @@ export {
   type ReviewerSpecialty,
 } from "./child-safety.js";
 export {
+  dialogueLockProblems,
+  type DialogueLockLine,
+  type DialogueLockProblem,
+} from "./dialogue-lock.js";
+export {
   caseNeedsNewDraftVersion,
   forkScenarioAsNextDraft,
 } from "./draft-fork.js";

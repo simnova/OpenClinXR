@@ -20,6 +20,12 @@ export type DialogueFixtureSeed = {
   affect?: "anxious" | "concerned" | "reassured" | "neutral";
   /** Authored phrases a learner may type for this seed's topics. */
   utterancePhrases?: string[];
+  /**
+   * Tag that unlocks this line: while no admitted learner event in the run
+   * carries it, the line is withheld and the case's fallback answer is
+   * given instead. Absent = never locked.
+   */
+  lockedUntilTag?: string;
 };
 
 export const edChestPainScenario: Scenario = {

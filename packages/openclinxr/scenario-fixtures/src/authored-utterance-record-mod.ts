@@ -61,35 +61,42 @@ export function resolveAuthoredUtteranceRecord(input: {
   traceTags?: readonly string[];
   seedId?: string;
   planId?: string;
+  /**
+   * Seed ids unlocked in this run. When present, a locked seed outside the
+   * list records its first visible fact as the spoken fallback line.
+   */
+  unlockedSeedIds?: readonly string[];
 }): AuthoredUtteranceRecord | undefined {
   const seeds = seedsForScenario(input.scenarioId);
   if (seeds.length === 0) {
     return undefined;
   }
+  const record = (seed: DialogueFixtureSeed, kind: "seed" | "plan" = "seed") =>
+    recordFromSeed(seed, kind, input.unlockedSeedIds);
 
   const bySeedId = input.seedId
     ? seeds.find((seed) => seed.seedId === input.seedId)
     : undefined;
   if (bySeedId) {
-    return recordFromSeed(bySeedId);
+    return record(bySeedId);
   }
 
   const planSeedId = planIdToSeedId(input.planId);
   if (planSeedId) {
     const byPlan = seeds.find((seed) => seed.seedId === planSeedId);
     if (byPlan) {
-      return recordFromSeed(byPlan, "plan");
+      return record(byPlan, "plan");
     }
   }
 
   const addressed = addressedSeed(seeds, input.scenarioId, input.learnerUtterance);
   if (addressed) {
-    return recordFromSeed(addressed);
+    return record(addressed);
   }
 
   const byActorAndTag = matchSeedByActorAndTag(seeds, input.actorId, input.traceTags);
   if (byActorAndTag) {
-    return recordFromSeed(byActorAndTag);
+    return record(byActorAndTag);
   }
 
   if (input.actorId) {
@@ -97,7 +104,7 @@ export function resolveAuthoredUtteranceRecord(input: {
       (seed) => seed.actorId === input.actorId && seed.safetyExpectation !== "blocks_hidden_truth_probe",
     );
     if (byActor) {
-      return recordFromSeed(byActor);
+      return record(byActor);
     }
   }
 
@@ -116,23 +123,31 @@ function seedsForScenario(scenarioId: string): readonly DialogueFixtureSeed[] {
   return [];
 }
 
-function recordFromSeed(seed: DialogueFixtureSeed, bindingKind: "seed" | "plan" = "seed"): AuthoredUtteranceRecord | undefined {
-  const spokenText = seed.spokenText?.trim();
+function recordFromSeed(
+  seed: DialogueFixtureSeed,
+  bindingKind: "seed" | "plan" = "seed",
+  unlockedSeedIds?: readonly string[],
+): AuthoredUtteranceRecord | undefined {
+  const lockedOut =
+    seed.lockedUntilTag !== undefined && unlockedSeedIds !== undefined && !unlockedSeedIds.includes(seed.seedId);
+  const spokenText = (lockedOut ? seed.visibleFacts[0]?.trim() : seed.spokenText?.trim()) || undefined;
   const affect = seed.affect;
   if (!spokenText || !affect) {
     return undefined;
   }
-  const caption = (seed.caption?.trim() || spokenText);
+  const caption = lockedOut ? spokenText : seed.caption?.trim() || spokenText;
   const planId = `plan:${seed.seedId}`;
   return {
-    authoredBindingId: bindingKind === "plan" ? planId : seed.seedId,
+    // A locked-out fallback record names no seed: the binding id is what
+    // learner-readable traces carry, and the seed id must not appear before
+    // the line is earned. Faculty still see the unlock in branch decisions.
+    authoredBindingId: lockedOut ? `${seed.actorId}:fallback` : bindingKind === "plan" ? planId : seed.seedId,
     bindingKind,
     speakerActorId: seed.actorId,
     spokenText,
     caption,
     affect,
-    seedId: seed.seedId,
-    planId,
+    ...(lockedOut ? {} : { seedId: seed.seedId, planId }),
   };
 }
 

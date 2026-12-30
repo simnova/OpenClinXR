@@ -22,6 +22,8 @@ export interface EncounterCheckpoint {
   };
   selectedActors: Record<string, string>;
   actorTurnCounts: Record<string, number>;
+  /** Tags earned in this room (unlocks); server-side only, absent in checkpoints saved before locks. */
+  admittedTags?: string[];
   note: { text: string | null; draft: string | null; explicitAccepted: boolean; promoted: boolean };
 }
 

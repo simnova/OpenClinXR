@@ -115,6 +115,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
   class StationReplayRoom extends EncounterRoom {
     private replayStation: LoadedReplayStation | null = null;
     private replayTurnsById = new Map<number, LoadedReplayStation["turns"][number]>();
+    private replayAdmittedTags = new Set<string>();
     private replayCursor = 0;
     private replayEmotionCursor = 0;
     private replayOpenTurn: { turnId: number; actorId: string } | null = null;
@@ -185,6 +186,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
       }
       this.replayStation = station;
       this.replayTurnsById = new Map(station.turns.map((turn) => [turn.turnId, turn]));
+      this.replayAdmittedTags = new Set<string>();
       this.setState(new EncounterState());
       this.state.serverTick = 0;
       this.state.turnId = 0;
@@ -426,7 +428,13 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
             this.state.turnId = entry.turnId;
             actor.speaking = true;
             actor.replyId = entry.replyId;
-            actor.caption = binding.captions?.resolve(this.replayStation?.scenarioId ?? "", actorId, entry.replyId, event.match) ?? "";
+            actor.caption = binding.captions?.resolve(this.replayStation?.scenarioId ?? "", actorId, entry.replyId, event.match, this.replayAdmittedTags) ?? "";
+            if (event.tag !== undefined) {
+              this.replayAdmittedTags.add(event.tag);
+            }
+            for (const covered of event.coveredTags ?? []) {
+              this.replayAdmittedTags.add(covered);
+            }
             actor.cueId = entry.cueId;
             actor.emotion = this.consumeReplayEmotion();
             this.state.turnOwner = "actor";

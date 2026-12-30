@@ -505,7 +505,10 @@ export function createExplicitLearnerCaseContext(deps: {
       }
       const seedEntry = scenarioDialogueSeedBank.find((entry) => entry.scenarioId === scenario["scenarioId"]);
       const seed = seedEntry?.seeds.find(
-        (candidate) => candidate.safetyExpectation !== "blocks_hidden_truth_probe" && candidate.expectedTraceTags.includes(tag),
+        (candidate) =>
+          candidate.safetyExpectation !== "blocks_hidden_truth_probe"
+          && candidate.lockedUntilTag === undefined
+          && candidate.expectedTraceTags.includes(tag),
       );
       if (seed) {
         const seedActor = actors.find((actor) => actor.actorId === seed.actorId);

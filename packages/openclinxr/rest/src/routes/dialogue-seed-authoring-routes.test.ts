@@ -22,6 +22,7 @@ type AuthoredSeedBody = {
   safetyExpectation: "responds_from_visible_facts" | "blocks_hidden_truth_probe";
   spokenText?: string;
   affect?: "anxious" | "concerned" | "reassured" | "neutral";
+  lockedUntilTag?: string;
 };
 
 const patient = {
@@ -232,6 +233,33 @@ describe("dialogue-seed authoring preview route", () => {
       ok: false,
       error: "fabricated_provider_claim",
       reason: "fabricated_provider_claim:grok-reasoning-provider",
+    });
+  });
+
+  it("carries a locked line through the preview for the faculty author", async () => {
+    const lockedSeed: AuthoredSeedBody = {
+      ...onsetSeed,
+      seedId: "patient_locked_history",
+      turnIndex: 0,
+      spokenText: "It started while I was walking upstairs.",
+      lockedUntilTag: "ecg_request",
+    };
+    const response = await postPreview(bodyFrom({ seeds: [lockedSeed] }));
+    expect(response.status).toBe(200);
+    const json = await response.json() as { ok: boolean; preview: FrozenActorTurnPlan };
+    expect(json.ok).toBe(true);
+    expect(json.preview.spokenText).toBe("It started while I was walking upstairs.");
+  });
+
+  it("refuses a malformed locked-until tag in a seed body", async () => {
+    const payload = bodyFrom({});
+    payload["seeds"] = [{ ...onsetSeed, lockedUntilTag: 42 }];
+    const response = await postPreview(payload);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      ok: false,
+      error: "invalid_body",
+      reason: "seed_invalid",
     });
   });
 

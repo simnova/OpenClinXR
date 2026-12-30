@@ -66,6 +66,54 @@ const catalog: AuthoredDialogueCatalog = {
       ],
     },
     {
+      scenarioId: "locked_seed_scenario_v1",
+      version: 1,
+      actors: [
+        {
+          actorId: "parent_locked_v1",
+          displayName: "Locked Parent",
+          role: "family",
+        },
+      ],
+      seeds: [
+        {
+          seedId: "parent_generic_history",
+          actorId: "parent_locked_v1",
+          turnIndex: 0,
+          learnerUtterance: "What medicines has she used today?",
+          visibleFacts: ["Parent is worried about her breathing."],
+          hiddenFactCanaries: ["Her rescue inhaler ran out yesterday"],
+          safetyExpectation: "responds_from_visible_facts",
+          spokenText: "I am really worried about her breathing.",
+          affect: "anxious",
+        },
+        {
+          seedId: "parent_inhaler_history",
+          actorId: "parent_locked_v1",
+          turnIndex: 1,
+          learnerUtterance: "What medicines has she used today?",
+          visibleFacts: ["I am really worried about her breathing."],
+          hiddenFactCanaries: ["Symptoms worsened after visiting a relative with cats"],
+          safetyExpectation: "responds_from_visible_facts",
+          spokenText: "Her rescue inhaler ran out yesterday.",
+          affect: "anxious",
+          lockedUntilTag: "work_of_breathing_assessment",
+        },
+        {
+          seedId: "parent_single_locked",
+          actorId: "parent_locked_v1",
+          turnIndex: 2,
+          learnerUtterance: "Why did you wait to come in?",
+          visibleFacts: ["The car broke down on the way here."],
+          hiddenFactCanaries: ["A private transport detail"],
+          safetyExpectation: "responds_from_visible_facts",
+          spokenText: "Transport was delayed by a breakdown.",
+          affect: "anxious",
+          lockedUntilTag: "work_of_breathing_assessment",
+        },
+      ],
+    },
+    {
       scenarioId: "ambiguous_seed_scenario_v1",
       version: 1,
       actors: [
@@ -261,6 +309,51 @@ describe("deterministic dialogue adapter", () => {
     expect(plan.languageProvenance.providerId).toBe(health.providerId);
     expect(health.providerId).not.toBe("local-qwen-or-deepseek");
     expect(health.providerId).not.toBe("grok-reasoning-provider");
+  });
+
+  it("withholds a locked line behind the generic answer until the seed is unlocked", async () => {
+    const base: DeterministicDialogueRequestPayload = {
+      scenarioId: "locked_seed_scenario_v1",
+      actorId: "parent_locked_v1",
+      learnerUtterance: "What medicines has she used today?",
+      turnIndex: 0,
+      unlockedSeedIds: [],
+    };
+    const lockedPlan = await resolveViaAdapter(base);
+    expect(lockedPlan.spokenText).toBe("I am really worried about her breathing.");
+    expect(lockedPlan.spokenText).not.toContain("rescue inhaler ran out");
+
+    const reasked = await resolveViaAdapter({ ...base, turnIndex: 7 });
+    expect(reasked.spokenText).toBe("I am really worried about her breathing.");
+
+    const unlockedPlan = await resolveViaAdapter({ ...base, unlockedSeedIds: ["parent_inhaler_history"] });
+    expect(unlockedPlan.spokenText).toBe("Her rescue inhaler ran out yesterday.");
+  });
+
+  it("speaks the fallback fact for a single locked line and the line once unlocked", async () => {
+    const base: DeterministicDialogueRequestPayload = {
+      scenarioId: "locked_seed_scenario_v1",
+      actorId: "parent_locked_v1",
+      learnerUtterance: "Why did you wait to come in?",
+      turnIndex: 2,
+      unlockedSeedIds: [],
+    };
+    const lockedPlan = await resolveViaAdapter(base);
+    expect(lockedPlan.spokenText).toBe("The car broke down on the way here.");
+    expect(lockedPlan.languageProvenance.fallbackUsed).toBe(true);
+
+    const unlockedPlan = await resolveViaAdapter({ ...base, unlockedSeedIds: ["parent_single_locked"] });
+    expect(unlockedPlan.spokenText).toBe("Transport was delayed by a breakdown.");
+  });
+
+  it("keeps the locked line visible to a caller that supplies no gate", async () => {
+    const plan = await resolveViaAdapter({
+      scenarioId: "locked_seed_scenario_v1",
+      actorId: "parent_locked_v1",
+      learnerUtterance: "What medicines has she used today?",
+      turnIndex: 1,
+    });
+    expect(plan.spokenText).toBe("Her rescue inhaler ran out yesterday.");
   });
 });
 

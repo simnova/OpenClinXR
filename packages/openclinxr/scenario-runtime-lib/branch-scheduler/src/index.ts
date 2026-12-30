@@ -14,5 +14,5 @@
  * evaluateBranchScheduler + initialBranchState and the fingerprint through
  * the decision record.
  */
-export type { AdmittedLearnerEvent, BranchState, FrozenCaseSeed } from "./branch-scheduler/index.js";
+export type { AdmittedLearnerEvent, BranchDecisionRecord, BranchSchedulerResult, BranchState, FrozenCaseSeed } from "./branch-scheduler/index.js";
 export { evaluateBranchScheduler, initialBranchState } from "./branch-scheduler/index.js";

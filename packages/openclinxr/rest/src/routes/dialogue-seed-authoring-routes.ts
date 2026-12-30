@@ -292,6 +292,10 @@ function parseSeed(value: unknown): AuthoredDialogueSeed | undefined {
     return undefined;
   }
   const spokenText = typeof value["spokenText"] === "string" ? value["spokenText"] : undefined;
+  const lockedUntilTag = value["lockedUntilTag"];
+  if (lockedUntilTag !== undefined && (typeof lockedUntilTag !== "string" || lockedUntilTag.trim() === "")) {
+    return undefined;
+  }
   return {
     seedId,
     actorId,
@@ -302,6 +306,7 @@ function parseSeed(value: unknown): AuthoredDialogueSeed | undefined {
     safetyExpectation: safetyExpectation as DialogueSafetyExpectation,
     ...(spokenText !== undefined ? { spokenText } : {}),
     ...(typeof affect === "string" ? { affect: affect as DialogueEmotion } : {}),
+    ...(typeof lockedUntilTag === "string" ? { lockedUntilTag } : {}),
   };
 }
 

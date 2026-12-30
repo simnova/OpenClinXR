@@ -29,6 +29,9 @@ import { generateActorResponseFromContext, type ActorTurnGenerationHost } from "
 import { ACTOR_TURN_EXECUTED_EVENT_TYPE, executionFromFrozenPlan } from "./actor-turn-plan.js";
 import {
   type AdmittedLearnerEvent,
+  type BranchDecisionRecord,
+  type BranchSchedulerResult,
+  type BranchState,
   evaluateBranchScheduler,
   initialBranchState,
 } from "@scenario-runtime-lib/branch-scheduler";
@@ -109,11 +112,15 @@ export class ScenarioRuntime {
       : undefined;
     const run = createStationRun(this.options.scenario.scenarioId, input.learnerId);
     const identity = { stationRunId: run.stationRunId, scenarioId: this.options.scenario.scenarioId };
-    const frozenBranchSeed = this.options.branchScheduling?.seedForSession(identity);
-    if (frozenBranchSeed) {
-      for (const key of ["stationRunId", "scenarioId"] as const) {
-        if (frozenBranchSeed[key] !== identity[key]) {
-          throw new Error(`FrozenCaseSeed ${key} ${frozenBranchSeed[key]} ≠ session ${identity[key]}`);
+    const frozenBranchSeeds = this.options.branchScheduling?.seedForSession(identity);
+    const branchSeedList =
+      frozenBranchSeeds === undefined ? undefined : Array.isArray(frozenBranchSeeds) ? frozenBranchSeeds : [frozenBranchSeeds];
+    if (branchSeedList) {
+      for (const frozenBranchSeed of branchSeedList) {
+        for (const key of ["stationRunId", "scenarioId"] as const) {
+          if (frozenBranchSeed[key] !== identity[key]) {
+            throw new Error(`FrozenCaseSeed ${key} ${frozenBranchSeed[key]} ≠ session ${identity[key]}`);
+          }
         }
       }
     }
@@ -147,10 +154,11 @@ export class ScenarioRuntime {
     if (assembledStation) {
       sessionRecord.assembledStation = assembledStation;
     }
-    if (frozenBranchSeed) {
-      sessionRecord.frozenBranchSeed = frozenBranchSeed;
-      sessionRecord.branchState = initialBranchState(frozenBranchSeed);
+    if (branchSeedList && branchSeedList.length > 0) {
+      sessionRecord.branchSeeds = branchSeedList;
+      sessionRecord.branchStates = branchSeedList.map((seed) => initialBranchState(seed));
       sessionRecord.branchAdmittedPrefix = [];
+      sessionRecord.unlockedDialogueSeedIds = new Set();
     }
     this.sessions.set(run.stationRunId, sessionRecord);
 
@@ -254,27 +262,20 @@ export class ScenarioRuntime {
       eventInput.actorId = input.actorId;
     }
     const scheduling = this.options.branchScheduling;
-    const seed = session.frozenBranchSeed;
-    const current = session.branchState;
     let commitBranch: (() => void) | undefined;
-    if (scheduling && seed && current && session.run.phase === "encounter") {
+    if (scheduling && session.branchSeeds && session.branchSeeds.length > 0 && session.branchStates && session.run.phase === "encounter") {
       const { sequence, atSecond, eventType, source, tag } = eventInput;
       const admitted: AdmittedLearnerEvent = { stationRunId, sequence, atSecond, eventType, source, ...(tag ? { tag } : {}) };
       const prefix = [...(session.branchAdmittedPrefix ?? []), admitted];
-      const result = evaluateBranchScheduler({
-        seed,
-        admittedLearnerEvents: prefix,
-        current,
-        policyVersion: scheduling.policyVersion,
-      });
-      const branchScheduling = result.ok
-        ? { ok: true as const, decision: result.decision }
-        : { ok: false as const, reason: result.reason, detail: result.detail };
-      eventInput.payload = { ...(eventInput.payload ?? {}), branchScheduling };
-      if (result.ok) {
+      const fold = this.evaluateBranchFold(session, prefix, scheduling.policyVersion);
+      eventInput.payload = { ...(eventInput.payload ?? {}), branchScheduling: branchSchedulingPayload(session.branchSeeds.length, fold) };
+      if (fold.ok) {
         commitBranch = () => {
           session.branchAdmittedPrefix = prefix;
-          session.branchState = result.nextState;
+          session.branchStates = fold.nextStates;
+          for (const decision of fold.decisions) {
+            this.noteUnlockedDialogueSeed(session, decision.actorCue.payload["seedId"]);
+          }
         };
       }
     }
@@ -938,17 +939,123 @@ export class ScenarioRuntime {
     return update.state;
   }
 
+  private noteUnlockedDialogueSeed(session: SessionRecord, seedId: unknown): void {
+    if (typeof seedId !== "string" || seedId === "") {
+      return;
+    }
+    session.unlockedDialogueSeedIds ??= new Set();
+    session.unlockedDialogueSeedIds.add(seedId);
+  }
+
+  /**
+   * Folds the current turn's primary tag through the branch scheduler at the
+   * point the server picks the answer. The learner utterance event that
+   * follows carries this sequence, so the decision lands on that event.
+   */
+  private branchGateForTurn(input: {
+    session: SessionRecord;
+    actorId: string;
+    atSecond: number;
+    traceContextTags: readonly string[];
+  }): { unlockedSeedIds: readonly string[]; branchScheduling?: unknown } {
+    const { session } = input;
+    const unlocked = [...(session.unlockedDialogueSeedIds ?? [])];
+    const scheduling = this.options.branchScheduling;
+    if (!scheduling || !session.branchSeeds || session.branchSeeds.length === 0 || !session.branchStates || session.run.phase !== "encounter") {
+      return { unlockedSeedIds: unlocked };
+    }
+    const primaryTag = input.traceContextTags[0];
+    const admitted: AdmittedLearnerEvent = {
+      stationRunId: session.run.stationRunId,
+      sequence: session.nextSequence,
+      atSecond: input.atSecond,
+      eventType: "learner.utterance",
+      source: "learner",
+      ...(primaryTag ? { tag: primaryTag } : {}),
+    };
+    const prefix = [...(session.branchAdmittedPrefix ?? []), admitted];
+    const fold = this.evaluateBranchFold(session, prefix, scheduling.policyVersion);
+    if (!fold.ok) {
+      return {
+        unlockedSeedIds: unlocked,
+        branchScheduling: { ok: false as const, reason: fold.reason, detail: fold.detail },
+      };
+    }
+    session.branchAdmittedPrefix = prefix;
+    session.branchStates = fold.nextStates;
+    for (const decision of fold.decisions) {
+      this.noteUnlockedDialogueSeed(session, decision.actorCue.payload["seedId"]);
+    }
+    return {
+      unlockedSeedIds: [...(session.unlockedDialogueSeedIds ?? [])],
+      branchScheduling: branchSchedulingPayload(session.branchSeeds.length, fold),
+    };
+  }
+
+  /**
+   * Folds one admitted prefix through every lock seed in the session. A
+   * refusal from any seed refuses the whole fold and commits nothing, so
+   * lock states never diverge from the stored prefix.
+   */
+  private evaluateBranchFold(
+    session: SessionRecord,
+    prefix: readonly AdmittedLearnerEvent[],
+    policyVersion: string,
+  ): { ok: true; decisions: BranchDecisionRecord[]; nextStates: BranchState[] } | Extract<BranchSchedulerResult, { ok: false }> {
+    const seeds = session.branchSeeds ?? [];
+    const states = session.branchStates ?? [];
+    const decisions: BranchDecisionRecord[] = [];
+    const nextStates: BranchState[] = [];
+    for (let index = 0; index < seeds.length; index += 1) {
+      const seed = seeds[index];
+      const current = states[index];
+      if (seed === undefined || current === undefined) continue;
+      const result = evaluateBranchScheduler({
+        seed,
+        admittedLearnerEvents: prefix,
+        current,
+        policyVersion,
+      });
+      if (!result.ok) {
+        return result;
+      }
+      decisions.push(result.decision);
+      nextStates.push(result.nextState);
+    }
+    return { ok: true, decisions, nextStates };
+  }
+
   private actorTurnGenerationHost(): ActorTurnGenerationHost {
     return {
       scenario: this.options.scenario,
       modelGateway: this.options.modelGateway,
       ...(this.options.durableStore ? { durableStore: this.options.durableStore } : {}),
       ...(this.options.deterministicDialogue ? { deterministicDialogue: this.options.deterministicDialogue } : {}),
+      branchGate: (input) => this.branchGateForTurn(input),
       appendTrace: this.appendTrace.bind(this),
       applyEmotionEvent: this.applyEmotionEvent.bind(this),
       applyHistoryTakingCoverageUpdate: this.applyHistoryTakingCoverageUpdate.bind(this),
     };
   }
+}
+
+type BranchFold =
+  | { ok: true; decisions: BranchDecisionRecord[]; nextStates: BranchState[] }
+  | Extract<BranchSchedulerResult, { ok: false }>;
+
+/**
+ * The `payload.branchScheduling` record stored on learner events. One seed
+ * keeps the legacy single-decision shape old packets already read; several
+ * seeds store every lock's decision so faculty replay can show each lock.
+ */
+function branchSchedulingPayload(seedCount: number, fold: BranchFold): unknown {
+  if (!fold.ok) {
+    return { ok: false as const, reason: fold.reason, detail: fold.detail };
+  }
+  if (seedCount === 1) {
+    return { ok: true as const, decision: fold.decisions[0] };
+  }
+  return { ok: true as const, decisions: fold.decisions };
 }
 
 // Factory functions extracted to default-runtime-factory.ts to keep class file under freeze.

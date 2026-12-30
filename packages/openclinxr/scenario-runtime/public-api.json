@@ -31,7 +31,8 @@
       "resolveScenarioById",
       "resumeAssembledExam",
       "runAssembledExam",
-      "traceEvent"
+      "traceEvent",
+      "compileBranchSchedulingFromLockedSeeds"
     ]
   }
 }

@@ -503,6 +503,10 @@
         "kind": "type"
       },
       {
+        "name": "DialogueLockLine",
+        "kind": "type"
+      },
+      {
         "name": "InteractionEmotion",
         "kind": "type"
       },
@@ -521,6 +525,10 @@
       {
         "name": "TraceEvent",
         "kind": "type"
+      },
+      {
+        "name": "dialogueLockProblems",
+        "kind": "runtime"
       },
       {
         "name": "validateCaseEmotionPolicy",
@@ -576,6 +584,14 @@
     "names": [
       {
         "name": "AdmittedLearnerEvent",
+        "kind": "type"
+      },
+      {
+        "name": "BranchDecisionRecord",
+        "kind": "type"
+      },
+      {
+        "name": "BranchSchedulerResult",
         "kind": "type"
       },
       {
