@@ -6,9 +6,7 @@ import type { ApiAppOptions, ApiPersistenceSink, ComposedApiApp } from "@opencli
 import { ApiApplication, type ApiApp, type ApiAppContext } from "@openclinxr/rest";
 import { registerReviewRoutes } from "@openclinxr/rest";
 import { registerEncounterSessionRoutes } from "@openclinxr/rest";
-import { registerExamRoomTicketRoutes } from "@openclinxr/rest";
-import { registerExamCodeRoutes } from "@openclinxr/rest";
-import { registerSessionRoutes } from "@openclinxr/rest";
+import { registerExamRoomTicketRoutes, registerExamCodeRoutes, registerSessionRoutes } from "@openclinxr/rest";
 import { registerCapabilityJobRoutes } from "@openclinxr/rest";
 import { registerAuthoringRoutes } from "@openclinxr/rest";
 import { registerDialogueSeedAuthoringRoutes } from "@openclinxr/rest";
