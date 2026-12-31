@@ -581,6 +581,14 @@ function buildBaseOpenClawSteps(profile: HookProfile, changedFiles: string[]): H
       },
   ];
 
+  if (profile === "pre-commit") {
+    steps.splice(1, 0, {
+      label: "Staged secrets (SonarQube CLI)",
+      command: ["pnpm", "exec", "tsx", "tools/openclinxr/openclaw/staged-secrets.ts"],
+      reason: "a key or token must be caught before it enters history; SonarQube Cloud only sees it after the push",
+    });
+  }
+
   const architectureStep = buildArchitectureStep(profile, changedFiles);
   if (architectureStep) {
     steps.push(architectureStep);
