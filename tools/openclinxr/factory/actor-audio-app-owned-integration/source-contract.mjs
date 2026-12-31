@@ -35,7 +35,7 @@ function blockFrom(code, openIdx) {
   return blockFromAst(code, openIdx);
 }
 
-export function uncomment(s) {
+function uncomment(s) {
   return s.replace(
     /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|(\/\*[\s\S]*?\*\/|\/\/[^\n]*)/g,
     (all, string) => string ?? ' ',

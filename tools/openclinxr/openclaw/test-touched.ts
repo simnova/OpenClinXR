@@ -61,7 +61,7 @@ export function touchedSourceFiles(opts: { cwd?: string; env?: NodeJS.ProcessEnv
   for (const f of [...staged, ...unstaged, ...untracked]) {
     if ((f.endsWith(".ts") || f.endsWith(".tsx")) && !seen.has(f)) seen.add(f);
   }
-  return [...seen].sort();
+  return [...seen].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /**
@@ -99,7 +99,7 @@ export function decodeCommitFileSet(b64: string): string[] {
       throw new Error(`test:touched: malformed --commit-files-b64 payload (unsafe path: ${f})`);
     }
   }
-  return [...new Set(parsed as string[])].sort();
+  return [...new Set(parsed as string[])].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /**

@@ -24,6 +24,6 @@ export function canonicalJson(value: unknown): string {
     return `[${value.map((entry) => canonicalJson(entry)).join(",")}]`;
   }
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(record).sort((a, b) => Number(a > b) - Number(a < b));
   return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
 }

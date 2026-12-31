@@ -66,7 +66,7 @@ function warnInvalidEmotionPolicyOnce(scenario: Scenario, errors: string[]): voi
     warnedInvalidEmotionPolicyScenarios.add(scenario);
   }
 
-  const paths = [...new Set(errors.map((error) => error.split(" ", 1)[0] || "/"))].sort();
+  const paths = [...new Set(errors.map((error) => error.split(" ", 1)[0] || "/"))].sort((a, b) => Number(a > b) - Number(a < b));
   console.warn(
     `[scenario-runtime:invalid-emotion-policy] scenario=${scenarioId ?? "unavailable"} paths=${paths.join(",")}`,
   );

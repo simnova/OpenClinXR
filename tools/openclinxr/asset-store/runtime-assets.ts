@@ -533,7 +533,7 @@ export function ingest(repo: string, manifest: AssetManifest, repoPath: string, 
 }
 
 export function renderGitignoreBlock(manifest: AssetManifest): string {
-  const lines = [...manifest.entries].map((e) => `/${e.path}`).sort();
+  const lines = [...manifest.entries].map((e) => `/${e.path}`).sort((a, b) => Number(a > b) - Number(a < b));
   return [GITIGNORE_BEGIN, ...lines, GITIGNORE_END].join("\n");
 }
 

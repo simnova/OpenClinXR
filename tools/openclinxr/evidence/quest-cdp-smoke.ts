@@ -536,7 +536,7 @@ async function enterImmersiveVr(client: CdpClient): Promise<Record<string, unkno
 }
 
 async function latestQuestSmokeReportPath(pattern: string): Promise<string | undefined> {
-  return (await glob(pattern, { onlyFiles: true })).sort().at(-1);
+  return (await glob(pattern, { onlyFiles: true })).sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 async function readJson<TValue>(filePath: string): Promise<TValue> {
@@ -1593,7 +1593,7 @@ function isValidIsoDate(value: string | undefined): boolean {
 }
 
 function unique(values: Array<string | undefined>): string[] {
-  return [...new Set(values.filter((value): value is string => typeof value === "string"))].sort();
+  return [...new Set(values.filter((value): value is string => typeof value === "string"))].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 class CdpClient {

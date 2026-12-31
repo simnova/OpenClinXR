@@ -217,7 +217,7 @@ export function generatePhysicsConfigFromPhenotype(
 function deterministicSeedFromInput(
   input: PhysicsConfigPhenotypeInput,
 ): number {
-  const json = JSON.stringify(input, Object.keys(input).sort());
+  const json = JSON.stringify(input, Object.keys(input).sort((a, b) => Number(a > b) - Number(a < b)));
   return fnv1a32(json);
 }
 

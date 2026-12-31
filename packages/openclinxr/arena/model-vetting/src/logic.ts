@@ -465,7 +465,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function uniqueStrings(values: string[]): string[] {
-  return [...new Set(values)].sort();
+  return [...new Set(values)].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function isolatedCaptureComplete(captureArtifacts: ModelVettingCaptureArtifacts): boolean {

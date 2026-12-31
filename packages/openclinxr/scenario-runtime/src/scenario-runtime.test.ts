@@ -1223,7 +1223,7 @@ describe("scenario runtime", () => {
     const invalidScenario = {
       ...edChestPainScenario,
       scenarioId: "invalid_emotion_policy_warning_v1",
-      emotionPolicy: { baseline: "furious", upperBound: "anxious", lowerBound: "reassured", transitions: [] },
+      emotionPolicy: { baseline: "furious", upperBound: "calmest", lowerBound: "reassured", transitions: [] },
     } as unknown as Scenario;
 
     try {
@@ -1233,7 +1233,7 @@ describe("scenario runtime", () => {
 
       expect(warn).toHaveBeenCalledOnce();
       expect(warn).toHaveBeenCalledWith(
-        "[scenario-runtime:invalid-emotion-policy] scenario=invalid_emotion_policy_warning_v1 paths=/baseline",
+        "[scenario-runtime:invalid-emotion-policy] scenario=invalid_emotion_policy_warning_v1 paths=/baseline,/upperBound",
       );
     } finally {
       warn.mockRestore();

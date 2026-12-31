@@ -322,7 +322,7 @@ export async function spawnPortlessDevServer(
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
-        killProc(proc);
+        void killProc(proc);
         // If the tail contains a Local: line after strip, the matcher was broken (ANSI);
         // surface that so the next failure is not misread as "server never started".
         const latePort = parseViteLocalPort(`${stdoutBuf}\n${stderrBuf}`);
@@ -398,7 +398,7 @@ export async function spawnPortlessDevServer(
 
     return bound;
   } catch (err) {
-    killProc(proc);
+    await killProc(proc);
     throw err;
   }
 }

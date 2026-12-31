@@ -10,12 +10,12 @@ import { builtinModules } from "node:module";
 import { availableParallelism, homedir, tmpdir } from "node:os";
 import path from "node:path";
 
-export const TEST_TIMEOUT_MS = 30000;
-export const HOOK_TIMEOUT_MS = 60000;
+const TEST_TIMEOUT_MS = 30000;
+const HOOK_TIMEOUT_MS = 60000;
 export const RECORD_VERSION = 4;
 
 /** Slow-runner-safe worker count, exactly as tools/spine/checks/unit.ts. */
-export function unitMaxWorkers(parallelism = availableParallelism()) {
+function unitMaxWorkers(parallelism = availableParallelism()) {
   return Math.max(1, Math.min(8, parallelism));
 }
 
@@ -909,7 +909,7 @@ export function envPrefixHash(env, prefix) {
   return sha256(keys.map((k) => `${k}=${env[k]}`).join("\n"));
 }
 
-export function isVolatileEnvKey(key) {
+function isVolatileEnvKey(key) {
   return VOLATILE_ENV.test(key);
 }
 

@@ -10,7 +10,7 @@ import {assertNotUnderHomeDocs} from "./lip-sync-fixture-paths.mjs";
 import {inspectAuthoredAlpha} from "./material-integrity.mjs";
 import {inspectNativeCaptureBindings} from "./capture-bindings.mjs";
 import {inspectExecutedModules} from "./executed-module-integrity.mjs";
-export function inspectMetadata(r) {
+function inspectMetadata(r) {
  const errors=[];const need=(ok,message)=>{if(!ok)errors.push(message);};
  need(r?.schemaVersion===1,"schema");need(r?.claimScope==="local-prerecorded-coarse-mouth-clock-proof","claim-scope");
  need(r?.notTested?.includes("physical-speaker-output-and-perceptual-phonetic-sync"),"physical-output-scope");
@@ -100,7 +100,7 @@ export function validateReport(r,root){
 
  return errors;
 }
-export function inspectArtifacts(r,root){
+function inspectArtifacts(r,root){
  const errors=[];
  for(const [label,ref] of Object.entries(r.files??{})){
   if(typeof ref?.path!=="string"||!/^[a-f0-9]{64}$/.test(ref?.sha256??"")){errors.push("invalid-artifact-binding:"+label);continue;}
@@ -119,7 +119,7 @@ export function inspectArtifacts(r,root){
  return errors;
 }
 
-export function inspectRecordedMedia(video){
+function inspectRecordedMedia(video){
  const errors=[];const need=(ok,message)=>{if(!ok)errors.push(message);};
  assertNotUnderHomeDocs(video,"video");
 

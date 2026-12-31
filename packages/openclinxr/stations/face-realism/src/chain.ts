@@ -200,7 +200,7 @@ export function runReplayChain(options: ReplayChainOptions): {
     plan.finalOutput ??
     (existsSync(path.join(options.storeDir, "albedo_socket.png"))
       ? "albedo_socket.png"
-      : (Object.keys(stageShas).sort().at(-1) ?? ""));
+      : (Object.keys(stageShas).sort((a, b) => Number(a > b) - Number(a < b)).at(-1) ?? ""));
   return {
     finalName,
     finalSha256: finalName.length > 0 ? (stageShas[finalName] ?? null) : null,

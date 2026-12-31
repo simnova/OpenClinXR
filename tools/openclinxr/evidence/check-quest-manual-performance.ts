@@ -404,7 +404,7 @@ async function latestManualReportPath(): Promise<string | undefined> {
   const files = (await glob("docs/openclinxr/quest-manual-performance-*.json", { onlyFiles: true }))
     .filter((file) => !file.endsWith("quest-manual-performance-template.json"))
     .filter((file) => !path.basename(file).startsWith("quest-manual-performance-check-"))
-    .sort();
+    .sort((a, b) => Number(a > b) - Number(a < b));
   return files.at(-1);
 }
 

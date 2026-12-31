@@ -48,7 +48,7 @@ export function installedMpfbPaths(home = process.env["HOME"] ?? ""): string[] {
     const candidate = path.join(root, release, "extensions", "user_default", "mpfb");
     if (existsSync(path.join(candidate, "blender_manifest.toml"))) found.push(candidate);
   }
-  return found.sort();
+  return found.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function walk(dir: string, out: string[] = [], depth = 0): string[] {

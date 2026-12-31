@@ -41,8 +41,8 @@ type ProseRecord = {
   body: string[];
 };
 
-function slugify(text: string): string {
-  const cleaned = text
+function slugify(label: string): string {
+  const cleaned = label
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[`*_]/g, "")
     .toLowerCase()

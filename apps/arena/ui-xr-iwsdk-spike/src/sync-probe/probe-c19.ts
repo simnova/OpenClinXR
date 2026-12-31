@@ -74,7 +74,7 @@ export function observedScheduledOf(
 export function renderC19Panel(probe: { c19: C19Evidence }, snapshot: unknown): void {
   const view = snapshot as C19ScheduledView;
   const stationId = typeof view.stationId === "string" ? view.stationId : "";
-  const speakingId = [...Object.keys(view.actors ?? {})].sort().find((id) => observedScheduledOf(view, id).speaking) ?? null;
+  const speakingId = [...Object.keys(view.actors ?? {})].sort((a, b) => Number(a > b) - Number(a < b)).find((id) => observedScheduledOf(view, id).speaking) ?? null;
   const spoken = speakingId !== null ? observedScheduledOf(view, speakingId) : null;
   const text = spoken !== null ? `scheduled ${stationId} ${speakingId} ${spoken.eventId}` : `station: ${stationId}`;
   probe.c19.panelText = text;

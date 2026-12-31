@@ -383,7 +383,7 @@ function buildActorHumanoidMaterializationContract(bundle: EncounterRuntimeAsset
     actorIds.push(actor.actorId);
     blobActorIds.set(actor.model.blob.blobName, actorIds);
   }
-  const sharedNeutralMeshReuseActorIds = Array.from(new Set(Array.from(blobActorIds.values()).filter((actorIds) => actorIds.length > 1).flat())).sort();
+  const sharedNeutralMeshReuseActorIds = Array.from(new Set(Array.from(blobActorIds.values()).filter((actorIds) => actorIds.length > 1).flat())).sort((a, b) => Number(a > b) - Number(a < b));
   const materializationBlockers = sharedNeutralMeshReuseActorIds.length > 0
     ? ["shared_neutral_humanoid_reuse_blocks_actor_specific_asset_readiness"]
     : [];
@@ -427,7 +427,7 @@ function buildEquipmentMaterializationContract(bundle: EncounterRuntimeAssetBund
     equipmentIds.push(equipment.equipmentId);
     blobEquipmentIds.set(equipment.model.blob.blobName, equipmentIds);
   }
-  const genericEquipmentReuseEquipmentIds = Array.from(new Set(Array.from(blobEquipmentIds.values()).filter((equipmentIds) => equipmentIds.length > 1).flat())).sort();
+  const genericEquipmentReuseEquipmentIds = Array.from(new Set(Array.from(blobEquipmentIds.values()).filter((equipmentIds) => equipmentIds.length > 1).flat())).sort((a, b) => Number(a > b) - Number(a < b));
   const genericEquipmentReuseDetected = genericEquipmentReuseEquipmentIds.length > 0
     || bundle.equipment.some((equipment) => equipment.model.provenanceRefs.some((ref) => ref.includes("shared-asset-library-lookup")));
   return {

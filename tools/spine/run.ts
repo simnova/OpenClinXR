@@ -5,6 +5,7 @@ import { auditCheck } from "./checks/audit.js";
 import { buildCheck } from "./checks/build.js";
 import { examReviewCheck } from "./checks/exam-review.js";
 import { factoryTableCheck } from "./checks/factory-table.js";
+import { hygieneCheck } from "./checks/hygiene.js";
 import { hostedApiCheck } from "./checks/hosted-api.js";
 import { licencesCheck } from "./checks/licences.js";
 import { pagesCheck } from "./checks/pages.js";
@@ -59,6 +60,7 @@ const ALL: Check[] = [
   pagesCheck,
   referencesCheck,
   toolSafetyCheck,
+  hygieneCheck,
   assetsCheck,
   hostedApiCheck,
   workflowsCheck,

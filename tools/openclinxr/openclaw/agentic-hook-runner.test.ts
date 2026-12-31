@@ -149,6 +149,7 @@ describe("agentic-hook-runner path-scoped architecture", () => {
       "exec",
       "biome",
       "lint",
+      "--diagnostic-level=error",
       "--no-errors-on-unmatched",
       "--",
       "apps/api/src/server.ts",
@@ -180,13 +181,15 @@ describe("agentic-hook-runner path-scoped architecture", () => {
     );
   });
 
-  it("adds e18e on pre-push when a package manifest or lockfile is staged, not on ordinary source pre-commit", () => {
+  it("adds e18e on pre-commit and pre-push when a package manifest or lockfile is staged, not on ordinary source pre-commit", () => {
     expect(buildE18eStep(["package.json"])?.label).toBe("E18e analyze");
     expect(buildE18eStep(["apps/api/src/server.ts"])).toBeNull();
     expect(stepsForProfile("pre-commit", ["apps/api/src/server.ts"]).some((s) => s.label.toLowerCase().includes("e18e"))).toBe(
       false,
     );
-    expect(stepsForProfile("pre-push", ["package.json"]).some((s) => s.label === "E18e analyze")).toBe(true);
+    for (const profile of ["pre-commit", "pre-push"] as const) {
+      expect(stepsForProfile(profile, ["package.json"]).some((s) => s.label === "E18e analyze")).toBe(true);
+    }
   });
 
   it("runs the large-file guard first on pre-commit/strict and third on pre-push, never on local-exam", () => {

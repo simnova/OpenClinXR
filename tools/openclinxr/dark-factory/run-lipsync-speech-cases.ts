@@ -85,7 +85,7 @@ async function main(): Promise<void> {
       wavBytes: wavBytes.length,
       modelRevision: manifest.modelRevision ?? "",
       cueCount: mouthCues.length,
-      shapes: [...new Set(mouthCues.map((c) => c.value))].sort(),
+      shapes: [...new Set(mouthCues.map((c) => c.value))].sort((a, b) => Number(a > b) - Number(a < b)),
       classification: row.classification,
       note: row.notes.join(" "),
     });

@@ -252,7 +252,7 @@ export function releaseLinkBlockerFor(
     ...new Set(
       slotTags.filter((tag): tag is string => typeof tag === "string" && tag.length > 0),
     ),
-  ].sort();
+  ].sort((a, b) => Number(a > b) - Number(a < b));
   const want = expected.length === 1 ? expected[0] : undefined;
   if (want === undefined) {
     return `pages_release_tag_inconsistent:${expected.join(",") || "none"}`;

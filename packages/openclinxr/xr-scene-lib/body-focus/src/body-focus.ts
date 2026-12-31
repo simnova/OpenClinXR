@@ -102,7 +102,7 @@ export function deriveForearmFocusBounds(root: Object3D): {
     kind: "forearm_box",
     box: picked.entry.box,
     side: picked.side,
-    matchedJointNames: [...picked.entry.joints].sort(),
+    matchedJointNames: [...picked.entry.joints].sort((a, b) => Number(a > b) - Number(a < b)),
     matchedVertexCount: picked.entry.count,
   };
 }
@@ -168,7 +168,7 @@ export function deriveNeckCloseFocusBounds(root: Object3D, headBox: Box3): {
   return {
     kind: "neck_close_box",
     box,
-    neckJointNames: [...neckJoints].sort(),
+    neckJointNames: [...neckJoints].sort((a, b) => Number(a > b) - Number(a < b)),
     headVertexCount: headCount,
     neckVertexCount: neckCount,
   };

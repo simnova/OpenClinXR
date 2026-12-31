@@ -127,8 +127,8 @@ export function buildIwsdkMcpInventoryEvidenceReport(input: {
   const command = buildIwsdkPackageManagedMcpCommand();
   const expectedInventory = buildIwsdkMcpToolInventory();
   const requirement = buildIwsdkMcpToolInventoryRequirement();
-  const observedToolNames = [...input.observedToolNames].sort();
-  const expectedToolNames: string[] = [...requirement.expectedToolNames].sort();
+  const observedToolNames = [...input.observedToolNames].sort((a, b) => Number(a > b) - Number(a < b));
+  const expectedToolNames: string[] = [...requirement.expectedToolNames].sort((a, b) => Number(a > b) - Number(a < b));
   const missingExpectedToolNames = expectedToolNames.filter((toolName) => !observedToolNames.includes(toolName));
   const unknownToolNames = observedToolNames.filter((toolName) => !expectedToolNames.includes(toolName));
   const coveredCategories = expectedInventory.categories
@@ -283,7 +283,7 @@ async function requestIwsdkMcpToolInventory(input: {
       toolNames: tools
         .map((tool) => (isRecord(tool) ? tool["name"] : undefined))
         .filter((name): name is string => typeof name === "string")
-        .sort(),
+        .sort((a, b) => Number(a > b) - Number(a < b)),
     };
   } finally {
     child.kill("SIGTERM");

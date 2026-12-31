@@ -143,6 +143,9 @@
       "path": "./packages/openclinxr/xr-scene-lib/built-bundle"
     },
     {
+      "path": "./packages/openclinxr/xr-scene-lib/body-focus"
+    },
+    {
       "path": "./packages/openclinxr/xr-scene-lib/subject-lab"
     },
     {

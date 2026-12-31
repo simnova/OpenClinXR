@@ -506,7 +506,7 @@ jobs:
           python -m pip install -r tools/spine/python-requirements.txt
           python -m pip install --require-hashes -r apps/arena/api-python-backend/requirements-test.txt
 
-      - name: Spine shard suite (build, admin-ui, python, exam-review, actor, replay, licences, audit, factory-table, site, references, tool-safety, assets)
+      - name: Spine shard suite (build, admin-ui, python, exam-review, actor, replay, licences, audit, factory-table, site, references, tool-safety, hygiene, assets)
         id: spine
         # pull_request: affected base resolved above (empty = full shard).
         # push to main: the resolve step is skipped, so this is empty and

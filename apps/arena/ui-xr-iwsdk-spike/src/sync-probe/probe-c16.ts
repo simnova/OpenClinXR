@@ -81,7 +81,7 @@ export function observedCastOf(state: C16CastView | null | undefined): {
   const scenarioId = typeof state?.scenarioId === "string" ? state.scenarioId : "";
   const scenarioTitle = typeof state?.scenarioTitle === "string" ? state.scenarioTitle : "";
   const actors = state?.actors ?? {};
-  const actorIds = Object.keys(actors).sort();
+  const actorIds = Object.keys(actors).sort((a, b) => Number(a > b) - Number(a < b));
   const emotions: Record<string, string> = {};
   for (const id of actorIds) {
     const emotion = (actors as Record<string, { emotion?: unknown } | undefined>)[id]?.emotion;

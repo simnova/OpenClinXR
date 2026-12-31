@@ -102,7 +102,7 @@ export function promoteReviewedFactoryOutputsToImmutableEncounterBundle(
       assetId: member.asset.assetId,
       memberKind: member.memberKind,
       contentHash: member.asset.blob.contentHash ?? "",
-      provenanceRefs: [...member.asset.provenanceRefs].sort(),
+      provenanceRefs: [...member.asset.provenanceRefs].sort((a, b) => Number(a > b) - Number(a < b)),
     }))
     .sort((left, right) =>
       left.memberKind === right.memberKind
@@ -330,7 +330,7 @@ function sortKeys(value: unknown): unknown {
   }
   return Object.fromEntries(
     Object.keys(value as Record<string, unknown>)
-      .sort()
+      .sort((a, b) => Number(a > b) - Number(a < b))
       .map((key) => [key, sortKeys((value as Record<string, unknown>)[key])]),
   );
 }

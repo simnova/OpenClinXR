@@ -186,7 +186,7 @@ async function main() {
 
   // write the reduced GLB
   const io = new NodeIO();
-  io.write(outGlb, doc);
+  await io.write(outGlb, doc);
 
   const row = {
     budget,

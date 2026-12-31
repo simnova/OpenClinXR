@@ -52,7 +52,7 @@ export function buildTargetsForAffectedRun(
     const canPullBuild = [...closure].some((dep) => byName.get(dep)?.scripts.includes("build") ?? false);
     if (canPullBuild) targets.add(name);
   }
-  return [...targets].sort();
+  return [...targets].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 async function assertGateRejectsBadFile(): Promise<void> {

@@ -1251,7 +1251,7 @@ const humanoidAnimationContext: PackageHumanoidAnimationRuntimeContext = {
       source: "window.__openClinXrRuntimeHumanoidActingCueEvidence",
       scenarioId: encounterRuntimeAssetBundle.scenarioId,
       actorCount: actorCues.length,
-      activeCueIds: Array.from(new Set(actorCues.flatMap((cue) => cue.cueIds))).sort(),
+      activeCueIds: Array.from(new Set(actorCues.flatMap((cue) => cue.cueIds))).sort((a, b) => Number(a > b) - Number(a < b)),
       actorCues,
       notEvidenceFor: ["quest_readiness", "clinical_validity", "scoring_validity", "production_readiness", "animation_quality"],
     };

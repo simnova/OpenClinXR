@@ -72,7 +72,7 @@ export function hiddenFactsFromCase(scenario: { actors?: readonly { hiddenFacts?
 }
 
 export function hiddenTruthFingerprintFromFacts(hiddenFacts: readonly string[]): string {
-  return [...hiddenFacts].sort().join("\n");
+  return [...hiddenFacts].sort((a, b) => Number(a > b) - Number(a < b)).join("\n");
 }
 
 export function authoredContextChannelsFromCase(scenario: {

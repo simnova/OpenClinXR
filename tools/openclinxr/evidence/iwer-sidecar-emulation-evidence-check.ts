@@ -222,7 +222,7 @@ async function readIwerSidecarReport(inputPath: string): Promise<IwerSidecarEmul
 
 async function latestIwerSidecarEvidencePath(): Promise<string | undefined> {
   const files = await globFiles("docs/openclinxr/iwer-sidecar-emulation-evidence-*.json");
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 export function buildIwerSidecarEmulationEvidenceReport(input: {

@@ -89,6 +89,6 @@ export function collectPaidProviderPolicyFiles(): string[] {
     ...typescriptPolicySourceFiles(tracked),
     ...packageManifestFiles(tracked),
     ...workspaceConfigAndEnvFiles(tracked),
-  ])].sort();
+  ])].sort((a, b) => Number(a > b) - Number(a < b));
   return cachedFiles;
 }

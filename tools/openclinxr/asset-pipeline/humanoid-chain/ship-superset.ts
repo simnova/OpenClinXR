@@ -663,12 +663,12 @@ function meshPrimTriPosParts(
 }
 
 function primAttrSig(prim: GltfPrimitive): string {
-  return Object.keys(prim.attributes ?? {}).sort().join(",");
+  return Object.keys(prim.attributes ?? {}).sort((a, b) => Number(a > b) - Number(a < b)).join(",");
 }
 
 function primMorphSig(prim: GltfPrimitive): string {
   const targets = prim.targets ?? [];
-  return `${targets.length}:[${targets.map((t) => Object.keys(t ?? {}).sort().join("+")).join(";")}]`;
+  return `${targets.length}:[${targets.map((t) => Object.keys(t ?? {}).sort((a, b) => Number(a > b) - Number(a < b)).join("+")).join(";")}]`;
 }
 
 function equalAccessorPayload(
@@ -813,8 +813,8 @@ function comparePrimitiveStructure(
     if (mainMode !== candMode) {
       lines.push(`mesh structure mismatch: ${name} primitive ${i} mode main=${mainMode} candidate=${candMode}`);
     }
-    const mainKeys = Object.keys(mp.attributes ?? {}).sort();
-    const candKeys = Object.keys(cp.attributes ?? {}).sort();
+    const mainKeys = Object.keys(mp.attributes ?? {}).sort((a, b) => Number(a > b) - Number(a < b));
+    const candKeys = Object.keys(cp.attributes ?? {}).sort((a, b) => Number(a > b) - Number(a < b));
     if (mainKeys.join(",") !== candKeys.join(",")) {
       lines.push(
         `mesh structure mismatch: ${name} primitive ${i} attributes main=[${mainKeys.join(",")}] candidate=[${candKeys.join(",")}]`,
@@ -823,7 +823,7 @@ function comparePrimitiveStructure(
     const refs: Array<[string, number | undefined, number | undefined]> = [
       ["indices", mp.indices, cp.indices],
     ];
-    for (const key of [...new Set([...mainKeys, ...candKeys])].sort()) {
+    for (const key of [...new Set([...mainKeys, ...candKeys])].sort((a, b) => Number(a > b) - Number(a < b))) {
       refs.push([`attribute ${key}`, mp.attributes?.[key], cp.attributes?.[key]]);
     }
     for (const [ref, mainIdx, candIdx] of refs) {
@@ -848,14 +848,14 @@ function comparePrimitiveStructure(
     for (let k = 0; k < t; k += 1) {
       const mt = mainTargets[k] as Record<string, number>;
       const ct = candTargets[k] as Record<string, number>;
-      const mtKeys = Object.keys(mt ?? {}).sort();
-      const ctKeys = Object.keys(ct ?? {}).sort();
+      const mtKeys = Object.keys(mt ?? {}).sort((a, b) => Number(a > b) - Number(a < b));
+      const ctKeys = Object.keys(ct ?? {}).sort((a, b) => Number(a > b) - Number(a < b));
       if (mtKeys.join(",") !== ctKeys.join(",")) {
         lines.push(
           `mesh morph mismatch: ${name} primitive ${i} target ${k} attributes main=[${mtKeys.join(",")}] candidate=[${ctKeys.join(",")}]`,
         );
       }
-      for (const key of [...new Set([...mtKeys, ...ctKeys])].sort()) {
+      for (const key of [...new Set([...mtKeys, ...ctKeys])].sort((a, b) => Number(a > b) - Number(a < b))) {
         const mi = mt?.[key];
         const ci = ct?.[key];
         const mSig = mi === undefined ? "absent" : accessorLayoutSig(mainAccessors[mi], mainViews);
@@ -998,7 +998,7 @@ export function findLosses(
 
   const mainAnims = animNameMap(main.animations, "main");
   const candAnims = animNameMap(candidate.animations, "candidate");
-  for (const name of [...mainAnims.keys()].sort()) {
+  for (const name of [...mainAnims.keys()].sort((a, b) => Number(a > b) - Number(a < b))) {
     const mainClip = mainAnims.get(name) as GltfAnimation;
     const candClip = candAnims.get(name);
     if (candClip === undefined) {
@@ -1092,7 +1092,7 @@ export function findLosses(
     typeof candidate.asset?.extras === "object" && candidate.asset.extras !== null
       ? (candidate.asset.extras as Record<string, unknown>)
       : {};
-  for (const key of Object.keys(mainExtras).sort()) {
+  for (const key of Object.keys(mainExtras).sort((a, b) => Number(a > b) - Number(a < b))) {
     if (!Object.hasOwn(candExtras, key)) losses.push(`asset.extras key missing in candidate: ${key}`);
   }
 

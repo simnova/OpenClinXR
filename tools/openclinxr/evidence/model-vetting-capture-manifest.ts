@@ -284,7 +284,7 @@ function requireNext(args: string[], index: number, flag: string): string {
 
 async function latestPath(pattern: string): Promise<string | undefined> {
   const paths = await globFiles(pattern);
-  return paths.sort().at(-1);
+  return paths.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 async function fileExists(filePath: string): Promise<boolean> {

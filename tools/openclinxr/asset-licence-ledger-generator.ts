@@ -346,7 +346,7 @@ export function buildLicenceLedger(
   const previousPaths = loadRegisteredPaths(path.resolve(cwd, OUTPUT_JSON));
   const nextPaths = records
     .map((record) => `${RECORDS_DIR}/${record.id}.json`)
-    .sort();
+    .sort((a, b) => Number(a > b) - Number(a < b));
   const decision = decideRegistryShrink({
     registryLabel: REGISTRY_LABEL,
     previousPaths,

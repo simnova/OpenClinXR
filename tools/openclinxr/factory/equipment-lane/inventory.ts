@@ -25,7 +25,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 function parseBuilderCases(buildersPath: string): string[] {
   const src = readFileSync(buildersPath, "utf8");
   const ids = [...src.matchAll(/case "([a-z0-9_]+_equipment)":/g)].map((m) => m[1]!);
-  return [...new Set(ids)].sort();
+  return [...new Set(ids)].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function parseGlbMap(roomEquipmentPath: string): Record<string, string> {
@@ -82,7 +82,7 @@ export function rebuildEquipmentCatalog(repoRoot: string = REPO_ROOT): Equipment
     if (deferred) {
       deferredProse.push({
         prose,
-        scenarioIds: [...scenarioIds].sort(),
+        scenarioIds: [...scenarioIds].sort((a, b) => Number(a > b) - Number(a < b)),
         class: deferred.class,
         reason: deferred.reason,
       });
@@ -90,7 +90,7 @@ export function rebuildEquipmentCatalog(repoRoot: string = REPO_ROOT): Equipment
     }
     unmappedProse.push({
       prose,
-      scenarioIds: [...scenarioIds].sort(),
+      scenarioIds: [...scenarioIds].sort((a, b) => Number(a > b) - Number(a < b)),
       recommendedEquipmentId: null,
       reason: "no prose-map entry",
     });
@@ -102,7 +102,7 @@ export function rebuildEquipmentCatalog(repoRoot: string = REPO_ROOT): Equipment
   const rows: EquipmentCatalogRow[] = [];
   const gltfMissingOnDisk: string[] = [];
 
-  for (const equipmentId of [...allIds].sort()) {
+  for (const equipmentId of [...allIds].sort((a, b) => Number(a > b) - Number(a < b))) {
     const gltfFileName = glbMap[equipmentId] ?? null;
     const hasGlbFile =
       gltfFileName != null && existsSync(path.join(glbDir, gltfFileName));
@@ -142,8 +142,8 @@ export function rebuildEquipmentCatalog(repoRoot: string = REPO_ROOT): Equipment
         ? defaultBuilderSymbol(equipmentId)
         : null,
       kitRecipeId,
-      proseAliases: [...(idAliases.get(equipmentId) ?? [])].sort(),
-      scenarioIds: [...(idScenarios.get(equipmentId) ?? [])].sort(),
+      proseAliases: [...(idAliases.get(equipmentId) ?? [])].sort((a, b) => Number(a > b) - Number(a < b)),
+      scenarioIds: [...(idScenarios.get(equipmentId) ?? [])].sort((a, b) => Number(a > b) - Number(a < b)),
       midbandStatus,
       licenceStatus: hasGlbFile ? "internal" : "n/a",
       provenancePath: hasGlbFile
@@ -169,7 +169,7 @@ export function rebuildEquipmentCatalog(repoRoot: string = REPO_ROOT): Equipment
 
   const scenariosWithUnmappedProse = [
     ...new Set(unmappedProse.flatMap((u) => u.scenarioIds)),
-  ].sort();
+  ].sort((a, b) => Number(a > b) - Number(a < b));
 
   return {
     schemaVersion: EQUIPMENT_CATALOG_SCHEMA,

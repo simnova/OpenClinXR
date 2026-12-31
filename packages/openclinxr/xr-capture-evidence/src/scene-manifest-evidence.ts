@@ -23,7 +23,7 @@ export function buildCaseDefinedHumanoidPerformanceContractEvidence(
 ): CaseDefinedHumanoidPerformanceContractEvidence {
   const scenario = scenarioBank.find((candidate) => candidate.scenarioId === selectedScenarioId) ?? edChestPainScenario;
   const actors = scenario.actors.filter((actor) => actor.role !== "system");
-  const actorRoles = Array.from(new Set(actors.map((actor) => actor.role))).sort();
+  const actorRoles = Array.from(new Set(actors.map((actor) => actor.role))).sort((a, b) => Number(a > b) - Number(a < b));
   const emotionStates = Array.from(new Set(actors.flatMap((actor) => actor.communicationProfile?.baselineMood ?? [])));
   const dialogueDrivenVisemeMappingRequired = scenario.requiredTraceTags.length > 0;
 

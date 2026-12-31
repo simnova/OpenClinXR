@@ -47,7 +47,7 @@ async function materializeClinicalIdlePoseClip(options: CliOptions): Promise<Rec
   const buffer = root.listBuffers()[0] ?? document.createBuffer("clinical_idle_pose_buffer");
   const nodesByName = new Map(root.listNodes().map((node) => [node.getName(), node]));
   const animationName = "clinical_idle_conversation_pose";
-  for (const existing of root.listAnimations().filter((animation) => animation.getName() === animationName)) {
+  for (const existing of root.listAnimations().filter((candidate) => candidate.getName() === animationName)) {
     existing.dispose();
   }
 

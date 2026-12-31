@@ -112,7 +112,7 @@ function collect(nodes: readonly Node[], pattern: RegExp, label: string): NamedB
     include(result, bounds.max);
     result.nodes.push(name || meshName);
   }
-  result.nodes.sort();
+  result.nodes.sort((a, b) => Number(a > b) - Number(a < b));
   if (result.nodes.length === 0) throw new Error(`room evidence pose derivation requires ${label} nodes`);
   result.min = result.min.map(round) as Point3;
   result.max = result.max.map(round) as Point3;

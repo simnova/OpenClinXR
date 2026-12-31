@@ -1045,7 +1045,7 @@ function collectSkinJointNames(nodes: Array<Record<string, unknown>>, skins: Arr
       }
     }
   }
-  return [...names].sort();
+  return [...names].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function collectMorphTargetNames(meshes: Array<Record<string, unknown>>): string[] {
@@ -1056,7 +1056,7 @@ function collectMorphTargetNames(meshes: Array<Record<string, unknown>>): string
       names.add(targetName);
     }
   }
-  return [...names].sort();
+  return [...names].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function _createGeneratedHumanRiggingBlenderScript(): string {

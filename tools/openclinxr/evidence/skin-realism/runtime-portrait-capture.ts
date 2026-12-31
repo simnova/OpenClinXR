@@ -511,7 +511,7 @@ export function assertVariantLanded(variant: VariantDef, record: Record<string, 
   if (studio) {
     // Studio rig: exactly hemisphere + key + fill + rim, ACES, fitted exposure.
     const lights = record.lights as Array<{ type?: unknown; color?: unknown }>;
-    const types = lights.map((l) => String(l.type)).sort().join(",");
+    const types = lights.map((l) => String(l.type)).sort((a, b) => Number(a > b) - Number(a < b)).join(",");
     lines.push(`studioLights=${types}`);
     if (lights.length !== 4) fail(`studio light count ${lights.length} != 4`);
     if (types !== "DirectionalLight,DirectionalLight,DirectionalLight,HemisphereLight") {

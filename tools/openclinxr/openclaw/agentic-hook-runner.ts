@@ -211,7 +211,7 @@ export function buildKnipStep(changedFiles: string[]): HookStep | null {
   return {
     label: "Knip check",
     command: pnpm("hygiene:knip"),
-    reason: "unused files, unlisted imports, and unused dependencies fail closed (unused exports stay advisory)",
+    reason: "unused files, exports and dependencies, unlisted imports and stale knip.json entries fail closed",
   };
 }
 
@@ -256,7 +256,7 @@ export function buildBiomeStep(changedFiles: string[]): HookStep | null {
   }
   return {
     label: "Biome check (staged)",
-    command: ["pnpm", "exec", "biome", "lint", "--no-errors-on-unmatched", "--", ...files],
+    command: ["pnpm", "exec", "biome", "lint", "--diagnostic-level=error", "--no-errors-on-unmatched", "--", ...files],
     reason: "Cellix-style lint gate: staged TS/JS/JSON under apps/packages/tools must pass biome lint",
   };
 }
@@ -700,7 +700,7 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
     steps.push(knipStep);
   }
 
-  if (profile === "pre-push") {
+  if (profile === "pre-commit" || profile === "pre-push") {
     const e18eStep = buildE18eStep(changedFiles);
     if (e18eStep) {
       steps.push(e18eStep);
@@ -718,7 +718,7 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
   if (profile === "pre-commit" && openclawCodeChanged) {
     steps.push({
       label: "OpenClaw suite (openclaw code staged)",
-      command: ["pnpm", "exec", "vitest", "run", "tools/openclinxr/openclaw/"],
+      command: ["pnpm", "exec", "vitest", "run", "--testTimeout", "30000", "--hookTimeout", "60000", "tools/openclinxr/openclaw/"],
       reason:
         "a staged file under tools/openclinxr/openclaw/ can break the delegation loop — the contracts guarding it must run",
     });
@@ -814,7 +814,7 @@ export function stepsForProfile(
         reason: "audit results stay inside the repo policy boundary",
       },
       { label: "License policy", command: pnpm("security:licenses"), reason: "dependency licenses stay inside approved boundaries" },
-      { label: "Knip hygiene", command: pnpm("hygiene:knip"), reason: "unused files/dependencies fail closed; unused exports remain advisory via hygiene:knip:exports" },
+      { label: "Knip hygiene", command: pnpm("hygiene:knip"), reason: "unused files, exports and dependencies fail closed" },
       { label: "Biome hygiene", command: pnpm("hygiene:biome"), reason: "format/lint hygiene for release-level review" },
       { label: "E18e hygiene", command: pnpm("hygiene:e18e:analyze"), reason: "dependency hygiene analyzer for broad merge review" },
     ];

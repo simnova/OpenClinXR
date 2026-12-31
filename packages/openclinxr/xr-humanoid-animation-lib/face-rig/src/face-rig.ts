@@ -465,7 +465,7 @@ export function applyHumanoidMorphTargetCue(
     expressionWeights: roundHumanoidExpressionWeights(expressionWeights),
     appliedTargetCount: applied,
     resolvedTargets,
-    drivenTargetNames: [...drivenTargetNames].sort(),
+    drivenTargetNames: [...drivenTargetNames].sort((a, b) => Number(a > b) - Number(a < b)),
     targetNames: ["openclinxr_mouth_open", "openclinxr_brow_concern", "openclinxr_cheek_tension", ...(named.activeTargetName ? [named.activeTargetName] : [])],
     cueIds: ["dialogue_viseme_and_gaze_mapping", "visible_runtime_mouth_shape_cue", "emotion_aligned_expression_transition_cue", "named_viseme_morph_drive"],
     notEvidenceFor: "production phoneme timing, validated facial animation, or clinical affect scoring",

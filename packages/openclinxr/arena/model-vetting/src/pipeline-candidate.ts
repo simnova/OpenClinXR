@@ -498,8 +498,8 @@ export function diffPipelineCandidates(
 
   const leftWardrobe = new Set(leftRig?.wardrobeTags ?? []);
   const rightWardrobe = new Set(rightRig?.wardrobeTags ?? []);
-  const wardrobeTagsAdded = [...rightWardrobe].filter((t) => !leftWardrobe.has(t)).sort();
-  const wardrobeTagsRemoved = [...leftWardrobe].filter((t) => !rightWardrobe.has(t)).sort();
+  const wardrobeTagsAdded = [...rightWardrobe].filter((t) => !leftWardrobe.has(t)).sort((a, b) => Number(a > b) - Number(a < b));
+  const wardrobeTagsRemoved = [...leftWardrobe].filter((t) => !rightWardrobe.has(t)).sort((a, b) => Number(a > b) - Number(a < b));
 
   const leftGrade = leftRig?.realismGrade ?? null;
   const rightGrade = rightRig?.realismGrade ?? null;

@@ -185,7 +185,7 @@ function sortCanonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortCanonical);
   if (isRecord(value)) {
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort()) out[key] = sortCanonical(value[key]);
+    for (const key of Object.keys(value).sort((a, b) => Number(a > b) - Number(a < b))) out[key] = sortCanonical(value[key]);
     return out;
   }
   return value;

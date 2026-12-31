@@ -391,7 +391,7 @@ function deterministicStringify(value: unknown): string {
   if (Array.isArray(value)) {
     return "[" + value.map(deterministicStringify).join(",") + "]";
   }
-  const keys = Object.keys(value as Record<string, unknown>).sort();
+  const keys = Object.keys(value as Record<string, unknown>).sort((a, b) => Number(a > b) - Number(a < b));
   const pairs = keys.map((k) => {
     return JSON.stringify(k) + ":" + deterministicStringify((value as Record<string, unknown>)[k]);
   });

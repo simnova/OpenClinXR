@@ -174,7 +174,7 @@ async function collectInputHashes(node: RecipeNode, repoRoot: string): Promise<R
   if (node.copyBefore !== undefined) candidates.add(node.copyBefore.from);
   for (const input of node.stageInputs ?? []) candidates.add(input.from);
   const out: Record<string, string> = {};
-  for (const path of [...candidates].sort()) {
+  for (const path of [...candidates].sort((a, b) => Number(a > b) - Number(a < b))) {
     try {
       const st = await stat(path);
       if (st.isFile()) out[path] = await hashFileBytes(path);
@@ -186,8 +186,8 @@ async function collectInputHashes(node: RecipeNode, repoRoot: string): Promise<R
 }
 
 function hashesEqual(a: Record<string, string>, b: Record<string, string>): boolean {
-  const aKeys = Object.keys(a).sort();
-  const bKeys = Object.keys(b).sort();
+  const aKeys = Object.keys(a).sort((x, y) => Number(x > y) - Number(x < y));
+  const bKeys = Object.keys(b).sort((x, y) => Number(x > y) - Number(x < y));
   return aKeys.length === bKeys.length && aKeys.every((key, i) => key === bKeys[i] && a[key] === b[key]);
 }
 

@@ -48,7 +48,7 @@ export function buildEncounterRuntimeHandoffFromLaunchSelectionJson(
 
 async function latestPath(glob: string): Promise<string | null> {
   const matches = await globFiles(glob);
-  return matches.sort().at(-1) ?? null;
+  return matches.sort((a, b) => Number(a > b) - Number(a < b)).at(-1) ?? null;
 }
 
 export async function runEncounterRuntimeHandoffConsumerCli(args = process.argv.slice(2)): Promise<void> {

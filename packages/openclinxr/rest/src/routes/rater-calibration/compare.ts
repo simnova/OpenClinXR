@@ -65,7 +65,7 @@ export function compareCriteria(
   const leftRatings = ratingsByKey(left);
   const rightRatings = ratingsByKey(right);
   const keys = new Set([...leftRatings.keys(), ...rightRatings.keys()]);
-  return [...keys].sort().map((key) => {
+  return [...keys].sort((a, b) => Number(a > b) - Number(a < b)).map((key) => {
     const separator = key.indexOf("::");
     const stationRunId = key.slice(0, separator);
     const rubricItemId = key.slice(separator + 2);

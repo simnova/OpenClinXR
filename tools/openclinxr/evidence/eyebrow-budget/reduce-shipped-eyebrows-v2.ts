@@ -262,7 +262,7 @@ async function reduceActor(asset: string) {
   }
   if (!result) throw new Error(`#597 v2: no fitted_eyebrow mesh found in ${asset}`);
 
-  io.write(dstPath, doc);
+  await io.write(dstPath, doc);
   console.log(`#597v2 ${result}`);
 }
 

@@ -128,7 +128,7 @@ export async function inspectGarmentSelectionByRole(): Promise<GarmentSelectionB
         .flat()
         .map((c) => c.role),
     ),
-  ).sort();
+  ).sort((a, b) => Number(a > b) - Number(a < b));
   const annyRail: AnnyRailRow[] = annyRoles.map((role) => {
     const garmentLayers = resolveAnnyGarmentLayers(role);
     return { role, garmentLayers, garmentIds: [...garmentLayers] };

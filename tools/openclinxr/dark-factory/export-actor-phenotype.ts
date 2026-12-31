@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   const serialized = serializeActorPhenotypeExport(exported);
   await mkdir(path.dirname(output), { recursive: true });
   await writeFile(output, serialized, "utf8");
-  const caseIds = Object.keys(exported.entries).sort();
+  const caseIds = Object.keys(exported.entries).sort((a, b) => Number(a > b) - Number(a < b));
   const actorCount = caseIds.reduce((n, c) => n + Object.keys(exported.entries[c] ?? {}).length, 0);
   console.log(`EXPORT_WRITTEN ${output}`);
   console.log(`EXPORT_SUMMARY cases=${caseIds.join(",")} actors=${actorCount}`);

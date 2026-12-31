@@ -11,7 +11,7 @@ export function parseBaselineRows(text: string): string[] {
     if (trimmed === "" || trimmed.startsWith("#")) continue;
     rows.add(trimmed);
   }
-  return [...rows].sort();
+  return [...rows].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 export function formatBaselineRow(packageName: string, symbol: string): string {
@@ -30,8 +30,8 @@ export function baselineDrift(
   const currentSet = new Set(current);
   const baselineSet = new Set(baseline);
   return {
-    added: [...currentSet].filter((row) => !baselineSet.has(row)).sort(),
-    stale: [...baselineSet].filter((row) => !currentSet.has(row)).sort(),
+    added: [...currentSet].filter((row) => !baselineSet.has(row)).sort((a, b) => Number(a > b) - Number(a < b)),
+    stale: [...baselineSet].filter((row) => !currentSet.has(row)).sort((a, b) => Number(a > b) - Number(a < b)),
   };
 }
 
@@ -51,7 +51,7 @@ export function stronglyConnectedComponents(
   const nodes = new Set<string>();
   for (const [node, targets] of graph) {
     nodes.add(node);
-    const sorted = [...new Set(targets)].sort();
+    const sorted = [...new Set(targets)].sort((a, b) => Number(a > b) - Number(a < b));
     neighbors.set(node, sorted);
     for (const target of sorted) nodes.add(target);
   }
@@ -59,7 +59,7 @@ export function stronglyConnectedComponents(
 
   const visited = new Set<string>();
   const order: string[] = [];
-  for (const start of [...nodes].sort()) {
+  for (const start of [...nodes].sort((a, b) => Number(a > b) - Number(a < b))) {
     if (visited.has(start)) continue;
     const stack: { node: string; index: number }[] = [{ node: start, index: 0 }];
     visited.add(start);
@@ -86,7 +86,7 @@ export function stronglyConnectedComponents(
   for (const [node, targets] of neighbors) {
     for (const target of targets) reverse.get(target)?.push(node);
   }
-  for (const list of reverse.values()) list.sort();
+  for (const list of reverse.values()) list.sort((a, b) => Number(a > b) - Number(a < b));
 
   const assigned = new Set<string>();
   const components: string[][] = [];
@@ -106,7 +106,7 @@ export function stronglyConnectedComponents(
         }
       }
     }
-    component.sort();
+    component.sort((a, b) => Number(a > b) - Number(a < b));
     const selfLoop = component.length === 1 && (neighbors.get(component[0] ?? "") ?? []).includes(component[0] ?? "");
     if (component.length > 1 || selfLoop) components.push(component);
   }

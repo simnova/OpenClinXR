@@ -51,7 +51,7 @@ export function workspaceSeedsFromSources(sources: readonly string[]): string[] 
       if (name !== undefined) seeds.add(name);
     }
   }
-  return [...seeds].sort();
+  return [...seeds].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /** Seeds read from the bundle entries and smoke scripts on disk. */
@@ -71,7 +71,7 @@ export function hostedApiBuildTargets(packages: readonly WorkspacePackage[], see
   const byName = new Map(packages.map((pkg) => [pkg.name, pkg] as const));
   return [...dependenciesClosure(seeds, packages)]
     .filter((name) => name !== API_PACKAGE && (byName.get(name)?.scripts.includes("build") ?? false))
-    .sort();
+    .sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /** Whether a diff can affect the hosted bundle: a bundle entry or smoke script, or a package the bundle imports. */

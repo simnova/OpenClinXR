@@ -400,7 +400,7 @@ function sortKeysDeep(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(sortKeysDeep);
   if (v !== null && typeof v === "object") {
     const out: Record<string, unknown> = {};
-    for (const k of Object.keys(v).sort()) {
+    for (const k of Object.keys(v).sort((a, b) => Number(a > b) - Number(a < b))) {
       out[k] = sortKeysDeep((v as Record<string, unknown>)[k]);
     }
     return out;

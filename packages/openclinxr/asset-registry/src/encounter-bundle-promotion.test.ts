@@ -56,6 +56,23 @@ describe("promoteReviewedFactoryOutputsToImmutableEncounterBundle", () => {
     }
   });
 
+  it("gives the same bundle whatever order the sources are listed in, and another one for other sources", () => {
+    const bundleFor = (refs: string[]): string | null => {
+      const members = reviewedMembers().map((entry) => ({ ...entry, asset: { ...entry.asset, provenanceRefs: refs } }));
+      return promoteReviewedFactoryOutputsToImmutableEncounterBundle({
+        stationId: "ed_chest_pain_station_v1",
+        scenarioId: "ed_chest_pain_priority_v1",
+        assetStoreKind: "azurite_blob",
+        members,
+        decisions: reviewDecisions(members),
+      }).bundleId;
+    };
+    const bundle = bundleFor(["provenance:scan", "provenance:bake"]);
+    expect(bundle).toMatch(/^bdl_/u);
+    expect(bundleFor(["provenance:bake", "provenance:scan"])).toBe(bundle);
+    expect(bundleFor(["provenance:bake", "provenance:other"])).not.toBe(bundle);
+  });
+
   it("rejects generated, blocked, stale, and identity-leaking members", () => {
     const base = reviewedMembers();
     const generated = promoteReviewedFactoryOutputsToImmutableEncounterBundle({

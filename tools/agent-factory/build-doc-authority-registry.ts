@@ -730,8 +730,8 @@ export function buildDocAuthorityRegistry(
 
   const files =
     options.pathListOverride !== undefined
-      ? [...options.pathListOverride].sort()
-      : walkTrackedMarkdown(cwd).sort();
+      ? [...options.pathListOverride].sort((a, b) => Number(a > b) - Number(a < b))
+      : walkTrackedMarkdown(cwd).sort((a, b) => Number(a > b) - Number(a < b));
   const entries = files.map(classify);
   const counts = entries.reduce<Record<string, number>>((acc, entry) => {
     acc[entry.authority] = (acc[entry.authority] ?? 0) + 1;

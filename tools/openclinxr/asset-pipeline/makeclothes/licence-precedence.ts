@@ -73,7 +73,7 @@ export function resolveLicencePrecedence(input: LicencePrecedenceInput): Licence
     const candidates = [entry.licence, ...(entry.licences ?? [])];
     const distinct = [...new Set(candidates.map(normaliseLicenceToken))];
     if (distinct.length > 1) {
-      const names = [...new Set(candidates.map((c) => String(c).trim()).filter(Boolean))].sort();
+      const names = [...new Set(candidates.map((c) => String(c).trim()).filter(Boolean))].sort((a, b) => Number(a > b) - Number(a < b));
       return {
         permitted: false,
         via: "none",

@@ -126,7 +126,7 @@ function listTsconfigs(root: string): string[] {
       }
     }
   }
-  return out.sort();
+  return out.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 // -- Effective-option resolution (extends-chain aware) ------------------------

@@ -22,6 +22,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { expect, test } from "../../tools/openclinxr/evidence/lib/slotted-playwright-test.js";
 
 const SPEC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -85,7 +86,8 @@ test.beforeAll(async () => {
     }, 120_000);
     const onData = (chunk: Buffer) => {
       devServerOutput += chunk.toString();
-      if (devServerOutput.includes("Local:")) {
+      // Vite colours this line, which puts a colour code between "Local" and the colon.
+      if (stripVTControlCharacters(devServerOutput).includes("Local:")) {
         clearTimeout(timer);
         devServer?.stdout?.off("data", onData);
         devServer?.stderr?.off("data", onData);

@@ -83,7 +83,7 @@ export function applyBlinkClosureToRoot(
     });
   }
 
-  const targetNames = [...found].sort();
+  const targetNames = [...found].sort((a, b) => Number(a > b) - Number(a < b));
   if (root.userData) {
     root.userData["openClinXrBlinkClosureRuntimeCue"] = {
       blinkIntensity: Number(clamped.toFixed(3)),

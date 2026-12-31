@@ -400,7 +400,7 @@ function registryCliMain(): void {
     );
     // INTERSECTION: a multi-stage level claims only what every stage preserves.
     const [first = [], ...rest] = stages.map((stage) => [...stage.preserves]);
-    const preserves = rest.reduce((acc, cur) => acc.filter((domain) => cur.includes(domain)), first).sort();
+    const preserves = rest.reduce((acc, cur) => acc.filter((domain) => cur.includes(domain)), first).sort((a, b) => Number(a > b) - Number(a < b));
     const solo = tools.length === 1 ? POST_EXPORT_STAGE_REGISTRY[tools[0] as string] : undefined;
     const rig = solo?.rigJoints === undefined ? {} : { rigJoints: [...solo.rigJoints] };
     process.stdout.write(`${JSON.stringify({ tool: tools.length === 1 ? tools[0] : tools, stages: stages.length, preserves, ...rig })}\n`);

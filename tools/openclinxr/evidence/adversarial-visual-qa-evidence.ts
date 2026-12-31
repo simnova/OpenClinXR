@@ -141,7 +141,7 @@ async function readAdversarialVisualQaEvidenceReport(inputPath: string): Promise
 
 async function latestAdversarialVisualQaEvidencePath(): Promise<string | undefined> {
   const files = await globFiles("docs/openclinxr/adversarial-visual-qa-evidence-*.json");
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 export function buildAdversarialVisualQaEvidenceReport(input: {

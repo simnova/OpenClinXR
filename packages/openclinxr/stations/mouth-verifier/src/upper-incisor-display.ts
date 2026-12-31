@@ -280,7 +280,7 @@ export function upperLipBandHistograms(scene: HeadlessScene): {
     byJoint: set.byJoint,
   });
   return {
-    jawSubtree: [...bands.jawNames].sort(),
+    jawSubtree: [...bands.jawNames].sort((a, b) => Number(a > b) - Number(a < b)),
     central: hist(bands.centralSet),
     lateral: hist(bands.lateralSet),
     canine: hist(bands.canineSet),

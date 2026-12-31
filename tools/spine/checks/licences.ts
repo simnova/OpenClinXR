@@ -212,7 +212,7 @@ export function shippedGlbs(): string[] {
   return [...new Set([...tracked, ...stored])]
     .filter((file) => file.endsWith(".glb"))
     .map((file) => join(REPO, file))
-    .sort();
+    .sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function readGaps(): string[] {

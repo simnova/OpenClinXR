@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.4.16/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -29,7 +29,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "error",
         "noVar": "error",
@@ -41,7 +41,9 @@
         "useIterableCallbackReturn": "warn",
         "noImplicitAnyLet": "warn",
         "noArrayIndexKey": "warn",
-        "noControlCharactersInRegex": "warn"
+        "noControlCharactersInRegex": "warn",
+        "noShadow": "error",
+        "useArraySortCompare": "error"
       },
       "correctness": {
         "useExhaustiveDependencies": "warn",
@@ -62,15 +64,13 @@
         "useAsConstAssertion": "error"
       },
       "nursery": {
-        "noShadow": "error"
+        "noFloatingPromises": "error"
       }
     }
   },
   "overrides": [
     {
-      "includes": [
-        "packages/openclinxr/graphql/src/generated/**"
-      ],
+      "includes": ["packages/openclinxr/graphql/src/generated/**"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -163,12 +163,18 @@
       }
     },
     {
-      "includes": [
-        "**/*.test.ts",
-        "**/*.test.tsx"
-      ],
+      "includes": ["**/*.test.ts", "**/*.test.tsx"],
       "linter": {
         "rules": {
+          "correctness": {
+            "noUnsafeOptionalChaining": "off"
+          },
+          "nursery": {
+            "noFloatingPromises": "off"
+          },
+          "suspicious": {
+            "useArraySortCompare": "off"
+          },
           "style": {
             "noCommonJs": "off",
             "noNonNullAssertion": "off"

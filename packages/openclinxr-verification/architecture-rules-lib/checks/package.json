@@ -16,7 +16,7 @@
     "test": "vitest run --root . --passWithNoTests",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/core-does-not-import-verification.unit.test.ts src/composition-root-conventions.unit.test.ts src/factory-app-import-inversion.unit.test.ts src/owner-lib-packages.unit.test.ts src/package-export-surface.unit.test.ts src/public-interfaces.unit.test.ts src/accessor-digest-reader-guard.unit.test.ts src/tsconfig-conventions.unit.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/core-does-not-import-verification.unit.test.ts src/composition-root-conventions.unit.test.ts src/factory-app-import-inversion.unit.test.ts src/owner-lib-packages.unit.test.ts src/package-export-surface.unit.test.ts src/public-interfaces.unit.test.ts src/accessor-digest-reader-guard.unit.test.ts src/tsconfig-conventions.unit.test.ts src/workspace-scans.unit.test.ts"
   },
   "dependencies": {
     "@architecture-rules-lib/source-scan": "workspace:*",

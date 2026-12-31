@@ -42,7 +42,7 @@ export function findBreaks(files: Map<string, string>, tracked: Set<string>, scr
       if (!target.includes("/dist/") && !tracked.has(target)) breaks.add(`package.json script ${name} targets missing ${target}`);
     }
   }
-  return [...breaks].sort();
+  return [...breaks].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 const git = (...args: string[]): string[] =>

@@ -147,6 +147,7 @@ export const SPINE_SHARDS: Readonly<Record<string, readonly string[]>> = {
     "site",
     "references",
     "tool-safety",
+    "hygiene",
     "assets",
   ],
 };
@@ -161,7 +162,7 @@ export const SPINE_SHARDS: Readonly<Record<string, readonly string[]>> = {
 export const DEDICATED_WORKFLOW_CHECKS: readonly string[] = ["hosted-api", "pages", "workflows", "snyk"];
 
 /** Checks that read workspace dist in full mode (their affected mode builds what it needs itself; full mode relied on the preceding build check). */
-export const CHECKS_NEEDING_BUILD: readonly string[] = ["admin-ui", "actor", "exam-review", "factory-table", "replay"];
+export const CHECKS_NEEDING_BUILD: readonly string[] = ["admin-ui", "actor", "exam-review", "factory-table", "replay", "hygiene"];
 
 /** Check names for a --shard argument, or undefined when the shard is unknown or empty. */
 export function checksForShard(shard: string): string[] | undefined {
@@ -196,14 +197,11 @@ export const PRE_PHASE_CHECKS: readonly string[] = ["build", "licences", "audit"
 /** Pool checks in dispatch order: longest measured CI durations first. */
 export const POOL_DISPATCH_ORDER: readonly string[] = ["unit", "python", "admin-ui", "actor", "replay", "typecheck"];
 
-/** Sequential tail: port TOCTOU, in-process dist import, generated-source reader, and the hosted bundle smokes (they build and start servers). */
-export const TAIL_PHASE_CHECKS: readonly string[] = ["exam-review", "factory-table", "references", "hosted-api"];
-
 export function phaseForCheck(name: string): SpinePhase {
   if (PRE_PHASE_CHECKS.includes(name)) return "pre";
   if (POOL_DISPATCH_ORDER.includes(name)) return "pool";
-  // exam-review, factory-table, references, and any unknown name (e.g. mac
-  // via --only): the safe default is the sequential tail.
+  // exam-review, factory-table, references, tool-safety, hygiene, hosted-api and any unknown
+  // name (e.g. mac via --only): the safe default is the sequential tail.
   return "tail";
 }
 

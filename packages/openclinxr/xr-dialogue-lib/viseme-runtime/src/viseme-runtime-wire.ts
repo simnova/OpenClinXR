@@ -159,7 +159,7 @@ export function collectMorphTargetNames(root: MorphRootLike): string[] {
         names.add(name);
       }
     }
-    const sorted = [...names].sort();
+    const sorted = [...names].sort((a, b) => Number(a > b) - Number(a < b));
     availableTargetsByIndex.set(index, sorted);
     return sorted;
   }
@@ -172,7 +172,7 @@ export function collectMorphTargetNames(root: MorphRootLike): string[] {
       names.add(name);
     }
   });
-  return [...names].sort();
+  return [...names].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function pickFrame(frames: readonly VisemeFrame[], progress: number): { frame: VisemeFrame; index: number } {

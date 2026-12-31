@@ -1,5 +1,8 @@
 import { glob, readFile } from "node:fs/promises";
 
+/** Named, not written inside glob(): knip takes a literal pattern there as an import of every file it matches, and then no TypeScript file is ever unused. */
+const CHECKED_SOURCES = "{apps,packages,tools}/**/*.{ts,tsx}";
+
 const allowedTsNoCheckFiles = new Set<string>();
 const allowedRelaxedTsconfigOptions = new Map<string, ReadonlySet<string>>([
   ["packages/cellix/config-typescript/tsconfig.base.json", new Set(["skipLibCheck"])],
@@ -57,7 +60,7 @@ async function main(): Promise<void> {
     "biome.json must enable source.organizeImports",
   );
 
-  for await (const filePath of glob("{apps,packages,tools}/**/*.{ts,tsx}")) {
+  for await (const filePath of glob(CHECKED_SOURCES)) {
     const source = await readFile(filePath, "utf8");
     const hasTsNoCheck = /^\/\/\s*@ts-nocheck\b/mu.test(source);
     if (!hasTsNoCheck) {

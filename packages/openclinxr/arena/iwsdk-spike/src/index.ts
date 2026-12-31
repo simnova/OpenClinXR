@@ -1811,7 +1811,7 @@ function licenseExpressionMatches(license: string, blockedExpression: string): b
 }
 
 function unique(values: string[]): string[] {
-  return [...new Set(values)].sort();
+  return [...new Set(values)].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function dedupePreserveOrder(values: string[]): string[] {

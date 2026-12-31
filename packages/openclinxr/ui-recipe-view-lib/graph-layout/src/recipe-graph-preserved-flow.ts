@@ -6,7 +6,7 @@ export type PreservedFlowState = {
 };
 
 function nodeIdSignature(graph: RecipeGraph): string {
-  return graph.nodes.map((node) => node.nodeId).sort().join("\u0000");
+  return graph.nodes.map((node) => node.nodeId).sort((a, b) => Number(a > b) - Number(a < b)).join("\u0000");
 }
 
 export function capturePreservedFlowState(

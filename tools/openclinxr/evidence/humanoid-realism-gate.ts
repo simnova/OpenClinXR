@@ -262,7 +262,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 async function latestPath(pattern: string): Promise<string | null> {
   const matches = await globFiles(pattern);
-  return matches.sort().at(-1) ?? null;
+  return matches.sort((a, b) => Number(a > b) - Number(a < b)).at(-1) ?? null;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

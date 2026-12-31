@@ -493,7 +493,7 @@ export function choicesFromDisk(glob: string, capture: string): unknown[] {
   if (capture.startsWith("json:")) {
     const key = capture.slice("json:".length);
     const out = new Set<string>();
-    for (const f of globSync(glob, { cwd: REPO, absolute: true }).sort()) {
+    for (const f of globSync(glob, { cwd: REPO, absolute: true }).sort((a, b) => Number(a > b) - Number(a < b))) {
       if (!f.endsWith(".json")) continue;
       let doc: unknown;
       try {
@@ -508,17 +508,17 @@ export function choicesFromDisk(glob: string, capture: string): unknown[] {
         }
       }
     }
-    return [...out].sort();
+    return [...out].sort((a, b) => Number(a > b) - Number(a < b));
   }
   const re = new RegExp(capture);
   const out = new Set<string>();
   // Absolute matches: the capture sees the absolute path, so an absolute
   // glob yields absolute choice values (valid groom dir paths).
-  for (const p of globSync(glob, { cwd: REPO, absolute: true }).sort()) {
+  for (const p of globSync(glob, { cwd: REPO, absolute: true }).sort((a, b) => Number(a > b) - Number(a < b))) {
     const m = re.exec(p);
     if (m?.[1] !== undefined) out.add(m[1]);
   }
-  return [...out].sort();
+  return [...out].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function identityFor(
