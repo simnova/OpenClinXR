@@ -1,5 +1,6 @@
 import { adminUiCheck } from "./checks/admin-ui.js";
 import { actorCheck } from "./checks/actor.js";
+import { architectureCheck } from "./checks/architecture.js";
 import { assetsCheck } from "./checks/assets.js";
 import { auditCheck } from "./checks/audit.js";
 import { buildCheck } from "./checks/build.js";
@@ -7,6 +8,7 @@ import { examReviewCheck } from "./checks/exam-review.js";
 import { factoryTableCheck } from "./checks/factory-table.js";
 import { hygieneCheck } from "./checks/hygiene.js";
 import { hostedApiCheck } from "./checks/hosted-api.js";
+import { integrationCheck } from "./checks/integration.js";
 import { licencesCheck } from "./checks/licences.js";
 import { pagesCheck } from "./checks/pages.js";
 import { pythonCheck } from "./checks/python.js";
@@ -62,6 +64,8 @@ const ALL: Check[] = [
   toolSafetyCheck,
   hygieneCheck,
   assetsCheck,
+  architectureCheck,
+  integrationCheck,
   hostedApiCheck,
   workflowsCheck,
 ];

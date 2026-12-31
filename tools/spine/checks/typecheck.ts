@@ -44,10 +44,19 @@ async function runTurboTypecheck(filters: string[], label: string): Promise<void
   if (result.code !== 0) fail(`${label} exited ${result.code}\n${tailOf(result.output)}`);
 }
 
+/** The tools folder is no package, so Turbo's typecheck never reaches it: its settings, and the rule against loosening them. */
+async function typecheckTools(): Promise<void> {
+  const scripts = ["typecheck:strict", "typecheck:relaxed", "typecheck:guardrails"];
+  const results = await Promise.all(scripts.map((script) => runCmd("pnpm", [script], { timeoutMs: 300_000 })));
+  const failures = results.flatMap((result, i) => (result.code === 0 ? [] : [`pnpm ${scripts[i]} exited ${result.code}\n${tailOf(result.output, 40)}`]));
+  if (failures.length > 0) fail(failures.join("\n"));
+}
+
 export const typecheckCheck: Check = {
   name: "typecheck",
   risk: "A change in one package breaks another package that uses it.",
   run: async () => {
+    await typecheckTools();
     const ctx = affectedContext();
     if (ctx.base !== undefined && ctx.globalReason === undefined) {
       const packages = workspacePackagesOrEmpty();

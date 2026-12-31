@@ -7,9 +7,12 @@ import {
   formatUnreviewed,
   isSnykInput,
   loadReviewed,
+  loggedIn,
   parseCodeFindings,
   parseOssFindings,
   parseReviewedJson,
+  problemReport,
+  scanNotReached,
   SNYK_ORG,
   SNYK_SEVERITY_THRESHOLD,
   snykAvailabilityDecision,
@@ -98,6 +101,39 @@ describe("parseOssFindings", () => {
     expect(() => parseOssFindings("{}", 3)).toThrow(/scanner error/);
     expect(() => parseOssFindings("", 0)).toThrow(/no JSON output/);
     expect(() => parseOssFindings("<html>err</html>", 1)).toThrow(/malformed/);
+  });
+});
+
+describe("a scan that did not reach Snyk", () => {
+  it("is told apart from a scan that ran", () => {
+    const run = (stdout: string, code: number, stderr = "") => scanNotReached({ stdout, code, stderr });
+    expect(run('{"ok":false,"error":"net/http: TLS handshake timeout"}', 2)).toContain("TLS handshake timeout");
+    expect(run("", 2, "getaddrinfo ENOTFOUND api.snyk.io")).toContain("ENOTFOUND");
+    expect(run('[{"vulnerabilities":[]},{"error":"connect ECONNRESET"}]', 1)).toContain("ECONNRESET");
+    expect(run('{"runs":[{"results":[{"message":{"text":"connection reset by a finding"}}]}]}', 1)).toBeUndefined();
+    expect(run('{"ok":false,"error":"Authentication failed"}', 2)).toBeUndefined();
+  });
+
+  it("is not mistaken for a missing login, which would skip the check", async () => {
+    const quick = { waitsMs: [0, 0] };
+    const offline = async () => ({ code: 2, output: "dial tcp 127.0.0.1:9: connect: connection refused" });
+    await expect(loggedIn(offline, quick)).rejects.toThrow("NOT CHECKED: snyk whoami");
+    await expect(loggedIn(async () => ({ code: 2, output: "Authentication error (SNYK-0005)" }), quick)).resolves.toBe(false);
+    await expect(loggedIn(async () => ({ code: 0, output: "someone" }), quick)).resolves.toBe(true);
+  });
+
+  it("is reported as not checked on the first line, without counting a problem", () => {
+    expect(problemReport(["NOT CHECKED: snyk code test did not reach its server"])).toBe("snyk NOT CHECKED: snyk code test did not reach its server");
+  });
+
+  it("never hides a finding from the scan that did run", () => {
+    const report = problemReport(["NOT CHECKED: snyk code test", "snyk open source high SNYK-1 left-pad@1.0.0"]);
+    expect(report.split("\n")[0]).toContain("2 problem(s)");
+    expect(report).toContain("SNYK-1");
+  });
+
+  it("fails when one project of many could not be scanned", () => {
+    expect(() => parseOssFindings('[{"vulnerabilities":[]},{"ok":false,"error":"Failed to read lockfile"}]', 1)).toThrow("Failed to read lockfile");
   });
 });
 
