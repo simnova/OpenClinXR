@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "./compare-code-units.js";
 import { evaluateRequiredTraceTags } from "@openclinxr/domain";
 import { type PatientNote, type ReviewPacket, validateReviewPacket } from "@openclinxr/shared-schemas";
 import { authoredTurnReplayFromPayload, summarizeAuthoredTurnReplay } from "./authored-turn-replay.js";
@@ -210,17 +211,14 @@ function hasUniqueExplicitSequences(events: readonly ReviewTraceInput[]): boolea
     && new Set(sequences).size === sequences.length;
 }
 
+// Events that still tie keep the order they arrived in, which is the order they happened.
 function compareTraceInputs(left: ReviewTraceInput, right: ReviewTraceInput): number {
   return traceSequence(left) - traceSequence(right)
     || left.atSecond - right.atSecond
-    || compareOptionalString(left.eventType, right.eventType)
-    || compareOptionalString(left.source, right.source)
-    || compareOptionalString(left.actorId, right.actorId)
-    || compareOptionalString(left.tag, right.tag);
-}
-
-function compareOptionalString(left: string | undefined, right: string | undefined): number {
-  return (left ?? "").localeCompare(right ?? "");
+    || compareCodeUnits(left.eventType, right.eventType)
+    || compareCodeUnits(left.source, right.source)
+    || compareCodeUnits(left.actorId, right.actorId)
+    || compareCodeUnits(left.tag, right.tag);
 }
 
 function lateTraceTags(traceEvents: readonly ReviewTraceInput[], thresholds: Readonly<Record<string, number>>): string[] {
