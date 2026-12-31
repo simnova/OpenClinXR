@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   COMMIT_FILES_B64_FLAG,
@@ -10,6 +10,8 @@ import {
   decodeCommitFileSet,
   encodeCommitFileSet,
   planTests,
+  sourceImportsArgs,
+  testsOutsideUnitList,
   touchedSourceFiles,
 } from "./test-touched.js";
 import {
@@ -202,5 +204,49 @@ describe("test:touched framework routing composition (ph195)", () => {
     expect(combineGroupCodes([1, 0, 0])).toBe(1);
     expect(combineGroupCodes([0, 1, 0])).toBe(1);
     expect(combineGroupCodes([0, 0, 3])).toBe(3);
+  });
+});
+
+describe("test:touched reads package imports from source", () => {
+  const PACKAGE_DIR = "packages/openclinxr/xr-station";
+
+  it("selects the tests that import the built package", () => {
+    // These xr-station tests import "@openclinxr/xr-station", so without the config this finds none.
+    const related = (configArgs: string[]) =>
+      spawnSync(
+        "pnpm",
+        ["exec", "vitest", ...configArgs, ...buildVitestRelatedArgs(["src/compiled-room-loader.ts"], [])],
+        { cwd: PACKAGE_DIR, encoding: "utf8", env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: undefined } },
+      );
+    expect(related([]).stdout).toContain("No affected test files found");
+    const fromSource = related(sourceImportsArgs(PACKAGE_DIR));
+    expect(fromSource.status).toBe(0);
+    expect(fromSource.stdout).toMatch(/Tests\s+\d+ passed/u);
+  }, 60_000);
+
+  it("leaves the sync server's tests to the push check and says so", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      expect(sourceImportsArgs("packages/openclinxr/xr-sync-server")).toEqual([]);
+      expect(log.mock.calls.join("\n")).toContain("run on push");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("leaves out unlisted tests, but not a touched one or one that imports its source", () => {
+    const dir = scratch();
+    try {
+      mkdirSync(join(dir, "packages/a/src"), { recursive: true });
+      writeFileSync(join(dir, "packages/a/package.json"), JSON.stringify({ scripts: { "test:unit": "vitest run src/unit.test.ts" } }));
+      const built = `import { a } from "@openclinxr/a";\n`;
+      for (const name of ["unit", "blender", "touched"]) writeFileSync(join(dir, `packages/a/src/${name}.test.ts`), built);
+      writeFileSync(join(dir, "packages/a/src/direct.test.ts"), `import { a } from "./a.js";\n`);
+      git(dir, ["init", "-b", "main"]);
+      git(dir, ["add", "."]);
+      expect(testsOutsideUnitList("packages/a", ["src/touched.test.ts"], dir)).toEqual(["src/blender.test.ts"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
