@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { knipFindings, knipIssues } from "./hygiene.js";
 
-const REPORT = { issues: [{ file: "tools/a.ts", files: [], exports: [{ name: "oldOne", line: 3 }, { name: "newOne", line: 9 }], types: [] }, { file: "tools/dead.ts", files: [{ name: "tools/dead.ts" }] }, { file: "package.json", dependencies: [{ name: "left-pad", line: 12 }] }] };
+const ADDED_LINE = 9;
+const REPORT = { issues: [{ file: "tools/a.ts", files: [], exports: [{ name: "oldOne", line: 3 }, { name: "newOne", line: ADDED_LINE }], types: [] }, { file: "tools/dead.ts", files: [{ name: "tools/dead.ts" }] }, { file: "package.json", dependencies: [{ name: "left-pad", line: 12 }] }] };
 
 describe("hygiene", () => {
   it("refuses an unused export on an added line and only counts an older one", () => {
-    const { refused, older } = knipFindings(knipIssues(JSON.stringify(REPORT)), new Map([["tools/a.ts", new Set([9])]]));
+    const { refused, older } = knipFindings(knipIssues(JSON.stringify(REPORT)), new Map([["tools/a.ts", new Set([ADDED_LINE])]]));
     expect(older).toBe(1);
     expect(refused).toEqual([
-      "tools/a.ts:9 unused or unresolved (exports): newOne",
+      `tools/a.ts:${ADDED_LINE} unused or unresolved (exports): newOne`,
       "tools/dead.ts unused or unresolved (files): tools/dead.ts",
       "package.json:12 unused or unresolved (dependencies): left-pad",
     ]);
