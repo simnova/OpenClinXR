@@ -8,11 +8,15 @@
   },
   "scripts": {
     "lint": "biome lint --no-errors-on-unmatched .",
-    "test": "node --test src/cast-profile.test.mjs",
-    "test:unit": "node --test src/cast-profile.test.mjs"
+    "test": "vitest run --root .",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/cast-profile.test.mjs"
   },
   "dependencies": {},
   "files": [
     "src"
-  ]
+  ],
+  "devDependencies": {
+    "@cellix/config-vitest": "workspace:*",
+    "vitest": "catalog:"
+  }
 }
