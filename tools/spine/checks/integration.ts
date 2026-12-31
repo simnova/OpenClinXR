@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { affectedContext, type Check, fail, logMode, REPO, relevanceForTargets, runCmd, tailOf, workspacePackagesOrEmpty } from "../lib.js";
+import { passedFilesPerRun } from "../vitest-summary.js";
 
 /** The packages whose tests start a real MongoDB server, and the API whose start-up test uses one. */
 export const DATABASE_PACKAGES: readonly string[] = [
@@ -35,7 +36,7 @@ export const integrationCheck: Check = {
     }
     const result = await runCmd("pnpm", ["test:integration"], { timeoutMs: 600_000 });
     if (result.code !== 0) fail(`pnpm test:integration exited ${result.code}\n${tailOf(result.output, 60)}`);
-    const passed = [...result.output.matchAll(/Test Files\s+(\d+) passed/g)].length;
+    const passed = passedFilesPerRun(result.output).length;
     if (passed !== SUITES) {
       fail(`integration: ${passed} of ${SUITES} suites reported passing test files; refusing to read a missing suite as a pass\n${tailOf(result.output, 40)}`);
     }

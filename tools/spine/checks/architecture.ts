@@ -1,6 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Check, fail, logMode, REPO, runCmd, tailOf } from "../lib.js";
+import { passedFilesPerRun } from "../vitest-summary.js";
 
 const PACKAGE = "packages/openclinxr-verification/architecture-rules";
 
@@ -29,7 +30,7 @@ export const architectureCheck: Check = {
     logMode("architecture", "full", `the rules read the whole repository; files=${files.length}`);
     const result = await runRules(files);
     if (result.code !== 0) fail(`architecture rules exited ${result.code}\n${tailOf(result.output, 60)}`);
-    if (!result.output.includes(`${files.length} passed (${files.length})`)) fail(`architecture: not every listed rule file ran\n${tailOf(result.output, 20)}`);
+    if (passedFilesPerRun(result.output)[0] !== files.length) fail(`architecture: not every listed rule file ran\n${tailOf(result.output, 20)}`);
   },
   plant: async () => {
     const planted = "src/archunit-tests/spine-plant.test.ts";
