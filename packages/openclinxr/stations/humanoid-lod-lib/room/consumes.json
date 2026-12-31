@@ -1,5 +1,15 @@
 [
   {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@station-humanoid-lod-lib/glb",
     "entrypoint": ".",
     "names": [

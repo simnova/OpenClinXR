@@ -8,8 +8,8 @@
   },
   "scripts": {
     "lint": "biome lint --no-errors-on-unmatched .",
-    "test": "node --test src/geometry.test.mjs",
-    "test:unit": "node --test src/geometry.test.mjs"
+    "test": "vitest run --root .",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/geometry.test.mjs"
   },
   "dependencies": {
     "@station-humanoid-lod-lib/glb": "workspace:*",
@@ -17,5 +17,9 @@
   },
   "files": [
     "src"
-  ]
+  ],
+  "devDependencies": {
+    "@cellix/config-vitest": "workspace:*",
+    "vitest": "catalog:"
+  }
 }

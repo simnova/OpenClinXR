@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { makeRoomTier, triangleCount } from "@station-humanoid-lod-lib/room";
 import { arrayBytes, decodedView, glbFromBytes } from "@station-humanoid-lod-lib/glb";
 // Fixture construction helper, inlined unchanged from glb.mjs: `align` stays
