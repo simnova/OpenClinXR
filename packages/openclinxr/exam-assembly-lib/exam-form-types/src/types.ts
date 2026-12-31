@@ -149,6 +149,16 @@ export type ExamStationRunQueue = {
   blueprintId: string;
   canStartLearnerExam: boolean;
   stationQueue: ExamStationRunQueueItem[];
+  coverage?: {
+    [group in "picked" | "library"]: {
+      stationCount: number;
+      candidateCount: number;
+      clinicalSettings: readonly string[];
+      actorRoles: readonly string[];
+      safetyCriticalTraceTags: readonly string[];
+      requiredTraceTags: readonly string[];
+    };
+  };
   breakCheckpoints: ExamTimingPlan["breakCheckpoints"];
   breakWindows: ExamBreakWindow[];
   totalStationTimeSeconds: number;

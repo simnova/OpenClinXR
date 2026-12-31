@@ -31,6 +31,7 @@ import { SeedExamReadinessBoundaryPanel } from "@ui-route-admin-lib/review-promo
 import { RuntimeSelectionReviewPacketPanel } from "@ui-route-admin-lib/review-promotion";
 import { FacultyEncounterBundlePromotionHost } from "./encounter-bundle-promotion/index.js";
 import { ExamFormRehearsalPanel } from "./exam-form-rehearsal-panel.js";
+import { ExamLibraryCoverage } from "./exam-library-coverage.js";
 import { BlueprintCoveragePanel } from "@ui-route-admin-lib/blueprint-coverage";
 import { buildSeedBlueprintCoverageInput } from "./seed-blueprint-coverage-input.js";
 
@@ -480,6 +481,8 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
       {blueprintCoverageInput ? (
         <BlueprintCoveragePanel input={blueprintCoverageInput} readOnly />
       ) : null}
+
+      <ExamLibraryCoverage coverage={state.stationRunQueue.coverage} />
 
       {snapshotState.status === "saved" ? <Alert type="success" title="Review snapshot saved" description={snapshotState.snapshotId} showIcon /> : null}
       {snapshotState.status === "error" ? <Alert type="error" title="Review snapshot failed" description={snapshotState.message} showIcon /> : null}
