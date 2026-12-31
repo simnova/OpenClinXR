@@ -99,7 +99,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
       blueprint,
       scenarios: approvedSelected,
     });
-    await persistence.saveExamForm?.(form);
+    await persistence.saveExamForm?.({ ...form, blueprint });
     return context.json(form, 201);
   });
 

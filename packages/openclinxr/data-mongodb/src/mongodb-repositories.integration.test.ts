@@ -953,7 +953,11 @@ describe("MongoDB memory repositories", () => {
       scenarios: [scenario],
     });
 
-    await sink.saveExamForm(form);
+    const snapshot = { ...form, blueprint: createDefaultClinicalSkillsBlueprint() };
+    await sink.saveExamForm(snapshot);
+    const restarted = createMongoApiPersistenceSink(context.db);
+    await expect(restarted.getExamForm(form.examFormId)).resolves.toEqual(snapshot);
+    await expect(restarted.getExamForm("absent")).resolves.toBeUndefined();
     await sink.saveTraceEvents("run_sink", [trace(0, "station_started", "run_sink"), trace(1, "ecg_request", "run_sink")]);
     await sink.saveTraceEvents("run_sink", [trace(0, "station_started", "run_sink"), trace(1, "ecg_request", "run_sink"), trace(2, "team_communication", "run_sink")]);
     const patientNote = reviewPacket.patientNote;

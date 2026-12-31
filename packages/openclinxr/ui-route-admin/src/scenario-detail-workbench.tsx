@@ -1,3 +1,4 @@
+import { useExamRoom } from "./use-exam-room.js";
 import { createContext, useContext, type ReactElement, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { Alert, Button, Space, Spin, Tag, Typography } from "antd";
@@ -176,6 +177,7 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
     actions: { setState },
     meta: { controlPlaneClient },
   } = useScenarioDetailWorkbenchContext();
+  const wsUrl = useExamRoom(controlPlaneClient.getExamRoom);
   const { scenarioId = "" } = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -660,7 +662,7 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
         clinicalPediatricianRequired={(caseActors ?? []).some((actor) => actor.age !== null && actor.age < 18)}
         assetsNotPrepared={assetsNotPrepared}
         builtBundleLine={facultyCase === undefined ? undefined : facultyCase.builtBundleIdentity ? `Build being approved: ${facultyCase.builtBundleIdentity}` : "No complete build is built for this case yet, so approving now records only the case text and learners cannot play it."}
-        xrBaseUrl={xrBaseUrl}
+        xrBaseUrl={xrBaseUrl} wsUrl={wsUrl}
         {...(facultyCaseError !== undefined ? { decisionFormsDisabledReason: facultyCaseError.reason } : {})}
         submitScenarioReview={(input) => controlPlaneClient.submitScenarioReview(input)}
         listScenarioReviewDecisions={(input) => controlPlaneClient.listScenarioReviewDecisions(input)}

@@ -19,10 +19,14 @@ export class MongoExamFormRepository {
     await this.collection.createIndex({ blueprintId: 1, status: 1 });
   }
 
+  async get(examFormId: string): Promise<ExamForm | undefined> {
+    return (await this.collection.findOne({ examFormId }, { projection: { _id: 0 } })) ?? undefined;
+  }
+
   async save(form: ExamForm): Promise<void> {
-    await this.collection.updateOne(
+    await this.collection.replaceOne(
       { examFormId: form.examFormId },
-      { $set: form },
+      form,
       { upsert: true },
     );
   }

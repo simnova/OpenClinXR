@@ -22,7 +22,7 @@ import {
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
-import { denyIfCannotReadStationRun, isExamForm } from "../api-route-support.js";
+import { denyIfCannotReadStationRun, parseApprovedForm } from "../api-route-support.js";
 import { isRecord, stripLearnerBranchScheduling } from "../api-support.js";
 import { examClockContract, examNow, examStepTimes } from "./assembled-exam-clock.js";
 import type { ApiAppVariables } from "../api-types.js";
@@ -440,22 +440,6 @@ function bindStations(
     });
   }
   return stations;
-}
-
-function parseApprovedForm(value: unknown): ExamForm | undefined {
-  if (!isExamForm(value) || typeof value.blueprintId !== "string" || value.blueprintId.trim().length === 0) {
-    return undefined;
-  }
-  if (value.status !== "ready_for_review" || value.coverage?.stationCount?.ok !== true) {
-    return undefined;
-  }
-  if (!Array.isArray(value.assemblyIssues) || value.assemblyIssues.length > 0) {
-    return undefined;
-  }
-  if (value.stationRefs.length === 0) {
-    return undefined;
-  }
-  return value;
 }
 
 function parseTimingPlan(value: unknown, form: ExamForm): ExamTimingPlan | undefined {
