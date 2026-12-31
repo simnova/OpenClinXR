@@ -44,6 +44,8 @@ describe("agentic-hook-runner path-scoped architecture", () => {
       // binary-shaped (hair-tgt2 carried 10.6 GB of npz), so the step cannot be
       // path-scoped and must run before anything else.
       "Large-file / .env / .bak guard",
+      // Unconditional: a token can be pasted into any kind of file.
+      "Staged secrets (SonarQube CLI)",
       "Integrate gate (land path only)",
       "OpenClaw drift check",
       "Agent coordination alignment",
