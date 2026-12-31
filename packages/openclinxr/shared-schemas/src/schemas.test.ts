@@ -6,7 +6,9 @@ import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncoun
  * card nested as the scenario's only actor, every other field valid (the
  * approved shape from the first case below), so ok/not-ok is the card's.
  */
-function validateActorCardAsScenario(actorCard: unknown) {
+const NURSE_EVENT = { eventId: "nurse_vitals_change", atSecond: 420, actorId: "nurse_maria_alvarez_v1", tag: "vitals_review" };
+
+function validateActorCardAsScenario(actorCard: unknown, eventSchedule: unknown[] = [NURSE_EVENT]) {
   return validateScenario({
     scenarioId: "ed_chest_pain_priority_v1",
     version: 1,
@@ -21,7 +23,7 @@ function validateActorCardAsScenario(actorCard: unknown) {
     clinicalObjectives: ["Recognize possible ACS", "Escalate care"],
     actors: [actorCard],
     requiredTraceTags: ["ecg_request"],
-    eventSchedule: [{ eventId: "nurse_vitals_change", atSecond: 420, actorId: "nurse_maria_alvarez_v1", tag: "vitals_review" }],
+    eventSchedule,
     reviewRubric: [{ rubricId: "urgent_recognition", label: "Urgent recognition", requiredTraceTags: ["ecg_request"] }],
     governance: {
       scoreUseLabel: "formative_local_only",
@@ -73,6 +75,16 @@ describe("OpenClinXR shared schemas", () => {
     });
 
     expect(result.ok).toBe(true);
+  });
+
+  it("names each event id used twice, whatever the times, and accepts different ids at one second", () => {
+    const actor = { actorId: "patient_robert_hayes_v1", role: "patient", displayName: "Robert Hayes" };
+    const later = { ...NURSE_EVENT, atSecond: 600 };
+    expect(validateActorCardAsScenario(actor, [NURSE_EVENT, later, later])).toEqual({
+      ok: false,
+      errors: ['Two scheduled events share the id "nurse_vitals_change". Give each event its own id.'],
+    });
+    expect(validateActorCardAsScenario(actor, [NURSE_EVENT, { ...NURSE_EVENT, eventId: "nurse_returns" }]).ok).toBe(true);
   });
 
   it("CH5: an actor placement may state the chair they sit beside (besideActorId)", () => {

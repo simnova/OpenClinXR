@@ -9,6 +9,7 @@ import {
   STEP2CS_STATION_COUNT,
   selectExamStationScenarios,
 } from "@openclinxr/exam-assembly";
+import { hasFacultyAccess } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import {
   runAssembledExam,
@@ -59,6 +60,9 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
   });
 
   app.post(routeById("create-step2cs-seed-station-run-queue-snapshot").path, async (context) => {
+    if (!hasFacultyAccess(context.get("identity"))) {
+      return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
+    }
     const body = (await readJsonBody(context)) as {
       snapshotId?: unknown;
       createdAt?: unknown;
@@ -72,6 +76,10 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
   });
 
   app.post(routeById("create-exam-form").path, async (context) => {
+    // Saving under an existing id replaces that exam, so a learner must never reach this.
+    if (!hasFacultyAccess(context.get("identity"))) {
+      return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
+    }
     // Multi-station pilot form from the assembly pool (not a hardcoded ED singleton).
     // Decisions (#108):
     // - Optional body.stationCount; default STEP2CS_STATION_COUNT (12).

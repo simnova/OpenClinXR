@@ -131,9 +131,10 @@ describe("factoryRecipe never reaches learners (F1 sentinel)", () => {
       expect(text, label).not.toContain("factoryRecipe");
     }
 
+    // Faculty make the form; learners sit it, so it carries no picks either.
     const form = await app.request(routeById("create-exam-form").path, {
       method: "POST",
-      headers: learnerHeaders(),
+      headers: facultyHeaders(),
       body: JSON.stringify({ examFormId: "form_f1_sentinel", stationCount: 2 }),
     });
     const formText = await form.text();

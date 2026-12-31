@@ -94,6 +94,13 @@ export function validateAssetManifest(value: unknown): ValidationResult {
 }
 
 
+/** An event is delivered once per id, so of two events sharing one the learner would miss the later. */
+function repeatedEventIdErrors(scenario: { eventSchedule: { eventId: string }[] }): string[] {
+  const ids = scenario.eventSchedule.map((event) => event.eventId);
+  const repeated = new Set(ids.filter((id, index) => ids.indexOf(id) !== index));
+  return [...repeated].map((id) => `Two scheduled events share the id "${id}". Give each event its own id.`);
+}
+
 export function validateScenario(value: unknown): ValidationResult {
   // U6: plain-word clinical content errors (blank lines, implausible vitals)
   // are reported before structural schema noise so the author reads a
@@ -105,6 +112,11 @@ export function validateScenario(value: unknown): ValidationResult {
   const structural = validateWith(scenarioValidator, value);
   if (!structural.ok) {
     return structural;
+  }
+
+  const repeatedEvents = repeatedEventIdErrors(value as { eventSchedule: { eventId: string }[] });
+  if (repeatedEvents.length > 0) {
+    return { ok: false, errors: repeatedEvents };
   }
 
   const recipeErrors = factoryRecipeSemanticErrors(value);
