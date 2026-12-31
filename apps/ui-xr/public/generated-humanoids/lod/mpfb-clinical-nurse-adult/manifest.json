@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-clinical-nurse-adult.glb",
-    "bytes": 86230476,
-    "sha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618"
+    "bytes": 77084924,
+    "sha256": "e6ec3ee63174b695d163ffd8629af4c7e33b33b558abe1b3d7e5f4ca9c9104d6"
   },
   "anatomyProfile": "mpfb-clinical-nurse-adult.profile",
   "tiers": {
@@ -25,8 +25,8 @@
       "url": "tiers/full.glb",
       "triangles": 175980,
       "mode": "source",
-      "bytes": 86230476,
-      "sha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618"
+      "bytes": 77084924,
+      "sha256": "e6ec3ee63174b695d163ffd8629af4c7e33b33b558abe1b3d7e5f4ca9c9104d6"
     }
   },
   "regions": {},

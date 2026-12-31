@@ -95,8 +95,8 @@
  ],
  "claimScope": "second_mpfb2_aisha_body_variant_for_peds_parent_not_readiness",
  "promotionGates": false,
- "outputSha256": "f9e9fb4ac663266c0d795b0c2971dfd777196a5985d693f00b142e079d25fafb",
- "outputBytes": 45405464,
+ "outputSha256": "98159368ea5e6f911c03b2a20e34a8388eab058a1688f2c8be24fb46e0f319ed",
+ "outputBytes": 44809720,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -1331,5 +1331,14 @@
   "note": ""
  },
  "licenceNoticeWrittenAt": "2026-12-16T07:27:34.992Z",
- "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
+ "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
+  "unusedImagesRemoved": {
+    "inputSha256": "f9e9fb4ac663266c0d795b0c2971dfd777196a5985d693f00b142e079d25fafb",
+    "images": [
+      {
+        "name": "mat_makeclothes_library_toigo_t_shirt_palette_renorm",
+        "bytes": 595405
+      }
+    ]
+  }
 }

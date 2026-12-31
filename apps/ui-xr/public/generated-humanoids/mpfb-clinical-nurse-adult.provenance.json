@@ -70,8 +70,8 @@
  "claimScope": "nurse_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_toigo_blunt_bob_kept",
  "promotionGates": false,
  "generatedAt": "2026-09-12T09:29:57.027Z",
- "outputSha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618",
- "outputBytes": 86230476,
+ "outputSha256": "e6ec3ee63174b695d163ffd8629af4c7e33b33b558abe1b3d7e5f4ca9c9104d6",
+ "outputBytes": 77084924,
  "byteLineage": {
   "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
   "preImageSha256": "0213a0a3116c85fc3d3eea0cfd0439cd8002f56e0a6b07f215361a123427d7a9",
@@ -6974,5 +6974,26 @@
    "colour": "#927a5e",
    "cxrhairBytes": 1160692
   }
- }
+ },
+  "unusedImagesRemoved": {
+    "inputSha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618",
+    "images": [
+      {
+        "name": "ScrubsMain_Pants_BaseColor_Utility - sRGB - Texture.png",
+        "bytes": 4201396
+      },
+      {
+        "name": "Scrubs_Main_BaseColor_Utility - sRGB - Texture.png",
+        "bytes": 4516169
+      },
+      {
+        "name": "ed_chest_pain_nurse_adult-curv-cav-1024",
+        "bytes": 235681
+      },
+      {
+        "name": "vitruvian-pore-detail-normal-256",
+        "bytes": 191439
+      }
+    ]
+  }
 }

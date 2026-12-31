@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-peds-patient-child.glb",
-    "bytes": 61408452,
-    "sha256": "6216e274dd7913b8277bb7b7a7ffdcb8afa297943a8fa395cb22d7dd2b174740"
+    "bytes": 60840004,
+    "sha256": "8e8ce37bc28e4c309de51995f7d05c6ec3cd6a6416411c1956e31c439c5a1ccc"
   },
   "anatomyProfile": "mpfb-peds-patient-child.profile",
   "tiers": {
@@ -25,8 +25,8 @@
       "url": "tiers/full.glb",
       "triangles": 166108,
       "mode": "source",
-      "bytes": 61408452,
-      "sha256": "6216e274dd7913b8277bb7b7a7ffdcb8afa297943a8fa395cb22d7dd2b174740"
+      "bytes": 60840004,
+      "sha256": "8e8ce37bc28e4c309de51995f7d05c6ec3cd6a6416411c1956e31c439c5a1ccc"
     }
   },
   "regions": {},

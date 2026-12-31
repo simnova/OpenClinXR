@@ -2,7 +2,8 @@
 // rebuild-shipped.mjs <stem> [<stem> ...]: regenerate a shipped body-LOD catalog after its cast GLB is re-shipped.
 //   pnpm lod:rebuild mpfb-peds-nurse-kevin
 //   pnpm lod:rebuild -- --quest mpfb-peds-nurse-kevin
-// Reads apps/ui-xr/public/generated-humanoids/<stem>.glb, writes the tier profile with cast-profile.mjs, builds
+//   pnpm lod:rebuild -- --source-only mpfb-peds-nurse-kevin   (only removes unused images; the smaller copies stay as they ship)
+// Removes images no material uses from apps/ui-xr/public/generated-humanoids/<stem>.glb, then writes the tier profile with cast-profile.mjs, builds
 // with build.mjs, and replaces lod/<stem>/{manifest.json,tiers/room.glb,tiers/approach.glb}. The full tier is the
 // shipped GLB itself and is not copied. The source and both tiers are then ingested into the asset store. Re-run the visual gate if the actor's geometry changed shape.
 // The default rebuild keeps every texture at source resolution (textureMax 0): rendering runs
@@ -25,22 +26,32 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pruneShipped } from "./prune-shipped.mjs";
 
 const station = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = resolve(station, "../../../..");
 const humanoids = join(repo, "apps/ui-xr/public/generated-humanoids");
 const argv = process.argv.slice(2);
 const questOnly = argv.includes("--quest") || argv.includes("--quest-variants");
-const stems = argv.filter((arg) => arg !== "--quest" && arg !== "--quest-variants" && !arg.startsWith("-"));
-if (!stems.length) throw new Error("usage: pnpm lod:rebuild [-- --quest] <stem> [<stem> ...]");
+const sourceOnly = argv.includes("--source-only");
+if (sourceOnly && questOnly) throw new Error("--source-only and --quest exclude each other");
+const stems = argv.filter((arg) => !arg.startsWith("-"));
+if (!stems.length) throw new Error("usage: pnpm lod:rebuild [-- --quest | --source-only] <stem> [<stem> ...]");
 const RECIPE = [
   "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
   "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
   "packages/openclinxr/stations/humanoid-lod/build.mjs",
 ];
+const ingest = (...paths) =>
+  execFileSync(process.execPath, ["--import", "tsx", join(repo, "tools/openclinxr/asset-store/runtime-assets.ts"), "ingest", ...paths], { cwd: repo, stdio: "inherit" });
 for (const stem of stems) {
   const source = join(humanoids, `${stem}.glb`);
   if (!existsSync(source)) throw new Error(`${source} does not exist; run pnpm assets:materialize`);
+  if (!questOnly) console.log(`lod:rebuild ${stem}: unused images removed`, pruneShipped(humanoids, stem));
+  if (sourceOnly) {
+    ingest(relative(repo, source));
+    continue;
+  }
   const work = mkdtempSync(join(tmpdir(), `lod-${stem}-`));
   try {
     const profile = join(work, `${stem}.profile.json`);
@@ -52,8 +63,6 @@ for (const stem of stems) {
     const target = join(humanoids, "lod", stem);
     mkdirSync(join(target, "tiers"), { recursive: true });
     const rel = (file) => relative(repo, file);
-    const ingest = (...paths) =>
-      execFileSync("pnpm", ["exec", "tsx", join(repo, "tools/openclinxr/asset-store/runtime-assets.ts"), "ingest", ...paths], { cwd: repo, stdio: "inherit" });
     if (questOnly) {
       for (const tier of ["room", "approach"]) {
         copyFileSync(join(work, `catalog/tiers/${tier}.glb`), join(target, `tiers/${tier}.quest.glb`));

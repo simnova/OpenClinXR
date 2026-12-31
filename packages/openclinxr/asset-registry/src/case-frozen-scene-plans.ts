@@ -78,24 +78,24 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "senior_resident_ward_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
-          "assetSha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21",
-          "byteCount": 46372692
+          "assetSha256": "e5653eded8982a73b08fec55b6dd55ca7127923acb5d9085701d41d3d1d9f237",
+          "byteCount": 46260212
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:ward_nurse_patel_v1",
           "kind": "actor",
           "contentId": "ward_nurse_patel_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
-          "assetSha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618",
-          "byteCount": 86230476
+          "assetSha256": "e6ec3ee63174b695d163ffd8629af4c7e33b33b558abe1b3d7e5f4ca9c9104d6",
+          "byteCount": 77084924
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:daughter_lena_ellis_v1",
           "kind": "actor",
           "contentId": "daughter_lena_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-          "assetSha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a",
-          "byteCount": 95995136
+          "assetSha256": "fa03900e8e209bfc96c1a9e631335e4bda3d6d41f7931f2e19e26dc5c164e522",
+          "byteCount": 70297380
         }
       ],
       "revisions": {
@@ -167,11 +167,11 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
       "dialogueTurnIds": [
         "turn-001"
       ],
-      "planRevision": "plan-v1-696e2d078e2e2d6b4a3bec441b5a0679",
+      "planRevision": "plan-v1-d21e484fe97dfef018954a7813ba9ed2",
       "acknowledgment": {
         "acknowledgedBy": "scene_closure_build_time_freeze",
         "acknowledgedAtIso": "2026-09-10T00:05:00.000Z",
-        "acknowledgedPlanRevision": "plan-v1-696e2d078e2e2d6b4a3bec441b5a0679"
+        "acknowledgedPlanRevision": "plan-v1-d21e484fe97dfef018954a7813ba9ed2"
       }
     }
   } as Record<string, DurableAcceptedScenePlanRecord>);

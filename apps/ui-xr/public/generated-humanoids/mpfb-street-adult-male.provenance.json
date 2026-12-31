@@ -89,8 +89,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-10T21:58:00Z",
- "outputSha256": "fd531976a5f6cfc185e3042468d2b4c22de2a0e99ecde3f658721288b9da5ddc",
- "outputBytes": 70513680,
+ "outputSha256": "ad95d91d1651dd1e27c66568a7531c6d46a11be65b7046d1d10ee13c04f72196",
+ "outputBytes": 69361604,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -7620,5 +7620,22 @@
   }
  },
  "licenceNoticeWrittenAt": "2026-12-16T07:27:35.115Z",
- "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
+ "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
+  "unusedImagesRemoved": {
+    "inputSha256": "fd531976a5f6cfc185e3042468d2b4c22de2a0e99ecde3f658721288b9da5ddc",
+    "images": [
+      {
+        "name": "T-shirt_basic.png",
+        "bytes": 744895
+      },
+      {
+        "name": "adult_male_street_casual-curv-cav-1024",
+        "bytes": 215099
+      },
+      {
+        "name": "vitruvian-pore-detail-normal-256",
+        "bytes": 191439
+      }
+    ]
+  }
 }

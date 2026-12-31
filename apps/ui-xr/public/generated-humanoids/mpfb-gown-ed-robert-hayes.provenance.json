@@ -4964,8 +4964,8 @@
   "2026-11-05 st-vitbody3 r2: post-export skin-shade carrier repack via repack_skin_shade.py; face strength 0.15 (st-vitbody3 r4 sweep pick 0.15/0.25/0.35/0.5, CEO 1:1 grade 2026-11-06), body strength 0.3; curvature 3cb623f1ebb2aa42a1cf966d6ae1226e64c89e1c056f17b190becb0ab96dc4a6, cavity aaee080b58c466eb744ae333e091c90c3186b2042f2e71488b7e8c0a8a412712; geometry, rig, garments, eyes, and animations unchanged."
  ],
  "optimizationMode": "meshopt_decimated_post_blender_glb (carried over from input)",
- "outputBytes": 57084876,
- "outputSha256": "ef8656b572f8afc81bb12c2854ddaa56e8e9e72357b0b2ff6e6255fc7bb7fd4c",
+ "outputBytes": 56986268,
+ "outputSha256": "c5bf9a6ba9a1469bd2e612d1fe287792122612dc096a3d6b7477ca6e7abb55b2",
  "promotionStatus": "candidate_not_promoted__needs_parent_visual_acceptance_and_root_full_suite",
  "realismGrade": "not_graded",
  "scenarioId": "ed_chest_pain_priority_v1",
@@ -11692,5 +11692,14 @@
   "license": "CC0",
   "maps": "albedo,normal,roughness",
   "size": 2048
- }
+ },
+  "unusedImagesRemoved": {
+    "inputSha256": "ef8656b572f8afc81bb12c2854ddaa56e8e9e72357b0b2ff6e6255fc7bb7fd4c",
+    "images": [
+      {
+        "name": "openclinxr_real_garment_hospital_gown_phenotype_L0.001_palette_weave",
+        "bytes": 98418
+      }
+    ]
+  }
 }

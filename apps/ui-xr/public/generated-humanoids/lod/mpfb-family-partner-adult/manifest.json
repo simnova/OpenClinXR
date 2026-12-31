@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-family-partner-adult.glb",
-    "bytes": 95995136,
-    "sha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a"
+    "bytes": 70297380,
+    "sha256": "fa03900e8e209bfc96c1a9e631335e4bda3d6d41f7931f2e19e26dc5c164e522"
   },
   "anatomyProfile": "mpfb-family-partner-adult.profile",
   "tiers": {
@@ -25,8 +25,8 @@
       "url": "tiers/full.glb",
       "triangles": 172370,
       "mode": "source",
-      "bytes": 95995136,
-      "sha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a"
+      "bytes": 70297380,
+      "sha256": "fa03900e8e209bfc96c1a9e631335e4bda3d6d41f7931f2e19e26dc5c164e522"
     }
   },
   "regions": {},

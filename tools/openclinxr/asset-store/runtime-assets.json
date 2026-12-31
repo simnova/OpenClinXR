@@ -475,25 +475,25 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
-      "sha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618",
-      "bytes": 86230476,
-      "gitBlob": "dc9af0c0c31224e56d96ad22f8a4d631b8fd949b",
+      "sha256": "e6ec3ee63174b695d163ffd8629af4c7e33b33b558abe1b3d7e5f4ca9c9104d6",
+      "bytes": 77084924,
+      "gitBlob": "e551daaef7433ed1036ce6396284aa42604186cb",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.provenance.json",
       "recipe": []
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
-      "sha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21",
-      "bytes": 46372692,
-      "gitBlob": "5f93b5b49d90c2478c5b7d109003f336cf30322d",
+      "sha256": "e5653eded8982a73b08fec55b6dd55ca7127923acb5d9085701d41d3d1d9f237",
+      "bytes": 46260212,
+      "gitBlob": "87356e41e47f70745623a1d667e2eaaf9893c3de",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.provenance.json",
       "recipe": []
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-      "sha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a",
-      "bytes": 95995136,
-      "gitBlob": "e6a60937a139e1b922266dfa8f78235d5475ab5b",
+      "sha256": "fa03900e8e209bfc96c1a9e631335e4bda3d6d41f7931f2e19e26dc5c164e522",
+      "bytes": 70297380,
+      "gitBlob": "87e677736c235db7812e3290e85b3745f112a51c",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.provenance.json",
       "recipe": []
     },
@@ -507,9 +507,9 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.glb",
-      "sha256": "ef8656b572f8afc81bb12c2854ddaa56e8e9e72357b0b2ff6e6255fc7bb7fd4c",
-      "bytes": 57084876,
-      "gitBlob": "6eec4a8752b842c9ea9a24611ec0c4c667bd835c",
+      "sha256": "c5bf9a6ba9a1469bd2e612d1fe287792122612dc096a3d6b7477ca6e7abb55b2",
+      "bytes": 56986268,
+      "gitBlob": "11c439537373809128d4085a6d13220ed09cb63d",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.provenance.json",
       "recipe": []
     },
@@ -523,41 +523,41 @@
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb",
-      "sha256": "7892ca585babbd611656a280d1b7b90acf2517d40a4c890428d96f02fd4376c4",
-      "bytes": 74013684,
-      "gitBlob": "8191df25b9c99d7bb2d5c7a992e60375e2de7529",
+      "sha256": "bf48a9f1c2b22c4facef48564a7fb7aeab7d53b6a00418cc2710c8f5621fbaae",
+      "bytes": 73268460,
+      "gitBlob": "533e8a1f512c937a548692d73892cf1bd4329b44",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.provenance.json",
       "recipe": []
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
-      "sha256": "8a41460b4fa7c58d509b80225694d8b179ce0f28eee15113f44b24e117638433",
-      "bytes": 70260132,
-      "gitBlob": "b2d6ad8ca66bf32a0adac9012e862d28de3c5149",
+      "sha256": "4f87441bff5a0dffd6697b5c0e592a3fbe6c97df5294e5fe1a93896c17c43d3f",
+      "bytes": 61120852,
+      "gitBlob": "21110f53f91ff49f4db8312536ba0232d75da5fc",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.provenance.json",
       "recipe": []
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb",
-      "sha256": "f9e9fb4ac663266c0d795b0c2971dfd777196a5985d693f00b142e079d25fafb",
-      "bytes": 45405464,
-      "gitBlob": "ad53e8144bbbc7dd947eb3401b7b6c2fb307d94e",
+      "sha256": "98159368ea5e6f911c03b2a20e34a8388eab058a1688f2c8be24fb46e0f319ed",
+      "bytes": 44809720,
+      "gitBlob": "2b5526dc31fb493824c66a785748a9d8d5f48a9a",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.provenance.json",
       "recipe": []
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.glb",
-      "sha256": "6216e274dd7913b8277bb7b7a7ffdcb8afa297943a8fa395cb22d7dd2b174740",
-      "bytes": 61408452,
-      "gitBlob": "e4d81d482decaf7d146f58bab14a65153d24f41c",
+      "sha256": "8e8ce37bc28e4c309de51995f7d05c6ec3cd6a6416411c1956e31c439c5a1ccc",
+      "bytes": 60840004,
+      "gitBlob": "bb2d1358c714d8bee07874ed22e4fcfda388af73",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.provenance.json",
       "recipe": []
     },
     {
       "path": "apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
-      "sha256": "fd531976a5f6cfc185e3042468d2b4c22de2a0e99ecde3f658721288b9da5ddc",
-      "bytes": 70513680,
-      "gitBlob": "fa1219b64d2afbf6b37a77260bdd74673aa9e025",
+      "sha256": "ad95d91d1651dd1e27c66568a7531c6d46a11be65b7046d1d10ee13c04f72196",
+      "bytes": 69361604,
+      "gitBlob": "46e0dc71158c8baa947965089ebd9bb6067b046a",
       "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.provenance.json",
       "recipe": []
     },

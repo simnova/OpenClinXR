@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-peds-nurse-kevin.glb",
-    "bytes": 70260132,
-    "sha256": "8a41460b4fa7c58d509b80225694d8b179ce0f28eee15113f44b24e117638433"
+    "bytes": 61120852,
+    "sha256": "4f87441bff5a0dffd6697b5c0e592a3fbe6c97df5294e5fe1a93896c17c43d3f"
   },
   "anatomyProfile": "mpfb-peds-nurse-kevin.profile",
   "tiers": {
@@ -25,8 +25,8 @@
       "url": "tiers/full.glb",
       "triangles": 206304,
       "mode": "source",
-      "bytes": 70260132,
-      "sha256": "8a41460b4fa7c58d509b80225694d8b179ce0f28eee15113f44b24e117638433"
+      "bytes": 61120852,
+      "sha256": "4f87441bff5a0dffd6697b5c0e592a3fbe6c97df5294e5fe1a93896c17c43d3f"
     }
   },
   "regions": {},

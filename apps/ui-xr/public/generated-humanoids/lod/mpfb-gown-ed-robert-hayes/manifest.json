@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-gown-ed-robert-hayes.glb",
-    "bytes": 57084876,
-    "sha256": "ef8656b572f8afc81bb12c2854ddaa56e8e9e72357b0b2ff6e6255fc7bb7fd4c"
+    "bytes": 56986268,
+    "sha256": "c5bf9a6ba9a1469bd2e612d1fe287792122612dc096a3d6b7477ca6e7abb55b2"
   },
   "anatomyProfile": "mpfb-gown-ed-robert-hayes.profile",
   "tiers": {
@@ -25,8 +25,8 @@
       "url": "tiers/full.glb",
       "triangles": 43666,
       "mode": "source",
-      "bytes": 57084876,
-      "sha256": "ef8656b572f8afc81bb12c2854ddaa56e8e9e72357b0b2ff6e6255fc7bb7fd4c"
+      "bytes": 56986268,
+      "sha256": "c5bf9a6ba9a1469bd2e612d1fe287792122612dc096a3d6b7477ca6e7abb55b2"
     }
   },
   "regions": {},

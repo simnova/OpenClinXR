@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-street-adult-male.glb",
-    "bytes": 70513680,
-    "sha256": "fd531976a5f6cfc185e3042468d2b4c22de2a0e99ecde3f658721288b9da5ddc"
+    "bytes": 69361604,
+    "sha256": "ad95d91d1651dd1e27c66568a7531c6d46a11be65b7046d1d10ee13c04f72196"
   },
   "anatomyProfile": "mpfb-street-adult-male.profile",
   "tiers": {
@@ -25,8 +25,8 @@
       "url": "tiers/full.glb",
       "triangles": 202748,
       "mode": "source",
-      "bytes": 70513680,
-      "sha256": "fd531976a5f6cfc185e3042468d2b4c22de2a0e99ecde3f658721288b9da5ddc"
+      "bytes": 69361604,
+      "sha256": "ad95d91d1651dd1e27c66568a7531c6d46a11be65b7046d1d10ee13c04f72196"
     }
   },
   "regions": {},

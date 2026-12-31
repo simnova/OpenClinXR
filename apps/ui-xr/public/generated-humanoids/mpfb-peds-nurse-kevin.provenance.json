@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "8a41460b4fa7c58d509b80225694d8b179ce0f28eee15113f44b24e117638433",
- "outputBytes": 70260132,
+ "outputSha256": "4f87441bff5a0dffd6697b5c0e592a3fbe6c97df5294e5fe1a93896c17c43d3f",
+ "outputBytes": 61120852,
  "licenceNoticeWrittenAt": "2026-12-16T00:26:45.254Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -7129,5 +7129,26 @@
    "colour": "#5a4534",
    "cxrhairBytes": 1194772
   }
- }
+ },
+  "unusedImagesRemoved": {
+    "inputSha256": "8a41460b4fa7c58d509b80225694d8b179ce0f28eee15113f44b24e117638433",
+    "images": [
+      {
+        "name": "ScrubsMain_Pants_BaseColor_Utility - sRGB - Texture.png",
+        "bytes": 4201396
+      },
+      {
+        "name": "Scrubs_Main_BaseColor_Utility - sRGB - Texture.png",
+        "bytes": 4516169
+      },
+      {
+        "name": "peds_nurse_kevin-curv-cav-1024",
+        "bytes": 229379
+      },
+      {
+        "name": "vitruvian-pore-detail-normal-256",
+        "bytes": 191439
+      }
+    ]
+  }
 }

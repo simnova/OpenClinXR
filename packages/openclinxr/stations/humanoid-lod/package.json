@@ -15,7 +15,7 @@
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "build": "cellix-tsc --build",
     "test": "vitest run --root . && node --test room/*.test.mjs",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/cast-profile.test.ts src/catalog.test.ts src/no-lower-body-lod-tier-carries-more-triangles.test.ts src/no-lower-body-lod-tier-pokes-more-skin-through-cloth.test.ts"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/cast-profile.test.ts src/catalog.test.ts src/no-lower-body-lod-tier-carries-more-triangles.test.ts src/no-lower-body-lod-tier-pokes-more-skin-through-cloth.test.ts src/no-shipped-person-carries-an-unused-image.test.ts"
   },
   "dependencies": {
     "@station-humanoid-lod-lib/cast-profile": "workspace:*",

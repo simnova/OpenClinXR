@@ -70,8 +70,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a",
- "outputBytes": 95995136,
+ "outputSha256": "fa03900e8e209bfc96c1a9e631335e4bda3d6d41f7931f2e19e26dc5c164e522",
+ "outputBytes": 70297380,
  "byteLineage": {
   "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
   "preImageSha256": "43994c936945060eeab1b362b6b2c4411668679bda90462040f5b0db772cda45",
@@ -7896,5 +7896,30 @@
   "store": "/Volumes/files/openclinxr-assets/store/cast-age-fix-2026-12-15",
   "note": "guide age corrected 48 -> 34 to match the case (ed-chest-pain-mod.ts spouse_anna_hayes_v1 phenotype.age 34); after the walk bind: apply_hair_material_maps.py (case hair_color black) and repack_skin_shade.py (the walk graft drops OPENCLINXR_skin_shade)",
   "droppedStages": "the rebuild replays only the stages above; earlier size-only stages (meshopt simplify, teeth decimate, face-preserving decimation) and stages whose defect the new bake does not carry (collar/V-neck unhide, facelock graft, chest-anchor separation and rebind) are not replayed; neckline, collar, face seam and mouth were graded against the previous shipped GLB"
- }
+ },
+  "unusedImagesRemoved": {
+    "inputSha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a",
+    "images": [
+      {
+        "name": "BakedHairNORMAL",
+        "bytes": 10260549
+      },
+      {
+        "name": "openclinxr_fitted_hair_toigo_curled_under_bob_mpfb_ed_chest_pain_spouse_adult_mat_case_hair_colour",
+        "bytes": 14263243
+      },
+      {
+        "name": "T-shirt_basic.png",
+        "bytes": 744895
+      },
+      {
+        "name": "ed_chest_pain_spouse_adult-curv-cav-1024",
+        "bytes": 236591
+      },
+      {
+        "name": "vitruvian-pore-detail-normal-256",
+        "bytes": 191439
+      }
+    ]
+  }
 }
