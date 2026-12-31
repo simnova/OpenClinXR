@@ -69,6 +69,53 @@ function sampleExecution(overrides: Partial<ActorTurnExecution> = {}): ActorTurn
 }
 
 describe("review packet distinguishes plan from execution", () => {
+  it("orders timeline ties before renumbering duplicate sequences across shuffles", () => {
+    const touch = { sequence: 7, atSecond: 3, eventType: "clinical.touch.start" };
+    const events = [
+      { ...touch, actorId: "a", payload: { region: "arm" } },
+      { ...touch, actorId: "Z", payload: { eventId: "a", region: "ankle" } },
+      { ...touch, actorId: "Z", payload: { eventId: "Z", region: "wrist" } },
+      { ...touch, actorId: "Z", payload: { region: "knee" } },
+      { ...touch, actorId: "Z", payload: { region: "elbow" } },
+    ];
+    for (let seed = 0; seed < 16; seed++) {
+      const { timeline } = buildReviewPacket({
+        scenarioId: "ed_chest_pain_priority_v1",
+        stationRunId: "run_001",
+        requiredTraceTags: [],
+        facultyScoreDraft: { reviewerId: "faculty_001", status: "draft", comments: "" },
+        traceEvents: seededShuffle(events, seed),
+      });
+      expect(timeline.map((row) => row.sequence)).toEqual([0, 1, 2, 3, 4]);
+      expect(timeline.map((row) => row.actorId)).toEqual(["Z", "Z", "Z", "Z", "a"]);
+      expect(timeline.map((row) => row.summary)).toEqual(
+        ["elbow", "knee", "wrist", "ankle", "arm"].map((region) => expect.stringContaining(`at ${region}`)),
+      );
+    }
+  });
+
+  it("orders tied plans by actor, plan and turn IDs in code unit order across shuffles", () => {
+    const plans = [
+      samplePlan({ actorId: "Z", planId: "Z", turnId: "Z" }),
+      samplePlan({ actorId: "Z", planId: "Z", turnId: "a" }),
+      samplePlan({ actorId: "Z", planId: "a", turnId: "b" }),
+      samplePlan({ actorId: "a", planId: "A", turnId: "c" }),
+      samplePlan({ turnIndex: 1, actorId: "A" }),
+    ];
+    for (let seed = 0; seed < 16; seed++) {
+      const packet = buildReviewPacket({
+        scenarioId: "peds_asthma_parent_anxiety_v1",
+        stationRunId: "run_peds",
+        requiredTraceTags: [],
+        facultyScoreDraft: { reviewerId: "faculty_001", status: "draft", comments: "" },
+        traceEvents: seededShuffle(plans, seed).map((actorTurnPlan) => ({
+          atSecond: 20, eventType: "actor.turn.planned", payload: { actorTurnPlan },
+        })),
+      });
+      expect(packet.actorTurnReplays.map((replay) => replay.turnId)).toEqual(["Z", "a", "b", "c", TURN_ID]);
+    }
+  });
+
   it("(0) COUNTERWEIGHT: voice.audio.generated without execution keeps the known-good summary", () => {
     const packet = buildReviewPacket({
       scenarioId: "ed_chest_pain_priority_v1",
@@ -495,3 +542,32 @@ describe("review packet distinguishes plan from execution", () => {
     ]);
   });
 });
+
+/** mulberry32: a tiny deterministic PRNG, so the shuffle clause never touches Math.random. */
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Fisher-Yates over a copy, driven only by the seeded PRNG above. */
+function seededShuffle<T>(items: readonly T[], seed: number): T[] {
+  const shuffled = [...items];
+  const random = seededRandom(seed);
+  for (let lastUnshuffled = shuffled.length - 1; lastUnshuffled > 0; lastUnshuffled -= 1) {
+    const pick = Math.floor(random() * (lastUnshuffled + 1));
+    const picked = shuffled[pick];
+    const tail = shuffled[lastUnshuffled];
+    if (picked === undefined || tail === undefined) {
+      throw new Error("seededShuffle walked out of range");
+    }
+    shuffled[pick] = tail;
+    shuffled[lastUnshuffled] = picked;
+  }
+  return shuffled;
+}

@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "./compare-code-units.js";
 import { evaluateRequiredTraceTags } from "@openclinxr/domain";
 import { type PatientNote, type ReviewPacket, validateReviewPacket } from "@openclinxr/shared-schemas";
 import { authoredTurnReplayFromPayload, summarizeAuthoredTurnReplay } from "./authored-turn-replay.js";
@@ -129,8 +130,7 @@ export function buildReviewPacket(input: BuildReviewPacketInput): ReviewPacketWi
   const reviewTraceEvents = input.xrTraceInteractionEvidence
     ? [...input.traceEvents, xrTraceInteractionSummaryEvent(input.xrTraceInteractionEvidence)]
     : [...input.traceEvents];
-  const sortedTraceEvents = reviewTraceEvents.sort(compareTraceInputs);
-  const preserveInputSequences = hasUniqueExplicitSequences(sortedTraceEvents);
+  const preserveInputSequences = hasUniqueExplicitSequences(reviewTraceEvents);
   const unsafeEvents = input.traceEvents
     .map(unsafeEventLabel)
     .filter((eventType): eventType is string => Boolean(eventType));
@@ -139,6 +139,13 @@ export function buildReviewPacket(input: BuildReviewPacketInput): ReviewPacketWi
   const voiceAudioEvents = input.traceEvents.filter((event) => event.eventType === "voice.audio.generated");
   const lateTraceTagThresholds = input.timeCriticalTraceTagThresholds ?? {};
   const lateTraceTagSet = new Set(lateTraceTags(input.traceEvents, lateTraceTagThresholds));
+  const sortedTraceEvents = reviewTraceEvents
+    .map((event) => ({
+      ...event,
+      summary: summarizeTimelineEvent(event, lateTraceTagSet, lateTraceTagThresholds),
+    }))
+    .sort(compareTraceInputs);
+
   const packet: ReviewPacket = {
     stationRunId: input.stationRunId,
     scenarioId: input.scenarioId,
@@ -153,7 +160,7 @@ export function buildReviewPacket(input: BuildReviewPacketInput): ReviewPacketWi
       source: event.source ?? "unknown",
       ...(event.actorId ? { actorId: event.actorId } : {}),
       ...(event.tag ? { tag: event.tag } : {}),
-      summary: summarizeTimelineEvent(event, lateTraceTagSet, lateTraceTagThresholds),
+      summary: event.summary,
     })),
     traceQuality: {
       eventCount: reviewTraceEvents.length,
@@ -210,17 +217,18 @@ function hasUniqueExplicitSequences(events: readonly ReviewTraceInput[]): boolea
     && new Set(sequences).size === sequences.length;
 }
 
-function compareTraceInputs(left: ReviewTraceInput, right: ReviewTraceInput): number {
+type TimelineInput = ReviewTraceInput & { summary: string };
+
+function compareTraceInputs(left: TimelineInput, right: TimelineInput): number {
   return traceSequence(left) - traceSequence(right)
     || left.atSecond - right.atSecond
-    || compareOptionalString(left.eventType, right.eventType)
-    || compareOptionalString(left.source, right.source)
-    || compareOptionalString(left.actorId, right.actorId)
-    || compareOptionalString(left.tag, right.tag);
-}
-
-function compareOptionalString(left: string | undefined, right: string | undefined): number {
-  return (left ?? "").localeCompare(right ?? "");
+    || compareCodeUnits(left.eventType, right.eventType)
+    || compareCodeUnits(left.source, right.source)
+    || compareCodeUnits(left.actorId, right.actorId)
+    || compareCodeUnits(left.tag, right.tag)
+    || compareCodeUnits(payloadString(left.payload, "eventId"), payloadString(right.payload, "eventId"))
+    // Missing or repeated IDs can still produce different visible rows before renumbering.
+    || compareCodeUnits(left.summary, right.summary);
 }
 
 function lateTraceTags(traceEvents: readonly ReviewTraceInput[], thresholds: Readonly<Record<string, number>>): string[] {

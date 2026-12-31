@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "./compare-code-units.js";
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
 
 /**
@@ -228,18 +229,10 @@ function replyFactsFromPayload(
 }
 
 function compareReplayPlans(left: ActorTurnPlan, right: ActorTurnPlan): number {
-  if (left.turnIndex !== right.turnIndex) {
-    return left.turnIndex - right.turnIndex;
-  }
-  const actor = left.actorId.localeCompare(right.actorId);
-  if (actor !== 0) {
-    return actor;
-  }
-  const plan = left.planId.localeCompare(right.planId);
-  if (plan !== 0) {
-    return plan;
-  }
-  return left.turnId.localeCompare(right.turnId);
+  return left.turnIndex - right.turnIndex
+    || compareCodeUnits(left.actorId, right.actorId)
+    || compareCodeUnits(left.planId, right.planId)
+    || compareCodeUnits(left.turnId, right.turnId);
 }
 
 function stripPrivatePayloadKeys(value: unknown): unknown {
