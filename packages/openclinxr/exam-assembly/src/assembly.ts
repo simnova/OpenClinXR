@@ -33,7 +33,7 @@ import type {
   ExamAssemblyPersistenceSink,
   CreateExamStationRunQueueSnapshotInput,
 } from "@exam-assembly-lib/exam-form-types";
-import { selectExamStationScenarios, STEP2CS_STATION_COUNT } from "./station-selection.js";
+import { selectExamStationScenarios, STEP2CS_STATION_COUNT, summarizeExamFormCoverage } from "./station-selection.js";
 import { buildExamTimingPlan } from "@exam-assembly-lib/exam-form-breaks";
 
 const step2CsStyleTiming: ExamBlueprintTiming = {
@@ -177,6 +177,7 @@ export function createExamStationRunQueue(
 ): ExamStationRunQueue {
   const timingPlan = createExamTimingPlan(blueprint, options);
   const scenarioBySlotOrder = new Map(scenarios.map((scenario, index) => [index + 1, scenario]));
+  const picked: Scenario[] = [];
   const stationQueue = timingPlan.stationWindows.map((timing): ExamStationRunQueueItem => {
     const scenario = scenarioBySlotOrder.get(timing.stationOrder);
     if (!scenario) {
@@ -193,6 +194,7 @@ export function createExamStationRunQueue(
       };
     }
 
+    picked.push(scenario);
     const status = stationRunQueueStatus(scenario);
     return {
       stationOrder: timing.stationOrder,
@@ -216,6 +218,10 @@ export function createExamStationRunQueue(
     blueprintId: blueprint.blueprintId,
     canStartLearnerExam: stationQueue.every((station) => station.status === "activation_ready"),
     stationQueue,
+    coverage: {
+      picked: summarizeExamFormCoverage(picked, scenarios.length),
+      library: summarizeExamFormCoverage(scenarios, scenarios.length),
+    },
     breakCheckpoints: timingPlan.breakCheckpoints,
     breakWindows: timingPlan.breakWindows,
     totalStationTimeSeconds: timingPlan.totalStationTimeSeconds,

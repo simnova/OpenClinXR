@@ -490,3 +490,38 @@ describe("the station queue parser is bound to the producer (#53)", () => {
     expect(parsed).toContain(edChestPainScenario.scenarioId);
   });
 });
+
+describe("queue coverage", () => {
+  it("counts the full library but excludes unplaced cases from the exam", () => {
+    const extra = {
+      ...edChestPainScenario,
+      scenarioId: "clinic_visit",
+      environment: { environmentId: "clinic_room", name: "Clinic", description: "Clinic exam room" },
+      actors: edChestPainScenario.actors.map((actor) => ({ ...actor, role: "medical_assistant" as const })),
+      governance: { ...edChestPainScenario.governance, safetyCriticalTraceTags: ["clinic_check"] },
+    };
+    const { coverage } = createExamStationRunQueue(createDefaultClinicalSkillsBlueprint(), [edChestPainScenario, extra]);
+    expect(coverage?.picked).toMatchObject({
+      stationCount: 1,
+      candidateCount: 2,
+      clinicalSettings: ["ed_exam_bay_v1"],
+      actorRoles: ["family", "nurse", "patient"],
+      safetyCriticalTraceTags: [...edChestPainScenario.governance.safetyCriticalTraceTags].sort(),
+    });
+    expect(coverage?.library).toMatchObject({
+      stationCount: 2,
+      candidateCount: 2,
+      clinicalSettings: expect.arrayContaining(["clinic_room"]),
+      actorRoles: expect.arrayContaining(["medical_assistant"]),
+      safetyCriticalTraceTags: expect.arrayContaining(["clinic_check"]),
+    });
+  });
+
+  it("ignores empty stations when cases run out", () => {
+    const blueprint = createDefaultClinicalSkillsBlueprint(scenarioBank);
+    const { coverage, stationQueue } = createExamStationRunQueue(blueprint, [edChestPainScenario]);
+    expect(stationQueue.length).toBeGreaterThan(1);
+    expect(coverage?.picked).toMatchObject({ stationCount: 1, candidateCount: 1 });
+    expect(coverage?.picked).toEqual(coverage?.library);
+  });
+});

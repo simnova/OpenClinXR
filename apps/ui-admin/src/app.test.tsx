@@ -683,6 +683,55 @@ describe("AdminApp", () => {
     }
   });
 
+  describe("case library comparison", () => {
+    const picked = {
+      stationCount: 12,
+      candidateCount: 24,
+      clinicalSettings: ["exam_bay"],
+      actorRoles: ["nurse"],
+      safetyCriticalTraceTags: ["check_pulse"],
+      requiredTraceTags: [] as string[],
+    };
+
+    async function renderComparison(library: typeof picked) {
+      const client = fakeControlPlaneClient();
+      const queue = await client.getStep2CsSeedStationRunQueue();
+      client.getStep2CsSeedStationRunQueue = async () => ({ ...queue, coverage: { picked, library } });
+      render(<AdminApp initialPath="/exam-forms" controlPlaneClient={client} />);
+      return screen.findByLabelText("Case library coverage");
+    }
+
+    it("names only settings, people and safety items left out of the exam", async () => {
+      const library = {
+        ...picked,
+        stationCount: 24,
+        clinicalSettings: ["exam_bay", "clinic_room"],
+        actorRoles: ["nurse", "medical_assistant"],
+        safetyCriticalTraceTags: ["check_pulse", "verify_identity"],
+      };
+      const panel = await renderComparison(library);
+      expect(panel.textContent).toContain("This exam uses 12 of 24 cases.");
+      expect(panel.textContent).toContain("Settings in the library but not in this exam: clinic room.");
+      expect(panel.textContent).toContain("People in the library but not in this exam: medical assistant.");
+      expect(panel.textContent).toContain("Safety items in the library but not in this exam: verify identity.");
+      expect(panel.textContent).not.toMatch(/exam bay|nurse|check pulse/);
+    });
+
+    it("reports complete coverage even when some cases were unused", async () => {
+      const library = { ...picked, stationCount: 24, requiredTraceTags: ["extra"] };
+      const panel = await renderComparison(library);
+      expect(panel.textContent).toContain("This exam covers every setting, person and safety item in the library.");
+      expect(panel.textContent).not.toContain("but not in this exam");
+    });
+
+    it("renders nothing for a saved queue without coverage", async () => {
+      render(<AdminApp initialPath="/exam-forms" controlPlaneClient={fakeControlPlaneClient()} />);
+      await screen.findByText("Create review snapshot");
+      expect(screen.queryByLabelText("Case library coverage")).not.toBeInTheDocument();
+      expect(screen.queryByText(/This exam uses/)).not.toBeInTheDocument();
+    });
+  });
+
   it("shows what the picked shipped cases really cover on the exam forms page", async () => {
     render(
       <AdminApp
