@@ -371,6 +371,8 @@ describe("CI shards (--shard / --checks)", () => {
     "tool-safety",
     "hygiene",
     "assets",
+    "architecture",
+    "integration",
     "hosted-api",
     "workflows",
   ];
@@ -396,6 +398,8 @@ describe("CI shards (--shard / --checks)", () => {
       "tool-safety",
       "hygiene",
       "assets",
+      "architecture",
+      "integration",
     ]);
   });
 

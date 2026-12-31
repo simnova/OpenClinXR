@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir } from "../lib.js";
+import { scanWithRetry, unreachableReason } from "../network.js";
 
 /**
  * The CI audit step, moved here so a push runs it too: capture `pnpm audit
@@ -11,6 +12,17 @@ import { type Check, fail, logMode, REPO, runCmd, tailOf, tmpDir } from "../lib.
  * of the wrong shape.
  */
 const AUDIT_TIMEOUT_MS = 300_000;
+
+/** Why the audit did not reach the registry, or undefined when it answered. */
+export function auditNotReached(run: { stdout: string; stderr: string }): string | undefined {
+  try {
+    const answer = JSON.parse(run.stdout) as { error?: { code?: unknown; message?: unknown } } | null;
+    if (answer?.error === undefined) return undefined;
+    return unreachableReason(`${String(answer.error.code)} ${String(answer.error.message)}`);
+  } catch {
+    return unreachableReason(`${run.stderr}\n${run.stdout}`);
+  }
+}
 
 /** Empty or malformed audit JSON fails closed; parseable JSON is the policy script's to judge. */
 export function assertUsableAuditJson(raw: string, status: number): void {
@@ -92,7 +104,7 @@ export const auditCheck: Check = {
     logMode("audit", "full", "advisories change without a commit; always runs");
     const dir = tmpDir("spine-audit-");
     try {
-      const audit = await captureAudit();
+      const audit = await scanWithRetry("pnpm audit", captureAudit, auditNotReached);
       if (audit.stderr.trim().length > 0) console.log(tailOf(audit.stderr, 5));
       assertUsableAuditJson(audit.stdout, audit.code);
       console.log(`  audit: pnpm audit exit ${audit.code} (non-zero when findings exist); the policy script decides blocking high/critical findings`);

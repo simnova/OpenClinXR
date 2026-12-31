@@ -8,10 +8,10 @@
 # admin-ui flaked under load). Budget: 30 min per shard job on push.
 # Tests of speed (*.perf.test.ts, `pnpm test:perf`) and load (*.stress.test.ts) do not run here.
 # Hosted-runner-safe subset of `pnpm verify`.
-# Pull requests and merge groups run affected-only spine checks
-# (SPINE_AFFECTED_BASE = PR merge-base or merge-group base, resolved in each
-# job below; a missing/unusable base runs the FULL spine in that shard). Pushes to main never set affected mode and
-# always run the full spine across the two jobs.
+# Pull requests run affected-only spine checks (SPINE_AFFECTED_BASE = the PR
+# merge-base, resolved in each job below; a missing/unusable base runs the FULL
+# spine in that shard). Merge groups and pushes to main never set affected mode
+# and always run the full spine across the two jobs.
 # Every cache below is restored on every run (exact key first, then progressively
 # shorter restore-key prefixes, so a lockfile or manifest change still finds the
 # previous entry and Turbo/materialize decide by content hash whether it is usable)
@@ -63,21 +63,15 @@ jobs:
           filter: blob:none
 
       - name: Resolve affected base
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        # The merge queue runs every check in full: it is the last run before main, so nothing
+        # the affected selection misses can reach main.
+        if: github.event_name == 'pull_request'
         id: affected-base
         shell: bash
         # Full history (fetch-depth: 0 above) makes the merge-base resolvable.
         # Any failure here leaves the sha empty, and the spine step then runs
         # the FULL spine: affected mode is never entered on a guess.
-        # A merge group names its base commit: main, or the group queued before it.
-        env:
-          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
-          if [ -n "$MERGE_GROUP_BASE" ] && git rev-parse --verify "${MERGE_GROUP_BASE}^{commit}" >/dev/null 2>&1; then
-            echo "sha=$MERGE_GROUP_BASE" >> "$GITHUB_OUTPUT"
-            echo "::notice::spine affected base=$MERGE_GROUP_BASE (base of the merge group)"
-            exit 0
-          fi
           BASE_BRANCH="${{ github.base_ref }}"
           if [ -z "$BASE_BRANCH" ]; then
             echo "::warning::${{ github.event_name }} event has no usable base; spine will run FULL"
@@ -325,21 +319,15 @@ jobs:
           filter: blob:none
 
       - name: Resolve affected base
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        # The merge queue runs every check in full: it is the last run before main, so nothing
+        # the affected selection misses can reach main.
+        if: github.event_name == 'pull_request'
         id: affected-base
         shell: bash
         # Full history (fetch-depth: 0 above) makes the merge-base resolvable.
         # Any failure here leaves the sha empty, and the spine step then runs
         # the FULL spine: affected mode is never entered on a guess.
-        # A merge group names its base commit: main, or the group queued before it.
-        env:
-          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
-          if [ -n "$MERGE_GROUP_BASE" ] && git rev-parse --verify "${MERGE_GROUP_BASE}^{commit}" >/dev/null 2>&1; then
-            echo "sha=$MERGE_GROUP_BASE" >> "$GITHUB_OUTPUT"
-            echo "::notice::spine affected base=$MERGE_GROUP_BASE (base of the merge group)"
-            exit 0
-          fi
           BASE_BRANCH="${{ github.base_ref }}"
           if [ -z "$BASE_BRANCH" ]; then
             echo "::warning::${{ github.event_name }} event has no usable base; spine will run FULL"
@@ -506,7 +494,7 @@ jobs:
           python -m pip install -r tools/spine/python-requirements.txt
           python -m pip install --require-hashes -r apps/arena/api-python-backend/requirements-test.txt
 
-      - name: Spine shard suite (build, admin-ui, python, exam-review, actor, replay, licences, audit, factory-table, site, references, tool-safety, hygiene, assets)
+      - name: Spine shard suite (build, admin-ui, python, exam-review, actor, replay, licences, audit, factory-table, site, references, tool-safety, hygiene, assets, architecture, integration)
         id: spine
         # pull_request: affected base resolved above (empty = full shard).
         # push to main: the resolve step is skipped, so this is empty and

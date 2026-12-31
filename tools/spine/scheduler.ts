@@ -149,6 +149,8 @@ export const SPINE_SHARDS: Readonly<Record<string, readonly string[]>> = {
     "tool-safety",
     "hygiene",
     "assets",
+    "architecture",
+    "integration",
   ],
 };
 
@@ -162,7 +164,7 @@ export const SPINE_SHARDS: Readonly<Record<string, readonly string[]>> = {
 export const DEDICATED_WORKFLOW_CHECKS: readonly string[] = ["hosted-api", "pages", "workflows", "snyk"];
 
 /** Checks that read workspace dist in full mode (their affected mode builds what it needs itself; full mode relied on the preceding build check). */
-export const CHECKS_NEEDING_BUILD: readonly string[] = ["admin-ui", "actor", "exam-review", "factory-table", "replay", "hygiene"];
+export const CHECKS_NEEDING_BUILD: readonly string[] = ["admin-ui", "actor", "exam-review", "factory-table", "replay", "hygiene", "integration"];
 
 /** Check names for a --shard argument, or undefined when the shard is unknown or empty. */
 export function checksForShard(shard: string): string[] | undefined {

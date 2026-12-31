@@ -13,6 +13,7 @@ import {
   tailOf,
   tmpDir,
 } from "../lib.js";
+import { NOT_CHECKED, type RetryOptions, scanWithRetry, unreachableReason } from "../network.js";
 
 /**
  * Snyk at HIGH, moved here from the workflow so a pre-push affected run covers
@@ -27,7 +28,8 @@ import {
 export const SNYK_ORG = "1bba1810-90d1-4e80-9b9b-d92f47a79060";
 export const SNYK_SEVERITY_THRESHOLD = "high";
 const REVIEWED_FILE = join(REPO, "tools/spine/checks/snyk-reviewed.json");
-const SCAN_TIMEOUT_MS = 900_000;
+/** Scans take 1.5 to 2.5 minutes; two hung ones still end inside the 20 minutes the workflow allows. */
+const SCAN_TIMEOUT_MS = 360_000;
 
 /** Plain text order, the same on every machine. */
 function byText(a: string, b: string): number {
@@ -148,6 +150,8 @@ export function parseOssFindings(raw: string, exitCode: number): OssFinding[] {
   const seen = new Set<string>();
   const findings: OssFinding[] = [];
   for (const project of projects) {
+    const scanError = asRecord(project)?.["error"];
+    if (typeof scanError === "string") fail(`snyk test --all-projects could not scan a project: ${scanError}`);
     const vulnerabilities = asRecord(project)?.["vulnerabilities"];
     if (!Array.isArray(vulnerabilities)) continue;
     for (const entry of vulnerabilities) {
@@ -355,6 +359,26 @@ function captureScan(args: string[]): Promise<ScanRun> {
   });
 }
 
+/** Why a scan did not reach Snyk, or undefined when it ran (with or without findings). */
+export function scanNotReached(run: { code: number; stdout: string; stderr: string }): string | undefined {
+  let answer: unknown;
+  try {
+    answer = JSON.parse(run.stdout);
+  } catch {
+    return unreachableReason(`${run.stderr}\n${run.stdout}`);
+  }
+  const errors = (Array.isArray(answer) ? answer : [answer]).map((entry) => asRecord(entry)?.["error"]).filter((error) => typeof error === "string");
+  if (errors.length > 0) return unreachableReason(errors.join("\n"));
+  return run.code === 0 || run.code === 1 ? undefined : unreachableReason(run.stderr);
+}
+
+/** The first line carries the first problem, because run summaries print only that line. */
+export function problemReport(problems: readonly string[]): string {
+  const first = problems[0] ?? "";
+  if (problems.every((problem) => problem.startsWith(NOT_CHECKED))) return `snyk ${problems.join("\n")}`;
+  return `snyk: ${problems.length} problem(s) at --severity-threshold=${SNYK_SEVERITY_THRESHOLD}: ${first.split("\n")[0] ?? ""}\n${problems.join("\n")}`;
+}
+
 async function cliAvailable(): Promise<boolean> {
   try {
     const probe = await runCmd(snykPath(), ["--version"], { timeoutMs: 30_000 });
@@ -364,14 +388,17 @@ async function cliAvailable(): Promise<boolean> {
   }
 }
 
-async function loggedIn(): Promise<boolean> {
-  if ((process.env["SNYK_TOKEN"] ?? "").trim().length > 0) return true;
-  try {
-    const probe = await runCmd(snykPath(), ["whoami"], { timeoutMs: 60_000 });
-    return probe.code === 0;
-  } catch {
-    return false;
-  }
+const askWhoAmI = () => runCmd(snykPath(), ["whoami"], { timeoutMs: 60_000 });
+
+/** Without a network the login question fails too: that is an unreached server, not a missing login to skip over. */
+export async function loggedIn(ask: () => Promise<{ code: number; output: string }> = askWhoAmI, retry?: RetryOptions): Promise<boolean> {
+  const probe = await scanWithRetry(
+    "snyk whoami",
+    ask,
+    (run) => (run.code === 0 ? undefined : unreachableReason(run.output)),
+    retry,
+  );
+  return probe.code === 0;
 }
 
 export const snykCheck: Check = {
@@ -397,9 +424,11 @@ export const snykCheck: Check = {
             : "no affected base",
       );
     }
+    const available = await cliAvailable();
+    const hasToken = (process.env["SNYK_TOKEN"] ?? "").trim().length > 0;
     const decision = snykAvailabilityDecision({
-      cliAvailable: await cliAvailable(),
-      loggedIn: await loggedIn(),
+      cliAvailable: available,
+      loggedIn: available && (hasToken || (await loggedIn())),
       isCI: Boolean(process.env["CI"]),
     });
     if (decision.action === "skip") {
@@ -409,22 +438,29 @@ export const snykCheck: Check = {
     if (decision.action === "fail") fail(decision.message);
 
     const common = [`--org=${SNYK_ORG}`, `--severity-threshold=${SNYK_SEVERITY_THRESHOLD}`, "--json"];
-    const [oss, code] = await Promise.all([
-      captureScan(["test", "--all-projects", ...common]),
-      captureScan(["code", "test", ...common]),
+    const [ossRun, codeRun] = await Promise.allSettled([
+      scanWithRetry("snyk test --all-projects", () => captureScan(["test", "--all-projects", ...common]), scanNotReached),
+      scanWithRetry("snyk code test", () => captureScan(["code", "test", ...common]), scanNotReached),
     ]);
-    if (oss.stderr.trim().length > 0) console.log(tailOf(oss.stderr, 5));
-    if (code.stderr.trim().length > 0) console.log(tailOf(code.stderr, 5));
+    for (const scan of [ossRun, codeRun]) {
+      if (scan.status === "fulfilled" && scan.value.stderr.trim().length > 0) console.log(tailOf(scan.value.stderr, 5));
+    }
+    const answerOf = (scan: PromiseSettledResult<ScanRun>): ScanRun => {
+      if (scan.status === "rejected") throw scan.reason;
+      return scan.value;
+    };
 
     const problems: string[] = [];
     let ossFindings: OssFinding[] = [];
     let codeFindings: CodeFinding[] = [];
     try {
+      const oss = answerOf(ossRun);
       ossFindings = parseOssFindings(oss.stdout, oss.code);
     } catch (error) {
       problems.push(error instanceof Error ? error.message : String(error));
     }
     try {
+      const code = answerOf(codeRun);
       codeFindings = parseCodeFindings(code.stdout, code.code);
     } catch (error) {
       problems.push(error instanceof Error ? error.message : String(error));
@@ -459,7 +495,7 @@ export const snykCheck: Check = {
       }
     }
 
-    if (problems.length > 0) fail(`snyk: ${problems.length} problem(s) at --severity-threshold=${SNYK_SEVERITY_THRESHOLD}:\n${problems.join("\n")}`);
+    if (problems.length > 0) fail(problemReport(problems));
     console.log(
       `snyk: open source high+ findings=0 code findings=${codeFindings.length} reviewed rows=${reviewedCount} threshold=${SNYK_SEVERITY_THRESHOLD}`,
     );
