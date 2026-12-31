@@ -15,7 +15,9 @@
  * (`vitest.config.ts`); files under a workspace package run under that
  * package's own config via `pnpm --filter <name> exec vitest related`,
  * because per-package aliases/setup live in the package config and the
- * root config cannot provide them. Files under `src/archunit-tests/` in a
+ * root config cannot provide them. That config is loaded with workspace imports
+ * read from `src/`: most package tests import their own built package, and
+ * `vitest related` cannot follow `dist/` back to a source file. Files under `src/archunit-tests/` in a
  * package that carries `vitest.arch.config.ts` run under that config instead:
  * the default package config excludes `src/archunit-tests/**`, so without the
  * override the filter would match no files and `--passWithNoTests` would
@@ -164,6 +166,37 @@ export function planTests(files: string[], root: string = REPO_ROOT): TestPlan {
   return { kind: "run", rootFiles, byPackage };
 }
 
+/** Loads the package's own vitest config with workspace imports read from `src/`. */
+const SOURCE_IMPORTS_CONFIG = "tools/spine/coverage.vitest.config.ts";
+
+/** Its tests each start a live exam server and take over six minutes together. The push check runs them. */
+const PACKAGES_TESTED_ON_PUSH = ["packages/openclinxr/xr-sync-server"];
+
+export function sourceImportsArgs(dir: string, root: string = REPO_ROOT): string[] {
+  if (PACKAGES_TESTED_ON_PUSH.includes(dir)) {
+    console.log(`test:touched: ${dir} is too slow to test on commit; its tests run on push`);
+    return [];
+  }
+  return existsSync(join(root, dir, "vitest.config.ts")) ? ["--config", relative(dir, SOURCE_IMPORTS_CONFIG)] : [];
+}
+
+/**
+ * Package tests missing from the package's `test:unit` list. Many need Blender or
+ * local caches, so CI does not run them. They import the built package, so reading
+ * imports from `src/` would select them here for the first time. A touched test, or
+ * one that imports its source by relative path, was always selected and still is.
+ */
+export function testsOutsideUnitList(dir: string, touched: string[], root: string = REPO_ROOT): string[] {
+  const scripts = (JSON.parse(readFileSync(join(root, dir, "package.json"), "utf8")) as { scripts?: Record<string, string> }).scripts;
+  const unitScript = scripts?.["test:unit"];
+  if (!unitScript) return [];
+  const kept = new Set([...unitScript.split(/\s+/u), ...touched]);
+  return gitLines(["ls-files", "--", `${dir}/*.test.ts`, `${dir}/*.test.tsx`], { cwd: root })
+    .map((file) => relative(dir, file))
+    .filter((file) => !kept.has(file) && existsSync(join(root, dir, file)))
+    .filter((file) => !/\bfrom\s+["']\.\.?\//u.test(readFileSync(join(root, dir, file), "utf8")));
+}
+
 function redCardFor(red: readonly KnownRedEntry[], path: string): string {
   return red.find((t) => t.path === path)?.card ?? "unknown";
 }
@@ -272,9 +305,9 @@ function main(): void {
           root: REPO_ROOT,
           cwd: REPO_ROOT,
           label: pkg,
-          vitestPrefix: ["pnpm", "--filter", pkg, "exec", "vitest"],
+          vitestPrefix: ["pnpm", "--filter", pkg, "exec", "vitest", ...sourceImportsArgs(group.dir)],
           sources: unitFiles,
-          redExcludes: redArgs,
+          redExcludes: [...redArgs, ...testsOutsideUnitList(group.dir, unitFiles)],
           redEntries: ownerReds,
           touchedRel: files,
           ownerDir: group.dir,
