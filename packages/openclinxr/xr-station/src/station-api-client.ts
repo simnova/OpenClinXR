@@ -40,6 +40,7 @@ export type AssembledStationContextPayload = {
 export type AssembledStartSessionRequest = StartSessionRequest & {
   scenarioId?: string;
   assembledStation?: AssembledStationContextPayload;
+  resumeExamRunId?: string;
 };
 
 export type AssembledStationApiClient = Omit<StationApiClient, "startSession"> & {
@@ -47,7 +48,7 @@ export type AssembledStationApiClient = Omit<StationApiClient, "startSession"> &
 };
 
 type RemoteAssembledPhaseSyncFailure = {
-  step: "end_encounter" | "start_note" | "submit_note";
+  step: "open_station" | "end_encounter" | "start_note" | "submit_note";
   errorMessage: string;
 };
 
@@ -73,8 +74,11 @@ export async function syncRemoteAssembledPhase(input: {
   atSecond: number;
   noteText: string;
 }): Promise<RemoteAssembledPhaseSyncResult> {
-  if (!input.client || !input.stationRunId) {
+  if (!input.client) {
     return { ok: true };
+  }
+  if (!input.stationRunId) {
+    return { ok: false, step: "open_station", errorMessage: "the station is not open on the server, so nothing is saved there" };
   }
   if (input.kind === "end_encounter" || input.kind === "encounter_timer_elapsed") {
     try {
@@ -88,7 +92,9 @@ export async function syncRemoteAssembledPhase(input: {
   try {
     await input.client.startNote(input.stationRunId, { atSecond: input.atSecond });
   } catch (error) {
-    firstFailure = remotePhaseSyncFailure("start_note", error);
+    // The server may have missed the end of the encounter: send it, then the note can start.
+    const caughtUp = await endEncounterThenStartNote(input.client, input.stationRunId, input.atSecond);
+    if (!caughtUp) firstFailure = remotePhaseSyncFailure("start_note", error);
   }
   try {
     await input.client.submitNote(input.stationRunId, { atSecond: input.atSecond, text: input.noteText });
@@ -106,6 +112,16 @@ export async function syncRemoteAssembledPhase(input: {
   return firstFailure ? { ok: false, ...firstFailure } : { ok: true };
 }
 
+async function endEncounterThenStartNote(client: AssembledStationApiClient, stationRunId: string, atSecond: number): Promise<boolean> {
+  try {
+    await client.endEncounter(stationRunId, { atSecond });
+    await client.startNote(stationRunId, { atSecond });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function remotePhaseSyncFailure(
   step: "end_encounter" | "start_note" | "submit_note",
   error: unknown,
@@ -119,12 +135,16 @@ function remotePhaseSyncFailure(
 export function buildAssembledStationStartSessionInput(input: {
   learnerId: string;
   scenarioId: string;
+  /** The page's exam run, which also covers stations the server's exam does not have. */
+  examRunId: string;
   examRun: ExamFormRunState | null;
 }): AssembledStartSessionRequest {
   const request: AssembledStartSessionRequest = {
     learnerId: input.learnerId,
     consentAccepted: true,
     scenarioId: input.scenarioId,
+    // A generated practice id is reused by later visits: practice starts over instead.
+    ...(input.examRunId.startsWith("local_") ? {} : { resumeExamRunId: input.examRunId }),
   };
   const station = input.examRun?.queue.stationQueue.find((item) => item.scenarioId === input.scenarioId);
   if (
@@ -137,6 +157,9 @@ export function buildAssembledStationStartSessionInput(input: {
   ) {
     return request;
   }
+  // The learner may start at once, end early and run over, so every step is
+  // allowed from the station's start on. The server's exam record judges lateness.
+  const anyTime = { startsAtSecond: station.timing.doorway.startsAtSecond, endsAtSecond: Number.MAX_SAFE_INTEGER };
   request.assembledStation = {
     examRunId: input.examRun.examRunId,
     scenarioId: station.scenarioId,
@@ -146,14 +169,8 @@ export function buildAssembledStationStartSessionInput(input: {
         startsAtSecond: station.timing.doorway.startsAtSecond,
         endsAtSecond: station.timing.doorway.endsAtSecond,
       },
-      encounter: {
-        startsAtSecond: station.timing.encounter.startsAtSecond,
-        endsAtSecond: station.timing.encounter.endsAtSecond,
-      },
-      note: {
-        startsAtSecond: station.timing.note.startsAtSecond,
-        endsAtSecond: station.timing.note.endsAtSecond,
-      },
+      encounter: anyTime,
+      note: anyTime,
     },
   };
   return request;

@@ -1441,13 +1441,13 @@ const examFlowStore = createExamFlowStore(
       void Promise.race([Promise.allSettled([remotePhaseSync, trackedExamRun?.settled()]), new Promise((resolve) => setTimeout(resolve, 5000))]).then(() => navigateToExamScenario(nextScenarioId));
     },
     syncRemotePhase: ({ atSecond, noteText, kind }: { atSecond: number; noteText: string; kind: "end_encounter" | "submit_note" | "encounter_timer_elapsed" | "note_timer_elapsed" }): void => {
-      remotePhaseSync = syncRemoteAssembledPhase({
+      remotePhaseSync = remotePhaseSync.then(() => remoteStationRunId ? undefined : initializeRemoteTraceSession(stationApi)).then(() => syncRemoteAssembledPhase({
         client: stationApi,
         stationRunId: remoteStationRunId,
         kind,
         atSecond,
         noteText,
-      }).then((result) => examFlowAdvanceStatus.handleRemoteSyncResult(result, examFlowAdvance, updateExamFlowEvidence));
+      })).then((result) => examFlowAdvanceStatus.handleRemoteSyncResult(result, examFlowAdvance, updateExamFlowEvidence));
     },
     persistPhaseTrace: (store: import("@openclinxr/xr-runtime-state").LearnerCanonicalPhaseTraceStore): void => {
       storeExamPhaseTrace(store);
@@ -2170,15 +2170,15 @@ async function initializeRemoteTraceSession(client: StationApiClient | undefined
     const session = await client.startSession(
       buildAssembledStationStartSessionInput({
         learnerId: "quest3_local_learner",
-        scenarioId: examScenarioId,
+        scenarioId: examScenarioId, examRunId,
         examRun: examFormRunState,
       }),
     );
     const observedFormAtSecond = formElapsedSecondForCurrentStation();
-    await client.startEncounter(session.stationRunId, { atSecond: observedFormAtSecond });
+    if (session.phase === "doorway") await client.startEncounter(session.stationRunId, { atSecond: observedFormAtSecond });
     remoteStationRunId = session.stationRunId; // ADMISSION FIRST: assigned above this await, a refused encounter kept its run id (SC-02).
-  } catch {
-    remoteStationRunId = undefined; // was `if (!remoteStationRunId) remoteStationRunId = undefined`, a guard that could never fire here.
+  } catch (error) {
+    examFlowAdvanceStatus.handleRemoteSyncResult({ ok: false, step: "open_station", errorMessage: String(error) }, examFlowAdvance, updateExamFlowEvidence); remoteStationRunId = undefined; // was `if (!remoteStationRunId) remoteStationRunId = undefined`, a guard that could never fire here.
   }
 }
 
@@ -2211,7 +2211,7 @@ async function recordRemoteTraceAction(
         : {}),
     });
   } catch {
-    remoteStationRunId = undefined;
+    // One refused action must not stop the patient note from being saved.
     return;
   }
 
