@@ -29,6 +29,7 @@ import {
   type LearnerAssembledExamRunAggregate,
   type LearnerDurableResumeIdentity,
 } from "@xr-scene-lib/phase-trace-loader";
+import { isTrackedExamRunId, type TrackedExamRun, trackExamRun } from "@xr-scene-lib/exam-run-tracker";
 import {
   createMultiStationExamRuntime,
   type LearnerCanonicalPhaseTraceStore,
@@ -128,6 +129,14 @@ export type BootLearnerExamFormFromApiInput = {
   blueprintId?: string;
   /** Hydrate canonical phase traces from GET /sessions/:id/trace-events. */
   phaseTrace?: BootLearnerPhaseTraceHydration;
+  /** Keep the server's exam record from this page, and take the real time from it after a reload. */
+  tracking?: {
+    learnerId: string;
+    stationSeconds: { encounter: number; note: number };
+    getElapsedSecond: () => number;
+    readStoredPhaseTrace: (scenarioId: string) => string | null;
+    onResume: (resumed: { elapsedSecond: number; phaseTrace: LearnerCanonicalPhaseTraceStore }) => void;
+  };
 };
 
 /**
@@ -138,12 +147,16 @@ export type BootLearnerExamFormFromApiInput = {
  * - transport failure on scenario queue → labelled fixture_fallback; exam continues
  * - shape drift on 200 → refuse presentation + clear form state (does not swallow #53)
  * - offline (no baseUrl) → no fetch; fixture form already at module scope
+ * - with `tracking`, the returned run keeps the server's exam record; null when the exam is not tracked
  */
-export async function bootLearnerExamFormFromApi(input: BootLearnerExamFormFromApiInput): Promise<void> {
+export async function bootLearnerExamFormFromApi(
+  input: BootLearnerExamFormFromApiInput,
+): Promise<Pick<TrackedExamRun, "record" | "settled"> | null> {
   const blueprintId = input.blueprintId ?? "step2cs-seed";
   let resolution: ResolveLearnerExamScenariosResult | null = null;
   let durable: LearnerAssembledExamRunAggregate | null = null;
   let durableResume: LearnerDurableResumeIdentity | undefined;
+  let tracked: TrackedExamRun | null = null;
 
   if (input.baseUrl) {
     try {
@@ -153,7 +166,7 @@ export async function bootLearnerExamFormFromApi(input: BootLearnerExamFormFromA
         input,
         error instanceof BlockedLearnerExamResumeError ? error.reason : "exam_run_unreachable",
       );
-      return;
+      return null;
     }
     try {
       const resolveInput: Parameters<typeof resolveLearnerExamScenarios>[0] = {
@@ -166,9 +179,10 @@ export async function bootLearnerExamFormFromApi(input: BootLearnerExamFormFromA
       resolution = await resolveLearnerExamScenarios(resolveInput);
       if (durable && resolution.fallbackActive) {
         blockLearnerExamResume(input, "durable_identity_fixture_fallback");
-        return;
+        return null;
       }
       applyExamFormBootPresentation({ result: resolution, sink: input.presentationSink });
+      ({ durable, tracked } = await startTracking(input, resolution, durable));
       const next = durable
         ? resumeLearnerExamFormFromDurableAggregate({
             examRunId: input.examRunId,
@@ -179,10 +193,13 @@ export async function bootLearnerExamFormFromApi(input: BootLearnerExamFormFromA
           ?? input.getState();
       if (durable && (!next || next.status === "blocked")) {
         blockLearnerExamResume(input, "durable_identity_mismatch", input.getState());
-        return;
+        return null;
       }
       input.setState(next);
       input.updateEvidence();
+      if (tracked && tracked.elapsedSecond !== null) {
+        input.tracking?.onResume({ elapsedSecond: tracked.elapsedSecond, phaseTrace: tracked.phaseTrace });
+      }
       if (durable?.currentStation) {
         durableResume = {
           examRunId: durable.examRunId,
@@ -195,18 +212,18 @@ export async function bootLearnerExamFormFromApi(input: BootLearnerExamFormFromA
     } catch (error) {
       if (error instanceof BlockedLearnerExamResumeError) {
         blockLearnerExamResume(input, error.reason);
-        return;
+        return null;
       }
       // Shape drift / other contract refuse — do not keep pretending the fixture form is authored.
       applyExamFormBootRefusePresentation({ error, sink: input.presentationSink });
       input.setState(null);
       input.updateEvidence();
-      return;
+      return null;
     }
   }
 
   const state = input.getState();
-  if (state && input.phaseTrace) {
+  if (state && input.phaseTrace && !tracked) {
     try {
       const hydrateInput: Parameters<typeof hydrateLearnerCanonicalPhaseTraceFromApi>[0] = {
         baseUrl: input.baseUrl,
@@ -233,7 +250,7 @@ export async function bootLearnerExamFormFromApi(input: BootLearnerExamFormFromA
     } catch (error) {
       if (error instanceof BlockedLearnerExamResumeError) {
         blockLearnerExamResume(input, error.reason, state);
-        return;
+        return null;
       }
       applyLearnerPhaseTraceRefusePresentation({ error, sink: input.phaseTrace.presentationSink });
       input.updateEvidence();
@@ -270,6 +287,46 @@ export async function bootLearnerExamFormFromApi(input: BootLearnerExamFormFromA
     void persistExamFormRunQueueSnapshot(state, input.persistenceSink, snapshotOptions).catch(() => {
       // Best-effort; local form still runs. Marker loss is a residual, not a silent exam.
     });
+  }
+  return tracked;
+}
+
+/** The exam goes on when it cannot be tracked, but the page says so. */
+async function startTracking(
+  input: BootLearnerExamFormFromApiInput,
+  resolution: ResolveLearnerExamScenariosResult,
+  durable: LearnerAssembledExamRunAggregate | null,
+): Promise<{ durable: LearnerAssembledExamRunAggregate | null; tracked: TrackedExamRun | null }> {
+  const { baseUrl, tracking, phaseTrace } = input;
+  if (!baseUrl || !tracking || !phaseTrace || resolution.fallbackActive || !isTrackedExamRunId(input.examRunId)) {
+    return { durable, tracked: null };
+  }
+  const run = createLearnerExamFormRunState(input.examRunId, resolution.scenarios, input.examScenarioId);
+  if (!run || (durable && !durableFormMatchesCreated(run, durable))) {
+    return { durable, tracked: null };
+  }
+  const onStatus = (problem: string | null): void => {
+    input.presentationSink.textContent = problem === null ? "" : `Exam time is not being saved: ${problem}`;
+  };
+  try {
+    const tracked = await trackExamRun({
+      baseUrl,
+      examRunId: input.examRunId,
+      examScenarioId: input.examScenarioId,
+      learnerId: tracking.learnerId,
+      run,
+      durable,
+      stationSeconds: tracking.stationSeconds,
+      elapsedSecond: tracking.getElapsedSecond(),
+      phaseTrace: phaseTrace.getStore(),
+      readStoredPhaseTrace: tracking.readStoredPhaseTrace,
+      onStatus,
+      ...(input.fetch === undefined ? {} : { fetch: input.fetch }),
+    });
+    return { durable: tracked.aggregate, tracked };
+  } catch (error) {
+    onStatus(error instanceof Error ? error.message : String(error));
+    return { durable: null, tracked: null };
   }
 }
 
@@ -325,7 +382,9 @@ export function resumeLearnerExamFormFromDurableAggregate(input: {
     }
     stationOutcomes.push(outcome);
   }
-  const formElapsedSecond = input.aggregate.admittedPhaseEvents.at(-1)?.formAtSecond ?? 0;
+  const formElapsedSecond = input.aggregate.clock?.nowFormSecond
+    ?? input.aggregate.admittedPhaseEvents.at(-1)?.formAtSecond
+    ?? 0;
   const ticked = tickExamFormRunClock(created, formElapsedSecond);
   return {
     ...ticked,

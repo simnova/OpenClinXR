@@ -1,0 +1,36 @@
+{
+  "name": "@xr-scene-lib/exam-run-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "openclinxr-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "biome lint --no-errors-on-unmatched .",
+    "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
+    "test": "vitest run --root . --passWithNoTests",
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/exam-run-tracker.test.ts",
+    "build": "cellix-tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@openclinxr/exam-assembly": "workspace:*",
+    "@openclinxr/xr-runtime-state": "workspace:*",
+    "@xr-scene-lib/phase-trace-loader": "workspace:*"
+  },
+  "devDependencies": {
+    "@openclinxr/scenario-fixtures": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@cellix/config-vitest": "workspace:*",
+    "@cellix/config-typescript": "workspace:*"
+  },
+  "files": [
+    "dist"
+  ]
+}

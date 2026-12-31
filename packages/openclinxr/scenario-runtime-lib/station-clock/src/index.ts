@@ -8,5 +8,5 @@
  * This package is strict under the recursive public-interface rules; every name
  * below keeps a non-test consumer outside this package.
  */
-export type { AssembledStationClockManualCompletion, AssembledStationClockSnapshot, AssembledStationTimeoutTransition } from "./assembled-station-clock.js";
+export type { AssembledStationClockSnapshot } from "./assembled-station-clock.js";
 export { observeAssembledStationClock } from "./assembled-station-clock.js";

@@ -61,6 +61,8 @@ export function createExamFlowStore(
   applyIntent: (kind: ExamFlowIntentKind) => void;
   advanceForElapsedTime: () => void;
   advanceNoteForElapsedTime: () => void;
+  /** Continue after a reload. Time that ran out while the page was away never ends a phase by itself. */
+  resume: (resumed: { elapsedSecond: number; phaseTrace: LearnerCanonicalPhaseTraceStore }) => void;
 } {
   let phaseStore = restoreLearnerCanonicalPhaseTraceFromJson(
     createLearnerCanonicalPhaseTraceStore({
@@ -73,6 +75,7 @@ export function createExamFlowStore(
   );
   let refusalReason: string | null = null;
   let noteTimeoutHandled = false;
+  let resumedAtSecond = 0;
   let copyDisposition: ManualEvidenceCopyDisposition = "not_copied";
 
   function recordOutcome(): void {
@@ -142,7 +145,7 @@ export function createExamFlowStore(
   function advanceForElapsedTime(): void {
     const phaseView = viewLearnerCanonicalExamPhase(phaseStore);
     if (phaseView.phase !== "encounter" || phaseView.encounterEndedAtSecond !== null) return;
-    if (accessors.getElapsedSecond() < identity.encounterSeconds) return;
+    if (accessors.getElapsedSecond() < identity.encounterSeconds || resumedAtSecond >= identity.encounterSeconds) return;
     applyIntent("encounter_timer_elapsed");
   }
 
@@ -150,6 +153,7 @@ export function createExamFlowStore(
     const phaseView = viewLearnerCanonicalExamPhase(phaseStore);
     if (phaseView.phase !== "note" || phaseView.noteStartedAtSecond === null || noteTimeoutHandled) return;
     if (accessors.getElapsedSecond() - phaseView.noteStartedAtSecond < identity.noteSeconds) return;
+    if (resumedAtSecond - phaseView.noteStartedAtSecond >= identity.noteSeconds) return;
     noteTimeoutHandled = true;
     applyIntent("note_timer_elapsed");
   }
@@ -165,5 +169,10 @@ export function createExamFlowStore(
     applyIntent,
     advanceForElapsedTime,
     advanceNoteForElapsedTime,
+    resume: (resumed) => {
+      phaseStore = resumed.phaseTrace;
+      resumedAtSecond = resumed.elapsedSecond;
+      accessors.persistPhaseTrace(phaseStore);
+    },
   };
 }

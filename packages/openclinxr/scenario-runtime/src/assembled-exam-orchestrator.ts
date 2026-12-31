@@ -13,9 +13,7 @@ import {
 } from "@openclinxr/review-workflow";
 import {
   observeAssembledStationClock,
-  type AssembledStationClockManualCompletion,
   type AssembledStationClockSnapshot,
-  type AssembledStationTimeoutTransition,
 } from "@scenario-runtime-lib/station-clock";
 import type { AssembledStationContext } from "./runtime-types.js";
 import { validateAssembledStationContext } from "./trace.js";
@@ -87,18 +85,9 @@ export type ResumeAssembledExamInput = {
   requestedStation?: RequestedAssembledExamStation;
   /** Interrupted actor turns keyed by stationRunId; at most one restores, for the current station. */
   interruptedActorTurns?: readonly InterruptedActorTurnEntry[];
-};
-
-export type ApplyAssembledStationTimeoutsInput = ResumeAssembledExamInput & {
-  nowFormSecond: number;
+  /** Real form second now. When given, the decision carries the current station's clock. */
+  nowFormSecond?: number;
   lastObservedFormSecond?: number;
-  manualCompletion?: AssembledStationClockManualCompletion;
-};
-
-export type ApplyAssembledStationTimeoutsResult = {
-  decision: AssembledExamResumeDecision;
-  clock: AssembledStationClockSnapshot;
-  timeoutTransitions: AssembledStationTimeoutTransition[];
 };
 
 export type AssembledExamLifecycleState = {
@@ -131,6 +120,8 @@ export type AssembledExamResumeDecision = {
   omissions: AssembledExamOmission[];
   /** Restored interrupted actor turn, present only when the projection carries one for the current station. */
   restoredActorTurn: RestoredActorTurn | null;
+  /** Time left and overdue steps for the current station. Information only: nothing is admitted or forced. */
+  clock?: AssembledStationClockSnapshot;
   claimBoundary: typeof assembledExamOrchestratorClaimBoundary;
   notEvidenceFor: typeof assembledExamOrchestratorNotEvidenceFor;
   examEquivalenceGate: false;
@@ -417,47 +408,26 @@ export function resumeAssembledExam(input: ResumeAssembledExamInput): AssembledE
       assembledStation: current.assembledStation,
       lifecycle,
     },
+    ...(input.nowFormSecond === undefined
+      ? {}
+      : { clock: stationClock(input, input.nowFormSecond, current, events, bound.at(-1) === current) }),
   };
 }
 
-/**
- * Resume the current station, then apply the injected-clock timeout authority.
- * Timeouts are derived from admitted canonical timestamps, not process uptime.
- */
-export function applyAssembledStationTimeouts(
-  input: ApplyAssembledStationTimeoutsInput,
-): ApplyAssembledStationTimeoutsResult {
-  const decision = resumeAssembledExam(input);
-  const station = decision.selectedStation;
-  if (!station) {
-    const clock = observeAssembledStationClock({
-      formTiming: {
-        encounter: { startsAtSecond: 0, endsAtSecond: 0 },
-        note: { startsAtSecond: 0, endsAtSecond: 0 },
-      },
-      admittedEvents: [],
-      nowFormSecond: input.nowFormSecond,
-      ...(input.lastObservedFormSecond !== undefined
-        ? { lastObservedFormSecond: input.lastObservedFormSecond }
-        : {}),
-    });
-    return { decision, clock, timeoutTransitions: [] };
-  }
-
-  const stationEvents = input.projection.admittedPhaseEvents
-    .filter((event) => event.stationRunId === station.stationRunId)
-    .slice()
-    .sort((left, right) => (PHASE_RANK.get(left.eventType) ?? -1) - (PHASE_RANK.get(right.eventType) ?? -1));
-  const lastFormOrder = Math.max(...input.form.stationRefs.map((ref) => ref.order));
-  const clock = observeAssembledStationClock({
+function stationClock(
+  input: ResumeAssembledExamInput,
+  nowFormSecond: number,
+  station: BoundStation,
+  admittedEvents: readonly AssembledExamAdmittedPhaseEvent[],
+  isLastStation: boolean,
+): AssembledStationClockSnapshot {
+  return observeAssembledStationClock({
     formTiming: station.assembledStation.formTiming,
-    admittedEvents: stationEvents,
-    nowFormSecond: input.nowFormSecond,
-    isLastStation: station.stationOrder === lastFormOrder,
-    ...(input.lastObservedFormSecond !== undefined
-      ? { lastObservedFormSecond: input.lastObservedFormSecond }
-      : {}),
-    ...(input.manualCompletion ? { manualCompletion: input.manualCompletion } : {}),
+    admittedEvents,
+    nowFormSecond,
+    isLastStation,
+    ...(input.lastObservedFormSecond === undefined
+      ? {}
+      : { lastObservedFormSecond: input.lastObservedFormSecond }),
   });
-  return { decision, clock, timeoutTransitions: clock.dueTimeoutTransitions };
 }

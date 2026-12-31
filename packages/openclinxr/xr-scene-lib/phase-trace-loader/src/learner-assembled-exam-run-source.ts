@@ -59,6 +59,8 @@ export type LearnerAssembledExamRunAggregate = {
   admittedPhaseEvents: LearnerAssembledExamAdmittedPhaseEvent[];
   durableEventRefs: string[];
   omissions: unknown[];
+  /** Real time at the current station by the server's clock. Null before it starts, or from an older server. */
+  clock: { stationOrder: number; nowFormSecond: number } | null;
   claimBoundary: string;
   notEvidenceFor: string[];
   examEquivalenceGate: false;
@@ -159,9 +161,19 @@ export function parseLearnerAssembledExamRunAggregate(
     admittedPhaseEvents,
     durableEventRefs,
     omissions: Array.isArray(body["omissions"]) ? body["omissions"] : [],
+    clock: parseClock(body["clock"]),
     claimBoundary: requiredString(body["claimBoundary"], "claimBoundary"),
     notEvidenceFor,
     examEquivalenceGate: false,
+  };
+}
+
+function parseClock(value: unknown): LearnerAssembledExamRunAggregate["clock"] {
+  if (value === null || value === undefined) return null;
+  if (!isRecord(value)) throw new BlockedLearnerExamResumeError("exam_clock_malformed");
+  return {
+    stationOrder: requiredPositiveInt(value["stationOrder"], "clock.stationOrder"),
+    nowFormSecond: requiredNonnegativeInt(value["nowFormSecond"], "clock.nowFormSecond"),
   };
 }
 

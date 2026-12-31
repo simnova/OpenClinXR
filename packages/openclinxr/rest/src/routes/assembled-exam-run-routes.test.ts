@@ -1,7 +1,7 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { signAuthToken } from "../../test/test-auth-token.js";
 import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiAppContext } from "@openclinxr/rest";
 import { ApiApplication } from "@openclinxr/rest";
 import type { ApiPersistenceSink } from "@openclinxr/rest";
@@ -591,5 +591,142 @@ describe("assembled-exam run API", () => {
       body: JSON.stringify(startBody()),
     });
     expect(exam.status).toBe(201);
+  });
+});
+
+describe("real exam time", () => {
+  const START_MS = Date.parse("2026-12-31T09:00:00.000Z");
+  const STATION_1 = `${EXAM_RUN_ID}:station:1`;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  type ClockContract = {
+    stationOrder: number;
+    nowFormSecond: number;
+    remainingEncounterSeconds: number;
+    remainingNoteSeconds: number;
+    overdueSteps: string[];
+  };
+  type StepTime = { eventType: string; reportedFormSecond: number; serverFormSecond: number | null; lateBySeconds: number };
+
+  function examAt(sink = memorySink()) {
+    vi.useFakeTimers({ toFake: ["Date"], now: START_MS });
+    const composed = compose(sink);
+    const auth = { "content-type": "application/json", ...learnerAuth() };
+    return {
+      sink,
+      /** Move the server's clock to this many seconds after the exam began. */
+      at: (seconds: number) => vi.setSystemTime(START_MS + seconds * 1000),
+      start: async () =>
+        composed.app.request(ASSEMBLED_EXAM_RUNS_PATH, { method: "POST", headers: auth, body: JSON.stringify(startBody()) }),
+      send: async (sequence: number, eventType: string, formAtSecond: number) => {
+        const response = await composed.app.request(`/exam-runs/${EXAM_RUN_ID}/phase-events`, {
+          method: "POST",
+          headers: auth,
+          body: JSON.stringify({
+            learnerId: LEARNER_ID,
+            stationRunId: STATION_1,
+            scenarioId: SCENARIO_A,
+            stationOrder: 1,
+            sequence,
+            eventType,
+            atSecond: formAtSecond,
+            formAtSecond,
+            ...(eventType === "station.advanced" ? { advanceReason: "patient_note_submitted_advancing" } : {}),
+          }),
+        });
+        expect(response.status).toBe(201);
+        return json(response);
+      },
+      read: async () => {
+        const body = await json(await composed.app.request(`/exam-runs/${EXAM_RUN_ID}`, { headers: auth }));
+        return { body, clock: body["clock"] as ClockContract | null, steps: body["stepTimes"] as StepTime[] };
+      },
+    };
+  }
+
+  it("has no clock until the encounter starts, then counts down on the server", async () => {
+    const exam = examAt();
+    expect((await json(await exam.start()))["clock"]).toBeNull();
+
+    await exam.send(0, "encounter.started", 60);
+    exam.at(300);
+    expect((await exam.read()).clock).toEqual({
+      stationOrder: 1,
+      nowFormSecond: 360,
+      remainingEncounterSeconds: 600,
+      remainingNoteSeconds: 0,
+      overdueSteps: [],
+    });
+  });
+
+  it("shows an encounter past its time without ending it or cutting the learner off", async () => {
+    const exam = examAt();
+    await exam.start();
+    await exam.send(0, "encounter.started", 60);
+    exam.at(2000);
+
+    const { body, clock } = await exam.read();
+    expect(clock?.remainingEncounterSeconds).toBe(0);
+    expect(clock?.overdueSteps).toEqual(["encounter.ended", "note.started", "note.submitted", "station.advanced"]);
+    expect(body["admittedPhaseEvents"]).toHaveLength(1);
+    expect(exam.sink.runs.get(EXAM_RUN_ID)?.admittedPhaseEvents).toHaveLength(1);
+
+    await exam.send(1, "encounter.ended", 200);
+    await exam.send(2, "note.started", 200);
+    expect((await exam.read()).clock?.remainingNoteSeconds).toBe(300);
+  });
+
+  it("marks a step late by the server's clock when the browser reports it as early", async () => {
+    const exam = examAt();
+    await exam.start();
+    await exam.send(0, "encounter.started", 60);
+    exam.at(1000);
+    await exam.send(1, "encounter.ended", 200);
+    await exam.send(2, "note.started", 200);
+    exam.at(1303);
+    await exam.send(3, "note.submitted", 500);
+    await exam.send(4, "station.advanced", 500);
+
+    const { clock, steps } = await exam.read();
+    expect(steps.map((step) => [step.eventType, step.reportedFormSecond, step.serverFormSecond, step.lateBySeconds])).toEqual([
+      ["encounter.started", 60, 60, 0],
+      ["encounter.ended", 200, 1060, 100],
+      ["note.started", 200, 1060, 0],
+      // Three seconds over is arrival time, not lateness.
+      ["note.submitted", 500, 1363, 0],
+      ["station.advanced", 500, 1363, 0],
+    ]);
+    expect(clock).toBeNull();
+  });
+
+  it("never runs backwards when the server's own clock is set back", async () => {
+    const exam = examAt();
+    await exam.start();
+    await exam.send(0, "encounter.started", 60);
+    exam.at(500);
+    await exam.send(1, "encounter.ended", 560);
+    exam.at(100);
+    await exam.send(2, "note.started", 560);
+
+    const { clock, steps } = await exam.read();
+    expect(steps.map((step) => step.serverFormSecond)).toEqual([60, 560, 560]);
+    expect(clock?.nowFormSecond).toBe(560);
+  });
+
+  it("reports no time for older records that carry no server timestamps", async () => {
+    const exam = examAt();
+    await exam.start();
+    await exam.send(0, "encounter.started", 60);
+    const stored = exam.sink.runs.get(EXAM_RUN_ID);
+    for (const event of stored?.admittedPhaseEvents ?? []) {
+      delete event.recordedAtIso;
+    }
+
+    const { clock, steps } = await exam.read();
+    expect(clock).toBeNull();
+    expect(steps).toEqual([expect.objectContaining({ eventType: "encounter.started", serverFormSecond: null, lateBySeconds: 0 })]);
   });
 });

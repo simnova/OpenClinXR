@@ -54,6 +54,14 @@ function stubAccessors(options: { persistenceSink?: ExamAssemblyPersistenceSink;
   };
 }
 
+const IDENTITY = {
+  examRunId: "exam_1",
+  stationRunId: "station_run_1",
+  scenarioId: "ed_chest_pain_priority_v1",
+  stationOrder: 1,
+  autoAdvanceOnNoteTimeout: true,
+};
+
 describe("exam flow store", () => {
   it("applies end_encounter and transitions encounter to note", () => {
     const { store } = stubAccessors();
@@ -76,6 +84,62 @@ describe("exam flow store", () => {
     flow.applyIntent("end_encounter");
     expect(store.persistPhase).toHaveLength(1);
     expect(store.syncCalls).toHaveLength(1);
+  });
+
+  it("never ends a phase because time ran out while the page was away", () => {
+    const stub = stubAccessors({ noteText: "note" });
+    let elapsed = 0;
+    const store = createExamFlowStore(
+      { ...IDENTITY, encounterSeconds: 900, noteSeconds: 600 },
+      { ...stub.store, getElapsedSecond: () => elapsed },
+    );
+
+    elapsed = 1200;
+    store.resume({ elapsedSecond: 1200, phaseTrace: store.getPhaseStore() });
+    store.advanceForElapsedTime();
+    expect(stub.store.syncCalls).toEqual([]);
+
+    store.applyIntent("end_encounter");
+    elapsed = 1799;
+    store.advanceNoteForElapsedTime();
+    expect(stub.store.syncCalls.map((call) => call.kind)).toEqual(["end_encounter"]);
+
+    // The note began while the learner was here, so its own time still counts.
+    elapsed = 1800;
+    store.advanceNoteForElapsedTime();
+    expect(stub.store.syncCalls.map((call) => call.kind)).toEqual(["end_encounter", "note_timer_elapsed"]);
+  });
+
+  it("keeps an overdue note open after a reload, and still ends an encounter resumed in time", () => {
+    const first = stubAccessors({ noteText: "note" });
+    let elapsed = 300;
+    const accessors = { ...first.store, getElapsedSecond: () => elapsed };
+    const before = createExamFlowStore({ ...IDENTITY, encounterSeconds: 900, noteSeconds: 600 }, accessors);
+    before.applyIntent("end_encounter");
+
+    const reloaded = stubAccessors({ noteText: "note" });
+    const after = createExamFlowStore(
+      { ...IDENTITY, encounterSeconds: 900, noteSeconds: 600 },
+      { ...reloaded.store, getElapsedSecond: () => elapsed },
+    );
+    elapsed = 950;
+    after.resume({ elapsedSecond: 950, phaseTrace: before.getPhaseStore() });
+    after.advanceNoteForElapsedTime();
+    expect(after.getPhaseStore()).toBe(before.getPhaseStore());
+    expect(reloaded.store.syncCalls).toEqual([]);
+
+    const inTime = stubAccessors();
+    const resumed = createExamFlowStore(
+      { ...IDENTITY, encounterSeconds: 900, noteSeconds: 600 },
+      { ...inTime.store, getElapsedSecond: () => elapsed },
+    );
+    elapsed = 899;
+    resumed.resume({ elapsedSecond: 899, phaseTrace: resumed.getPhaseStore() });
+    resumed.advanceForElapsedTime();
+    expect(inTime.store.syncCalls).toEqual([]);
+    elapsed = 900;
+    resumed.advanceForElapsedTime();
+    expect(inTime.store.syncCalls.map((call) => call.kind)).toEqual(["encounter_timer_elapsed"]);
   });
 
   it("builds flow evidence with the phase transition visible", () => {

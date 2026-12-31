@@ -49,6 +49,7 @@
     "@xr-scene-lib/hair-light": "workspace:*",
     "@xr-scene-lib/hair-loading": "workspace:*",
     "@xr-scene-lib/infinigen-room": "workspace:*",
+    "@xr-scene-lib/exam-run-tracker": "workspace:*",
     "@xr-scene-lib/phase-trace-loader": "workspace:*",
     "@xr-scene-lib/render-parity": "workspace:*",
     "@xr-scene-lib/body-focus": "workspace:*",

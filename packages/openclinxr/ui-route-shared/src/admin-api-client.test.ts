@@ -2515,3 +2515,28 @@ function recordingFetch(requests: RecordedRequest[], responseByPath: Record<stri
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+describe("exam step times", () => {
+  it("asks for the run with the faculty member's sign-in and returns the server's steps", async () => {
+    const requests: Array<{ url: string; authorization: string | null }> = [];
+    const client = createAdminControlPlaneClient({
+      baseUrl: "http://localhost:8787",
+      getAccessToken: () => "faculty-token",
+      fetch: async (input, init) => {
+        requests.push({ url: String(input), authorization: new Headers(init?.headers).get("authorization") });
+        return new Response(JSON.stringify({ examRunId: "exam/1", stepTimes: [{ eventType: "encounter.ended" }] }));
+      },
+    });
+
+    await expect(client.getExamStepTimes?.({ examRunId: "exam/1" })).resolves.toEqual([{ eventType: "encounter.ended" }]);
+    expect(requests).toEqual([{ url: "http://localhost:8787/exam-runs/exam%2F1", authorization: "Bearer faculty-token" }]);
+  });
+
+  it("names the reason when the server has no record", async () => {
+    const client = createAdminControlPlaneClient({
+      baseUrl: "http://localhost:8787",
+      fetch: async () => new Response(JSON.stringify({ error: "assembled_exam_run_not_found" }), { status: 404 }),
+    });
+    await expect(client.getExamStepTimes?.({ examRunId: "exam_1" })).rejects.toThrow(/assembled_exam_run_not_found/);
+  });
+});
