@@ -1,6 +1,7 @@
 // One room/approach tier build: simplify geometry, downsample textures,
 // prune unreachable resources and serialize a verified GLB, falling back
-// to texture-only or source bytes when a rebuild would not shrink.
+// to texture-only or source bytes when a rebuild gains nothing: no fewer
+// triangles to draw and no smaller file.
 // Split from the room builder script (which keeps profile normalization,
 // the cloth-contact hold and publishing); code moved unchanged.
 import assert from "node:assert/strict";
@@ -71,14 +72,18 @@ export async function makeRoomTier(sourceBytes, source, profile, tier, held) {
   const hasRequiredDrop = primitives.some(primitive => primitive.reason === "dropped-by-profile");
   let mode = geometryViews.size ? textureViews.size ? "geometry-and-textures" : "geometry-only"
     : textureViews.size ? "texture-only" : pruned.prunedBytes || pruned.prunedImages.length ? "pruned" : "source";
-  if (!hasRequiredDrop && bytes.length >= sourceBytes.length && geometryViews.size && textureViews.size) {
+  // Fewer triangles is what a tier is for, so a simplified body stays even when its own vertex rows make the file a
+  // little larger than the source.
+  const keepAnyway = hasRequiredDrop
+    || geometryViews.size > 0 && triangleCount(glbFromBytes(bytes)) < triangleCount(source);
+  if (!keepAnyway && bytes.length >= sourceBytes.length && geometryViews.size && textureViews.size) {
     const textureDoc = structuredClone(source.doc);
     pruned = pruneUnusedResources(source, textureDoc, textureViews);
     bytes = serialize(source, textureDoc, pruned.replacements, pruned.sourceViewIds);
     selectedDoc = textureDoc;
     mode = "texture-only";
   }
-  if (!hasRequiredDrop && bytes.length >= sourceBytes.length) {
+  if (!keepAnyway && bytes.length >= sourceBytes.length) {
     bytes = sourceBytes;
     mode = "source";
   }

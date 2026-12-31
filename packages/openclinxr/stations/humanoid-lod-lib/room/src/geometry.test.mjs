@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { makeRoomTier } from "@station-humanoid-lod-lib/room";
+import { makeRoomTier, triangleCount } from "@station-humanoid-lod-lib/room";
 import { arrayBytes, decodedView, glbFromBytes } from "@station-humanoid-lod-lib/glb";
 // Fixture construction helper, inlined unchanged from glb.mjs: `align` stays
 // unpublished in @station-humanoid-lod-lib/glb (its only users are glb.mjs
@@ -137,6 +137,25 @@ test("decimates an offset index accessor without mutating its shared buffer view
   const start = retainedAccessor.byteOffset ?? 0;
   assert.ok(retainedView.subarray(start, start + retainedBytes.length).equals(retainedBytes));
   assert.ok(retainedView.equals(decodedView(source, source.doc.accessors[2].bufferView)));
+});
+
+test("keeps a body with fewer triangles even when its file is larger than the source", async () => {
+  const { glb } = await fixture();
+  const source = glbFromBytes(glb);
+  // The simplified indices get their own view while the shared one stays, so the file grows.
+  const result = await makeRoomTier(glb, source, { regions: [] },
+    { textureMax: 0, retainRatio: 0.25, errorLimit: 0.2, decimateMaterialNames: ["skin"], compactVertices: false });
+  assert.ok(result.bytes.length > glb.length);
+  assert.ok(result.triangles < triangleCount(source));
+  assert.equal(result.mode, "geometry-only");
+});
+
+test("returns the source when a rebuild draws as many triangles and saves nothing", async () => {
+  const { glb } = await fixture();
+  const source = glbFromBytes(glb);
+  const result = await makeRoomTier(glb, source, { regions: [] }, { textureMax: 0, retainRatio: 1, errorLimit: 0.2 });
+  assert.equal(result.mode, "source");
+  assert.equal(result.bytes, glb);
 });
 
 test("ignores morph-active rows that the primitive source indices do not reference", async () => {
