@@ -1,5 +1,6 @@
-import { parseBearerAuthorization } from "@openclinxr/auth";
+import { hasFacultyAccess, parseBearerAuthorization } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
+import { openClinXrRestRoutes } from "@rest-lib/route-catalog";
 import type { Hono } from "hono";
 import { methodNotAllowed } from "hono/method-not-allowed";
 import type { ApiAppContext } from "./api-app-context.js";
@@ -102,6 +103,18 @@ export function registerCoreMiddleware(app: Hono<{ Variables: ApiAppVariables }>
       });
     }
   });
+
+  // Every write on the faculty side of the route list, so a new route is
+  // covered without remembering a check. Routes may still ask for more.
+  for (const route of openClinXrRestRoutes) {
+    if (route.surface !== "control-plane" || route.method !== "POST") continue;
+    app.use(route.path, async (context, next) => {
+      if (context.req.method === "POST" && !hasFacultyAccess(context.get("identity"))) {
+        return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
+      }
+      return next();
+    });
+  }
 
   // Last, so a caller without a valid token still gets 401 and learns nothing about the routes.
   app.use(
