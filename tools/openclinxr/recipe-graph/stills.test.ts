@@ -808,7 +808,6 @@ describe("defaultRenderPersonStills repo safety (J2-1)", () => {
 
 // ── K2-6c/d: real child processes ─────────────────────────────────────────────
 
-const TSX_CLI = join(REPO_ROOT, "node_modules", "tsx", "dist", "cli.mjs");
 const STILLS_TS = join(REPO_ROOT, "tools", "openclinxr", "recipe-graph", "stills.ts");
 
 function pidAlive(pid: number): boolean {
@@ -884,7 +883,8 @@ function standInSpawnSource(): string {
 }
 
 function spawnHarness(script: string, extraArgs: string[]): HarnessChild {
-  const child = spawn(process.execPath, [TSX_CLI, script, ...extraArgs], { cwd: REPO_ROOT, stdio: ["pipe", "pipe", "pipe"] });
+  // One process, no tsx wrapper: SIGKILL on the wrapper left the capture itself running for days.
+  const child = spawn(process.execPath, ["--import", "tsx", script, ...extraArgs], { cwd: REPO_ROOT, stdio: ["pipe", "pipe", "pipe"] });
   let buf = "";
   child.stdout.on("data", (d: Buffer) => {
     buf += String(d);
@@ -906,6 +906,11 @@ function spawnHarness(script: string, extraArgs: string[]): HarnessChild {
       return Number(m[1]);
     },
   };
+}
+
+/** The command lines still running a script, read from the process list. */
+function programsRunning(script: string): string[] {
+  return execFileSync("/bin/ps", ["-axo", "command="], { encoding: "utf8" }).split("\n").filter((line) => line.includes(script));
 }
 
 describe("K2-6c: a real child holding a stand-in dev server takes it down on exit", () => {
@@ -1002,6 +1007,7 @@ describe("K2-6d: SIGKILL mid-capture leaves git status and the tracked hair inde
       harness.child.kill("SIGKILL");
       const exit = await harness.exited;
       expect(exit.signal).toBe("SIGKILL");
+      expect(programsRunning(captureScript)).toEqual([]);
       const after = repoSnapshot();
       expect(after.gitStatus).toBe(before.gitStatus);
       expect(after.indexHash).toBe(before.indexHash);
