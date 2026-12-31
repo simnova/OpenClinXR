@@ -3220,6 +3220,13 @@ importers:
       '@station-humanoid-lod-lib/textures':
         specifier: workspace:*
         version: link:../textures
+    devDependencies:
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../../cellix/config-vitest
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/openclinxr/stations/humanoid-lod-lib/textures:
     dependencies:
