@@ -296,7 +296,7 @@ function compareIndexedEvents(left: IndexedEvent, right: IndexedEvent): number {
   const rightSequence = right.event.sequence ?? Number.MAX_SAFE_INTEGER;
   return leftSequence - rightSequence
     || left.event.atSecond - right.event.atSecond
-    || left.eventId.localeCompare(right.eventId);
+    || Number(left.eventId > right.eventId) - Number(left.eventId < right.eventId);
 }
 
 function payloadString(payload: Record<string, unknown> | undefined, key: string): string {

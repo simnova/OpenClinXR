@@ -11,6 +11,28 @@ import {
 
 const PEDS_ASTHMA_SCENARIO_ID = "peds_asthma_parent_anxiety_v1";
 
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function keywordMatchesUtterance(utteranceLower: string, keyword: string): boolean {
+  const k = keyword.toLowerCase();
+  const escaped = escapeRegex(k);
+  // Match whole words/phrases at word boundaries. Allow common inflections so
+  // "cat" matches "cats", "trigger" matches "triggered/triggers", etc.
+  const variants: string[] = [`${escaped}(?:es|ed|ing|s)?`];
+  // y -> ies (allergy -> allergies)
+  if (k.length > 2 && k.endsWith("y")) {
+    variants.push(`${escapeRegex(k.slice(0, -1))}ies`);
+  }
+  // trailing-e -> ed/ing/es (escalate -> escalated/escalating/escalates)
+  if (k.length > 2 && k.endsWith("e") && !k.endsWith("ee")) {
+    variants.push(`${escapeRegex(k.slice(0, -1))}(?:ed|ing|es)`);
+  }
+  const pattern = new RegExp(`(?:^|\\b)(?:${variants.join("|")})(?:\\b|$)`, "i");
+  return pattern.test(utteranceLower);
+}
+
 const PEDS_ASTHMA_HISTORY_DOMAINS: HistoryTakingDomain[] = [
   {
     domainId: "work_of_breathing_assessment",
@@ -40,7 +62,7 @@ const PEDS_ASTHMA_HISTORY_DOMAINS: HistoryTakingDomain[] = [
     domainId: "bronchodilator_plan",
     label: "Bronchodilator plan",
     matchesTraceTags: ["bronchodilator_plan"],
-    matchesKeywords: ["bronchodilator", "nebulizer", "neb", "duoneb"],
+    matchesKeywords: ["bronchodilator", "nebulizer", "nebulized", "neb", "duoneb"],
   },
   {
     domainId: "urgent_escalation",
@@ -52,7 +74,7 @@ const PEDS_ASTHMA_HISTORY_DOMAINS: HistoryTakingDomain[] = [
     domainId: "parent_communication",
     label: "Parent communication",
     matchesTraceTags: ["parent_communication", "family_communication"],
-    matchesKeywords: ["parent", "mom", "dad", "caregiver"],
+    matchesKeywords: ["parent", "mom", "mommy", "dad", "daddy", "caregiver"],
   },
   {
     domainId: "empathy_statement",
@@ -132,7 +154,7 @@ export function updateHistoryTakingCoverage(
     const tagMatch = domain.matchesTraceTags.some((tag) => observedTags.has(tag));
     const keywordMatch =
       utteranceLower.length > 0
-      && (domain.matchesKeywords ?? []).some((keyword) => utteranceLower.includes(keyword.toLowerCase()));
+      && (domain.matchesKeywords ?? []).some((keyword) => keywordMatchesUtterance(utteranceLower, keyword));
     if (tagMatch || keywordMatch) {
       covered.add(domain.domainId);
       newlyCoveredDomainIds.push(domain.domainId);

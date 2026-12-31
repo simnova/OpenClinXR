@@ -189,6 +189,32 @@ describe("a reconnect restores the interrupted actor turn exactly once", () => {
     ).toThrow(/skipped station identity/);
   });
 
+  it("refuses mixed-station interrupted turns when the foreign entry follows the current one", () => {
+    expect(() =>
+      resumeAssembledExam({
+        form: form(),
+        timingPlan: timingPlan(),
+        projection: projection(),
+        interruptedActorTurns: [interruptedTurn(), { ...interruptedTurn(), stationRunId: stationB }],
+      }),
+    ).toThrow(
+      `skipped station identity: interrupted actor turn for stationRunId ${stationB} is not current ${stationA}`,
+    );
+  });
+
+  it("refuses mixed-station interrupted turns when the foreign entry precedes the current one", () => {
+    expect(() =>
+      resumeAssembledExam({
+        form: form(),
+        timingPlan: timingPlan(),
+        projection: projection(),
+        interruptedActorTurns: [{ ...interruptedTurn(), stationRunId: stationB }, interruptedTurn()],
+      }),
+    ).toThrow(
+      `skipped station identity: interrupted actor turn for stationRunId ${stationB} is not current ${stationA}`,
+    );
+  });
+
   it("refuses duplicated interrupted turns for one station run", () => {
     expect(() =>
       resumeAssembledExam({

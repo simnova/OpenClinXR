@@ -536,6 +536,13 @@ export function turboCacheDir(): string {
   return process.env["TURBO_CACHE_DIR"] || `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`;
 }
 
+/** test:unit depends on build and ^build, so it can launch the same Vite build as actor. */
+export function runTurboUnit(args: string[], env: Record<string, string>): Promise<RunResult> {
+  return withTurboMutex(() =>
+    runCmd("pnpm", ["exec", "turbo", "run", "test:unit", "--output-logs=errors-only", ...args], { timeoutMs: 900_000, env }),
+  );
+}
+
 /** Run the root `packages:build` turbo build under the turbo mutex. */
 export async function runPackagesBuild(timeoutMs = 1_200_000): Promise<RunResult> {
   return withTurboMutex(() => runCmd("pnpm", ["packages:build"], { timeoutMs }));

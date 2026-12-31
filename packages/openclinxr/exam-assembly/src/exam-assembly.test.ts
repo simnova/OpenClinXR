@@ -1,7 +1,7 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";
-import { advanceExamFormRunStation, assembleExamForm, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamStationRunQueue, createExamStationRunQueueSnapshot, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, evaluateBlueprintScenarioReadiness, evaluateScenarioVersionDrift, nextExamFormRunStation, persistExamStationRunQueueSnapshot, startExamFormRun, tickExamFormRunClock, type ExamAssemblyPersistenceSink, type ExamStationRunQueueSnapshot } from "@openclinxr/exam-assembly";
+import { advanceExamFormRunStation, assembleExamForm, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamStationRunQueue, createExamStationRunQueueSnapshot, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, evaluateBlueprintScenarioReadiness, evaluateScenarioVersionDrift, nextExamFormRunStation, persistExamStationRunQueueSnapshot, selectExamStationScenarios, startExamFormRun, tickExamFormRunClock, type ExamAssemblyPersistenceSink, type ExamStationRunQueueSnapshot } from "@openclinxr/exam-assembly";
 
 describe("exam assembly", () => {
   // Single-station pilot: pass a one-scenario list so selection yields exactly one slot.
@@ -446,6 +446,37 @@ describe("exam assembly", () => {
     expect(saved).toEqual([snapshot]);
     expect(saved[0]?.queue.stationQueue).toHaveLength(1);
     expect(saved[0]?.queue.canStartLearnerExam).toBe(true);
+  });
+});
+
+describe("selectExamStationScenarios stationCount validation", () => {
+  it("throws RangeError for fractional station counts before selection", () => {
+    expect(() => selectExamStationScenarios([edChestPainScenario], 1.5)).toThrow(RangeError);
+    expect(() => selectExamStationScenarios(scenarioBank.slice(0, 3), 1.5)).toThrow(
+      /stationCount must be a finite integer/,
+    );
+    // negative fractions are not nonpositive integers; they must also be rejected
+    expect(() => selectExamStationScenarios([edChestPainScenario], -1.5)).toThrow(RangeError);
+  });
+
+  it("throws RangeError for NaN and infinities even on empty banks", () => {
+    for (const stationCount of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => selectExamStationScenarios([], stationCount)).toThrow(RangeError);
+    }
+  });
+
+  it("preserves empty selection for nonpositive integers", () => {
+    expect(selectExamStationScenarios([edChestPainScenario], 0)).toEqual([]);
+    expect(selectExamStationScenarios([edChestPainScenario], -1)).toEqual([]);
+    expect(selectExamStationScenarios([], -3)).toEqual([]);
+  });
+
+  it("preserves default size and author order for valid short banks", () => {
+    const shortBank = scenarioBank.slice(0, 3);
+    // default station count (STEP2CS_STATION_COUNT=12) is larger than bank: returns bank in author order
+    expect(selectExamStationScenarios(shortBank)).toEqual(shortBank);
+    // explicit valid count larger than bank also preserves author order
+    expect(selectExamStationScenarios(shortBank, 12)).toEqual(shortBank);
   });
 });
 

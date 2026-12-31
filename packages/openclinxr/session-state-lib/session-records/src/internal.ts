@@ -148,7 +148,7 @@ export class InMemoryDurableMultiActorSessionStore implements DurableMultiActorS
 
   listConversationTurns(stationRunId: string): DurableConversationTurnRecord[] {
     return [...(this.conversationTurns.get(stationRunId) ?? [])]
-      .sort((left, right) => left.atSecond - right.atSecond || left.turnId.localeCompare(right.turnId))
+      .sort((left, right) => left.atSecond - right.atSecond || Number(left.turnId > right.turnId) - Number(left.turnId < right.turnId))
       .map(cloneConversationTurn);
   }
 
@@ -161,7 +161,7 @@ export class InMemoryDurableMultiActorSessionStore implements DurableMultiActorS
 
   listEmotionalStateTimeline(stationRunId: string, actorId: string): DurableEmotionalStateTimelineRecord[] {
     return [...(this.emotionalStateTimeline.get(emotionalStateTimelineKey(stationRunId, actorId)) ?? [])]
-      .sort((left, right) => left.atSecond - right.atSecond || left.sourceTurnId.localeCompare(right.sourceTurnId))
+      .sort((left, right) => left.atSecond - right.atSecond || Number(left.sourceTurnId > right.sourceTurnId) - Number(left.sourceTurnId < right.sourceTurnId))
       .map(cloneEmotionalStateRecord);
   }
 
@@ -176,7 +176,7 @@ export class InMemoryDurableMultiActorSessionStore implements DurableMultiActorS
 
   listClinicalEvents(stationRunId: string): DurableClinicalEventRecord[] {
     return [...(this.clinicalEvents.get(stationRunId) ?? [])]
-      .sort((left, right) => left.atSecond - right.atSecond || left.clinicalEventId.localeCompare(right.clinicalEventId))
+      .sort((left, right) => left.atSecond - right.atSecond || Number(left.clinicalEventId > right.clinicalEventId) - Number(left.clinicalEventId < right.clinicalEventId))
       .map(cloneClinicalEventRecord);
   }
 

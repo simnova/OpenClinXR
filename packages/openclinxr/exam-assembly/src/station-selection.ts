@@ -145,6 +145,9 @@ export function selectExamStationScenarios(
   scenarios: readonly Scenario[],
   stationCount: number = STEP2CS_STATION_COUNT,
 ): readonly Scenario[] {
+  if (!Number.isFinite(stationCount) || !Number.isInteger(stationCount)) {
+    throw new RangeError(`stationCount must be a finite integer, got ${stationCount}`);
+  }
   if (stationCount <= 0) return [];
   if (scenarios.length <= stationCount) return [...scenarios];
 

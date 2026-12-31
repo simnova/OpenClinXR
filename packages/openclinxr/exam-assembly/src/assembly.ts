@@ -273,6 +273,18 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
     };
   }).sort((left, right) => left.order - right.order);
 
+  const stationEnvironmentMismatches = input.scenarios.flatMap((scenario, index) => {
+    const slot = sortedSlots[index];
+    if (!slot || slot.requiredEnvironmentIds.length === 0) {
+      return [];
+    }
+    const actualEnvironmentId = scenario.environment?.environmentId ?? null;
+    if (actualEnvironmentId !== null && slot.requiredEnvironmentIds.includes(actualEnvironmentId)) {
+      return [];
+    }
+    return [`station_environment_mismatch:${slot.slotId}:${scenario.scenarioId}:${actualEnvironmentId ?? "missing"}`];
+  });
+
   const requiredTraceTags = uniqueInOrder(input.blueprint.requiredTraceTags);
   const coveredTraceTags = uniqueInOrder(input.scenarios.flatMap((scenario) => scenario.requiredTraceTags));
   const missingTraceTags = requiredTraceTags.filter((tag) => !coveredTraceTags.includes(tag));
@@ -292,6 +304,7 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
     ...missingTraceTags.map((tag) => `missing_trace_coverage:${tag}`),
     ...missingEnvironmentIds.map((environmentId) => `missing_environment_coverage:${environmentId}`),
     ...missingSafetyCriticalTraceTags.map((tag) => `missing_safety_critical_trace_coverage:${tag}`),
+    ...stationEnvironmentMismatches,
   ];
 
   return {
@@ -312,7 +325,7 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
       stationCount,
     },
     assemblyIssues,
-    status: examFormStatus({ stationCount, missingTraceTags, missingEnvironmentIds, missingSafetyCriticalTraceTags }),
+    status: examFormStatus({ stationCount, missingTraceTags, missingEnvironmentIds, missingSafetyCriticalTraceTags, stationEnvironmentMismatchCount: stationEnvironmentMismatches.length }),
   };
 }
 
@@ -342,8 +355,9 @@ function examFormStatus(input: {
   missingTraceTags: string[];
   missingEnvironmentIds: string[];
   missingSafetyCriticalTraceTags: string[];
+  stationEnvironmentMismatchCount: number;
 }): ExamFormStatus {
-  if (!input.stationCount.ok || input.missingEnvironmentIds.length > 0 || input.missingSafetyCriticalTraceTags.length > 0) {
+  if (!input.stationCount.ok || input.missingEnvironmentIds.length > 0 || input.missingSafetyCriticalTraceTags.length > 0 || input.stationEnvironmentMismatchCount > 0) {
     return "blueprint_incomplete";
   }
   if (input.missingTraceTags.length > 0) {
@@ -352,8 +366,11 @@ function examFormStatus(input: {
   return "ready_for_review";
 }
 
+const requiredReviewRoles = ["clinical", "psychometric", "legal", "simulationQa"] as const;
+
 function isActivationEligible(scenario: Scenario): boolean {
   return scenario.status === "approved"
+    && requiredReviewRoles.every((role) => scenario.review?.[role] === "approved")
     && Object.values(scenario.review).every((state) => state === "approved")
     && scenario.governance.validationStage !== "stage_0_synthetic_draft"
     && scenario.governance.scoreUseLabel !== "validated_summative"
@@ -379,7 +396,8 @@ function stationRunQueueBlockers(scenario: Scenario, status: ExamStationRunQueue
   }
 
   const blockers: string[] = [];
-  for (const [reviewRole, reviewStatus] of Object.entries(scenario.review)) {
+  for (const reviewRole of requiredReviewRoles) {
+    const reviewStatus = scenario.review?.[reviewRole] ?? "missing";
     if (reviewStatus !== "approved") {
       blockers.push(`${reviewRole}_review_${reviewStatus}`);
     }

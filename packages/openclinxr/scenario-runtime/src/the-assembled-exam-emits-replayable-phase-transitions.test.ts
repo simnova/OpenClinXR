@@ -1,3 +1,4 @@
+import { approvedExam } from "../test/approved-exam.js";
 import { describe, expect, it } from "vitest";
 import { durableEventRef, runAssembledExam } from "@openclinxr/scenario-runtime";
 
@@ -23,13 +24,13 @@ describe("the assembled exam emits replayable phase transitions", () => {
   it("walks encounter then note then complete per station, with ordered durable traces", async () => {
     const result = await runAssembledExam({
       learnerId: "learner_phase_001",
-      scenarioIds: ["ed_chest_pain_priority_v1", "peds_asthma_parent_anxiety_v1"],
+      ...approvedExam(),
     });
 
     expect(result.formRunStatus).toBe("complete");
     expect(result.stations.map((station) => station.scenarioId)).toEqual([
-      "ed_chest_pain_priority_v1",
       "peds_asthma_parent_anxiety_v1",
+      "ed_chest_pain_priority_v1",
     ]);
     expect(result.stations[0]?.advanceReason).toBe("patient_note_submitted_advancing");
     expect(result.stations[1]?.advanceReason).toBe("last_station_note_submitted_exam_complete");
