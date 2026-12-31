@@ -77,6 +77,29 @@ describe("syncRemoteAssembledPhase", () => {
     ]);
   });
 
+  it("never calls unsaved work saved when the station is not open on the server", async () => {
+    const client = createAssembledStationApiClient({ baseUrl: "http://localhost:8787" });
+    const sync = { kind: "submit_note", atSecond: 10, noteText: "note", stationRunId: undefined } as const;
+    await expect(syncRemoteAssembledPhase({ ...sync, client })).resolves.toMatchObject({ ok: false, step: "open_station" });
+    await expect(syncRemoteAssembledPhase({ ...sync, client: undefined })).resolves.toEqual({ ok: true });
+  });
+
+  it("sends an encounter end the server missed, so the note is still saved", async () => {
+    const calls: string[] = [];
+    const client = {
+      startNote: async () => {
+        calls.push("start-note");
+        if (!calls.includes("end-encounter")) throw new Error("Cannot start note during encounter");
+      },
+      endEncounter: async () => void calls.push("end-encounter"),
+      submitNote: async () => void calls.push("note"),
+    } as unknown as AssembledStationApiClient;
+    await expect(syncRemoteAssembledPhase({
+      client, stationRunId: "run_1", kind: "submit_note", atSecond: 10, noteText: "note",
+    })).resolves.toEqual({ ok: true });
+    expect(calls).toEqual(["start-note", "end-encounter", "start-note", "note"]);
+  });
+
   it("reports both failures in attempt order when note-start and submission reject", async () => {
     const client = {
       startNote: vi.fn().mockRejectedValue(new Error("note already started")),

@@ -148,6 +148,8 @@ export type ApiStartSessionRequest = {
   consentAccepted?: boolean;
   scenarioId?: string;
   assembledStation?: ApiAssembledStationContext;
+  /** The page's exam run: the learner's open session for this case in it continues and keeps its events. */
+  resumeExamRunId?: string;
 };
 
 export type { ApiAssembledExamDispositionRecord, ApiAssembledExamRunRecord };

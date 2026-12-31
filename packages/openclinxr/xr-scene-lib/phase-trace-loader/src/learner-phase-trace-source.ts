@@ -264,7 +264,9 @@ function alignStoreToIdentity(
     return store;
   }
   // Every page load opens a new API session, so only the run id differs: the learner's own steps still count.
+  // A generated practice id is reused by later visits, so practice starts over.
   const sameStation = store.examRunId === identity.examRunId
+    && !identity.examRunId.startsWith("local_")
     && store.scenarioId === identity.scenarioId
     && store.stationOrder === identity.stationOrder;
   return {

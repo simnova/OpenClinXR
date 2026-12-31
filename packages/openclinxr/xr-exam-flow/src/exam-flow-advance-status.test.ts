@@ -16,7 +16,7 @@ describe("exam flow advance status", () => {
       sink,
       () => status.write(sink, readyEvidence, "station-2"),
     );
-    expect(sink.textContent).toBe("Remote sync failed at start_note: request timed out");
+    expect(sink.textContent).toBe("Your last step is not saved on the server yet (start_note): request timed out");
 
     status.handleRemoteSyncResult(
       { ok: true },

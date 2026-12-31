@@ -58,6 +58,8 @@ export type ApiAppContext = {
   };
   /** stationRunId → owner learnerId (attached at session-create). */
   readonly sessionOwners: Map<string, string>;
+  /** stationRunId → the exam run whose page may continue its session. */
+  readonly sessionExamRuns: Map<string, string>;
   /** examRunId → owner learnerId for assembled-exam review packets. */
   readonly examRunOwners: Map<string, string>;
   /** examRunId → assembled-exam review packet published after durable save. */
@@ -146,6 +148,7 @@ export function createApiAppContext(
       };
     })(),
     sessionOwners: new Map<string, string>(),
+    sessionExamRuns: new Map<string, string>(),
     examRunOwners: new Map<string, string>(),
     assembledExamReviewPackets: new Map<string, AssembledExamReviewPacket>(),
     assembledExamRuns: new Map<string, ApiAssembledExamRunRecord>(),

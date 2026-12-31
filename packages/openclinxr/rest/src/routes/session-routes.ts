@@ -106,7 +106,16 @@ export async function handleStartStationSession(
     }
   }
 
+  // A page reload opens the station again: its events and note must survive that.
   const scenarioId = body.scenarioId ?? assembledStation?.scenarioId;
+  const resumeExamRunId = typeof body.resumeExamRunId === "string" ? body.resumeExamRunId : "";
+  const open = resumeExamRunId && scenarioId
+    ? findOpenSession(ctx, { examRunId: resumeExamRunId, scenarioId, learnerId })
+    : undefined;
+  if (open) {
+    return context.json(open, 200);
+  }
+
   let sessionRuntime: ScenarioRuntime = runtime;
   if (scenarioId) {
     const port: ScenarioCatalogPort = {};
@@ -131,6 +140,11 @@ export async function handleStartStationSession(
       ...(assembledStation ? { assembledStation } : {}),
     });
     sessionOwners.set(run.stationRunId, learnerId);
+    if (resumeExamRunId) {
+      ctx.sessionExamRuns.set(run.stationRunId, resumeExamRunId);
+    } else {
+      ctx.sessionExamRuns.delete(run.stationRunId);
+    }
     if (sessionRuntime !== runtime) {
       ctx.perSessionRuntime.set(run.stationRunId, sessionRuntime);
     }
@@ -145,6 +159,27 @@ export async function handleStartStationSession(
     }
     throw error;
   }
+}
+
+function findOpenSession(ctx: ApiAppContext, page: { examRunId: string; scenarioId: string; learnerId: string }) {
+  for (const [stationRunId, examRunId] of ctx.sessionExamRuns) {
+    const runtime = ctx.perSessionRuntime.get(stationRunId);
+    if (
+      runtime?.scenario.scenarioId === page.scenarioId
+      && examRunId === page.examRunId
+      && ctx.sessionOwners.get(stationRunId) === page.learnerId
+    ) {
+      return { stationRunId, scenarioId: page.scenarioId, phase: sessionPhase(runtime, stationRunId) };
+    }
+  }
+  return undefined;
+}
+
+function sessionPhase(runtime: ScenarioRuntime, stationRunId: string): "doorway" | "encounter" | "note" | "review" {
+  const seen = new Set(runtime.traceEvents(stationRunId).map((event) => event.eventType));
+  if (seen.has("note.submitted")) return "review";
+  if (seen.has("encounter.ended")) return "note";
+  return seen.has("encounter.started") ? "encounter" : "doorway";
 }
 
 function parseAssembledStationContext(

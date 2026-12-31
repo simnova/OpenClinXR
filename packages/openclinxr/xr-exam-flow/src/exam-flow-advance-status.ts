@@ -19,7 +19,7 @@ export function createExamFlowAdvanceStatus(): {
         refresh();
         return;
       }
-      remoteSyncWarning = `Remote sync failed at ${result.step}: ${result.errorMessage}`;
+      remoteSyncWarning = `Your last step is not saved on the server yet (${result.step}): ${result.errorMessage}`;
       sink.textContent = remoteSyncWarning;
     },
     write(sink, evidence, nextScenarioId): void {

@@ -140,9 +140,9 @@ describe("learner phase-trace source hydrates the existing admit gate", () => {
   });
 
   it("keeps the learner's own steps when a reload opens a new API session, and drops another station's", async () => {
-    const run = assembledRun();
-    const identity = resolveActiveLearnerStationTraceIdentity({ examRun: run })!;
-    const reload = async (stored: { scenarioId: string }) => {
+    const identity = resolveActiveLearnerStationTraceIdentity({ examRun: assembledRun() })!;
+    const reload = async (stored: { scenarioId?: string; examRunId?: string }) => {
+      const run = createLearnerExamFormRunState(stored.examRunId ?? examRunId, [edChestPainScenario], edChestPainScenario.scenarioId)!;
       const before = applyLearnerExamFlowIntent(
         createLearnerCanonicalPhaseTraceStore({ ...identity, ...stored, stationRunId: "session_before_reload" }),
         { kind: "end_encounter", atSecond: 12, formAtSecond: 72, noteTextLength: 0, nextScenarioId: null },
@@ -160,6 +160,7 @@ describe("learner phase-trace source hydrates the existing admit gate", () => {
     expect(same.store.stationRunId).toBe("session_after_reload");
     expect(same.view.phase).toBe("note");
     expect((await reload({ scenarioId: "another_station" })).view.phase).toBe("encounter");
+    expect((await reload({ examRunId: "local_mabc123" })).view.phase, "practice starts over").toBe("encounter");
   });
 
   it("refuses a malformed 200 payload instead of treating it as local truth", async () => {
@@ -402,6 +403,7 @@ describe("assembled start-session body from exam-form run", () => {
     const body = buildAssembledStationStartSessionInput({
       learnerId: "quest3_local_learner",
       scenarioId: edChestPainScenario.scenarioId,
+      examRunId,
       examRun: run,
     });
     expect(body.consentAccepted).toBe(true);
@@ -409,12 +411,21 @@ describe("assembled start-session body from exam-form run", () => {
     expect(body.assembledStation?.examRunId).toBe(examRunId);
     expect(body.assembledStation?.scenarioId).toBe(edChestPainScenario.scenarioId);
     expect(body.assembledStation?.stationOrder).toBeGreaterThan(0);
-    expect(body.assembledStation?.formTiming.encounter.endsAtSecond).toBeGreaterThan(
-      body.assembledStation?.formTiming.encounter.startsAtSecond ?? 0,
-    );
-    expect(body.assembledStation?.formTiming.note.endsAtSecond).toBeGreaterThan(
-      body.assembledStation?.formTiming.note.startsAtSecond ?? 0,
-    );
+    // The page lets a learner start at once, end early and run over.
+    const doorway = body.assembledStation?.formTiming.doorway?.startsAtSecond;
+    for (const window of [body.assembledStation?.formTiming.encounter, body.assembledStation?.formTiming.note]) {
+      expect(window?.startsAtSecond).toBe(doorway);
+      expect(window?.endsAtSecond).toBeGreaterThan(1_000_000);
+    }
+    expect(body.resumeExamRunId).toBe(examRunId);
+  });
+
+  it("starts a practice station over instead of continuing it", async () => {
+    const { buildAssembledStationStartSessionInput } = await import("@openclinxr/xr-station");
+    const body = buildAssembledStationStartSessionInput({
+      learnerId: "learner_1", scenarioId: edChestPainScenario.scenarioId, examRunId: "local_mabc123", examRun: null,
+    });
+    expect(body.resumeExamRunId).toBeUndefined();
   });
 
   it("omits assembled context when the exam run is missing rather than inventing identity", async () => {
@@ -422,9 +433,11 @@ describe("assembled start-session body from exam-form run", () => {
     const body = buildAssembledStationStartSessionInput({
       learnerId: "quest3_local_learner",
       scenarioId: edChestPainScenario.scenarioId,
+      examRunId,
       examRun: null,
     });
     expect(body.assembledStation).toBeUndefined();
+    expect(body.resumeExamRunId, "a station outside the server's exam still survives a reload").toBe(examRunId);
   });
 });
 
