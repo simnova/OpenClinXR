@@ -69,6 +69,65 @@ function sampleExecution(overrides: Partial<ActorTurnExecution> = {}): ActorTurn
 }
 
 describe("review packet distinguishes plan from execution", () => {
+  const timelineOf = (traceEvents: Parameters<typeof buildReviewPacket>[0]["traceEvents"]) =>
+    buildReviewPacket({
+      scenarioId: "ed_chest_pain_priority_v1",
+      stationRunId: "run_001",
+      requiredTraceTags: [],
+      facultyScoreDraft: { reviewerId: "faculty_001", status: "draft", comments: "" },
+      traceEvents,
+    }).timeline;
+
+  it("orders timeline ties by type, source, actor and tag in code unit order across shuffles", () => {
+    const tie = { atSecond: 3, eventType: "b", source: "b", actorId: "b", tag: "b" };
+    const events = [
+      { ...tie, eventType: "Z", source: "c" },
+      { ...tie, eventType: "a", source: "Z", actorId: "c" },
+      { ...tie, eventType: "a", source: "a", actorId: "Z", tag: "c" },
+      { ...tie, eventType: "a", source: "a", actorId: "a", tag: "Z" },
+      { ...tie, eventType: "a", source: "a", actorId: "a", tag: "a" },
+    ];
+    const key = (row: { eventType: string; source: string; actorId?: string; tag?: string }) =>
+      [row.eventType, row.source, row.actorId, row.tag].join();
+    for (let seed = 0; seed < 16; seed++) {
+      expect(timelineOf(seededShuffle(events, seed)).map(key)).toEqual(events.map(key));
+    }
+  });
+
+  it("keeps events that tie on everything in the order they happened", () => {
+    const touch = { atSecond: 3, eventType: "clinical.touch.start", actorId: "patient" };
+    const rows = timelineOf([
+      { ...touch, payload: { eventId: "e_9", region: "wrist" } },
+      { ...touch, payload: { eventId: "e_10", region: "ankle" } },
+    ]);
+    expect(rows.map((row) => row.summary)).toEqual([
+      expect.stringContaining("at wrist"),
+      expect.stringContaining("at ankle"),
+    ]);
+  });
+
+  it("orders tied plans by actor, plan and turn IDs in code unit order across shuffles", () => {
+    const plans = [
+      samplePlan({ actorId: "Z", planId: "Z", turnId: "Z" }),
+      samplePlan({ actorId: "Z", planId: "Z", turnId: "b" }),
+      samplePlan({ actorId: "Z", planId: "a", turnId: "a" }),
+      samplePlan({ actorId: "a", planId: "A", turnId: "c" }),
+      samplePlan({ turnIndex: 1, actorId: "A" }),
+    ];
+    for (let seed = 0; seed < 16; seed++) {
+      const packet = buildReviewPacket({
+        scenarioId: "peds_asthma_parent_anxiety_v1",
+        stationRunId: "run_peds",
+        requiredTraceTags: [],
+        facultyScoreDraft: { reviewerId: "faculty_001", status: "draft", comments: "" },
+        traceEvents: seededShuffle(plans, seed).map((actorTurnPlan) => ({
+          atSecond: 20, eventType: "actor.turn.planned", payload: { actorTurnPlan },
+        })),
+      });
+      expect(packet.actorTurnReplays.map((replay) => replay.turnId)).toEqual(["Z", "b", "a", "c", TURN_ID]);
+    }
+  });
+
   it("(0) COUNTERWEIGHT: voice.audio.generated without execution keeps the known-good summary", () => {
     const packet = buildReviewPacket({
       scenarioId: "ed_chest_pain_priority_v1",
@@ -495,3 +554,32 @@ describe("review packet distinguishes plan from execution", () => {
     ]);
   });
 });
+
+/** mulberry32: a tiny deterministic PRNG, so the shuffle clause never touches Math.random. */
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Fisher-Yates over a copy, driven only by the seeded PRNG above. */
+function seededShuffle<T>(items: readonly T[], seed: number): T[] {
+  const shuffled = [...items];
+  const random = seededRandom(seed);
+  for (let lastUnshuffled = shuffled.length - 1; lastUnshuffled > 0; lastUnshuffled -= 1) {
+    const pick = Math.floor(random() * (lastUnshuffled + 1));
+    const picked = shuffled[pick];
+    const tail = shuffled[lastUnshuffled];
+    if (picked === undefined || tail === undefined) {
+      throw new Error("seededShuffle walked out of range");
+    }
+    shuffled[pick] = tail;
+    shuffled[lastUnshuffled] = picked;
+  }
+  return shuffled;
+}
