@@ -10,6 +10,7 @@ import {
   REPO,
   type RunResult,
   runCmd,
+  runTurboUnit,
   tailOf,
   turboCacheDir,
   unknownCodeFiles,
@@ -110,14 +111,14 @@ export const adminUiCheck: Check = {
     }
 
     // Failed suites only: runCmd keeps the last 60,000 characters, and passing suites pushed the error out.
-    const turboArgs = ["exec", "turbo", "run", "test:unit", "--output-logs=errors-only", ...PACKAGES.flatMap((pkg) => ["--filter", pkg.name]), "--concurrency", "4"];
+    const turboArgs = [...PACKAGES.flatMap((pkg) => ["--filter", pkg.name]), "--concurrency", "4"];
     const turboEnv: Record<string, string> = { TURBO_CACHE_DIR: turboCacheDir() };
     if (useAffected && ctx.base !== undefined) {
       turboArgs.push("--affected");
       turboEnv["TURBO_SCM_BASE"] = ctx.base;
     }
     console.log(`admin-ui: running turbo test:unit for ${PACKAGES.map((p) => p.name).join(", ")} (${mode})`);
-    const result = await runCmd("pnpm", turboArgs, { timeoutMs: 900_000, env: turboEnv });
+    const result = await runTurboUnit(turboArgs, turboEnv);
     if (result.code !== 0) {
       fail(`admin-ui turbo test:unit failed (mode=${mode}, exit=${result.code})\n${failedTaskOutput(clean(result.output)) || tailOf(clean(result.output), 60)}`);
     }

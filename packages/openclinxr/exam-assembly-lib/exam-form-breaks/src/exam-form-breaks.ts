@@ -202,6 +202,7 @@ function parseExamFormRunState(serialized: string): ExamFormRunState {
   }
   queue.totalBreakTimeSeconds = finiteNonNegative(queue.totalBreakTimeSeconds);
   queue.totalFormTimeSeconds = finiteNonNegative(queue.totalFormTimeSeconds ?? queue.totalStationTimeSeconds);
+  validateStationQueue(queue);
   const currentPhase = parseCurrentPhase(parsed["currentPhase"]);
   const breakPhaseTransitions = Array.isArray(parsed["breakPhaseTransitions"])
     ? parsed["breakPhaseTransitions"].filter(isBreakPhaseTransition)
@@ -217,6 +218,38 @@ function parseExamFormRunState(serialized: string): ExamFormRunState {
     examEquivalenceGate: false,
     notEvidenceFor: examFormRunNotEvidenceFor,
   };
+}
+
+function validateStationQueue(queue: ExamStationRunQueue): void {
+  const stations: unknown = queue.stationQueue;
+  if (!Array.isArray(stations)) {
+    throw new TypeError("OpenClinXR exam form run: queue.stationQueue must be an array");
+  }
+  for (const [index, station] of stations.entries()) {
+    const at = `queue.stationQueue[${index}]`;
+    const timing = recordIn(recordIn({ station }, "station", at), "timing", `${at}.timing`);
+    const start = secondIn(recordIn(timing, "doorway", `${at}.timing.doorway`), "startsAtSecond", `${at}.timing.doorway`);
+    const end = secondIn(recordIn(timing, "note", `${at}.timing.note`), "endsAtSecond", `${at}.timing.note`);
+    if (end < start) {
+      throw new Error(
+        `OpenClinXR exam form run: ${at} timing end is before start (doorway.startsAtSecond=${start}, note.endsAtSecond=${end})`,
+      );
+    }
+  }
+}
+
+function recordIn(parent: Record<string, unknown>, key: string, at: string): Record<string, unknown> {
+  const value = parent[key];
+  if (!isPlainRecord(value)) throw new TypeError(`OpenClinXR exam form run: ${at} must be an object`);
+  return value;
+}
+
+function secondIn(parent: Record<string, unknown>, key: string, at: string): number {
+  const value = parent[key];
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new TypeError(`OpenClinXR exam form run: ${at}.${key} must be a finite nonnegative number`);
+  }
+  return value;
 }
 
 function parseCurrentPhase(value: unknown): ExamFormRunActivePhase {

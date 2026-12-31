@@ -107,7 +107,7 @@ export function getScheduledEventsDue(
   emittedEventIds: ReadonlySet<string>,
 ): ScheduledEvent[] {
   return [...scenario.eventSchedule.filter((event) => event.atSecond <= atSecond && !emittedEventIds.has(event.eventId))]
-    .sort((left, right) => left.atSecond - right.atSecond || left.eventId.localeCompare(right.eventId));
+    .sort((left, right) => left.atSecond - right.atSecond || Number(left.eventId > right.eventId) - Number(left.eventId < right.eventId));
 }
 
 export function evaluateRequiredTraceTags(

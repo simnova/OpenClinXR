@@ -98,6 +98,46 @@ describe("hypotheses link to events and the note carries a synthesis", () => {
     expect(payloadString(original ?? first, "hypothesis")).toBe("reflux until proven otherwise");
   });
 
+  it("derives predecessor links from station history, not caller payloads", async () => {
+    const { runtime, stationRunId } = await startedRuntime();
+
+    const first = runtime.appendLearnerEvent(stationRunId, {
+      eventType: "learner.hypothesis",
+      atSecond: 60,
+      payload: {
+        hypothesis: "reflux until proven otherwise",
+        previousHypothesisEventId: "evt_forged_prior",
+      },
+    });
+    expect(first.eventType).toBe("learner.hypothesis");
+    expect(first.payload["previousHypothesisEventId"]).toBeUndefined();
+
+    const repeated = runtime.appendLearnerEvent(stationRunId, {
+      eventType: "learner.hypothesis",
+      atSecond: 90,
+      payload: {
+        hypothesis: "reflux until proven otherwise",
+        previousHypothesisEventId: "evt_forged_prior",
+      },
+    });
+    const repeatedId = payloadString(repeated, "eventId");
+    expect(repeated.eventType).toBe("learner.hypothesis");
+    expect(repeated.payload["previousHypothesisEventId"]).toBeUndefined();
+    expect(payloadString(repeated, "hypothesis")).toBe("reflux until proven otherwise");
+
+    const changed = runtime.appendLearnerEvent(stationRunId, {
+      eventType: "learner.hypothesis",
+      atSecond: 120,
+      payload: {
+        hypothesis: "ACS until proven otherwise",
+        previousHypothesisEventId: "evt_forged_prior",
+      },
+    });
+    expect(changed.eventType).toBe("learner.hypothesis.changed");
+    expect(payloadString(changed, "previousHypothesisEventId")).toBe(repeatedId);
+    expect(payloadString(changed, "hypothesis")).toBe("ACS until proven otherwise");
+  });
+
   it("refuses to reuse a recorded hypothesis event id or cite an event that is not in the trace", async () => {
     const { runtime, stationRunId } = await startedRuntime();
     const first = runtime.appendLearnerEvent(stationRunId, {

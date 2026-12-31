@@ -72,10 +72,9 @@ export async function runAssembledExam(input: RunAssembledExamInput): Promise<As
   const resolved = await resolveScenariosInOrder(input.scenarioIds, input.catalog);
   const scenarios = resolved.map((entry) => entry.scenario);
 
-  // Form-run activation gates (approved + review + non-stage_0) block draft bank cases that
-  // the runtime can already load. Project a sequencer-only clone so createExamFormRun can own
-  // ordering; runtime sessions always use the real resolved scenarios below.
-  const sequencerScenarios = scenarios.map(toFormRunSequencerScenario);
+  // Only session-free rehearsal may project approvals. Assembly gates the entire live queue.
+  const dryRun = input.dryRun === true;
+  const sequencerScenarios = dryRun ? scenarios.map(toFormRunSequencerScenario) : scenarios;
   const blueprint = createStep2CsStyleSeedBlueprint(sequencerScenarios, {
     stationCount: sequencerScenarios.length,
   });
@@ -99,7 +98,6 @@ export async function runAssembledExam(input: RunAssembledExamInput): Promise<As
 
   formRun = startExamFormRun(formRun);
   const stations: AssembledExamStationResult[] = [];
-  const scenarioById = new Map(scenarios.map((scenario) => [scenario.scenarioId, scenario]));
 
   // Walk the assembly pointer — do not reimplement station order as a bare for-loop over ids.
   while (formRun.status === "in_progress") {
@@ -108,19 +106,19 @@ export async function runAssembledExam(input: RunAssembledExamInput): Promise<As
       break;
     }
 
-    const scenario = scenarioById.get(station.scenarioId);
-    if (!scenario) {
+    const scenario = scenarios[formRun.currentStationIndex];
+    if (!scenario || scenario.scenarioId !== station.scenarioId) {
       throw new Error(`Form-run station scenario missing from resolved set: ${station.scenarioId}`);
     }
 
     // Per-station runtime: explicit scenario option — never default ED chest pain fallback.
     // A dry run plans the same transitions from the station timing windows and
     // starts no session at all.
-    let stationRunId = input.dryRun
+    let stationRunId = dryRun
       ? `${examRunId}:station:${station.stationOrder}`
       : undefined;
     let ledgerEvents: TraceEvent[] = [];
-    if (!input.dryRun) {
+    if (!dryRun) {
       const runtime = createDefaultScenarioRuntime({ scenario });
       const session = await runtime.startSession({
         learnerId: input.learnerId,
@@ -256,7 +254,7 @@ async function resolveScenariosInOrder(
   const resolved: Array<{ scenario: Scenario; scenarioId: string }> = [];
   for (const scenarioId of scenarioIds) {
     const entry = await resolveScenarioById(scenarioId, catalog);
-    if (!entry) {
+    if (entry?.scenario.scenarioId !== scenarioId) {
       // Must name the unknown id — silent fallback to default ED was the long-standing bug.
       throw new Error(`Unknown scenario id: ${scenarioId}`);
     }
