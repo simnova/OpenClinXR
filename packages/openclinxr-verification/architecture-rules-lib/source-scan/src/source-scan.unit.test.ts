@@ -79,6 +79,19 @@ describe("source-scan checker helpers (moved synthetic tests)", () => {
     ]);
   });
 
+  it("follows a path template, with one name or with a choice of names", () => {
+    const targets = (text: string): string[] =>
+      findCrossPackageFsReadsInSource("packages/openclinxr/foo/src/foo.test.ts", text, "packages/openclinxr/foo", [
+        { dirRel: "packages/openclinxr/foo", name: "@openclinxr/foo" },
+        { dirRel: "packages/openclinxr/bar", name: "@openclinxr/bar" },
+        { dirRel: "packages/openclinxr/baz", name: "@openclinxr/baz" },
+      ]).map((hit) => hit.targetPath);
+    expect(targets('const dir = "packages/openclinxr/bar";\nreadFileSync(`${dir}/src/thing.ts`, "utf8");\n')).toEqual(["packages/openclinxr/bar/src/thing.ts"]);
+    expect(
+      targets('for (const dir of ["packages/openclinxr/baz", "packages/openclinxr/bar"]) readFileSync(`${dir}/src/thing.ts`, "utf8");\n').sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["packages/openclinxr/bar/src/thing.ts", "packages/openclinxr/baz/src/thing.ts"]);
+  });
+
   it("clause C1 helper: relative own-source imports count; package-name, test, test-support, fixture and asset imports do not", () => {
     const owner = "packages/openclinxr/foo";
     const file = "packages/openclinxr/foo/src/foo.test.ts";

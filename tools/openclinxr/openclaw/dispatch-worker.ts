@@ -536,8 +536,8 @@ export function assembleDispatchContract(input: {
   // evaluating the superseded set while dispatch evaluates the union. Compare TREE rules as sets
   // (order changes are not a divergence; rule set changes are).
   if (brief && Array.isArray(input.dispatchProofs) && input.dispatchProofs.length > 0) {
-    const storedSorted = [...briefTree].sort();
-    const dispatchSorted = [...dispatchTree].sort();
+    const storedSorted = [...briefTree].sort((a, b) => Number(a > b) - Number(a < b));
+    const dispatchSorted = [...dispatchTree].sort((a, b) => Number(a > b) - Number(a < b));
     const diverged =
       storedSorted.length !== dispatchSorted.length
       || storedSorted.some((rule, index) => rule !== dispatchSorted[index]);

@@ -169,11 +169,11 @@ export type UiXrRuntimeEvidenceConsumerPreflightReport = {
     attachableViaConsumer: true;
     operatorSelectable: true;
     source: string;
-    producedGltfManifest?: any;
+    producedGltfManifest?: unknown;
     producedBy?: string;
     producedAssetFilePath?: string | null;
     producedGltfUrl?: string | null;
-    deeperVisualCue?: any;
+    deeperVisualCue?: unknown;
   } | null;
   nextActions: string[];
   rawPayloadDisplayed: false;
@@ -197,6 +197,14 @@ const NOT_EVIDENCE_FOR = [
   "scoring_validity",
   "learner_launch_readiness",
 ];
+
+/** What the launched world adds to a scaffold beyond the validated fields. */
+type ScaffoldEnvExtras = {
+  caseDerivedVirtualEnvironment?: { envGltfManifest?: unknown } | null;
+  gltfAssetUrlForEnv?: string | null;
+  deeperVisualCue?: unknown;
+  pedsRuntimeDrive?: { deeperVisualCue?: unknown };
+};
 
 export function buildUiXrRuntimeEvidenceConsumerArtifact(input: {
   payload: UiXrManualPerformanceEvidencePayload;
@@ -334,8 +342,9 @@ export function buildUiXrRuntimeEvidenceConsumerPreflightReport(input: {
     blockerIds,
     envWorldAsset: (() => {
       if (!scaffold?.caseDerivedVirtualEnvironment) return null;
+      const extras: ScaffoldEnvExtras = scaffold;
       const roomType = scaffold.caseDerivedVirtualEnvironment.roomType;
-      const manifest = (scaffold as any).caseDerivedVirtualEnvironment?.envGltfManifest ?? null;
+      const manifest = extras.caseDerivedVirtualEnvironment?.envGltfManifest ?? null;
       const producedPath = manifest ? `/tmp/openclinxr-produced-env-gltf-${roomType}.json` : null;
       if (manifest && producedPath) {
         // Actual asset file production: write the manifest json (from case envGltfManifest + authoringVet in factory) so the launched player world can reference the produced asset.
@@ -343,7 +352,7 @@ export function buildUiXrRuntimeEvidenceConsumerPreflightReport(input: {
       }
       return {
         roomType,
-        gltfAssetUrl: (scaffold as any).gltfAssetUrlForEnv ?? null,
+        gltfAssetUrl: extras.gltfAssetUrlForEnv ?? null,
         attachableViaConsumer: true,
         operatorSelectable: true,
         source: "caseDerivedVirtualEnvironment_from_launched_player_world",
@@ -351,7 +360,7 @@ export function buildUiXrRuntimeEvidenceConsumerPreflightReport(input: {
         producedBy: "factory materialization from case envGltfManifest + authoringVet (wired to consumer for attach of the produced asset for the launched world)",
         producedAssetFilePath: producedPath,
         producedGltfUrl: producedPath ? `file://${producedPath}` : null,
-        deeperVisualCue: (scaffold as any).deeperVisualCue ?? (scaffold as any).pedsRuntimeDrive?.deeperVisualCue ?? null,
+        deeperVisualCue: extras.deeperVisualCue ?? extras.pedsRuntimeDrive?.deeperVisualCue ?? null,
       };
     })(),
     nextActions: blockerIds.length === 0

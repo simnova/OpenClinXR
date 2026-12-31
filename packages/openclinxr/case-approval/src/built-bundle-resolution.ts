@@ -320,7 +320,7 @@ async function resolveActors(
     }
     actors.push({ actorId: entry.actorId, role, glb, lodManifest, tiers, hairGroom, hairIndex, hairManifest, restingPose, skinHigh, ok });
   }
-  tierShas.sort();
+  tierShas.sort((a, b) => Number(a > b) - Number(a < b));
   return { actors, tierShas, lodManifestDamaged };
 }
 

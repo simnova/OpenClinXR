@@ -245,7 +245,7 @@ export function loadInputFromWorkspace(): OpenClawDriftInput {
     files[file] = existsSync(file) ? readFileSync(file, "utf8") : undefined;
   }
 
-  const markdownFiles = walkFiles(root, (file) => /\.mdx?$/u.test(file)).sort();
+  const markdownFiles = walkFiles(root, (file) => /\.mdx?$/u.test(file)).sort((a, b) => Number(a > b) - Number(a < b));
   const generatedArtifactFiles = generatedArtifactRoots
     .flatMap((scanRoot) => walkFiles(path.resolve(root, scanRoot), (file) => generatedArtifactExtensions.has(path.extname(file).toLowerCase())))
     .sort();

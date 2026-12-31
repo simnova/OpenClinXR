@@ -45,7 +45,7 @@ export function failingTests(code: number, output: string): string[] {
   if (code === 0) return [];
   const names = new Set<string>();
   for (const match of output.matchAll(/^(?:FAIL|ERROR): (\S+) \(/gm)) names.add(match[1] ?? WHOLE_FILE);
-  return names.size > 0 ? [...names].sort() : [WHOLE_FILE];
+  return names.size > 0 ? [...names].sort((a, b) => Number(a > b) - Number(a < b)) : [WHOLE_FILE];
 }
 
 async function runFile(

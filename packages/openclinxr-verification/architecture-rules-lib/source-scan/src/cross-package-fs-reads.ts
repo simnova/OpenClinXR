@@ -218,7 +218,7 @@ export function findCrossPackageFsReadsInSource(
         const next = new Set<string>();
         for (const value of values) next.add(combined + value + span.literal.text);
         // Collapse to the first combination's prefix family via the shared prefix.
-        combined = [...next].sort()[0] ?? combined;
+        combined = [...next].sort((a, b) => Number(a > b) - Number(a < b))[0] ?? combined;
         if (next.size > 1) {
           for (const value of next) out.add(normalizeTemplateValue(value));
           return out;

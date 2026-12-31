@@ -337,7 +337,7 @@ export function scanWorkspaceStationRoles(
     const sources: StationSourceFile[] = [];
     const files: string[] = [];
     listSourceFiles(join(dir, "src"), sourcePattern, files);
-    for (const file of files.sort()) {
+    for (const file of files.sort((a, b) => Number(a > b) - Number(a < b))) {
       sources.push({
         file: toPosixPath(relative(repoRoot, file)),
         specifiers: specifiersInSource(readFileSync(file, "utf8")),
@@ -354,7 +354,7 @@ export function scanWorkspaceStationRoles(
       ...(station === undefined ? {} : { station }),
       ...(stationRole === undefined ? {} : { stationRole }),
       ...(stationRegistry === undefined ? {} : { stationRegistry }),
-      dependencies: [...new Set(dependencies)].sort(),
+      dependencies: [...new Set(dependencies)].sort((a, b) => Number(a > b) - Number(a < b)),
       sources,
       exportSubpaths,
     });

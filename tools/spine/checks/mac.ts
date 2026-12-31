@@ -621,7 +621,7 @@ function collectTrace(rawPath: string, launched: string[]): string[] {
     if (!existsSync(entry)) fail(`launched helper missing: ${entry}`);
     if (isEvidencePath(entry)) seen.add(entry);
   }
-  return [...seen].sort();
+  return [...seen].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 const BODY_PARAM_DIR = "packages/openclinxr/factory-stations/src/body_param";

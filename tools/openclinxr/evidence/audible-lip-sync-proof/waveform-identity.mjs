@@ -1,5 +1,5 @@
 // Owner integrity oracle: never generates played observations.
-export function pcm16MonoFloat32(wav) {
+function pcm16MonoFloat32(wav) {
  if (wav.toString("ascii",0,4)!=="RIFF" || wav.toString("ascii",8,12)!=="WAVE") throw Error("invalid-waveform-container");
  let fmt,data;
  for (let p=12;p+8<=wav.length;) {

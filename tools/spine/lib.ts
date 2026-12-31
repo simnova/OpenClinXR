@@ -334,8 +334,8 @@ export function workspacePackages(): WorkspacePackage[] {
     raw.push({
       name: parsed.name,
       dir: dirname(file),
-      dependencies: [...deps].sort(),
-      scripts: parsed.scripts ? Object.keys(parsed.scripts).sort() : [],
+      dependencies: [...deps].sort((a, b) => Number(a > b) - Number(a < b)),
+      scripts: parsed.scripts ? Object.keys(parsed.scripts).sort((a, b) => Number(a > b) - Number(a < b)) : [],
     });
   }
   const names = new Set(raw.map((pkg) => pkg.name));

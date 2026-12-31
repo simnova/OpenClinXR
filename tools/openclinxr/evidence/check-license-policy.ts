@@ -409,8 +409,8 @@ export function buildLicensePolicyReportFromInventory(
 
   return {
     generatedAt: now.toISOString(),
-    allowedLicenses: [...allowedLicenses].sort(),
-    reviewLicenses: [...reviewLicenses].sort(),
+    allowedLicenses: [...allowedLicenses].sort((a, b) => Number(a > b) - Number(a < b)),
+    reviewLicenses: [...reviewLicenses].sort((a, b) => Number(a > b) - Number(a < b)),
     blockedLicensePatterns,
     licenseOverrides,
     licenseOverridesApplied: licenseOverridesApplied.sort(sortFinding),

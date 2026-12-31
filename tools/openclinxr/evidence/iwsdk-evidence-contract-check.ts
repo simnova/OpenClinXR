@@ -135,7 +135,7 @@ async function main(): Promise<void> {
 }
 
 async function validateLatestReportFile(pattern: string): Promise<void> {
-  const files = (await glob(pattern, { onlyFiles: true })).sort();
+  const files = (await glob(pattern, { onlyFiles: true })).sort((a, b) => Number(a > b) - Number(a < b));
   const latestFile = files.at(-1);
   if (!latestFile) {
     throw new Error(`No IWSDK evidence contract snapshots matched ${pattern}`);
@@ -308,7 +308,7 @@ export function mapIwerSidecarEvidenceToIwsdkAgentToolingEvidence(
     adapterSyncRecorded: false,
     toolCount: evidence.mcpToolInventory?.count ?? observedToolNames.length,
     coveredCategories: coveredCategories as IwsdkMcpToolCategory[],
-    validatedSmokeTools: [...successfulTools].sort(),
+    validatedSmokeTools: [...successfulTools].sort((a, b) => Number(a > b) - Number(a < b)),
     observedToolNames,
     managedBrowserEvidence: screenshotProbe
       ? {
@@ -623,7 +623,7 @@ function requireValue(args: string[], index: number, flag: string): string {
 }
 
 function unique(values: string[]): string[] {
-  return [...new Set(values)].sort();
+  return [...new Set(values)].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function readAt(value: unknown, pathParts: string[]): unknown {

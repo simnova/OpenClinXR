@@ -22,7 +22,7 @@ function main(): void {
   const afterFile = path.join(COMPARISON, "after-results.json");
   const beforeCases = readJson(beforeFile).cases;
   const afterCases = readJson(afterFile).cases;
-  const scenarioIds = [...new Set([...Object.keys(beforeCases), ...Object.keys(afterCases)])].sort();
+  const scenarioIds = [...new Set([...Object.keys(beforeCases), ...Object.keys(afterCases)])].sort((a, b) => Number(a > b) - Number(a < b));
   const cases = Object.fromEntries(scenarioIds.map((scenarioId) => {
     const beforeGate = beforeCases[scenarioId]?.realGate;
     const afterGate = afterCases[scenarioId]?.realGate;

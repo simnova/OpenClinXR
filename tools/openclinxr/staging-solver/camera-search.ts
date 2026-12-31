@@ -254,7 +254,7 @@ export function solveLayouts(snapshot: CachedSceneSnapshot, layouts: LayoutRow[]
   // the whole camera budget and the standing bedside fallback is never scored.
   const firstBySignature = new Map<string, LayoutRow[]>();
   for (const layout of layouts) {
-    const signature = layout.map((row) => `${row.actorId}:${row.slotId}`).sort().join("|");
+    const signature = layout.map((row) => `${row.actorId}:${row.slotId}`).sort((a, b) => Number(a > b) - Number(a < b)).join("|");
     if (!firstBySignature.has(signature)) firstBySignature.set(signature, layout);
   }
   const shortlist = [...firstBySignature.values()];

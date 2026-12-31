@@ -40,7 +40,7 @@ async function main(): Promise<void> {
       if (isRoomMatchmakePath(request.url, EXAM_ROOM_PATH_PREFIX)) {
         return;
       }
-      apiListener(request, response);
+      void apiListener(request, response);
     });
     sharedServer.on("upgrade", (request, socket) => {
       const pathname = (request.url ?? "/").split("?")[0] ?? "/";

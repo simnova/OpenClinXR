@@ -81,7 +81,7 @@ export function observedCaptionOf(
 export function renderC17Panel(probe: { c17: C17Evidence }, snapshot: unknown): void {
   const view = snapshot as C17CaptionView;
   const stationId = typeof view.stationId === "string" ? view.stationId : "";
-  const speakingId = [...Object.keys(view.actors ?? {})].sort().find((id) => observedCaptionOf(view, id).speaking) ?? null;
+  const speakingId = [...Object.keys(view.actors ?? {})].sort((a, b) => Number(a > b) - Number(a < b)).find((id) => observedCaptionOf(view, id).speaking) ?? null;
   const spoken = speakingId !== null ? observedCaptionOf(view, speakingId) : null;
   const text = spoken !== null && spoken.caption !== "" ? spoken.caption : `station: ${stationId}`;
   probe.c17.panelText = text;

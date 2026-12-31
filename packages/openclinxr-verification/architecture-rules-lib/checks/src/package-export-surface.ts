@@ -130,7 +130,7 @@ export function workspacePackages(repoRoot: string = REPO_ROOT): WorkspacePackag
 /** Exported-name count per package name, summed across its `exports` entries. */
 export function packageExportSurface(repoRoot: string = REPO_ROOT): Map<string, number> {
   const packages = workspacePackages(repoRoot);
-  const uniqueFiles = [...new Set(packages.flatMap((p) => p.entryFiles))].sort();
+  const uniqueFiles = [...new Set(packages.flatMap((p) => p.entryFiles))].sort((a, b) => Number(a > b) - Number(a < b));
   const sets = checkerExportSets(uniqueFiles, repoRoot);
   const surface = new Map<string, number>();
   for (const p of packages) {
@@ -287,7 +287,7 @@ export function formatDuplicateExportedNames(duplicates: readonly DuplicateExpor
 /** Every name a workspace package publishes from more than one entry, checker-measured. */
 export function duplicateExportedNames(repoRoot: string = REPO_ROOT): DuplicateExportedName[] {
   const packages = workspacePackages(repoRoot);
-  const uniqueFiles = [...new Set(packages.flatMap((p) => p.entryFiles))].sort();
+  const uniqueFiles = [...new Set(packages.flatMap((p) => p.entryFiles))].sort((a, b) => Number(a > b) - Number(a < b));
   const sets = checkerExportSets(uniqueFiles, repoRoot);
   return findDuplicateExportedNames(
     packages.map((p) => ({

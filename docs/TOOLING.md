@@ -91,7 +91,7 @@ Pins: `typescript-language-server`, `pyright` in root `devDependencies` (require
 
 ```bash
 pnpm hygiene:lsp          # structural + extension-collision + live tsls hover smoke
-pnpm hygiene:knip         # fail-closed unused files/deps (pre-commit); unused exports: pnpm hygiene:knip:exports
+pnpm hygiene:knip         # unused files, exports and dependencies fail at commit, push and CI (spine check: hygiene)
 pnpm env:doctor           # includes LSP bin checks
 ```
 

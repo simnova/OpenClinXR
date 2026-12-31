@@ -122,7 +122,7 @@ export function geometryRevisionDigest(geometry: ObservedApproachGeometry): stri
     `monitor:${geometry.monitorBounds ? box(geometry.monitorBounds) : "(none)"}`,
     ...[...geometry.obstacles]
       .map((obstacle) => `obstacle:${obstacle.id}[${box(obstacle.bounds)}]`)
-      .sort(),
+      .sort((a, b) => Number(a > b) - Number(a < b)),
   ];
   let hash = 0x811c9dc5;
   const text = parts.join("|");

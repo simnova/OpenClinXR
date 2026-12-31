@@ -166,7 +166,7 @@ describe("workspace architecture rules", () => {
       "tsx tools/openclinxr/openclaw/heavy-slot.ts pre-commit -- tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile pre-commit",
     );
     expect(rootPackage.scripts?.["hooks:pre-push"]).toBe(
-      "git fetch -q origin main || { echo \"pre-push: fetch origin/main failed; refusing push\" >&2; exit 1; } && tsx tools/thinning/check-thinning.ts --base origin/main && pnpm security:licenses && tsx tools/openclinxr/openclaw/heavy-slot.ts spine-affected -- env SPINE_AFFECTED_BASE=origin/main pnpm spine",
+      "git fetch -q origin main || { echo \"pre-push: fetch origin/main failed; refusing push\" >&2; exit 1; } && tsx tools/thinning/check-thinning.ts --base origin/main && pnpm security:licenses && tsx tools/openclinxr/openclaw/heavy-slot.ts spine-affected -- env SPINE_AFFECTED_BASE=origin/main pnpm spine && tsx tools/openclinxr/openclaw/heavy-slot.ts spine-coverage -- env SPINE_AFFECTED_BASE=origin/main pnpm spine --only sonar-coverage",
     );
     expect(rootPackage.scripts?.["hooks:strict"]).toBe("tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile strict");
     expect(rootPackage.scripts?.["hooks:local-exam"]).toBe("tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile local-exam");

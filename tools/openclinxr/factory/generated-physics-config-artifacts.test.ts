@@ -321,7 +321,7 @@ describe("generated physics config artifacts — validation", () => {
       "exam_equivalence",
       "scoring",
       // missing learner_readiness
-    ] as any; // test fixture — overrides notEvidenceFor for validation
+    ] as unknown as typeof report.provenance.notEvidenceFor; // test fixture — overrides notEvidenceFor for validation
     
     const result = validateGeneratedPhysicsConfigArtifact(report);
     expect(result.ok).toBe(false);

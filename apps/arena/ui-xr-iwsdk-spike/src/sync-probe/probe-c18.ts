@@ -69,7 +69,7 @@ export function renderC18Panel(probe: { c18: C18Evidence }, snapshot: unknown): 
   const view = snapshot as C18ReplayView;
   const stationId = typeof view.stationId === "string" ? view.stationId : "";
   const actors = view.actors ?? {};
-  const speakingId = [...Object.keys(actors)].sort().find((id) => observedReplayOf(view, id).speaking) ?? null;
+  const speakingId = [...Object.keys(actors)].sort((a, b) => Number(a > b) - Number(a < b)).find((id) => observedReplayOf(view, id).speaking) ?? null;
   const text =
     speakingId !== null
       ? (() => {

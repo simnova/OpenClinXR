@@ -107,6 +107,7 @@ declare global {
     readonly innerHeight: number;
     setInterval(handler: () => void, timeoutMs: number): number;
     clearInterval(handle: number): void;
+  // biome-ignore lint/suspicious/noExplicitAny: globals the app sets on its page; each caller names its own type
   } & Record<string, any>;
   var browserPageDocument: BrowserPageDocument;
   function createBrowserPageRecorder(

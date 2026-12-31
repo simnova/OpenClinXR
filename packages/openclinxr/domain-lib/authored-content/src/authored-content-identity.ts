@@ -40,7 +40,7 @@ export function canonicalizeAuthoredValue(value: unknown, atRoot: boolean): unkn
       }
       return true;
     })
-    .sort();
+    .sort((a, b) => Number(a > b) - Number(a < b));
   const canonical: Record<string, unknown> = {};
   for (const key of keys) {
     canonical[key] = canonicalizeAuthoredValue(record[key], false);

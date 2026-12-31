@@ -51,7 +51,7 @@ function neutralizeMorphTargets(humanoid: Group): void {
     mode: "zero_imported_default_morph_weights_on_load",
     meshCount,
     influenceCount,
-    targetNames: [...targetNames].sort(),
+    targetNames: [...targetNames].sort((a, b) => Number(a > b) - Number(a < b)),
     reason: "generated_anny_mpfb2_candidates_can_export_nonzero_default_viseme_expression_weights_that_hide_the_body_in_clean_review",
   };
 }

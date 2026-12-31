@@ -33,6 +33,7 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/new-code-coverage.test.ts",
   "tools/spine/checks/snyk.test.ts",
   "tools/spine/checks/tool-safety.test.ts",
+  "tools/spine/checks/hygiene.test.ts",
   "tools/openclinxr/safety/run-program.test.ts",
   "tools/openclinxr/recipe-graph/local-request.test.ts",
   "tools/spine/repo-wide-tests.test.ts",
@@ -136,16 +137,16 @@ export function perPackageTestUnitFiles(): string[] {
     if (pkg.dir === ARCH_RULES_PREFIX.replace(/\/$/, "")) continue;
     files.push(...testUnitFilesFromPackageScript(pkg.dir));
   }
-  return files.sort();
+  return files.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function assertFileSetParity(expected: readonly string[]): void {
   // Unit parity covers .test.ts files. The 3 admin packages also carry .test.tsx
   // in their test:unit scripts (run by admin-ui turbo lane); those are excluded here.
   const perPkg = perPackageTestUnitFiles().filter((file) => file.endsWith(".test.ts"));
-  const laneB = laneBTestFiles(expected).sort();
-  const union = [...new Set([...perPkg, ...laneB])].sort();
-  const expectedSorted = [...expected].sort();
+  const laneB = laneBTestFiles(expected).sort((a, b) => Number(a > b) - Number(a < b));
+  const union = [...new Set([...perPkg, ...laneB])].sort((a, b) => Number(a > b) - Number(a < b));
+  const expectedSorted = [...expected].sort((a, b) => Number(a > b) - Number(a < b));
   const missing = expectedSorted.filter((file) => !union.includes(file));
   const extra = union.filter((file) => !expectedSorted.includes(file));
   const dupes = perPkg.filter((file, i) => perPkg.indexOf(file) !== i);

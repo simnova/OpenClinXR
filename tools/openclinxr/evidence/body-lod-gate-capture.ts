@@ -412,7 +412,7 @@ async function run(options: CliOptions): Promise<void> {
     }
 
     const frameStats: Record<string, unknown> = {};
-    const requestedTiers = [...new Set(options.requests.map((request) => request.tier))].sort();
+    const requestedTiers = [...new Set(options.requests.map((request) => request.tier))].sort((a, b) => a - b);
     for (const tier of requestedTiers) {
       process.stdout.write(`body-lod-gate: 10s frame sample tier=${tier}\n`);
       // Performance evidence must use real wall-clock deltas, not the deterministic

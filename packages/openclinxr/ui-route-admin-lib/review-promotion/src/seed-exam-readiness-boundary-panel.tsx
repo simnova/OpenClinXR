@@ -147,7 +147,7 @@ function summarizeProviderNextActions(runtimeProviderReadiness: AdminRuntimeProv
         .filter((gate) => !gate.liveProviderReady && gate.recommendedNextAction)
         .map((gate) => `${gate.gateId}:${gate.recommendedNextAction}`),
     ])),
-  ].sort().slice(0, 8);
+  ].sort((a, b) => Number(a > b) - Number(a < b)).slice(0, 8);
 }
 
 function summarizeMissingVoiceGateIds(realtimeVoicePosture: AdminRealtimeVoicePosture): string[] {

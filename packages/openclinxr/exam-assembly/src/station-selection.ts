@@ -184,7 +184,7 @@ export function summarizeExamFormCoverage(
 ): ExamFormCoverageSummary {
   const covered = emptyCoverage();
   for (const scenario of selected) absorb(scenario, covered);
-  const sorted = (values: Set<string>): string[] => [...values].sort();
+  const sorted = (values: Set<string>): string[] => [...values].sort((a, b) => Number(a > b) - Number(a < b));
 
   return {
     stationCount: selected.length,

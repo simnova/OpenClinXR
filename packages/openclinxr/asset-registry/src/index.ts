@@ -2133,9 +2133,9 @@ function buildEnvironmentGenerationOperatorHandoff(
   packet: EnvironmentGenerationPacket,
   tasks: EnvironmentGenerationWorkOrderTask[],
 ): EnvironmentGenerationOperatorHandoff {
-  const evidenceOutputIds = Array.from(new Set(tasks.flatMap((task) => task.evidenceOutputs))).sort();
+  const evidenceOutputIds = Array.from(new Set(tasks.flatMap((task) => task.evidenceOutputs))).sort((a, b) => Number(a > b) - Number(a < b));
   const missingEvidenceIds = packet.readyForGenerationReview ? [] : evidenceOutputIds;
-  const reviewBlockerIds = Array.from(new Set(packet.reviewGates.flatMap((gate) => gate.blockers))).sort();
+  const reviewBlockerIds = Array.from(new Set(packet.reviewGates.flatMap((gate) => gate.blockers))).sort((a, b) => Number(a > b) - Number(a < b));
   const nextBlockedGate = packet.reviewGates.find((gate) => gate.blockers.length > 0) ?? packet.reviewGates[0];
 
   return {

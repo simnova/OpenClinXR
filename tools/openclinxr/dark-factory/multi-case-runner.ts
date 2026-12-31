@@ -482,7 +482,7 @@ export async function caseIdsWithPresets(): Promise<string[]> {
   const presets = await listPresets();
   const ids = new Set<string>();
   for (const p of Object.values(presets)) ids.add(p.case_id);
-  return [...ids].sort();
+  return [...ids].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /* ------------------------------------------------------------------ */
@@ -637,7 +637,7 @@ async function runBodyStage(
       if (typeof mode === "string") modes.add(mode);
     } catch { modes.add("unreadable"); }
   }
-  const observed = [...modes].sort();
+  const observed = [...modes].sort((a, b) => Number(a > b) - Number(a < b));
   notes.push(
     observed.length === 0
       ? "generator_mode: NOT DETERMINED — no manifest was readable, so the sub-path is unmeasured rather than absent"
@@ -657,7 +657,7 @@ async function runClothingStage(caseId: string, stageDir: string): Promise<Stati
     };
   }
   await mkdir(stageDir, { recursive: true });
-  const roles = [...new Set(cast.map((c) => c.role))].sort();
+  const roles = [...new Set(cast.map((c) => c.role))].sort((a, b) => Number(a > b) - Number(a < b));
   const rows = roles.map((role) => {
     const layers = resolveAnnyGarmentLayers(role);
     const spec = resolveHm08UpperGarment(role);

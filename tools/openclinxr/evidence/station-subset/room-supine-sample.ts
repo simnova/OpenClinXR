@@ -11,7 +11,7 @@ export type SupineStagingSampleReport = {
 };
 
 function sortedUnique(ids: string[]): string[] {
-  return [...new Set(ids)].sort();
+  return [...new Set(ids)].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function findDuplicate(ids: string[]): string | null {
@@ -29,7 +29,7 @@ function findDuplicate(ids: string[]): string | null {
  */
 export function selectionCacheKey(sample: SampleRecord | null): string {
   if (sample === null) return "full";
-  return `sample:${sample.seed}:${[...sample.ids].sort().join(",")}`;
+  return `sample:${sample.seed}:${[...sample.ids].sort((a, b) => Number(a > b) - Number(a < b)).join(",")}`;
 }
 
 /**
@@ -37,7 +37,7 @@ export function selectionCacheKey(sample: SampleRecord | null): string {
  * and from any seed key. Sorted so id order never matters.
  */
 export function explicitSelectionCacheKey(scenarioIds: string[]): string {
-  return `explicit:${[...scenarioIds].sort().join(",")}`;
+  return `explicit:${[...scenarioIds].sort((a, b) => Number(a > b) - Number(a < b)).join(",")}`;
 }
 
 /**
@@ -55,7 +55,7 @@ export function isUsableSampledDiskReport(input: {
   const { reportSample, measuredScenarioIds, requestedSeed, requestedSampleIds, neededIds } = input;
   if (reportSample === null) return false;
   if (reportSample.seed !== requestedSeed) return false;
-  if ([...reportSample.ids].sort().join(",") !== [...requestedSampleIds].sort().join(",")) {
+  if ([...reportSample.ids].sort((a, b) => Number(a > b) - Number(a < b)).join(",") !== [...requestedSampleIds].sort((a, b) => Number(a > b) - Number(a < b)).join(",")) {
     return false;
   }
   const measured = new Set(measuredScenarioIds);
@@ -106,7 +106,7 @@ export function assertStationRoomSampleCoverage(
   }
   if (roomIdList.length !== report.sample.ids.length) {
     throw new Error(
-      `station-room-not-empty: sampled rooms [${[...roomIdList].sort().join(",")}] count ${roomIdList.length} != sample [${[...report.sample.ids].sort().join(",")}] count ${report.sample.ids.length}`,
+      `station-room-not-empty: sampled rooms [${[...roomIdList].sort((a, b) => Number(a > b) - Number(a < b)).join(",")}] count ${roomIdList.length} != sample [${[...report.sample.ids].sort((a, b) => Number(a > b) - Number(a < b)).join(",")}] count ${report.sample.ids.length}`,
     );
   }
   const roomIds = sortedUnique(roomIdList);
@@ -167,7 +167,7 @@ export function assertSampledStationCoverage(input: {
   }
   if (measuredScenarioIds.length !== expected.length) {
     throw new Error(
-      `${instrument}: sampled stations [${[...measuredScenarioIds].sort().join(",")}] count ${measuredScenarioIds.length} != sample ∪ targets [${expected.join(",")}] count ${expected.length}`,
+      `${instrument}: sampled stations [${[...measuredScenarioIds].sort((a, b) => Number(a > b) - Number(a < b)).join(",")}] count ${measuredScenarioIds.length} != sample ∪ targets [${expected.join(",")}] count ${expected.length}`,
     );
   }
   const measured = sortedUnique(measuredScenarioIds);
@@ -229,7 +229,7 @@ export function assertSupineStagingSampleCoverage(
   }
   if (rowIdList.length !== expected.length) {
     throw new Error(
-      `inpatient-supine-staging: sampled rows [${[...rowIdList].sort().join(",")}] count ${rowIdList.length} != sample ∪ targets [${expected.join(",")}] count ${expected.length}`,
+      `inpatient-supine-staging: sampled rows [${[...rowIdList].sort((a, b) => Number(a > b) - Number(a < b)).join(",")}] count ${rowIdList.length} != sample ∪ targets [${expected.join(",")}] count ${expected.length}`,
     );
   }
   const rowIds = sortedUnique(rowIdList);

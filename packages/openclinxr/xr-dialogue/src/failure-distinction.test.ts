@@ -175,6 +175,13 @@ describe("failure distinctions", () => {
     expect(makeRuntime("player")).toEqual({ kind: "refused", reason: "playback_failed" });
   });
 
+  it("does not report speech as started when nothing was prepared", () => {
+    const runtime = createActorAudioRuntime({ developmentFixture: false });
+    const request = { actorId: "patient_failure_distinction", spokenText: "Unprepared line" };
+    expect(runtime.startPreparedActorTurnAudio(request)).toBe(false);
+    expect(runtime.startPreparedActorTurnAudio({ ...request, contextState: "running", userActivated: true })).toBe(false);
+  });
+
   it("catches asynchronous baked-cue attachment failures and warns only once", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", vi.fn(async () => ({

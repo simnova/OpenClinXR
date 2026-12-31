@@ -44,7 +44,7 @@ function cueAt(cues: readonly PhonemeCue[], timeS: number): number {
 }
 
 function keysFor(frames: readonly WeightFrame[]): string[] {
-  return [...new Set(frames.flatMap((frame) => Object.keys(frame.weights)))].sort();
+  return [...new Set(frames.flatMap((frame) => Object.keys(frame.weights)))].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function targetWeights(cues: readonly PhonemeCue[], frames: readonly WeightFrame[], keys: readonly string[], timeS: number): Record<string, number> {

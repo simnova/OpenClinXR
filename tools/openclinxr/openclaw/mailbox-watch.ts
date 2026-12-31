@@ -174,7 +174,7 @@ export async function pollForeignMailbox(
   const prioritySet = new Set(priorityIds);
   // A value-stable order lets the cursor survive removal from the current
   // membership. Insertion order cannot locate the cursor's former position.
-  const rotatingIds = taskIds.filter((id) => !prioritySet.has(id)).sort();
+  const rotatingIds = taskIds.filter((id) => !prioritySet.has(id)).sort((a, b) => Number(a > b) - Number(a < b));
   const rotatingBudget = Math.max(0, maxTasks - priorityIds.length);
   const pollAfterTaskId = opts.pollAfterTaskId ?? null;
   const previousIndex = pollAfterTaskId

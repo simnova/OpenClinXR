@@ -110,7 +110,7 @@ export function runComposeSubStage(caseRec: Record<string, unknown>, outDir: str
   if ("masks" in cfg) {
     const masksAbs = storeAbs(cfgLeaf(cfg, "masks", "assets"));
     const wantShas = (cfg["masks"] as { shas?: Record<string, string> }).shas ?? {};
-    for (const name of Object.keys(wantShas).sort()) {
+    for (const name of Object.keys(wantShas).sort((a, b) => Number(a > b) - Number(a < b))) {
       const abs = path.join(masksAbs, name);
       checkSha(abs, wantShas[name] as string);
       inputs.push({ path: abs, sha256: sha256File(abs) });
@@ -174,7 +174,7 @@ export function runColourSubStage(
   if ("masks" in cfg) {
     const masksAbs = storeAbs(cfgLeaf(cfg, "masks", "assets"));
     const wantShas = (cfg["masks"] as { shas?: Record<string, string> }).shas ?? {};
-    for (const name of Object.keys(wantShas).sort()) {
+    for (const name of Object.keys(wantShas).sort((a, b) => Number(a > b) - Number(a < b))) {
       const abs = path.join(masksAbs, name);
       checkSha(abs, wantShas[name] as string);
       siblingMaskIos.push({ path: abs, sha256: sha256File(abs) });

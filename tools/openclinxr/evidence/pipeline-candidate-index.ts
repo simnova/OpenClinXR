@@ -61,7 +61,7 @@ export async function listGlbFiles(root: string): Promise<string[]> {
     }
   }
   await walk(root);
-  return out.sort();
+  return out.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /** Derive `{ group, manifestId }` for a GLB absolute path under the anny root. */
@@ -77,7 +77,7 @@ export function deriveGroupAndManifest(absPath: string, annyRoot: string): { gro
 export function selectLatestVisionScoreReport(fileNames: string[]): string | null {
   const matches = fileNames
     .filter((name) => /^humanoid-vision-score-.*\.json$/u.test(name))
-    .sort();
+    .sort((a, b) => Number(a > b) - Number(a < b));
   return matches.length > 0 ? (matches[matches.length - 1] ?? null) : null;
 }
 

@@ -188,7 +188,7 @@ export async function applyMaterialOverrides(
       });
     });
     if (hits.length === 0) {
-      throw new Error(`materialOverride /${ov.match}/i matched nothing — refusing rather than silently no-opping. Available mesh|material slots: ${JSON.stringify(availableSlots.sort())}`);
+      throw new Error(`materialOverride /${ov.match}/i matched nothing — refusing rather than silently no-opping. Available mesh|material slots: ${JSON.stringify(availableSlots.sort((a, b) => Number(a > b) - Number(a < b)))}`);
     }
     let baseTex: Awaited<ReturnType<TextureLoader["loadAsync"]>> | null = null;
     if (ov.baseColorUrl) {

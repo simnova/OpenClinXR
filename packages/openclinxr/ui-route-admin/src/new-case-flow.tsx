@@ -238,7 +238,7 @@ function canonicalJson(value: unknown): string {
   }
   if (isRecord(value)) {
     const parts = Object.keys(value)
-      .sort()
+      .sort((a, b) => Number(a > b) - Number(a < b))
       .filter((key) => value[key] !== undefined)
       .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
     return `{${parts.join(",")}}`;
@@ -867,11 +867,11 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
       if (wasArmed) {
         window.history.go(-2);
       } else {
-        navigate(-1);
+        void navigate(-1);
       }
     } else if (pending.kind === "navigate") {
       leaveConfirmedRef.current = true;
-      navigate(pending.destination);
+      void navigate(pending.destination);
     } else if (pending.kind === "new-case") {
       resetFlow();
     } else {

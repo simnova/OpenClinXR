@@ -99,7 +99,7 @@ export function partitionFaceTargets(
 ): FaceTargetApplication {
   const applied: Array<{ name: string; weight: number }> = [];
   const unapplied: Array<{ name: string; weight: number; reason: string }> = [];
-  const names = Object.keys(fileWeights).sort();
+  const names = Object.keys(fileWeights).sort((a, b) => Number(a > b) - Number(a < b));
   for (const name of names) {
     const weight = fileWeights[name] as number;
     if (loadable.has(name)) {

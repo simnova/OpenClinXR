@@ -119,7 +119,7 @@ function locateViolation(
 
 export function bakeMotionProgramToGlb(clip: MotionGlbBakeClip): Uint8Array {
   refuseViolatingClip(clip);
-  const boneNames = [...new Set(clip.tracks.map((t) => t.boneName))].sort();
+  const boneNames = [...new Set(clip.tracks.map((t) => t.boneName))].sort((a, b) => Number(a > b) - Number(a < b));
   const boneToNodeIndex = new Map<string, number>();
   for (let idx = 0; idx < boneNames.length; idx += 1) {
     const name = boneNames[idx];

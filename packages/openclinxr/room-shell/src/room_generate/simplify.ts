@@ -85,7 +85,7 @@ void primitiveIndexCounts;
 function canonicalizeDoorPrimitive(prim: Primitive): void {
   const indices = prim.getIndices();
   if (!indices) return;
-  const attributes = prim.listSemantics().sort().map((semantic) => prim.getAttribute(semantic)!);
+  const attributes = prim.listSemantics().sort((a, b) => Number(a > b) - Number(a < b)).map((semantic) => prim.getAttribute(semantic)!);
   const count = attributes[0]?.getCount() ?? 0;
   const tuple = (index: number): number[] => attributes.flatMap((attribute) => {
     const values: number[] = [];

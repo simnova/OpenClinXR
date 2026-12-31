@@ -251,7 +251,7 @@ function htmlModuleRecord(text: string, file: string): ModuleRecord {
       if (!merged.referencedLocalNames.includes(name)) merged.referencedLocalNames.push(name);
     }
   }
-  merged.referencedLocalNames.sort();
+  merged.referencedLocalNames.sort((a, b) => Number(a > b) - Number(a < b));
   return merged;
 }
 
@@ -336,7 +336,7 @@ export function parseExtractedPackages(text: string): string[] {
       'extracted-packages declaration must be { "extractedPackages": ["<package-name>", ...] }',
     );
   }
-  return [...new Set(list as string[])].sort();
+  return [...new Set(list as string[])].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 export type ExistingPackagesManifest = {
@@ -373,7 +373,7 @@ export function parseExistingPackages(text: string): ExistingPackagesManifest {
       `existing-packages manifest "packageCountCeiling" must be a non-negative integer — got ${JSON.stringify(ceiling)}`,
     );
   }
-  return { existingPackages: [...new Set(list as string[])].sort(), packageCountCeiling: ceiling };
+  return { existingPackages: [...new Set(list as string[])].sort((a, b) => Number(a > b) - Number(a < b)), packageCountCeiling: ceiling };
 }
 
 /**
@@ -709,7 +709,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
 
   const files: string[] = [];
   for (const root of SCAN_ROOTS) walk(join(repoRoot, root), files);
-  files.sort();
+  files.sort((a, b) => Number(a > b) - Number(a < b));
   const htmlFiles: string[] = [];
   for (const root of ["apps", "packages"] as const) walkHtml(join(repoRoot, root), htmlFiles);
   htmlFiles.sort(byText);
@@ -813,7 +813,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
         })
         .map((pkg) => pkg.name)
     : [];
-  const strictPackages = [...new Set([...autoStrictPackages, ...extractedPackages])].sort();
+  const strictPackages = [...new Set([...autoStrictPackages, ...extractedPackages])].sort((a, b) => Number(a > b) - Number(a < b));
   const strictSet = new Set(strictPackages);
 
   const records = new Map<string, ModuleRecord>();
@@ -839,7 +839,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
 
   // Published symbols: checker names per entry file (the ceiling test's instrument),
   // each followed through AST re-exports to its origin.
-  const uniqueEntryFiles = [...new Set(packages.flatMap((p) => p.entryFiles))].sort();
+  const uniqueEntryFiles = [...new Set(packages.flatMap((p) => p.entryFiles))].sort((a, b) => Number(a > b) - Number(a < b));
   const checkerSets = checkerExportSets(uniqueEntryFiles, repoRoot);
   type PublishedRow = {
     packageName: string;
@@ -1148,7 +1148,7 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
         testOnlyRows.push({
           packageName: row.packageName,
           symbol: row.symbol,
-          testConsumers: [...new Set(list.map((c) => c.file))].sort(),
+          testConsumers: [...new Set(list.map((c) => c.file))].sort((a, b) => Number(a > b) - Number(a < b)),
         });
       } else {
         unusedRows.push({ packageName: row.packageName, symbol: row.symbol });
@@ -1179,8 +1179,8 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     const list = [...consumers.values()];
     const externalProd = list.filter((c) => c.kind === "non-test" && ownerOfRel(c.file) !== row.packageName);
     if (externalProd.length > 0) continue;
-    const testFiles = [...new Set(list.filter((c) => c.kind === "test").map((c) => c.file))].sort();
-    const internalProd = [...new Set(list.filter((c) => c.kind === "non-test").map((c) => c.file))].sort();
+    const testFiles = [...new Set(list.filter((c) => c.kind === "test").map((c) => c.file))].sort((a, b) => Number(a > b) - Number(a < b));
+    const internalProd = [...new Set(list.filter((c) => c.kind === "non-test").map((c) => c.file))].sort((a, b) => Number(a > b) - Number(a < b));
     extractedViolations.push({
       packageName: row.packageName,
       symbol: row.symbol,
@@ -1345,14 +1345,14 @@ export function scanPublicInterfaces(repoRoot: string = REPO_ROOT): PublicInterf
     }
     if (testReachesInsideOwnPackageInSource(rel, text, ownerDir)) testsReachingInsideOwnPackage.push(rel);
   }
-  testsReachingInsideOwnPackage.sort();
+  testsReachingInsideOwnPackage.sort((a, b) => Number(a > b) - Number(a < b));
 
   return {
     publishedCount: publishedRows.size,
     scannedFiles: allFiles.length,
     testOnly,
     unused,
-    undeclaredDependencies: [...undeclaredDependencies].sort(),
+    undeclaredDependencies: [...undeclaredDependencies].sort((a, b) => Number(a > b) - Number(a < b)),
     bareViolations,
     packageImportCycles,
     packageJsonCycles,

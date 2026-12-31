@@ -205,7 +205,7 @@ function parseArgs(args: string[]): CliOptions {
 
 async function latestVoiceRuntimeReportPath(): Promise<string | undefined> {
   const files = await globFiles("docs/openclinxr/local-voice-runtime-benchmark-*.json");
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 function requireValue(args: string[], index: number, flag: string): string {

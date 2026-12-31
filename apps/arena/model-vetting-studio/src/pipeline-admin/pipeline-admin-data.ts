@@ -106,7 +106,7 @@ export function formatDay(iso: string): string {
 
 /** Distinct roles present in the candidate set (for Table filters). */
 export function distinctRoles(candidates: PipelineCandidate[]): string[] {
-  return [...new Set(candidates.map((candidate) => candidate.role))].sort();
+  return [...new Set(candidates.map((candidate) => candidate.role))].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /**

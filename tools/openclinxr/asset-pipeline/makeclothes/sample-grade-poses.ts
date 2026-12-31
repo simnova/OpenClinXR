@@ -101,7 +101,7 @@ function stripTextures(glb: Buffer): ArrayBuffer {
  */
 export function promoteStagedDir(stagedDir: string, outDir: string, expectedNames: readonly string[]): void {
   const got = readdirSync(stagedDir).sort();
-  const want = [...expectedNames].sort();
+  const want = [...expectedNames].sort((a, b) => Number(a > b) - Number(a < b));
   if (JSON.stringify(got) !== JSON.stringify(want)) {
     rmSync(stagedDir, { recursive: true, force: true });
     throw new Error(
@@ -134,7 +134,7 @@ async function main() {
     "openclinxr_retarget_walk_source",
   ];
   const gotClips = gltf.animations.map((c) => c.name).sort();
-  if (JSON.stringify(gotClips) !== JSON.stringify([...CONTRACT_CLIPS].sort())) {
+  if (JSON.stringify(gotClips) !== JSON.stringify([...CONTRACT_CLIPS].sort((a, b) => Number(a > b) - Number(a < b)))) {
     throw new Error(
       `REFUSED: input GLB clips [${gltf.animations.map((c) => c.name).join(", ")}] != contract [${CONTRACT_CLIPS.join(", ")}]; ` +
         "the posed gate needs exactly the 3 shipped clips x 8 frames = 24",

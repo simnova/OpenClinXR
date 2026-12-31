@@ -340,7 +340,7 @@ async function collectHuggingFaceMetadataRevision(modelPath: string): Promise<{
   }
 
   const revisions = await collectMetadataFileRevisions(metadataDir);
-  const uniqueRevisions = [...new Set(revisions)].sort();
+  const uniqueRevisions = [...new Set(revisions)].sort((a, b) => Number(a > b) - Number(a < b));
   return {
     localRevision: uniqueRevisions.length === 1 ? uniqueRevisions[0] ?? null : null,
     fileCount: revisions.length,
@@ -419,7 +419,7 @@ function parseArgs(args: string[]): CliOptions {
 
 async function latestModelCacheEvidencePath(): Promise<string | undefined> {
   const files = await globFiles("docs/openclinxr/local-realtime-voice-model-cache-evidence-*.json");
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 function requireValue(args: string[], index: number, flag: string): string {

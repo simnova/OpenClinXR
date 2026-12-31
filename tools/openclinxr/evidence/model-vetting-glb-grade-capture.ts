@@ -270,7 +270,7 @@ export async function listShippedHumanoidGlbs(cwd = process.cwd()): Promise<stri
       }
     }
   }
-  generated.sort();
+  generated.sort((a, b) => Number(a > b) - Number(a < b));
   const cagematch = [...CAGEMATCH_SHIPPED_CURRENT_GLBS];
   return [...generated, ...cagematch];
 }

@@ -375,7 +375,7 @@ async function knownGodotBinarySource(godotBinary: string): Promise<GodotBinaryS
 
 async function latestGodotImportCheckPath(): Promise<string | undefined> {
   const files = await globFiles("docs/openclinxr/godot-project-import-check-*.json");
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 export function validateGodotProjectImportCheckReport(value: unknown): ValidationResult {
@@ -566,7 +566,7 @@ function lines(value: string | null | undefined): string[] {
 }
 
 function unique(values: Array<string | undefined>): string[] {
-  return [...new Set(values.filter((value): value is string => typeof value === "string"))].sort();
+  return [...new Set(values.filter((value): value is string => typeof value === "string"))].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function sha256(content: Buffer | string): string {

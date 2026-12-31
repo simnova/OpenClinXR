@@ -170,7 +170,7 @@ function collectSkinShadeInstalledMaterials(root: Object3D): string[] {
       }
     }
   });
-  return out.sort();
+  return out.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /** Skin-realism portrait: live renderer/lights/material values read from the scene, never source-read. */

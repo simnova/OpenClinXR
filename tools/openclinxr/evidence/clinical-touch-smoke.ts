@@ -476,7 +476,7 @@ function validateReport(r: Record<string, unknown>): { ok: boolean; errors: stri
 
 async function latestPath(): Promise<string | null> {
   const files = await globFiles(REPORT_GLOB);
-  return files.sort().at(-1) ?? null;
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1) ?? null;
 }
 
 async function main(): Promise<void> {

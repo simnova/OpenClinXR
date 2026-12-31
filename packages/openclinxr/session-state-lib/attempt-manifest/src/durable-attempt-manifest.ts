@@ -263,7 +263,7 @@ function canonicalize(value: unknown): unknown {
     const record = value as Record<string, unknown>;
     return Object.fromEntries(
       Object.keys(record)
-        .sort()
+        .sort((a, b) => Number(a > b) - Number(a < b))
         .map((key) => [key, canonicalize(record[key])]),
     );
   }

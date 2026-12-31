@@ -129,7 +129,7 @@ describe("a slice is not dispatched into the same wall twice", () => {
  */
 describe("a breaker refusal leaves a durable record", () => {
   it("writes clause, triggering sessions and lastPassAt to breaker-events.jsonl", async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } = await import("node:fs");
+    const { mkdtempSync, mkdirSync, writeFileSync, existsSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { join: j } = await import("node:path");
     const { assertNotRepeatingIntoTheSameWall } = await import("./dispatch-worker.js");
@@ -205,7 +205,7 @@ describe("a reasoned override is the only escape from the breaker", () => {
   });
 
   it("(3) a reasoned override dispatches AND is recorded, not silenced", async () => {
-    const { readFileSync, existsSync } = await import("node:fs");
+    const { existsSync } = await import("node:fs");
     const { join: j } = await import("node:path");
     const { assertNotRepeatingIntoTheSameWall } = await import("./dispatch-worker.js");
     const root = await stormRoot();
@@ -251,7 +251,6 @@ describe("a reasoned override is the only escape from the breaker", () => {
  */
 describe("the breaker reads the same ledger the dispatcher writes", () => {
   it("resolves the ledger and the event log through the shared coordination root", async () => {
-    const { readFileSync } = await import("node:fs");
     const { join: j } = await import("node:path");
     const src = readFileSync(j(import.meta.dirname, "dispatch-worker.ts"), "utf8");
     // The breaker's own reads/writes must not use a bare repoRoot join for these two files.
@@ -282,7 +281,7 @@ describe("the breaker reads the same ledger the dispatcher writes", () => {
  */
 describe("the breaker enforces from a worktree against the shared ledger", () => {
   it("refuses using history it can only see through the coordination root, and records there", async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } = await import("node:fs");
+    const { mkdtempSync, mkdirSync, writeFileSync, existsSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { join: j } = await import("node:path");
     const { resetCoordinationRootCache } = await import("./coordination-root.js");

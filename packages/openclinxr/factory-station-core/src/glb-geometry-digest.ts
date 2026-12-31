@@ -151,7 +151,7 @@ export function glbGeometryDigest(bytes: Uint8Array, mask?: { nodes?: Set<number
     for (const [ai, an] of (((doc as unknown as { animations?: RigAnimation[] }).animations ?? []) as RigAnimation[]).entries()) {
       const bl: string[] = [];
       for (const ch of an.channels ?? []) bl.push(`${ch.sampler}:${ch.target?.node ?? "?"}:${ch.target?.path ?? "?"}`);
-      bl.sort();
+      bl.sort((a, b) => Number(a > b) - Number(a < b));
       for (const [si, s] of (an.samplers ?? []).entries()) {
         setRole(`anim${ai}/in${si}`, shaAccessor(doc, binary, s.input));
         if (!(mask.outputs?.has(s.output) ?? false)) setRole(`anim${ai}/out${si}`, shaAccessor(doc, binary, s.output));

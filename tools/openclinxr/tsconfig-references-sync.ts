@@ -364,7 +364,7 @@ function main() {
   }
 
   if (noEmitSkipped.size > 0) {
-    const sorted = [...noEmitSkipped].sort();
+    const sorted = [...noEmitSkipped].sort((a, b) => Number(a > b) - Number(a < b));
     console.error(
       `\nnoEmit SKIPS (${noEmitOmitted} edge(s) to ${sorted.length} package(s) — noEmit=true is TS6310-incompatible with project references):`,
     );

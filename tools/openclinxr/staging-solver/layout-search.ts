@@ -185,7 +185,7 @@ function keepSemanticDiversity(layouts: LayoutCandidate[][], limit: number): Lay
   const selected: LayoutCandidate[][] = [];
   const signatures = new Set<string>();
   for (const layout of layouts) {
-    const signature = layout.map((row) => `${row.actorId}:${row.slotId}`).sort().join("|");
+    const signature = layout.map((row) => `${row.actorId}:${row.slotId}`).sort((a, b) => Number(a > b) - Number(a < b)).join("|");
     if (signatures.has(signature)) continue;
     signatures.add(signature);
     selected.push(layout);

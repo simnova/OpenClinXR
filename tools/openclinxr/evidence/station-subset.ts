@@ -96,7 +96,7 @@ export function selectStationSubset(
     return { ids: [...allIds], seed: null, full: true };
   }
   const rand = mulberry32(hashSeedFNV1a(seed));
-  const ids = shuffled([...allIds].sort(), rand).slice(0, n);
+  const ids = shuffled([...allIds].sort((a, b) => Number(a > b) - Number(a < b)), rand).slice(0, n);
   process.stdout.write(`station-subset: seed=${seed} n=${n} ids=${ids.join(",")}\n`);
   return { ids, seed, full: false };
 }

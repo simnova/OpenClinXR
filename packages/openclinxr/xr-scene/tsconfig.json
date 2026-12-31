@@ -64,6 +64,9 @@
       "path": "../xr-scene-lib/eye-optics"
     },
     {
+      "path": "../xr-scene-lib/body-focus"
+    },
+    {
       "path": "../xr-scene-lib/subject-lab"
     },
     {

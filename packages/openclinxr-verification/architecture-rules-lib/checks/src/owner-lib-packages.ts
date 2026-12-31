@@ -105,7 +105,7 @@ export function ownerLibViolations(repoRoot: string, files: readonly string[] = 
       }
     }
   }
-  return violations.sort();
+  return violations.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function trackedFiles(repoRoot: string): string[] {

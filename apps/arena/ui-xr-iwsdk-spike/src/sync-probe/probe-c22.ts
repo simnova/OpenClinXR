@@ -89,7 +89,7 @@ export async function runC22Script(deps: C22ScriptDeps): Promise<void> {
     const snapshot = view();
     const stationId = typeof snapshot.stationId === "string" ? snapshot.stationId : "";
     const menu = menuOf(snapshot);
-    const actors = Object.keys(snapshot.actors ?? {}).sort();
+    const actors = Object.keys(snapshot.actors ?? {}).sort((a, b) => Number(a > b) - Number(a < b));
     if (actors.length < 2) throw new Error(`c22 ${stationId} needs two cast actors`);
     const station: C22StationEvidence = { stationId, menu, askedTopics: [], rejectReason: "" };
     deps.evidence.stations.push(station);

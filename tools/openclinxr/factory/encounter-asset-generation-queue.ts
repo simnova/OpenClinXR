@@ -422,7 +422,7 @@ function buildCaseDefinedHumanoidPerformanceWorkOrderCoverage(input: {
   plan: ReturnType<typeof buildEncounterAssetGenerationPlan>;
   humanoidRealismRequirements?: EncounterHumanoidRealismRequirements;
 }): NonNullable<EncounterAssetGenerationQueueReport["caseDefinedHumanoidPerformanceWorkOrderCoverage"]> {
-  const actorRoles = Array.from(new Set(input.contract.interactiveActorRoles)).sort();
+  const actorRoles = Array.from(new Set(input.contract.interactiveActorRoles)).sort((a, b) => Number(a > b) - Number(a < b));
   const requirementSignalsByRole = new Map(
     (input.humanoidRealismRequirements?.requirements ?? []).map((requirement) => [
       normalizeHumanoidActorRole(requirement.actorRole),

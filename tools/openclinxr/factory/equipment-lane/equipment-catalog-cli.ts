@@ -49,7 +49,7 @@ function printReport(doc: EquipmentCatalogDocument): void {
       byScenario.set(sid, arr);
     }
   }
-  for (const sid of [...byScenario.keys()].sort()) {
+  for (const sid of [...byScenario.keys()].sort((a, b) => Number(a > b) - Number(a < b))) {
     const ids = byScenario.get(sid)!.sort();
     console.log(`- ${sid}: ${ids.length} → ${ids.join(", ")}`);
   }
@@ -187,7 +187,7 @@ async function main(): Promise<void> {
       `## Blueprints (14 scenario-bank cases)`,
       ``,
       ...[...byScenario.keys()]
-        .sort()
+        .sort((a, b) => Number(a > b) - Number(a < b))
         .flatMap((sid) => [
           `### ${sid}`,
           ``,

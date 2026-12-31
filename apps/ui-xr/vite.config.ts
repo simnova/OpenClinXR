@@ -46,7 +46,7 @@ export function resolveOpenClinXrCapacitySourceHash(root = workspaceRoot): strin
   visit(join(root, capacityDistributionRoot));
   const hash = createHash("sha256");
   let bytes = 0;
-  for (const path of [...sourceFiles, ...capacityMetadataInputs].sort()) {
+  for (const path of [...sourceFiles, ...capacityMetadataInputs].sort((a, b) => Number(a > b) - Number(a < b))) {
     const body = readFileSync(join(root, path)); bytes += body.length;
     if (bytes > 8 * 1024 * 1024) throw new Error("Capacity fingerprint exceeds 8 MiB of source inputs");
     hash.update(path).update("\0").update(body).update("\0");

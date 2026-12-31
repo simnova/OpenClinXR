@@ -845,7 +845,7 @@ function scenarioTraceabilityBlockers(scenario: Scenario): string[] {
     ...[...safetyCriticalTraceTags]
       .filter((tag) => !requiredTraceTags.has(tag))
       .map((tag) => `safety_critical_tag_not_required:${tag}`),
-  ].sort();
+  ].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function scenarioFactoryPlanningMetadataBlockers(scenario: Scenario): string[] {
@@ -887,6 +887,6 @@ function countBy<T extends string>(knownValues: readonly T[], values: readonly T
 }
 
 function uniqueSorted(values: readonly string[]): string[] {
-  return [...new Set(values)].sort();
+  return [...new Set(values)].sort((a, b) => Number(a > b) - Number(a < b));
 }
 

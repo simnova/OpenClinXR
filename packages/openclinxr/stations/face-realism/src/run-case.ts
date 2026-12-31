@@ -56,7 +56,7 @@ export function rebuildCaseRunReport(): Record<string, unknown> {
   const inputsDoc = JSON.parse(
     readFileSync(path.join(root, FACE_DIR_REL, "case-inputs.json"), "utf8"),
   ) as { cases?: Record<string, unknown> };
-  const caseIds = Object.keys(inputsDoc.cases ?? {}).sort();
+  const caseIds = Object.keys(inputsDoc.cases ?? {}).sort((a, b) => Number(a > b) - Number(a < b));
   const cases: Record<string, unknown> = {};
   for (const caseId of caseIds) {
     const caseDir = path.join(resolveAssetStoreRoot(), CASES_DIR, caseId);

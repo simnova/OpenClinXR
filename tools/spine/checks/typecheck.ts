@@ -30,7 +30,7 @@ function nonEvidenceTypecheckFilters(): string[] {
     }
   }
   if (filters.length === 0) fail("no non-evidence packages with a typecheck script found");
-  return filters.sort();
+  return filters.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 async function runTurboTypecheck(filters: string[], label: string): Promise<void> {

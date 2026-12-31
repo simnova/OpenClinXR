@@ -391,7 +391,7 @@ function normalizeCoverage(coverage: SamplingPlanCoverage): SamplingPlanCoverage
 }
 
 function normalizedValues(values: readonly string[]): string[] {
-  return unique(values.map((value) => value.trim()).filter(Boolean)).sort();
+  return unique(values.map((value) => value.trim()).filter(Boolean)).sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function scenarioRevisionRef(

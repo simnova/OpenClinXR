@@ -196,7 +196,7 @@ export function hasDeclaredEquipmentBuilderArm(equipmentId: string): boolean {
 
 /** Sorted dedicated builder arm ids (discoverable; do not hardcode in evidence). */
 export function listDeclaredEquipmentBuilderArms(): string[] {
-  return [...PARAMETRIC_KINDS].sort();
+  return [...PARAMETRIC_KINDS].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 export function isEdChestPainBayScenario(scenarioId: string): boolean {

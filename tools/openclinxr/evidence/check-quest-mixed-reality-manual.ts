@@ -131,7 +131,7 @@ async function latestMixedRealityManualReportPath(): Promise<string | undefined>
   const files = (await glob("docs/openclinxr/quest-mixed-reality-manual-*.json", { onlyFiles: true }))
     .filter((file) => !file.endsWith("quest-mixed-reality-manual-template.json"))
     .filter((file) => !path.basename(file).startsWith("quest-mixed-reality-manual-check-"))
-    .sort();
+    .sort((a, b) => Number(a > b) - Number(a < b));
   return files.at(-1);
 }
 
@@ -261,7 +261,7 @@ function isValidIsoDate(value: string | undefined): boolean {
 }
 
 function unique(values: Array<string | undefined>): string[] {
-  return [...new Set(values.filter((value): value is string => typeof value === "string"))].sort();
+  return [...new Set(values.filter((value): value is string => typeof value === "string"))].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

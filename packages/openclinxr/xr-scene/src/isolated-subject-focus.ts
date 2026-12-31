@@ -23,7 +23,7 @@
 import type { Object3D } from "three";
 import { Box3, Mesh, SkinnedMesh, Vector3 } from "three";
 import { computeMeshBounds } from "./camera-fit-to-bounds.js";
-import { deriveForearmFocusBounds, deriveNeckCloseFocusBounds } from "./isolated-subject-body-focus.js";
+import { deriveForearmFocusBounds, deriveNeckCloseFocusBounds } from "@xr-scene-lib/body-focus";
 import { deriveHeadFocusBounds, type HeadBodyFrame } from "@xr-scene-lib/subject-lab";
 
 export type { HeadBodyFrame };
@@ -244,7 +244,7 @@ function deriveMouthFocusBounds(root: Object3D): {
 }
 
 /**
- * Body close-up derivations (forearm/neck) live in isolated-subject-body-focus.ts
+ * Body close-up derivations (forearm/neck) live in @xr-scene-lib/body-focus
  * (extracted when they pushed this file over the zone budget — pure move).
  */
 

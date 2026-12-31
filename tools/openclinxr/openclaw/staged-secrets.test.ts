@@ -37,14 +37,14 @@ describe("staged secrets", () => {
   });
 
   it("scans every file of a large commit and reports a secret in the last batch", () => {
-    for (let n = 0; n < 401; n += 1) writeFileSync(join(repo, `f${n}.txt`), "x\n");
+    for (let n = 0; n < 51; n += 1) writeFileSync(join(repo, `f${n}.txt`), "x\n");
     git("add", ".");
     const batches: number[] = [];
     const result = scanStaged(repo, (files) => {
       batches.push(files.length);
       return { status: files.length === 1 ? 51 : 0, output: "" };
     });
-    expect(batches).toEqual([400, 1]);
+    expect(batches).toEqual([50, 1]);
     expect(result.status).toBe(51);
   });
 

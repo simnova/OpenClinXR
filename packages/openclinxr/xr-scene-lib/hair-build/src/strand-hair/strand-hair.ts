@@ -2086,10 +2086,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       size.set(Math.max(vp.z, 1), Math.max(vp.w, 1));
       if (camera) {
         viewToHead.copy(group.matrixWorld).invert().multiply(camera.matrixWorld);
-        (uniforms["uViewToHead"]?.value as Matrix3).setFromMatrix4(viewToHead);
+        (uniforms["uViewToHead"]?.value as Matrix3 | undefined)?.setFromMatrix4(viewToHead);
         if (advancedMode) {
           // World->groom rotation for directional OD/skull lookup as the head moves.
-          (uniforms["uWorldToHead"]?.value as Matrix3).setFromMatrix4(worldToHead.copy(group.matrixWorld).invert());
+          (uniforms["uWorldToHead"]?.value as Matrix3 | undefined)?.setFromMatrix4(worldToHead.copy(group.matrixWorld).invert());
           (uniforms["uHeadToWorld"]?.value as Matrix3)?.setFromMatrix4(group.matrixWorld);
           // A34: physical transport frame from the CURRENT groom matrix.
           // Under rigid head motion L2F is invariant (the baked frame grid

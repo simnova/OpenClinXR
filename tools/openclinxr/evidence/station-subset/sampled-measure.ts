@@ -139,7 +139,7 @@ export function checkSampledDiskReport<T>(input: {
       return fromDisk;
     }
     process.stdout.write(
-      `${input.instrument}: refusing sampled disk artifact for seed=${sel.seed} sample=[${[...sel.ids].sort().join(",")}]\n`,
+      `${input.instrument}: refusing sampled disk artifact for seed=${sel.seed} sample=[${[...sel.ids].sort((a, b) => Number(a > b) - Number(a < b)).join(",")}]\n`,
     );
     return null;
   }

@@ -268,7 +268,7 @@ function requireValue(args: string[], index: number, flag: string): string {
 
 async function latestPath(pattern: string): Promise<string | undefined> {
   const files = await globFiles(pattern);
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 export function buildAssetProductionArtifactEvidenceReport(input: {

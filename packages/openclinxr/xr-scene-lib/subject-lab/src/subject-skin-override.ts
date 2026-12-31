@@ -85,7 +85,7 @@ export async function applySkinOverride(root: Object3D, override: SkinOverride):
     }
   });
   if (matched.length === 0) {
-    throw new Error(`skinOverride matched no material (pattern /${pattern}/i) — refusing rather than rendering the base skin. Available materials: ${JSON.stringify(availableNames.sort())}`);
+    throw new Error(`skinOverride matched no material (pattern /${pattern}/i) — refusing rather than rendering the base skin. Available materials: ${JSON.stringify(availableNames.sort((a, b) => Number(a > b) - Number(a < b)))}`);
   }
   const texSize = (t: { image?: { width?: number; height?: number } } | null): [number, number] | null =>
     t?.image?.width ? [t.image.width, t.image.height ?? t.image.width] : null;

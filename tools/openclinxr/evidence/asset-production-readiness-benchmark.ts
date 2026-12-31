@@ -301,7 +301,7 @@ function requireValue(args: string[], index: number, flag: string): string {
 
 async function latestPath(pattern: string): Promise<string | undefined> {
   const files = await globFiles(pattern);
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 async function latestGltfSmokePath(): Promise<string | undefined> {
@@ -309,7 +309,7 @@ async function latestGltfSmokePath(): Promise<string | undefined> {
     ...await globFiles("docs/openclinxr/gltf-pipeline-smoke-*.json"),
     ...await globFiles("docs/openclinxr/gltf-transform-smoke-*.json"),
   ];
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 export function buildAssetProductionReadinessReport(input: {

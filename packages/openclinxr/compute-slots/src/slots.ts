@@ -486,7 +486,7 @@ export function readComputeSlotsStatus(): ComputeSlotsStatus {
   const discovered = existsSync(root)
     ? readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
     : [];
-  const pools = [...new Set([...Object.keys(DEFAULT_SIZES), ...discovered])].sort().map((pool): ComputeSlotPoolStatus => {
+  const pools = [...new Set([...Object.keys(DEFAULT_SIZES), ...discovered])].sort((a, b) => Number(a > b) - Number(a < b)).map((pool): ComputeSlotPoolStatus => {
     const poolDir = path.join(root, pool);
     const holders: ComputeSlotPoolStatus["holders"] = [];
     for (let slot = 0; slot < poolSize(pool); slot += 1) {

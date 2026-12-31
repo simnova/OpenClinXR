@@ -162,7 +162,7 @@ export async function runGeneratedLearnerRuntimeBundlePublicationCli(args: strin
 
 async function latestPath(pattern: string): Promise<string | undefined> {
   const files = await globFiles(pattern);
-  return files.sort().at(-1);
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).at(-1);
 }
 
 function parseArgs(args: string[]): CliOptions {

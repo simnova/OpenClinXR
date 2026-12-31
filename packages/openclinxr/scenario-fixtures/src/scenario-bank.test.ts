@@ -626,4 +626,16 @@ describe("scenario bank maturity", () => {
       expect(seed.expectedTraceTags.every((tag) => allowedTraceTags.has(tag)), seed.seedId).toBe(true);
     }
   });
+
+  it("names every trace tag a case leaves out, in order", () => {
+    const [scenario] = scenarioBank;
+    if (scenario === undefined) throw new Error("the bank is empty");
+    const [report] = evaluateScenarioBankMaturity([
+      { ...scenario, requiredTraceTags: [...scenario.requiredTraceTags, "zz_not_in_rubric", "aa_not_in_rubric"] },
+    ]).traceabilityCoverage.incompleteScenarioIds;
+    expect(report).toEqual({
+      scenarioId: scenario.scenarioId,
+      blockers: ["required_trace_tag_missing_from_rubric:aa_not_in_rubric", "required_trace_tag_missing_from_rubric:zz_not_in_rubric"],
+    });
+  });
 });

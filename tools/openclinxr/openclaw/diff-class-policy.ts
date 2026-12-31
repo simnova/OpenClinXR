@@ -294,12 +294,12 @@ function buildRequiredChecks(
         // Prefer recording both classes: extend paths; if class differs, append class context in paths only.
         if (existing.becauseOf.class === cls) {
           const merged = new Set([...existing.becauseOf.paths, ...pathsForClass]);
-          existing.becauseOf.paths = [...merged].sort();
+          existing.becauseOf.paths = [...merged].sort((a, b) => Number(a > b) - Number(a < b));
         } else {
           // Same check id from a different class: attach additional class paths under a composite becauseOf
           // by expanding paths with a class-stable merge (keep primary class as first trigger).
           const mergedPaths = new Set([...existing.becauseOf.paths, ...pathsForClass]);
-          existing.becauseOf.paths = [...mergedPaths].sort();
+          existing.becauseOf.paths = [...mergedPaths].sort((a, b) => Number(a > b) - Number(a < b));
           // Note secondary class in reason only if not already mentioned.
           if (!existing.reason.includes(cls)) {
             existing.reason = `${existing.reason} Also required by class ${cls}.`;
@@ -406,7 +406,7 @@ export function formatClassification(c: DiffClassification): string {
   }
 
   lines.push("  byPath:");
-  for (const path of Object.keys(c.byPath).sort()) {
+  for (const path of Object.keys(c.byPath).sort((a, b) => Number(a > b) - Number(a < b))) {
     lines.push(`    ${path} → ${c.byPath[path]}`);
   }
 

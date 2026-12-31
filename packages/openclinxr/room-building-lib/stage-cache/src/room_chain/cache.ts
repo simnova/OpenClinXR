@@ -124,7 +124,7 @@ export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
   if (Array.isArray(value)) return `[${value.map((entry) => canonicalJson(entry)).join(",")}]`;
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(record).sort((a, b) => Number(a > b) - Number(a < b));
   return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
 }
 
@@ -231,7 +231,7 @@ export function resolveStageKeyFiles(stage: RoomChainCacheStage, planInput: unkn
     const stationDir = path.join(root, "packages/openclinxr/room-finish/src/lighting_design");
     for (const ts of listDirFiles(stationDir, isStationTs)) files.add(ts);
   }
-  return [...files].sort();
+  return [...files].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /**

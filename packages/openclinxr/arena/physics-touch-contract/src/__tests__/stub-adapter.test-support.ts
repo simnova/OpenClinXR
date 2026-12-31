@@ -71,7 +71,7 @@ export class StubPhysicsAdapter implements PhysicsAdapter {
   }
 
   takeSnapshotBytes(): Uint8Array {
-    const json = JSON.stringify(this._state, Object.keys(this._state).sort());
+    const json = JSON.stringify(this._state, Object.keys(this._state).sort((a, b) => Number(a > b) - Number(a < b)));
     return new TextEncoder().encode(json);
   }
 

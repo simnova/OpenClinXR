@@ -4,7 +4,7 @@
  *
  * Usage: pnpm exec tsx tools/openclinxr/asset-pipeline/equipment/inspect-chair-glb.ts chair.glb chairDesk.glb
  */
-import { NodeIO } from "@gltf-transform/core";
+import { type Node, NodeIO } from "@gltf-transform/core";
 import { join } from "node:path";
 
 const KIT = join(process.cwd(), ".openclinxr/staging/equipment/kenney-furniture-kit/Models/GLTF format");
@@ -57,7 +57,7 @@ async function inspect(file: string): Promise<void> {
   let max = [-Infinity, -Infinity, -Infinity];
   let tris = 0;
   const horizontalBins = new Map<number, number>();
-  const processNode = (node: any, m: Mat4): void => {
+  const processNode = (node: Node, m: Mat4): void => {
     const mesh = node.getMesh();
     if (mesh) {
       for (const prim of mesh.listPrimitives()) {

@@ -131,7 +131,7 @@ function scenarioHasFactorySource(scenarioId: string): boolean {
 }
 
 export function factoryCaseInvocableScenarioIds(): string[] {
-  return [...FACTORY_CASE_SCENARIO_CANDIDATES].filter(scenarioHasFactorySource).sort();
+  return [...FACTORY_CASE_SCENARIO_CANDIDATES].filter(scenarioHasFactorySource).sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function scenarioKnown(scenarioId: string): boolean {

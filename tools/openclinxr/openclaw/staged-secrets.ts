@@ -1,5 +1,4 @@
 import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { programPath, runProgram } from "../safety/run-program.js";
@@ -15,8 +14,8 @@ import { commitScopedGitEnv } from "./agentic-hook-runner.js";
  * check on the pull request looks for secrets too.
  */
 
-/** The CLI stops a scan after 60 seconds; 400 source files take about 5. */
-const FILES_PER_SCAN = 400;
+/** The CLI stops a scan after 60 seconds. 50 source files take about 3, which leaves room on a busy machine. */
+const FILES_PER_SCAN = 50;
 /** The CLI's exit code when it found a secret. */
 const SECRETS_FOUND = 51;
 
@@ -44,7 +43,8 @@ export function scanStaged(repo: string, scan: typeof runSonar = runSonar): Scan
     runProgram("git", args, { cwd: repo, env: commitScopedGitEnv(), ...(input === undefined ? {} : { input }) });
   const files = git(["diff", "--cached", "--name-only", "--diff-filter=ACMRT", "-z"]).split("\0").filter(Boolean);
   if (files.length === 0) return { status: 0, output: "", files: 0 };
-  const copy = mkdtempSync(join(tmpdir(), "openclinxr-staged-"));
+  // The git folder, not the system temp folder: the CLI took minutes there once it held 178,000 entries.
+  const copy = mkdtempSync(join(git(["rev-parse", "--absolute-git-dir"]).trim(), "openclinxr-staged-"));
   try {
     git(["checkout-index", `--prefix=${copy}/`, "-z", "--stdin"], files.join("\0"));
     for (let start = 0; start < files.length; start += FILES_PER_SCAN) {
