@@ -7,7 +7,6 @@ import {
   createOpenClinXrApiStartup,
   EXAM_ROOM_PATH_PREFIX,
   examRoomEnabled,
-  resolveExamRoomCheckpointDir,
   type StartedOpenClinXrApi,
 } from "./api-bootstrap.js";
 
@@ -55,7 +54,7 @@ async function main(): Promise<void> {
       pathPrefix: EXAM_ROOM_PATH_PREFIX,
       authSecret: startup.app.context.auth.secret,
       hosted: startup.app.context.auth.hosted,
-      checkpointDir: resolveExamRoomCheckpointDir(process.env, process.cwd(), startup.app.context.auth.hosted),
+      ...await startup.app.examRoomOptions(process.env, process.cwd()),
     });
     await new Promise<void>((resolveListen, rejectListen) => {
       sharedServer?.once("error", rejectListen);

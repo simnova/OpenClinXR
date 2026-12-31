@@ -1,3 +1,4 @@
+import { useExamRoom } from "./use-exam-room.js";
 import { ENVIRONMENT_SHELL_DESCRIPTORS } from "@openclinxr/asset-registry";
 import {
   buildDynamicEncounterFactoryPlanningProjection,
@@ -459,6 +460,7 @@ function draftEntriesFrom(raw: unknown): DraftEntry[] {
 }
 
 export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFlowProps): ReactElement {
+  const wsUrl = useExamRoom(apiClient?.getExamRoom);
   const navigate = useNavigate();
   const [answers, setAnswers] = useState<FlowAnswers>(() =>
     initialScenario ? answersFromScenario(initialScenario) : blankAnswers(),
@@ -994,7 +996,7 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
       />
 
       {savedScenario ? (
-        <SavedCaseView scenario={savedScenario} reopenedScenario={savedFromScenario} xrBaseUrl={xrBaseUrl} onNewCase={requestNewCase} />
+        <SavedCaseView scenario={savedScenario} reopenedScenario={savedFromScenario} xrBaseUrl={xrBaseUrl} wsUrl={wsUrl} onNewCase={requestNewCase} />
       ) : (
         <Card size="small">
           <h3 className="new-case-step-title" tabIndex={-1} ref={headingRef}>
@@ -1830,12 +1832,14 @@ function SavedCaseView({
   scenario,
   reopenedScenario,
   xrBaseUrl,
+  wsUrl,
   onNewCase,
 }: {
   scenario: Scenario;
   /** U10: the case reopened to make this save, when there was one. */
   reopenedScenario?: Scenario | null;
   xrBaseUrl?: string | undefined;
+  wsUrl?: string | null | undefined;
   onNewCase: () => void;
 }): ReactElement {
   const learner = useMemo(() => createLearnerScenarioView(scenario), [scenario]);
@@ -1856,7 +1860,7 @@ function SavedCaseView({
     sameScenarioContentExceptFork(reopenedScenario, scenario);
   const tryCaseInRoomUrl =
     savedApprovedComplete || reopenedApprovedCompleteUnchanged
-      ? buildTryCaseInRoomUrl(xrBaseUrl, scenario.scenarioId)
+      ? buildTryCaseInRoomUrl(xrBaseUrl, scenario.scenarioId, wsUrl)
       : null;
   const showTryAfterReviewLine = !savedApprovedComplete && !reopenedApprovedCompleteUnchanged;
 

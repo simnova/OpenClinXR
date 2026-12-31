@@ -70,6 +70,21 @@ interface SeedableCast {
   actorIds: readonly string[];
   topicAnswers: TopicAnswer[];
   utteranceFallback: UtteranceFallback | null;
+  /** @GP-R3 the scenario's hidden facts; read only by the boot refusal below. */
+  hiddenFacts: readonly string[];
+}
+
+/**
+ * @GP-R3 True when a playable line quotes one of the scenario's hidden facts:
+ * both normalized the way matchUtterance normalizes learner text, then
+ * whole-word containment, so a line that is the fact or embeds it is refused.
+ */
+function lineCarriesHiddenFact(line: string, hiddenFacts: readonly string[]): boolean {
+  const normalizedLine = ` ${normalizeUtterance(line)} `;
+  return hiddenFacts.some((fact) => {
+    const normalizedFact = normalizeUtterance(fact);
+    return normalizedFact !== "" && normalizedLine.includes(` ${normalizedFact} `);
+  });
 }
 
 export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: unknown): C[] {
@@ -103,6 +118,9 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
           throw new Error(`bad-dialogueSeeds: dialogueSeeds[${entryIndex}].utteranceFallback.minSpeechConfidence must be a number in [0,1]`);
         }
         minSpeechConfidence = rawMin;
+      }
+      if (lineCarriesHiddenFact(rawFallback["line"] as string, cast.hiddenFacts)) {
+        throw new Error(`bad-dialogueSeeds: dialogueSeeds[${entryIndex}].utteranceFallback quotes a hidden fact of its scenario`);
       }
       fallbackByScenario.set(scenarioId, { line: rawFallback["line"] as string, minSpeechConfidence });
     }
@@ -186,6 +204,15 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
           lockedUntilTag !== undefined && Array.isArray(visibleFacts) && typeof visibleFacts[0] === "string" && visibleFacts[0].trim() !== ""
             ? (visibleFacts[0] as string)
             : undefined;
+        // A locked line may tell its fact once the learner has earned it, so
+        // only what can play before that is checked. The message names the
+        // seed, never the fact.
+        const openLine = lockedUntilTag === undefined ? line : fallbackLine;
+        if (openLine !== undefined && lineCarriesHiddenFact(openLine, cast.hiddenFacts)) {
+          throw new Error(
+            `bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${seedIndex}] (seed ${seedId.slice(0, 64)}) quotes a hidden fact of its scenario`,
+          );
+        }
         answers.push({
           actorId,
           topicTags: [...(tags as string[])],

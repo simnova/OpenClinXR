@@ -72,6 +72,7 @@ describe("OpenClinXR REST route contract", () => {
       "list-counterfactual-alternatives",
       "save-faculty-compile-lock",
       "list-faculty-compile-locks",
+      "get-exam-room",
       "create-exam-room-ticket",
       "create-exam-code",
       "list-exam-codes",

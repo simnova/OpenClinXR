@@ -76,6 +76,10 @@ export class MongoApiPersistenceSink {
     ]);
   }
 
+  getExamForm(id: string): Promise<ExamForm | undefined> {
+    return this.examForms.get(id);
+  }
+
   async saveExamForm(form: ExamForm): Promise<void> {
     await this.examForms.save(form);
   }

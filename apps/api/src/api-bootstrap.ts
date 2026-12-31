@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { routeById } from "@openclinxr/rest/route-catalog";
 import { AssetGenerationCapabilityFacade } from "@openclinxr/capability-gateway";
 import type { ExamForm } from "@openclinxr/exam-assembly";
 import { createDefaultScenarioRuntime, type ScenarioRuntime } from "@openclinxr/scenario-runtime";
@@ -119,25 +119,17 @@ export type BunServerConfigOptions = {
 
 /** Env bag for the scripted-replies setting (OPENCLINXR_SCRIPTED_REPLIES). */
 /** Path prefix the shared exam room lives under on the API host. */
-export const EXAM_ROOM_PATH_PREFIX = "/exam-room";
+export const EXAM_ROOM_PATH_PREFIX = routeById("get-exam-room").path;
 
 /** Env bag for the shared exam-room hosting switches. */
 export type ExamRoomEnvironment = Readonly<{
   [key: string]: string | undefined;
   OPENCLINXR_EXAM_ROOM?: string;
-  OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR?: string;
 }>;
 
 /** The room runs only when OPENCLINXR_EXAM_ROOM is exactly "1". */
 export function examRoomEnabled(environment: ExamRoomEnvironment): boolean {
   return environment["OPENCLINXR_EXAM_ROOM"]?.trim() === "1";
-}
-
-/** Exchange checkpoint folder: the setting when given, else exam-room-checkpoints under the working directory; hosted mode requires the setting. */
-export function resolveExamRoomCheckpointDir(environment: ExamRoomEnvironment, cwd: string = process.cwd(), hosted = false): string {
-  const configured = environment["OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR"]?.trim();
-  if (hosted && (configured === undefined || configured.length === 0)) throw new Error("Hosted mode requires OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR to name a folder that survives deployment.");
-  return configured !== undefined && configured.length > 0 ? configured : join(cwd, "exam-room-checkpoints");
 }
 
 export type ScriptedRepliesEnvironment = Readonly<{
@@ -328,7 +320,7 @@ function defaultApplicationServicesFactory(context: ApiStartupContext, scriptedR
     realtimeVoiceGatewayPosture: context.realtimeVoiceGatewayPosture,
     apiProtocolPosture: context.apiProtocolPosture,
     scriptedReplies,
-  });
+  }, examRoomEnabled(process.env));
   return {
     app,
     fetch: (request) => app.app.fetch(request),
@@ -365,6 +357,7 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
   const counterfactualAlternativesByStationRunId = new Map<string, ApiCounterfactualAlternativeRecord[]>();
 
   return {
+    getExamForm: (id) => examForms.get(id),
     saveExamForm: (form) => {
       examForms.set(form.examFormId, form);
     },

@@ -1,3 +1,4 @@
+import { examRoomOptions } from "./exam-room-form.js";
 import type { ScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { Hono } from "hono";
 import { type ApiAppContext, createApiAppContext } from "./api-app-context.js";
@@ -97,6 +98,8 @@ export interface ApiBuildStage {
 export type ComposedApiApp = {
   readonly app: ApiApp;
   readonly context: ApiAppContext;
+  /** What the shared room starts with: its checkpoint folder, plus the saved exam form and trace folder when a form is named. */
+  examRoomOptions(environment: Readonly<Record<string, string | undefined>>, cwd: string): ReturnType<typeof examRoomOptions>;
   /** Start owned services. Safe to call once; awaits each service in registration order. */
   start(): Promise<void>;
   /**
@@ -182,6 +185,7 @@ export class ApiApplication implements ApiContextStage, ApiMiddlewareStage, ApiR
     return {
       app,
       context,
+      examRoomOptions: (environment, cwd) => examRoomOptions(environment, context.persistence, context.auth.hosted, cwd),
       async start(): Promise<void> {
         started = [];
         for (const service of services) {

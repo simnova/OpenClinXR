@@ -27,7 +27,6 @@ import type {
 import {
   createExamStationRunQueue,
   createStep2CsStyleSeedBlueprint,
-  type ExamForm,
 } from "@openclinxr/exam-assembly";
 import {
   AdminGraphqlReviewDecision,
@@ -298,13 +297,6 @@ export function parseRuntimeProfile(value: unknown): RuntimeProfile {
   return "local-development";
 }
 
-export function isExamForm(value: unknown): value is ExamForm {
-  return isRecord(value)
-    && typeof value["examFormId"] === "string"
-    && Array.isArray(value["stationRefs"])
-    && value["stationRefs"].every(isStationRef);
-}
-
 export function createSeedStationRunQueueSnapshot(
   input: { snapshotId?: unknown; createdAt?: unknown; reviewerId?: unknown },
   scenarios: readonly Scenario[] = scenarioBank,
@@ -501,14 +493,6 @@ export function generatedBundlePostureForReviewReplay() {
     claimBoundary: "generated_bundle_posture_blocks_learner_use_until_evidence_gates_attach" as const,
     notEvidenceFor: [...publicationMetadata.notEvidenceFor],
   };
-}
-
-export function isStationRef(value: unknown): value is ExamForm["stationRefs"][number] {
-  return isRecord(value)
-    && typeof value["order"] === "number"
-    && typeof value["scenarioId"] === "string"
-    && typeof value["scenarioVersion"] === "number"
-    && typeof value["title"] === "string";
 }
 
 export function runtimeEvidenceGateRefsForReviewReplay() {
@@ -1301,3 +1285,5 @@ export function scenarioStatusForReview(review: AdminGraphqlScenario["review"]):
   }
   return AdminGraphqlScenarioStatus.ReadyForReview;
 }
+
+export { isExamForm, parseApprovedForm } from "./exam-form-validation.js";

@@ -138,6 +138,7 @@ export function createAdminControlPlaneClient(options: AdminControlPlaneClientOp
   const authHeaders = () => resolveAuthorizationHeaders(options);
 
   return {
+    getExamRoom: async () => get(fetcher, baseUrl, routeById("get-exam-room").path, await authHeaders()),
     getStep2CsSeedBlueprint: async () => get(fetcher, baseUrl, routeById("step2cs-seed-exam-blueprint").path, await authHeaders()),
     getStep2CsSeedBlueprintReadiness: async () => get(fetcher, baseUrl, routeById("step2cs-seed-exam-blueprint-readiness").path, await authHeaders()),
     getStep2CsSeedTimingPlan: async () => get(fetcher, baseUrl, routeById("step2cs-seed-exam-timing-plan").path, await authHeaders()),

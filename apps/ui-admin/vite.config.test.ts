@@ -7,6 +7,7 @@ import { createOpenClinXrApiProxy, openClinXrAdminBuildOutput, openClinXrApiProx
 describe("ui-admin Vite local API proxy", () => {
   it("proxies control-plane and XR runtime routes to the local API server", () => {
     expect(openClinXrApiProxy).toMatchObject({
+      "/exam-room": { target: "http://localhost:3000", changeOrigin: true },
       "/exam-blueprints": { target: "http://localhost:3000", changeOrigin: true },
       "/exam-runs": { target: "http://localhost:3000", changeOrigin: true },
       "/runtime": { target: "http://localhost:3000", changeOrigin: true },

@@ -8,7 +8,6 @@ import {
   createOpenClinXrApiStartup,
   EXAM_ROOM_PATH_PREFIX,
   examRoomEnabled,
-  resolveExamRoomCheckpointDir,
 } from "./api-bootstrap.js";
 
 const HOSTED_SECRET = "hosted-test-secret-0123456789abcdef";
@@ -151,16 +150,23 @@ describe("shared exam room hosting switches", () => {
     expect(isRoomMatchmakePath(undefined, EXAM_ROOM_PATH_PREFIX)).toBe(false);
   });
 
-  it("keeps the checkpoint folder from the setting, defaulting under the working directory", () => {
-    expect(resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "/var/checkpoints" }, "/work")).toBe("/var/checkpoints");
-    expect(resolveExamRoomCheckpointDir({}, "/work")).toBe("/work/exam-room-checkpoints");
-    expect(resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "" }, "/work")).toBe("/work/exam-room-checkpoints");
+  const checkpointFolder = async (setting?: string) =>
+    (await createOpenClinXrApiStartup().startUp().app.examRoomOptions(
+      setting === undefined ? {} : { OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: setting },
+      "/work",
+    )).checkpointDir;
+
+  it("keeps the checkpoint folder from the setting, defaulting under the working directory", async () => {
+    stubLocalEnv();
+    expect(await checkpointFolder("/var/checkpoints")).toBe("/var/checkpoints");
+    expect(await checkpointFolder()).toBe("/work/exam-room-checkpoints");
+    expect(await checkpointFolder("")).toBe("/work/exam-room-checkpoints");
   });
 
-  it("refuses the default checkpoint folder in hosted mode and keeps it locally", () => {
-    expect(() => resolveExamRoomCheckpointDir({}, "/work", true)).toThrow(/OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR/);
-    expect(() => resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "  " }, "/work", true)).toThrow(/OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR/);
-    expect(resolveExamRoomCheckpointDir({ OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR: "/home/checkpoints" }, "/work", true)).toBe("/home/checkpoints");
-    expect(resolveExamRoomCheckpointDir({}, "/work", false)).toBe("/work/exam-room-checkpoints");
+  it("refuses the default checkpoint folder in hosted mode", async () => {
+    stubHostedEnv();
+    await expect(checkpointFolder()).rejects.toThrow(/OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR/);
+    await expect(checkpointFolder("  ")).rejects.toThrow(/OPENCLINXR_EXAM_ROOM_CHECKPOINT_DIR/);
+    expect(await checkpointFolder("/home/checkpoints")).toBe("/home/checkpoints");
   });
 });

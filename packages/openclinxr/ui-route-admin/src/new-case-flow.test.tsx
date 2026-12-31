@@ -712,6 +712,7 @@ describe("NewCaseFlow", () => {
       review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
     });
     const client = fakeClient([loaded]);
+    client.getExamRoom = async () => ({ enabled: true, wsUrl: "wss://api.example.org/exam-room" });
     renderFlow(client, "https://rooms.example.org/xr/");
     await selectDraftOption(/ED Chest Pain With Nurse/);
     await waitFor(() => {
@@ -725,7 +726,7 @@ describe("NewCaseFlow", () => {
 
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Try this case in the room" });
-    expect(link).toHaveAttribute("href", `https://rooms.example.org/xr/?scenarioId=${loaded.scenarioId}`);
+    expect(link).toHaveAttribute("href", `https://rooms.example.org/xr/?scenarioId=${loaded.scenarioId}&encounterSync=wss%3A%2F%2Fapi.example.org%2Fexam-room`);
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
     expect(screen.queryByText("You can try this case in the room after faculty review.")).not.toBeInTheDocument();
