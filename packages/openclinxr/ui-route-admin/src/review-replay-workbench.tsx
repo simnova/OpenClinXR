@@ -317,6 +317,7 @@ export function ReviewReplayWorkbenchUI(): ReactElement {
         loadPacket={(examRunId) => controlPlaneClient.getAssembledExamReviewPacket
           ? controlPlaneClient.getAssembledExamReviewPacket({ examRunId })
           : fetchAssembledExamReviewPacket(examRunId)}
+        {...(controlPlaneClient.getExamStepTimes ? { loadStepTimes: controlPlaneClient.getExamStepTimes } : {})}
         onLoadExamRun={(examRunId) => { const next = new URLSearchParams(searchParams); next.set("examRunId", examRunId); setSearchParams(next); }}
       />
       <FacultyDispositionPanel examRunId={examRunIdParam} onLoadExamRun={(examRunId) => { const next = new URLSearchParams(searchParams); next.set("examRunId", examRunId); setSearchParams(next); }} />

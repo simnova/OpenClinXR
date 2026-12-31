@@ -263,7 +263,14 @@ function alignStoreToIdentity(
   ) {
     return store;
   }
-  return createLearnerCanonicalPhaseTraceStore(identity);
+  // Every page load opens a new API session, so only the run id differs: the learner's own steps still count.
+  const sameStation = store.examRunId === identity.examRunId
+    && store.scenarioId === identity.scenarioId
+    && store.stationOrder === identity.stationOrder;
+  return {
+    ...createLearnerCanonicalPhaseTraceStore(identity),
+    localEvents: sameStation ? store.localEvents : [],
+  };
 }
 
 

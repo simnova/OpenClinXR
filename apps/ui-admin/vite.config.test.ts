@@ -8,6 +8,7 @@ describe("ui-admin Vite local API proxy", () => {
   it("proxies control-plane and XR runtime routes to the local API server", () => {
     expect(openClinXrApiProxy).toMatchObject({
       "/exam-blueprints": { target: "http://localhost:3000", changeOrigin: true },
+      "/exam-runs": { target: "http://localhost:3000", changeOrigin: true },
       "/runtime": { target: "http://localhost:3000", changeOrigin: true },
       "/scenario-bank": { target: "http://localhost:3000", changeOrigin: true },
       "/sessions": { target: "http://localhost:3000", changeOrigin: true },

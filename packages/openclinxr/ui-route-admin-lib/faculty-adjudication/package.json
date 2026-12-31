@@ -16,7 +16,7 @@
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/faculty-adjudication-workspace.test.tsx src/the-adjudication-workspace-persists-dispositions-through-graphql.test.tsx src/the-assembled-station-review-decision-surfaces-per-station-handoff.test.tsx src/the-branches-taken-section-shows-taken-not-taken-and-none.test.tsx src/the-faculty-adjudication-workspace-preserves-assembled-evidence.test.tsx"
+    "test:unit": "vitest run --root . --testTimeout 30000 --hookTimeout 60000 src/faculty-adjudication-workspace.test.tsx src/faculty-see-late-steps.test.tsx src/the-adjudication-workspace-persists-dispositions-through-graphql.test.tsx src/the-assembled-station-review-decision-surfaces-per-station-handoff.test.tsx src/the-branches-taken-section-shows-taken-not-taken-and-none.test.tsx src/the-faculty-adjudication-workspace-preserves-assembled-evidence.test.tsx"
   },
   "dependencies": {
     "@openclinxr/graphql": "workspace:*",

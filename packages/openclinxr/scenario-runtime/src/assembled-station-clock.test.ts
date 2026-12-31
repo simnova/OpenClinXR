@@ -1,5 +1,5 @@
 import type { ExamForm, ExamTimingPlan } from "@openclinxr/exam-assembly";
-import { ASSEMBLED_EXAM_PHASE_BY_TYPE, ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES } from "@openclinxr/review-workflow";
+import { ASSEMBLED_EXAM_PHASE_BY_TYPE } from "@openclinxr/review-workflow";
 import { resumeAssembledExam } from "@openclinxr/scenario-runtime";
 import { describe, expect, it } from "vitest";
 import { observeAssembledStationClock } from "@scenario-runtime-lib/station-clock";
@@ -7,49 +7,12 @@ import { observeAssembledStationClock } from "@scenario-runtime-lib/station-cloc
 type AdmittedEvent = Parameters<typeof observeAssembledStationClock>[0]["admittedEvents"][number];
 type FormTiming = Parameters<typeof observeAssembledStationClock>[0]["formTiming"];
 
-/**
- * Test-local fold over the two published functions (resume + clock): the
- * unpublished applyAssembledStationTimeouts wrapper composed exactly these
- * (station filtering/sorting, last-station flag, zero-window clock when no
- * station is selected). Same inputs and expected values are asserted below.
- */
-function applyAssembledStationTimeouts(
-  input: Parameters<typeof resumeAssembledExam>[0] & {
-    nowFormSecond: number;
-    lastObservedFormSecond?: number;
-  },
-) {
+function resumeWithClock(input: Parameters<typeof resumeAssembledExam>[0] & { nowFormSecond: number }) {
   const decision = resumeAssembledExam(input);
-  const station = decision.selectedStation;
-  if (!station) {
-    const clock = observeAssembledStationClock({
-      formTiming: {
-        encounter: { startsAtSecond: 0, endsAtSecond: 0 },
-        note: { startsAtSecond: 0, endsAtSecond: 0 },
-      },
-      admittedEvents: [],
-      nowFormSecond: input.nowFormSecond,
-      ...(input.lastObservedFormSecond !== undefined
-        ? { lastObservedFormSecond: input.lastObservedFormSecond }
-        : {}),
-    });
-    return { decision, clock, timeoutTransitions: [] as ReturnType<typeof observeAssembledStationClock>["dueTimeoutTransitions"] };
+  const { clock } = decision;
+  if (!clock) {
+    throw new Error("expected a clock for the current station");
   }
-  const rank = new Map<string, number>(ASSEMBLED_EXAM_PHASE_TRANSITION_TYPES.map((eventType, index) => [eventType, index]));
-  const stationEvents = input.projection.admittedPhaseEvents
-    .filter((event) => event.stationRunId === station.stationRunId)
-    .slice()
-    .sort((left, right) => (rank.get(left.eventType) ?? -1) - (rank.get(right.eventType) ?? -1));
-  const lastFormOrder = Math.max(...input.form.stationRefs.map((ref) => ref.order));
-  const clock = observeAssembledStationClock({
-    formTiming: station.assembledStation.formTiming,
-    admittedEvents: stationEvents,
-    nowFormSecond: input.nowFormSecond,
-    isLastStation: station.stationOrder === lastFormOrder,
-    ...(input.lastObservedFormSecond !== undefined
-      ? { lastObservedFormSecond: input.lastObservedFormSecond }
-      : {}),
-  });
   return { decision, clock, timeoutTransitions: clock.dueTimeoutTransitions };
 }
 
@@ -464,7 +427,7 @@ describe("assembled station clock", () => {
       omissions: [],
     };
 
-    const mid = applyAssembledStationTimeouts({
+    const mid = resumeWithClock({
       form,
       timingPlan,
       projection,
@@ -474,7 +437,7 @@ describe("assembled station clock", () => {
     expect(mid.clock.remainingEncounterSeconds).toBe(800);
     expect(mid.timeoutTransitions).toEqual([]);
 
-    const catchUp = applyAssembledStationTimeouts({
+    const catchUp = resumeWithClock({
       form,
       timingPlan,
       projection,
@@ -504,7 +467,7 @@ describe("assembled station clock", () => {
         },
       ],
     };
-    const delayed = applyAssembledStationTimeouts({
+    const delayed = resumeWithClock({
       form,
       timingPlan,
       projection: delayedProjection,
@@ -515,7 +478,7 @@ describe("assembled station clock", () => {
     expect(delayed.clock.remainingEncounterSeconds).toBe(40);
     expect(delayed.timeoutTransitions).toEqual([]);
 
-    const delayedCatchUp = applyAssembledStationTimeouts({
+    const delayedCatchUp = resumeWithClock({
       form,
       timingPlan,
       projection: delayedProjection,

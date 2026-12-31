@@ -139,6 +139,29 @@ describe("learner phase-trace source hydrates the existing admit gate", () => {
     );
   });
 
+  it("keeps the learner's own steps when a reload opens a new API session, and drops another station's", async () => {
+    const run = assembledRun();
+    const identity = resolveActiveLearnerStationTraceIdentity({ examRun: run })!;
+    const reload = async (stored: { scenarioId: string }) => {
+      const before = applyLearnerExamFlowIntent(
+        createLearnerCanonicalPhaseTraceStore({ ...identity, ...stored, stationRunId: "session_before_reload" }),
+        { kind: "end_encounter", atSecond: 12, formAtSecond: 72, noteTextLength: 0, nextScenarioId: null },
+      );
+      return hydrateLearnerCanonicalPhaseTraceFromApi({
+        baseUrl: "http://localhost:8787",
+        examRun: run,
+        store: before.store,
+        stationRunId: "session_after_reload",
+        fetch: jsonFetch(() => ({ status: 200, body: [] })),
+      });
+    };
+
+    const same = await reload({ scenarioId: identity.scenarioId });
+    expect(same.store.stationRunId).toBe("session_after_reload");
+    expect(same.view.phase).toBe("note");
+    expect((await reload({ scenarioId: "another_station" })).view.phase).toBe("encounter");
+  });
+
   it("refuses a malformed 200 payload instead of treating it as local truth", async () => {
     const run = assembledRun();
     const identity = resolveActiveLearnerStationTraceIdentity({ examRun: run })!;

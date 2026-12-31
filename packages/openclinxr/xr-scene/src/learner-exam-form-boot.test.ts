@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { bootLearnerExamFormFromApi } from "@openclinxr/xr-scene";
+import { createLearnerCanonicalPhaseTraceStore } from "@openclinxr/xr-runtime-state";
 
 /**
  * PLANTED CONTRACT (#57) — the fallback label must reach something a human looks at.
@@ -111,6 +113,59 @@ describe("the learner can see that an exam is running on fixtures (#57)", () => 
       fetch: bootFetch("ok"),
     });
     expect(String(healthySink.textContent ?? "")).toHaveLength(0);
+  });
+});
+
+describe("an assigned exam is tracked on the server", () => {
+  function boot(examRunId: string, postStatus: number) {
+    const posted: string[] = [];
+    const sink: Sink = { textContent: "" };
+    const resumed: number[] = [];
+    let store = createLearnerCanonicalPhaseTraceStore({
+      examRunId, stationRunId: "page", scenarioId: "ed_chest_pain_priority_v1", stationOrder: 1,
+    });
+    const done = bootLearnerExamFormFromApi({
+      baseUrl: "http://localhost:8787",
+      examRunId,
+      examScenarioId: "ed_chest_pain_priority_v1",
+      getState: () => null,
+      setState: () => {},
+      updateEvidence: () => {},
+      presentationSink: sink,
+      phaseTrace: { getStore: () => store, setStore: (next) => { store = next; }, presentationSink: { textContent: "" } },
+      tracking: {
+        learnerId: "learner_1",
+        stationSeconds: { encounter: 900, note: 600 },
+        getElapsedSecond: () => 0,
+        readStoredPhaseTrace: () => null,
+        onResume: ({ elapsedSecond }) => resumed.push(elapsedSecond),
+      },
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posted.push(new URL(String(input)).pathname);
+          return new Response("{}", { status: postStatus });
+        }
+        return String(input).includes("/station-run-queue") || String(input).includes("/exam-runs/")
+          ? bootFetch("ok")(input)
+          : new Response(JSON.stringify({ ...edChestPainScenario, status: "approved" }));
+      }) as typeof fetch,
+    });
+    return { posted, sink, resumed, done };
+  }
+
+  it("opens the record, and says so when the server refuses it while the exam goes on", async () => {
+    const page = boot("exam_assigned_1", 403);
+    await expect(page.done).resolves.toBeNull();
+    expect(page.posted).toEqual(["/exam-runs"]);
+    expect(page.sink.textContent).toMatch(/Exam time is not being saved.*403/);
+    expect(page.resumed).toEqual([]);
+  });
+
+  it("leaves a practice visit untracked", async () => {
+    const page = boot("local_mabc123", 403);
+    await expect(page.done).resolves.toBeNull();
+    expect(page.posted).toEqual([]);
+    expect(page.sink.textContent).toBe("");
   });
 });
 

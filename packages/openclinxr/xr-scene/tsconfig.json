@@ -82,6 +82,9 @@
       "path": "../xr-scene-lib/render-parity"
     },
     {
+      "path": "../xr-scene-lib/exam-run-tracker"
+    },
+    {
       "path": "../xr-scene-lib/phase-trace-loader"
     },
     {

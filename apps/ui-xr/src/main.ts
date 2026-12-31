@@ -1381,7 +1381,7 @@ let traceActionHandoffActions: XrTraceActionHandoffAction[] = [];
 const configuredApiBaseUrl = typeof import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] === "string" ? import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] : "";
 const examCodeSignInGate = configuredApiBaseUrl ? createExamCodeSignInGate({ baseUrl: configuredApiBaseUrl, store: createExamCodeTokenStore() }) : undefined, stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl, getAccessToken: () => examCodeSignInGate?.getAccessToken() }) : undefined;
 window.__openClinXrRuntimeSceneManifestEvidence = buildAppRuntimeSceneManifestEvidence(encounterRuntimeAssetBundle);
-let remoteStationRunId: string | undefined;
+let remoteStationRunId: string | undefined, remotePhaseSync: Promise<void> = Promise.resolve(), trackedExamRun: Awaited<ReturnType<typeof bootLearnerExamFormFromApi>> = null;
 const examFlowAdvanceStatus = createExamFlowAdvanceStatus();
 let immersiveSessionActive = false;
 const traceSelectLatencyRecorder = createPackageTraceSelectLatencyRecorder();
@@ -1414,6 +1414,7 @@ const examNoteStorageKey = `openclinxr.patientNote.${examRunId}.${examScenarioId
 const examRunSummaryStorageKey = `openclinxr.examRunSummary.${examRunId}`;
 let examFormRunState: ExamFormRunState | null = null;
 
+const storeExamPhaseTrace = ({ persistedEvents, localEvents }: import("@openclinxr/xr-runtime-state").LearnerCanonicalPhaseTraceStore): void => window.localStorage.setItem(examPhaseTraceStorageKey, JSON.stringify({ persistedEvents, localEvents }));
 const examFormRunPersistenceSink = stationApi ? createStationApiPersistenceSink(stationApi) : undefined;
 
 const examFlowStore = createExamFlowStore(
@@ -1436,11 +1437,11 @@ const examFlowStore = createExamFlowStore(
     },
     getPersistenceSink: () => examFormRunPersistenceSink,
     getNextScenarioId: (): string | null => nextExamScenarioId(),
-    navigateToScenario: (nextScenarioId: string): void => {
-      navigateToExamScenario(nextScenarioId);
+    navigateToScenario: (nextScenarioId: string): void => { // Leaving the page cancels requests: the note and the exam steps go first, within 5 s.
+      void Promise.race([Promise.allSettled([remotePhaseSync, trackedExamRun?.settled()]), new Promise((resolve) => setTimeout(resolve, 5000))]).then(() => navigateToExamScenario(nextScenarioId));
     },
     syncRemotePhase: ({ atSecond, noteText, kind }: { atSecond: number; noteText: string; kind: "end_encounter" | "submit_note" | "encounter_timer_elapsed" | "note_timer_elapsed" }): void => {
-      void syncRemoteAssembledPhase({
+      remotePhaseSync = syncRemoteAssembledPhase({
         client: stationApi,
         stationRunId: remoteStationRunId,
         kind,
@@ -1449,10 +1450,8 @@ const examFlowStore = createExamFlowStore(
       }).then((result) => examFlowAdvanceStatus.handleRemoteSyncResult(result, examFlowAdvance, updateExamFlowEvidence));
     },
     persistPhaseTrace: (store: import("@openclinxr/xr-runtime-state").LearnerCanonicalPhaseTraceStore): void => {
-      window.localStorage.setItem(
-        examPhaseTraceStorageKey,
-        JSON.stringify({ persistedEvents: store.persistedEvents, localEvents: store.localEvents }),
-      );
+      storeExamPhaseTrace(store);
+      trackedExamRun?.record(store);
     },
     readPhaseTraceJson: (): string | null => window.localStorage.getItem(examPhaseTraceStorageKey),
     persistOutcomes: (outcomes: ExamRunStationOutcome[]): void => {
@@ -1635,7 +1634,7 @@ void (async () => {
   // room panel (a slow API must not leave the previous text behind).
   void Promise.resolve(examCodeSignInGate?.ready).then(() => explicitLearnerCase.resolve(configuredApiBaseUrl)).then(() => refreshStationContextFromRuntimeBundle());
   await examCodeSignInGate?.ready; await initializeRemoteTraceSession(stationApi);
-  await bootLearnerExamFormFromApi({
+  trackedExamRun = await bootLearnerExamFormFromApi({
     baseUrl: configuredApiBaseUrl,
     examRunId,
     examScenarioId,
@@ -1649,14 +1648,15 @@ void (async () => {
       updateExamFlowEvidence();
     },
     presentationSink: examFlowCaseSource,
+    ...(isEncounterSyncSearch(window.location.search) ? {} : { tracking: {
+      learnerId: "quest3_local_learner", stationSeconds: { encounter: examEncounterDurationSeconds, note: examNoteDurationSeconds }, getElapsedSecond: () => state.elapsedSecond,
+      readStoredPhaseTrace: (scenarioId: string) => window.localStorage.getItem(`openclinxr.canonicalExamPhaseTrace.${examRunId}.${scenarioId}`),
+      onResume: (resumed: Parameters<typeof examFlowStore.resume>[0]) => { start = performance.now() - resumed.elapsedSecond * 1000;
+        state = { ...state, elapsedSecond: resumed.elapsedSecond }; examFlowStore.resume(resumed); updateExamFlowEvidence(); },
+    } }),
     phaseTrace: {
       getStore: () => examFlowStore.getPhaseStore(),
-      setStore: (next) => {
-        window.localStorage.setItem(
-          examPhaseTraceStorageKey,
-          JSON.stringify({ persistedEvents: next.persistedEvents, localEvents: next.localEvents }),
-        );
-      },
+      setStore: storeExamPhaseTrace,
       presentationSink: examFlowAdvance,
       ...(remoteStationRunId ? { stationRunId: remoteStationRunId } : {}),
     },

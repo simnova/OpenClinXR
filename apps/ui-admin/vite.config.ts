@@ -18,6 +18,7 @@ export function createOpenClinXrApiProxy(apiTarget = process.env['OPENCLINXR_API
     "/exam-blueprints": localApiProxyTarget(apiTarget),
     // Only this API address: /exam-forms itself is a page of this app.
     "/exam-forms/rehearsal": localApiProxyTarget(apiTarget),
+    "/exam-runs": localApiProxyTarget(apiTarget),
     "/sessions": localApiProxyTarget(apiTarget),
     "/api/recipe": localApiProxyTarget(recipeApiTarget),
   });

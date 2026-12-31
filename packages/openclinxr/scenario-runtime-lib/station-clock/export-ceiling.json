@@ -1,4 +1,4 @@
 {
-  "ceiling": 4,
+  "ceiling": 2,
   "notes": "Extracted from @openclinxr/scenario-runtime with exactly the names its production code uses. Shrink only."
 }

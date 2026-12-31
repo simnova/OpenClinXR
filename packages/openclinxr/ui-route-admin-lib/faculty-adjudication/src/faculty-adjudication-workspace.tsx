@@ -14,6 +14,7 @@ import {
 } from "@openclinxr/review-workflow";
 import { FacultyAdjudicationDispositionTrail } from "./faculty-adjudication-disposition.js";
 import type { FacultyGraphqlExecute } from "./faculty-adjudication-graphql.js";
+import { ExamStepTimes } from "./exam-step-times.js";
 import { AssembledStationReviewDecision } from "./assembled-station-review-decision.js";
 
 export type AdminAssembledExamReviewPacket = AssembledExamReviewPacket;
@@ -51,6 +52,8 @@ export const FACULTY_ADJUDICATION_DISPOSITION_CLAIM_BOUNDARY =
 export type FacultyAdjudicationWorkspaceProps = {
   examRunId?: string;
   loadPacket?: (examRunId: string) => Promise<unknown>;
+  /** Without it no step times are shown. */
+  loadStepTimes?: (input: { examRunId: string }) => Promise<unknown>;
   executeGraphql?: FacultyGraphqlExecute;
   now?: () => string;
   onLoadExamRun?: (examRunId: string) => void;
@@ -416,6 +419,7 @@ export async function fetchAssembledExamReviewPacket(
 export function FacultyAdjudicationWorkspace({
   examRunId = "",
   loadPacket,
+  loadStepTimes,
   executeGraphql,
   now,
   onLoadExamRun,
@@ -551,6 +555,8 @@ export function FacultyAdjudicationWorkspace({
       {state.status === "error" ? (
         <Alert type="error" title="Assembled exam review packet unavailable" description={state.message} showIcon />
       ) : null}
+
+      {requestedExamRunId && loadStepTimes ? <ExamStepTimes examRunId={requestedExamRunId} load={loadStepTimes} /> : null}
 
       {packet && projection ? (
         <>

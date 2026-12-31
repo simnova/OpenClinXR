@@ -146,6 +146,8 @@ export type AdminControlPlaneClient = {
   listScenarioReviewDecisions(input: ListScenarioReviewDecisionsInput): Promise<AdminScenarioReviewDecision[]>;
   getReviewPacketReplay(input: GetReviewPacketReplayInput): Promise<AdminReviewPacketReplay>;
   getReviewReplayReadinessSummary(input: GetReviewPacketReplayInput): Promise<AdminReviewReplayReadinessSummary>;
+  /** REST: when each step of an exam reached the server, and which came late. */
+  getExamStepTimes?(input: { examRunId: string }): Promise<unknown>;
   getAssembledExamReviewPacket?(input: { examRunId: string }): Promise<import("@openclinxr/review-workflow").AssembledExamReviewPacket>;
   submitScenarioReview(input: SubmitScenarioReviewInput): Promise<AdminScenarioReviewResult>;
   saveFacultyScoreDraft(input: SaveFacultyScoreDraftInput): Promise<AdminReviewPacket>;

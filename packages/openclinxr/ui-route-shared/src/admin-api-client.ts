@@ -418,6 +418,10 @@ export function createAdminControlPlaneClient(options: AdminControlPlaneClientOp
         buildSessionRoutePath("list-counterfactual-alternatives", input.stationRunId),
         await authHeaders(),
       ),
+    getExamStepTimes: async (input: { examRunId: string }) => {
+      const path = `/exam-runs/${encodeURIComponent(input.examRunId)}`;
+      return (await get<{ stepTimes?: unknown }>(fetcher, baseUrl, path, await authHeaders())).stepTimes;
+    },
     persistFacultyCompileLock: async (input) =>
       post(
         fetcher,

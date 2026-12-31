@@ -264,7 +264,9 @@ function examFetch(input: {
   }) as typeof fetch;
 }
 
-function bootHarness(fetchImpl: typeof fetch) {
+type Tracking = NonNullable<Parameters<typeof bootLearnerExamFormFromApi>[0]["tracking"]>;
+
+function bootHarness(fetchImpl: typeof fetch, tracked?: { scenarioId: string; tracking: Tracking }) {
   let state: ExamFormRunState | null = createLearnerExamFormRunState(
     EXAM_RUN_ID,
     [approvedA, approvedB],
@@ -291,7 +293,8 @@ function bootHarness(fetchImpl: typeof fetch) {
       bootLearnerExamFormFromApi({
         baseUrl: BASE_URL,
         examRunId: EXAM_RUN_ID,
-        examScenarioId: SCENARIO_A,
+        examScenarioId: tracked?.scenarioId ?? SCENARIO_A,
+        ...(tracked ? { tracking: tracked.tracking } : {}),
         getState: () => state,
         setState: (next) => {
           state = next;
@@ -309,6 +312,58 @@ function bootHarness(fetchImpl: typeof fetch) {
       }),
   };
 }
+
+describe("a tracked exam resumes with the server's time", () => {
+  function tracking(resumed: Array<{ elapsedSecond: number; phaseTrace: LearnerCanonicalPhaseTraceStore }>): Tracking {
+    return {
+      learnerId: "learner_1",
+      stationSeconds: { encounter: 900, note: 300 },
+      getElapsedSecond: () => 1,
+      readStoredPhaseTrace: () => null,
+      onResume: (next) => resumed.push(next),
+    };
+  }
+
+  it("hands the page the real time and phase, and moves the form clock with it", async () => {
+    const resumed: Parameters<typeof tracking>[0] = [];
+    const requests: string[] = [];
+    const harness = bootHarness(
+      examFetch({
+        requests,
+        examRun: { status: 200, body: aggregate({ clock: { stationOrder: 2, nowFormSecond: 2700 } }) },
+      }),
+      { scenarioId: SCENARIO_B, tracking: tracking(resumed) },
+    );
+
+    await expect(harness.run()).resolves.toMatchObject({ record: expect.any(Function), settled: expect.any(Function) });
+    const doorway = harness.state?.queue.stationQueue[1]?.timing.doorway.startsAtSecond ?? 0;
+    expect(resumed.map((entry) => entry.elapsedSecond)).toEqual([2700 - doorway]);
+    expect(resumed[0]?.phaseTrace.localEvents.map((event) => event.eventType)).toEqual(["encounter.ended", "note.started"]);
+    expect(harness.state?.clock.formElapsedSecond).toBe(2700);
+    expect(requests.some((url) => url.includes("/trace-events"))).toBe(false);
+  });
+
+  it("blocks the exam instead of guessing when the server's clock is unreadable", async () => {
+    const resumed: Parameters<typeof tracking>[0] = [];
+    const harness = bootHarness(
+      examFetch({ examRun: { status: 200, body: aggregate({ clock: "soon" }) } }),
+      { scenarioId: SCENARIO_B, tracking: tracking(resumed) },
+    );
+    await expect(harness.run()).resolves.toBeNull();
+    expect(harness.state?.status).toBe("blocked");
+    expect(resumed).toEqual([]);
+  });
+
+  it("does not track a page whose exam differs from the server's", async () => {
+    const resumed: Parameters<typeof tracking>[0] = [];
+    const harness = bootHarness(
+      examFetch({ examRun: { status: 200, body: aggregate({ examFormId: "another_form" }) } }),
+      { scenarioId: SCENARIO_B, tracking: tracking(resumed) },
+    );
+    await expect(harness.run()).resolves.toBeNull();
+    expect(resumed).toEqual([]);
+  });
+});
 
 describe("the learner runtime resumes the durable assembled exam", () => {
   it("reconstructs current station, note phase, clock, completed outcomes, and next navigation from GET /exam-runs", async () => {

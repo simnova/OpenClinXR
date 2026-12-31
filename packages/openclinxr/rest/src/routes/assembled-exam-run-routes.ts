@@ -24,6 +24,7 @@ import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { denyIfCannotReadStationRun, isExamForm } from "../api-route-support.js";
 import { isRecord, stripLearnerBranchScheduling } from "../api-support.js";
+import { examClockContract, examNow, examStepTimes } from "./assembled-exam-clock.js";
 import type { ApiAppVariables } from "../api-types.js";
 import {
   type ApiAssembledExamAdmittedPhaseEvent,
@@ -108,7 +109,7 @@ export function registerAssembledExamRunRoutes(
       if (mismatch) {
         return staleIdentity(context, mismatch);
       }
-      return context.json(toContract(decide(existing), existing), existing.admittedPhaseEvents.length === 0 ? 201 : 200);
+      return context.json(toContract(existing), existing.admittedPhaseEvents.length === 0 ? 201 : 200);
     }
 
     const record: ApiAssembledExamRunRecord = {
@@ -126,7 +127,7 @@ export function registerAssembledExamRunRoutes(
     };
     try {
       await persistAssembledExamRun(durable, assembledExamRuns, examRunOwners, sessionOwners, record);
-      return context.json(toContract(decide(record), record), 201);
+      return context.json(toContract(record), 201);
     } catch (error) {
       return assembledExamRunError(context, error);
     }
@@ -150,7 +151,7 @@ export function registerAssembledExamRunRoutes(
       return context.json({ error: "forbidden", reason: "exam_mismatch" }, 403);
     }
     try {
-      return context.json(toContract(decide(record), record));
+      return context.json(toContract(record));
     } catch (error) {
       return assembledExamRunError(context, error);
     }
@@ -206,7 +207,7 @@ export function registerAssembledExamRunRoutes(
       const admittedNext = admitPhaseEvent(record, admitted.event);
       const next = sealCompletedRun(admittedNext);
       if (next !== record) await persistAssembledExamRun(durable, assembledExamRuns, examRunOwners, sessionOwners, next);
-      return context.json(toContract(decide(next), next), 201);
+      return context.json(toContract(next), 201);
     } catch (error) {
       return assembledExamRunError(context, error);
     }
@@ -379,7 +380,22 @@ function toOrchestratorEvent(event: ApiAssembledExamAdmittedPhaseEvent): Assembl
   };
 }
 
-function toContract(decision: AssembledExamResumeDecision, record: ApiAssembledExamRunRecord) {
+/** The run now, with the time really left at its current station. */
+function decideNow(record: ApiAssembledExamRunRecord): AssembledExamResumeDecision {
+  const now = examNow(record, Date.now());
+  if (!now) {
+    return decide(record);
+  }
+  return resumeAssembledExam({
+    form: record.form,
+    timingPlan: record.timingPlan,
+    projection: toProjection(now.record),
+    nowFormSecond: now.nowFormSecond,
+  });
+}
+
+function toContract(record: ApiAssembledExamRunRecord) {
+  const decision = decideNow(record);
   const orderedStations = [...record.orderedStations].sort((left, right) => left.stationOrder - right.stationOrder);
   const admittedPhaseEvents = [...record.admittedPhaseEvents].sort(
     (left, right) => left.stationOrder - right.stationOrder || left.sequence - right.sequence,
@@ -398,6 +414,8 @@ function toContract(decision: AssembledExamResumeDecision, record: ApiAssembledE
     examEquivalenceGate: false as const,
     orderedStations,
     admittedPhaseEvents,
+    clock: examClockContract(decision),
+    stepTimes: examStepTimes(record),
   };
 }
 

@@ -128,6 +128,9 @@
       "path": "./packages/openclinxr/xr-scene-lib/hair-build"
     },
     {
+      "path": "./packages/openclinxr/xr-scene-lib/exam-run-tracker"
+    },
+    {
       "path": "./packages/openclinxr/xr-scene-lib/phase-trace-loader"
     },
     {

@@ -5739,6 +5739,9 @@ importers:
       '@xr-scene-lib/compiled-room':
         specifier: workspace:*
         version: link:../xr-scene-lib/compiled-room
+      '@xr-scene-lib/exam-run-tracker':
+        specifier: workspace:*
+        version: link:../xr-scene-lib/exam-run-tracker
       '@xr-scene-lib/eye-optics':
         specifier: workspace:*
         version: link:../xr-scene-lib/eye-optics
@@ -5882,6 +5885,34 @@ importers:
       '@types/three':
         specifier: 'catalog:'
         version: 0.184.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/openclinxr/xr-scene-lib/exam-run-tracker:
+    dependencies:
+      '@openclinxr/exam-assembly':
+        specifier: workspace:*
+        version: link:../../exam-assembly
+      '@openclinxr/xr-runtime-state':
+        specifier: workspace:*
+        version: link:../../xr-runtime-state
+      '@xr-scene-lib/phase-trace-loader':
+        specifier: workspace:*
+        version: link:../phase-trace-loader
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../../cellix/config-vitest
+      '@openclinxr/scenario-fixtures':
+        specifier: workspace:*
+        version: link:../../scenario-fixtures
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
