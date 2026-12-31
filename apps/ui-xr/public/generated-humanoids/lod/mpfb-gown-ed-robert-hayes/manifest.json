@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-gown-ed-robert-hayes.glb",
-    "bytes": 56276820,
-    "sha256": "d25d9c41e2bbc52a7c83f9b2f862ed5e9f7b14e9e6040c875fa52d5343f16dfe"
+    "bytes": 57084876,
+    "sha256": "ef8656b572f8afc81bb12c2854ddaa56e8e9e72357b0b2ff6e6255fc7bb7fd4c"
   },
   "anatomyProfile": "mpfb-gown-ed-robert-hayes.profile",
   "tiers": {
@@ -11,22 +11,22 @@
       "url": "tiers/room.glb",
       "triangles": 35037,
       "mode": "geometry-only",
-      "bytes": 54200496,
-      "sha256": "cf0af03cbdb07c2fb240035dcfe77c440c6c757786c2ee8168403d995ded0989"
+      "bytes": 54441700,
+      "sha256": "b9f4ee423618ea5d986cf4faa67c6bdd60cdcdf21e49c966ebecb02195138cb8"
     },
     "approach": {
       "url": "tiers/approach.glb",
       "triangles": 35958,
       "mode": "geometry-only",
-      "bytes": 56002964,
-      "sha256": "268aa7c17885a00b6dbc2c52b315129d4a7016eb1b8e16dfae53cec7efa01cb3"
+      "bytes": 56244468,
+      "sha256": "6991f2d81ac227cad08e8488137f8d9e04205f0995292075adcdf8976880e23b"
     },
     "full": {
       "url": "tiers/full.glb",
       "triangles": 43666,
       "mode": "source",
-      "bytes": 56276820,
-      "sha256": "d25d9c41e2bbc52a7c83f9b2f862ed5e9f7b14e9e6040c875fa52d5343f16dfe"
+      "bytes": 57084876,
+      "sha256": "ef8656b572f8afc81bb12c2854ddaa56e8e9e72357b0b2ff6e6255fc7bb7fd4c"
     }
   },
   "regions": {},
@@ -37,13 +37,13 @@
   "questTiers": {
     "room": {
       "url": "tiers/room.quest.glb",
-      "bytes": 27086720,
-      "sha256": "39caa0b8f2b8a32443b20d1e9841b17fc01e40b94ad87c222c65429bf9c315ae"
+      "bytes": 27327924,
+      "sha256": "ecb0b310e0664a5ccd7f14a93c638a9ace0fee51b246a7d2ea5689d2906f4838"
     },
     "approach": {
       "url": "tiers/approach.quest.glb",
-      "bytes": 28889188,
-      "sha256": "a7464cca34f11d3151af323b1f2bff299ec231463a03e3ec8264d5b20a8cfcfc"
+      "bytes": 29130692,
+      "sha256": "31a403b6c122a51cb96561a1d5ec4e250ada2770aee0df8d11564531a62b2f0a"
     }
   }
 }

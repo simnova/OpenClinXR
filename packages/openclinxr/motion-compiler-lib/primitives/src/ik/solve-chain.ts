@@ -58,6 +58,12 @@ export type SolvedArmPose = {
   shoulderLocal: Quat;
   elbowLocal: Quat;
   wristLocal: Quat;
+  /**
+   * Optional absolute node-local rotations for finger base joints, set by the contact
+   * surface orientation (fingers flattened toward the palm plane). Absent on the plain
+   * arm solve, whose consumers then drive no finger tracks.
+   */
+  fingerLocals?: Readonly<Record<string, Quat>>;
 };
 
 /** Conservative engineering bounds on the driven chain bends, radians about the rest pose. */
@@ -194,8 +200,12 @@ function assertFinite(pose: SolvedArmPose): void {
  * These share a limb with the `*01` flex bone and rotate about its long axis; they flex nowhere, so a
  * two-bone solve must never name one the elbow or shoulder. Scoped to the four long limbs and the
  * side separator the shipped MPFB rigs carry, so no Anny/Mixamo/constructed bone name collides.
+ * Derived profiles carry SANITISED names (dots stripped: `upperarm02R`), so the separator is
+ * optional — the same match the guard primitive's own chain walk uses; requiring the dot made
+ * the skip dead code on every derived MPFB profile and the solve drove the twist helpers instead
+ * of the flex bones.
  */
-const MPFB_TWIST_HELPER = /^(?:upperarm|lowerarm|upperleg|lowerleg)02\./u;
+const MPFB_TWIST_HELPER = /^(?:upperarm|lowerarm|upperleg|lowerleg)02[./]?/u;
 
 /** Nearest ancestor of `bone` that can flex: skips MakeHuman/MPFB `*02` twist helpers while walking
  *  parents. On rails without them this is exactly the direct parent — the two-hop chain is unchanged. */
@@ -233,18 +243,24 @@ export function solveArmChain(input: SolveArmChainInput): SolvedArmPose {
     throw new Error("solveArmChain: degenerate chain — shoulder/elbow/wrist are not three distinct joints");
   }
 
-  // World frame of the shoulder's PARENT, then the shoulder's own bind-world position.
-  const { worldQ, worldP } = accumulateWorld(joints, byName, shoulder.parentBoneName);
-  const parentQ = normalizeQuat(worldQ);
-  const shoulderWorld = add(worldP, qRotate(parentQ, shoulder.bindLocalPosition));
+  // Rest world transforms of the three driven bones. Segment lengths and rest directions are
+  // measured between the LANDMARK world positions, not from one bone's local offset: on MPFB
+  // rigs a `*02` twist helper sits between shoulder and elbow (and between elbow and wrist), so
+  // the elbow's local offset is only the second half of the upper arm. The shoulder's parent
+  // frame is the frame its absolute local rotation is expressed in.
+  const shoulderRest = accumulateWorld(joints, byName, shoulder.boneName);
+  const elbowRest = accumulateWorld(joints, byName, elbow.boneName);
+  const wristRest = accumulateWorld(joints, byName, wrist.boneName);
+  const parentQ = normalizeQuat(accumulateWorld(joints, byName, shoulder.parentBoneName).worldQ);
+  const shoulderWorld = shoulderRest.worldP;
 
-  const l1 = norm3(elbow.bindLocalPosition);
-  const l2 = norm3(wrist.bindLocalPosition);
+  const l1 = norm3(sub(elbowRest.worldP, shoulderRest.worldP));
+  const l2 = norm3(sub(wristRest.worldP, elbowRest.worldP));
   if (l1 < 1e-6 || l2 < 1e-6) {
     throw new Error("solveArmChain: zero-length arm segment — cannot solve a guard on this rig");
   }
-  const eHat = { x: elbow.bindLocalPosition.x / l1, y: elbow.bindLocalPosition.y / l1, z: elbow.bindLocalPosition.z / l1 };
-  const fHat = { x: wrist.bindLocalPosition.x / l2, y: wrist.bindLocalPosition.y / l2, z: wrist.bindLocalPosition.z / l2 };
+  const restUpperArm = normalizeDirection(sub(elbowRest.worldP, shoulderRest.worldP), { x: 0, y: -1, z: 0 });
+  const restForearm = normalizeDirection(sub(wristRest.worldP, elbowRest.worldP), { x: 0, y: -1, z: 0 });
 
   const toTarget = sub(target, shoulderWorld);
   const r = norm3(toTarget);
@@ -267,7 +283,7 @@ export function solveArmChain(input: SolveArmChainInput): SolvedArmPose {
     const phi = Math.acos(cosPhi);
     // Rest direction of the upper arm; the elbow plane is the plane through it and the target, so
     // the shoulder takes the minimal rotation that puts the hand on the target.
-    const u0 = qRotate(parentQ, eHat);
+    const u0 = restUpperArm;
     const uPerp =
       norm3(cross3(u0, d)) > 1e-6
         ? normalizeDirection(sub(u0, scale(d, dot3(u0, d))), anyPerpendicular(d))
@@ -277,21 +293,37 @@ export function solveArmChain(input: SolveArmChainInput): SolvedArmPose {
   }
 
   // Conservative engineering joint limits: clamp the bends, degrade the reach rather than the joint.
-  u = clampBend(u, eHat, SHOULDER_BEND_LIMIT_RAD);
+  // Both clamps measure bend from the REST direction in the world frame the solve works in: the
+  // shoulder from the bind upper-arm direction, the elbow from the bind forearm direction AFTER
+  // the shoulder delta has carried it (the elbow's own bend is the second delta below).
+  u = clampBend(u, restUpperArm, SHOULDER_BEND_LIMIT_RAD);
   v = normalizeDirection(sub(scale(d, r), scale(u, l1)), { x: 0, y: -1, z: 0 });
-  v = clampBend(v, fHat, ELBOW_BEND_LIMIT_RAD);
+  const shoulderDelta = quatFromTo(restUpperArm, u);
+  const restForearmAfterShoulder = qRotate(shoulderDelta, restForearm);
+  v = clampBend(v, restForearmAfterShoulder, ELBOW_BEND_LIMIT_RAD);
+  const elbowDelta = quatFromTo(restForearmAfterShoulder, v);
 
-  // Node-local absolute rotations. The shoulder rotation maps the rest upper-arm direction onto
-  // u in the shoulder's parent frame; the elbow maps the rest forearm direction onto v in the
-  // elbow's parent frame; the wrist adds a protective pronation about the rig's own forearm axis,
-  // scaled by the rig's own total arm length.
-  const uLocal = qRotate(qConj(parentQ), u);
-  const shoulderLocal = quatFromTo(eHat, uLocal);
-  const elbowParentQ = normalizeQuat(qMul(parentQ, shoulderLocal));
-  const vLocal = qRotate(qConj(elbowParentQ), v);
-  const elbowLocal = quatFromTo(fHat, vLocal);
+  // Node-local ABSOLUTE rotations, composed with each bone's bind rotation. The emitted track
+  // REPLACES the bind rotation at bake, so a delta rotation returned bare moves the bone by
+  // `delta` instead of by `delta ∘ bind` — on rigs whose bind arm rotations are not identity
+  // (every shipped MPFB rig) the old bare-delta return put the wrist 0.19-0.42 m from the
+  // target the same solve claimed to reach. Each delta is a WORLD-frame premultiply at its
+  // joint (descendants inherit it rigidly, twist helpers included), then converted back into
+  // the node's parent frame at the solved pose. On identity-bind rigs this reduces to the
+  // previous bare deltas.
+  const shoulderLocal = normalizeQuat(qMul(qConj(parentQ), qMul(shoulderDelta, shoulderRest.worldQ)));
+  const elbowParentRestQ = accumulateWorld(joints, byName, elbow.parentBoneName).worldQ;
+  const elbowParentAfterQ = normalizeQuat(qMul(shoulderDelta, elbowParentRestQ));
+  const elbowLocal = normalizeQuat(
+    qMul(qConj(elbowParentAfterQ), qMul(elbowDelta, qMul(shoulderDelta, elbowRest.worldQ))),
+  );
+  const wristParentRestQ = accumulateWorld(joints, byName, wrist.parentBoneName).worldQ;
+  const wristParentAfterQ = normalizeQuat(qMul(elbowDelta, qMul(shoulderDelta, wristParentRestQ)));
   const twist = WRIST_TWIST_GAIN * (l1 + l2);
-  const wristLocal = axisAngleQuat(fHat, twist);
+  const wristDelta = axisAngleQuat(v, twist);
+  const wristLocal = normalizeQuat(
+    qMul(qConj(wristParentAfterQ), qMul(wristDelta, qMul(elbowDelta, qMul(shoulderDelta, wristRest.worldQ)))),
+  );
 
   const pose: SolvedArmPose = {
     shoulderBone: shoulder.boneName,

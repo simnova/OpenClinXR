@@ -22,11 +22,15 @@
  *   - the contact TARGET for each contact: the surface point when the region names a surface,
  *     the anchor otherwise (every pre-surface profile passes through untouched, so the guard
  *     plant and all earlier contracts keep their behaviour);
- *   - the free single-joint wrist rotation that maps the effector's own axis onto the outward
- *     normal. A rotation about the wrist cannot move the wrist position — shoulder and elbow set
- *     position, wrist orientation is the decoupled remainder — which is the arithmetic the
- *     planted contract freezes ("solve the arm to S ... then choose the wrist rotation so the
- *     wrist-local +Z maps onto outwardNormal in world space").
+ *   - the free single-joint wrist rotation that orients the hand to the surface. A rotation
+ *     about the wrist cannot move the wrist position — shoulder and elbow set position, wrist
+ *     orientation is the decoupled remainder. On a rig that carries fingers under the wrist,
+ *     the hand frame measured from the rig's own bind geometry (middle-fingertip direction
+ *     plus the thumb-signed palm normal) is turned so the palm faces INTO the surface
+ *     (palmar axis onto the inward normal) and the fingers lie tangent to it. On a rig
+ *     without fingers the planted contract's arithmetic stands unchanged ("solve the arm to
+ *     S ... then choose the wrist rotation so the wrist-local +Z maps onto outwardNormal in
+ *     world space").
  *
  * A profile that carries NO `regionSurfaces` at all (every profile before this card) is passed
  * through unchanged: the anchor clamp remains the behaviour for regions with no surface record.
@@ -39,8 +43,8 @@
  * consumer), and per-surface tolerance values are deliberately outside this module.
  */
 
-import type { ChainJoint, Quat, SolvedArmPose, Vec3 } from "./ik/solve-chain.js";
 import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import type { ChainJoint, Quat, SolvedArmPose, Vec3 } from "./ik/solve-chain.js";
 
 const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
 /** The effector's own axis in its local frame at bind — the axis the fixture orients to the normal. */
@@ -110,6 +114,228 @@ function quatFromTo(from: Vec3, to: Vec3): Quat {
     return axisAngleQuat({ x: axis.x / axisNorm, y: axis.y / axisNorm, z: axis.z / axisNorm }, angle);
   }
   return dot3(from, to) >= 0 ? { ...IDENTITY } : axisAngleQuat(anyPerpendicular(from), Math.PI);
+}
+
+const sub3 = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const add3 = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+const scale3 = (a: Vec3, s: number): Vec3 => ({ x: a.x * s, y: a.y * s, z: a.z * s });
+
+function qRotate(q: Quat, v: Vec3): Vec3 {
+  const tx = 2 * (q.y * v.z - q.z * v.y);
+  const ty = 2 * (q.z * v.x - q.x * v.z);
+  const tz = 2 * (q.x * v.y - q.y * v.x);
+  return {
+    x: v.x + q.w * tx + (q.y * tz - q.z * ty),
+    y: v.y + q.w * ty + (q.z * tx - q.x * tz),
+    z: v.z + q.w * tz + (q.x * ty - q.y * tx),
+  };
+}
+
+function qNorm(q: Quat): Quat {
+  const n = Math.hypot(q.x, q.y, q.z, q.w);
+  return n > 1e-12 ? { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n } : { ...IDENTITY };
+}
+
+/** Quaternion of the rotation matrix with the given orthonormal columns (both bases right-handed). */
+function quatFromBases(local: readonly [Vec3, Vec3, Vec3], world: readonly [Vec3, Vec3, Vec3]): Quat {
+  // M = worldBasis * localBasis^T, as rows.
+  const m: number[][] = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+  const axes = (v: Vec3): readonly [number, number, number] => [v.x, v.y, v.z];
+  for (let k = 0; k < 3; k += 1) {
+    const w = axes(world[k]!);
+    const l = axes(local[k]!);
+    for (let r = 0; r < 3; r += 1) {
+      for (let c = 0; c < 3; c += 1) m[r]![c] = m[r]![c]! + w[r]! * l[c]!;
+    }
+  }
+  const trace = m[0]![0]! + m[1]![1]! + m[2]![2]!;
+  let x: number;
+  let y: number;
+  let z: number;
+  let w: number;
+  if (trace > 0) {
+    const s = Math.sqrt(trace + 1) * 2;
+    w = s / 4;
+    x = (m[2]![1]! - m[1]![2]!) / s;
+    y = (m[0]![2]! - m[2]![0]!) / s;
+    z = (m[1]![0]! - m[0]![1]!) / s;
+  } else if (m[0]![0]! > m[1]![1]! && m[0]![0]! > m[2]![2]!) {
+    const s = Math.sqrt(1 + m[0]![0]! - m[1]![1]! - m[2]![2]!) * 2;
+    w = (m[2]![1]! - m[1]![2]!) / s;
+    x = s / 4;
+    y = (m[0]![1]! + m[1]![0]!) / s;
+    z = (m[0]![2]! + m[2]![0]!) / s;
+  } else if (m[1]![1]! > m[2]![2]!) {
+    const s = Math.sqrt(1 + m[1]![1]! - m[0]![0]! - m[2]![2]!) * 2;
+    w = (m[0]![2]! - m[2]![0]!) / s;
+    x = (m[0]![1]! + m[1]![0]!) / s;
+    y = s / 4;
+    z = (m[1]![2]! + m[2]![1]!) / s;
+  } else {
+    const s = Math.sqrt(1 + m[2]![2]! - m[0]![0]! - m[1]![1]!) * 2;
+    w = (m[1]![0]! - m[0]![1]!) / s;
+    x = (m[0]![2]! + m[2]![0]!) / s;
+    y = (m[1]![2]! + m[2]![1]!) / s;
+    z = s / 4;
+  }
+  return qNorm({ x, y, z, w });
+}
+
+/** Bind-world transform of one joint, accumulated root-first over its parent chain. */
+function bindWorldOf(joints: readonly ChainJoint[], boneName: string): { pos: Vec3; quat: Quat } | undefined {
+  const byName = new Map(joints.map((j) => [j.boneName, j]));
+  const chain: ChainJoint[] = [];
+  let cur = byName.get(boneName);
+  const seen = new Set<string>();
+  while (cur !== undefined) {
+    if (seen.has(cur.boneName)) return undefined;
+    seen.add(cur.boneName);
+    chain.unshift(cur);
+    cur = cur.parentBoneName === undefined ? undefined : byName.get(cur.parentBoneName);
+  }
+  if (chain.length === 0) return undefined;
+  let pos: Vec3 = { x: 0, y: 0, z: 0 };
+  let quat: Quat = { ...IDENTITY };
+  for (const joint of chain) {
+    pos = add3(pos, qRotate(quat, joint.bindLocalPosition));
+    quat = qNorm(qMul(quat, joint.bindLocalQuaternion));
+  }
+  return { pos, quat };
+}
+
+const FINGER_JOINT = /^finger([1-5])-([1-3])(?:[./]?[RL]?)$/u;
+
+/**
+ * The hand frame of the wrist's own fingers at bind, in wrist-local coordinates: the finger
+ * direction (wrist to middle fingertip) and the palmar normal (the side the thumb tip sits
+ * on, measured off the plane of the finger direction and the index-to-ring line). Undefined
+ * when the rig carries no finger joints under this wrist, or the thumb sign is degenerate —
+ * the caller then keeps the legacy single-axis orientation.
+ */
+function handFrameLocal(
+  joints: readonly ChainJoint[],
+  wristBone: string,
+): { finger: Vec3; palmar: Vec3; fingerLocals: Readonly<Record<string, Quat>> } | undefined {
+  const byName = new Map(joints.map((j) => [j.boneName, j]));
+  const isDescendantOfWrist = (boneName: string): boolean => {
+    let cur = byName.get(boneName)?.parentBoneName === undefined ? undefined : byName.get(byName.get(boneName)!.parentBoneName!);
+    const seen = new Set<string>();
+    while (cur !== undefined) {
+      if (cur.boneName === wristBone) return true;
+      if (seen.has(cur.boneName)) return false;
+      seen.add(cur.boneName);
+      cur = cur.parentBoneName === undefined ? undefined : byName.get(cur.parentBoneName);
+    }
+    return false;
+  };
+  const tipByDigit = new Map<number, string>();
+  const baseByDigit = new Map<number, string>();
+  for (const joint of joints) {
+    const match = FINGER_JOINT.exec(joint.boneName);
+    if (match === null) continue;
+    if (!isDescendantOfWrist(joint.boneName)) continue;
+    const digit = Number(match[1]);
+    const segment = Number(match[2]);
+    if (segment === 1) baseByDigit.set(digit, joint.boneName);
+    const prev = tipByDigit.get(digit);
+    if (prev === undefined || segment > Number(FINGER_JOINT.exec(prev)?.[2])) tipByDigit.set(digit, joint.boneName);
+  }
+  const wristBind = bindWorldOf(joints, wristBone);
+  const middleTip = tipByDigit.get(3);
+  const thumbTip = tipByDigit.get(1);
+  const indexBase = baseByDigit.get(2);
+  const middleBase = baseByDigit.get(3);
+  const ringBase = baseByDigit.get(4);
+  if (
+    wristBind === undefined || middleTip === undefined || thumbTip === undefined ||
+    indexBase === undefined || middleBase === undefined || ringBase === undefined
+  ) {
+    return undefined;
+  }
+  const at = (bone: string): Vec3 | undefined => bindWorldOf(joints, bone)?.pos;
+  const w = wristBind.pos;
+  const midPos = at(middleTip);
+  const thumbPos = at(thumbTip);
+  const indexPos = at(indexBase);
+  const middleBasePos = at(middleBase);
+  const ringPos = at(ringBase);
+  if (midPos === undefined || thumbPos === undefined || indexPos === undefined || middleBasePos === undefined || ringPos === undefined) return undefined;
+  const finger = unitOrUndefined(sub3(midPos, w));
+  if (finger === undefined) return undefined;
+  const latRaw = sub3(ringPos, indexPos);
+  const lat = unitOrUndefined(sub3(latRaw, scale3(finger, dot3(latRaw, finger))));
+  if (lat === undefined) return undefined;
+  let palmar = unitOrUndefined(cross3(finger, lat));
+  if (palmar === undefined) return undefined;
+  const thumbVec = sub3(thumbPos, w);
+  const thumbResid = sub3(
+    sub3(thumbVec, scale3(finger, dot3(thumbVec, finger))),
+    scale3(lat, dot3(thumbVec, lat)),
+  );
+  if (norm3(thumbResid) < 1e-4) return undefined;
+  if (dot3(thumbResid, palmar) < 0) palmar = scale3(palmar, -1);
+  // FINGER FLATTENING: the bind hand carries a natural curl cascade (each fingertip sits
+  // palmar of the palm-centre plane, the opposed thumb most of all), so a rigid flat palm
+  // would drive the thumb — or, rolled the other way, the pinky — into the surface. For
+  // each finger base under this wrist, rotate the base joint about the axis perpendicular
+  // to its own bind direction and the palmar axis by the angle, derived from the rig's
+  // bind geometry alone, that brings its tip joint to 10 mm palmar of the palm-centre plane
+  // (the pad mesh beyond the joint then sits at skin level; index/middle/ring already sit
+  // near that level at bind and barely move, the opposed thumb and curled pinky are the
+  // ones that come up). Angles are solved per finger (Newton
+  // steps on the rotated tip), clamped
+  // to 35 degrees; a finger already at the target gets no track.
+  const palmCentreBind = scale3(add3(add3(w, indexPos), add3(middleBasePos, ringPos)), 0.25);
+  const FINGER_TARGET_PALMAR_M = 0.01;
+  const FINGER_ANGLE_CAP_RAD = (35 * Math.PI) / 180;
+  const fingerLocals: Record<string, Quat> = {};
+  for (const [digit, baseBone] of [...baseByDigit.entries()].sort((a, b) => a[0] - b[0])) {
+    const tipBone = tipByDigit.get(digit);
+    if (tipBone === undefined) continue;
+    const baseBind = bindWorldOf(joints, baseBone);
+    const basePos = at(baseBone);
+    const tipPos = at(tipBone);
+    if (baseBind === undefined || basePos === undefined || tipPos === undefined) continue;
+    const v = sub3(tipPos, basePos);
+    const vLen = norm3(v);
+    if (vLen < 1e-6) continue;
+    const vHat = scale3(v, 1 / vLen);
+    const axisRaw = cross3(palmar, vHat);
+    const axisLen = norm3(axisRaw);
+    if (axisLen < 1e-6) continue;
+    const axis = scale3(axisRaw, 1 / axisLen);
+    const palmarOfTip = (angle: number): number => {
+      const rotated = qRotate(axisAngleQuat(axis, angle), v);
+      return dot3(add3(basePos, rotated), palmar) - dot3(palmCentreBind, palmar);
+    };
+    let theta = 0;
+    const slope = -vLen * axisLen;
+    for (let step = 0; step < 3; step += 1) {
+      theta += (FINGER_TARGET_PALMAR_M - palmarOfTip(theta)) / slope;
+      theta = Math.min(FINGER_ANGLE_CAP_RAD, Math.max(-FINGER_ANGLE_CAP_RAD, theta));
+    }
+    if (Math.abs(theta) < 1e-4) continue;
+    const parentBone = byName.get(baseBone)?.parentBoneName;
+    const parentBind = parentBone === undefined ? undefined : bindWorldOf(joints, parentBone);
+    if (parentBind === undefined) continue;
+    const newWorldQ = qNorm(qMul(axisAngleQuat(axis, theta), baseBind.quat));
+    const flattened = qNorm(qMul(qConj(parentBind.quat), newWorldQ));
+    const bindLocal = byName.get(baseBone)!.bindLocalQuaternion;
+    const aligned = flattened.x * bindLocal.x + flattened.y * bindLocal.y + flattened.z * bindLocal.z + flattened.w * bindLocal.w < 0
+      ? { x: -flattened.x, y: -flattened.y, z: -flattened.z, w: -flattened.w }
+      : flattened;
+    fingerLocals[baseBone] = aligned;
+  }
+  const invBind = qConj(wristBind.quat);
+  return {
+    finger: qRotate(invBind, finger),
+    palmar: qRotate(invBind, palmar),
+    fingerLocals,
+  };
 }
 
 /** The shape a profile's `regionSurfaces[region]` record must have. */
@@ -183,8 +409,9 @@ export function resolveSurfaceContactTargets(input: SurfaceContactInput): Surfac
 
 /**
  * Add the surface orientation to a solved arm pose: replace the wrist rotation with the free
- * single-joint rotation that maps the effector's own axis (wrist-local +Z) onto `outwardNormal`
- * in world space.
+ * single-joint rotation that orients the hand to `outwardNormal` in world space — the palm
+ * onto the inward normal with fingers tangent when the rig carries fingers, otherwise the
+ * effector's own axis (wrist-local +Z) onto `outwardNormal`.
  *
  * Position was fixed by shoulder + elbow before this call and a wrist rotation cannot move the
  * wrist, so the replacement never disturbs the reach. The world frame the wrist completes is the
@@ -202,27 +429,84 @@ export function orientWristToSurfaceNormal(
     throw new Error("contact surface: cannot orient an effector to a zero outward normal");
   }
   const byName = new Map(joints.map((j) => [j.boneName, j]));
-  const shoulder = byName.get(pose.shoulderBone);
-  if (shoulder === undefined) {
-    throw new Error(`contact surface: solved pose names shoulder "${pose.shoulderBone}" but the rig has no such joint`);
+  const wrist = byName.get(pose.wristBone);
+  if (wrist === undefined) {
+    throw new Error(`contact surface: solved pose names wrist "${pose.wristBone}" but the rig has no such joint`);
   }
 
-  // Bind rotations of the shoulder's ancestors, root-first — the frame ABOVE the driven chain.
-  const ancestors: Quat[] = [];
-  let parentName = shoulder.parentBoneName;
-  while (parentName !== undefined) {
-    const parent = byName.get(parentName);
-    if (parent === undefined) {
-      throw new Error(`contact surface: the rig chain breaks above "${pose.shoulderBone}" at "${parentName}"`);
-    }
-    ancestors.unshift(parent.bindLocalQuaternion);
-    parentName = parent.parentBoneName;
+  // The wrist's parent frame at the SOLVED pose, walked root-first to the wrist's parent:
+  // bind rotations everywhere except the driven shoulder/elbow, whose ABSOLUTE locals replace
+  // their binds. Twist helpers between shoulder, elbow and wrist keep their bind rotations —
+  // omitting them (shoulder × elbow only) misframes the wrist on every MPFB rig by those
+  // helpers' bind twist.
+  const chain: ChainJoint[] = [];
+  let cursor: ChainJoint | undefined = wrist.parentBoneName === undefined ? undefined : byName.get(wrist.parentBoneName);
+  const seen = new Set<string>();
+  while (cursor !== undefined) {
+    if (seen.has(cursor.boneName)) throw new Error(`contact surface: the rig chain above "${pose.wristBone}" cycles at "${cursor.boneName}"`);
+    seen.add(cursor.boneName);
+    chain.unshift(cursor);
+    cursor = cursor.parentBoneName === undefined ? undefined : byName.get(cursor.parentBoneName);
   }
   let worldQ: Quat = IDENTITY;
-  for (const bind of ancestors) worldQ = qMul(worldQ, bind);
+  let worldP: Vec3 = { x: 0, y: 0, z: 0 };
+  let elbowPos: Vec3 | undefined;
+  for (const joint of chain) {
+    const local =
+      joint.boneName === pose.shoulderBone
+        ? pose.shoulderLocal
+        : joint.boneName === pose.elbowBone
+          ? pose.elbowLocal
+          : joint.bindLocalQuaternion;
+    worldP = add3(worldP, qRotate(worldQ, joint.bindLocalPosition));
+    if (joint.boneName === pose.elbowBone) elbowPos = { ...worldP };
+    worldQ = qMul(worldQ, local);
+  }
+  const wristPos = add3(worldP, qRotate(worldQ, wrist.bindLocalPosition));
 
-  // The wrist's parent frame at the SOLVED pose: ancestor binds + absolute shoulder/elbow locals.
-  worldQ = qMul(qMul(worldQ, pose.shoulderLocal), pose.elbowLocal);
+  // HAND FRAME (rigs carrying fingers under the wrist): turn the wrist so the palm faces
+  // into the surface and the fingers lie tangent to it. The desired finger direction is
+  // the tangent direction closest to the solved hand's own finger direction (the direction
+  // the shoulder/elbow solve plus the solver's pronation already produced — self-consistent
+  // with the reach, so the wrist target the recipe iterates on stays reachable), falling
+  // back to the forearm's tangent direction when the fingers already point along the
+  // normal. The returned pose also carries the finger-flattening locals (see
+  // handFrameLocal): each finger base is turned by its geometry-derived angle so every
+  // fingertip rests at pad level in the palm plane instead of the bind curl cascade
+  // driving the thumb or pinky into the surface. A wrist rotation still cannot move the
+  // wrist position, so the reach is untouched.
+  const hand = handFrameLocal(joints, pose.wristBone);
+  if (hand !== undefined) {
+    const fingerUnit = unitOrUndefined(hand.finger);
+    const palmarUnit = unitOrUndefined(hand.palmar);
+    if (fingerUnit !== undefined && palmarUnit !== undefined) {
+      const solvedWristQ = qNorm(qMul(worldQ, pose.wristLocal));
+      const fingerNow = qRotate(solvedWristQ, fingerUnit);
+      const tangentOf = (v: Vec3): Vec3 => sub3(v, scale3(normal, dot3(v, normal)));
+      let fingerTangent = tangentOf(fingerNow);
+      if (norm3(fingerTangent) < 0.35 && elbowPos !== undefined) {
+        fingerTangent = tangentOf(sub3(wristPos, elbowPos));
+      }
+      const fingerDesired = norm3(fingerTangent) >= 0.35 ? unitOrUndefined(fingerTangent) : anyPerpendicular(normal);
+      if (fingerDesired !== undefined) {
+        const e1 = fingerUnit;
+        const e2raw = sub3(palmarUnit, scale3(e1, dot3(palmarUnit, e1)));
+        const e2 = unitOrUndefined(e2raw);
+        if (e2 !== undefined) {
+          const e3 = unitOrUndefined(cross3(e1, e2));
+          if (e3 !== undefined) {
+            const inward = scale3(normal, -1);
+            const desiredQ = quatFromBases([e1, e2, e3], [fingerDesired, inward, cross3(fingerDesired, inward)]);
+            return {
+              ...pose,
+              wristLocal: qNorm(qMul(qConj(worldQ), desiredQ)),
+              ...(Object.keys(hand.fingerLocals).length > 0 ? { fingerLocals: hand.fingerLocals } : {}),
+            };
+          }
+        }
+      }
+    }
+  }
 
   // Choose the wrist rotation that completes the chain to the minimal rotation sending the
   // effector's own +Z axis onto the outward normal in world space.

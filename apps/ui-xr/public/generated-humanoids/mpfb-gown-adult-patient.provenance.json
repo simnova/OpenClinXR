@@ -138,8 +138,8 @@
  "sourceNotes": [
   "2026-11-05 st-vitbody3 r2: post-export skin-shade carrier repack via repack_skin_shade.py; face strength 0.15 (st-vitbody3 r4 sweep pick 0.15/0.25/0.35/0.5, CEO 1:1 grade 2026-11-06), body strength 0.3; curvature 481be3ba4e4e3bff4adad9e02de7c3c727fee030b48b4fd94805512981a785e0, cavity d18376567b250376e9b2076e4c65862e4e5ec07018508ce4683b1ca91ffc72f9; geometry, rig, garments, eyes, and animations unchanged."
  ],
- "outputSha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5",
- "outputBytes": 36074788,
+ "outputSha256": "0c5bac082c74020713e39da146b2999cdc0643edcbf237153d291d64cca1a530",
+ "outputBytes": 36720416,
  "byteLineage": {
   "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
   "preImageSha256": "4945e0740346ce29e2137194010f04b060643ad37d2a439dce6241edc845cf4b",
@@ -157,173 +157,173 @@
   "recordedBefore": {
    "outputSha256": "4945e0740346ce29e2137194010f04b060643ad37d2a439dce6241edc845cf4b",
    "outputBytes": 18119140,
- "byteLineage": {
-  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
-  "correctedAt": "2026-12-15T03:13:53+00:00",
-  "recordedBefore": {
-   "outputSha256": "7a59221d276951fa31d4c6b3e2409e42b98d9e1b4a2d3a8740d249cf49978ae8",
-   "outputBytes": 18096444,
- "byteLineage": {
-  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
-  "correctedAt": "2026-12-14T20:43:08+00:00",
-  "recordedBefore": {
-   "outputSha256": "290a410e8cc1967642bc4da5b176f61592f34db12571c2022176e8a3622805a7",
-   "outputBytes": 18078176,
- "byteLineage": {
-  "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
-  "correctedAt": "2026-12-14T20:04:44+00:00",
-  "recordedBefore": {
-   "outputSha256": "dc2d1bb9fe1f12261df27ee28b26c6dcd7841b0c1b02079fbb898bb548430c75",
-   "outputBytes": 18078176,
- "byteLineage": {
-  "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-  "correctedAt": "2026-12-14T07:12:42+00:00",
-  "recordedBefore": {
-   "outputSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
-   "outputBytes": 10369932,
- "byteLineage": {
-  "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py (item 18z82)",
-  "correctedAt": "2026-11-25T10:47:35.000Z",
-  "recordedBefore": {
-   "outputSha256": "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
-   "outputBytes": 10316520,
    "byteLineage": {
-    "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
-    "correctedAt": "2026-11-11T02:15:51.543Z",
+    "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+    "correctedAt": "2026-12-15T03:13:53+00:00",
     "recordedBefore": {
-     "outputSha256": "8424c3872618d24cd94b7989b1673534eff817f0ada34700b912a05e25b89e02",
-     "outputBytes": 7217372,
+     "outputSha256": "7a59221d276951fa31d4c6b3e2409e42b98d9e1b4a2d3a8740d249cf49978ae8",
+     "outputBytes": 18096444,
      "byteLineage": {
-      "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
-      "correctedAt": "2026-09-28T04:06:25.232Z",
+      "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
+      "correctedAt": "2026-12-14T20:43:08+00:00",
       "recordedBefore": {
-       "outputSha256": "ceb34c139a5f21460cd4518e2fb023fabed45279a87d48d983bc22b9dd744643",
-       "outputBytes": 19149628
+       "outputSha256": "290a410e8cc1967642bc4da5b176f61592f34db12571c2022176e8a3622805a7",
+       "outputBytes": 18078176,
+       "byteLineage": {
+        "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+        "correctedAt": "2026-12-14T20:04:44+00:00",
+        "recordedBefore": {
+         "outputSha256": "dc2d1bb9fe1f12261df27ee28b26c6dcd7841b0c1b02079fbb898bb548430c75",
+         "outputBytes": 18078176,
+         "byteLineage": {
+          "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+          "correctedAt": "2026-12-14T07:12:42+00:00",
+          "recordedBefore": {
+           "outputSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
+           "outputBytes": 10369932,
+           "byteLineage": {
+            "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py (item 18z82)",
+            "correctedAt": "2026-11-25T10:47:35.000Z",
+            "recordedBefore": {
+             "outputSha256": "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
+             "outputBytes": 10316520,
+             "byteLineage": {
+              "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
+              "correctedAt": "2026-11-11T02:15:51.543Z",
+              "recordedBefore": {
+               "outputSha256": "8424c3872618d24cd94b7989b1673534eff817f0ada34700b912a05e25b89e02",
+               "outputBytes": 7217372,
+               "byteLineage": {
+                "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
+                "correctedAt": "2026-09-28T04:06:25.232Z",
+                "recordedBefore": {
+                 "outputSha256": "ceb34c139a5f21460cd4518e2fb023fabed45279a87d48d983bc22b9dd744643",
+                 "outputBytes": 19149628
+                },
+                "preImageRevision": "HEAD:apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
+                "preImageSha256": "ceb34c139a5f21460cd4518e2fb023fabed45279a87d48d983bc22b9dd744643",
+                "preImageBytes": 19149628,
+                "derivationArgv": [
+                 "sh",
+                 "-c",
+                 "cp \"$1\" \"$2\" && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts \"$2\" --delta 0.0037",
+                 "x",
+                 "{pre}",
+                 "{out}"
+                ],
+                "reproduction": "byte-identical to the shipped file",
+                "why": "fix(#741): re-applied #739 teeth retreat (teeth-rest-clearance.ts --delta) plus tongue-back (tongue-forward-place.ts) where headroom required; deterministic stations, no hand edits."
+               }
+              },
+              "preImageRevision": "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
+              "preImageSha256": "8424c3872618d24cd94b7989b1673534eff817f0ada34700b912a05e25b89e02",
+              "preImageBytes": 7217372,
+              "derivationArgv": [
+               "sh",
+               "-c",
+               "mise exec -- python3 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/swap_teeth.py' --input \"$1\" --scratch '/Users/patrick/.grok/worktrees/station-teeth/.openclinxr/openclaw/ceo/st-teeth/swap1/scratch/mpfb-gown-adult-patient.glb' --output \"$2\" --report \"$3\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts' \"$2\" '--delta' '0.0023' '--in-place-bytes' && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts' \"$2\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/decimate_teeth.mts' \"$2\" '--in-place' '--ratio' '0.65' '--error' '0.005'",
+               "x",
+               "{pre}",
+               "{out}",
+               "{report}"
+              ],
+              "reproduction": "byte-identical to the shipped file",
+              "why": "The fitted CC0 teeth/tongue post-step was re-run from the named Git pre-image with the same scratch bake and reproduced the output byte-for-byte before this sidecar pin moved. Post-swap steps in the chain: teeth-rest-clearance.ts, couple-fitted-teeth-to-lip-viseme.ts, decimate_teeth.mts."
+             }
+            },
+            "preImageRevision": "62e06196b:apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
+            "preImageSha256": "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
+            "preImageBytes": 10316520,
+            "derivationArgv": [
+             "sh",
+             "-c",
+             "cp \"$1\" \"$2\" && python3 tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py --glb \"$2\" --colour brown --block-key vitruvianEyeSwapR120M",
+             "x",
+             "{pre}",
+             "{out}"
+            ],
+            "reproduction": "byte-identical to the shipped file",
+            "why": "item 18z82: the eye image moves to vitruvian-iris-brown-r120m.png (iris edge 120 px) and eye roughnessFactor to 0.1, as on the four cast GLBs; the swap tool asserts every other image byte-identical."
+           }
+          },
+          "preImageSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
+          "preImageBytes": 10369932,
+          "derivationArgv": [
+           "mise",
+           "exec",
+           "--",
+           "python3",
+           "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+           "--glb",
+           "{pre}",
+           "--out",
+           "{out}"
+          ],
+          "reproduction": "byte-identical to the shipped file",
+          "why": "case-skin CC0 rebuild for ed_chest_pain_priority_v1/patient_robert_hayes_v1",
+          "cc0Sources": [
+           {
+            "id": "mindfront_skin_male_african_middleage",
+            "png": "skins/mindfront_skin_male_african_middleage/skin_male_african_middleage.png",
+            "sha256": "5130c59aa53fa92044030c6b1c94d8627cddc4fc2512608cbe0bc4380f5198b9",
+            "license": "CC0"
+           }
+          ],
+          "license": "CC0"
+         }
+        },
+        "preImageSha256": "dc2d1bb9fe1f12261df27ee28b26c6dcd7841b0c1b02079fbb898bb548430c75",
+        "preImageBytes": 18078176,
+        "derivationArgv": [
+         "mise",
+         "exec",
+         "--",
+         "python3",
+         "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+         "--glb",
+         "{pre}",
+         "--out",
+         "{out}"
+        ],
+        "reproduction": "byte-identical to the shipped file",
+        "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
+       }
       },
-      "preImageRevision": "HEAD:apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
-      "preImageSha256": "ceb34c139a5f21460cd4518e2fb023fabed45279a87d48d983bc22b9dd744643",
-      "preImageBytes": 19149628,
+      "preImageSha256": "290a410e8cc1967642bc4da5b176f61592f34db12571c2022176e8a3622805a7",
+      "preImageBytes": 18078176,
       "derivationArgv": [
-       "sh",
-       "-c",
-       "cp \"$1\" \"$2\" && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts \"$2\" --delta 0.0037",
-       "x",
+       "mise",
+       "exec",
+       "--",
+       "python3",
+       "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
+       "--glb",
        "{pre}",
+       "--out",
        "{out}"
       ],
       "reproduction": "byte-identical to the shipped file",
-      "why": "fix(#741): re-applied #739 teeth retreat (teeth-rest-clearance.ts --delta) plus tongue-back (tongue-forward-place.ts) where headroom required; deterministic stations, no hand edits."
+      "why": "shirt and skin edges finished: {\"shown\": 696, \"hidden\": 1424}"
      }
     },
-    "preImageRevision": "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
-    "preImageSha256": "8424c3872618d24cd94b7989b1673534eff817f0ada34700b912a05e25b89e02",
-    "preImageBytes": 7217372,
+    "preImageSha256": "7a59221d276951fa31d4c6b3e2409e42b98d9e1b4a2d3a8740d249cf49978ae8",
+    "preImageBytes": 18096444,
     "derivationArgv": [
-     "sh",
-     "-c",
-     "mise exec -- python3 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/swap_teeth.py' --input \"$1\" --scratch '/Users/patrick/.grok/worktrees/station-teeth/.openclinxr/openclaw/ceo/st-teeth/swap1/scratch/mpfb-gown-adult-patient.glb' --output \"$2\" --report \"$3\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts' \"$2\" '--delta' '0.0023' '--in-place-bytes' && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts' \"$2\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/decimate_teeth.mts' \"$2\" '--in-place' '--ratio' '0.65' '--error' '0.005'",
-     "x",
+     "mise",
+     "exec",
+     "--",
+     "python3",
+     "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+     "--glb",
      "{pre}",
+     "--out",
      "{out}",
-     "{report}"
+     "--poses",
+     "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz"
     ],
     "reproduction": "byte-identical to the shipped file",
-    "why": "The fitted CC0 teeth/tongue post-step was re-run from the named Git pre-image with the same scratch bake and reproduced the output byte-for-byte before this sidecar pin moved. Post-swap steps in the chain: teeth-rest-clearance.ts, couple-fitted-teeth-to-lip-viseme.ts, decimate_teeth.mts."
+    "why": "shirt and skin edges finished: {\"shown\": 1631, \"hidden\": 14}"
    }
-  },
-  "preImageRevision": "62e06196b:apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
-  "preImageSha256": "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
-  "preImageBytes": 10316520,
-  "derivationArgv": [
-   "sh",
-   "-c",
-   "cp \"$1\" \"$2\" && python3 tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py --glb \"$2\" --colour brown --block-key vitruvianEyeSwapR120M",
-   "x",
-   "{pre}",
-   "{out}"
-  ],
-  "reproduction": "byte-identical to the shipped file",
-  "why": "item 18z82: the eye image moves to vitruvian-iris-brown-r120m.png (iris edge 120 px) and eye roughnessFactor to 0.1, as on the four cast GLBs; the swap tool asserts every other image byte-identical."
- }
-  },
-  "preImageSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
-  "preImageBytes": 10369932,
-  "derivationArgv": [
-   "mise",
-   "exec",
-   "--",
-   "python3",
-   "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-   "--glb",
-   "{pre}",
-   "--out",
-   "{out}"
-  ],
-  "reproduction": "byte-identical to the shipped file",
-  "why": "case-skin CC0 rebuild for ed_chest_pain_priority_v1/patient_robert_hayes_v1",
-  "cc0Sources": [
-   {
-    "id": "mindfront_skin_male_african_middleage",
-    "png": "skins/mindfront_skin_male_african_middleage/skin_male_african_middleage.png",
-    "sha256": "5130c59aa53fa92044030c6b1c94d8627cddc4fc2512608cbe0bc4380f5198b9",
-    "license": "CC0"
-   }
-  ],
-  "license": "CC0"
- }
-  },
-  "preImageSha256": "dc2d1bb9fe1f12261df27ee28b26c6dcd7841b0c1b02079fbb898bb548430c75",
-  "preImageBytes": 18078176,
-  "derivationArgv": [
-   "mise",
-   "exec",
-   "--",
-   "python3",
-   "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
-   "--glb",
-   "{pre}",
-   "--out",
-   "{out}"
-  ],
-  "reproduction": "byte-identical to the shipped file",
-  "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
- }
-  },
-  "preImageSha256": "290a410e8cc1967642bc4da5b176f61592f34db12571c2022176e8a3622805a7",
-  "preImageBytes": 18078176,
-  "derivationArgv": [
-   "mise",
-   "exec",
-   "--",
-   "python3",
-   "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
-   "--glb",
-   "{pre}",
-   "--out",
-   "{out}"
-  ],
-  "reproduction": "byte-identical to the shipped file",
-  "why": "shirt and skin edges finished: {\"shown\": 696, \"hidden\": 1424}"
- }
-  },
-  "preImageSha256": "7a59221d276951fa31d4c6b3e2409e42b98d9e1b4a2d3a8740d249cf49978ae8",
-  "preImageBytes": 18096444,
-  "derivationArgv": [
-   "mise",
-   "exec",
-   "--",
-   "python3",
-   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
-   "--glb",
-   "{pre}",
-   "--out",
-   "{out}",
-   "--poses",
-   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz"
-  ],
-  "reproduction": "byte-identical to the shipped file",
-  "why": "shirt and skin edges finished: {\"shown\": 1631, \"hidden\": 14}"
- }
   },
   "stageRecord": {
    "stage": "garment_fabric_maps_post_export_v1",
@@ -486,6 +486,3793 @@
     "the gown patient's missing t-shirt texture (same card's second proof, not this one)",
     "how anything looks"
    ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T15:49:37.543Z",
+   "inputSha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5",
+   "inputBytes": 36074788,
+   "outputSha256": "fb77b1c1b9c12c0728e8f62472271bbb0fbe3265944c4bd6e66e0322cd470e29",
+   "outputBytes": 36089872,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "added",
+     "surfacePoint": {
+      "x": -0.08,
+      "y": 1.07,
+      "z": 0.14487804207324473
+     },
+     "surfaceNormal": {
+      "x": -0.42027016070543455,
+      "y": 0.046459523832348026,
+      "z": 0.9062088637096306
+     },
+     "clearanceM": 0.02,
+     "wristTarget": {
+      "x": -0.22421896779034411,
+      "y": 1.1492661061668001,
+      "z": 0.10578171138209348
+     },
+     "tipToGoalM": 0.0021102373688880608,
+     "wristToTargetM": 4.154074181055224e-16,
+     "elbowFlexionRad": 1.921324505097875,
+     "shoulderBendRad": 0.31058921637060194,
+     "handSignedMinM": -0.009283808664488306,
+     "forearmSignedMinM": -0.009283808664488306,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.302588041312159,
+     "maxWristStepMAt60Fps": 0.02332671546276808,
+     "durationSeconds": 1.75
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "skipped_existing"
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "added",
+     "surfacePoint": {
+      "x": 0.08,
+      "y": 1.07,
+      "z": 0.14490352321712052
+     },
+     "surfaceNormal": {
+      "x": 0.42721275466589553,
+      "y": 0.04692988055859005,
+      "z": 0.9029323610113518
+     },
+     "clearanceM": 0.065714752999318,
+     "wristTarget": {
+      "x": 0.2296928707322244,
+      "y": 1.1607019456229326,
+      "z": 0.1308730064539256
+     },
+     "tipToGoalM": 0.0020377454947453134,
+     "wristToTargetM": 2.387624894196368e-16,
+     "elbowFlexionRad": 1.9241403871006049,
+     "shoulderBendRad": 0.29172574385115646,
+     "handSignedMinM": -0.008788422060109647,
+     "forearmSignedMinM": -0.008788422060109647,
+     "startMaxAngleRad": 2.9802322387695312e-8,
+     "endMaxAngleRad": 2.9802322387695312e-8,
+     "maxJointStepDegAt60Fps": 5.293880706250747,
+     "maxWristStepMAt60Fps": 0.02367814115048427,
+     "durationSeconds": 1.7790000000000001
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "added",
+     "surfacePoint": {
+      "x": 0.07,
+      "y": 0.93,
+      "z": 0.1481101836456311
+     },
+     "surfaceNormal": {
+      "x": 0.23122046971837362,
+      "y": -0.1324490158226301,
+      "z": 0.9638435311765242
+     },
+     "clearanceM": 0.051207014461978645,
+     "wristTarget": {
+      "x": 0.1924998995282798,
+      "y": 1.0368898348588935,
+      "z": 0.14978552673611226
+     },
+     "tipToGoalM": 0.0030580169554288708,
+     "wristToTargetM": 2.897767167584095e-16,
+     "elbowFlexionRad": 1.2720927260576953,
+     "shoulderBendRad": 0.12879123774807785,
+     "handSignedMinM": -0.005951152615230462,
+     "forearmSignedMinM": -0.005951152615230462,
+     "startMaxAngleRad": 2.9802322387695312e-8,
+     "endMaxAngleRad": 2.9802322387695312e-8,
+     "maxJointStepDegAt60Fps": 5.036716009672518,
+     "maxWristStepMAt60Fps": 0.03479640051379487,
+     "durationSeconds": 1.35
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "added",
+     "surfacePoint": {
+      "x": 0,
+      "y": 1.1199999999999999,
+      "z": 0.16096650269206592
+     },
+     "surfaceNormal": {
+      "x": -0.0000011324912015885754,
+      "y": 0.2067713322740175,
+      "z": 0.9783892968283868
+     },
+     "clearanceM": 0.03503589343028378,
+     "wristTarget": {
+      "x": -0.15308092209004356,
+      "y": 1.163817597503628,
+      "z": 0.14051777403601454
+     },
+     "tipToGoalM": 0.0024278073184334486,
+     "wristToTargetM": 5.222180388738335e-16,
+     "elbowFlexionRad": 1.9245084446158653,
+     "shoulderBendRad": 0.03763978119453089,
+     "handSignedMinM": -0.007771880587975886,
+     "forearmSignedMinM": -0.007771880587975886,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.637220045352563,
+     "maxWristStepMAt60Fps": 0.03055427418704661,
+     "durationSeconds": 1.808
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "wrist misses its solved target by 0.1436 m (limit 0.02 m)",
+      "hand floats 0.0301 m off the torso (limit 0.03 m)",
+      "forearm penetrates torso by 0.0353 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.01,
+      "y": 0.89,
+      "z": 0.14689182821259017
+     },
+     "surfaceNormal": {
+      "x": 0.04893302177182431,
+      "y": -0.32391106014396354,
+      "z": 0.9448212447318761
+     },
+     "clearanceM": 0.14826200012546822,
+     "wristTarget": {
+      "x": -0.0166513071978589,
+      "y": 0.8471566673679325,
+      "z": 0.27027307550368934
+     },
+     "tipToGoalM": 0.0026851588418819418,
+     "wristToTargetM": 0.14361456918919205,
+     "elbowFlexionRad": 2.107342433887993e-8,
+     "shoulderBendRad": 1.055072647450491,
+     "handSignedMinM": 0.03011940789586327,
+     "forearmSignedMinM": -0.035336174701618886,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.920104036524442,
+     "maxWristStepMAt60Fps": 0.04417596057985377,
+     "durationSeconds": 1.35
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "added",
+     "surfacePoint": {
+      "x": -0.09,
+      "y": 1.29,
+      "z": 0.14679131887851682
+     },
+     "surfaceNormal": {
+      "x": -0.3847286868924511,
+      "y": 0.03042164149232801,
+      "z": 0.9225282441263912
+     },
+     "clearanceM": 0.09060084294281427,
+     "wristTarget": {
+      "x": -0.23945488375373195,
+      "y": 1.3015105129342606,
+      "z": 0.10811195598928261
+     },
+     "tipToGoalM": 0.0017161671228368342,
+     "wristToTargetM": 1.5011122659325205e-16,
+     "elbowFlexionRad": 2.4856087595397316,
+     "shoulderBendRad": 0.5843473081023082,
+     "handSignedMinM": -0.006523859686070024,
+     "forearmSignedMinM": -0.006523859686070024,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.104174084590373,
+     "maxWristStepMAt60Fps": 0.022090647766447875,
+     "durationSeconds": 2.2159999999999997
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "added",
+     "surfacePoint": {
+      "x": 0.09,
+      "y": 1.29,
+      "z": 0.14676427747927434
+     },
+     "surfaceNormal": {
+      "x": 0.3846656833557518,
+      "y": 0.035407257781801676,
+      "z": 0.922376624890736
+     },
+     "clearanceM": 0.10568039542745472,
+     "wristTarget": {
+      "x": 0.23643630988837178,
+      "y": 1.3072846235804687,
+      "z": 0.11619674153719904
+     },
+     "tipToGoalM": 0.0033821199731383614,
+     "wristToTargetM": 2.2887833992611187e-16,
+     "elbowFlexionRad": 2.4864236317656725,
+     "shoulderBendRad": 0.5285060693215183,
+     "handSignedMinM": -0.00825889865921853,
+     "forearmSignedMinM": -0.00825889865921853,
+     "startMaxAngleRad": 2.9802322387695312e-8,
+     "endMaxAngleRad": 2.9802322387695312e-8,
+     "maxJointStepDegAt60Fps": 5.115297699729152,
+     "maxWristStepMAt60Fps": 0.02214049406876866,
+     "durationSeconds": 2.195
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "added",
+     "surfacePoint": {
+      "x": 0,
+      "y": 1.48,
+      "z": 0.10504188644342705
+     },
+     "surfaceNormal": {
+      "x": -2.776958108359773e-10,
+      "y": 0.3469241802902602,
+      "z": 0.9378931778885754
+     },
+     "clearanceM": 0.09585186565923273,
+     "wristTarget": {
+      "x": -0.13510923887631135,
+      "y": 1.4161641384321957,
+      "z": 0.1850073109818155
+     },
+     "tipToGoalM": 0.003481787475361593,
+     "wristToTargetM": 4.855242786854203e-16,
+     "elbowFlexionRad": 2.417471692814383,
+     "shoulderBendRad": 0.48476258261610145,
+     "handSignedMinM": -0.006578641511732633,
+     "forearmSignedMinM": -0.006578641511732633,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.11485986947466,
+     "maxWristStepMAt60Fps": 0.033956175594880636,
+     "durationSeconds": 2.312
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "bakeMotionProgramToGlb: clip \"openclinxr_role_patient_guard_withdraw_neck_posterior\" refused — violation at joint \"lowerarm01R\" time 2.105s: lowerarm01R::rotationAbsoluteNodeLocal: quaternion sign flips between samples 6 and 7 — breaks byte determinism"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T17:53:21.085Z",
+   "inputSha256": "fb77b1c1b9c12c0728e8f62472271bbb0fbe3265944c4bd6e66e0322cd470e29",
+   "inputBytes": 36089872,
+   "outputSha256": "8dd4dbdf3b29451acf977beee5e15cc592813f18a2c32cbadecfbb30b3e10a01",
+   "outputBytes": 36120096,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.08,
+      "y": 1.07,
+      "z": 0.14487804207324473
+     },
+     "surfaceNormal": {
+      "x": -0.42027016070543455,
+      "y": 0.046459523832348026,
+      "z": 0.9062088637096306
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": -0.1517357981859046,
+      "y": 1.0976143443481317,
+      "z": 0.12387016621243431
+     },
+     "palmCentreUnsignedM": 0.023027551979425007,
+     "palmCentreSignedM": 0.023027551979425007,
+     "indexTipUnsignedM": 0.029018843747157227,
+     "indexTipSignedM": 0.028957987033839325,
+     "middleTipUnsignedM": 0.022327606240296487,
+     "middleTipSignedM": 0.022327606240296484,
+     "ringTipUnsignedM": 0.015457674864650673,
+     "ringTipSignedM": 0.015439284175266646,
+     "palmAngleDeg": 0.2166032132883662,
+     "tipToGoalM": 0.09110019459857444,
+     "wristToTargetM": 8.78147111669024e-16,
+     "elbowFlexionRad": 1.649753216618041,
+     "shoulderBendRad": 0.04509061912724436,
+     "handSignedMinM": -0.008043847293660839,
+     "forearmSignedMinM": -0.008043847293660839,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.601561456997462,
+     "maxWristStepMAt60Fps": 0.03311212242204598,
+     "durationSeconds": 1.556
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.07,
+      "y": 0.93,
+      "z": 0.14810195672419368
+     },
+     "surfaceNormal": {
+      "x": -0.2211446023828447,
+      "y": -0.13339100194585737,
+      "z": 0.9660755174606248
+     },
+     "clearanceM": 0.026,
+     "wristTarget": {
+      "x": -0.13328365440225193,
+      "y": 0.9783374464471353,
+      "z": 0.1541357510662099
+     },
+     "palmCentreUnsignedM": 0.02400986973917042,
+     "palmCentreSignedM": 0.024009869739170422,
+     "indexTipUnsignedM": 0.02381578262739313,
+     "indexTipSignedM": 0.02381578262739313,
+     "middleTipUnsignedM": 0.025408930693678753,
+     "middleTipSignedM": 0.025408930693678753,
+     "ringTipUnsignedM": 0.017936842968769483,
+     "ringTipSignedM": 0.017936842968769483,
+     "palmAngleDeg": 0.21660321328331827,
+     "tipToGoalM": 0.0911137712982481,
+     "wristToTargetM": 3.554447978966673e-16,
+     "elbowFlexionRad": 0.7973599312462394,
+     "shoulderBendRad": 0.480144551435928,
+     "handSignedMinM": -0.009910338850322711,
+     "forearmSignedMinM": -0.009910338850322711,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.934045914156488,
+     "maxWristStepMAt60Fps": 0.045650883656753405,
+     "durationSeconds": 1.26
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.08,
+      "y": 1.07,
+      "z": 0.14490352321712052
+     },
+     "surfaceNormal": {
+      "x": 0.42721275466589553,
+      "y": 0.04692988055859005,
+      "z": 0.9029323610113518
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": 0.1488979828958856,
+      "y": 1.1042978831337058,
+      "z": 0.12424852560836226
+     },
+     "palmCentreUnsignedM": 0.023027552035677655,
+     "palmCentreSignedM": 0.02302755203567766,
+     "indexTipUnsignedM": 0.02975376942261035,
+     "indexTipSignedM": 0.029753769422610356,
+     "middleTipUnsignedM": 0.02176781049950369,
+     "middleTipSignedM": 0.021767810499503687,
+     "ringTipUnsignedM": 0.014750385477434852,
+     "ringTipSignedM": 0.01475038547743485,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.091101168256454,
+     "wristToTargetM": 3.9569951286131534e-16,
+     "elbowFlexionRad": 1.6807771233615312,
+     "shoulderBendRad": 0.04125555409495956,
+     "handSignedMinM": -0.009483810125647845,
+     "forearmSignedMinM": -0.009483810125647845,
+     "startMaxAngleRad": 2.9802322387695312e-8,
+     "endMaxAngleRad": 2.9802322387695312e-8,
+     "maxJointStepDegAt60Fps": 5.281326310729565,
+     "maxWristStepMAt60Fps": 0.031005940733864604,
+     "durationSeconds": 1.594
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.07,
+      "y": 0.93,
+      "z": 0.1481101836456311
+     },
+     "surfaceNormal": {
+      "x": 0.23122046971837362,
+      "y": -0.1324490158226301,
+      "z": 0.9638435311765242
+     },
+     "clearanceM": 0.029,
+     "wristTarget": {
+      "x": 0.1307417620482568,
+      "y": 0.981849113239055,
+      "z": 0.15781169607356985
+     },
+     "palmCentreUnsignedM": 0.027162039899314306,
+     "palmCentreSignedM": 0.02716203989931431,
+     "indexTipUnsignedM": 0.02822273442195627,
+     "indexTipSignedM": 0.02822273442195628,
+     "middleTipUnsignedM": 0.02808819446834368,
+     "middleTipSignedM": 0.028088194468343677,
+     "ringTipUnsignedM": 0.01987484717217486,
+     "ringTipSignedM": 0.01987484717217486,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09109144722341676,
+     "wristToTargetM": 1.2719202621569003e-16,
+     "elbowFlexionRad": 0.8162647673942578,
+     "shoulderBendRad": 0.4789258321662337,
+     "handSignedMinM": -0.00778695131099968,
+     "forearmSignedMinM": -0.00778695131099968,
+     "startMaxAngleRad": 2.9802322387695312e-8,
+     "endMaxAngleRad": 2.9802322387695312e-8,
+     "maxJointStepDegAt60Fps": 3.3888687515303544,
+     "maxWristStepMAt60Fps": 0.03976502384724505,
+     "durationSeconds": 1.35
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "excluded",
+     "reasons": [
+      "index fingertip rests 0.0329 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0372 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0344 m from the clothed surface (limit 0.03 m)",
+      "existing clip removed: replacement failed the gates"
+     ],
+     "surfacePoint": {
+      "x": 0,
+      "y": 1.1199999999999999,
+      "z": 0.16096650269206592
+     },
+     "surfaceNormal": {
+      "x": -0.0000011324912015885754,
+      "y": 0.2067713322740175,
+      "z": 0.9783892968283868
+     },
+     "clearanceM": 0.028,
+     "wristTarget": {
+      "x": -0.07772206872774444,
+      "y": 1.1354599087301407,
+      "z": 0.17341610359817516
+     },
+     "palmCentreUnsignedM": 0.02601102079177318,
+     "palmCentreSignedM": 0.02601102079177318,
+     "indexTipUnsignedM": 0.03291698662889641,
+     "indexTipSignedM": 0.03291698662889641,
+     "middleTipUnsignedM": 0.03720460814062722,
+     "middleTipSignedM": 0.037204608140627225,
+     "ringTipUnsignedM": 0.03441732577828876,
+     "ringTipSignedM": 0.03441732577828876,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09107898289385302,
+     "wristToTargetM": 2.7088361131887196e-16,
+     "elbowFlexionRad": 1.642849538538391,
+     "shoulderBendRad": 0.31167720782400915,
+     "handSignedMinM": -0.009493305324828734,
+     "forearmSignedMinM": -0.009493305324828734,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.557058572089648,
+     "maxWristStepMAt60Fps": 0.04033216933582137,
+     "durationSeconds": 1.604,
+     "existingClipRemoved": true
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "middle fingertip is 0.0288 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip rests 0.0326 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip is 0.0326 m deeper than the clothed surface (limit 0.01 m)",
+      "wrist misses its solved target by 0.1918 m (limit 0.02 m)",
+      "hand penetrates torso by 0.0529 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0556 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.01,
+      "y": 0.89,
+      "z": 0.14689182821259017
+     },
+     "surfaceNormal": {
+      "x": 0.04893302177182431,
+      "y": -0.32391106014396354,
+      "z": 0.9448212447318761
+     },
+     "clearanceM": 0.006,
+     "wristTarget": {
+      "x": 0.01616465249363928,
+      "y": 0.7840528544782569,
+      "z": 0.21974821208757456
+     },
+     "palmCentreUnsignedM": 0.00114575687988808,
+     "palmCentreSignedM": 0.0011457568798880799,
+     "indexTipUnsignedM": 0.00849688308414249,
+     "indexTipSignedM": -0.00849688308414249,
+     "middleTipUnsignedM": 0.028781909066794797,
+     "middleTipSignedM": -0.028781909066794793,
+     "ringTipUnsignedM": 0.03255217415063347,
+     "ringTipSignedM": -0.03255217415063347,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.08477893340101368,
+     "wristToTargetM": 0.19179605838830432,
+     "elbowFlexionRad": 0,
+     "shoulderBendRad": 1.0554761080410398,
+     "handSignedMinM": -0.052909423513334455,
+     "forearmSignedMinM": -0.055648254580681594,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.972841257447154,
+     "maxWristStepMAt60Fps": 0.04454355470644594,
+     "durationSeconds": 1.35
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.09,
+      "y": 1.29,
+      "z": 0.14679131887851682
+     },
+     "surfaceNormal": {
+      "x": -0.3847286868924511,
+      "y": 0.03042164149232801,
+      "z": 0.9225282441263912
+     },
+     "clearanceM": 0.024,
+     "wristTarget": {
+      "x": -0.16669093478653998,
+      "y": 1.2816187270506025,
+      "z": 0.1274085927136935
+     },
+     "palmCentreUnsignedM": 0.022002828791770214,
+     "palmCentreSignedM": 0.02200282879177021,
+     "indexTipUnsignedM": 0.023787197887703816,
+     "indexTipSignedM": 0.023777435461065644,
+     "middleTipUnsignedM": 0.027798679760451035,
+     "middleTipSignedM": 0.027798679760451032,
+     "ringTipUnsignedM": 0.0256370823787038,
+     "ringTipSignedM": 0.025637082378703803,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.0910555660256691,
+     "wristToTargetM": 2.254873622441467e-16,
+     "elbowFlexionRad": 2.4033699163888276,
+     "shoulderBendRad": 0.18625376048621128,
+     "handSignedMinM": -0.008082044514065797,
+     "forearmSignedMinM": -0.008082044514065797,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.273243567239442,
+     "maxWristStepMAt60Fps": 0.025038041593107654,
+     "durationSeconds": 2.153
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.09,
+      "y": 1.29,
+      "z": 0.14676427747927434
+     },
+     "surfaceNormal": {
+      "x": 0.3846656833557518,
+      "y": 0.035407257781801676,
+      "z": 0.922376624890736
+     },
+     "clearanceM": 0.026,
+     "wristTarget": {
+      "x": 0.16787528025268603,
+      "y": 1.2885084758896619,
+      "z": 0.12901021659012685
+     },
+     "palmCentreUnsignedM": 0.024161131525710387,
+     "palmCentreSignedM": 0.024161131525710387,
+     "indexTipUnsignedM": 0.026541148879905357,
+     "indexTipSignedM": 0.026541148879905357,
+     "middleTipUnsignedM": 0.02960633682379918,
+     "middleTipSignedM": 0.029585918158001972,
+     "ringTipUnsignedM": 0.02770981106246667,
+     "ringTipSignedM": 0.02770981106246667,
+     "palmAngleDeg": 0.21667653845341867,
+     "tipToGoalM": 0.09102860795350136,
+     "wristToTargetM": 2.618455766672135e-16,
+     "elbowFlexionRad": 2.4215714651783973,
+     "shoulderBendRad": 0.1824491424182538,
+     "handSignedMinM": -0.007398971806897761,
+     "forearmSignedMinM": -0.007398971806897761,
+     "startMaxAngleRad": 2.9802322387695312e-8,
+     "endMaxAngleRad": 2.9802322387695312e-8,
+     "maxJointStepDegAt60Fps": 5.432740701916685,
+     "maxWristStepMAt60Fps": 0.025846124817000063,
+     "durationSeconds": 2.044
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0540 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0338 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0574 m from the clothed surface (limit 0.03 m)",
+      "existing clip removed: replacement failed the gates"
+     ],
+     "surfacePoint": {
+      "x": 0,
+      "y": 1.48,
+      "z": 0.10504188644342705
+     },
+     "surfaceNormal": {
+      "x": -2.776958108359773e-10,
+      "y": 0.3469241802902602,
+      "z": 0.9378931778885754
+     },
+     "clearanceM": 0.06,
+     "wristTarget": {
+      "x": -0.052266510098704276,
+      "y": 1.4412695048495638,
+      "z": 0.17005811922414457
+     },
+     "palmCentreUnsignedM": 0.05398749204074754,
+     "palmCentreSignedM": 0.05267929658936943,
+     "indexTipUnsignedM": 0.00495683927382404,
+     "indexTipSignedM": -0.00495683927382404,
+     "middleTipUnsignedM": 0.03381625849299013,
+     "middleTipSignedM": 0.03381625849299013,
+     "ringTipUnsignedM": 0.05743668801595996,
+     "ringTipSignedM": 0.052823159905488165,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09116533638540358,
+     "wristToTargetM": 1.1123893155135927e-16,
+     "elbowFlexionRad": 2.301829220758038,
+     "shoulderBendRad": 0.9035903519925155,
+     "handSignedMinM": -0.008730792897688222,
+     "forearmSignedMinM": -0.008730792897688222,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.144579156748008,
+     "maxWristStepMAt60Fps": 0.04196902713842523,
+     "durationSeconds": 2.218,
+     "existingClipRemoved": true
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "index fingertip rests 0.0360 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0517 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0466 m from the clothed surface (limit 0.03 m)",
+      "wrist misses its solved target by 0.0431 m (limit 0.02 m)",
+      "hand penetrates torso by 0.0240 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0328 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0,
+      "y": 1.48,
+      "z": -0.1050424906973042
+     },
+     "surfaceNormal": {
+      "x": 2.4184991566884033e-12,
+      "y": 0.34692431649439215,
+      "z": -0.9378931275070198
+     },
+     "clearanceM": 0.006,
+     "wristTarget": {
+      "x": -0.0669917845573888,
+      "y": 1.4471322365743835,
+      "z": -0.13394512343344997
+     },
+     "palmCentreUnsignedM": 0.0019395518187944358,
+     "palmCentreSignedM": 0.0019395518187944358,
+     "indexTipUnsignedM": 0.03603417783224362,
+     "indexTipSignedM": -0.002386972394315491,
+     "middleTipUnsignedM": 0.05172753736422411,
+     "middleTipSignedM": 0.05172753736422412,
+     "ringTipUnsignedM": 0.046629641047181536,
+     "ringTipSignedM": 0.04641704961712363,
+     "palmAngleDeg": 0.21660321329004883,
+     "tipToGoalM": 0.09654653683733577,
+     "wristToTargetM": 0.04312009105877682,
+     "elbowFlexionRad": 2.3503338512253436,
+     "shoulderBendRad": 0.9364640756563924,
+     "handSignedMinM": -0.023950769868499287,
+     "forearmSignedMinM": -0.03284054325225835,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.501940374127123,
+     "maxWristStepMAt60Fps": 0.033680341058650316,
+     "durationSeconds": 2.377
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T19:20:12.612Z",
+   "inputSha256": "8dd4dbdf3b29451acf977beee5e15cc592813f18a2c32cbadecfbb30b3e10a01",
+   "inputBytes": 36120096,
+   "outputSha256": "1aaebcc8672253d000d7bb0301e61e15a4f434427526f325d30a38368da23826",
+   "outputBytes": 36211248,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.08,
+      "y": 1.07,
+      "z": 0.14487804207324473
+     },
+     "surfaceNormal": {
+      "x": -0.42027016070543455,
+      "y": 0.046459523832348026,
+      "z": 0.9062088637096306
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": -0.1517357981859046,
+      "y": 1.0976143443481317,
+      "z": 0.12387016621243431
+     },
+     "palmCentreUnsignedM": 0.023027551979425038,
+     "palmCentreSignedM": 0.023027551979425034,
+     "indexTipUnsignedM": 0.029018843747157304,
+     "indexTipSignedM": 0.028957987033839408,
+     "middleTipUnsignedM": 0.022327606240296543,
+     "middleTipSignedM": 0.02232760624029654,
+     "ringTipUnsignedM": 0.015457674864650734,
+     "ringTipSignedM": 0.015439284175266717,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09110019459857455,
+     "wristToTargetM": 7.174963931161662e-16,
+     "elbowFlexionRad": 1.6497532166180404,
+     "shoulderBendRad": 0.04509061912724436,
+     "handSignedMinM": -0.008043861201659402,
+     "forearmSignedMinM": -0.008043861201659402,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.601561456997462,
+     "maxWristStepMAt60Fps": 0.03311212242204599,
+     "durationSeconds": 1.556
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.07,
+      "y": 0.93,
+      "z": 0.14810195672419368
+     },
+     "surfaceNormal": {
+      "x": -0.2211446023828447,
+      "y": -0.13339100194585737,
+      "z": 0.9660755174606248
+     },
+     "clearanceM": 0.026,
+     "wristTarget": {
+      "x": -0.13328365440225193,
+      "y": 0.9783374464471353,
+      "z": 0.1541357510662099
+     },
+     "palmCentreUnsignedM": 0.02400986973917042,
+     "palmCentreSignedM": 0.024009869739170422,
+     "indexTipUnsignedM": 0.02381578262739313,
+     "indexTipSignedM": 0.02381578262739313,
+     "middleTipUnsignedM": 0.02540893069367878,
+     "middleTipSignedM": 0.02540893069367878,
+     "ringTipUnsignedM": 0.017936842968769455,
+     "ringTipSignedM": 0.017936842968769455,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09111377129824803,
+     "wristToTargetM": 3.554447978966673e-16,
+     "elbowFlexionRad": 0.7973599312462394,
+     "shoulderBendRad": 0.480144551435928,
+     "handSignedMinM": -0.00991034136054335,
+     "forearmSignedMinM": -0.00991034136054335,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.934045914156488,
+     "maxWristStepMAt60Fps": 0.045650883656753405,
+     "durationSeconds": 1.26
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.08,
+      "y": 1.07,
+      "z": 0.14490352321712052
+     },
+     "surfaceNormal": {
+      "x": 0.42721275466589553,
+      "y": 0.04692988055859005,
+      "z": 0.9029323610113518
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": 0.1488979828958856,
+      "y": 1.1042978831337058,
+      "z": 0.12424852560836226
+     },
+     "palmCentreUnsignedM": 0.02302755203567763,
+     "palmCentreSignedM": 0.023027552035677634,
+     "indexTipUnsignedM": 0.02975376942261035,
+     "indexTipSignedM": 0.029753769422610356,
+     "middleTipUnsignedM": 0.021767810499503663,
+     "middleTipSignedM": 0.02176781049950366,
+     "ringTipUnsignedM": 0.014750385477434852,
+     "ringTipSignedM": 0.01475038547743485,
+     "palmAngleDeg": 0.21667653844837242,
+     "tipToGoalM": 0.09110116825645401,
+     "wristToTargetM": 3.925231146709438e-16,
+     "elbowFlexionRad": 1.6807771233615312,
+     "shoulderBendRad": 0.04125555409495956,
+     "handSignedMinM": -0.009483806409074001,
+     "forearmSignedMinM": -0.009483806409074001,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.281326310729565,
+     "maxWristStepMAt60Fps": 0.03100594073386455,
+     "durationSeconds": 1.594
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.07,
+      "y": 0.93,
+      "z": 0.1481101836456311
+     },
+     "surfaceNormal": {
+      "x": 0.23122046971837362,
+      "y": -0.1324490158226301,
+      "z": 0.9638435311765242
+     },
+     "clearanceM": 0.029,
+     "wristTarget": {
+      "x": 0.1307417620482568,
+      "y": 0.981849113239055,
+      "z": 0.15781169607356985
+     },
+     "palmCentreUnsignedM": 0.027162039899314334,
+     "palmCentreSignedM": 0.027162039899314337,
+     "indexTipUnsignedM": 0.028222734421956303,
+     "indexTipSignedM": 0.028222734421956303,
+     "middleTipUnsignedM": 0.02808819446834373,
+     "middleTipSignedM": 0.02808819446834373,
+     "ringTipUnsignedM": 0.01987484717217486,
+     "ringTipSignedM": 0.01987484717217486,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09109144722341678,
+     "wristToTargetM": 1.3597399555105182e-16,
+     "elbowFlexionRad": 0.8162647673942578,
+     "shoulderBendRad": 0.4789258321662337,
+     "handSignedMinM": -0.007786949431499271,
+     "forearmSignedMinM": -0.007786949431499271,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.3888687515303544,
+     "maxWristStepMAt60Fps": 0.03976502384724501,
+     "durationSeconds": 1.35
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "excluded",
+     "reasons": [
+      "index fingertip rests 0.0329 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0372 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0344 m from the clothed surface (limit 0.03 m)"
+     ],
+     "surfacePoint": {
+      "x": 0,
+      "y": 1.1199999999999999,
+      "z": 0.16096650269206592
+     },
+     "surfaceNormal": {
+      "x": -0.0000011324912015885754,
+      "y": 0.2067713322740175,
+      "z": 0.9783892968283868
+     },
+     "clearanceM": 0.028,
+     "wristTarget": {
+      "x": -0.07772206872774444,
+      "y": 1.1354599087301407,
+      "z": 0.17341610359817516
+     },
+     "palmCentreUnsignedM": 0.02601102079177318,
+     "palmCentreSignedM": 0.02601102079177318,
+     "indexTipUnsignedM": 0.03291698662889631,
+     "indexTipSignedM": 0.03291698662889632,
+     "middleTipUnsignedM": 0.03720460814062722,
+     "middleTipSignedM": 0.03720460814062722,
+     "ringTipUnsignedM": 0.03441732577828873,
+     "ringTipSignedM": 0.034417325778288724,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09107898289385304,
+     "wristToTargetM": 2.7511642410880956e-16,
+     "elbowFlexionRad": 1.642849538538391,
+     "shoulderBendRad": 0.31167720782400915,
+     "handSignedMinM": -0.009493296477928456,
+     "forearmSignedMinM": -0.009493296477928456,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.557058572089648,
+     "maxWristStepMAt60Fps": 0.040332169335821365,
+     "durationSeconds": 1.604
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "middle fingertip is 0.0288 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip rests 0.0326 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip is 0.0326 m deeper than the clothed surface (limit 0.01 m)",
+      "wrist misses its solved target by 0.1918 m (limit 0.02 m)",
+      "hand penetrates torso by 0.0529 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0556 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.01,
+      "y": 0.89,
+      "z": 0.14689182821259017
+     },
+     "surfaceNormal": {
+      "x": 0.04893302177182431,
+      "y": -0.32391106014396354,
+      "z": 0.9448212447318761
+     },
+     "clearanceM": 0.006,
+     "wristTarget": {
+      "x": 0.01616465249363928,
+      "y": 0.7840528544782569,
+      "z": 0.21974821208757456
+     },
+     "palmCentreUnsignedM": 0.00114575687988808,
+     "palmCentreSignedM": 0.0011457568798880799,
+     "indexTipUnsignedM": 0.00849688308414249,
+     "indexTipSignedM": -0.00849688308414249,
+     "middleTipUnsignedM": 0.028781909066794783,
+     "middleTipSignedM": -0.02878190906679478,
+     "ringTipUnsignedM": 0.03255217415063345,
+     "ringTipSignedM": -0.03255217415063345,
+     "palmAngleDeg": 0.21660321328331827,
+     "tipToGoalM": 0.08477893340101368,
+     "wristToTargetM": 0.19179605838830432,
+     "elbowFlexionRad": 0,
+     "shoulderBendRad": 1.0554761080410398,
+     "handSignedMinM": -0.05290938893173634,
+     "forearmSignedMinM": -0.0556482710116927,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.972841257447154,
+     "maxWristStepMAt60Fps": 0.044543554706445956,
+     "durationSeconds": 1.35
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.09,
+      "y": 1.29,
+      "z": 0.14679131887851682
+     },
+     "surfaceNormal": {
+      "x": -0.3847286868924511,
+      "y": 0.03042164149232801,
+      "z": 0.9225282441263912
+     },
+     "clearanceM": 0.024,
+     "wristTarget": {
+      "x": -0.16669093478653998,
+      "y": 1.2816187270506025,
+      "z": 0.1274085927136935
+     },
+     "palmCentreUnsignedM": 0.022002828791770217,
+     "palmCentreSignedM": 0.022002828791770217,
+     "indexTipUnsignedM": 0.02378719788770379,
+     "indexTipSignedM": 0.023777435461065616,
+     "middleTipUnsignedM": 0.027798679760451007,
+     "middleTipSignedM": 0.027798679760451004,
+     "ringTipUnsignedM": 0.025637082378703772,
+     "ringTipSignedM": 0.02563708237870378,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09105556602566908,
+     "wristToTargetM": 2.220446049250313e-16,
+     "elbowFlexionRad": 2.4033699163888276,
+     "shoulderBendRad": 0.18625376048621128,
+     "handSignedMinM": -0.008082049635576386,
+     "forearmSignedMinM": -0.008082049635576386,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.273243567239442,
+     "maxWristStepMAt60Fps": 0.025038041593107636,
+     "durationSeconds": 2.153
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.09,
+      "y": 1.29,
+      "z": 0.14676427747927434
+     },
+     "surfaceNormal": {
+      "x": 0.3846656833557518,
+      "y": 0.035407257781801676,
+      "z": 0.922376624890736
+     },
+     "clearanceM": 0.026,
+     "wristTarget": {
+      "x": 0.16787528025268603,
+      "y": 1.2885084758896619,
+      "z": 0.12901021659012685
+     },
+     "palmCentreUnsignedM": 0.024161131525710387,
+     "palmCentreSignedM": 0.024161131525710387,
+     "indexTipUnsignedM": 0.026541148879905357,
+     "indexTipSignedM": 0.026541148879905357,
+     "middleTipUnsignedM": 0.02960633682379918,
+     "middleTipSignedM": 0.029585918158001972,
+     "ringTipUnsignedM": 0.02770981106246667,
+     "ringTipSignedM": 0.02770981106246667,
+     "palmAngleDeg": 0.21667653845341867,
+     "tipToGoalM": 0.09102860795350136,
+     "wristToTargetM": 2.618455766672135e-16,
+     "elbowFlexionRad": 2.4215714651783973,
+     "shoulderBendRad": 0.1824491424182538,
+     "handSignedMinM": -0.007398970468129626,
+     "forearmSignedMinM": -0.007398970468129626,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.432740701916685,
+     "maxWristStepMAt60Fps": 0.025846124817000125,
+     "durationSeconds": 2.044
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0540 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0338 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0574 m from the clothed surface (limit 0.03 m)"
+     ],
+     "surfacePoint": {
+      "x": 0,
+      "y": 1.48,
+      "z": 0.10504188644342705
+     },
+     "surfaceNormal": {
+      "x": -2.776958108359773e-10,
+      "y": 0.3469241802902602,
+      "z": 0.9378931778885754
+     },
+     "clearanceM": 0.06,
+     "wristTarget": {
+      "x": -0.052266510098704276,
+      "y": 1.4412695048495638,
+      "z": 0.17005811922414457
+     },
+     "palmCentreUnsignedM": 0.05398749204074754,
+     "palmCentreSignedM": 0.05267929658936943,
+     "indexTipUnsignedM": 0.004956839273824055,
+     "indexTipSignedM": -0.004956839273824055,
+     "middleTipUnsignedM": 0.03381625849299008,
+     "middleTipSignedM": 0.03381625849299008,
+     "ringTipUnsignedM": 0.05743668801595995,
+     "ringTipSignedM": 0.05282315990548815,
+     "palmAngleDeg": 0.21660321328331827,
+     "tipToGoalM": 0.09116533638540353,
+     "wristToTargetM": 1.1631705747361534e-16,
+     "elbowFlexionRad": 2.301829220758038,
+     "shoulderBendRad": 0.9035903519925155,
+     "handSignedMinM": -0.008730809970940213,
+     "forearmSignedMinM": -0.008730809970940213,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.144579156748008,
+     "maxWristStepMAt60Fps": 0.041969027138425194,
+     "durationSeconds": 2.218
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "index fingertip rests 0.0360 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0517 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0466 m from the clothed surface (limit 0.03 m)",
+      "wrist misses its solved target by 0.0431 m (limit 0.02 m)",
+      "hand penetrates torso by 0.0240 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0328 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0,
+      "y": 1.48,
+      "z": -0.1050424906973042
+     },
+     "surfaceNormal": {
+      "x": 2.4184991566884033e-12,
+      "y": 0.34692431649439215,
+      "z": -0.9378931275070198
+     },
+     "clearanceM": 0.006,
+     "wristTarget": {
+      "x": -0.0669917845573888,
+      "y": 1.4471322365743835,
+      "z": -0.13394512343344997
+     },
+     "palmCentreUnsignedM": 0.001939551818794423,
+     "palmCentreSignedM": 0.0019395518187944228,
+     "indexTipUnsignedM": 0.036034177832243636,
+     "indexTipSignedM": -0.0023869723943155136,
+     "middleTipUnsignedM": 0.0517275373642241,
+     "middleTipSignedM": 0.0517275373642241,
+     "ringTipUnsignedM": 0.04662964104718152,
+     "ringTipSignedM": 0.04641704961712362,
+     "palmAngleDeg": 0.2166032132883662,
+     "tipToGoalM": 0.09654653683733577,
+     "wristToTargetM": 0.043120091058776816,
+     "elbowFlexionRad": 2.3503338512253436,
+     "shoulderBendRad": 0.9364640756563924,
+     "handSignedMinM": -0.02395077043319495,
+     "forearmSignedMinM": -0.03284055194012298,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.501940374127123,
+     "maxWristStepMAt60Fps": 0.033680341058650316,
+     "durationSeconds": 2.377
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T20:14:47.714Z",
+   "inputSha256": "1aaebcc8672253d000d7bb0301e61e15a4f434427526f325d30a38368da23826",
+   "inputBytes": 36211248,
+   "outputSha256": "f4184765d12039c07b945aa444994fa30f167c40ba4bd3243ae6c1f26ef60487",
+   "outputBytes": 36306884,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.08,
+      "y": 1.07,
+      "z": 0.14487804207324473
+     },
+     "surfaceNormal": {
+      "x": -0.42027016070543455,
+      "y": 0.046459523832348026,
+      "z": 0.9062088637096306
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": -0.1517357981859046,
+      "y": 1.0976143443481317,
+      "z": 0.12387016621243431
+     },
+     "palmCentreUnsignedM": 0.023027551979425038,
+     "palmCentreSignedM": 0.023027551979425034,
+     "indexTipUnsignedM": 0.029018843747157304,
+     "indexTipSignedM": 0.028957987033839408,
+     "middleTipUnsignedM": 0.022327606240296543,
+     "middleTipSignedM": 0.02232760624029654,
+     "ringTipUnsignedM": 0.015457674864650734,
+     "ringTipSignedM": 0.015439284175266717,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09110019459857455,
+     "wristToTargetM": 7.174963931161662e-16,
+     "elbowFlexionRad": 1.6497532166180404,
+     "shoulderBendRad": 0.04509061912724436,
+     "handSignedMinM": -0.008043861201659402,
+     "forearmSignedMinM": -0.008043861201659402,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.601561456997462,
+     "maxWristStepMAt60Fps": 0.03311212242204599,
+     "durationSeconds": 1.556,
+     "solvePose": "bind"
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.07,
+      "y": 0.93,
+      "z": 0.14810195672419368
+     },
+     "surfaceNormal": {
+      "x": -0.2211446023828447,
+      "y": -0.13339100194585737,
+      "z": 0.9660755174606248
+     },
+     "clearanceM": 0.026,
+     "wristTarget": {
+      "x": -0.13328365440225193,
+      "y": 0.9783374464471353,
+      "z": 0.1541357510662099
+     },
+     "palmCentreUnsignedM": 0.02400986973917042,
+     "palmCentreSignedM": 0.024009869739170422,
+     "indexTipUnsignedM": 0.02381578262739313,
+     "indexTipSignedM": 0.02381578262739313,
+     "middleTipUnsignedM": 0.02540893069367878,
+     "middleTipSignedM": 0.02540893069367878,
+     "ringTipUnsignedM": 0.017936842968769455,
+     "ringTipSignedM": 0.017936842968769455,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09111377129824803,
+     "wristToTargetM": 3.554447978966673e-16,
+     "elbowFlexionRad": 0.7973599312462394,
+     "shoulderBendRad": 0.480144551435928,
+     "handSignedMinM": -0.00991034136054335,
+     "forearmSignedMinM": -0.00991034136054335,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.934045914156488,
+     "maxWristStepMAt60Fps": 0.045650883656753405,
+     "durationSeconds": 1.26,
+     "solvePose": "bind"
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.08,
+      "y": 1.07,
+      "z": 0.14490352321712052
+     },
+     "surfaceNormal": {
+      "x": 0.42721275466589553,
+      "y": 0.04692988055859005,
+      "z": 0.9029323610113518
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": 0.1488979828958856,
+      "y": 1.1042978831337058,
+      "z": 0.12424852560836226
+     },
+     "palmCentreUnsignedM": 0.02302755203567763,
+     "palmCentreSignedM": 0.023027552035677634,
+     "indexTipUnsignedM": 0.02975376942261035,
+     "indexTipSignedM": 0.029753769422610356,
+     "middleTipUnsignedM": 0.021767810499503663,
+     "middleTipSignedM": 0.02176781049950366,
+     "ringTipUnsignedM": 0.014750385477434852,
+     "ringTipSignedM": 0.01475038547743485,
+     "palmAngleDeg": 0.21667653844837242,
+     "tipToGoalM": 0.09110116825645401,
+     "wristToTargetM": 3.925231146709438e-16,
+     "elbowFlexionRad": 1.6807771233615312,
+     "shoulderBendRad": 0.04125555409495956,
+     "handSignedMinM": -0.009483806409074001,
+     "forearmSignedMinM": -0.009483806409074001,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.281326310729565,
+     "maxWristStepMAt60Fps": 0.03100594073386455,
+     "durationSeconds": 1.594,
+     "solvePose": "bind"
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.07,
+      "y": 0.93,
+      "z": 0.1481101836456311
+     },
+     "surfaceNormal": {
+      "x": 0.23122046971837362,
+      "y": -0.1324490158226301,
+      "z": 0.9638435311765242
+     },
+     "clearanceM": 0.029,
+     "wristTarget": {
+      "x": 0.1307417620482568,
+      "y": 0.981849113239055,
+      "z": 0.15781169607356985
+     },
+     "palmCentreUnsignedM": 0.027162039899314334,
+     "palmCentreSignedM": 0.027162039899314337,
+     "indexTipUnsignedM": 0.028222734421956303,
+     "indexTipSignedM": 0.028222734421956303,
+     "middleTipUnsignedM": 0.02808819446834373,
+     "middleTipSignedM": 0.02808819446834373,
+     "ringTipUnsignedM": 0.01987484717217486,
+     "ringTipSignedM": 0.01987484717217486,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09109144722341678,
+     "wristToTargetM": 1.3597399555105182e-16,
+     "elbowFlexionRad": 0.8162647673942578,
+     "shoulderBendRad": 0.4789258321662337,
+     "handSignedMinM": -0.007786949431499271,
+     "forearmSignedMinM": -0.007786949431499271,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.3888687515303544,
+     "maxWristStepMAt60Fps": 0.03976502384724501,
+     "durationSeconds": 1.35,
+     "solvePose": "bind"
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "added",
+     "surfacePoint": {
+      "x": 0.01,
+      "y": 1.17,
+      "z": 0.28580546399529894
+     },
+     "surfaceNormal": {
+      "x": 0.027552475090433935,
+      "y": -0.5267556359028965,
+      "z": 0.8495701037353692
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": -0.06306230782458035,
+      "y": 1.1383056958756117,
+      "z": 0.28311202588043
+     },
+     "palmCentreUnsignedM": 0.023027551979423414,
+     "palmCentreSignedM": 0.02302755197942341,
+     "indexTipUnsignedM": 0.023528297292728144,
+     "indexTipSignedM": 0.02352829729272815,
+     "middleTipUnsignedM": 0.028749043355623435,
+     "middleTipSignedM": 0.028749043355623442,
+     "ringTipUnsignedM": 0.027738335344312495,
+     "ringTipSignedM": 0.027738335344312495,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09109364276492918,
+     "wristToTargetM": 1.8041124150158794e-16,
+     "elbowFlexionRad": 2.1011025027378833,
+     "shoulderBendRad": 0.3957307766195354,
+     "handSignedMinM": -0.007659997448363507,
+     "forearmSignedMinM": -0.007659997448363507,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.2627357006794275,
+     "maxWristStepMAt60Fps": 0.036209135569579366,
+     "durationSeconds": 1.985,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0612 m from the clothed surface (limit 0.03 m)",
+      "index fingertip rests 0.0441 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0112 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0112 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": -0.0017455955756623814,
+      "y": 0.8762400794489469,
+      "z": 0.13290809894507838
+     },
+     "surfaceNormal": {
+      "x": 3.069719270746148e-7,
+      "y": -0.4910430343561426,
+      "z": 0.8711353157863697
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.06474157879362033,
+      "y": 0.8834245773891177,
+      "z": 0.2163375499066544
+     },
+     "palmCentreUnsignedM": 0.06118806312272573,
+     "palmCentreSignedM": 0.058654786681118634,
+     "indexTipUnsignedM": 0.04411124012319417,
+     "indexTipSignedM": 0.04411124012319417,
+     "middleTipUnsignedM": 0.019211809766553456,
+     "middleTipSignedM": 0.019211809766553456,
+     "ringTipUnsignedM": 0.008980227526467006,
+     "ringTipSignedM": 0.008980227526467002,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09119907541682135,
+     "wristToTargetM": 2.37549462997806e-16,
+     "elbowFlexionRad": 0.6317891780362683,
+     "shoulderBendRad": 0.7883136093784802,
+     "handSignedMinM": -0.011150590201206562,
+     "forearmSignedMinM": -0.011150590201206562,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.0069409032326515,
+     "maxWristStepMAt60Fps": 0.045692091586911524,
+     "durationSeconds": 1.35,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.08384215572032154,
+      "y": 1.197635647053094,
+      "z": 0.2853934501299751
+     },
+     "surfaceNormal": {
+      "x": -0.37016785202837255,
+      "y": -0.4871230204592753,
+      "z": 0.791003744784646
+     },
+     "clearanceM": 0.024,
+     "wristTarget": {
+      "x": -0.15926187858313665,
+      "y": 1.1916984483201005,
+      "z": 0.26081583605428965
+     },
+     "palmCentreUnsignedM": 0.022002828791771657,
+     "palmCentreSignedM": 0.022002828791771657,
+     "indexTipUnsignedM": 0.029077184121745234,
+     "indexTipSignedM": 0.027336802065445746,
+     "middleTipUnsignedM": 0.029672659634854992,
+     "middleTipSignedM": 0.029672659634855,
+     "ringTipUnsignedM": 0.02672660238381794,
+     "ringTipSignedM": 0.02672660238381794,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09105927862513705,
+     "wristToTargetM": 2.498001805406602e-16,
+     "elbowFlexionRad": 2.4749700097671927,
+     "shoulderBendRad": 0.10729448403437733,
+     "handSignedMinM": -0.00882086629159914,
+     "forearmSignedMinM": -0.00882086629159914,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.496636223077858,
+     "maxWristStepMAt60Fps": 0.02707023881012752,
+     "durationSeconds": 2.148,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.09384235465264232,
+      "y": 1.167635647005682,
+      "z": 0.2614115410235674
+     },
+     "surfaceNormal": {
+      "x": 0.4177792176696007,
+      "y": -0.5502266100320746,
+      "z": 0.7229876920778028
+     },
+     "clearanceM": 0.023,
+     "wristTarget": {
+      "x": 0.1698399840213325,
+      "y": 1.1798021931261222,
+      "z": 0.2416505281771346
+     },
+     "palmCentreUnsignedM": 0.021404274993206733,
+     "palmCentreSignedM": 0.021279222753857546,
+     "indexTipUnsignedM": 0.027892381108845003,
+     "indexTipSignedM": 0.027892381108845007,
+     "middleTipUnsignedM": 0.02945331532133222,
+     "middleTipSignedM": 0.029453315321332222,
+     "ringTipUnsignedM": 0.026596646611951002,
+     "ringTipSignedM": 0.026596646611951005,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09100417161310886,
+     "wristToTargetM": 3.6188843062238402e-16,
+     "elbowFlexionRad": 2.4432384483972656,
+     "shoulderBendRad": 0.21459768245886393,
+     "handSignedMinM": -0.008379937319675904,
+     "forearmSignedMinM": -0.008379937319675904,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.423259205799248,
+     "maxWristStepMAt60Fps": 0.025335083112970423,
+     "durationSeconds": 2.053,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0547 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0405 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0659 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0653 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0653 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": -0.0004394401461324613,
+      "y": 1.3514548582587746,
+      "z": 0.337475313796439
+     },
+     "surfaceNormal": {
+      "x": 3.8774750141130237e-7,
+      "y": -0.25629518993068356,
+      "z": 0.9665985597021364
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.05443379374052769,
+      "y": 1.2783485708447062,
+      "z": 0.3896239658622598
+     },
+     "palmCentreUnsignedM": 0.05468766016718285,
+     "palmCentreSignedM": 0.04978590321008851,
+     "indexTipUnsignedM": 0.005172529500331253,
+     "indexTipSignedM": 0.005172529500331253,
+     "middleTipUnsignedM": 0.040456065332820174,
+     "middleTipSignedM": 0.040455789860083344,
+     "ringTipUnsignedM": 0.06592962283795958,
+     "ringTipSignedM": 0.06592962283795958,
+     "palmAngleDeg": 0.2166032132883662,
+     "tipToGoalM": 0.09123599000176846,
+     "wristToTargetM": 2.5172027167143304e-16,
+     "elbowFlexionRad": 2.2418286954998905,
+     "shoulderBendRad": 0.9414190163695455,
+     "handSignedMinM": -0.06527522629066315,
+     "forearmSignedMinM": -0.06527522629066315,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.996046402693143,
+     "maxWristStepMAt60Fps": 0.042873507187425566,
+     "durationSeconds": 2.197,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0769 m from the clothed surface (limit 0.03 m)",
+      "palm centre is 0.0769 m deeper than the clothed surface (limit 0.01 m)",
+      "index fingertip rests 0.0742 m from the clothed surface (limit 0.03 m)",
+      "index fingertip is 0.0742 m deeper than the clothed surface (limit 0.01 m)",
+      "middle fingertip rests 0.0771 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip is 0.0755 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip rests 0.0787 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip is 0.0738 m deeper than the clothed surface (limit 0.01 m)",
+      "hand penetrates torso by 0.0886 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0886 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.009560492017077496,
+      "y": 1.449024142754354,
+      "z": 0.14046901861685335
+     },
+     "surfaceNormal": {
+      "x": -2.5884679953347326e-7,
+      "y": 0.7612990862656087,
+      "z": -0.648400880051132
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.04997777902523659,
+      "y": 1.4653927740427422,
+      "z": 0.05917796131286725
+     },
+     "palmCentreUnsignedM": 0.07687459513054758,
+     "palmCentreSignedM": -0.07687459513054758,
+     "indexTipUnsignedM": 0.07421301157852879,
+     "indexTipSignedM": -0.07421301157852878,
+     "middleTipUnsignedM": 0.07705384236527488,
+     "middleTipSignedM": -0.07552240777097585,
+     "ringTipUnsignedM": 0.07870915124686734,
+     "ringTipSignedM": -0.07381544506829033,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09066416093426867,
+     "wristToTargetM": 0.016103667975619476,
+     "elbowFlexionRad": 2.1030886151113224,
+     "shoulderBendRad": 0.8889359519901933,
+     "handSignedMinM": -0.0885544561858774,
+     "forearmSignedMinM": -0.0885544561858774,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.669555779438413,
+     "maxWristStepMAt60Fps": 0.03323160227713285,
+     "durationSeconds": 2.3299999999999996,
+     "solvePose": "lying"
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T20:31:40.248Z",
+   "inputSha256": "f4184765d12039c07b945aa444994fa30f167c40ba4bd3243ae6c1f26ef60487",
+   "inputBytes": 36306884,
+   "outputSha256": "e23d52ed3fb5a1fe77cbdbae33c0eb69b8930a97edbebe30c4ad6be8b7fe7edc",
+   "outputBytes": 36386584,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.08,
+      "y": 1.07,
+      "z": 0.14487804207324473
+     },
+     "surfaceNormal": {
+      "x": -0.42027016070543455,
+      "y": 0.046459523832348026,
+      "z": 0.9062088637096306
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": -0.1517357981859046,
+      "y": 1.0976143443481317,
+      "z": 0.12387016621243431
+     },
+     "palmCentreUnsignedM": 0.023027551979425038,
+     "palmCentreSignedM": 0.023027551979425034,
+     "indexTipUnsignedM": 0.029018843747157304,
+     "indexTipSignedM": 0.028957987033839408,
+     "middleTipUnsignedM": 0.022327606240296543,
+     "middleTipSignedM": 0.02232760624029654,
+     "ringTipUnsignedM": 0.015457674864650734,
+     "ringTipSignedM": 0.015439284175266717,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09110019459857455,
+     "wristToTargetM": 7.174963931161662e-16,
+     "elbowFlexionRad": 1.6497532166180404,
+     "shoulderBendRad": 0.04509061912724436,
+     "handSignedMinM": -0.008043861201659402,
+     "forearmSignedMinM": -0.008043861201659402,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.601561456997462,
+     "maxWristStepMAt60Fps": 0.03311212242204599,
+     "durationSeconds": 1.556,
+     "solvePose": "bind"
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.07,
+      "y": 0.93,
+      "z": 0.14810195672419368
+     },
+     "surfaceNormal": {
+      "x": -0.2211446023828447,
+      "y": -0.13339100194585737,
+      "z": 0.9660755174606248
+     },
+     "clearanceM": 0.026,
+     "wristTarget": {
+      "x": -0.13328365440225193,
+      "y": 0.9783374464471353,
+      "z": 0.1541357510662099
+     },
+     "palmCentreUnsignedM": 0.02400986973917042,
+     "palmCentreSignedM": 0.024009869739170422,
+     "indexTipUnsignedM": 0.02381578262739313,
+     "indexTipSignedM": 0.02381578262739313,
+     "middleTipUnsignedM": 0.02540893069367878,
+     "middleTipSignedM": 0.02540893069367878,
+     "ringTipUnsignedM": 0.017936842968769455,
+     "ringTipSignedM": 0.017936842968769455,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09111377129824803,
+     "wristToTargetM": 3.554447978966673e-16,
+     "elbowFlexionRad": 0.7973599312462394,
+     "shoulderBendRad": 0.480144551435928,
+     "handSignedMinM": -0.00991034136054335,
+     "forearmSignedMinM": -0.00991034136054335,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.934045914156488,
+     "maxWristStepMAt60Fps": 0.045650883656753405,
+     "durationSeconds": 1.26,
+     "solvePose": "bind"
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.08,
+      "y": 1.07,
+      "z": 0.14490352321712052
+     },
+     "surfaceNormal": {
+      "x": 0.42721275466589553,
+      "y": 0.04692988055859005,
+      "z": 0.9029323610113518
+     },
+     "clearanceM": 0.025,
+     "wristTarget": {
+      "x": 0.1488979828958856,
+      "y": 1.1042978831337058,
+      "z": 0.12424852560836226
+     },
+     "palmCentreUnsignedM": 0.02302755203567763,
+     "palmCentreSignedM": 0.023027552035677634,
+     "indexTipUnsignedM": 0.02975376942261035,
+     "indexTipSignedM": 0.029753769422610356,
+     "middleTipUnsignedM": 0.021767810499503663,
+     "middleTipSignedM": 0.02176781049950366,
+     "ringTipUnsignedM": 0.014750385477434852,
+     "ringTipSignedM": 0.01475038547743485,
+     "palmAngleDeg": 0.21667653844837242,
+     "tipToGoalM": 0.09110116825645401,
+     "wristToTargetM": 3.925231146709438e-16,
+     "elbowFlexionRad": 1.6807771233615312,
+     "shoulderBendRad": 0.04125555409495956,
+     "handSignedMinM": -0.009483806409074001,
+     "forearmSignedMinM": -0.009483806409074001,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.281326310729565,
+     "maxWristStepMAt60Fps": 0.03100594073386455,
+     "durationSeconds": 1.594,
+     "solvePose": "bind"
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.07,
+      "y": 0.93,
+      "z": 0.1481101836456311
+     },
+     "surfaceNormal": {
+      "x": 0.23122046971837362,
+      "y": -0.1324490158226301,
+      "z": 0.9638435311765242
+     },
+     "clearanceM": 0.029,
+     "wristTarget": {
+      "x": 0.1307417620482568,
+      "y": 0.981849113239055,
+      "z": 0.15781169607356985
+     },
+     "palmCentreUnsignedM": 0.027162039899314334,
+     "palmCentreSignedM": 0.027162039899314337,
+     "indexTipUnsignedM": 0.028222734421956303,
+     "indexTipSignedM": 0.028222734421956303,
+     "middleTipUnsignedM": 0.02808819446834373,
+     "middleTipSignedM": 0.02808819446834373,
+     "ringTipUnsignedM": 0.01987484717217486,
+     "ringTipSignedM": 0.01987484717217486,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09109144722341678,
+     "wristToTargetM": 1.3597399555105182e-16,
+     "elbowFlexionRad": 0.8162647673942578,
+     "shoulderBendRad": 0.4789258321662337,
+     "handSignedMinM": -0.007786949431499271,
+     "forearmSignedMinM": -0.007786949431499271,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.3888687515303544,
+     "maxWristStepMAt60Fps": 0.03976502384724501,
+     "durationSeconds": 1.35,
+     "solvePose": "bind"
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "skipped_existing"
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0612 m from the clothed surface (limit 0.03 m)",
+      "index fingertip rests 0.0441 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0112 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0112 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": -0.0017455955756623814,
+      "y": 0.8762400794489469,
+      "z": 0.13290809894507838
+     },
+     "surfaceNormal": {
+      "x": 3.069719270746148e-7,
+      "y": -0.4910430343561426,
+      "z": 0.8711353157863697
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.06474157879362033,
+      "y": 0.8834245773891177,
+      "z": 0.2163375499066544
+     },
+     "palmCentreUnsignedM": 0.06118806312272573,
+     "palmCentreSignedM": 0.058654786681118634,
+     "indexTipUnsignedM": 0.04411124012319417,
+     "indexTipSignedM": 0.04411124012319417,
+     "middleTipUnsignedM": 0.019211809766553456,
+     "middleTipSignedM": 0.019211809766553456,
+     "ringTipUnsignedM": 0.008980227526467006,
+     "ringTipSignedM": 0.008980227526467002,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09119907541682135,
+     "wristToTargetM": 2.37549462997806e-16,
+     "elbowFlexionRad": 0.6317891780362683,
+     "shoulderBendRad": 0.7883136093784802,
+     "handSignedMinM": -0.011150590201206562,
+     "forearmSignedMinM": -0.011150590201206562,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.0069409032326515,
+     "maxWristStepMAt60Fps": 0.045692091586911524,
+     "durationSeconds": 1.35,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.08384215572032154,
+      "y": 1.197635647053094,
+      "z": 0.2853934501299751
+     },
+     "surfaceNormal": {
+      "x": -0.37016785202837255,
+      "y": -0.4871230204592753,
+      "z": 0.791003744784646
+     },
+     "clearanceM": 0.024,
+     "wristTarget": {
+      "x": -0.15926187858313665,
+      "y": 1.1916984483201005,
+      "z": 0.26081583605428965
+     },
+     "palmCentreUnsignedM": 0.022002828791771657,
+     "palmCentreSignedM": 0.022002828791771657,
+     "indexTipUnsignedM": 0.029077184121745234,
+     "indexTipSignedM": 0.027336802065445746,
+     "middleTipUnsignedM": 0.029672659634854992,
+     "middleTipSignedM": 0.029672659634855,
+     "ringTipUnsignedM": 0.02672660238381794,
+     "ringTipSignedM": 0.02672660238381794,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09105927862513705,
+     "wristToTargetM": 2.498001805406602e-16,
+     "elbowFlexionRad": 2.4749700097671927,
+     "shoulderBendRad": 0.10729448403437733,
+     "handSignedMinM": -0.00882086629159914,
+     "forearmSignedMinM": -0.00882086629159914,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.496636223077858,
+     "maxWristStepMAt60Fps": 0.02707023881012752,
+     "durationSeconds": 2.148,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.09384235465264232,
+      "y": 1.167635647005682,
+      "z": 0.2614115410235674
+     },
+     "surfaceNormal": {
+      "x": 0.4177792176696007,
+      "y": -0.5502266100320746,
+      "z": 0.7229876920778028
+     },
+     "clearanceM": 0.023,
+     "wristTarget": {
+      "x": 0.1698399840213325,
+      "y": 1.1798021931261222,
+      "z": 0.2416505281771346
+     },
+     "palmCentreUnsignedM": 0.021404274993206733,
+     "palmCentreSignedM": 0.021279222753857546,
+     "indexTipUnsignedM": 0.027892381108845003,
+     "indexTipSignedM": 0.027892381108845007,
+     "middleTipUnsignedM": 0.02945331532133222,
+     "middleTipSignedM": 0.029453315321332222,
+     "ringTipUnsignedM": 0.026596646611951002,
+     "ringTipSignedM": 0.026596646611951005,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09100417161310886,
+     "wristToTargetM": 3.6188843062238402e-16,
+     "elbowFlexionRad": 2.4432384483972656,
+     "shoulderBendRad": 0.21459768245886393,
+     "handSignedMinM": -0.008379937319675904,
+     "forearmSignedMinM": -0.008379937319675904,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.423259205799248,
+     "maxWristStepMAt60Fps": 0.025335083112970423,
+     "durationSeconds": 2.053,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0547 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0405 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0659 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0653 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0653 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": -0.0004394401461324613,
+      "y": 1.3514548582587746,
+      "z": 0.337475313796439
+     },
+     "surfaceNormal": {
+      "x": 3.8774750141130237e-7,
+      "y": -0.25629518993068356,
+      "z": 0.9665985597021364
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.05443379374052769,
+      "y": 1.2783485708447062,
+      "z": 0.3896239658622598
+     },
+     "palmCentreUnsignedM": 0.05468766016718285,
+     "palmCentreSignedM": 0.04978590321008851,
+     "indexTipUnsignedM": 0.005172529500331253,
+     "indexTipSignedM": 0.005172529500331253,
+     "middleTipUnsignedM": 0.040456065332820174,
+     "middleTipSignedM": 0.040455789860083344,
+     "ringTipUnsignedM": 0.06592962283795958,
+     "ringTipSignedM": 0.06592962283795958,
+     "palmAngleDeg": 0.2166032132883662,
+     "tipToGoalM": 0.09123599000176846,
+     "wristToTargetM": 2.5172027167143304e-16,
+     "elbowFlexionRad": 2.2418286954998905,
+     "shoulderBendRad": 0.9414190163695455,
+     "handSignedMinM": -0.06527522629066315,
+     "forearmSignedMinM": -0.06527522629066315,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.996046402693143,
+     "maxWristStepMAt60Fps": 0.042873507187425566,
+     "durationSeconds": 2.197,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0769 m from the clothed surface (limit 0.03 m)",
+      "palm centre is 0.0769 m deeper than the clothed surface (limit 0.01 m)",
+      "index fingertip rests 0.0742 m from the clothed surface (limit 0.03 m)",
+      "index fingertip is 0.0742 m deeper than the clothed surface (limit 0.01 m)",
+      "middle fingertip rests 0.0771 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip is 0.0755 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip rests 0.0787 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip is 0.0738 m deeper than the clothed surface (limit 0.01 m)",
+      "hand penetrates torso by 0.0886 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0886 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.009560492017077496,
+      "y": 1.449024142754354,
+      "z": 0.14046901861685335
+     },
+     "surfaceNormal": {
+      "x": -2.5884679953347326e-7,
+      "y": 0.7612990862656087,
+      "z": -0.648400880051132
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.04997777902523659,
+      "y": 1.4653927740427422,
+      "z": 0.05917796131286725
+     },
+     "palmCentreUnsignedM": 0.07687459513054758,
+     "palmCentreSignedM": -0.07687459513054758,
+     "indexTipUnsignedM": 0.07421301157852879,
+     "indexTipSignedM": -0.07421301157852878,
+     "middleTipUnsignedM": 0.07705384236527488,
+     "middleTipSignedM": -0.07552240777097585,
+     "ringTipUnsignedM": 0.07870915124686734,
+     "ringTipSignedM": -0.07381544506829033,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09066416093426867,
+     "wristToTargetM": 0.016103667975619476,
+     "elbowFlexionRad": 2.1030886151113224,
+     "shoulderBendRad": 0.8889359519901933,
+     "handSignedMinM": -0.0885544561858774,
+     "forearmSignedMinM": -0.0885544561858774,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.669555779438413,
+     "maxWristStepMAt60Fps": 0.03323160227713285,
+     "durationSeconds": 2.3299999999999996,
+     "solvePose": "lying"
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T20:59:50.542Z",
+   "inputSha256": "e23d52ed3fb5a1fe77cbdbae33c0eb69b8930a97edbebe30c4ad6be8b7fe7edc",
+   "inputBytes": 36386584,
+   "outputSha256": "fd116a9d022cb399614cc45a9228d9d24e03cd53350247ba5e34fade556e4546",
+   "outputBytes": 36466812,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.055455733139040155,
+      "y": 0.9957250641860959,
+      "z": 0.18051736424820675
+     },
+     "surfaceNormal": {
+      "x": -0.3086373895633952,
+      "y": -0.3564627838366737,
+      "z": 0.881860105403857
+     },
+     "clearanceM": 0.0235,
+     "wristTarget": {
+      "x": -0.13052314718268573,
+      "y": 1.0217537179704599,
+      "z": 0.1774732046368826
+     },
+     "palmCentreUnsignedM": 0.021839551979425463,
+     "palmCentreSignedM": 0.021839551979425463,
+     "indexTipUnsignedM": 0.029566855091889537,
+     "indexTipSignedM": 0.029566855091889534,
+     "middleTipUnsignedM": 0.022394252252899302,
+     "middleTipSignedM": 0.022394252252899306,
+     "ringTipUnsignedM": 0.014954169264992264,
+     "ringTipSignedM": 0.014954169264992264,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09105570043400137,
+     "wristToTargetM": 2.435541875787129e-16,
+     "elbowFlexionRad": 1.6856868980136817,
+     "shoulderBendRad": 0.12875441397842452,
+     "handSignedMinM": -0.009844990136736377,
+     "forearmSignedMinM": -0.009844990136736377,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.5088247178428675,
+     "maxWristStepMAt60Fps": 0.03463947307118618,
+     "durationSeconds": 1.548,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.06125135331531136,
+      "y": 0.9451869940643389,
+      "z": 0.16527748729213165
+     },
+     "surfaceNormal": {
+      "x": -0.32128131956666356,
+      "y": -0.467969571273531,
+      "z": 0.8232756488926237
+     },
+     "clearanceM": 0.018500000000000003,
+     "wristTarget": {
+      "x": -0.13237426886591314,
+      "y": 0.9792274073389983,
+      "z": 0.16444897104262282
+     },
+     "palmCentreUnsignedM": 0.016872199871400113,
+     "palmCentreSignedM": 0.01687219987140011,
+     "indexTipUnsignedM": 0.024073279439414685,
+     "indexTipSignedM": 0.024073279439414688,
+     "middleTipUnsignedM": 0.022520201271595295,
+     "middleTipSignedM": 0.02252020127159529,
+     "ringTipUnsignedM": 0.017674155147855166,
+     "ringTipSignedM": 0.017674155147855166,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09116269423216991,
+     "wristToTargetM": 1.4946834900704544e-16,
+     "elbowFlexionRad": 1.4452306096846255,
+     "shoulderBendRad": 0.22154405517572975,
+     "handSignedMinM": -0.007844013218839062,
+     "forearmSignedMinM": -0.007844013218839062,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.490146684402481,
+     "maxWristStepMAt60Fps": 0.039327176036574894,
+     "durationSeconds": 1.472,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.051492348548849425,
+      "y": 1.0227827949318802,
+      "z": 0.192875804345233
+     },
+     "surfaceNormal": {
+      "x": 0.30962625406946515,
+      "y": -0.3585358001195185,
+      "z": 0.880672278900368
+     },
+     "clearanceM": 0.021,
+     "wristTarget": {
+      "x": 0.12536116769453673,
+      "y": 1.0508766579630222,
+      "z": 0.18823830719284995
+     },
+     "palmCentreUnsignedM": 0.019348880089199872,
+     "palmCentreSignedM": 0.01934888008919987,
+     "indexTipUnsignedM": 0.02876709282405398,
+     "indexTipSignedM": 0.02876709282405398,
+     "middleTipUnsignedM": 0.026865410253780902,
+     "middleTipSignedM": 0.0268654102537809,
+     "ringTipUnsignedM": 0.013080736795730262,
+     "ringTipSignedM": 0.01308073679573026,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09108888077482351,
+     "wristToTargetM": 4.75098925995612e-16,
+     "elbowFlexionRad": 1.8327606063051172,
+     "shoulderBendRad": 0.09226573787723208,
+     "handSignedMinM": -0.00880927941359859,
+     "forearmSignedMinM": -0.00880927941359859,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.550984985788636,
+     "maxWristStepMAt60Fps": 0.03309009771340498,
+     "durationSeconds": 1.6420000000000001,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.06505320693376664,
+      "y": 0.9459774867728133,
+      "z": 0.1641365766023597
+     },
+     "surfaceNormal": {
+      "x": 0.3225584199959186,
+      "y": -0.48241388090271775,
+      "z": 0.8143911303557493
+     },
+     "clearanceM": 0.016,
+     "wristTarget": {
+      "x": 0.13258963806972363,
+      "y": 0.9859609269849895,
+      "z": 0.16573371756294814
+     },
+     "palmCentreUnsignedM": 0.014430500557499072,
+     "palmCentreSignedM": 0.014430500557499072,
+     "indexTipUnsignedM": 0.01947528368213554,
+     "indexTipSignedM": 0.01947528368213554,
+     "middleTipUnsignedM": 0.017153768810750987,
+     "middleTipSignedM": 0.01710696065732309,
+     "ringTipUnsignedM": 0.01264285430311205,
+     "ringTipSignedM": 0.012642854303112053,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09135105944999153,
+     "wristToTargetM": 4.75098925995612e-16,
+     "elbowFlexionRad": 1.4851515003400768,
+     "shoulderBendRad": 0.20347434728579802,
+     "handSignedMinM": -0.009183581030080141,
+     "forearmSignedMinM": -0.009183581030080141,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.396095757903529,
+     "maxWristStepMAt60Fps": 0.037853116881808965,
+     "durationSeconds": 1.421,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "skipped_existing"
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0611 m from the clothed surface (limit 0.03 m)",
+      "index fingertip rests 0.0440 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0112 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0112 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": -0.0017455955756623814,
+      "y": 0.8762400794489469,
+      "z": 0.13290809894507838
+     },
+     "surfaceNormal": {
+      "x": 3.069719270746148e-7,
+      "y": -0.4910430343561426,
+      "z": 0.8711353157863697
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.06475651898860456,
+      "y": 0.8834356383397702,
+      "z": 0.21627522189391307
+     },
+     "palmCentreUnsignedM": 0.061128832157490154,
+     "palmCentreSignedM": 0.058593316867633964,
+     "indexTipUnsignedM": 0.0440498462590548,
+     "indexTipSignedM": 0.0440498462590548,
+     "middleTipUnsignedM": 0.019150273230311612,
+     "middleTipSignedM": 0.019150273230311612,
+     "ringTipUnsignedM": 0.008917115349252071,
+     "ringTipSignedM": 0.008917115349252068,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09121060295540345,
+     "wristToTargetM": 2.498001805406602e-16,
+     "elbowFlexionRad": 0.6319535232731353,
+     "shoulderBendRad": 0.7881531566260235,
+     "handSignedMinM": -0.011213909799678904,
+     "forearmSignedMinM": -0.011213909799678904,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.986580141356714,
+     "maxWristStepMAt60Fps": 0.045870654615425194,
+     "durationSeconds": 1.35,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.09384215572032154,
+      "y": 1.167635647053094,
+      "z": 0.2614116163226528
+     },
+     "surfaceNormal": {
+      "x": -0.41787475509623145,
+      "y": -0.5481771829181818,
+      "z": 0.724487726038993
+     },
+     "clearanceM": 0.022,
+     "wristTarget": {
+      "x": -0.1689777185526275,
+      "y": 1.1750926207735957,
+      "z": 0.2370970652041258
+     },
+     "palmCentreUnsignedM": 0.020328812741623396,
+     "palmCentreSignedM": 0.020262327317802697,
+     "indexTipUnsignedM": 0.026552204030479924,
+     "indexTipSignedM": 0.02655220403047992,
+     "middleTipUnsignedM": 0.028143331094165846,
+     "middleTipSignedM": 0.02814333109416585,
+     "ringTipUnsignedM": 0.025646681657116838,
+     "ringTipSignedM": 0.025646681657116838,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09101640118778641,
+     "wristToTargetM": 2.7894008272968645e-16,
+     "elbowFlexionRad": 2.4246654123539972,
+     "shoulderBendRad": 0.21729749227650036,
+     "handSignedMinM": -0.009000400540355093,
+     "forearmSignedMinM": -0.009000400540355093,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.38984549610243,
+     "maxWristStepMAt60Fps": 0.025165445831913186,
+     "durationSeconds": 2.143,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.09384235465264232,
+      "y": 1.167635647005682,
+      "z": 0.2614115410235674
+     },
+     "surfaceNormal": {
+      "x": 0.4177792176696007,
+      "y": -0.5502266100320746,
+      "z": 0.7229876920778028
+     },
+     "clearanceM": 0.022,
+     "wristTarget": {
+      "x": 0.16939251465094396,
+      "y": 1.1804457799263715,
+      "z": 0.24091173549919773
+     },
+     "palmCentreUnsignedM": 0.020329122803101164,
+     "palmCentreSignedM": 0.020209406898092114,
+     "indexTipUnsignedM": 0.0268826015395458,
+     "indexTipSignedM": 0.026882601539545803,
+     "middleTipUnsignedM": 0.028475100172237745,
+     "middleTipSignedM": 0.028475100172237748,
+     "ringTipUnsignedM": 0.025568459472486,
+     "ringTipSignedM": 0.025568459472486,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09101394878789097,
+     "wristToTargetM": 1.6883057536160646e-16,
+     "elbowFlexionRad": 2.4459713670259573,
+     "shoulderBendRad": 0.21558260836524726,
+     "handSignedMinM": -0.009449663663000816,
+     "forearmSignedMinM": -0.009449663663000816,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.564503286755327,
+     "maxWristStepMAt60Fps": 0.025956218015972164,
+     "durationSeconds": 2.053,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0547 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0405 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0659 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0653 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0653 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": -0.0004394401461324613,
+      "y": 1.3514548582587746,
+      "z": 0.337475313796439
+     },
+     "surfaceNormal": {
+      "x": 3.8774750141130237e-7,
+      "y": -0.25629518993068356,
+      "z": 0.9665985597021364
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.054442145647259174,
+      "y": 1.2783539544055353,
+      "z": 0.3896326649310022
+     },
+     "palmCentreUnsignedM": 0.05468357562299839,
+     "palmCentreSignedM": 0.0497866954888915,
+     "indexTipUnsignedM": 0.005169423591470775,
+     "indexTipSignedM": 0.005169423591470775,
+     "middleTipUnsignedM": 0.040450088143691394,
+     "middleTipSignedM": 0.04044984724204288,
+     "ringTipUnsignedM": 0.065923265908191,
+     "ringTipSignedM": 0.065923265908191,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09123346746487837,
+     "wristToTargetM": 2.7511642410880956e-16,
+     "elbowFlexionRad": 2.241830457159393,
+     "shoulderBendRad": 0.9414256337103618,
+     "handSignedMinM": -0.06526573260207495,
+     "forearmSignedMinM": -0.06526573260207495,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.057485564852727,
+     "maxWristStepMAt60Fps": 0.04337778094661261,
+     "durationSeconds": 2.197,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0766 m from the clothed surface (limit 0.03 m)",
+      "palm centre is 0.0766 m deeper than the clothed surface (limit 0.01 m)",
+      "index fingertip rests 0.0740 m from the clothed surface (limit 0.03 m)",
+      "index fingertip is 0.0740 m deeper than the clothed surface (limit 0.01 m)",
+      "middle fingertip rests 0.0769 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip is 0.0753 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip rests 0.0786 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip is 0.0736 m deeper than the clothed surface (limit 0.01 m)",
+      "hand penetrates torso by 0.0883 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0883 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.009560492017077496,
+      "y": 1.449024142754354,
+      "z": 0.14046901861685335
+     },
+     "surfaceNormal": {
+      "x": -2.5884679953347326e-7,
+      "y": 0.7612990862656087,
+      "z": -0.648400880051132
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.04892670702320352,
+      "y": 1.4645907481742881,
+      "z": 0.05842462740804243
+     },
+     "palmCentreUnsignedM": 0.0766186839463434,
+     "palmCentreSignedM": -0.07661868394634341,
+     "indexTipUnsignedM": 0.07398545477105781,
+     "indexTipSignedM": -0.07398545477105781,
+     "middleTipUnsignedM": 0.07692047908904368,
+     "middleTipSignedM": -0.07526987328881704,
+     "ringTipUnsignedM": 0.07862734061227106,
+     "ringTipSignedM": -0.07356752225517343,
+     "palmAngleDeg": 0.21660321328331827,
+     "tipToGoalM": 0.09076203303076918,
+     "wristToTargetM": 0.014644675260465709,
+     "elbowFlexionRad": 2.1036958410888946,
+     "shoulderBendRad": 0.8888900774420325,
+     "handSignedMinM": -0.0883363149289007,
+     "forearmSignedMinM": -0.0883363149289007,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.5557197105640315,
+     "maxWristStepMAt60Fps": 0.0324350196755632,
+     "durationSeconds": 2.3299999999999996,
+     "solvePose": "lying"
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T21:43:33.343Z",
+   "inputSha256": "fd116a9d022cb399614cc45a9228d9d24e03cd53350247ba5e34fade556e4546",
+   "inputBytes": 36466812,
+   "outputSha256": "9e0193c09b1aed52a4fc749f02cc2df4cad1af374fc3d6d071c8522653034471",
+   "outputBytes": 36547040,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.055455733139040155,
+      "y": 0.9957250641860959,
+      "z": 0.18051736424820675
+     },
+     "surfaceNormal": {
+      "x": -0.3086373895633952,
+      "y": -0.3564627838366737,
+      "z": 0.881860105403857
+     },
+     "clearanceM": 0.0235,
+     "wristTarget": {
+      "x": -0.13052314718268573,
+      "y": 1.0217537179704599,
+      "z": 0.1774732046368826
+     },
+     "palmCentreUnsignedM": 0.021839551979425463,
+     "palmCentreSignedM": 0.021839551979425463,
+     "indexTipUnsignedM": 0.029566855091889537,
+     "indexTipSignedM": 0.029566855091889534,
+     "middleTipUnsignedM": 0.022394252252899302,
+     "middleTipSignedM": 0.022394252252899306,
+     "ringTipUnsignedM": 0.014954169264992264,
+     "ringTipSignedM": 0.014954169264992264,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09105570043400137,
+     "wristToTargetM": 2.435541875787129e-16,
+     "elbowFlexionRad": 1.6856868980136817,
+     "shoulderBendRad": 0.12875441397842452,
+     "handSignedMinM": -0.009844990136736377,
+     "forearmSignedMinM": -0.009844990136736377,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.5088247178428675,
+     "maxWristStepMAt60Fps": 0.03463947307118618,
+     "durationSeconds": 1.548,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.06125135331531136,
+      "y": 0.9451869940643389,
+      "z": 0.16527748729213165
+     },
+     "surfaceNormal": {
+      "x": -0.32128131956666356,
+      "y": -0.467969571273531,
+      "z": 0.8232756488926237
+     },
+     "clearanceM": 0.018500000000000003,
+     "wristTarget": {
+      "x": -0.13237426886591314,
+      "y": 0.9792274073389983,
+      "z": 0.16444897104262282
+     },
+     "palmCentreUnsignedM": 0.016872199871400113,
+     "palmCentreSignedM": 0.01687219987140011,
+     "indexTipUnsignedM": 0.024073279439414685,
+     "indexTipSignedM": 0.024073279439414688,
+     "middleTipUnsignedM": 0.022520201271595295,
+     "middleTipSignedM": 0.02252020127159529,
+     "ringTipUnsignedM": 0.017674155147855166,
+     "ringTipSignedM": 0.017674155147855166,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09116269423216991,
+     "wristToTargetM": 1.4946834900704544e-16,
+     "elbowFlexionRad": 1.4452306096846255,
+     "shoulderBendRad": 0.22154405517572975,
+     "handSignedMinM": -0.007844013218839062,
+     "forearmSignedMinM": -0.007844013218839062,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.490146684402481,
+     "maxWristStepMAt60Fps": 0.039327176036574894,
+     "durationSeconds": 1.472,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.051492348548849425,
+      "y": 1.0227827949318802,
+      "z": 0.192875804345233
+     },
+     "surfaceNormal": {
+      "x": 0.30962625406946515,
+      "y": -0.3585358001195185,
+      "z": 0.880672278900368
+     },
+     "clearanceM": 0.021,
+     "wristTarget": {
+      "x": 0.12536116769453673,
+      "y": 1.0508766579630222,
+      "z": 0.18823830719284995
+     },
+     "palmCentreUnsignedM": 0.019348880089199872,
+     "palmCentreSignedM": 0.01934888008919987,
+     "indexTipUnsignedM": 0.02876709282405398,
+     "indexTipSignedM": 0.02876709282405398,
+     "middleTipUnsignedM": 0.026865410253780902,
+     "middleTipSignedM": 0.0268654102537809,
+     "ringTipUnsignedM": 0.013080736795730262,
+     "ringTipSignedM": 0.01308073679573026,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09108888077482351,
+     "wristToTargetM": 4.75098925995612e-16,
+     "elbowFlexionRad": 1.8327606063051172,
+     "shoulderBendRad": 0.09226573787723208,
+     "handSignedMinM": -0.00880927941359859,
+     "forearmSignedMinM": -0.00880927941359859,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.550984985788636,
+     "maxWristStepMAt60Fps": 0.03309009771340498,
+     "durationSeconds": 1.6420000000000001,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.06505320693376664,
+      "y": 0.9459774867728133,
+      "z": 0.1641365766023597
+     },
+     "surfaceNormal": {
+      "x": 0.3225584199959186,
+      "y": -0.48241388090271775,
+      "z": 0.8143911303557493
+     },
+     "clearanceM": 0.016,
+     "wristTarget": {
+      "x": 0.13258963806972363,
+      "y": 0.9859609269849895,
+      "z": 0.16573371756294814
+     },
+     "palmCentreUnsignedM": 0.014430500557499072,
+     "palmCentreSignedM": 0.014430500557499072,
+     "indexTipUnsignedM": 0.01947528368213554,
+     "indexTipSignedM": 0.01947528368213554,
+     "middleTipUnsignedM": 0.017153768810750987,
+     "middleTipSignedM": 0.01710696065732309,
+     "ringTipUnsignedM": 0.01264285430311205,
+     "ringTipSignedM": 0.012642854303112053,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09135105944999153,
+     "wristToTargetM": 4.75098925995612e-16,
+     "elbowFlexionRad": 1.4851515003400768,
+     "shoulderBendRad": 0.20347434728579802,
+     "handSignedMinM": -0.009183581030080141,
+     "forearmSignedMinM": -0.009183581030080141,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.396095757903529,
+     "maxWristStepMAt60Fps": 0.037853116881808965,
+     "durationSeconds": 1.421,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "skipped_existing"
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0611 m from the clothed surface (limit 0.03 m)",
+      "index fingertip rests 0.0440 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0112 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0112 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": -0.0017455955756623814,
+      "y": 0.8762400794489469,
+      "z": 0.13290809894507838
+     },
+     "surfaceNormal": {
+      "x": 3.069719270746148e-7,
+      "y": -0.4910430343561426,
+      "z": 0.8711353157863697
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.06475651898860456,
+      "y": 0.8834356383397702,
+      "z": 0.21627522189391307
+     },
+     "palmCentreUnsignedM": 0.061128832157490154,
+     "palmCentreSignedM": 0.058593316867633964,
+     "indexTipUnsignedM": 0.0440498462590548,
+     "indexTipSignedM": 0.0440498462590548,
+     "middleTipUnsignedM": 0.019150273230311612,
+     "middleTipSignedM": 0.019150273230311612,
+     "ringTipUnsignedM": 0.008917115349252071,
+     "ringTipSignedM": 0.008917115349252068,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09121060295540345,
+     "wristToTargetM": 2.498001805406602e-16,
+     "elbowFlexionRad": 0.6319535232731353,
+     "shoulderBendRad": 0.7881531566260235,
+     "handSignedMinM": -0.011213909799678904,
+     "forearmSignedMinM": -0.011213909799678904,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 3.986580141356714,
+     "maxWristStepMAt60Fps": 0.045870654615425194,
+     "durationSeconds": 1.35,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.09384215572032154,
+      "y": 1.167635647053094,
+      "z": 0.2614116163226528
+     },
+     "surfaceNormal": {
+      "x": -0.41787475509623145,
+      "y": -0.5481771829181818,
+      "z": 0.724487726038993
+     },
+     "clearanceM": 0.022,
+     "wristTarget": {
+      "x": -0.1689777185526275,
+      "y": 1.1750926207735957,
+      "z": 0.2370970652041258
+     },
+     "palmCentreUnsignedM": 0.020328812741623396,
+     "palmCentreSignedM": 0.020262327317802697,
+     "indexTipUnsignedM": 0.026552204030479924,
+     "indexTipSignedM": 0.02655220403047992,
+     "middleTipUnsignedM": 0.028143331094165846,
+     "middleTipSignedM": 0.02814333109416585,
+     "ringTipUnsignedM": 0.025646681657116838,
+     "ringTipSignedM": 0.025646681657116838,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09101640118778641,
+     "wristToTargetM": 2.7894008272968645e-16,
+     "elbowFlexionRad": 2.4246654123539972,
+     "shoulderBendRad": 0.21729749227650036,
+     "handSignedMinM": -0.009000400540355093,
+     "forearmSignedMinM": -0.009000400540355093,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.38984549610243,
+     "maxWristStepMAt60Fps": 0.025165445831913186,
+     "durationSeconds": 2.143,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.09384235465264232,
+      "y": 1.167635647005682,
+      "z": 0.2614115410235674
+     },
+     "surfaceNormal": {
+      "x": 0.4177792176696007,
+      "y": -0.5502266100320746,
+      "z": 0.7229876920778028
+     },
+     "clearanceM": 0.022,
+     "wristTarget": {
+      "x": 0.16939251465094396,
+      "y": 1.1804457799263715,
+      "z": 0.24091173549919773
+     },
+     "palmCentreUnsignedM": 0.020329122803101164,
+     "palmCentreSignedM": 0.020209406898092114,
+     "indexTipUnsignedM": 0.0268826015395458,
+     "indexTipSignedM": 0.026882601539545803,
+     "middleTipUnsignedM": 0.028475100172237745,
+     "middleTipSignedM": 0.028475100172237748,
+     "ringTipUnsignedM": 0.025568459472486,
+     "ringTipSignedM": 0.025568459472486,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09101394878789097,
+     "wristToTargetM": 1.6883057536160646e-16,
+     "elbowFlexionRad": 2.4459713670259573,
+     "shoulderBendRad": 0.21558260836524726,
+     "handSignedMinM": -0.009449663663000816,
+     "forearmSignedMinM": -0.009449663663000816,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.564503286755327,
+     "maxWristStepMAt60Fps": 0.025956218015972164,
+     "durationSeconds": 2.053,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0547 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0405 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0659 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0653 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0653 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": -0.0004394401461324613,
+      "y": 1.3514548582587746,
+      "z": 0.337475313796439
+     },
+     "surfaceNormal": {
+      "x": 3.8774750141130237e-7,
+      "y": -0.25629518993068356,
+      "z": 0.9665985597021364
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.054442145647259174,
+      "y": 1.2783539544055353,
+      "z": 0.3896326649310022
+     },
+     "palmCentreUnsignedM": 0.05468357562299839,
+     "palmCentreSignedM": 0.0497866954888915,
+     "indexTipUnsignedM": 0.005169423591470775,
+     "indexTipSignedM": 0.005169423591470775,
+     "middleTipUnsignedM": 0.040450088143691394,
+     "middleTipSignedM": 0.04044984724204288,
+     "ringTipUnsignedM": 0.065923265908191,
+     "ringTipSignedM": 0.065923265908191,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09123346746487837,
+     "wristToTargetM": 2.7511642410880956e-16,
+     "elbowFlexionRad": 2.241830457159393,
+     "shoulderBendRad": 0.9414256337103618,
+     "handSignedMinM": -0.06526573260207495,
+     "forearmSignedMinM": -0.06526573260207495,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.057485564852727,
+     "maxWristStepMAt60Fps": 0.04337778094661261,
+     "durationSeconds": 2.197,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0766 m from the clothed surface (limit 0.03 m)",
+      "palm centre is 0.0766 m deeper than the clothed surface (limit 0.01 m)",
+      "index fingertip rests 0.0740 m from the clothed surface (limit 0.03 m)",
+      "index fingertip is 0.0740 m deeper than the clothed surface (limit 0.01 m)",
+      "middle fingertip rests 0.0769 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip is 0.0753 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip rests 0.0786 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip is 0.0736 m deeper than the clothed surface (limit 0.01 m)",
+      "hand penetrates torso by 0.0883 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0883 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.009560492017077496,
+      "y": 1.449024142754354,
+      "z": 0.14046901861685335
+     },
+     "surfaceNormal": {
+      "x": -2.5884679953347326e-7,
+      "y": 0.7612990862656087,
+      "z": -0.648400880051132
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.04892670702320352,
+      "y": 1.4645907481742881,
+      "z": 0.05842462740804243
+     },
+     "palmCentreUnsignedM": 0.0766186839463434,
+     "palmCentreSignedM": -0.07661868394634341,
+     "indexTipUnsignedM": 0.07398545477105781,
+     "indexTipSignedM": -0.07398545477105781,
+     "middleTipUnsignedM": 0.07692047908904368,
+     "middleTipSignedM": -0.07526987328881704,
+     "ringTipUnsignedM": 0.07862734061227106,
+     "ringTipSignedM": -0.07356752225517343,
+     "palmAngleDeg": 0.21660321328331827,
+     "tipToGoalM": 0.09076203303076918,
+     "wristToTargetM": 0.014644675260465709,
+     "elbowFlexionRad": 2.1036958410888946,
+     "shoulderBendRad": 0.8888900774420325,
+     "handSignedMinM": -0.0883363149289007,
+     "forearmSignedMinM": -0.0883363149289007,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.5557197105640315,
+     "maxWristStepMAt60Fps": 0.0324350196755632,
+     "durationSeconds": 2.3299999999999996,
+     "solvePose": "lying"
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T22:11:11.401Z",
+   "inputSha256": "9e0193c09b1aed52a4fc749f02cc2df4cad1af374fc3d6d071c8522653034471",
+   "inputBytes": 36547040,
+   "outputSha256": "59b1c9f5d75dff07a31f98f930adf9e83c993a0d81cbfe8481fe3fab12abbfe9",
+   "outputBytes": 36626908,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.055455733139040155,
+      "y": 0.9957250641860959,
+      "z": 0.18051736424820675
+     },
+     "surfaceNormal": {
+      "x": -0.3086373895633952,
+      "y": -0.3564627838366737,
+      "z": 0.881860105403857
+     },
+     "clearanceM": 0.0235,
+     "wristTarget": {
+      "x": -0.13052314718268573,
+      "y": 1.0217537179704599,
+      "z": 0.1774732046368826
+     },
+     "palmCentreUnsignedM": 0.021839551979425463,
+     "palmCentreSignedM": 0.021839551979425463,
+     "indexTipUnsignedM": 0.029566855091889537,
+     "indexTipSignedM": 0.029566855091889534,
+     "middleTipUnsignedM": 0.022394252252899302,
+     "middleTipSignedM": 0.022394252252899306,
+     "ringTipUnsignedM": 0.014954169264992264,
+     "ringTipSignedM": 0.014954169264992264,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09105570043400137,
+     "wristToTargetM": 2.435541875787129e-16,
+     "elbowFlexionRad": 1.6856868980136817,
+     "shoulderBendRad": 0.12875441397842452,
+     "handSignedMinM": -0.009844990136736377,
+     "forearmSignedMinM": -0.009844990136736377,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.5088247178428675,
+     "maxWristStepMAt60Fps": 0.03463947307118618,
+     "durationSeconds": 1.548,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.06085027327068103,
+      "y": 0.9386638976607088,
+      "z": 0.1616462601370543
+     },
+     "surfaceNormal": {
+      "x": -0.3443963214295918,
+      "y": -0.47721629322082443,
+      "z": 0.8084898164295835
+     },
+     "clearanceM": 0.021,
+     "wristTarget": {
+      "x": -0.1321155027060908,
+      "y": 0.9731300966844824,
+      "z": 0.16241252613223855
+     },
+     "palmCentreUnsignedM": 0.019348879948560875,
+     "palmCentreSignedM": 0.019348879948560875,
+     "indexTipUnsignedM": 0.027892107351302146,
+     "indexTipSignedM": 0.027892107351302146,
+     "middleTipUnsignedM": 0.0264413849815877,
+     "middleTipSignedM": 0.02644138465207207,
+     "ringTipUnsignedM": 0.0210789877604932,
+     "ringTipSignedM": 0.0210789877604932,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09108866270271805,
+     "wristToTargetM": 1.5700924586837752e-16,
+     "elbowFlexionRad": 1.4073475352942508,
+     "shoulderBendRad": 0.2381486823812869,
+     "handSignedMinM": -0.008755867673062979,
+     "forearmSignedMinM": -0.008755867673062979,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.443294854158735,
+     "maxWristStepMAt60Fps": 0.040107878732664935,
+     "durationSeconds": 1.454,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.05248260054288116,
+      "y": 1.0160174140226412,
+      "z": 0.18977335711444887
+     },
+     "surfaceNormal": {
+      "x": 0.30962625406946515,
+      "y": -0.3585358001195185,
+      "z": 0.880672278900368
+     },
+     "clearanceM": 0.021,
+     "wristTarget": {
+      "x": 0.12594302262104642,
+      "y": 1.0452528082827657,
+      "z": 0.18574417962826836
+     },
+     "palmCentreUnsignedM": 0.019348880089201152,
+     "palmCentreSignedM": 0.019348880089201152,
+     "indexTipUnsignedM": 0.028504661176697955,
+     "indexTipSignedM": 0.02850466117669796,
+     "middleTipUnsignedM": 0.023732089537837935,
+     "middleTipSignedM": 0.02373179912534297,
+     "ringTipUnsignedM": 0.012379560908965309,
+     "ringTipSignedM": 0.012379560908965309,
+     "palmAngleDeg": 0.21667653844837242,
+     "tipToGoalM": 0.09108891716737427,
+     "wristToTargetM": 2.8305244335018383e-16,
+     "elbowFlexionRad": 1.8045638096695502,
+     "shoulderBendRad": 0.09936316414937012,
+     "handSignedMinM": -0.00969818782906156,
+     "forearmSignedMinM": -0.00969818782906156,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.503660444622404,
+     "maxWristStepMAt60Fps": 0.03317043357251392,
+     "durationSeconds": 1.635,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.06275122842735015,
+      "y": 0.939143519400009,
+      "z": 0.16100014979566168
+     },
+     "surfaceNormal": {
+      "x": 0.3225584199959186,
+      "y": -0.48241388090271775,
+      "z": 0.8143911303557493
+     },
+     "clearanceM": 0.018500000000000003,
+     "wristTarget": {
+      "x": 0.13077170109604513,
+      "y": 0.9788066881486617,
+      "z": 0.1652140488647243
+     },
+     "palmCentreUnsignedM": 0.01687220022299809,
+     "palmCentreSignedM": 0.01687220022299809,
+     "indexTipUnsignedM": 0.022150604820437503,
+     "indexTipSignedM": 0.022150604820437507,
+     "middleTipUnsignedM": 0.021299614230281285,
+     "middleTipSignedM": 0.02129961423028128,
+     "ringTipUnsignedM": 0.015011932002101547,
+     "ringTipSignedM": 0.015011932002101547,
+     "palmAngleDeg": 0.21667653845341867,
+     "tipToGoalM": 0.09116561194918815,
+     "wristToTargetM": 3.1401849173675503e-16,
+     "elbowFlexionRad": 1.4421803063427832,
+     "shoulderBendRad": 0.2276126379372207,
+     "handSignedMinM": -0.009494495007370594,
+     "forearmSignedMinM": -0.009494495007370594,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.683896802585184,
+     "maxWristStepMAt60Fps": 0.04045806529958703,
+     "durationSeconds": 1.35,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "skipped_existing"
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0336 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip is 0.0156 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip is 0.0213 m deeper than the clothed surface (limit 0.01 m)",
+      "hand penetrates torso by 0.0440 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0440 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.008254404424337619,
+      "y": 0.8462400794489469,
+      "z": 0.11198997439294626
+     },
+     "surfaceNormal": {
+      "x": -0.0016538041564835028,
+      "y": -0.5436368223351684,
+      "z": 0.8393189324286284
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.037119824715076424,
+      "y": 0.8582294227876083,
+      "z": 0.20556049817806982
+     },
+     "palmCentreUnsignedM": 0.033649205027444035,
+     "palmCentreSignedM": 0.03364920502744404,
+     "indexTipUnsignedM": 0.0060888480044288115,
+     "indexTipSignedM": 0.006088848004428812,
+     "middleTipUnsignedM": 0.015557928494768723,
+     "middleTipSignedM": -0.015557928494768723,
+     "ringTipUnsignedM": 0.02127098209587628,
+     "ringTipSignedM": -0.021270982095876287,
+     "palmAngleDeg": 0.21660321328163565,
+     "tipToGoalM": 0.08831044663468834,
+     "wristToTargetM": 0.0067821687229666265,
+     "elbowFlexionRad": 0,
+     "shoulderBendRad": 1.132587788318704,
+     "handSignedMinM": -0.04397826251243276,
+     "forearmSignedMinM": -0.04397826251243276,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.295167252170476,
+     "maxWristStepMAt60Fps": 0.0475851681556515,
+     "durationSeconds": 1.35,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.09384215572032154,
+      "y": 1.167635647053094,
+      "z": 0.2614116163226528
+     },
+     "surfaceNormal": {
+      "x": -0.41787475509623145,
+      "y": -0.5481771829181818,
+      "z": 0.724487726038993
+     },
+     "clearanceM": 0.022,
+     "wristTarget": {
+      "x": -0.1689777185526275,
+      "y": 1.1750926207735957,
+      "z": 0.2370970652041258
+     },
+     "palmCentreUnsignedM": 0.020328812741623396,
+     "palmCentreSignedM": 0.020262327317802697,
+     "indexTipUnsignedM": 0.026552204030479924,
+     "indexTipSignedM": 0.02655220403047992,
+     "middleTipUnsignedM": 0.028143331094165846,
+     "middleTipSignedM": 0.02814333109416585,
+     "ringTipUnsignedM": 0.025646681657116838,
+     "ringTipSignedM": 0.025646681657116838,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09101640118778641,
+     "wristToTargetM": 2.7894008272968645e-16,
+     "elbowFlexionRad": 2.4246654123539972,
+     "shoulderBendRad": 0.21729749227650036,
+     "handSignedMinM": -0.009000400540355093,
+     "forearmSignedMinM": -0.009000400540355093,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.38984549610243,
+     "maxWristStepMAt60Fps": 0.025165445831913186,
+     "durationSeconds": 2.143,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.09384235465264232,
+      "y": 1.167635647005682,
+      "z": 0.2614115410235674
+     },
+     "surfaceNormal": {
+      "x": 0.4177792176696007,
+      "y": -0.5502266100320746,
+      "z": 0.7229876920778028
+     },
+     "clearanceM": 0.022,
+     "wristTarget": {
+      "x": 0.16939251465094396,
+      "y": 1.1804457799263715,
+      "z": 0.24091173549919773
+     },
+     "palmCentreUnsignedM": 0.020329122803101164,
+     "palmCentreSignedM": 0.020209406898092114,
+     "indexTipUnsignedM": 0.0268826015395458,
+     "indexTipSignedM": 0.026882601539545803,
+     "middleTipUnsignedM": 0.028475100172237745,
+     "middleTipSignedM": 0.028475100172237748,
+     "ringTipUnsignedM": 0.025568459472486,
+     "ringTipSignedM": 0.025568459472486,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09101394878789097,
+     "wristToTargetM": 1.6883057536160646e-16,
+     "elbowFlexionRad": 2.4459713670259573,
+     "shoulderBendRad": 0.21558260836524726,
+     "handSignedMinM": -0.009449663663000816,
+     "forearmSignedMinM": -0.009449663663000816,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.564503286755327,
+     "maxWristStepMAt60Fps": 0.025956218015972164,
+     "durationSeconds": 2.053,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0559 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0482 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0731 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0617 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0617 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.009560559853867539,
+      "y": 1.3514548582587746,
+      "z": 0.33747530978497847
+     },
+     "surfaceNormal": {
+      "x": 0.02535776573899294,
+      "y": -0.2594554844186265,
+      "z": 0.9654221021510861
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.04195599461528229,
+      "y": 1.2771909893768145,
+      "z": 0.39049749159808084
+     },
+     "palmCentreUnsignedM": 0.05587825047762626,
+     "palmCentreSignedM": 0.051501508594311296,
+     "indexTipUnsignedM": 0.010102736190248637,
+     "indexTipSignedM": 0.009897117289286127,
+     "middleTipUnsignedM": 0.048234118320035685,
+     "middleTipSignedM": 0.04819582923928722,
+     "ringTipUnsignedM": 0.07311316588670848,
+     "ringTipSignedM": 0.07304936343906764,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.0912332600652175,
+     "wristToTargetM": 2.5296051550047473e-16,
+     "elbowFlexionRad": 2.204160339552432,
+     "shoulderBendRad": 0.979639126646897,
+     "handSignedMinM": -0.06174438046820024,
+     "forearmSignedMinM": -0.06174438046820024,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.960982027707211,
+     "maxWristStepMAt60Fps": 0.043700448258913,
+     "durationSeconds": 2.144,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre is 0.0150 m deeper than the clothed surface (limit 0.01 m)",
+      "index fingertip rests 0.0449 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0645 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip is 0.0645 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip rests 0.0585 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip is 0.0585 m deeper than the clothed surface (limit 0.01 m)",
+      "wrist misses its solved target by 0.0215 m (limit 0.02 m)",
+      "hand penetrates torso by 0.0689 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0689 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.009560492017077496,
+      "y": 1.469024142754354,
+      "z": 0.16785397006484304
+     },
+     "surfaceNormal": {
+      "x": 0.009721609828196526,
+      "y": 0.8194913072331743,
+      "z": -0.573009151472829
+     },
+     "clearanceM": 0.017,
+     "wristTarget": {
+      "x": -0.047082653450584114,
+      "y": 1.448763442952168,
+      "z": 0.11296842563049071
+     },
+     "palmCentreUnsignedM": 0.014992531238710407,
+     "palmCentreSignedM": -0.014992531238710406,
+     "indexTipUnsignedM": 0.04494385173015359,
+     "indexTipSignedM": -0.009793707835351752,
+     "middleTipUnsignedM": 0.06451839299919532,
+     "middleTipSignedM": -0.06451135183928133,
+     "ringTipUnsignedM": 0.05854484277215639,
+     "ringTipSignedM": -0.05850110081958437,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09055329121321934,
+     "wristToTargetM": 0.021520292086783605,
+     "elbowFlexionRad": 2.2920932327848416,
+     "shoulderBendRad": 0.9575811711781489,
+     "handSignedMinM": -0.06888855002186793,
+     "forearmSignedMinM": -0.06888855002186793,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.3765869376409965,
+     "maxWristStepMAt60Fps": 0.034860890236332716,
+     "durationSeconds": 2.397,
+     "solvePose": "lying"
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-30T22:34:51.747Z",
+   "inputSha256": "59b1c9f5d75dff07a31f98f930adf9e83c993a0d81cbfe8481fe3fab12abbfe9",
+   "inputBytes": 36626908,
+   "outputSha256": "b2b858ce05fc7407746b14c43a3295e429042676175673b4caf67a792222c0e1",
+   "outputBytes": 36706772,
+   "clips": [
+    {
+     "region": "abdomen_ruq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_ruq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.08172099474132645,
+      "y": 1.016570047316075,
+      "z": 0.17693156387049847
+     },
+     "surfaceNormal": {
+      "x": -0.41891209835033816,
+      "y": -0.381385046399759,
+      "z": 0.8240498165999254
+     },
+     "clearanceM": 0.0235,
+     "wristTarget": {
+      "x": -0.15458482704730608,
+      "y": 1.0469838427343612,
+      "z": 0.16756522151550135
+     },
+     "palmCentreUnsignedM": 0.02183955197942458,
+     "palmCentreSignedM": 0.021839551979424585,
+     "indexTipUnsignedM": 0.02658584211509899,
+     "indexTipSignedM": 0.026585842115098998,
+     "middleTipUnsignedM": 0.019290607234634362,
+     "middleTipSignedM": 0.019290607234634365,
+     "ringTipUnsignedM": 0.008981410976640902,
+     "ringTipSignedM": 0.008981410976640902,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09105818923347787,
+     "wristToTargetM": 1.5376188083298704e-15,
+     "elbowFlexionRad": 1.8191735054192213,
+     "shoulderBendRad": 0.0133193466016976,
+     "handSignedMinM": -0.00858418761567406,
+     "forearmSignedMinM": -0.00858418761567406,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.522931574045587,
+     "maxWristStepMAt60Fps": 0.030421840381632353,
+     "durationSeconds": 1.689,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_rlq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_rlq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.07450869368990057,
+      "y": 0.9340266406908111,
+      "z": 0.15338275098811494
+     },
+     "surfaceNormal": {
+      "x": -0.3179039638100771,
+      "y": -0.4759406967558629,
+      "z": 0.82001068466538
+     },
+     "clearanceM": 0.0235,
+     "wristTarget": {
+      "x": -0.1457045109249078,
+      "y": 0.9688619083310569,
+      "z": 0.1596655111417497
+     },
+     "palmCentreUnsignedM": 0.02183955197942295,
+     "palmCentreSignedM": 0.021839551979422955,
+     "indexTipUnsignedM": 0.021681354642874812,
+     "indexTipSignedM": 0.02168135464287481,
+     "middleTipUnsignedM": 0.02348118394471796,
+     "middleTipSignedM": 0.02348118394471796,
+     "ringTipUnsignedM": 0.017725400171135126,
+     "ringTipSignedM": 0.017725400171135122,
+     "palmAngleDeg": 0.21660321328163565,
+     "tipToGoalM": 0.09105766774852223,
+     "wristToTargetM": 2.7894008272968645e-16,
+     "elbowFlexionRad": 1.389094792117223,
+     "shoulderBendRad": 0.2119297645361019,
+     "handSignedMinM": -0.007996098728602302,
+     "forearmSignedMinM": -0.007996098728602302,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.463249077957556,
+     "maxWristStepMAt60Fps": 0.03980355690060664,
+     "durationSeconds": 1.437,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_luq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_luq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.08172161407334634,
+      "y": 1.0165618559136902,
+      "z": 0.176927903700431
+     },
+     "surfaceNormal": {
+      "x": 0.4272668958444998,
+      "y": -0.37895088218971923,
+      "z": 0.8208771093184649
+     },
+     "clearanceM": 0.0235,
+     "wristTarget": {
+      "x": 0.1520415065701166,
+      "y": 1.0531731793821903,
+      "z": 0.17087846958279188
+     },
+     "palmCentreUnsignedM": 0.02183955203567983,
+     "palmCentreSignedM": 0.02183955203567983,
+     "indexTipUnsignedM": 0.027075592657709018,
+     "indexTipSignedM": 0.027075592657709015,
+     "middleTipUnsignedM": 0.016415512451711446,
+     "middleTipSignedM": 0.01629301050814174,
+     "ringTipUnsignedM": 0.008032926191010927,
+     "ringTipSignedM": 0.008032926191010929,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09105884918383601,
+     "wristToTargetM": 2.7894008272968645e-16,
+     "elbowFlexionRad": 1.8507282572318045,
+     "shoulderBendRad": 0.017099491808316124,
+     "handSignedMinM": -0.007821601163119803,
+     "forearmSignedMinM": -0.007821601163119803,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.438283359270156,
+     "maxWristStepMAt60Fps": 0.030190062434334818,
+     "durationSeconds": 1.684,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_llq",
+     "clipName": "openclinxr_role_patient_guard_withdraw_llq",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.06275122842735015,
+      "y": 0.939143519400009,
+      "z": 0.16100014979566168
+     },
+     "surfaceNormal": {
+      "x": 0.3225584199959186,
+      "y": -0.48241388090271775,
+      "z": 0.8143911303557493
+     },
+     "clearanceM": 0.018500000000000003,
+     "wristTarget": {
+      "x": 0.13077170109604513,
+      "y": 0.9788066881486617,
+      "z": 0.1652140488647243
+     },
+     "palmCentreUnsignedM": 0.01687220022299809,
+     "palmCentreSignedM": 0.01687220022299809,
+     "indexTipUnsignedM": 0.022150604820437503,
+     "indexTipSignedM": 0.022150604820437507,
+     "middleTipUnsignedM": 0.021299614230281285,
+     "middleTipSignedM": 0.02129961423028128,
+     "ringTipUnsignedM": 0.015011932002101547,
+     "ringTipSignedM": 0.015011932002101547,
+     "palmAngleDeg": 0.21667653845341867,
+     "tipToGoalM": 0.09116561194918815,
+     "wristToTargetM": 3.1401849173675503e-16,
+     "elbowFlexionRad": 1.4421803063427832,
+     "shoulderBendRad": 0.2276126379372207,
+     "handSignedMinM": -0.009494495007370594,
+     "forearmSignedMinM": -0.009494495007370594,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.683896802585184,
+     "maxWristStepMAt60Fps": 0.04045806529958703,
+     "durationSeconds": 1.35,
+     "solvePose": "lying"
+    },
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "skipped_existing"
+    },
+    {
+     "region": "abdomen_suprapubic",
+     "clipName": "openclinxr_role_patient_guard_withdraw_suprapubic",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0336 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip is 0.0156 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip is 0.0213 m deeper than the clothed surface (limit 0.01 m)",
+      "hand penetrates torso by 0.0440 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0440 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.008254404424337619,
+      "y": 0.8462400794489469,
+      "z": 0.11198997439294626
+     },
+     "surfaceNormal": {
+      "x": -0.0016538041564835028,
+      "y": -0.5436368223351684,
+      "z": 0.8393189324286284
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.037119824715076424,
+      "y": 0.8582294227876083,
+      "z": 0.20556049817806982
+     },
+     "palmCentreUnsignedM": 0.033649205027444035,
+     "palmCentreSignedM": 0.03364920502744404,
+     "indexTipUnsignedM": 0.0060888480044288115,
+     "indexTipSignedM": 0.006088848004428812,
+     "middleTipUnsignedM": 0.015557928494768723,
+     "middleTipSignedM": -0.015557928494768723,
+     "ringTipUnsignedM": 0.02127098209587628,
+     "ringTipSignedM": -0.021270982095876287,
+     "palmAngleDeg": 0.21660321328163565,
+     "tipToGoalM": 0.08831044663468834,
+     "wristToTargetM": 0.0067821687229666265,
+     "elbowFlexionRad": 0,
+     "shoulderBendRad": 1.132587788318704,
+     "handSignedMinM": -0.04397826251243276,
+     "forearmSignedMinM": -0.04397826251243276,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.295167252170476,
+     "maxWristStepMAt60Fps": 0.0475851681556515,
+     "durationSeconds": 1.35,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_R",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_r",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.09384215572032154,
+      "y": 1.167635647053094,
+      "z": 0.2614116163226528
+     },
+     "surfaceNormal": {
+      "x": -0.41787475509623145,
+      "y": -0.5481771829181818,
+      "z": 0.724487726038993
+     },
+     "clearanceM": 0.022,
+     "wristTarget": {
+      "x": -0.1689777185526275,
+      "y": 1.1750926207735957,
+      "z": 0.2370970652041258
+     },
+     "palmCentreUnsignedM": 0.020328812741623396,
+     "palmCentreSignedM": 0.020262327317802697,
+     "indexTipUnsignedM": 0.026552204030479924,
+     "indexTipSignedM": 0.02655220403047992,
+     "middleTipUnsignedM": 0.028143331094165846,
+     "middleTipSignedM": 0.02814333109416585,
+     "ringTipUnsignedM": 0.025646681657116838,
+     "ringTipSignedM": 0.025646681657116838,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09101640118778641,
+     "wristToTargetM": 2.7894008272968645e-16,
+     "elbowFlexionRad": 2.4246654123539972,
+     "shoulderBendRad": 0.21729749227650036,
+     "handSignedMinM": -0.009000400540355093,
+     "forearmSignedMinM": -0.009000400540355093,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.38984549610243,
+     "maxWristStepMAt60Fps": 0.025165445831913186,
+     "durationSeconds": 2.143,
+     "solvePose": "lying"
+    },
+    {
+     "region": "chest_L",
+     "clipName": "openclinxr_role_patient_guard_withdraw_chest_l",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": 0.09384235465264232,
+      "y": 1.167635647005682,
+      "z": 0.2614115410235674
+     },
+     "surfaceNormal": {
+      "x": 0.4177792176696007,
+      "y": -0.5502266100320746,
+      "z": 0.7229876920778028
+     },
+     "clearanceM": 0.022,
+     "wristTarget": {
+      "x": 0.16939251465094396,
+      "y": 1.1804457799263715,
+      "z": 0.24091173549919773
+     },
+     "palmCentreUnsignedM": 0.020329122803101164,
+     "palmCentreSignedM": 0.020209406898092114,
+     "indexTipUnsignedM": 0.0268826015395458,
+     "indexTipSignedM": 0.026882601539545803,
+     "middleTipUnsignedM": 0.028475100172237745,
+     "middleTipSignedM": 0.028475100172237748,
+     "ringTipUnsignedM": 0.025568459472486,
+     "ringTipSignedM": 0.025568459472486,
+     "palmAngleDeg": 0.21667653845005452,
+     "tipToGoalM": 0.09101394878789097,
+     "wristToTargetM": 1.6883057536160646e-16,
+     "elbowFlexionRad": 2.4459713670259573,
+     "shoulderBendRad": 0.21558260836524726,
+     "handSignedMinM": -0.009449663663000816,
+     "forearmSignedMinM": -0.009449663663000816,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.564503286755327,
+     "maxWristStepMAt60Fps": 0.025956218015972164,
+     "durationSeconds": 2.053,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_anterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_anterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre rests 0.0559 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0482 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip rests 0.0731 m from the clothed surface (limit 0.03 m)",
+      "hand penetrates torso by 0.0617 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0617 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.009560559853867539,
+      "y": 1.3514548582587746,
+      "z": 0.33747530978497847
+     },
+     "surfaceNormal": {
+      "x": 0.02535776573899294,
+      "y": -0.2594554844186265,
+      "z": 0.9654221021510861
+     },
+     "clearanceM": 0.082,
+     "wristTarget": {
+      "x": -0.04195599461528229,
+      "y": 1.2771909893768145,
+      "z": 0.39049749159808084
+     },
+     "palmCentreUnsignedM": 0.05587825047762626,
+     "palmCentreSignedM": 0.051501508594311296,
+     "indexTipUnsignedM": 0.010102736190248637,
+     "indexTipSignedM": 0.009897117289286127,
+     "middleTipUnsignedM": 0.048234118320035685,
+     "middleTipSignedM": 0.04819582923928722,
+     "ringTipUnsignedM": 0.07311316588670848,
+     "ringTipSignedM": 0.07304936343906764,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.0912332600652175,
+     "wristToTargetM": 2.5296051550047473e-16,
+     "elbowFlexionRad": 2.204160339552432,
+     "shoulderBendRad": 0.979639126646897,
+     "handSignedMinM": -0.06174438046820024,
+     "forearmSignedMinM": -0.06174438046820024,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 4.960982027707211,
+     "maxWristStepMAt60Fps": 0.043700448258913,
+     "durationSeconds": 2.144,
+     "solvePose": "lying"
+    },
+    {
+     "region": "neck_posterior",
+     "clipName": "openclinxr_role_patient_guard_withdraw_neck_posterior",
+     "status": "excluded",
+     "reasons": [
+      "palm centre is 0.0150 m deeper than the clothed surface (limit 0.01 m)",
+      "index fingertip rests 0.0449 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip rests 0.0645 m from the clothed surface (limit 0.03 m)",
+      "middle fingertip is 0.0645 m deeper than the clothed surface (limit 0.01 m)",
+      "ring fingertip rests 0.0585 m from the clothed surface (limit 0.03 m)",
+      "ring fingertip is 0.0585 m deeper than the clothed surface (limit 0.01 m)",
+      "wrist misses its solved target by 0.0215 m (limit 0.02 m)",
+      "hand penetrates torso by 0.0689 m (limit 0.01 m)",
+      "forearm penetrates torso by 0.0689 m (limit 0.01 m)"
+     ],
+     "surfacePoint": {
+      "x": 0.009560492017077496,
+      "y": 1.469024142754354,
+      "z": 0.16785397006484304
+     },
+     "surfaceNormal": {
+      "x": 0.009721609828196526,
+      "y": 0.8194913072331743,
+      "z": -0.573009151472829
+     },
+     "clearanceM": 0.017,
+     "wristTarget": {
+      "x": -0.047082653450584114,
+      "y": 1.448763442952168,
+      "z": 0.11296842563049071
+     },
+     "palmCentreUnsignedM": 0.014992531238710407,
+     "palmCentreSignedM": -0.014992531238710406,
+     "indexTipUnsignedM": 0.04494385173015359,
+     "indexTipSignedM": -0.009793707835351752,
+     "middleTipUnsignedM": 0.06451839299919532,
+     "middleTipSignedM": -0.06451135183928133,
+     "ringTipUnsignedM": 0.05854484277215639,
+     "ringTipSignedM": -0.05850110081958437,
+     "palmAngleDeg": 0.21660321328668355,
+     "tipToGoalM": 0.09055329121321934,
+     "wristToTargetM": 0.021520292086783605,
+     "elbowFlexionRad": 2.2920932327848416,
+     "shoulderBendRad": 0.9575811711781489,
+     "handSignedMinM": -0.06888855002186793,
+     "forearmSignedMinM": -0.06888855002186793,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.3765869376409965,
+     "maxWristStepMAt60Fps": 0.034860890236332716,
+     "durationSeconds": 2.397,
+     "solvePose": "lying"
+    }
+   ]
+  },
+  {
+   "kind": "add_missing_guard_clips",
+   "tool": "tools/openclinxr/factory/add-missing-guard-clips.ts",
+   "at": "2026-12-31T00:02:09.609Z",
+   "inputSha256": "b2b858ce05fc7407746b14c43a3295e429042676175673b4caf67a792222c0e1",
+   "inputBytes": 36706772,
+   "outputSha256": "0c5bac082c74020713e39da146b2999cdc0643edcbf237153d291d64cca1a530",
+   "outputBytes": 36720416,
+   "clips": [
+    {
+     "region": "abdomen_epigastric",
+     "clipName": "openclinxr_role_patient_guard_withdraw_epigastric",
+     "status": "replaced",
+     "surfacePoint": {
+      "x": -0.015743109088677033,
+      "y": 1.0549862991882129,
+      "z": 0.20901647062818185
+     },
+     "surfaceNormal": {
+      "x": -0.07405695536796904,
+      "y": -0.40392437391460717,
+      "z": 0.9117898154285995
+     },
+     "clearanceM": 0.0235,
+     "wristTarget": {
+      "x": -0.09489983849392072,
+      "y": 1.0575983448561184,
+      "z": 0.21603432039424889
+     },
+     "palmCentreUnsignedM": 0.021179700048732573,
+     "palmCentreSignedM": 0.021179699164259342,
+     "indexTipUnsignedM": 0.02719415675130745,
+     "indexTipSignedM": 0.027138030062001224,
+     "middleTipUnsignedM": 0.027227132474177882,
+     "middleTipSignedM": 0.02722713247417788,
+     "ringTipUnsignedM": 0.01905314476700721,
+     "ringTipSignedM": 0.01905314476700721,
+     "palmAngleDeg": 0.21660321328500093,
+     "tipToGoalM": 0.09104703138418635,
+     "wristToTargetM": 3.152427400121712e-16,
+     "elbowFlexionRad": 1.8390188888760521,
+     "shoulderBendRad": 0.2177054874548562,
+     "handSignedMinM": -0.00907951049452747,
+     "forearmSignedMinM": -0.00907951049452747,
+     "startMaxAngleRad": 4.2146848510894035e-8,
+     "endMaxAngleRad": 4.2146848510894035e-8,
+     "maxJointStepDegAt60Fps": 5.436956332512274,
+     "maxWristStepMAt60Fps": 0.03548660031310671,
+     "durationSeconds": 1.7810000000000001,
+     "solvePose": "lying"
+    }
+   ]
   }
  ],
  "motionClips": [
@@ -559,7 +4346,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 1e-06,
+    "boundaryWeldToleranceM": 0.000001,
     "boundaryLoopCount": 32,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -567,7 +4354,7 @@
     "horizontalAxis": [
      -0.999999999999986,
      0,
-     -1.6716220543174966e-07
+     -1.6716220543174966e-7
     ],
     "ownRegionTriCountR6": 18,
     "ownRegionTriCountR7": 37,
@@ -611,7 +4398,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 1e-06,
+    "boundaryWeldToleranceM": 0.000001,
     "boundaryLoopCount": 32,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -619,7 +4406,7 @@
     "horizontalAxis": [
      -0.999999999999986,
      0,
-     -1.6716220543174966e-07
+     -1.6716220543174966e-7
     ],
     "ownRegionTriCountR6": 17,
     "ownRegionTriCountR7": 36,

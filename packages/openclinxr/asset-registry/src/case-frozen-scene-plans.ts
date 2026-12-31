@@ -70,8 +70,8 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "patient_margaret_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
-          "assetSha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5",
-          "byteCount": 36074788
+          "assetSha256": "0c5bac082c74020713e39da146b2999cdc0643edcbf237153d291d64cca1a530",
+          "byteCount": 36720416
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:senior_resident_ward_v1",
@@ -167,11 +167,11 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
       "dialogueTurnIds": [
         "turn-001"
       ],
-      "planRevision": "plan-v1-ba5c4b484ec9168f3631842cbe3ce643",
+      "planRevision": "plan-v1-696e2d078e2e2d6b4a3bec441b5a0679",
       "acknowledgment": {
         "acknowledgedBy": "scene_closure_build_time_freeze",
         "acknowledgedAtIso": "2026-09-10T00:05:00.000Z",
-        "acknowledgedPlanRevision": "plan-v1-ba5c4b484ec9168f3631842cbe3ce643"
+        "acknowledgedPlanRevision": "plan-v1-696e2d078e2e2d6b4a3bec441b5a0679"
       }
     }
   } as Record<string, DurableAcceptedScenePlanRecord>);

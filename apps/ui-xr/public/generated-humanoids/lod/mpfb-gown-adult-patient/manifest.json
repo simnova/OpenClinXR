@@ -2,31 +2,31 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-gown-adult-patient.glb",
-    "bytes": 36074788,
-    "sha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5"
+    "bytes": 36720416,
+    "sha256": "0c5bac082c74020713e39da146b2999cdc0643edcbf237153d291d64cca1a530"
   },
   "anatomyProfile": "mpfb-gown-adult-patient.profile",
   "tiers": {
     "room": {
       "url": "tiers/room.glb",
-      "triangles": 34815,
+      "triangles": 34949,
       "mode": "geometry-only",
-      "bytes": 34164816,
-      "sha256": "6351ce016d861e64613f7f771354c4cb21798fef1348367e60e43472eaacba88"
+      "bytes": 34380236,
+      "sha256": "005afcc40aebac89c135085ccf8225068c27574bd850bbf7d1d0acd01258aeb4"
     },
     "approach": {
       "url": "tiers/approach.glb",
-      "triangles": 35783,
+      "triangles": 35913,
       "mode": "geometry-only",
-      "bytes": 35975148,
-      "sha256": "683518c19c0a61bac84a625885f028e6751482fda191e70c41bd007f6fe2e6b1"
+      "bytes": 36187100,
+      "sha256": "b6f51b10c30e392dc404741d152c292d1f1823a19d106358eda882c17c35942c"
     },
     "full": {
       "url": "tiers/full.glb",
       "triangles": 44741,
       "mode": "source",
-      "bytes": 36074788,
-      "sha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5"
+      "bytes": 36720416,
+      "sha256": "0c5bac082c74020713e39da146b2999cdc0643edcbf237153d291d64cca1a530"
     }
   },
   "regions": {},
@@ -37,13 +37,13 @@
   "questTiers": {
     "room": {
       "url": "tiers/room.quest.glb",
-      "bytes": 18808696,
-      "sha256": "e78d0c69e356f743b488cf0236fc1d8abcaff9c78267eb3fdcbba5a88af0235c"
+      "bytes": 19024120,
+      "sha256": "6fcc63b6d0bdf93eebec2bd8d92a8bf383c7126133ffc7e2dfc99a0f59b4ce1f"
     },
     "approach": {
       "url": "tiers/approach.quest.glb",
-      "bytes": 20619028,
-      "sha256": "1590c40b78bf2fe962c315a954f80603ec16dd78326612e4315b551266f593eb"
+      "bytes": 20830984,
+      "sha256": "01a88fdf4c3f025fc6929fabc3953f2d906e642b87415365e631ed18650f7dbc"
     }
   }
 }

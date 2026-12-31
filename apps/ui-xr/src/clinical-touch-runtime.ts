@@ -174,16 +174,15 @@ export function createClinicalTouchRuntime(deps: ClinicalTouchRuntimeDeps) {
     action.enabled = true;
     action.setEffectiveWeight(1);
 
-    // Pause looping role/idle actions while the one-shot response plays.
+    // Pause looping role/idle actions; a still-playing earlier response stops outright (its finish would restart idle mid-clip).
     const responseClipNames = new Set(deps.touchResponseClipNamesForActor(actorId));
     const idleActions: ReturnType<AnimationMixer["clipAction"]>[] = [];
     for (const other of slot.responseClips) {
-      if (other.name === clipName || responseClipNames.has(other.name)) continue;
+      if (other.name === clipName) continue;
       const otherAction = mixer.existingAction(other);
-      if (otherAction?.isRunning()) {
-        otherAction.fadeOut(0.1);
-        idleActions.push(otherAction);
-      }
+      if (!otherAction?.isRunning()) continue;
+      if (responseClipNames.has(other.name)) otherAction.stop();
+      else { otherAction.fadeOut(0.1); idleActions.push(otherAction); }
     }
 
     const onFinished = (event: { action?: ReturnType<AnimationMixer["clipAction"]> }) => {

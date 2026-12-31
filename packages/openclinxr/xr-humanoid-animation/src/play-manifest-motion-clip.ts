@@ -22,22 +22,23 @@ function clipDrivenBoneNames(clip: AnimationClip, root: Object3D): string[] {
   return [...names];
 }
 
-/** Clip-local reference quaternion per driven bone: first quaternion keyframe value. Internal to the overlay seam. */
-function clipReferenceQuaternions(
-  clip: AnimationClip,
+/**
+ * Present-pose reference quaternion per driven bone, captured at declare time (the bones
+ * still hold the pose the previous frame settled them into, before this action advances).
+ * The supine hold composes qPlanted * inv(qRef) * qAnimated, so with qRef equal to the
+ * present pose the composed value is the clip's own absolute rotation, blended in from
+ * the present pose by the hold. Internal to the overlay seam.
+ */
+function presentReferenceQuaternions(
   root: Object3D,
+  drivenNames: readonly string[],
 ): Record<string, readonly [number, number, number, number]> {
   const reference: Record<string, readonly [number, number, number, number]> = {};
-  for (const track of clip.tracks) {
-    if (!track.name.endsWith(".quaternion")) continue;
-    const dot = track.name.lastIndexOf(".");
-    const node = track.name.slice(0, dot);
-    const found = root.getObjectByName(node);
-    const name = found ? found.name : node;
-    if (name in reference) continue;
-    const values = (track as unknown as { values?: ArrayLike<number> }).values;
-    if (!values || values.length < 4) continue;
-    reference[name] = [values[0] as number, values[1] as number, values[2] as number, values[3] as number] as unknown as readonly [number, number, number, number];
+  for (const name of drivenNames) {
+    const found = root.getObjectByName(name);
+    if (!found || name in reference) continue;
+    const q = found.quaternion;
+    reference[name] = [q.x, q.y, q.z, q.w] as unknown as readonly [number, number, number, number];
   }
   return reference as Record<string, readonly [number, number, number, number]>;
 }
@@ -90,7 +91,7 @@ export function playManifestMotionClip(input: {
     const root = input.overlayRoot;
     const actionHandle = input.mixer.existingAction(clip);
     const driven = clipDrivenBoneNames(clip, root).filter((name) => !HEAD_SUPPORT_BONES.has(name.toLowerCase()));
-    declareOverlayChains(root, RESPONSE_OVERLAY_OWNER_ID, driven, actionHandle ?? action, clipReferenceQuaternions(clip, root));
+    declareOverlayChains(root, RESPONSE_OVERLAY_OWNER_ID, driven, actionHandle ?? action, presentReferenceQuaternions(root, driven));
     let released = false;
     const releaseOnce = (): void => {
       if (released) return;

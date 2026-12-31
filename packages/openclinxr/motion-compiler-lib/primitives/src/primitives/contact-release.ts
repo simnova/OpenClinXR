@@ -1,7 +1,7 @@
 import { minimumJerkFall } from "@motion-compiler-lib/trajectory";
-import { scaleRotation, signCanonical } from "./quaternion-scale.js";
-import type { Quat, SolvedArmPose } from "../ik/solve-chain.js";
 import type { ContactKey } from "../contact/contact-window-schedule.js";
+import type { Quat, SolvedArmPose } from "../ik/solve-chain.js";
+import { scaleRotation, signCanonical } from "./quaternion-scale.js";
 
 /** Seed jitter on the contact release amplitude: bounded variation that cannot move the hold. */
 export const CONTACT_VARIATION_JITTER = 0.12;
@@ -81,6 +81,60 @@ export function contactReleaseValue(
   };
 }
 
+/**
+ * Bind-relative release for finger bones: the generic settle scales the held quaternion
+ * toward identity, which for finger bind locals (far from identity on MPFB rigs) lands the
+ * settle key over 100 degrees from bind and the appended rest-close key then snaps back in
+ * one fixed step. Here the settle target is instead the retention fraction of the way from
+ * bind to the held (flattened) pose, so the whole release stays near bind.
+ */
+export function bindRelativeReleaseValue(
+  key: ContactKey,
+  windowEnd: number,
+  settleFraction: number,
+  held: Quat,
+  bind: Quat,
+  retention: number,
+  amp: number,
+): Quat | null {
+  if (key.pose.kind !== "settle" || key.fraction <= windowEnd + 1e-9) return null;
+  if (!(settleFraction > windowEnd)) return null;
+  const progress = (key.fraction - windowEnd) / (settleFraction - windowEnd);
+  const p = Math.min(1, Math.max(0, progress));
+  const fall = minimumJerkFall(p);
+  const bindAligned = held.x * bind.x + held.y * bind.y + held.z * bind.z + held.w * bind.w < 0
+    ? { x: -bind.x, y: -bind.y, z: -bind.z, w: -bind.w }
+    : bind;
+  const settleAmount = Math.min(1, Math.max(0, retention * (1 + (amp - 1) * CONTACT_RELEASE_VARIATION_GAIN)));
+  const slerpBetween = (a: Quat, b: Quat, t: number): Quat => {
+    const dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    const clamped = Math.min(1, Math.abs(dot));
+    if (clamped > 0.9995) {
+      const lerped = {
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        z: a.z + (b.z - a.z) * t,
+        w: a.w + (b.w - a.w) * t,
+      };
+      const n = Math.hypot(lerped.x, lerped.y, lerped.z, lerped.w) || 1;
+      return { x: lerped.x / n, y: lerped.y / n, z: lerped.z / n, w: lerped.w / n };
+    }
+    const theta = Math.acos(clamped);
+    const sin = Math.sin(theta);
+    const wa = Math.sin((1 - t) * theta) / sin;
+    const wb = Math.sin(t * theta) / sin;
+    const sign = dot < 0 ? -1 : 1;
+    return {
+      x: a.x * wa + sign * b.x * wb,
+      y: a.y * wa + sign * b.y * wb,
+      z: a.z * wa + sign * b.z * wb,
+      w: a.w * wa + sign * b.w * wb,
+    };
+  };
+  const target = slerpBetween(bindAligned, held, settleAmount);
+  return slerpBetween(held, target, fall);
+}
+
 /** The last held pose on one driven bone: the window schedule's hold, memoized per window. */
 export function lastHeldPose(
   poseForWindow: (window: number) => SolvedArmPose,
@@ -91,11 +145,11 @@ export function lastHeldPose(
   for (const key of keys) {
     if (key.pose.kind === "point") {
       const pose = poseForWindow(key.pose.window);
-      held = boneName === pose.shoulderBone
+      held = pose.fingerLocals?.[boneName] ?? (boneName === pose.shoulderBone
         ? pose.shoulderLocal
         : boneName === pose.elbowBone
           ? pose.elbowLocal
-          : pose.wristLocal;
+          : pose.wristLocal);
     }
   }
   return held;
