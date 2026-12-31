@@ -20,6 +20,7 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/checks/unit.test.ts",
   "tools/spine/lib.test.ts",
   "tools/spine/network.test.ts",
+  "tools/spine/vitest-summary.test.ts",
   "tools/spine/report.test.ts",
   "tools/spine/ci-why.test.ts",
   "tools/spine/scheduler.test.ts",
