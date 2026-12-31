@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-ob-patient-aisha.glb",
-    "bytes": 74013684,
-    "sha256": "7892ca585babbd611656a280d1b7b90acf2517d40a4c890428d96f02fd4376c4"
+    "bytes": 73268460,
+    "sha256": "bf48a9f1c2b22c4facef48564a7fb7aeab7d53b6a00418cc2710c8f5621fbaae"
   },
   "anatomyProfile": "mpfb-ob-patient-aisha.profile",
   "tiers": {
@@ -25,8 +25,8 @@
       "url": "tiers/full.glb",
       "triangles": 174494,
       "mode": "source",
-      "bytes": 74013684,
-      "sha256": "7892ca585babbd611656a280d1b7b90acf2517d40a4c890428d96f02fd4376c4"
+      "bytes": 73268460,
+      "sha256": "bf48a9f1c2b22c4facef48564a7fb7aeab7d53b6a00418cc2710c8f5621fbaae"
     }
   },
   "regions": {},

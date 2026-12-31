@@ -70,8 +70,8 @@
  "claimScope": "physician_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_plus_cc0_lab_coat_over_scrubs",
  "promotionGates": false,
  "generatedAt": "2026-08-14T17:56:00Z",
- "outputSha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21",
- "outputBytes": 46372692,
+ "outputSha256": "e5653eded8982a73b08fec55b6dd55ca7127923acb5d9085701d41d3d1d9f237",
+ "outputBytes": 46260212,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -7084,5 +7084,14 @@
   "license": "CC0",
   "maps": "albedo,normal,roughness",
   "size": 2048
- }
+ },
+  "unusedImagesRemoved": {
+    "inputSha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21",
+    "images": [
+      {
+        "name": "mat_makeclothes_library_scrub_shirt_palette_weave",
+        "bytes": 112066
+      }
+    ]
+  }
 }

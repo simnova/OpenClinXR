@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-clinical-physician-adult.glb",
-    "bytes": 46372692,
-    "sha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21"
+    "bytes": 46260212,
+    "sha256": "e5653eded8982a73b08fec55b6dd55ca7127923acb5d9085701d41d3d1d9f237"
   },
   "anatomyProfile": "mpfb-clinical-physician-adult.profile",
   "tiers": {
@@ -25,8 +25,8 @@
       "url": "tiers/full.glb",
       "triangles": 46153,
       "mode": "source",
-      "bytes": 46372692,
-      "sha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21"
+      "bytes": 46260212,
+      "sha256": "e5653eded8982a73b08fec55b6dd55ca7127923acb5d9085701d41d3d1d9f237"
     }
   },
   "regions": {},

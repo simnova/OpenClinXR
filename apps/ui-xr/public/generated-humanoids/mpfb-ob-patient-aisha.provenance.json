@@ -88,8 +88,8 @@
  ],
  "claimScope": "first_mpfb2_humanoid_promoted_to_a_station_cast_not_readiness",
  "promotionGates": false,
- "outputSha256": "7892ca585babbd611656a280d1b7b90acf2517d40a4c890428d96f02fd4376c4",
- "outputBytes": 74013684,
+ "outputSha256": "bf48a9f1c2b22c4facef48564a7fb7aeab7d53b6a00418cc2710c8f5621fbaae",
+ "outputBytes": 73268460,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -7249,5 +7249,14 @@
   "note": "Local metadata-only provenance stamp; no readiness or promotion claim is added."
  },
  "licenceNoticeWrittenAt": "2026-12-15T20:27:23.926Z",
- "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
+ "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
+  "unusedImagesRemoved": {
+    "inputSha256": "7892ca585babbd611656a280d1b7b90acf2517d40a4c890428d96f02fd4376c4",
+    "images": [
+      {
+        "name": "T-shirt_basic.png",
+        "bytes": 744895
+      }
+    ]
+  }
 }
