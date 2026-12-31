@@ -27,16 +27,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pruneShipped } from "./prune-shipped.mjs";
+import { readRebuildOptions } from "./rebuild-options.mjs";
 
 const station = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = resolve(station, "../../../..");
 const humanoids = join(repo, "apps/ui-xr/public/generated-humanoids");
-const argv = process.argv.slice(2);
-const questOnly = argv.includes("--quest") || argv.includes("--quest-variants");
-const sourceOnly = argv.includes("--source-only");
-if (sourceOnly && questOnly) throw new Error("--source-only and --quest exclude each other");
-const stems = argv.filter((arg) => !arg.startsWith("-"));
-if (!stems.length) throw new Error("usage: pnpm lod:rebuild [-- --quest | --source-only] <stem> [<stem> ...]");
+const { questOnly, sourceOnly, stems } = readRebuildOptions(process.argv.slice(2));
 const RECIPE = [
   "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
   "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
