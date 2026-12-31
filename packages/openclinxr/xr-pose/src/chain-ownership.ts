@@ -36,12 +36,13 @@ export type OwnedChain = {
    * (finished-and-released, faded out, or explicitly stopped — stop() emits no
    * `finished` event) is expired; the next hold frame prunes it so bones settle.
    */
-  action?: { isScheduled(): boolean };
+  action?: { isScheduled(): boolean; time?: number; getClip?: () => { duration: number } };
   /**
-   * Rest-relative overlay reference: bone name → the clip's first-keyframe quaternion
-   * for that bone's track, in bone-local space. The hold composes
-   * qFinal = qPlanted * inverse(qRef) * qAnimated so a zero-response frame is the
-   * identity delta and the planted pose survives. Pruned with the chain.
+   * Present-pose overlay reference: bone name → the bone's local quaternion at claim
+   * time, in bone-local space. The hold blends slerp(qRef, qAnimated, w) with w ramped
+   * over the action's first/last frames, so the clip's own absolute rotations take over
+   * from the present pose (normally the planted pose) and a finished clip leaves the
+   * bones exactly as they were at claim time. Pruned with the chain.
    */
   reference?: Record<string, readonly [number, number, number, number]>;
 };
@@ -110,6 +111,11 @@ export function releaseOwnedChains(host: OwnableRoot, ownerId: string): OwnedCha
  */
 export function boneIsOwnedOnRoot(host: OwnableRoot, boneName: string): boolean {
   return boneIsOwned(readChains(host), boneName);
+}
+
+/** The claiming chain that owns a bone on this driven root, when one does. */
+export function ownedChainForBoneOnRoot(host: OwnableRoot, boneName: string): OwnedChain | undefined {
+  return readChains(host).find((chain) => chain.boneNames.includes(boneName));
 }
 
 /** Clip reference quaternion for an owned bone, when the claiming chain stored one. */

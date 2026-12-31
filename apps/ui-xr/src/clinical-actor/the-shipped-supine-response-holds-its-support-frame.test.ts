@@ -115,7 +115,9 @@ describe("the shipped ED patient response plays through the app boundary", () =>
     expect(candidates, `authored ${s.selected} absent from bound patient`).toHaveLength(1);
     const clip = candidates[0]!;
     const names = clip.channels.map((c) => s.gltf.nodes[c.target.node]!.name!);
-    expect(names).toEqual(expect.arrayContaining(["upperarm01.R", "lowerarm01.R", "spine03", "spine01", "head"]));
+    // GUARD2 rebuilt the shipped RLQ clip through the motion compiler: arm chain plus
+    // finger bases, no spine/head tracks (the pre-GUARD2 clip was hand-authored with them).
+    expect(names).toEqual(expect.arrayContaining(["upperarm01.R", "lowerarm01.R", "wrist.R"]));
     expect(new Set(names).size).toBe(names.length);
     for (const c of clip.channels) {
       expect(c.target.path).toBe("rotation");
@@ -134,7 +136,8 @@ describe("the shipped ED patient response plays through the app boundary", () =>
       const sampler = clip.samplers[c.sampler]!;
       const times = floats(s, sampler.input, 1);
       const values = floats(s, sampler.output, 4);
-      expect(times).toEqual([0, expect.closeTo(0.28, 5), expect.closeTo(0.85, 5)]);
+      expect(times[0]).toBe(0);
+      expect(times[times.length - 1]).toBeGreaterThan(1);
       for (let i = 0; i < values.length; i += 4) {
         expect(Math.hypot(...values.slice(i, i + 4))).toBeCloseTo(1, 5);
       }
@@ -144,7 +147,8 @@ describe("the shipped ED patient response plays through the app boundary", () =>
     const baseline = arm.quaternion.clone();
     const responseClip = new AnimationClip(s.selected, -1, tracks);
     const { mixer } = playSelected(root, responseClip);
-    mixer.update(0.28);
+    // Hold midpoint of the contact window (0.4-0.72 of the planned duration).
+    mixer.update(0.56 * (responseClip.duration - 0.3));
     applySupinePoseHoldingIncline(root);
     expect(arm.quaternion.angleTo(baseline)).toBeGreaterThan(0.05);
     root.updateMatrixWorld(true);
@@ -152,7 +156,7 @@ describe("the shipped ED patient response plays through the app boundary", () =>
     legs.forEach((o, i) => {
       expect(o.quaternion.angleTo(baseLegs[i]!)).toBeLessThan(1e-6);
     });
-    mixer.update(1);
+    mixer.update(responseClip.duration + 0.05);
     applySupinePoseHoldingIncline(root);
     expect(arm.quaternion.angleTo(baseline)).toBeLessThan(0.01);
   });

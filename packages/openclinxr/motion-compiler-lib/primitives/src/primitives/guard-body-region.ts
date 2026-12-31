@@ -1,3 +1,6 @@
+import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
+import type { CompiledMotionFragment, CompiledMotionTrack, PrimitiveRequest } from "@motion-compiler-lib/trajectory";
+import { seededScale } from "@motion-compiler-lib/trajectory";
 import { resolvePoseBone } from "@openclinxr/asset-registry";
 import {
   type ContactPoint,
@@ -6,12 +9,10 @@ import {
 } from "../contact/contact-window-schedule.js";
 import { orientWristToSurfaceNormal, resolveSurfaceContactTargets } from "../contact.js";
 import { type ChainJoint, type Quat, solveArmChain } from "../ik/solve-chain.js";
-import type { CompiledMotionFragment, CompiledMotionTrack, PrimitiveRequest } from "@motion-compiler-lib/trajectory";
-import { REGION_ANCHOR_SPACE } from "@motion-compiler-lib/regions";
 import { requestedEffector } from "../requested-effector.js";
-import { seededScale } from "@motion-compiler-lib/trajectory";
 import { contactKeyValues } from "./contact-keys.js";
 import {
+  bindRelativeReleaseValue,
   CONTACT_VARIATION_JITTER,
   contactReleaseValue,
   lastHeldPose,
@@ -290,6 +291,8 @@ function resolveContacts(
 
 /** The solved pose's rotation for one driven bone of the chain. */
 function rotationOfPose(pose: ReturnType<typeof solveArmChain>, boneName: string): Quat {
+  const fingerLocal = pose.fingerLocals?.[boneName];
+  if (fingerLocal !== undefined) return fingerLocal;
   switch (boneName) {
     case pose.shoulderBone: return pose.shoulderLocal;
     case pose.elbowBone: return pose.elbowLocal;
@@ -366,7 +369,8 @@ export function compile(request: PrimitiveRequest): CompiledMotionFragment {
 
     // Solve each scheduled point's arm pose once; the schedule references windows by declaration
     // index, and a window is the smallest unit a key names. A surface-bearing window then gets the
-    // free single-joint wrist rotation that maps the effector's own axis onto the outward normal.
+    // free single-joint wrist rotation that orients the hand to the surface (palm into it,
+    // fingers tangent, on rigs that carry fingers).
     const poseByWindow = new Map<number, ReturnType<typeof solveArmChain>>();
     const poseForWindow = (window: number): ReturnType<typeof solveArmChain> => {
       const cached = poseByWindow.get(window);
@@ -393,7 +397,11 @@ export function compile(request: PrimitiveRequest): CompiledMotionFragment {
     // Window end and settle fraction locate the release span on the schedule.
     const lastPointFraction = keys.reduce((m, k) => (k.pose.kind === "point" ? Math.max(m, k.fraction) : m), 0);
     const settleFraction = keys.reduce((m, k) => (k.pose.kind === "settle" ? Math.max(m, k.fraction) : m), 1);
-    const drivenBones = [chain.shoulderName, chain.elbowName, chain.wristName];
+    // Finger-flattening locals (contact surfaces only) ride the same schedule: bind at the
+    // rest keys, flattened across the hold, and released bind-relative (their bind locals
+    // sit far from identity, so the identity-scaled settle would snap at the rest close).
+    const fingerBones = Object.keys(poseForWindow(0).fingerLocals ?? {}).sort((a, b) => a.localeCompare(b));
+    const drivenBones = [chain.shoulderName, chain.elbowName, chain.wristName, ...fingerBones];
     const tracks: CompiledMotionTrack[] = drivenBones.map((boneName, boneIndex) => {
       const bind = byName.get(boneName);
       if (bind === undefined) throw new Error(`guard_body_region: solved bone "${boneName}" vanished from the joint table`);
@@ -413,7 +421,9 @@ export function compile(request: PrimitiveRequest): CompiledMotionFragment {
           return scheduled;
         }
         if (held !== undefined) {
-          const released = contactReleaseValue(key, lastPointFraction, settleFraction, held, retention, amp);
+          const released = fingerBones.includes(boneName)
+            ? bindRelativeReleaseValue(key, lastPointFraction, settleFraction, held, bind.bindLocalQuaternion, retention, amp)
+            : contactReleaseValue(key, lastPointFraction, settleFraction, held, retention, amp);
           if (released !== null) {
             const aligned = signMatch(released, prevOf(emitted, bind.bindLocalQuaternion));
             const tuple: QuatTuple = [aligned.x, aligned.y, aligned.z, aligned.w];
