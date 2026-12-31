@@ -50,7 +50,7 @@
   {
     "ruleId": "javascript/DOMXSS",
     "file": "apps/ui-xr/src/main.ts",
-    "fingerprint": "f28c1c888a669e0920562cca59c5ce3537dba16788f9ec06fb5b77430a3c407b",
+    "fingerprint": "8e51e9804674ca533a8456b160b367a9c1663f769babe76de7f08e48f3c9a34d",
     "reason": "Interpolated values are station-context strings from this repo's shipped scenario fixtures selected by scenario id; untrusted text does not choose their content."
   },
   {
