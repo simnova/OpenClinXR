@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { loadSharp } from "@station-humanoid-lod-lib/glb";
 import { downsample } from "@station-humanoid-lod-lib/textures";
 
