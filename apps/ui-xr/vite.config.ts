@@ -5,20 +5,11 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
-import { capacityIdentityPlugin } from "./capacity-identity.js";
+import { capacityIdentityPlugin, type OpenClinXrXrAppMetadata } from "./capacity-identity.js";
 
 type UiXrPackageJson = {
   name: string;
   version: string;
-};
-
-export type OpenClinXrXrAppMetadata = {
-  packageName: string;
-  version: string;
-  gitCommit: string;
-  buildTime: string;
-  mode: string;
-  capacitySourceHash: string;
 };
 
 const uiXrPackage = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as UiXrPackageJson;

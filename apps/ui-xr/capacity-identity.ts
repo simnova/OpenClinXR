@@ -1,5 +1,13 @@
 import type { Plugin } from "vite";
-import type { OpenClinXrXrAppMetadata } from "./vite.config.js";
+
+export type OpenClinXrXrAppMetadata = {
+  packageName: string;
+  version: string;
+  gitCommit: string;
+  buildTime: string;
+  mode: string;
+  capacitySourceHash: string;
+};
 
 export function capacityIdentityPlugin(
   root: string,
