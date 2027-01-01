@@ -256,6 +256,8 @@ tests/golden-path/
   progress/scenarios/           # one status file per scenario tag, written by CI, not committed by agents
 ```
 
+As built in phase 1: the packages are pinned in the root `package.json`, every sentence has a pending step, and `pnpm spine --only golden-path` writes one progress file per scenario to `.ci-logs/golden-path`. The stack launcher, abilities, tasks, questions and pages arrive with the first step that uses them, along with the Serenity/JS Playwright, REST and assertions packages.
+
 Ownership conventions:
 
 - Feature files are Intent. An agent that finds a step wrong or missing proposes a change; it does not edit the file.

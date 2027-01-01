@@ -60,6 +60,9 @@ catalog:
   ws: "8.23.4"
   playwright: "1.66.1"
   "@playwright/test": "1.66.1"
+  "@cucumber/cucumber": "13.3.0"
+  "@serenity-js/core": "3.50.1"
+  "@serenity-js/cucumber": "3.50.1"
 
 overrides:
   "@drawcall/uikitml": "0.1.10"
