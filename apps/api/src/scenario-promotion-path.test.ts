@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { selectExamStationScenarios } from "@openclinxr/exam-assembly";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   CONTROL_SCENARIO_ID,
@@ -105,11 +106,10 @@ function baselineContext(): Parameters<typeof measureBankBaseline>[0] {
  * validationStage, four review flags, isActivationEligible) measured through the real routes and
  * the real resolver BEFORE this suite's runs. It reads exactly: 1 approved / 14 stage_0,
  * 1 activation-eligible, `canStartLearnerExam: false`, 12 queue slots all `bank_residual`.
- * The last contract re-measures and requires the artifact to still match — a stale before-column
- * would be caught, not trusted.
+ * The last contract re-measures the bank facts and checks queue fields against current selection.
  *
- * The chosen draft `telehealth_diabetes_health_literacy_v1` is bank index 3 (in the first-12
- * queue mapping), has full dialogue seeds, and is distinct from #167's promoted and control picks.
+ * The chosen draft telehealth_diabetes_health_literacy_v1 has full dialogue seeds and is
+ * distinct from #167's promoted and control picks.
  *
  * IF ANY PROOF CANNOT PASS AS WRITTEN, OR PASSES TRIVIALLY AGAINST THE OBSERVED RANGE, OR ASSERTS
  * THE OPPOSITE DIRECTION FROM THE DEFECT, SAY SO IN YOUR REPORT.
@@ -254,8 +254,8 @@ describe("a real bank draft is promoted by real review decisions, per hop (#166)
   }, 900_000);
 
   it("the pre-fix artifact exists and still matches the current bank (staleness guard)", async () => {
-    // The before-column was measured through the real routes before any edit. Re-measuring now
-    // must produce the same 15 rows — a stale or reconstructed artifact would be caught here.
+    // The historical queue used the bank prefix. Keep its bank facts, but check current
+    // queue membership and blockers against the assembled form.
     const artifactPath = join(repoRoot(), PRE_FIX_ARTIFACT_RELATIVE_PATH);
     const raw = await readFile(artifactPath, "utf8");
     const artifact = JSON.parse(raw) as {
@@ -264,7 +264,7 @@ describe("a real bank draft is promoted by real review decisions, per hop (#166)
       shippedBankStageZeroCount: number;
       activationEligibleCount: number;
       canStartLearnerExam: boolean;
-      scenarios: Array<Record<string, unknown>>;
+      scenarios: Array<{ scenarioId: string; isActivationEligible: boolean }>;
     };
 
     expect(artifact.scenarioCount).toBe(15);
@@ -274,6 +274,15 @@ describe("a real bank draft is promoted by real review decisions, per hop (#166)
     expect(artifact.canStartLearnerExam).toBe(false);
 
     const now = await measureBankBaseline(baselineContext());
-    expect(artifact.scenarios).toEqual(now.scenarios);
+    const selected = new Set(selectExamStationScenarios(scenarioBank).map((item) => item.scenarioId));
+    expect(now.scenarios).toEqual(artifact.scenarios.map((row) => {
+      const picked = selected.has(row.scenarioId);
+      return {
+        ...row,
+        queueStatus: !picked ? "not_in_queue" : row.isActivationEligible ? "activation_ready" : "draft_blocked",
+        queueBlockers: picked && !row.isActivationEligible ? ["scenario_not_approved"] : [],
+        bodySource: picked ? "bank_residual" : null,
+      };
+    }));
   }, 900_000);
 });
