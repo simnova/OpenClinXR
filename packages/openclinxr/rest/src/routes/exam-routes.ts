@@ -15,7 +15,6 @@ import {
   runAssembledExam,
   type ScenarioCatalogPort,
 } from "@openclinxr/scenario-runtime";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
@@ -166,7 +165,8 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
       return context.json({ error: "invalid_exam_form" }, 400);
     }
 
-    return context.json(evaluateScenarioVersionDrift(body.form, [edChestPainScenario]));
+    const pool = await buildExamAssemblyScenarioPool(persistence);
+    return context.json(evaluateScenarioVersionDrift(body.form, pool));
   });
 
   // Authored scenario persistence (control-plane). Registered after literal

@@ -69,7 +69,8 @@ export async function buildExamAssemblyScenarioPool(
       pool.push(fixture);
     }
   }
-  for (const scenario of approvedAuthored) {
+  // The map keeps each id at its first place in persistence order, with its newest approved version.
+  for (const scenario of authoredById.values()) {
     if (!fixtureIds.has(scenario.scenarioId)) {
       pool.push(scenario);
     }
