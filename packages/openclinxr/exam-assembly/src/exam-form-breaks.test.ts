@@ -207,6 +207,9 @@ describe("exam-form break phases", () => {
     expect(run.currentPhase.kind).toBe("break");
 
     const serialized = JSON.stringify(run);
+    const legacy = JSON.stringify({ ...run, breakPhaseTransitions: undefined });
+    expect(resumeExamFormRun(legacy).breakPhaseTransitions).toEqual([]);
+
     const resumed = resumeExamFormRun(serialized, station2!.timing.note.endsAtSecond + 10);
     expect(resumed.examRunId).toBe("exam_run_resume_break");
     expect(resumed.examEquivalenceGate).toBe(false);
@@ -221,6 +224,13 @@ describe("exam-form break phases", () => {
       recordedAtIso: "2026-09-04T14:00:00.000Z",
     });
     expect(completed.breakPhaseTransitions).toHaveLength(2);
+    const ends = completed.breakPhaseTransitions.filter((event) => event.eventType === "break.ended");
+    expect(ends).toEqual([expect.objectContaining({ examRunId: run.examRunId, afterStationOrder: 2 })]);
+
+    const foreignEnd = { ...ends[0], examRunId: "another_run" };
+    const corrupted = JSON.stringify({ ...run, breakPhaseTransitions: [...run.breakPhaseTransitions, foreignEnd] });
+    expect(() => resumeExamFormRun(corrupted)).toThrow(/break transition examRunId mismatch/);
+
     expect(currentExamFormRunStation(completed)?.stationOrder).toBe(3);
     expect(completed.queue.stationQueue[2]?.timing.encounter.startsAtSecond).toBeGreaterThan(
       completed.queue.breakWindows[0]!.endsAtSecond - completed.queue.stationQueue[2]!.timing.doorway.durationSeconds,

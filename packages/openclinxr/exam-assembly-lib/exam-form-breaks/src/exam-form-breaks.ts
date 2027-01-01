@@ -208,6 +208,10 @@ function parseExamFormRunState(serialized: string): ExamFormRunState {
     ? parsed["breakPhaseTransitions"].filter(isBreakPhaseTransition)
     : [];
 
+  if (breakPhaseTransitions.some((event) => event.examRunId !== parsed["examRunId"])) {
+    throw new Error("OpenClinXR exam form run: break transition examRunId mismatch");
+  }
+
   const run = parsed as unknown as ExamFormRunState;
   return {
     ...run,
