@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -244,7 +244,10 @@ describe("test:touched reads package imports from source", () => {
       writeFileSync(join(dir, "packages/a/src/direct.test.ts"), `import { a } from "./a.js";\n`);
       git(dir, ["init", "-b", "main"]);
       git(dir, ["add", "."]);
+      // A real monitor can block indefinitely in a linked worktree. Record calls instead.
+      git(dir, ["config", "core.fsmonitor", "touch monitor-called && echo"]);
       expect(testsOutsideUnitList("packages/a", ["src/touched.test.ts"], dir)).toEqual(["src/blender.test.ts"]);
+      expect(existsSync(join(dir, "monitor-called"))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
