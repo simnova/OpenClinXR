@@ -45,6 +45,33 @@ describe("exam assembly", () => {
     expect(form.coverage.coveredTraceTags).toEqual(edChestPainScenario.requiredTraceTags);
   });
 
+  it("requires trace tags at the assigned station even with complete form coverage and reversed slots", () => {
+    const pilot = singleStationPilotBlueprint();
+    const first = { ...edChestPainScenario, requiredTraceTags: ["ecg_request"] };
+    const second = { ...edChestPainScenario, scenarioId: "second_station", requiredTraceTags: ["teach_back"] };
+    const slot = pilot.stationSlots[0]!;
+    const blueprint = {
+      ...pilot,
+      requiredTraceTags: ["ecg_request", "teach_back"],
+      stationSlots: [
+        { ...slot, order: 2, slotId: "second", requiredTraceTags: ["teach_back"] },
+        { ...slot, order: 1, slotId: "first", requiredTraceTags: ["ecg_request"] },
+      ],
+    };
+
+    const swapped = assembleExamForm({ examFormId: "swapped", blueprint, scenarios: [second, first] });
+    expect(swapped.coverage.missingTraceTags).toEqual([]);
+    expect(swapped.assemblyIssues).toEqual([
+      "missing_station_trace_coverage:first:ecg_request",
+      "missing_station_trace_coverage:second:teach_back",
+    ]);
+    expect(swapped.status).toBe("coverage_incomplete");
+
+    const matched = assembleExamForm({ examFormId: "matched", blueprint, scenarios: [first, second] });
+    expect(matched.assemblyIssues).toEqual([]);
+    expect(matched.status).toBe("ready_for_review");
+  });
+
   it("marks forms with missing required coverage as incomplete", () => {
     const blueprint = {
       ...singleStationPilotBlueprint(),
