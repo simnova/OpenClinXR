@@ -54,7 +54,7 @@ export function createExamFormRun(input: CreateExamFormRunInput): ExamFormRunSta
 }
 
 export function startExamFormRun(run: ExamFormRunState, atFormSecond = 0): ExamFormRunState {
-  if (run.status === "blocked") {
+  if (run.status !== "not_started") {
     return run;
   }
   if (run.queue.stationQueue.length === 0) {
