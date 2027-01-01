@@ -1,4 +1,5 @@
 import { createEdChestPainLocalLearnerRuntimeAssetBundle, type LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
+import { createStep2CsStyleSeedBlueprint } from "@openclinxr/exam-assembly";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
 import {
@@ -53,6 +54,34 @@ import {
 } from "@openclinxr/xr-runtime-state";
 
 describe("XR runtime state", () => {
+  it("includes the occupied break in the form clock total throughout the run", () => {
+    const scenarios = [edChestPainScenario, edChestPainScenario];
+    const blueprint = createStep2CsStyleSeedBlueprint(scenarios);
+    let run = createMultiStationExamRuntime({
+      examRunId: "exam_run_ui_xr_break",
+      scenarios,
+      blueprint: {
+        ...blueprint,
+        timing: { ...blueprint.timing, breakAfterStationOrders: [1], breakSeconds: 60 },
+      },
+    });
+    expect(formatExamFormRunClock(run)).toMatchObject({ remaining: "53:00", total: "53:00" });
+
+    run = advanceExamFormRunStation(run, {
+      phase: "complete",
+      noteSubmitted: true,
+      advanceReason: "patient_note_submitted_advancing",
+      endedAtFormSecond: 1560,
+      recordedAtIso: "2026-08-03T12:00:00.000Z",
+    });
+    run = tickExamFormRunClock(run, 1590);
+    expect(formatExamFormRunClock(run)).toMatchObject({
+      elapsed: "26:30",
+      remaining: "26:30",
+      total: "53:00",
+    });
+  });
+
   it("creates multi-station exam runtime from blueprint assembly with form clock and station outcomes", async () => {
     let run = createMultiStationExamRuntime({
       examRunId: "exam_run_ui_xr_multi_001",
@@ -74,6 +103,8 @@ describe("XR runtime state", () => {
     expect(formatExamFormRunClock(run)).toMatchObject({
       formElapsedSecond: 100,
       elapsed: "01:40",
+      remaining: "50:20",
+      total: "52:00",
     });
 
     run = advanceExamFormRunStation(run, {
