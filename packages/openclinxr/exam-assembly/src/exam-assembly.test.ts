@@ -1,7 +1,7 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";
-import { advanceExamFormRunStation, assembleExamForm, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamStationRunQueue, createExamStationRunQueueSnapshot, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, evaluateBlueprintScenarioReadiness, evaluateScenarioVersionDrift, nextExamFormRunStation, persistExamStationRunQueueSnapshot, selectExamStationScenarios, startExamFormRun, tickExamFormRunClock, type ExamAssemblyPersistenceSink, type ExamStationRunQueueSnapshot } from "@openclinxr/exam-assembly";
+import { advanceExamFormRunStation, assembleExamForm, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamStationRunQueue, createExamStationRunQueueSnapshot, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, evaluateBlueprintScenarioReadiness, evaluateScenarioVersionDrift, nextExamFormRunStation, parseExamStationRunQueueScenarioIds, persistExamStationRunQueueSnapshot, selectExamStationScenarios, startExamFormRun, tickExamFormRunClock, type ExamAssemblyPersistenceSink, type ExamStationRunQueueSnapshot } from "@openclinxr/exam-assembly";
 
 describe("exam assembly", () => {
   // Single-station pilot: pass a one-scenario list so selection yields exactly one slot.
@@ -519,6 +519,30 @@ describe("the station queue parser is bound to the producer (#53)", () => {
     // The producer's own return value — not a literal shaped like today's response.
     const parsed = parse!(queue);
     expect(parsed).toContain(edChestPainScenario.scenarioId);
+  });
+});
+
+describe("parseExamStationRunQueueScenarioIds", () => {
+  it.each([
+    { row: null },
+    { row: "invalid" },
+    { row: [] },
+    { row: {} },
+    { row: { scenarioId: 42 } },
+    { row: { scenarioId: "" } },
+    { row: { scenarioId: " \t " } },
+  ])("rejects the whole queue for malformed middle row $row", ({ row }) => {
+    const stationQueue = [{ scenarioId: "first" }, row, { scenarioId: "last" }];
+    expect(() => parseExamStationRunQueueScenarioIds({ stationQueue })).toThrow();
+  });
+
+  it("skips explicit null IDs and preserves station order", () => {
+    const stationQueue = [{ scenarioId: "z" }, { scenarioId: null }, { scenarioId: "a" }];
+    expect(parseExamStationRunQueueScenarioIds({ stationQueue })).toEqual(["z", "a"]);
+  });
+
+  it("accepts an empty queue", () => {
+    expect(parseExamStationRunQueueScenarioIds({ stationQueue: [] })).toEqual([]);
   });
 });
 

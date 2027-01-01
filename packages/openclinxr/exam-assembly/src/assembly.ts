@@ -247,12 +247,13 @@ export function parseExamStationRunQueueScenarioIds(body: unknown): string[] {
     );
   }
   const ids: string[] = [];
-  for (const entry of body["stationQueue"] as unknown[]) {
-    if (!isPlainRecord(entry)) continue;
-    const scenarioId = entry["scenarioId"];
-    if (typeof scenarioId === "string" && scenarioId.length > 0) {
-      ids.push(scenarioId);
+  for (const [index, entry] of (body["stationQueue"] as unknown[]).entries()) {
+    const scenarioId = isPlainRecord(entry) ? entry["scenarioId"] : undefined;
+    if (scenarioId === null) continue;
+    if (typeof scenarioId !== "string" || scenarioId.trim().length === 0) {
+      throw new Error(`OpenClinXR exam station run queue: expected stationQueue[${index}].scenarioId to be a non-blank string or null`);
     }
+    ids.push(scenarioId);
   }
   return ids;
 }
