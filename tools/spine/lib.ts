@@ -576,6 +576,8 @@ export type Check = {
   name: string;
   /** What goes wrong for a learner, faculty or the factory if this check is missing. */
   risk: string;
+  /** Set while the check only reports: until when. Its failures are shown as REPORTED and block nothing. */
+  reportOnlyUntil?: string;
   run: () => Promise<void>;
   plant: () => Promise<void>;
 };

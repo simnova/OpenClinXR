@@ -280,14 +280,14 @@ Progress on `main` can appear as a CI job summary: "Golden path: 3 of 9 scenario
 
 ## 10. CI and caching
 
-- A separate `golden-path` workflow, outside the Vitest unit run and the spine, so existing gates are unchanged.
+- A separate `golden-path` workflow, outside the Vitest unit run. It runs one spine check, `golden-path`, which also runs before each push (Patrick, 2026-12-31). Until phase 3 that check only reports: it sets `reportOnlyUntil`, so a failure is shown as REPORTED and blocks neither the push nor the merge.
 - Two lanes:
   - **Protocol and admin lane**: builds the API and ui-admin, runs everything except `@visual`. Target under 4 minutes.
   - **`@visual` lane**: builds ui-xr (its Turbo build is uncached by design) and runs the browser room checks. Runs on `main`, and on pull requests that touch ui-xr or `xr-*`.
 - Pull-request selection reuses the spine's changed-file relevance approach (`relevanceForTargets`) rather than Turbo `--affected` through declared dependencies. Pushes to `main` always run both lanes.
 - The suite is not a Turbo task, so Turbo caching does not apply to its results; the builds it needs use the normal Turbo cache. Cache entries follow `ci.yml`: restored on every run, saved only on pushes to `main`.
 - The job fails on failed assertions, undefined or ambiguous steps, and regressions against the last `main` progress artifact. Pending scenarios alone do not fail it.
-- Browser work takes the existing compute-slot lease. Hooks, spine checks and CI gates stay as they are.
+- Browser work takes the existing compute-slot lease. Other hooks, spine checks and CI gates stay as they are.
 
 ## 11. Handling nondeterministic AI dialogue
 

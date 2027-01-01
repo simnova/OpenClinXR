@@ -23,7 +23,7 @@ import { unitCheck } from "./checks/unit.js";
 import { workflowsCheck } from "./checks/workflows.js";
 import { join } from "node:path";
 import { affectedContext, type Check, REPO, workspacePackagesOrEmpty } from "./lib.js";
-import { checkCaptureStorage, emitReport, formatPassLine, newCheckCapture, type CheckOutcome } from "./report.js";
+import { checkCaptureStorage, emitReport, formatErrorLine, formatPassLine, newCheckCapture, outcomeOfError, type CheckOutcome } from "./report.js";
 import {
   checksForList,
   checksForShard,
@@ -211,11 +211,10 @@ async function main(): Promise<void> {
       outcomes.push(outcome);
       console.log(formatPassLine(outcome));
     } catch (error) {
-      const message = String(error);
-      const failureOutcome: CheckOutcome = { name: check.name, ok: false, durationMs: Date.now() - start, error: message, ...captured() };
-      outcomes.push(failureOutcome);
+      const outcome: CheckOutcome = { ...outcomeOfError(check, error, Date.now() - start), ...captured() };
+      outcomes.push(outcome);
       // One FAIL line only: the short report at the end carries the detail.
-      console.log(`${check.name} FAIL ${(failureOutcome.durationMs / 1000).toFixed(1)}s :: ${message.split("\n")[0] ?? message}`);
+      console.log(formatErrorLine(outcome));
     }
   }
   reportIfFailed(outcomes);

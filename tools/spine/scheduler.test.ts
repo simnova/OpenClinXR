@@ -232,7 +232,7 @@ describe("runScheduledChecks", () => {
   it("logs start lines and the same PASS/FAIL line shape as the sequential loop", async () => {
     const lines: string[] = [];
     const checks = [fakeCheck("unit", { delayMs: 1 }), fakeCheck("actor", { delayMs: 1, fail: true })];
-    await runScheduledChecks(checks, { concurrency: 2, cpuCount: 16, log: (line) => lines.push(line) });
+    await runScheduledChecks(checks, { concurrency: 2, cpuCount: 16, log: (text) => lines.push(text) });
     expect(lines).toContain("spine: start unit");
     expect(lines).toContain("spine: start actor");
     expect(lines.some((line) => /^unit PASS \d+\.\ds$/.test(line))).toBe(true);
@@ -442,5 +442,31 @@ describe("CI shards (--shard / --checks)", () => {
     // Both CI shards already build first, so prepending never changes them.
     expect(withBuildIfNeeded(checksForShard("unit") ?? [])).toEqual(["build", "typecheck", "unit"]);
     expect(withBuildIfNeeded(checksForShard("suite") ?? [])[0]).toBe("build");
+  });
+});
+
+describe("a report-only check", () => {
+  const reporting: RunnableCheck = { ...fakeCheck("golden-path", { fail: true }), reportOnlyUntil: "phase 3" };
+
+  it("shows its failure, blocks nothing and is not counted as passed", async () => {
+    const lines: string[] = [];
+    const results = await runScheduledChecks([fakeCheck("build"), reporting], { ...quiet, concurrency: 2, log: (text) => lines.push(text) });
+    expect(exitCodeForResults(results)).toBe(0);
+    const line = lines.find((entry) => entry.startsWith("golden-path "));
+    expect(line).toMatch(/^golden-path REPORTED .*boom-golden-path[\s\S]*blocks nothing until phase 3/);
+    const summary = formatSummary(results, 1000);
+    expect(summary).toContain("passed=1 failed=0 reported=1");
+    expect(summary).toMatch(/spine summary golden-path REPORTED .*boom-golden-path/);
+  });
+
+  it("leaves another check's failure blocking", async () => {
+    const results = await runScheduledChecks([reporting, fakeCheck("unit", { fail: true })], { ...quiet, concurrency: 2 });
+    expect(exitCodeForResults(results)).toBe(1);
+    expect(formatSummary(results, 1000)).toContain("failed checks: unit");
+  });
+
+  it("is a plain pass when nothing is wrong", async () => {
+    const results = await runScheduledChecks([{ ...fakeCheck("golden-path"), reportOnlyUntil: "phase 3" }], { ...quiet, concurrency: 2 });
+    expect(formatSummary(results, 1000)).toContain("golden-path PASS");
   });
 });

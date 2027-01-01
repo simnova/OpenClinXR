@@ -37,9 +37,12 @@ export type Failure = {
 
 export type CheckOutcome = {
   name: string;
+  /** False only for a failure that blocks. */
   ok: boolean;
   durationMs: number;
   error?: string;
+  /** A failure that blocks nothing, because the check only reports for now. */
+  reported?: string;
   turboCached?: number;
   turboTotal?: number;
   /** Full output of every command the check ran, when captured (see lib.runCmd). */
@@ -88,6 +91,26 @@ export function parseTurboCacheStats(output: string): { cached: number; total: n
 }
 
 /** One line for a passing check: name, time, and Turbo cache reuse when it ran Turbo. */
+/** The result of a check that threw: a blocking failure, or a report while the check is report-only. */
+export function outcomeOfError(check: { name: string; reportOnlyUntil?: string }, error: unknown, durationMs: number): CheckOutcome {
+  const message = String(error);
+  if (check.reportOnlyUntil === undefined) return { name: check.name, ok: false, durationMs, error: message };
+  return { name: check.name, ok: true, durationMs, reported: `${message}\n(blocks nothing until ${check.reportOnlyUntil})` };
+}
+
+/** PASS, FAIL or REPORTED, so a report-only failure never reads as a pass. */
+export function outcomeStatus(outcome: CheckOutcome): "PASS" | "FAIL" | "REPORTED" {
+  if (!outcome.ok) return "FAIL";
+  return outcome.reported === undefined ? "PASS" : "REPORTED";
+}
+
+/** The line for a check that threw. A report shows its whole message, as no failure report follows it. */
+export function formatErrorLine(outcome: CheckOutcome): string {
+  const message = outcome.error ?? outcome.reported ?? "failed";
+  const text = outcome.ok ? message : message.split("\n")[0];
+  return `${outcome.name} ${outcomeStatus(outcome)} ${(outcome.durationMs / 1000).toFixed(1)}s :: ${text}`;
+}
+
 export function formatPassLine(outcome: CheckOutcome): string {
   const base = `${outcome.name} PASS ${(outcome.durationMs / 1000).toFixed(1)}s`;
   if (outcome.turboTotal !== undefined && outcome.turboTotal > 0) {
@@ -638,7 +661,7 @@ function writeFullLog(outcomes: readonly CheckOutcome[], logDir: string): string
   mkdirSync(logDir, { recursive: true });
   const path = join(logDir, "spine.log");
   const sections = outcomes.map((outcome) => {
-    const head = `===== ${outcome.name} ${outcome.ok ? "PASS" : "FAIL"} ${(outcome.durationMs / 1000).toFixed(1)}s =====`;
+    const head = `===== ${outcome.name} ${outcomeStatus(outcome)} ${(outcome.durationMs / 1000).toFixed(1)}s =====`;
     const parts = [head];
     if (outcome.error !== undefined) parts.push(`--- check error ---\n${outcome.error}`);
     if (outcome.fullOutput !== undefined && outcome.fullOutput.length > 0) parts.push(`--- command output ---\n${outcome.fullOutput}`);
