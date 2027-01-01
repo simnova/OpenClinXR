@@ -1,3 +1,7 @@
+import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
+import { createExamStationRunQueue, selectExamStationScenarios, type ExamBlueprint } from "@openclinxr/exam-assembly";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { signAuthToken } from "../../test/test-auth-token.js";
 import { ApiApplication, registerExamRoutes, type ApiPersistenceSink } from "@openclinxr/rest";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
@@ -71,4 +75,33 @@ describe("GET station run queue coverage facts", () => {
       edChestPainScenario.governance.safetyCriticalTraceTags,
     );
   });
+});
+
+it("keeps the selected cases and activation blockers in blueprint order for live and saved queues", async () => {
+  const saved: unknown[] = [];
+  const { app } = compose({
+    saveStationRunQueueSnapshot: (record) => {
+      saved.push(record);
+    },
+  });
+  const blueprintResponse = await app.request(routeById("step2cs-seed-exam-blueprint").path);
+  expect(blueprintResponse.status).toBe(200);
+  const blueprint = (await blueprintResponse.json()) as ExamBlueprint;
+  const selected = selectExamStationScenarios(scenarioBank);
+  const expected = createExamStationRunQueue(blueprint, selected);
+
+  const live = await app.request(QUEUE_PATH);
+  expect(live.status).toBe(200);
+  expect(await live.json()).toEqual(expected);
+
+  const faculty = signAuthToken({ identity: { subject: "faculty_1", role: "faculty" }, secret: DEFAULT_DEV_AUTH_SECRET });
+  const response = await app.request(routeById("create-step2cs-seed-station-run-queue-snapshot").path, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${faculty}` },
+    body: "{}",
+  });
+  expect(response.status).toBe(201);
+  const snapshot = await response.json();
+  expect(snapshot).toMatchObject({ queue: expected });
+  expect(saved).toEqual([snapshot]);
 });
