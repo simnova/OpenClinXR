@@ -1846,7 +1846,7 @@ function scanPaidProviderBoundary(): PaidProviderBoundaryInput {
 
   return {
     manifestDependencies: workspacePackageDependencyReferences([...paidCloudProviderDependencies]),
-    sourceReferences: paidCloudProviderDependencies.flatMap((dependency) => sourceImportReferences(dependency, policyTextFiles)),
+    sourceReferences: sourceImportReferences(paidCloudProviderDependencies, policyTextFiles),
     envKeyReferences: findEnvKeyReferences(policyTextFiles, [...paidCloudProviderEnvKeys]),
   };
 }
@@ -1891,9 +1891,12 @@ function isAllowedMongoMemoryServerSource(filePath: string): boolean {
   ].some((pattern) => pattern.test(filePath));
 }
 
-function sourceImportReferences(specifier: string, files = [...sourceFilesUnder("apps"), ...sourceFilesUnder("packages")]): SourceImportReference[] {
+function sourceImportReferences(specifier: string | readonly string[], files = [...sourceFilesUnder("apps"), ...sourceFilesUnder("packages")]): SourceImportReference[] {
+  // Scan each file once even when the boundary covers multiple SDKs.
+  const names = typeof specifier === "string" ? [specifier] : specifier;
+  const pattern = names.map(escapeRegExp).join("|");
   const importPattern = new RegExp(
-    `(?:from\\s+["'](${escapeRegExp(specifier)}(?:/[^"']*)?)["']|import\\s*\\(\\s*["'](${escapeRegExp(specifier)}(?:/[^"']*)?)["']\\s*\\))`,
+    `(?:from\\s+["']((?:${pattern})(?:/[^"']*)?)["']|import\\s*\\(\\s*["']((?:${pattern})(?:/[^"']*)?)["']\\s*\\))`,
     "g",
   );
 
@@ -1901,7 +1904,7 @@ function sourceImportReferences(specifier: string, files = [...sourceFilesUnder(
     const sourceText = readFileSync(join(workspaceRoot, filePath), "utf8");
     return [...sourceText.matchAll(importPattern)].map((match) => ({
       filePath,
-      specifier: match[1] ?? match[2] ?? specifier,
+      specifier: match[1] ?? match[2] ?? match[0],
     }));
   });
 }
