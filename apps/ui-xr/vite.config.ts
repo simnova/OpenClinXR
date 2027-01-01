@@ -5,19 +5,11 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { capacityIdentityPlugin, type OpenClinXrXrAppMetadata } from "./capacity-identity.js";
 
 type UiXrPackageJson = {
   name: string;
   version: string;
-};
-
-export type OpenClinXrXrAppMetadata = {
-  packageName: string;
-  version: string;
-  gitCommit: string;
-  buildTime: string;
-  mode: string;
-  capacitySourceHash: string;
 };
 
 const uiXrPackage = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as UiXrPackageJson;
@@ -118,31 +110,22 @@ export function resolveOpenClinXrXrGitCommit(): string {
   }
 }
 
-export function createOpenClinXrXrAppMetadata(mode: string): OpenClinXrXrAppMetadata {
+export function createOpenClinXrXrAppMetadata(mode: string, root = workspaceRoot): OpenClinXrXrAppMetadata {
   return {
     packageName: uiXrPackage.name,
     version: uiXrPackage.version,
     gitCommit: process.env['OPENCLINXR_BUILD_COMMIT'] ?? resolveOpenClinXrXrGitCommit(),
     buildTime: process.env['OPENCLINXR_BUILD_TIME'] ?? new Date().toISOString(),
     mode,
-    capacitySourceHash: resolveOpenClinXrCapacitySourceHash(),
+    capacitySourceHash: resolveOpenClinXrCapacitySourceHash(root),
   };
 }
 
 export default defineConfig(({ mode }) => {
-  buildCapacityPackage(workspaceRoot);
-  const appMetadata = createOpenClinXrXrAppMetadata(mode);
-
   return {
-    plugins: [openClinXrCapacityFingerprintPlugin(), {
-      name: "capacity-runtime-build-identity",
-      transformIndexHtml: () => [{ tag: "script", attrs: { id: "capacity-app-metadata", type: "application/json" }, children: JSON.stringify({ gitCommit: appMetadata.gitCommit, capacitySourceHash: appMetadata.capacitySourceHash }).replaceAll("<", "\\u003c"), injectTo: "head" }],
-    }, ...(process.env['OPENCLINXR_CAPACITY_TLS_PROXY'] === "1" ? [{ name: "capacity-tls-fixture-no-hmr-client", transformIndexHtml: { order: "post" as const, handler: (html: string) => html.replace(/<script type="module" src="\/@vite\/client"><\/script>/g, "") } }] : [])],
+    plugins: [openClinXrCapacityFingerprintPlugin(), capacityIdentityPlugin(workspaceRoot, mode, buildCapacityPackage, createOpenClinXrXrAppMetadata), ...(process.env['OPENCLINXR_CAPACITY_TLS_PROXY'] === "1" ? [{ name: "capacity-tls-fixture-no-hmr-client", transformIndexHtml: { order: "post" as const, handler: (html: string) => html.replace(/<script type="module" src="\/@vite\/client"><\/script>/g, "") } }] : [])],
     // The local TLS fixture proxies HTTP assets; it intentionally owns no Vite HMR socket.
     server: process.env['OPENCLINXR_CAPACITY_TLS_PROXY'] === "1" ? { hmr: false, ws: false } : {},
-    define: {
-      __OPENCLINXR_UI_XR_APP_METADATA__: JSON.stringify(appMetadata),
-    },
     build: {
       chunkSizeWarningLimit: openClinXrXrChunkSizeWarningLimitKb,
       rolldownOptions: {
