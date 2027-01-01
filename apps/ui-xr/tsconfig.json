@@ -11,6 +11,7 @@
   },
   "include": [
     "src/**/*.ts",
+    "capacity-identity.ts",
     "vite.config.ts"
   ],
   "references": [
