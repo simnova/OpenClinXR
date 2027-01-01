@@ -25,6 +25,7 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/ci-why.test.ts",
   "tools/spine/scheduler.test.ts",
   "tools/spine/checks/python.test.ts",
+  "tools/spine/checks/golden-path.test.ts",
   "tools/spine/checks/architecture.test.ts",
   "tools/spine/checks/audit.test.ts",
   "tools/spine/checks/hosted-api.test.ts",

@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { faults, GOLDEN_PATH_TRIGGER_PATHS, goldenPathCheck, isGoldenPathInput, readProgress, summaryLine } from "./golden-path.js";
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+
+type Step = Parameters<typeof readProgress>[0][number]["elements"] extends (infer E)[] | undefined ? E : never;
+function scenario(tag: string, statuses: string[], extra: Partial<Step> = {}): Step {
+  return {
+    name: `Scenario ${tag}`,
+    tags: [{ name: "@golden-path" }, { name: tag }],
+    steps: statuses.map((status, index) => ({ keyword: "When ", name: `step ${index + 1}`, result: { status } })),
+    ...extra,
+  };
+}
+
+describe("golden-path progress", () => {
+  it("reports how far each scenario got and where the next one stops", () => {
+    const scenarios = readProgress([
+      { elements: [scenario("@GP-01", ["passed", "passed"]), scenario("@GP-02", ["passed", "pending", "skipped"])] },
+      { elements: [scenario("@GP-R1", ["pending", "skipped"])] },
+    ]);
+    expect(scenarios.map(({ id, status, stepsPassed, stoppedAt }) => [id, status, stepsPassed, stoppedAt])).toEqual([
+      ["GP-01", "passed", 2, undefined],
+      ["GP-02", "pending", 1, "When step 2"],
+      ["GP-R1", "pending", 0, "When step 1"],
+    ]);
+    expect(faults(scenarios)).toEqual([]);
+    expect(summaryLine(scenarios)).toBe('Golden path: 1 of 3 scenarios pass, 2 pending, 0 failed; next: GP-02 stops at "When step 2"');
+  });
+
+  it.each(["undefined", "ambiguous", "failed"])("counts a step that is %s as a fault, even after a pending one", (status) => {
+    const scenarios = readProgress([{ elements: [scenario("@GP-03", ["pending", status])] }]);
+    expect(scenarios[0]?.status).toBe("failed");
+    expect(faults(scenarios)).toEqual([`GP-03 ${status}: When step 2`]);
+  });
+
+  it("leaves hooks out unless one fails", () => {
+    const hook = (status: string) => ({ keyword: "Before", hidden: true, result: { status, error_message: "Error: no server\n  at x" } });
+    const passing = readProgress([{ elements: [scenario("@GP-04", [], { steps: [hook("passed")] })] }]);
+    expect(passing[0]).toMatchObject({ status: "pending", steps: [] });
+    const failing = readProgress([{ elements: [scenario("@GP-04", [], { steps: [hook("failed")] })] }]);
+    expect(faults(failing)).toEqual(["GP-04 failed: Before(hook) (Error: no server)"]);
+  });
+
+  it("refuses a run with no scenarios, a scenario without one id, and an id used twice", () => {
+    expect(() => readProgress([])).toThrow("no scenario ran");
+    expect(() => readProgress([{ elements: [scenario("@visual", ["passed"])] }])).toThrow("exactly one @GP- tag");
+    expect(() => readProgress([{ elements: [scenario("@GP-01", ["passed"]), scenario("@GP-01", ["passed"])] }])).toThrow(
+      "@GP-01 is on more than one scenario",
+    );
+  });
+});
+
+describe("golden-path check", () => {
+  it("only reports until phase 3", () => {
+    expect(goldenPathCheck.reportOnlyUntil).toBe("phase 3");
+  });
+
+  it("starts the workflow for the same files that start the check before a push", () => {
+    const workflow = parse(readFileSync(join(REPO_ROOT, ".github/workflows/golden-path.yml"), "utf8")) as {
+      on?: { pull_request?: { paths?: string[] } };
+    };
+    expect(workflow.on?.pull_request?.paths).toEqual([...GOLDEN_PATH_TRIGGER_PATHS]);
+    expect(isGoldenPathInput("tests/golden-path/src/steps/shared.steps.ts")).toBe(true);
+    expect(isGoldenPathInput("pnpm-lock.yaml")).toBe(true);
+    expect(isGoldenPathInput("tests/openclinxr/helpers/admin-serve.ts")).toBe(false);
+  });
+});

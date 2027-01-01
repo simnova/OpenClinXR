@@ -1,0 +1,6 @@
+{
+  // Separate from the tools' check: Serenity/JS changes the built-in Proxy type for every file checked with it.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "noEmit": true, "types": ["node"] },
+  "include": ["src/**/*.ts"]
+}

@@ -6,6 +6,7 @@ import { auditCheck } from "./checks/audit.js";
 import { buildCheck } from "./checks/build.js";
 import { examReviewCheck } from "./checks/exam-review.js";
 import { factoryTableCheck } from "./checks/factory-table.js";
+import { goldenPathCheck } from "./checks/golden-path.js";
 import { hygieneCheck } from "./checks/hygiene.js";
 import { hostedApiCheck } from "./checks/hosted-api.js";
 import { integrationCheck } from "./checks/integration.js";
@@ -68,6 +69,7 @@ const ALL: Check[] = [
   integrationCheck,
   hostedApiCheck,
   workflowsCheck,
+  goldenPathCheck,
 ];
 
 function usage(): never {

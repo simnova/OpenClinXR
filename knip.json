@@ -2,10 +2,12 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
+      "cucumber": "tests/golden-path/cucumber.mjs",
       "entry": [
         "**/vitest.config.ts",
         "apps/**/scripts/**/*.{ts,mjs,cjs}",
         "package.json",
+        "tests/golden-path/src/**/*.ts",
         "tools/**/*.test.mjs",
         "tools/**/*.test.ts",
         "tools/openclinxr/admin-replay-from-emission.ts",

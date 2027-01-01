@@ -1,0 +1,53 @@
+name: Golden Path
+
+# Serenity/JS acceptance suite (tests/golden-path). Report-only until phase 3:
+# the check shows failures as REPORTED and exits 0, and this is not a required check.
+on:
+  pull_request:
+    paths:
+      - "tests/golden-path/**"
+      - "tools/spine/**"
+      - ".github/workflows/golden-path.yml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: golden-path-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  golden-path:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Golden path
+        run: pnpm spine --only golden-path
+
+      - name: Upload progress
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-path-progress
+          path: .ci-logs/golden-path
+          include-hidden-files: true
+          if-no-files-found: ignore
