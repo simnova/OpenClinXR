@@ -29,7 +29,7 @@ const SNAP = {
 };
 const NOTE = "Chest pressure for two hours, radiating to the left arm.";
 
-type Outcome = "ack" | "invalid" | "timeout" | "late-timeout";
+type Outcome = "ack" | "invalid" | "timeout" | "late-timeout" | "late-reject";
 
 async function joined(outcomeFor: (text: string) => Outcome) {
   const parent = new FakeElement("div");
@@ -50,6 +50,9 @@ async function joined(outcomeFor: (text: string) => Outcome) {
         if (kind !== "note-submit") return { status: "reject", reason: "bad-topic", seq: 1 };
         const outcome = outcomeFor(String(payload["text"] ?? ""));
         if (outcome === "timeout") throw new Error("intent 1 timed out after 5000ms");
+        if (outcome === "late-reject") return new Promise((resolve) => {
+          lateFailures.push(() => resolve({ status: "reject", reason: "invalid-note", seq: 1 }));
+        });
         if (outcome === "late-timeout") return new Promise((_resolve, reject) => { lateFailures.push(() => reject(new Error("intent 2 timed out after 5000ms"))); });
         return outcome === "invalid" ? { status: "reject", reason: "invalid-note", seq: 1 } : { status: "ack", seq: 1, serverTs: 0, rttMs: 1 };
       },
@@ -64,6 +67,34 @@ let text = "";
 const NOT_SENT = "Note not sent: no reply from the room";
 
 describe("a note submit that gets no reply tells the learner it was not sent (C44)", () => {
+  it.each(["late-reject", "late-timeout", "invalid"] as const)("keeps A's %s out of B", async (failure) => {
+    text = "A";
+    const { el, snapshot, lateFailures } = await joined((t) => t === "A" ? failure : t === "" ? "invalid" : "ack");
+    snapshot({ ...SNAP, stationId: "A", phase: "note" });
+    el("room-note-submit").click();
+    await flush();
+    const refusal = el("room-refusal");
+    if (failure === "invalid") expect(refusal.textContent).toBe("Not accepted: invalid-note");
+
+    snapshot({ ...SNAP, stationId: "B", phase: "doorway" });
+    if (failure !== "invalid") {
+      expect(lateFailures).toHaveLength(1);
+      lateFailures[0]?.();
+    }
+    await flush();
+    expect(refusal.textContent).toBe("");
+
+    snapshot({ ...SNAP, stationId: "B", phase: "note" });
+    text = "";
+    el("room-note-submit").click();
+    await flush();
+    expect(refusal.textContent).toBe("Not accepted: invalid-note");
+    text = NOTE;
+    el("room-note-submit").click();
+    await flush();
+    expect(refusal.textContent).toBe("");
+  });
+
   it("a rejected submit promise shows the not-sent line and leaves the note status unchanged", async () => {
     text = "LOST";
     const { el, snapshot } = await joined((t) => (t === "LOST" ? "timeout" : "ack"));
@@ -125,7 +156,9 @@ describe("a note submit that gets no reply tells the learner it was not sent (C4
     snapshot({ ...SNAP, phase: "encounter" });
     await handle?.sendIntent("utterance-end", { topicTag: "x" });
     expect(el("room-refusal").textContent).toBe("Not accepted: bad-topic");
-    snapshot({ ...SNAP, phase: "note", noteStatus: "none", noteChars: 0 });
+    snapshot({ ...SNAP, stationId: "B", phase: "doorway" });
+    expect(el("room-refusal").textContent).toBe("Not accepted: bad-topic");
+    snapshot({ ...SNAP, stationId: "B", phase: "note", noteStatus: "none", noteChars: 0 });
     el("room-note-submit").click();
     await flush();
     expect(el("room-refusal").textContent).toBe("Not accepted: bad-topic");
