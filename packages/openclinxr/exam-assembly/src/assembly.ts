@@ -173,8 +173,9 @@ export function createExamTimingPlan(
 export function createExamStationRunQueue(
   blueprint: ExamBlueprint,
   scenarios: readonly Scenario[],
-  options: ExamFormTimingOptions = {},
+  options: ExamFormTimingOptions & { library?: readonly Scenario[] } = {},
 ): ExamStationRunQueue {
+  const library = options.library ?? scenarios;
   const timingPlan = createExamTimingPlan(blueprint, options);
   const scenarioBySlotOrder = new Map(scenarios.map((scenario, index) => [index + 1, scenario]));
   const picked: Scenario[] = [];
@@ -219,8 +220,8 @@ export function createExamStationRunQueue(
     canStartLearnerExam: stationQueue.every((station) => station.status === "activation_ready"),
     stationQueue,
     coverage: {
-      picked: summarizeExamFormCoverage(picked, scenarios.length),
-      library: summarizeExamFormCoverage(scenarios, scenarios.length),
+      picked: summarizeExamFormCoverage(picked, library.length),
+      library: summarizeExamFormCoverage(library, library.length),
     },
     breakCheckpoints: timingPlan.breakCheckpoints,
     breakWindows: timingPlan.breakWindows,

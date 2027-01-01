@@ -1,6 +1,12 @@
+import {
+  createStep2CsStyleSeedBlueprint,
+  evaluateBlueprintScenarioReadiness,
+  selectExamStationScenarios,
+} from "@openclinxr/exam-assembly";
 import { ApiApplication, registerExamRoutes, type ApiPersistenceSink } from "@openclinxr/rest";
 import { routeById } from "@openclinxr/rest/route-catalog";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 
@@ -34,6 +40,71 @@ async function stationQueue(persistence: ApiPersistenceSink): Promise<QueueStati
 }
 
 describe("GET station run queue coverage facts", () => {
+  it("serves and saves the selected cases in blueprint order when an authored case displaces a draft", async () => {
+    const authored: Scenario = {
+      ...edChestPainScenario,
+      scenarioId: "authored_queue_case",
+      title: "Authored queue case",
+      version: 7,
+    };
+    const pool = [...scenarioBank, authored];
+    const selected = selectExamStationScenarios(pool);
+    expect(selected).toHaveLength(12);
+    expect(selected).toContain(authored);
+    expect(pool.slice(0, 12).some((item) => item.status === "draft" && !selected.includes(item))).toBe(true);
+
+    const blueprint = createStep2CsStyleSeedBlueprint(pool);
+    const readiness = evaluateBlueprintScenarioReadiness(blueprint, selected);
+    const saved: unknown[] = [];
+    const { app } = compose({
+      listAuthoredScenarios: () => [authored],
+      saveStationRunQueueSnapshot: (record) => {
+        saved.push(record.queue);
+      },
+    });
+    const live = await app.request(QUEUE_PATH);
+    expect(live.status).toBe(200);
+    const queue = await live.json();
+    expect(queue).toMatchObject({
+      canStartLearnerExam: readiness.canAssembleReadyForm,
+      coverage: { picked: { candidateCount: pool.length }, library: { stationCount: pool.length } },
+      stationQueue: selected.map((item, index) => ({
+        slotId: blueprint.stationSlots[index]?.slotId,
+        scenarioId: item.scenarioId,
+        scenarioVersion: item.version,
+        label: item.title,
+        status: readiness.activationEligibleScenarioIds.includes(item.scenarioId)
+          ? "activation_ready"
+          : item.status === "approved" ? "governance_blocked" : "draft_blocked",
+      })),
+    });
+
+    const snapshot = await app.request(routeById("create-step2cs-seed-station-run-queue-snapshot").path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ snapshotId: "selected_cases" }),
+    });
+    expect(snapshot.status).toBe(201);
+    expect(await snapshot.json()).toMatchObject({ queue });
+    expect(saved).toEqual([queue]);
+  });
+
+  it("keeps short pools in fixture order and blocks startup for a remaining draft", async () => {
+    const remaining = scenarioBank.slice(0, 2);
+    const retired = scenarioBank.slice(2).map((item): Scenario => ({ ...item, status: "retired" }));
+    const { app } = compose({ listAuthoredScenarios: () => retired });
+    const response = await app.request(QUEUE_PATH);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      canStartLearnerExam: false,
+      stationQueue: remaining.map((item) => ({
+        scenarioId: item.scenarioId,
+        label: item.title,
+        status: item.status === "draft" ? "draft_blocked" : "activation_ready",
+      })),
+    });
+  });
+
   it("carries the shipped station 1 case's own facts, copied from its record", async () => {
     const stations = await stationQueue({});
 
