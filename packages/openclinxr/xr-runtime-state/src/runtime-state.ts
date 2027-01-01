@@ -3447,7 +3447,7 @@ export function formatExamFormRunClock(run: ExamFormRunState): {
   return {
     elapsed: formatStationClock(run.clock.formElapsedSecond),
     remaining: formatStationClock(run.clock.formRemainingSecond),
-    total: formatStationClock(run.clock.totalStationTimeSeconds),
+    total: formatStationClock(run.clock.totalFormTimeSeconds),
     formElapsedSecond: run.clock.formElapsedSecond,
     formRemainingSecond: run.clock.formRemainingSecond,
   };
