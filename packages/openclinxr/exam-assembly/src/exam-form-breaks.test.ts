@@ -274,6 +274,33 @@ describe("exam-form break phases", () => {
     expect(() => resumeExamFormRun(JSON.stringify({ examRunId: "x" }))).toThrow(/examEquivalenceGate/);
   });
 
+  it("requires an active station index during stations and occupied breaks", () => {
+    const started = startExamFormRun(createExamFormRun({
+      ...blueprintWithBreaks(2, [1]),
+      examRunId: "exam_run_resume_index",
+      examFormId: "form_resume_index",
+      breakDurationSeconds: STEP2CS_BREAK_SECONDS,
+    }));
+    const onBreak = completeStation(started, STATION_SECONDS);
+    expect(onBreak.currentPhase.kind).toBe("break");
+    const second = advanceExamFormRunBreak(onBreak, {
+      endedAtFormSecond: STATION_SECONDS + STEP2CS_BREAK_SECONDS,
+      recordedAtIso: "2026-09-04T12:10:00.000Z",
+    });
+
+    for (const run of [started, onBreak, second]) {
+      expect(resumeExamFormRun(JSON.stringify(run))).toEqual(run);
+      for (const currentStationIndex of [undefined, "1", -1, 0.5, 2, 3]) {
+        const snapshot = JSON.stringify({ ...run, currentStationIndex });
+        expect(() => resumeExamFormRun(snapshot)).toThrow(/currentStationIndex/);
+      }
+    }
+
+    const empty = { ...started, queue: { ...started.queue, stationQueue: [] } };
+    expect(() => resumeExamFormRun(JSON.stringify(empty))).toThrow(/currentStationIndex/);
+    expect(resumeExamFormRun(JSON.stringify({ ...empty, status: "blocked" })).status).toBe("blocked");
+  });
+
   it("rejects malformed station timing before rebuilding the clock and keeps intact elapsed accounting", () => {
     const { blueprint, scenarios } = blueprintWithBreaks(4, [2]);
     let run = createExamFormRun({
