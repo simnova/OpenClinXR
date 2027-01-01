@@ -92,7 +92,7 @@ export function advanceExamFormRunStation(
   run: ExamFormRunState,
   input: AdvanceExamFormRunStationInput,
 ): ExamFormRunState {
-  if (run.status === "blocked" || run.status === "complete") {
+  if (run.status !== "in_progress") {
     return run;
   }
   if (run.currentPhase.kind === "break") {

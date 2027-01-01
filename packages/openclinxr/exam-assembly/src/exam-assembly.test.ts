@@ -361,6 +361,35 @@ describe("exam assembly", () => {
     });
   });
 
+  it.each([1, 2])("ignores advancement before start for a run with %i station(s)", (count) => {
+    const scenarios = Array.from({ length: count }, () => edChestPainScenario);
+    const run = createExamFormRun({
+      examRunId: "exam_run_before_start",
+      examFormId: "form_before_start",
+      blueprint: createStep2CsStyleSeedBlueprint(scenarios),
+      scenarios,
+    });
+    const initialClock = { ...run.clock };
+    const note = {
+      phase: "complete",
+      noteSubmitted: true,
+      advanceReason: "patient_note_submitted_advancing",
+      endedAtFormSecond: 1560,
+    } as const;
+
+    const premature = advanceExamFormRunStation(run, note);
+    expect(premature).toBe(run);
+    expect(premature.status).toBe("not_started");
+    expect(premature.currentStationIndex).toBe(0);
+    expect(premature.clock).toEqual(initialClock);
+    expect(premature.stationOutcomes).toEqual([]);
+
+    const advanced = advanceExamFormRunStation(startExamFormRun(premature), note);
+    expect(advanced.stationOutcomes).toMatchObject([{ stationOrder: 1, noteSubmitted: true }]);
+    expect(advanced.status).toBe(count === 1 ? "complete" : "in_progress");
+    expect(advanced.currentStationIndex).toBe(count === 1 ? 0 : 1);
+  });
+
   it("drives multi-station form run: blueprint → assembleExamForm → queue → form clock → outcomes", () => {
     // Two activation-ready slots (same approved fixture twice) exercise sequencing without draft blockers.
     const stationA = edChestPainScenario;
