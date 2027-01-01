@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, REPO, relevanceForTargets, runCmd, tailOf, workspacePackagesOrEmpty } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, REPO, relevanceForTargets, runCmd, runTurboBuild, tailOf, workspacePackagesOrEmpty } from "../lib.js";
 import { passedFilesPerRun } from "../vitest-summary.js";
 
 /** The packages whose tests start a real MongoDB server, and the API whose start-up test uses one. */
@@ -34,6 +34,8 @@ export const integrationCheck: Check = {
     } else {
       logMode("integration", "full", ctx.globalReason ?? (ctx.badBase ? `unusable affected base ${ctx.badBase}` : "no affected base"));
     }
+    // The build check covers only what the change reaches, which can leave out the packages tested here.
+    await runTurboBuild([...DATABASE_PACKAGES], "integration");
     const result = await runCmd("pnpm", ["test:integration"], { timeoutMs: 600_000 });
     if (result.code !== 0) fail(`pnpm test:integration exited ${result.code}\n${tailOf(result.output, 60)}`);
     const passed = passedFilesPerRun(result.output).length;
