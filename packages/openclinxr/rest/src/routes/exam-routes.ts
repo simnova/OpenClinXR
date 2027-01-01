@@ -39,7 +39,8 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
 
   app.get(routeById("step2cs-seed-exam-blueprint-readiness").path, async (context) => {
     const pool = await buildExamAssemblyScenarioPool(persistence);
-    return context.json(evaluateBlueprintScenarioReadiness(createStep2CsStyleSeedBlueprint(pool), pool));
+    const selected = selectExamStationScenarios(pool);
+    return context.json(evaluateBlueprintScenarioReadiness(createStep2CsStyleSeedBlueprint(selected), selected));
   });
 
   app.get(routeById("step2cs-seed-exam-timing-plan").path, async (context) => {

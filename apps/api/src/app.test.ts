@@ -4337,7 +4337,7 @@ describe("OpenClinXR API shell", () => {
     const app = createApiApp();
     const blueprintResponse = await app.request("/exam-blueprints/step2cs-seed");
     const blueprint = await json(blueprintResponse) as {
-      stationSlots: Array<{ order: number; requiredEnvironmentIds: string[] }>;
+      stationSlots: Array<{ slotId: string; order: number; requiredEnvironmentIds: string[] }>;
       timing: { doorwaySeconds: number; encounterSeconds: number; noteSeconds: number; breakAfterStationOrders: number[] };
       requiredTraceTags: string[];
     };
@@ -4352,6 +4352,8 @@ describe("OpenClinXR API shell", () => {
     const readinessResponse = await app.request("/exam-blueprints/step2cs-seed/readiness");
     const readiness = await json(readinessResponse) as {
       canAssembleReadyForm: boolean;
+      consideredScenarioIds: string[];
+      stationCount: { required: number; candidate: number; activationEligible: number };
       activationEligibleScenarioIds: string[];
       blockedScenarioIds: Array<{ scenarioId: string; reason: string }>;
     };
@@ -4359,7 +4361,14 @@ describe("OpenClinXR API shell", () => {
     expect(readinessResponse.status).toBe(200);
     expect(readiness.canAssembleReadyForm).toBe(false);
     expect(readiness.activationEligibleScenarioIds).toEqual(["ed_chest_pain_priority_v1"]);
-    expect(readiness.blockedScenarioIds).toHaveLength(14);
+    expect(readiness.stationCount).toEqual({ required: 12, candidate: 12, activationEligible: 1 });
+    const selectedIds = blueprint.stationSlots.map((slot) => slot.slotId.replace(/^station_\d+_/, ""));
+    expect(readiness.consideredScenarioIds).toEqual(selectedIds);
+    expect(readiness.blockedScenarioIds).toEqual(
+      selectedIds
+        .filter((id) => !readiness.activationEligibleScenarioIds.includes(id))
+        .map((scenarioId) => ({ scenarioId, reason: "not_approved" })),
+    );
     expect(readiness.blockedScenarioIds).toContainEqual({ scenarioId: "clinic_abdominal_pain_interpreter_v1", reason: "not_approved" });
 
     const timingResponse = await app.request("/exam-blueprints/step2cs-seed/timing-plan");
