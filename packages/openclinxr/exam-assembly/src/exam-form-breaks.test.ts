@@ -40,6 +40,32 @@ function completeStation(
 }
 
 describe("exam-form break phases", () => {
+  it("honors the initial start time and ignores retries during a break, at station two and after completion", () => {
+    const fresh = createExamFormRun({
+      ...blueprintWithBreaks(2, [1]),
+      examRunId: "exam_run_start_retry",
+      examFormId: "form_start_retry",
+      breakDurationSeconds: STEP2CS_BREAK_SECONDS,
+    });
+    const started = startExamFormRun(fresh, 15);
+    expect(started.clock.formElapsedSecond).toBe(15);
+
+    const onBreak = completeStation(started, STATION_SECONDS);
+    expect(onBreak.currentPhase.kind).toBe("break");
+    expect(startExamFormRun(onBreak, 30)).toBe(onBreak);
+
+    const second = advanceExamFormRunBreak(onBreak, {
+      endedAtFormSecond: STATION_SECONDS + STEP2CS_BREAK_SECONDS,
+      recordedAtIso: "2026-09-04T12:10:00.000Z",
+    });
+    expect(currentExamFormRunStation(second)?.stationOrder).toBe(2);
+    expect(startExamFormRun(second, 30)).toBe(second);
+
+    const completed = completeStation(second, 2 * STATION_SECONDS + STEP2CS_BREAK_SECONDS, "2026-09-04T12:36:00.000Z");
+    expect(completed.status).toBe("complete");
+    expect(startExamFormRun(completed, 30)).toBe(completed);
+  });
+
   it("places occupied breaks after 3, 6, and 9 on the 12-station seed without shifting station-only time", () => {
     const plan = createExamTimingPlan(createStep2CsStyleSeedBlueprint(), {
       breakDurationSeconds: STEP2CS_BREAK_SECONDS,
