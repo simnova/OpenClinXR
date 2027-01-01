@@ -14,9 +14,12 @@ export const MEASURED_PYTHON: readonly { dir: string; test: string }[] = [
 /** The report named by `sonar.python.coverage.reportPaths` in sonar-project.properties. */
 export const PYTHON_COVERAGE_REPORT = "coverage/python.xml";
 
-/** mise owns the interpreter locally; CI installs the same minor with actions/setup-python. */
+/**
+ * mise owns the interpreter locally; CI installs the same minor with actions/setup-python.
+ * A hook can inherit mise's folders behind the system Python, so mise is told to put its own first.
+ */
 export function pythonCommand(): string[] {
-  return programPath("mise") === undefined ? ["python3"] : ["mise", "exec", "--", "python3"];
+  return programPath("mise") === undefined ? ["python3"] : ["env", "MISE_ACTIVATE_AGGRESSIVE=1", "mise", "exec", "--", "python3"];
 }
 
 /** The measured servers a change touches; all of them on a full run (`changed` undefined). */

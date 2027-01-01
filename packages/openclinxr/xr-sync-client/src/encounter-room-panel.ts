@@ -32,6 +32,12 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   let remaining: number = 0;
   let noteButton: UtteranceBoxElement | undefined;
   let noteStatus: UtteranceBoxElement | undefined;
+  let draftWarning: UtteranceBoxElement | undefined;
+  let noteAccepted = false;
+  const markNoteAccepted = (): void => {
+    noteAccepted = true;
+    if (draftWarning) draftWarning.textContent = "";
+  };
   let refusalFromNote = false;
   let settledDraft: string | null = "";
   let failedDraft: string | null = null;
@@ -71,10 +77,12 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
       if (phase !== "note") return;
       // Each click carries an id; a result older than one already applied is dropped, so out-of-order replies leave the newest submit's outcome.
       const id = ++submitSeq;
+      const epoch = draftEpoch;
       void note.submit(note.text()).then((result) => {
         if (id < settledSeq) return;
         settledSeq = id;
         if (result.status === "ack") {
+          if (epoch === draftEpoch) markNoteAccepted();
           if (refusalFromNote) { refusal.textContent = ""; refusalFromNote = false; }
         } else if (result.reason !== undefined) {
           showRefusal(result.reason, "note-submit");
@@ -93,6 +101,11 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
     status.textContent = "";
     noteBox.appendChild(submitButton);
     noteBox.appendChild(status);
+    draftWarning = box.doc.createElement("div");
+    draftWarning.id = "room-note-warning";
+    draftWarning.setAttribute?.("role", "alert");
+    draftWarning.textContent = "";
+    noteBox.appendChild(draftWarning);
     noteButton = submitButton;
     noteStatus = status;
     noteBoxElement = noteBox;
@@ -115,17 +128,18 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   const buttons = new Map<string, UtteranceBoxElement>();
   let lastOrder: string[] = [];
   const render = (snapshot: EncounterSnapshot): void => {
+    const stationChanged = snapshot.stationId !== lastStation;
+    if (stationChanged || (phase === "note" && snapshot.phase !== "note")) {
+      draftEpoch += 1;
+      settledDraft = "";
+      resetDraftRetry();
+      noteAccepted = false;
+      if (draftWarning) draftWarning.textContent = "";
+    }
     phase = snapshot.phase;
-    if (snapshot.stationId !== lastStation) {
+    if (stationChanged) {
       lastStation = snapshot.stationId;
       heldDoorwaySeconds = 0;
-      settledDraft = "";
-      resetDraftRetry();
-      draftEpoch += 1;
-    } else if (snapshot.phase !== "note" && settledDraft !== "") {
-      settledDraft = "";
-      resetDraftRetry();
-      draftEpoch += 1;
     }
     remaining = snapshot.phaseRemainingS ?? 0;
     if (phase === "doorway" && snapshot.stationStarted === false) {
@@ -190,6 +204,7 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
       const inWindow = phase === "note";
       noteButton.hidden = !inWindow;
       noteButton.disabled = !inWindow;
+      if (inWindow && snapshot.noteStatus === "submitted") markNoteAccepted();
       noteStatus.textContent = snapshot.noteStatus === "submitted" ? (snapshot.noteSource === "draft" ? `Note auto-collected at time end, ${snapshot.noteChars ?? 0} characters` : `Note accepted, ${snapshot.noteChars ?? 0} characters`) : "";
       if (note?.draft !== undefined && phase === "note" && !draftInFlight) {
         const current = note.text();
@@ -202,8 +217,12 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
             if (result.status === "ack") {
               settledDraft = current;
               resetDraftRetry();
+              if (draftWarning) draftWarning.textContent = "";
             } else if (result.status === "reject" && result.reason !== "draft-rate-limited") {
               settledDraft = current;
+              if (result.reason === "note-too-long" && !noteAccepted && note.text().length >= current.length && draftWarning) {
+                draftWarning.textContent = "Your note is too long to be auto-collected. Shorten it before time runs out.";
+              }
             } else {
               deferDraftRetry(current);
             }

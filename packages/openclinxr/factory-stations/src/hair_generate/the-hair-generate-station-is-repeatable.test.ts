@@ -17,8 +17,9 @@ import {
 } from "@openclinxr/factory-stations/hair-menu";
 
 /** The repo Python through mise; CI has no mise and puts the right python3 on PATH. */
-const PYTHON: readonly [string, ...string[]] =
-  spawnSync("mise", ["--version"]).error === undefined ? ["mise", "exec", "--", "python3"] : ["python3"];
+// Turbo can retain a system-first PATH without mise activation state. Resolve the pin directly.
+const PYTHON =
+  spawnSync("mise", ["--version"]).error === undefined ? execFileSync("mise", ["which", "python3"], { encoding: "utf8" }).trim() : "python3";
 
 /**
  * S1: strand hair as a repeatable factory station (`hair_generate`).
@@ -132,7 +133,7 @@ describe("hair_generate station (S1)", () => {
       "print(json.dumps(out))",
     ].join("\n");
     const input = HAIR_STYLE_MENU.map((e) => ({ id: e.id, description: e.description }));
-    const stdout = execFileSync(PYTHON[0], [...PYTHON.slice(1), "-c", script], {
+    const stdout = execFileSync(PYTHON, ["-c", script], {
       cwd: REPO,
       input: JSON.stringify(input),
       encoding: "utf8",
@@ -307,15 +308,15 @@ describe("hair_generate station (S1)", () => {
     const work = mkdtempSync(path.join(tmpdir(), `ch4-hair-stage-${process.pid}-`));
     try {
       const childRun = spawnSync(
-        PYTHON[0],
-        [...PYTHON.slice(1), stage, "prepare", "--glb", path.join(REPO, CHILD_GLB), "--work", work, "--groom-only", "--style-id", "ponytail-high"],
+        PYTHON,
+        [stage, "prepare", "--glb", path.join(REPO, CHILD_GLB), "--work", work, "--groom-only", "--style-id", "ponytail-high"],
         { cwd: REPO, encoding: "utf8", timeout: 300_000 },
       );
       expect(childRun.status, childRun.stderr).not.toBe(0);
       expect(childRun.stderr + childRun.stdout).toMatch(/high ponytail is not offered to a child-sized head/);
       const adultRun = spawnSync(
-        PYTHON[0],
-        [...PYTHON.slice(1), stage, "prepare", "--glb", path.join(REPO, NURSE_GLB), "--work", work, "--groom-only", "--style-id", "ponytail-high"],
+        PYTHON,
+        [stage, "prepare", "--glb", path.join(REPO, NURSE_GLB), "--work", work, "--groom-only", "--style-id", "ponytail-high"],
         { cwd: REPO, encoding: "utf8", timeout: 300_000 },
       );
       expect(adultRun.status, adultRun.stderr).toBe(0);
@@ -579,7 +580,7 @@ describe("hair_generate station (S1)", () => {
     try {
       const run = (glb: string, extra: string[] = []) =>
         JSON.parse(
-          execFileSync(PYTHON[0], [...PYTHON.slice(1), stage, "prepare", "--glb", path.join(REPO, glb), "--work", work, ...extra], {
+          execFileSync(PYTHON, [stage, "prepare", "--glb", path.join(REPO, glb), "--work", work, ...extra], {
             cwd: REPO,
             encoding: "utf8",
             timeout: 300_000,
@@ -646,8 +647,8 @@ describe("stage.py cxrhair rescale (S1)", () => {
     const work = mkdtempSync(path.join(tmpdir(), `s1-hair-rescale-${process.pid}-`));
     try {
       const stdout = execFileSync(
-        PYTHON[0],
-        [...PYTHON.slice(1), "-c", script, stageDir, path.join(REPO, "tools/openclinxr/asset-pipeline/hair/hairbox"), path.join(work, "tiny.cxrhair")],
+        PYTHON,
+        ["-c", script, stageDir, path.join(REPO, "tools/openclinxr/asset-pipeline/hair/hairbox"), path.join(work, "tiny.cxrhair")],
         { cwd: REPO, encoding: "utf8", timeout: 180_000 },
       );
       const got = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
@@ -708,8 +709,8 @@ describe("stage.py finish generation scale (S1b)", () => {
     const work = mkdtempSync(path.join(tmpdir(), `s1b-hair-finish-${process.pid}-`));
     try {
       const stdout = execFileSync(
-        PYTHON[0],
-        [...PYTHON.slice(1), "-c", script, stageDir, path.join(REPO, "tools/openclinxr/asset-pipeline/hair/hairbox"), path.join(REPO, CHILD_GLB), work],
+        PYTHON,
+        ["-c", script, stageDir, path.join(REPO, "tools/openclinxr/asset-pipeline/hair/hairbox"), path.join(REPO, CHILD_GLB), work],
         { cwd: REPO, encoding: "utf8", timeout: 300_000 },
       );
       const got = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
