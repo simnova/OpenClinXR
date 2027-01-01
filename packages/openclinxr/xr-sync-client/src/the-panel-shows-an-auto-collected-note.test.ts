@@ -202,6 +202,84 @@ describe("the panel sends the unsubmitted note as a draft and shows the auto-col
     expect(el("room-note-status").textContent).toBe("");
   });
 
+  it("warns until the oversized draft is corrected, even after a valid draft", async () => {
+    text = NOTE;
+    const { drafts, el, snapshot } = await joined((call) => call === 2 ? "too-long" : "ack");
+    await snapshot(SNAP);
+    const warning = el("room-note-warning");
+    expect(warning.textContent).toBe("");
+    text = NOTE.repeat(200);
+    await snapshot(SNAP);
+    expect(warning.textContent).toMatch(/too long to be auto-collected.*shorten.*before time/i);
+    await snapshot({ ...SNAP, phaseRemainingS: 99 });
+    expect(warning.textContent).toContain("Shorten");
+    expect(el("room-refusal").textContent).toBe("");
+    expect(drafts).toEqual([NOTE, text]);
+    text = NOTE;
+    await snapshot(SNAP);
+    expect(warning.textContent).toBe("");
+    expect(drafts).toEqual([NOTE, NOTE.repeat(200), NOTE]);
+  });
+
+  it("keeps the warning up while the learner types past the limit, and shows it even if every reply is late", async () => {
+    text = NOTE.repeat(200);
+    const { el, pendingResolvers, snapshot } = await joined(() => "pending");
+    const warning = el("room-note-warning");
+    await snapshot(SNAP);
+    for (let turn = 0; turn < 3; turn += 1) {
+      text += " more";
+      pendingResolvers[turn]?.({ status: "reject", reason: "note-too-long", seq: 1 });
+      await flush();
+      expect(warning.textContent).toContain("Shorten");
+      await snapshot(SNAP);
+      expect(warning.textContent).toContain("Shorten");
+    }
+  });
+
+  it("warns only when the note is too long", async () => {
+    text = NOTE;
+    const { el, snapshot } = await joined(() => "invalid");
+    await snapshot(SNAP);
+    expect(el("room-note-warning").textContent).toBe("");
+  });
+
+  it("warns at the next station after an accepted note", async () => {
+    text = NOTE.repeat(200);
+    const { el, snapshot } = await joined(() => "too-long");
+    await snapshot({ ...SNAP, noteStatus: "submitted", noteChars: 12 });
+    expect(el("room-note-warning").textContent).toBe("");
+    await snapshot({ ...SNAP, stationId: "next" });
+    expect(el("room-note-warning").textContent).toContain("Shorten");
+  });
+
+  it.each(["edit", "submission", "phase exit", "station change"])("ignores a late oversized reply after %s", async (change) => {
+    text = NOTE.repeat(200);
+    const { el, pendingResolvers, snapshot } = await joined(() => "pending");
+    await snapshot(SNAP);
+    if (change === "edit") text = NOTE;
+    if (change === "submission") await snapshot({ ...SNAP, noteStatus: "submitted", noteChars: 12 });
+    if (change === "phase exit") {
+      await snapshot({ ...SNAP, phase: "closed" });
+      await snapshot(SNAP);
+    }
+    if (change === "station change") await snapshot({ ...SNAP, stationId: "next" });
+    pendingResolvers[0]?.({ status: "reject", reason: "note-too-long", seq: 1 });
+    await flush();
+    expect(el("room-note-warning").textContent).toBe("");
+    if (change === "submission") expect(el("room-note-status").textContent).toBe("Note accepted, 12 characters");
+  });
+
+  it("clears the warning on submission, phase exit or station change", async () => {
+    for (const next of [{ noteStatus: "submitted" }, { phase: "closed" }, { stationId: "next" }]) {
+      text = NOTE.repeat(200);
+      const { el, snapshot } = await joined((call) => call === 1 ? "too-long" : "ack");
+      await snapshot(SNAP);
+      expect(el("room-note-warning").textContent).toContain("Shorten");
+      await snapshot({ ...SNAP, ...next });
+      expect(el("room-note-warning").textContent).toBe("");
+    }
+  });
+
   it("an invalid-note or note-too-long reject is final until the text changes: sent once, then not again on later snapshots (C45 fix)", async () => {
     for (const reply of ["invalid", "too-long"] as const) {
       text = NOTE;
