@@ -28,12 +28,21 @@ const LEARNER_WRITES = new Set([
 const writes = [...new Set(app.routes.filter((route) => !["GET", "ALL"].includes(route.method)).map((route) => `${route.method} ${route.path}`))];
 const facultyWrites = writes.filter((write) => !LEARNER_WRITES.has(write.split(" ")[1] ?? ""));
 
+function authorization(role: "learner" | "faculty") {
+  const token = signAuthToken({ identity: { subject: "someone", role, learnerId: "someone" }, secret: DEFAULT_DEV_AUTH_SECRET });
+  return { authorization: `Bearer ${token}` };
+}
+
+async function graphql(query: string, role: "learner" | "faculty") {
+  const headers = { "content-type": "application/json", ...authorization(role) };
+  return (await app.request("/admin/graphql", { method: "POST", headers, body: JSON.stringify({ query }) })).status;
+}
+
 async function send(write: string, role: "learner" | "faculty") {
   const [method = "", path = ""] = write.split(" ");
-  const token = signAuthToken({ identity: { subject: "someone", role, learnerId: "someone" }, secret: DEFAULT_DEV_AUTH_SECRET });
   const response = await app.request(path.replace(/:\w+/g, "x"), {
     method,
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    headers: { "content-type": "application/json", ...authorization(role) },
     body: "{}",
   });
   return response.status;
@@ -48,6 +57,17 @@ describe("writes on the faculty side", () => {
     const refused = [];
     for (const write of facultyWrites) if ((await send(write, "faculty")) === 403) refused.push(write);
     expect(refused).toEqual([]);
+  });
+
+  it("refuses a learner every GraphQL write in the schema, under any operation name", async () => {
+    const schema = await (await app.request("/admin/graphql/schema", { headers: authorization("faculty") })).text();
+    const fields = [...(/type Mutation \{([^}]*)\}/.exec(schema)?.[1] ?? "").matchAll(/^\s*(\w+)\(/gm)].map((match) => match[1] ?? "");
+    expect(fields).toContain("createStationRunQueueSnapshot");
+    for (const field of fields) {
+      const query = `mutation Harmless { ${field} { __typename } }`;
+      expect([field, await graphql(query, "learner"), await graphql(query, "faculty")]).toEqual([field, 403, 200]);
+    }
+    expect(await graphql("query Mine { scenarios { scenarioId } }", "learner")).toBe(200);
   });
 
   it("lists only learner writes that exist", () => {

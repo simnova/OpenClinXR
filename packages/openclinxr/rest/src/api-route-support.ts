@@ -1066,10 +1066,8 @@ export function isFacultyOnlyGraphqlOperation(operationName: string, query: stri
   if (FACULTY_ONLY_GRAPHQL_OPERATIONS.has(operationName)) {
     return true;
   }
-  // Fallback when clients omit operationName: detect mutation field names.
-  return /\bsaveFacultyScoreDraft\b/.test(query)
-    || /\bsubmitScenarioReview\b/.test(query)
-    || /\bappendAssembledExamFacultyDisposition\b/.test(query)
+  // Every write is faculty work, so a new one is refused to learners without being listed here.
+  return /\bmutation\b/.test(query)
     || /\bassembledExamFacultyDisposition\b/.test(query)
     || /\bfacultyScenarioCase\b/.test(query);
 }
