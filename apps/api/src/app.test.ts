@@ -4391,7 +4391,7 @@ describe("OpenClinXR API shell", () => {
     expect(queue.stationQueue).toHaveLength(12);
     expect(queue.summary).toEqual({ activationReady: 1, draftBlocked: 11, governanceBlocked: 0, missingScenario: 0 });
     expect(queue.stationQueue[0]).toMatchObject({ stationOrder: 1, scenarioId: "ed_chest_pain_priority_v1", status: "activation_ready", blockers: [] });
-    expect(queue.stationQueue[8]).toMatchObject({ stationOrder: 9, scenarioId: "clinic_abdominal_pain_interpreter_v1", status: "draft_blocked", blockers: ["scenario_not_approved"] });
+    expect(queue.stationQueue[8]).toMatchObject({ stationOrder: 9, scenarioId: "oncology_bad_news_family_v1", status: "draft_blocked", blockers: ["scenario_not_approved"] });
   });
 
   it("publishes persistence snapshots for exam forms, trace events, and review packets", async () => {
@@ -4470,7 +4470,7 @@ describe("OpenClinXR API shell", () => {
         canStartLearnerExam: false,
         summary: { activationReady: 1, draftBlocked: 11 },
         stationQueue: expect.arrayContaining([
-          expect.objectContaining({ stationOrder: 9, scenarioId: "clinic_abdominal_pain_interpreter_v1", status: "draft_blocked" }),
+          expect.objectContaining({ stationOrder: 9, scenarioId: "oncology_bad_news_family_v1", status: "draft_blocked" }),
         ]),
       },
     });
