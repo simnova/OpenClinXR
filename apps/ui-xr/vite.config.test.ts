@@ -1,9 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { resolveConfig } from "vite";
 import { describe, expect, it, vi } from "vitest";
-import {
+import viteConfig, {
   createOpenClinXrXrAppMetadata,
   isOpenClinXrCapacityFingerprintInput,
   openClinXrCapacityFingerprintPlugin,
@@ -11,6 +13,8 @@ import {
   openClinXrXrChunkSizeWarningLimitKb,
   resolveOpenClinXrCapacitySourceHash,
 } from "./vite.config.js";
+
+vi.mock("node:child_process", { spy: true });
 
 function withCapacitySource(run: (root: string) => void | Promise<void>) {
   const root = mkdtempSync(join(tmpdir(), "capacity-vite-"));
@@ -20,6 +24,18 @@ function withCapacitySource(run: (root: string) => void | Promise<void>) {
 }
 
 describe("XR Vite build configuration", () => {
+  it("defers the capacity build until Vite resolves the inspected config", async () => {
+    const config = await viteConfig({ command: "build", mode: "production" });
+    expect(execFileSync).not.toHaveBeenCalledWith("pnpm", expect.anything(), expect.anything());
+
+    const resolved = await resolveConfig({ ...config, configFile: false }, "build");
+    expect(execFileSync).toHaveBeenCalledWith("pnpm", ["--filter", "@openclinxr/xr-capacity", "build"], expect.anything());
+    expect(JSON.parse(resolved.define?.__OPENCLINXR_UI_XR_APP_METADATA__)).toMatchObject({
+      mode: "production",
+      capacitySourceHash: resolveOpenClinXrCapacitySourceHash(),
+    });
+  }, 35000);
+
   it("splits Three.js into a stable vendor chunk with an explicit XR warning budget", () => {
     expect(openClinXrXrBuildOutput.codeSplitting).toMatchObject({
       groups: [

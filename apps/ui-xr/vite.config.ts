@@ -130,19 +130,22 @@ export function createOpenClinXrXrAppMetadata(mode: string): OpenClinXrXrAppMeta
 }
 
 export default defineConfig(({ mode }) => {
-  buildCapacityPackage(workspaceRoot);
-  const appMetadata = createOpenClinXrXrAppMetadata(mode);
+  // Config consumers such as Knip inspect this factory before workspace packages are built.
+  let appMetadata: OpenClinXrXrAppMetadata;
+  const identity: Plugin = {
+    name: "capacity-runtime-build-identity",
+    config() {
+      buildCapacityPackage(workspaceRoot);
+      appMetadata = createOpenClinXrXrAppMetadata(mode);
+      return { define: { __OPENCLINXR_UI_XR_APP_METADATA__: JSON.stringify(appMetadata) } };
+    },
+    transformIndexHtml: () => [{ tag: "script", attrs: { id: "capacity-app-metadata", type: "application/json" }, children: JSON.stringify({ gitCommit: appMetadata.gitCommit, capacitySourceHash: appMetadata.capacitySourceHash }).replaceAll("<", "\\u003c"), injectTo: "head" }],
+  };
 
   return {
-    plugins: [openClinXrCapacityFingerprintPlugin(), {
-      name: "capacity-runtime-build-identity",
-      transformIndexHtml: () => [{ tag: "script", attrs: { id: "capacity-app-metadata", type: "application/json" }, children: JSON.stringify({ gitCommit: appMetadata.gitCommit, capacitySourceHash: appMetadata.capacitySourceHash }).replaceAll("<", "\\u003c"), injectTo: "head" }],
-    }, ...(process.env['OPENCLINXR_CAPACITY_TLS_PROXY'] === "1" ? [{ name: "capacity-tls-fixture-no-hmr-client", transformIndexHtml: { order: "post" as const, handler: (html: string) => html.replace(/<script type="module" src="\/@vite\/client"><\/script>/g, "") } }] : [])],
+    plugins: [openClinXrCapacityFingerprintPlugin(), identity, ...(process.env['OPENCLINXR_CAPACITY_TLS_PROXY'] === "1" ? [{ name: "capacity-tls-fixture-no-hmr-client", transformIndexHtml: { order: "post" as const, handler: (html: string) => html.replace(/<script type="module" src="\/@vite\/client"><\/script>/g, "") } }] : [])],
     // The local TLS fixture proxies HTTP assets; it intentionally owns no Vite HMR socket.
     server: process.env['OPENCLINXR_CAPACITY_TLS_PROXY'] === "1" ? { hmr: false, ws: false } : {},
-    define: {
-      __OPENCLINXR_UI_XR_APP_METADATA__: JSON.stringify(appMetadata),
-    },
     build: {
       chunkSizeWarningLimit: openClinXrXrChunkSizeWarningLimitKb,
       rolldownOptions: {

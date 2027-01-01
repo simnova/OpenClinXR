@@ -1,5 +1,5 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
-import { createGraphqlCodegenPlan } from "./src/index.js";
+import { createGraphqlCodegenPlan } from "./src/codegen-plan.js";
 
 const plan = createGraphqlCodegenPlan();
 const packagePrefix = "packages/openclinxr/graphql/";
