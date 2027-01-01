@@ -279,7 +279,9 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
     };
   }).sort((left, right) => left.order - right.order);
 
-  const stationEnvironmentMismatches = input.scenarios.flatMap((scenario, index) => {
+  // With fewer cases than stations, which case belongs to which station is unknown: report only the shortfall.
+  const scenariosByStation = input.scenarios.length < sortedSlots.length ? [] : input.scenarios;
+  const stationEnvironmentMismatches = scenariosByStation.flatMap((scenario, index) => {
     const slot = sortedSlots[index];
     if (!slot || slot.requiredEnvironmentIds.length === 0) {
       return [];
@@ -289,6 +291,16 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
       return [];
     }
     return [`station_environment_mismatch:${slot.slotId}:${scenario.scenarioId}:${actualEnvironmentId ?? "missing"}`];
+  });
+
+  const stationTraceIssues = scenariosByStation.flatMap((scenario, index) => {
+    const slot = sortedSlots[index];
+    if (!slot) {
+      return [];
+    }
+    return uniqueInOrder(slot.requiredTraceTags)
+      .filter((tag) => !scenario.requiredTraceTags.includes(tag))
+      .map((tag) => `missing_station_trace_coverage:${slot.slotId}:${tag}`);
   });
 
   const requiredTraceTags = uniqueInOrder(input.blueprint.requiredTraceTags);
@@ -311,6 +323,7 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
     ...missingEnvironmentIds.map((environmentId) => `missing_environment_coverage:${environmentId}`),
     ...missingSafetyCriticalTraceTags.map((tag) => `missing_safety_critical_trace_coverage:${tag}`),
     ...stationEnvironmentMismatches,
+    ...stationTraceIssues,
   ];
 
   return {
@@ -331,7 +344,7 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
       stationCount,
     },
     assemblyIssues,
-    status: examFormStatus({ stationCount, missingTraceTags, missingEnvironmentIds, missingSafetyCriticalTraceTags, stationEnvironmentMismatchCount: stationEnvironmentMismatches.length }),
+    status: examFormStatus({ stationCount, hasTraceGap: missingTraceTags.length > 0 || stationTraceIssues.length > 0, missingEnvironmentIds, missingSafetyCriticalTraceTags, stationEnvironmentMismatchCount: stationEnvironmentMismatches.length }),
   };
 }
 
@@ -358,7 +371,7 @@ function stationCountIssues(stationCount: ExamCoverage["stationCount"]): string[
 
 function examFormStatus(input: {
   stationCount: ExamCoverage["stationCount"];
-  missingTraceTags: string[];
+  hasTraceGap: boolean;
   missingEnvironmentIds: string[];
   missingSafetyCriticalTraceTags: string[];
   stationEnvironmentMismatchCount: number;
@@ -366,7 +379,7 @@ function examFormStatus(input: {
   if (!input.stationCount.ok || input.missingEnvironmentIds.length > 0 || input.missingSafetyCriticalTraceTags.length > 0 || input.stationEnvironmentMismatchCount > 0) {
     return "blueprint_incomplete";
   }
-  if (input.missingTraceTags.length > 0) {
+  if (input.hasTraceGap) {
     return "coverage_incomplete";
   }
   return "ready_for_review";
