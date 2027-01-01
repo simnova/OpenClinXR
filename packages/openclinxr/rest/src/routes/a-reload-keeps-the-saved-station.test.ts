@@ -26,12 +26,12 @@ function learner() {
   const post = (path: string, body: unknown) =>
     app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   return {
-    open: async (input: { examRunId?: string; learnerId?: string; assembled?: boolean } = {}) => {
+    open: async (input: { examRunId?: string; resumeExamRunId?: string; learnerId?: string; assembled?: boolean } = {}) => {
       const response = await post("/sessions", {
         learnerId: input.learnerId ?? "learner_1",
         consentAccepted: true,
         scenarioId: SCENARIO,
-        resumeExamRunId: input.examRunId,
+        resumeExamRunId: input.resumeExamRunId ?? input.examRunId,
         ...(input.examRunId === undefined || input.assembled === false
           ? {}
           : {
@@ -55,6 +55,21 @@ function learner() {
 }
 
 describe("a reload keeps the station that was saved", () => {
+  it("rejects conflicting runs before creating or resuming a station", async () => {
+    const page = learner();
+    const conflict = { examRunId: "exam_2", resumeExamRunId: "exam_1" };
+    const mismatch = { status: 400, error: "exam_run_mismatch" };
+    expect(await page.open(conflict)).toEqual(mismatch);
+
+    const first = await page.open({ examRunId: "exam_1" });
+    expect(first).toMatchObject({ status: 201, phase: "doorway" });
+    expect(await page.step(first.stationRunId, "start-encounter", { atSecond: 0 })).toBe(200);
+    expect(await page.open(conflict)).toEqual(mismatch);
+    expect(await page.open({ examRunId: "exam_1" })).toMatchObject({
+      status: 200, stationRunId: first.stationRunId, phase: "encounter",
+    });
+  });
+
   it("accepts a learner who starts at once and ends early, and keeps the note across reloads", async () => {
     const page = learner();
     const first = await page.open({ examRunId: "exam_1" });

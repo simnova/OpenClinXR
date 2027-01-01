@@ -94,6 +94,12 @@ export async function handleStartStationSession(
     return context.json({ error: "assembled_station_scenario_mismatch" }, 400);
   }
 
+  const resumeExamRunId = typeof body.resumeExamRunId === "string" ? body.resumeExamRunId : "";
+  if (assembledStation && resumeExamRunId && resumeExamRunId !== assembledStation.examRunId) {
+    asRealTelemetryRecorder(telemetry)?.incrementRun("failed");
+    return context.json({ error: "exam_run_mismatch" }, 400);
+  }
+
   // An exam-code learner token opens only its own exam (SIGN3): when the
   // assembled run is known here or in storage (a run started before a server
   // restart), its form must be the token's form.
@@ -108,7 +114,6 @@ export async function handleStartStationSession(
 
   // A page reload opens the station again: its events and note must survive that.
   const scenarioId = body.scenarioId ?? assembledStation?.scenarioId;
-  const resumeExamRunId = typeof body.resumeExamRunId === "string" ? body.resumeExamRunId : "";
   const open = resumeExamRunId && scenarioId
     ? findOpenSession(ctx, { examRunId: resumeExamRunId, scenarioId, learnerId })
     : undefined;
