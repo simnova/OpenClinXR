@@ -89,10 +89,15 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     //   blueprint (stationCount.ok false / assemblyIssues) — fail soft, not throw. Rejected:
     //   shrinking the blueprint to approved-only (hides incomplete capacity); including drafts
     //   (breaks approval gate); throwing when pool is short (breaks 1-approved pilot demos).
-    const body = (await readJsonBody(context)) as {
-      examFormId?: string;
-      stationCount?: unknown;
-    };
+    const parsed: unknown = await readJsonBody(context);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return context.json({ error: "invalid_body" }, 400);
+    }
+    const body = parsed as { examFormId?: unknown; stationCount?: unknown };
+    const { examFormId: requestedId = "form_openclinxr_pilot_001" } = body;
+    // Exam codes and sign-in tokens trim the id, so a padded one could never be opened.
+    const examFormId = typeof requestedId === "string" ? requestedId.trim() : "";
+    if (examFormId.length === 0) return context.json({ error: "invalid_exam_form_id" }, 400);
     const pool = await buildExamAssemblyScenarioPool(persistence);
     const stationCount =
       typeof body.stationCount === "number" && Number.isFinite(body.stationCount) && body.stationCount > 0
@@ -102,7 +107,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     const selected = selectExamStationScenarios(pool, stationCount);
     const approvedSelected = selected.filter((scenario) => scenario.status === "approved");
     const form = assembleExamForm({
-      examFormId: body.examFormId ?? "form_openclinxr_pilot_001",
+      examFormId,
       blueprint,
       scenarios: approvedSelected,
     });
