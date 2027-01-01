@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeSessions, shouldRefuseDispatch, type BreakerRow } from "./retry-circuit-breaker.js";
+
+afterEach(() => { vi.unstubAllEnvs(); });
 
 /**
  * **OBSERVABLE: the breaker fires on the two measured storms and on nothing else.**
@@ -135,6 +137,7 @@ describe("a breaker refusal leaves a durable record", () => {
     const { assertNotRepeatingIntoTheSameWall } = await import("./dispatch-worker.js");
 
     const root = mkdtempSync(j(tmpdir(), "breaker-"));
+    vi.stubEnv("OPENCLINXR_COORDINATION_ROOT", root);
     mkdirSync(j(root, ".openclinxr/openclaw"), { recursive: true });
     const iso = (minsAgo: number) => new Date(Date.now() - minsAgo * 60_000).toISOString();
     writeFileSync(
@@ -183,6 +186,7 @@ describe("a reasoned override is the only escape from the breaker", () => {
     const { tmpdir } = await import("node:os");
     const { join: j } = await import("node:path");
     const root = mkdtempSync(j(tmpdir(), "breaker-ovr-"));
+    vi.stubEnv("OPENCLINXR_COORDINATION_ROOT", root);
     mkdirSync(j(root, ".openclinxr/openclaw"), { recursive: true });
     const iso = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
     writeFileSync(j(root, ".openclinxr/openclaw/worker-sessions.jsonl"),

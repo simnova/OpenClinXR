@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { runProgram } from "../../openclinxr/safety/run-program.js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -207,7 +207,7 @@ function checkOne(
 
 /** Tracked GLBs plus the store-held ones the manifest places under apps/ui-xr/public. */
 export function shippedGlbs(): string[] {
-  const tracked = execFileSync("git", ["ls-files", "apps/ui-xr/public"], { cwd: REPO, encoding: "utf8" }).split("\n");
+  const tracked = runProgram("git", ["-c", "core.fsmonitor=false", "ls-files", "apps/ui-xr/public"], { cwd: REPO }).split("\n");
   const stored = loadManifest(REPO).entries.map((entry) => entry.path).filter((file) => file.startsWith("apps/ui-xr/public/"));
   return [...new Set([...tracked, ...stored])]
     .filter((file) => file.endsWith(".glb"))

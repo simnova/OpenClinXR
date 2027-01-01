@@ -24,7 +24,7 @@
  * silently skip the gate.
  */
 
-import { execFileSync } from "node:child_process";
+import { runProgram } from "../safety/run-program.js";
 import { existsSync, readFileSync } from "node:fs";
 import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
 import {
@@ -43,9 +43,9 @@ function gitLines(args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv 
     // hx-paths gate fix: under a pre-commit hook git exports
     // GIT_DIR/GIT_INDEX_FILE, which override cwd and drove the host repo
     // (bare flip, 4k staged deletions). Scrub here and in routed exec below.
-    const out = execFileSync("git", args, {
+    // Worktree discovery must not wait for the filesystem monitor.
+    const out = runProgram("git", ["-c", "core.fsmonitor=false", ...args], {
       cwd: opts.cwd ?? REPO_ROOT,
-      encoding: "utf8",
       env: opts.env ?? gitEnvWithoutInheritedRepoVars(),
     });
     return out.split("\n").map((l: string) => l.trim()).filter(Boolean);

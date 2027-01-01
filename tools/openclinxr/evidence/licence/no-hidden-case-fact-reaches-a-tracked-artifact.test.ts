@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { runProgram } from "../../safety/run-program.js";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -26,7 +26,7 @@ import {
  */
 
 function trackedScannedFiles(): string[] {
-  return execFileSync("git", ["ls-files", ...SCANNED_ROOTS], { cwd: LICENCE_REPO_ROOT, encoding: "utf8" })
+  return runProgram("git", ["-c", "core.fsmonitor=false", "ls-files", ...SCANNED_ROOTS], { cwd: LICENCE_REPO_ROOT })
     .split("\n")
     .filter((file) => SCANNED_EXTENSIONS.has(path.extname(file).toLowerCase()));
 }

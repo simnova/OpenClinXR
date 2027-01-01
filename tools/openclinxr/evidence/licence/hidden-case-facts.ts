@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { runProgram } from "../../safety/run-program.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -14,9 +14,8 @@ function gitChildEnv(): NodeJS.ProcessEnv {
 export function declaredHiddenFacts(repoRoot: string = LICENCE_REPO_ROOT): string[] {
   const facts: string[] = [];
   const scenarioFixtureDir = path.join(repoRoot, "packages/openclinxr/scenario-fixtures/src");
-  const files = execFileSync("git", ["ls-files", path.relative(repoRoot, scenarioFixtureDir)], {
+  const files = runProgram("git", ["-c", "core.fsmonitor=false", "ls-files", path.relative(repoRoot, scenarioFixtureDir)], {
     cwd: repoRoot,
-    encoding: "utf8",
     env: gitChildEnv(),
   })
     .split("\n")

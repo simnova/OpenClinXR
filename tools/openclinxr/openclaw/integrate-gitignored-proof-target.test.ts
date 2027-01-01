@@ -19,7 +19,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetCoordinationRootCache } from "./coordination-root.js";
 import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
 import { integrate } from "./integrate.js";
@@ -33,6 +33,7 @@ import {
 const tempRoots: string[] = [];
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   while (tempRoots.length > 0) {
     const root = tempRoots.pop();
     if (root) rmSync(root, { recursive: true, force: true });
@@ -58,6 +59,7 @@ function git(cwd: string, args: string[]): string {
 /** A repo with `.secret/` gitignored, one tracked file, and a `wt/` branch. */
 function repoWithIgnoredSecretDir(): { root: string; base: string; head: string } {
   const root = mkdtempSync(join(tmpdir(), "gitignored-target-"));
+  vi.stubEnv("OPENCLINXR_COORDINATION_ROOT", root);
   tempRoots.push(root);
   execFileSync("git", ["init", "-q", "-b", "main", root], {
     stdio: "ignore",
