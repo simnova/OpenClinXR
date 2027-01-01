@@ -90,9 +90,13 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     //   shrinking the blueprint to approved-only (hides incomplete capacity); including drafts
     //   (breaks approval gate); throwing when pool is short (breaks 1-approved pilot demos).
     const body = (await readJsonBody(context)) as {
-      examFormId?: string;
+      examFormId?: unknown;
       stationCount?: unknown;
     };
+    const { examFormId = "form_openclinxr_pilot_001" } = body;
+    if (typeof examFormId !== "string" || examFormId.trim().length === 0) {
+      return context.json({ error: "invalid_exam_form_id" }, 400);
+    }
     const pool = await buildExamAssemblyScenarioPool(persistence);
     const stationCount =
       typeof body.stationCount === "number" && Number.isFinite(body.stationCount) && body.stationCount > 0
@@ -102,7 +106,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     const selected = selectExamStationScenarios(pool, stationCount);
     const approvedSelected = selected.filter((scenario) => scenario.status === "approved");
     const form = assembleExamForm({
-      examFormId: body.examFormId ?? "form_openclinxr_pilot_001",
+      examFormId,
       blueprint,
       scenarios: approvedSelected,
     });

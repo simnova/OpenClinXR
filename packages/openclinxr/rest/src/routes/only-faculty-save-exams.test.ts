@@ -1,13 +1,15 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { ApiApplication, type ApiPersistenceSink, registerExamCodeRoutes, registerExamRoutes } from "@openclinxr/rest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { signAuthToken } from "../../test/test-auth-token.js";
 
 const FORM_ID = "form_pilot_001";
 
 function compose() {
   const saved: string[] = [];
+  const listAuthoredScenarios = vi.fn(() => []);
   const persistence: ApiPersistenceSink = {
+    listAuthoredScenarios,
     saveExamForm: (form) => {
       saved.push(form.examFormId);
     },
@@ -29,7 +31,7 @@ function compose() {
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),
     });
-  return { saved, post };
+  return { saved, post, listAuthoredScenarios };
 }
 
 const secret = DEFAULT_DEV_AUTH_SECRET;
@@ -38,6 +40,35 @@ const faculty = signAuthToken({ identity: { subject: "faculty_1", role: "faculty
 const SNAPSHOTS = "/exam-blueprints/step2cs-seed/station-run-queue/snapshots";
 
 describe("saving an exam is for faculty", () => {
+  it.each([null, 42, false, {}, [], "", "  \t\n"].map((examFormId) => ({ examFormId })))(
+    "rejects $examFormId before reading the pool or saving",
+    async (body) => {
+      const { saved, post, listAuthoredScenarios } = compose();
+      const response = await post("/exam-forms", body, faculty);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_exam_form_id" });
+      expect(listAuthoredScenarios).not.toHaveBeenCalled();
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it("checks faculty access before validating the form ID", async () => {
+    const { saved, post } = compose();
+    expect((await post("/exam-forms", { examFormId: null }, learner)).status).toBe(403);
+    expect(saved).toEqual([]);
+  });
+
+  it.each([
+    [{}, "form_openclinxr_pilot_001"],
+    [{ examFormId: " custom " }, " custom "],
+  ] as const)("saves exactly once for %j", async (body, examFormId) => {
+    const { saved, post } = compose();
+    const response = await post("/exam-forms", body, faculty);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ examFormId });
+    expect(saved).toEqual([examFormId]);
+  });
+
   it.each(["/exam-forms", SNAPSHOTS])("refuses a learner on %s and stores nothing", async (path) => {
     const { saved, post } = compose();
     const response = await post(path, { examFormId: FORM_ID, stationCount: 1 }, learner);
