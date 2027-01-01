@@ -5,10 +5,16 @@
   "tasks": {
     "test": {
       "cache": false,
+      "passThroughEnv": [
+        "MISE_TRUSTED_CONFIG_PATHS"
+      ],
       "description": "cache:false (fail-closed): git rev-parse HEAD probe and machine/tool dependent inputs; fail-closed"
     },
     "test:unit": {
       "cache": false,
+      "passThroughEnv": [
+        "MISE_TRUSTED_CONFIG_PATHS"
+      ],
       "description": "cache:false (fail-closed): git rev-parse HEAD probe and machine/tool dependent inputs; fail-closed"
     }
   },

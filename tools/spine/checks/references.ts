@@ -1,8 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
+import { runProgram } from "../../openclinxr/safety/run-program.js";
+import { pythonCommand } from "../python-coverage.js";
 import { referencesOutsideDependencies, tsconfigReferences } from "../build-order.js";
 import { affectedContext, type Check, fail, logMode, REPO, workspacePackages } from "../lib.js";
+
+export function pythonStdlib(): string[] {
+  const [python = "python3", ...args] = pythonCommand();
+  // A hook can inherit mise bin directories behind system Python without shell activation state.
+  return runProgram(python, [...args, "-c", "import sys; print(*sys.stdlib_module_names, sep='\\n')"], {
+    env: { ...process.env, MISE_ACTIVATE_AGGRESSIVE: "1" },
+  }).trim().split("\n");
+}
 
 /**
  * Deleted helpers break callers the type checker cannot see: Python imports and
@@ -66,8 +76,7 @@ export const referencesCheck: Check = {
     const removed = git("log", "--diff-filter=D", "--no-renames", "--format=", "--name-only", "--", "*.py");
     const history = new Set(removed.map((path) => path.slice(path.lastIndexOf("/") + 1, -3)));
     // A deleted local file may share its name with a standard-library module.
-    const stdlib = execFileSync("python3", ["-c", "import sys; print(*sys.stdlib_module_names, sep='\\n')"], { encoding: "utf8" });
-    for (const name of stdlib.split("\n")) history.delete(name);
+    for (const name of pythonStdlib()) history.delete(name);
     const scripts = (JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
     const breaks = findBreaks(files, tracked, scripts, history);
     const prefix = "references: ";
