@@ -36,7 +36,7 @@
  */
 
 import { availableParallelism } from "node:os";
-import { checkCaptureStorage, formatPassLine, newCheckCapture } from "./report.js";
+import { checkCaptureStorage, formatErrorLine, formatPassLine, newCheckCapture, outcomeOfError, outcomeStatus } from "./report.js";
 
 export const DEFAULT_CONCURRENCY = 2;
 export const MAX_CONCURRENCY = 3;
@@ -76,7 +76,7 @@ export function describeSpineSchedule(cpuCount: number, concurrency: number, sel
 }
 
 /** A check as the scheduler sees it. The spine `Check` type satisfies this. */
-export type RunnableCheck = { name: string; run: () => Promise<void> };
+export type RunnableCheck = { name: string; reportOnlyUntil?: string; run: () => Promise<void> };
 
 export type ScheduledResult = {
   name: string;
@@ -84,6 +84,8 @@ export type ScheduledResult = {
   durationMs: number;
   /** String(error) of the failure; present only when `ok` is false. */
   error?: string;
+  /** A failure that blocks nothing, because the check only reports for now. */
+  reported?: string;
   /** Turbo cache reuse accrued by the check's commands (see report capture). */
   turboCached?: number;
   turboTotal?: number;
@@ -313,11 +315,10 @@ export async function runScheduledChecks(checks: readonly RunnableCheck[], opts:
       results[index] = { name: check.name, ok: true, durationMs, ...captured() };
       log(formatPassLine({ name: check.name, ok: true, durationMs, ...captured() }));
     } catch (error) {
-      const durationMs = now() - start;
-      const message = String(error);
-      results[index] = { name: check.name, ok: false, durationMs, error: message, ...captured() };
+      const result = { ...outcomeOfError(check, error, now() - start), ...captured() };
+      results[index] = result;
       // One FAIL line only: the short report at the end of the run carries the detail.
-      log(`${check.name} FAIL ${formatSeconds(durationMs)} :: ${message.split("\n")[0] ?? message}`);
+      log(formatErrorLine(result));
     }
   };
 
@@ -374,10 +375,15 @@ export function exitCodeForResults(results: readonly ScheduledResult[]): number 
 /** Final recap in canonical (input) order, plus the total spine wall time. */
 export function formatSummary(results: readonly ScheduledResult[], totalMs: number): string {
   const failed = results.filter((result) => !result.ok);
-  const lines = [`spine summary: total ${formatSeconds(totalMs)} passed=${results.length - failed.length} failed=${failed.length}`];
+  const reported = results.filter((result) => outcomeStatus(result) === "REPORTED");
+  const passed = results.length - failed.length - reported.length;
+  const lines = [
+    `spine summary: total ${formatSeconds(totalMs)} passed=${passed} failed=${failed.length}${reported.length > 0 ? ` reported=${reported.length}` : ""}`,
+  ];
   for (const result of results) {
-    const detail = result.ok ? "" : ` :: ${(result.error ?? "failed").split("\n")[0]}`;
-    lines.push(`spine summary ${result.name} ${result.ok ? "PASS" : "FAIL"} ${formatSeconds(result.durationMs)}${detail}`);
+    const status = outcomeStatus(result);
+    const detail = status === "PASS" ? "" : ` :: ${(result.error ?? result.reported ?? "failed").split("\n")[0]}`;
+    lines.push(`spine summary ${result.name} ${status} ${formatSeconds(result.durationMs)}${detail}`);
   }
   if (failed.length > 0) lines.push(`spine summary failed checks: ${failed.map((result) => result.name).join(", ")}`);
   return lines.join("\n");
