@@ -51,4 +51,11 @@ describe("exam assembly pool and retired cases", () => {
     const pool = await poolWith([draft]);
     expect(versionsOf(pool, edChestPainScenario.scenarioId)).toEqual([edChestPainScenario.version]);
   });
+
+  it("a case written in the admin site is offered once, at its newest approved version", async () => {
+    const written = (version: number): Scenario => ({ ...edChestPainScenario, scenarioId: "authored_case", version, status: "approved" });
+    for (const stored of [[written(1), written(2)], [written(2), written(1)]]) {
+      expect(versionsOf(await poolWith(stored), "authored_case")).toEqual([2]);
+    }
+  });
 });

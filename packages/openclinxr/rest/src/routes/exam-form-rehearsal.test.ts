@@ -1,5 +1,6 @@
 import { ApiApplication, registerExamRoutes, type ApiPersistenceSink } from "@openclinxr/rest";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { findScenarioFixtureById } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it, vi } from "vitest";
 
 const ED_ID = "ed_chest_pain_priority_v1";
@@ -80,5 +81,51 @@ describe("POST /exam-forms/rehearsal", () => {
     });
     expect(empty.status).toBe(400);
     expect(((await empty.json()) as { error: string }).error).toBe("invalid_scenario_ids");
+  });
+});
+
+describe("POST /exam-forms/version-drift", () => {
+  const authored = { ...edChestPainScenario, scenarioId: "authored_case", status: "approved" as const, version: 3 };
+  const stored = [
+    authored,
+    { ...authored, version: 4, status: "draft" as const },
+    { ...authored, scenarioId: "retired_case", version: 1 },
+    { ...authored, scenarioId: "retired_case", version: 1, status: "retired" as const },
+  ];
+
+  function check(form: unknown) {
+    const { app } = compose({ listAuthoredScenarios: async () => stored });
+    return app.request("/exam-forms/version-drift", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ form }),
+    });
+  }
+
+  it("reports only stale and missing pins across fixture and authored stations", async () => {
+    const peds = findScenarioFixtureById(PEDS_ID);
+    if (!peds) throw new Error("Missing pediatric fixture");
+    const response = await check({
+      examFormId: "form_drift",
+      stationRefs: [
+        { order: 1, scenarioId: PEDS_ID, scenarioVersion: peds.version, title: peds.title },
+        { order: 2, scenarioId: authored.scenarioId, scenarioVersion: 2, title: authored.title },
+        { order: 3, scenarioId: "missing_case", scenarioVersion: 1, title: "Missing" },
+        { order: 4, scenarioId: "retired_case", scenarioVersion: 1, title: "Retired" },
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([
+      { scenarioId: authored.scenarioId, lockedVersion: 2, currentVersion: 3 },
+      { scenarioId: "missing_case", lockedVersion: 1, currentVersion: null },
+      { scenarioId: "retired_case", lockedVersion: 1, currentVersion: null },
+    ]);
+  });
+
+  it("rejects a malformed station reference", async () => {
+    const response = await check({ examFormId: "form_drift", stationRefs: [{}] });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_exam_form" });
   });
 });
