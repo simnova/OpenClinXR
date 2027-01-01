@@ -24,6 +24,18 @@ describe("exam assembly", () => {
     expect(blueprint.stationSlots[0]?.slotId).toContain("ed_chest_pain");
   });
 
+  it("keeps a form with no slots and no scenarios out of review", () => {
+    const form = assembleExamForm({
+      examFormId: "form_empty",
+      blueprint: createDefaultClinicalSkillsBlueprint([]),
+      scenarios: [],
+    });
+
+    expect(form.status).toBe("blueprint_incomplete");
+    expect(form.coverage.stationCount).toEqual({ required: 0, actual: 0, ok: false });
+    expect(form.assemblyIssues).toEqual(["empty_station_list"]);
+  });
+
   it("assembles approved scenarios into an ordered exam form with complete coverage", () => {
     const blueprint = singleStationPilotBlueprint();
     const form = assembleExamForm({
@@ -33,6 +45,8 @@ describe("exam assembly", () => {
     });
 
     expect(form.status).toBe("ready_for_review");
+    expect(form.coverage.stationCount).toEqual({ required: 1, actual: 1, ok: true });
+    expect(form.assemblyIssues).toEqual([]);
     expect(form.stationRefs).toEqual([
       {
         order: 1,
