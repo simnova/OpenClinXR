@@ -55,7 +55,15 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   let heldDoorwaySeconds = 0;
   let draftInFlight = false;
   let submitSeq = 0;
-  let settledSeq = 0;
+  /** The station on screen. A reply that lands after the room moved on still belongs to the station it was sent from. */
+  let station: { number?: number | undefined; settledSeq: number } = { settledSeq: 0 };
+  let earlierFrom: typeof station | undefined;
+  let earlierNote: UtteranceBoxElement | undefined;
+  const showEarlier = (from: typeof station | undefined, text: string): void => {
+    earlierFrom = from;
+    if (earlierNote) earlierNote.textContent = text;
+  };
+  const stationName = (from: typeof station): string => (from.number === undefined ? "The station before" : `Station ${from.number}`);
   let noteBoxElement: UtteranceBoxElement | undefined;
   const resetDraftRetry = (): void => {
     failedDraft = null;
@@ -85,9 +93,18 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
       // Each click carries an id; a result older than one already applied is dropped, so out-of-order replies leave the newest submit's outcome.
       const id = ++submitSeq;
       const epoch = draftEpoch;
+      const from = station;
       void note.submit(note.text()).then((result) => {
-        if (id < settledSeq) return;
-        settledSeq = id;
+        if (id < from.settledSeq) return;
+        from.settledSeq = id;
+        if (from !== station) {
+          if (result.status === "ack") {
+            if (earlierFrom === from) showEarlier(undefined, "");
+          } else {
+            showEarlier(from, `${stationName(from)}: your last note was not accepted${result.reason === undefined ? "" : ` (${result.reason})`}.`);
+          }
+          return;
+        }
         if (result.status === "ack") {
           if (epoch === draftEpoch) markNoteAccepted();
           if (refusalFromNote) { refusal.textContent = ""; refusalFromNote = false; }
@@ -96,8 +113,12 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
         }
       }).catch(() => {
         // No reply (timeout or transport error): same click-id ordering; the server never answered, so no "Not accepted:" prefix and no status change.
-        if (id < settledSeq) return;
-        settledSeq = id;
+        if (id < from.settledSeq) return;
+        from.settledSeq = id;
+        if (from !== station) {
+          showEarlier(from, `${stationName(from)}: the room did not confirm your note, so your last changes may not be saved.`);
+          return;
+        }
         if (refusal.textContent !== "" && !refusalFromNote) return;
         refusal.textContent = "Note not sent: no reply from the room";
         refusalFromNote = true;
@@ -108,6 +129,10 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
     status.textContent = "";
     noteBox.appendChild(submitButton);
     noteBox.appendChild(status);
+    earlierNote = box.doc.createElement("div");
+    earlierNote.id = "room-note-earlier";
+    earlierNote.setAttribute?.("role", "alert");
+    earlierNote.textContent = "";
     draftWarning = box.doc.createElement("div");
     draftWarning.id = "room-note-warning";
     draftWarning.setAttribute?.("role", "alert");
@@ -123,6 +148,7 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   panel.appendChild(interruption);
   if (noteBoxElement !== undefined) panel.appendChild(noteBoxElement);
   panel.appendChild(refusal);
+  if (earlierNote !== undefined) panel.appendChild(earlierNote);
   if (!readOnly) box.parent.appendChild(panel);
   else {
     const anchor = box.replayAnchor as (UtteranceBoxElement & { parentNode?: { insertBefore(child: UtteranceBoxElement, ref: UtteranceBoxElement): unknown; firstChild?: UtteranceBoxElement | null } | null }) | undefined;
@@ -146,8 +172,9 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
     }
     phase = snapshot.phase;
     if (stationChanged) {
-      // Reserve a sequence number so both submit callbacks ignore every earlier station.
-      settledSeq = ++submitSeq;
+      // The room counts stations from 0; learners count from 1.
+      station = { number: snapshot.stationIndex === undefined ? undefined : snapshot.stationIndex + 1, settledSeq: 0 };
+      showEarlier(undefined, "");
       lastStation = snapshot.stationId;
       heldDoorwaySeconds = 0;
     }
