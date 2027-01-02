@@ -1,5 +1,5 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
-import { ApiApplication, type ApiPersistenceSink, registerExamCodeRoutes, registerExamRoutes } from "@openclinxr/rest";
+import { ApiApplication, type ApiPersistenceSink, registerAdminGraphqlRoutes, registerExamCodeRoutes, registerExamRoutes } from "@openclinxr/rest";
 import { describe, expect, it, vi } from "vitest";
 import { signAuthToken } from "../../test/test-auth-token.js";
 
@@ -8,9 +8,12 @@ const FORM_ID = "form_pilot_001";
 function compose() {
   const saved: string[] = [];
   const listAuthoredScenarios = vi.fn(() => []);
+  let stored: Parameters<NonNullable<ApiPersistenceSink["saveExamForm"]>>[0] | undefined;
   const persistence: ApiPersistenceSink = {
     listAuthoredScenarios,
+    getExamForm: id => stored?.examFormId === id ? stored : undefined,
     saveExamForm: (form) => {
+      stored = form;
       saved.push(form.examFormId);
     },
     saveStationRunQueueSnapshot: (snapshot) => {
@@ -21,6 +24,7 @@ function compose() {
     .withContext(undefined, persistence)
     .withCoreMiddleware()
     .withRoutes((routes, ctx) => {
+      registerAdminGraphqlRoutes(routes, ctx);
       registerExamCodeRoutes(routes, ctx);
       registerExamRoutes(routes, ctx);
     })
@@ -59,6 +63,27 @@ describe("saving an exam is for faculty", () => {
     expect(await response.json()).toEqual({ error: "invalid_body" });
     expect(saved).toEqual([]);
   });
+
+  it("reads the selected approved case back only for faculty", async () => {
+    const { post } = compose();
+    const scenarioIds = ["ed_chest_pain_priority_v1"];
+    expect((await post("/exam-forms", { scenarioIds, stationCount: 2 }, faculty)).status).toBe(400);
+    const saved = await post("/exam-forms", { examFormId: FORM_ID, scenarioIds }, faculty);
+    expect(saved.status).toBe(201);
+    const query = { query: `{ examForm(examFormId: "${FORM_ID}") { stationRefs { scenarioId } } }` };
+    expect(await (await post("/admin/graphql", query, faculty)).json()).toEqual({
+      data: { examForm: { stationRefs: scenarioIds.map(scenarioId => ({ scenarioId })) } },
+    });
+    expect(await (await post("/admin/graphql", query, learner)).json()).toEqual({ data: { examForm: null } });
+  });
+
+  it.each([[], ["missing"], [" "], ["duplicate", "duplicate"], [7]].map(scenarioIds => ({ scenarioIds })))(
+    "never substitutes a fixture or saves an invalid selection $scenarioIds", async body => {
+      const { post, saved } = compose();
+      expect((await post("/exam-forms", body, faculty)).status).toBe(400);
+      expect(saved).toEqual([]);
+    },
+  );
 
   it("refuses a learner, whatever the form ID", async () => {
     const { saved, post } = compose();

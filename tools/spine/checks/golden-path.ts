@@ -44,7 +44,7 @@ export function isGoldenPathInput(file: string): boolean {
   return GOLDEN_PATH_TRIGGER_PATHS.some((path) => (path.endsWith("/**") ? file.startsWith(path.slice(0, -2)) : file === path));
 }
 
-type ReportStep = { keyword: string; name?: string; hidden?: boolean; result?: { status: string; error_message?: string } };
+type ReportStep = { embeddings?: { mime_type: string; data: string }[]; keyword: string; name?: string; hidden?: boolean; result?: { status: string; error_message?: string } };
 type ReportFeature = { elements?: { name: string; tags?: { name: string }[]; steps?: ReportStep[] }[] };
 export type ScenarioProgress = {
   id: string;
@@ -53,7 +53,7 @@ export type ScenarioProgress = {
   stepsPassed: number;
   /** The first step that did not pass. */
   stoppedAt?: string;
-  steps: { text: string; status: string; error?: string }[];
+  steps: { text: string; status: string; error?: string; notes?: string[] }[];
 };
 
 const SCENARIO_ID = /^@(GP-\w+)$/;
@@ -70,10 +70,14 @@ export function readProgress(report: readonly ReportFeature[]): ScenarioProgress
     const steps = (element.steps ?? [])
       .map((step) => {
         const error = step.result?.error_message;
+        const notes = (step.embeddings ?? [])
+          .filter(item => item.mime_type === "text/x.cucumber.log+plain")
+          .map(item => Buffer.from(item.data, "base64").toString("utf8"));
         return {
           text: `${step.keyword}${step.name ?? "(hook)"}`.trim(),
           status: step.result?.status ?? "unknown",
           hidden: step.hidden === true,
+          ...(notes.length ? { notes } : {}),
           ...(error === undefined ? {} : { error }),
         };
       })
@@ -139,7 +143,7 @@ export function clearOldOutput(out: string, logs = join(REPO, ".ci-logs")): void
 async function runSuite(suite: string, out: string): Promise<ScenarioProgress[]> {
   clearOldOutput(out);
   // Keep the admin bundle and Cucumber output private until this run has finished.
-  await runTurboBuild(["@openclinxr/ui-admin^...", "@openclinxr/api^..."], "golden-path");
+  await runTurboBuild(["@openclinxr/ui-admin^...", "@openclinxr/api...", "@openclinxr/data-mongodb...", "@cellix/server-mongodb-memory-mock...", "@openclinxr/xr-sync-client..."], "golden-path");
   mkdirSync(OUT, { recursive: true });
   const work = mkdtempSync(join(REPO, ".ci-logs/golden-path-run-"));
   try {

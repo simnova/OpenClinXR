@@ -60,14 +60,19 @@ export function registerAdminGraphqlRoutes(app: Hono<{ Variables: ApiAppVariable
         ...(isRecord(body.variables) ? { variables: body.variables } : {}),
         ...(graphqlOperationName !== "anonymous" ? { operationName: graphqlOperationName } : {}),
       },
-      createAdminGraphqlRoot(runtime, persistence, adminScenarioOverrides, {
-        ...(ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord ? { runtimeRealismEvidenceInputReviewDecisionRecord: ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord } : {}),
-        ...(ctx.state.runtimeVisualEvidenceAttachmentRecord ? { runtimeVisualEvidenceAttachmentRecord: ctx.state.runtimeVisualEvidenceAttachmentRecord } : {}),
-        canReadRun: (stationRunId) => {
-          const owner = sessionOwners.get(stationRunId);
-          return owner === undefined ? hasFacultyAccess(identity) : canReadStationRun(identity, owner);
-        },
-      }),
+      {
+        ...(hasFacultyAccess(identity) ? {
+          examForm: ({ examFormId }: { examFormId: string }) => persistence.getExamForm?.(examFormId),
+        } : {}),
+        ...createAdminGraphqlRoot(runtime, persistence, adminScenarioOverrides, {
+          ...(ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord ? { runtimeRealismEvidenceInputReviewDecisionRecord: ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord } : {}),
+          ...(ctx.state.runtimeVisualEvidenceAttachmentRecord ? { runtimeVisualEvidenceAttachmentRecord: ctx.state.runtimeVisualEvidenceAttachmentRecord } : {}),
+          canReadRun: (stationRunId) => {
+            const owner = sessionOwners.get(stationRunId);
+            return owner === undefined ? hasFacultyAccess(identity) : canReadStationRun(identity, owner);
+          },
+        }),
+      },
     );
     await recordGraphqlOperationSpan(telemetry, {
       operationName: graphqlOperationName,
