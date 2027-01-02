@@ -20,6 +20,7 @@
     "prepare:deploy-node": "tsx scripts/prepare-deploy-node.ts",
     "package:azure": "pnpm run build:azure && pnpm run prepare:deploy",
     "package:azure-node": "pnpm run build:azure-node && pnpm run prepare:deploy-node",
+    "smoke:review": "cd ../.. && TSX_DISABLE_CACHE=1 TMPDIR=\"$PWD\" node --import tsx apps/api/test/smoke-exam-review.ts",
     "smoke:azure": "pnpm run package:azure && tsx scripts/smoke-azure-bundle.ts",
     "smoke:azure-node": "pnpm run package:azure-node && tsx scripts/smoke-azure-node-bundle.ts",
     "lint": "biome lint --no-errors-on-unmatched .",

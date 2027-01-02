@@ -102,11 +102,14 @@ export function loadStationReplayDir(dir: string): LoadedStationReplay {
   const stationCount = typeof index.stationCount === "number" ? index.stationCount : index.stations.length;
   const lobbyStations: LoadedStationReplay["lobbyStations"] = [];
   for (const entry of index.stations) {
-    if (!isRecord(entry) || typeof entry.stationId !== "string" || entry.stationId === "") {
+    if (!isRecord(entry) || typeof entry.stationId !== "string" || !isSafeName(entry.stationId)) {
       throw new Error("replay-bad-index: station entry without a stationId");
     }
-    if (typeof entry.traceFile !== "string" || entry.traceFile === "") {
+    if (typeof entry.traceFile !== "string" || !isSafeName(entry.traceFile)) {
       throw new Error(`replay-bad-index: station ${entry.stationId} names no trace file`);
+    }
+    if (entry.noteFile != null && (typeof entry.noteFile !== "string" || !isSafeName(entry.noteFile))) {
+      throw new Error("replay-bad-index: unsafe note file");
     }
     const typed = entry as unknown as SessionReviewStationEntry;
     lobbyStations.push({
@@ -441,4 +444,8 @@ export function applyScheduledReplayEvent(
   actor.cueId = entry.cueId;
   state.turnOwner = "actor";
   return { turnId: entry.turnId, actorId: entry.actorId };
+}
+
+function isSafeName(name: string): boolean {
+  return name !== "" && name !== "." && name !== ".." && !/[\\/:\0]/u.test(name);
 }

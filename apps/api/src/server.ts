@@ -43,7 +43,7 @@ async function main(): Promise<void> {
     });
     sharedServer.on("upgrade", (request, socket) => {
       const pathname = (request.url ?? "/").split("?")[0] ?? "/";
-      const roomUpgrade = new RegExp(`^${EXAM_ROOM_PATH_PREFIX}/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$`).test(pathname);
+      const roomUpgrade = new RegExp(`^${EXAM_ROOM_PATH_PREFIX}/(?:review/)?[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$`).test(pathname);
       if (!roomUpgrade) {
         socket.write("HTTP/1.1 426 Upgrade Required\r\n\r\n");
         socket.end();

@@ -60,6 +60,19 @@ describe("saving an exam is for faculty", () => {
     expect(saved).toEqual([]);
   });
 
+  const pilot = { doorwaySeconds: 1, encounterSeconds: 2, noteSeconds: 1 };
+  it.each([null, {}, { ...pilot, doorwaySeconds: 0 }, { ...pilot, doorwaySeconds: -1 }, { ...pilot, encounterSeconds: 1.5 }, { ...pilot, noteSeconds: "3" }])(
+    "rejects invalid station timing %j before saving",
+    async (timing) => {
+      const { saved, post, listAuthoredScenarios } = compose();
+      const response = await post("/exam-forms", { timing }, faculty);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_exam_timing" });
+      expect(listAuthoredScenarios).not.toHaveBeenCalled();
+      expect(saved).toEqual([]);
+    },
+  );
+
   it("refuses a learner, whatever the form ID", async () => {
     const { saved, post } = compose();
     expect((await post("/exam-forms", { examFormId: null }, learner)).status).toBe(403);

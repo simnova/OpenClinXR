@@ -111,8 +111,9 @@ function isScoreStationIntent(message: unknown): boolean {
  * null, so flush/dispose never touch the replay directory); onCreate, auth,
  * join, intents, and dispose are all replay-owned here, never the live path.
  */
-export function createStationReplayRoomClass(binding: StationReplayBinding, ticketAuth: RoomTicketAuthState): typeof EncounterRoom {
+export function createStationReplayRoomClass(source: StationReplayBinding | (() => StationReplayBinding), ticketAuth: RoomTicketAuthState, roomName = ENCOUNTER_ROOM_NAME): typeof EncounterRoom {
   class StationReplayRoom extends EncounterRoom {
+    private readonly binding = typeof source === "function" ? source() : source;
     private replayStation: LoadedReplayStation | null = null;
     private replayTurnsById = new Map<number, LoadedReplayStation["turns"][number]>();
     private replayAdmittedTags = new Set<string>();
@@ -137,6 +138,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
     }
 
     override async onCreate(options?: EncounterRoomOptions): Promise<void> {
+      const binding = this.binding;
       if (binding.loadError !== null || binding.replay === null) {
         throw new Error(binding.loadError ?? "replay-unavailable");
       }
@@ -265,7 +267,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
           return;
         }
         handleReplayReviewIntent(this.state, binding.score, station.stationId, client, message, (onFailed) => {
-          launchReplayReturnFor(ENCOUNTER_ROOM_NAME, this.replayReturnGuard, station.stationId, client, onFailed);
+          launchReplayReturnFor(roomName, this.replayReturnGuard, station.stationId, client, onFailed);
         });
       });
       // Explicit catch-all: unknown client message types are dropped on the
@@ -310,6 +312,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
     /** C12 lobby select gate plus the C14 finalize sign-off (see review-packet.ts). */
     private handleLobbyIntent(client: Client, message: unknown): void {
       const room = this;
+      const binding = this.binding;
       const scenarioBank = binding.score.scenarioRubrics ?? null;
       handleLobbyIntentWithFinalize(
         {
@@ -327,7 +330,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
         client,
         message,
         (stationId, onFailed) => {
-          launchLobbyReplayFor(ENCOUNTER_ROOM_NAME, stationId, client, onFailed);
+          launchLobbyReplayFor(roomName, stationId, client, onFailed);
         },
         // C20: on a scenarios-bank server the sign-off validates each station
         // against its own scenario rubric (packet totalPossible is the sum of
@@ -428,7 +431,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding, tick
             this.state.turnId = entry.turnId;
             actor.speaking = true;
             actor.replyId = entry.replyId;
-            actor.caption = binding.captions?.resolve(this.replayStation?.scenarioId ?? "", actorId, entry.replyId, event.match, this.replayAdmittedTags) ?? "";
+            actor.caption = this.binding.captions?.resolve(this.replayStation?.scenarioId ?? "", actorId, entry.replyId, event.match, this.replayAdmittedTags) ?? "";
             if (event.tag !== undefined) {
               this.replayAdmittedTags.add(event.tag);
             }

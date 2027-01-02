@@ -146,6 +146,52 @@ describe("the faculty console shows the acked finalize time", () => {
     cleanup();
   });
 
+  it("joins the discovered review room with a ticket provider and shows note sources", async () => {
+    const getReviewTicket = vi.fn(async () => "test");
+    const client = { getReviewTicket, getExamRoom: async () => ({ enabled: true, wsUrl: "wss://api.example.org/exam-room" }) };
+    const state = lobbySnapshot(false);
+    const sources = ["explicit", "draft", "draft-cut-short"];
+    state.lobbyStations = (state.lobbyStations ?? []).map((row, i) => ({
+      ...row, noteSource: sources[i] ?? "", notePresent: true, noteChars: 12,
+    }));
+    let push: ((value: EncounterSnapshot) => void) | undefined;
+    const sendIntent = vi.fn(async (kind: string) => {
+      if (kind === "select-station") push?.({
+        ...state, mode: "replay", stationId: "station-3", replayDone: true,
+        replayRubric: [{ id: "question", label: "Asked about onset" }, { id: "exam", label: "Examined patient" }],
+      });
+      if (kind === "return-to-lobby") push?.(state);
+      return { status: "ack" };
+    });
+    const connect = vi.fn(async () => ({
+      onState: (listen: (value: EncounterSnapshot) => void) => {
+        push = listen;
+        listen(state);
+        return () => undefined;
+      },
+      leave: async () => undefined,
+      sendIntent,
+    }));
+    syncStub.connectFn = connect;
+    render(<MemoryRouter><FacultyReviewRoute client={client} /></MemoryRouter>);
+    const notes = await screen.findByRole("list", { name: "Station notes and replay" });
+    expect(connect).toHaveBeenCalledWith("wss://api.example.org/exam-room/review", {
+      getTicket: getReviewTicket, roomOptions: { reviewLobby: true },
+    });
+    expect(notes).toHaveTextContent("submitted by learner");
+    expect(notes).toHaveTextContent("auto-collected draft at time end");
+    expect(notes).toHaveTextContent("cut short because the last edit exceeded the limit");
+    fireEvent.click(screen.getByRole("button", { name: "Replay Station 3" }));
+    expect(sendIntent).toHaveBeenCalledWith("select-station", { stationId: "station-3" });
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Asked about onset" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save score" }));
+    expect(await screen.findByText("Score saved")).toBeInTheDocument();
+    expect(sendIntent).toHaveBeenCalledWith("score-station", { items: { question: true, exam: false } });
+    fireEvent.click(screen.getByRole("button", { name: "Back to review lobby" }));
+    expect(await screen.findByRole("list", { name: "Review stations" })).toBeInTheDocument();
+    expect(sendIntent).toHaveBeenCalledWith("return-to-lobby", {});
+  });
+
   it("lists stations with turn counts, rubric item labels, per-station scores, and one server-item line per station", async () => {
     stubHarness({ serverTs: 1800000000000 });
     renderConsole(RUBRIC);
