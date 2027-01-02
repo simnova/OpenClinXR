@@ -9,7 +9,7 @@ import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync
 // Contract (names are the spec):
 //   intent "note-submit" { text: string } from a learner:
 //     accepted only while phase === "note"; otherwise reject "outside-note-phase" (brief mode included)
-//     text must be a non-empty string -> else reject "invalid-note"
+//     text must be a non-blank string -> else reject "invalid-note"
 //     text.length > noteMaxChars (server config createEncounterServer({ noteMaxChars }), never roomOptions) -> reject "note-too-long"
 //     observers keep rejecting "observer-read-only" first
 //     resubmission in the note phase replaces the note (last wins)
@@ -98,9 +98,29 @@ describe("xr-sync-server C11 patient note", () => {
     expect(await submit(c, { text: "" })).toMatchObject({ status: "reject", reason: "invalid-note" });
     expect(await submit(c, { text: 42 })).toMatchObject({ status: "reject", reason: "invalid-note" });
     expect(await submit(c, {})).toMatchObject({ status: "reject", reason: "invalid-note" });
+    expect(await submit(c, { text: " ".repeat(NOTE_MAX + 1) })).toMatchObject({ status: "reject", reason: "note-too-long" });
     expect(await submit(c, { text: "x".repeat(NOTE_MAX + 1) })).toMatchObject({ status: "reject", reason: "note-too-long" });
     expect(await submit(c, { text: "x".repeat(NOTE_MAX) })).toMatchObject({ status: "ack" });
     expect(await submit(observer.c, { text: NOTE_A })).toMatchObject({ status: "reject", reason: "observer-read-only" });
+  }, 40000);
+
+  it("keeps the accepted note through close after a whitespace-only resubmission", async () => {
+    const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c11-blank-"));
+    const server = await boot({ timing: TIMING, noteMaxChars: NOTE_MAX, traceDir, stations: ["station-1"] });
+    const { c, last } = await joinRoom(server);
+    await waitFor(() => last()?.phase === "note", PHASE_TIMEOUT_MS, "note");
+    const text = `  ${NOTE_A}\n`;
+    expect(await submit(c, { text })).toMatchObject({ status: "ack" });
+    await waitFor(() => last()?.noteChars === text.length, 2000, "accepted note");
+    expect(await submit(c, { text: " \n\t " })).toMatchObject({ status: "reject", reason: "invalid-note" });
+    await waitFor(() => last()?.phase === "closed", PHASE_TIMEOUT_MS, "closed");
+    expect(last()).toMatchObject({ noteStatus: "submitted", noteChars: text.length });
+
+    const files = readdirSync(traceDir);
+    const read = (suffix: string) => JSON.parse(readFileSync(join(traceDir, String(files.find((f) => f.endsWith(suffix)))), "utf8"));
+    expect(read(".patient-note.json")).toMatchObject({ text, chars: text.length });
+    const { events } = read(".conversation-trace.json");
+    expect(events.filter((event: { kind: string }) => event.kind === "note-submitted")).toHaveLength(1);
   }, 40000);
 
   it("persists the note file at closed, keeps text out of the trace, and links it from the review index", async () => {
