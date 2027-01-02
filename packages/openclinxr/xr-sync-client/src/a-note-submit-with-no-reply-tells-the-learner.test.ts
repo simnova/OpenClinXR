@@ -70,7 +70,7 @@ describe("a note submit that gets no reply tells the learner it was not sent (C4
   it.each(["late-reject", "late-timeout", "invalid"] as const)("keeps A's %s out of B", async (failure) => {
     text = "A";
     const { el, snapshot, lateFailures } = await joined((t) => t === "A" ? failure : t === "" ? "invalid" : "ack");
-    snapshot({ ...SNAP, stationId: "A", phase: "note" });
+    snapshot({ ...SNAP, stationId: "A", stationIndex: 0, phase: "note" });
     el("room-note-submit").click();
     await flush();
     const refusal = el("room-refusal");
@@ -83,6 +83,12 @@ describe("a note submit that gets no reply tells the learner it was not sent (C4
     }
     await flush();
     expect(refusal.textContent).toBe("");
+    const earlier = {
+      invalid: "",
+      "late-timeout": "Station 1: the room did not confirm your note, so your last changes may not be saved.",
+      "late-reject": "Station 1: your last note was not accepted (invalid-note).",
+    }[failure];
+    expect(el("room-note-earlier").textContent).toBe(earlier);
 
     snapshot({ ...SNAP, stationId: "B", phase: "note" });
     text = "";
@@ -93,6 +99,24 @@ describe("a note submit that gets no reply tells the learner it was not sent (C4
     el("room-note-submit").click();
     await flush();
     expect(refusal.textContent).toBe("");
+    expect(el("room-note-earlier").textContent).toBe(earlier);
+    snapshot({ ...SNAP, stationId: "C", phase: "doorway" });
+    expect(el("room-note-earlier").textContent).toBe("");
+  });
+
+  it("says nothing about an earlier station whose newest submit was accepted", async () => {
+    text = "SLOW";
+    const { el, snapshot, lateFailures } = await joined((t) => (t === "SLOW" ? "late-timeout" : "ack"));
+    snapshot({ ...SNAP, stationId: "A", stationIndex: 0, phase: "note" });
+    el("room-note-submit").click();
+    text = NOTE;
+    el("room-note-submit").click();
+    await flush();
+    snapshot({ ...SNAP, stationId: "B", stationIndex: 1, phase: "doorway" });
+    expect(lateFailures).toHaveLength(1);
+    lateFailures[0]?.();
+    await flush();
+    expect(el("room-note-earlier").textContent).toBe("");
   });
 
   it("a rejected submit promise shows the not-sent line and leaves the note status unchanged", async () => {
