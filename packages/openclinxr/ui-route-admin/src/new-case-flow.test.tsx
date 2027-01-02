@@ -639,6 +639,33 @@ describe("NewCaseFlow", () => {
     });
   });
 
+  it("keeps edits made while opening a draft and asks before discarding them", async () => {
+    const draft = completeDraft("Asthma follow-up draft", "Anna Hayes", "slowedit1");
+    const client = fakeClient(draft);
+    let resolveDraft!: (value: { scenario: Scenario }) => void;
+    const pending = new Promise<{ scenario: Scenario }>((resolve) => {
+      resolveDraft = resolve;
+    });
+    vi.mocked(client.getAuthoredScenario).mockReturnValueOnce(pending);
+    renderFlow(client);
+
+    await selectDraftOption(/Asthma follow-up draft/);
+    expect(client.getAuthoredScenario).toHaveBeenCalledWith(draft.scenarioId);
+    fireEvent.change(screen.getByLabelText("Case title"), { target: { value: "Faculty edit" } });
+    await act(async () => {
+      resolveDraft({ scenario: draft });
+      await pending;
+    });
+    expect(screen.getByLabelText("Case title")).toHaveValue("Faculty edit");
+
+    await selectDraftOption(/Asthma follow-up draft/);
+    expect(await screen.findByText("Leave without saving?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Leave without saving" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("Asthma follow-up draft");
+    });
+  });
+
   it("does not let a slow response for an earlier draft choice replace a later one", async () => {
     const draftA = completeDraft("Asthma follow-up draft", "Anna Hayes", "slowdraft1");
     const draftB = completeDraft("Wound review draft", "Peter Ellis", "fastdraft2");

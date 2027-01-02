@@ -496,10 +496,9 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   // The loaded case is the base every save edits; null means a brand-new case.
   const [loadedScenario, setLoadedScenario] = useState<Scenario | null>(() => initialScenario ?? null);
-  // Monotonic token: a slow response for an earlier choice must never
-  // replace a later one.
   // The age before the author started typing; null when no age edit is open.
   const ageBeforeEditRef = useRef<{ age: number | undefined } | null>(null);
+  // Only the latest draft request may replace the form, and only until the next edit.
   const openSequenceRef = useRef(0);
   // Monotonic token for saved-case list requests: a list that started before
   // a save must never replace the list fetched after that save.
@@ -681,7 +680,17 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
     ? removedAutoScoredGoodPerformanceLabels(loadedScenario.reviewRubric, builtScenario.reviewRubric)
     : [];
 
-  const update = (patch: Partial<FlowAnswers>) => setAnswers((current) => ({ ...current, ...patch }));
+  const invalidateDraftLoad = () => {
+    openSequenceRef.current += 1;
+    setOpenDraftId(undefined);
+  };
+
+  const editAnswers = (edit: (current: FlowAnswers) => FlowAnswers) => {
+    invalidateDraftLoad();
+    setAnswers(edit);
+  };
+
+  const update = (patch: Partial<FlowAnswers>) => editAnswers((current) => ({ ...current, ...patch }));
 
   // U9b item 2: the age alone decides child or adult. Crossing the border
   // (or adding an age) clears plain answers that no longer fit; sex and
@@ -715,7 +724,7 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
       );
     }
     const fitted = reconciled.appearance;
-    setAnswers((current) => ({
+    editAnswers((current) => ({
       ...current,
       appearanceSex: fitted.sex,
       appearanceBuild: fitted.build,
@@ -780,13 +789,13 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
   };
 
   const updateListItem = (key: "objectives" | "hiddenFacts", index: number, value: string) =>
-    setAnswers((current) => ({
+    editAnswers((current) => ({
       ...current,
       [key]: current[key].map((item, itemIndex) => (itemIndex === index ? value : item)),
     }));
 
   const removeListItem = (key: "objectives" | "hiddenFacts", index: number) =>
-    setAnswers((current) => {
+    editAnswers((current) => {
       const next = current[key].filter((_, itemIndex) => itemIndex !== index);
       return { ...current, [key]: next.length > 0 ? next : [""] };
     });
@@ -810,7 +819,7 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
   };
 
   const resetFlow = () => {
-    openSequenceRef.current += 1;
+    invalidateDraftLoad();
     const next = blankAnswers();
     setAnswers(next);
     baselineRef.current = next;
