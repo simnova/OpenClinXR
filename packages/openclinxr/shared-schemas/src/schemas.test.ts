@@ -9,7 +9,11 @@ import { validateAssetManifest, validateCaseEmotionPolicy, validateDynamicEncoun
 const NURSE_EVENT = { eventId: "nurse_vitals_change", atSecond: 420, actorId: "nurse_maria_alvarez_v1", tag: "vitals_review" };
 
 function validateActorCardAsScenario(actorCard: unknown, eventSchedule: unknown[] = [NURSE_EVENT]) {
-  return validateScenario({
+  return validateScenario(scenarioWithActors([actorCard], eventSchedule));
+}
+
+function scenarioWithActors(actors: unknown[], eventSchedule: unknown[] = []) {
+  return {
     scenarioId: "ed_chest_pain_priority_v1",
     version: 1,
     title: "ED Chest Pain With Nurse Interruption",
@@ -21,7 +25,7 @@ function validateActorCardAsScenario(actorCard: unknown, eventSchedule: unknown[
       simulationQa: "approved",
     },
     clinicalObjectives: ["Recognize possible ACS", "Escalate care"],
-    actors: [actorCard],
+    actors,
     requiredTraceTags: ["ecg_request"],
     eventSchedule,
     reviewRubric: [{ rubricId: "urgent_recognition", label: "Urgent recognition", requiredTraceTags: ["ecg_request"] }],
@@ -38,8 +42,38 @@ function validateActorCardAsScenario(actorCard: unknown, eventSchedule: unknown[
         disclosureRequiresTrigger: true,
       },
     },
-  });
+  };
 }
+
+describe("authored dialogue", () => {
+  const scenario = scenarioWithActors([
+    { actorId: "patient", role: "patient", displayName: "Robert" },
+    { actorId: "nurse", role: "nurse", displayName: "Maria" },
+  ]);
+  function reply(seedId: string, actorId: string, ...utterancePhrases: string[]) {
+    return {
+      seedId, actorId, utterancePhrases,
+      expectedTraceTags: [seedId],
+      safetyExpectation: "responds_from_visible_facts",
+      caption: "Right here.",
+    };
+  }
+
+  it("identifies both replies when one actor has the same normalized question", () => {
+    const seeds = [reply("first", "patient", "Where?"), reply("second", "patient", "where")];
+    const result = validateScenario({ ...scenario, dialogue: { seeds } });
+    expect(result).toMatchObject({ ok: false, errors: [expect.stringMatching(/reply 2 .*reply 1\b/i)] });
+  });
+
+  it("allows repetitions within a reply, overlapping phrases and reuse across actors", () => {
+    const seeds = [
+      reply("first", "patient", "Where?", "where"),
+      reply("second", "patient", "Where exactly?"),
+      reply("third", "nurse", "where"),
+    ];
+    expect(validateScenario({ ...scenario, dialogue: { seeds } }).ok).toBe(true);
+  });
+});
 
 describe("OpenClinXR shared schemas", () => {
   it("accepts a reviewed ED chest pain scenario shape", () => {
