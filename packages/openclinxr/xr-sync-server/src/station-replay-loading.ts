@@ -20,6 +20,7 @@ import { join } from "node:path";
 import type { EmotionTransition } from "@openclinxr/conversation-policy";
 import { CONVERSATION_TRACE_SCHEMA, type ConversationTraceEvent } from "@xr-sync-server-lib/conversation-trace";
 import { readCastContext } from "@xr-sync-server-lib/conversation-trace";
+import { isNoteSource, type NoteSource } from "./patient-note.js";
 import { validateCoveredTags } from "@xr-sync-server-lib/topic-menu";
 import type { SessionReviewStationEntry } from "./session-review-index.js";
 import {
@@ -41,10 +42,10 @@ export interface LoadedStationReplay {
   /** C12 index complete flag, copied for the lobby state. */
   complete: boolean;
   /** C12 lobby entries in index order, copied from the review index. */
-  lobbyStations: { stationId: string; stationIndex: number; turnCount: number; notePresent: boolean; noteChars: number; noteSource: "explicit" | "draft" | "" | null }[];
+  lobbyStations: { stationId: string; stationIndex: number; turnCount: number; notePresent: boolean; noteChars: number; noteSource: NoteSource | "" | null }[];
 }
 
-function parseNoteSource(stationId: string, notePresent: boolean, raw: unknown): "explicit" | "draft" | "" | null {
+function parseNoteSource(stationId: string, notePresent: boolean, raw: unknown): NoteSource | "" | null {
   if (raw === undefined) {
     return notePresent ? "" : null;
   }
@@ -60,7 +61,7 @@ function parseNoteSource(stationId: string, notePresent: boolean, raw: unknown):
     }
     throw new Error(`replay-bad-index: station ${stationId} holds a malformed note source`);
   }
-  if (raw === "explicit" || raw === "draft") {
+  if (isNoteSource(raw)) {
     if (notePresent) {
       return raw;
     }
@@ -299,10 +300,10 @@ export function loadReplayStationTrace(
       event.chars = item.chars;
     }
     if (item.source !== undefined) {
-      if (item.kind !== "note-submitted" || (item.source !== "explicit" && item.source !== "draft")) {
+      if (item.kind !== "note-submitted" || !isNoteSource(item.source)) {
         throw new Error(`replay-bad-trace: ${entry.traceFile} holds a malformed note source`);
       }
-      event.source = item.source as "explicit" | "draft";
+      event.source = item.source;
     }
     // C19: the scheduled interjection replays its entry id + tag (ids only,
     // never text); the replyId comes from the recorded turn like every turn.

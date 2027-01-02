@@ -1,4 +1,5 @@
 import type { TraceTagRubricCoverage } from "@xr-sync-server-lib/topic-menu";
+import type { NoteSource } from "./patient-note.js";
 
 /** One station's review entry: a link to its trace plus the copied fields. */
 export interface SessionReviewStationEntry {
@@ -23,8 +24,8 @@ export interface SessionReviewStationEntry {
   noteChars: number;
   // null = no note in this station (notePresent false);
   // '' = note present, source unrecorded (index written before C45);
-  // 'explicit' | 'draft' = the C45 note-submitted source enum.
-  noteSource?: "explicit" | "draft" | "" | null;
+  // otherwise the note-submitted source.
+  noteSource?: NoteSource | "" | null;
   /** C11 basename of the station's <roomId>.patient-note.json, or null when no note was accepted. */
   noteFile: string | null;
   /** C21 required tags produced by this station's trace (cast stations only). */

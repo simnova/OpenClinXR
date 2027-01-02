@@ -24,7 +24,8 @@ export interface EncounterCheckpoint {
   actorTurnCounts: Record<string, number>;
   /** Tags earned in this room (unlocks); server-side only, absent in checkpoints saved before locks. */
   admittedTags?: string[];
-  note: { text: string | null; draft: string | null; explicitAccepted: boolean; promoted: boolean };
+  /** draftCutShort is absent in checkpoints saved before over-long notes kept their last fitting version. */
+  note: { text: string | null; draft: string | null; draftCutShort?: boolean; explicitAccepted: boolean; promoted: boolean };
 }
 
 export interface EncounterCheckpointStore {

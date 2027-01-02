@@ -11,6 +11,16 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ConversationTraceEvent } from "@xr-sync-server-lib/conversation-trace";
+
+/** How a collected note arrived, as the trace records it. */
+export type NoteSource = NonNullable<ConversationTraceEvent["source"]>;
+
+const NOTE_SOURCES: readonly unknown[] = ["explicit", "draft", "draft-cut-short"] satisfies NoteSource[];
+
+export function isNoteSource(value: unknown): value is NoteSource {
+  return NOTE_SOURCES.includes(value);
+}
 
 /** Schema tag written into every persisted patient-note file. */
 export const PATIENT_NOTE_SCHEMA = "openclinxr.xr-sync.patient-note.v1";

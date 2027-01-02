@@ -9,6 +9,11 @@ export interface RoomPanel {
 const INITIAL_DRAFT_RETRY_MS = 2_000;
 const MAX_DRAFT_RETRY_MS = 30_000;
 
+function noteStatusLine(source: string | undefined, chars: number): string {
+  if (source === "draft-cut-short") return `Your last text was too long. The last version that fitted was collected, ${chars} characters`;
+  return source === "draft" ? `Note auto-collected at time end, ${chars} characters` : `Note accepted, ${chars} characters`;
+}
+
 export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => void, note?: { text(): string; submit(text: string): Promise<{ status: string; reason?: string }>; draft?(text: string): Promise<{ status: string; reason?: string }> }, readOnly = false, nowMs: () => number = Date.now): RoomPanel {
   const panel: UtteranceBoxElement = box.doc.createElement("div");
   panel.id = "room-panel";
@@ -34,6 +39,8 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   let noteStatus: UtteranceBoxElement | undefined;
   let draftWarning: UtteranceBoxElement | undefined;
   let noteAccepted = false;
+  /** True while the room holds a version of this note that fitted. */
+  let draftHeld = false;
   const markNoteAccepted = (): void => {
     noteAccepted = true;
     if (draftWarning) draftWarning.textContent = "";
@@ -134,6 +141,7 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
       settledDraft = "";
       resetDraftRetry();
       noteAccepted = false;
+      draftHeld = false;
       if (draftWarning) draftWarning.textContent = "";
     }
     phase = snapshot.phase;
@@ -205,7 +213,7 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
       noteButton.hidden = !inWindow;
       noteButton.disabled = !inWindow;
       if (inWindow && snapshot.noteStatus === "submitted") markNoteAccepted();
-      noteStatus.textContent = snapshot.noteStatus === "submitted" ? (snapshot.noteSource === "draft" ? `Note auto-collected at time end, ${snapshot.noteChars ?? 0} characters` : `Note accepted, ${snapshot.noteChars ?? 0} characters`) : "";
+      noteStatus.textContent = snapshot.noteStatus === "submitted" ? noteStatusLine(snapshot.noteSource, snapshot.noteChars ?? 0) : "";
       if (note?.draft !== undefined && phase === "note" && !draftInFlight) {
         const current = note.text();
         const retryBlocked = failedDraft === current && nowMs() < draftRetryAtMs;
@@ -216,12 +224,16 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
             if (epoch !== draftEpoch) return;
             if (result.status === "ack") {
               settledDraft = current;
+              draftHeld = true;
               resetDraftRetry();
               if (draftWarning) draftWarning.textContent = "";
             } else if (result.status === "reject" && result.reason !== "draft-rate-limited") {
               settledDraft = current;
+              if (result.reason === "invalid-note") draftHeld = false;
               if (result.reason === "note-too-long" && !noteAccepted && note.text().length >= current.length && draftWarning) {
-                draftWarning.textContent = "Your note is too long to be auto-collected. Shorten it before time runs out.";
+                draftWarning.textContent = draftHeld
+                  ? "Your note is too long. Shorten it, or only the last version that fitted will be collected when time runs out."
+                  : "Your note is too long to be auto-collected. Shorten it before time runs out.";
               }
             } else {
               deferDraftRetry(current);

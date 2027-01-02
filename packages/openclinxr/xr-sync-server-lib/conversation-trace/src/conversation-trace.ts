@@ -126,8 +126,14 @@ export type ConversationTraceEventKind =
   | "observer-joined" | "observer-left" | "phase-changed" | "rotation-failed"
   | "note-submitted" | "scheduled-event" | "station-ready" | "ready-timeout" | "ready-ignored";
 
-/** C45 origin of an accepted patient note ("explicit" via note-submit, "draft" via promotion). */
-export type NoteSource = "explicit" | "draft";
+/** C45 origin of an accepted patient note ("explicit" via note-submit, "draft" via promotion, "draft-cut-short" when the learner's last text was over the limit and the one before it was kept). */
+export type NoteSource = "explicit" | "draft" | "draft-cut-short";
+
+const NOTE_SOURCES: readonly unknown[] = ["explicit", "draft", "draft-cut-short"] satisfies NoteSource[];
+
+function isNoteSource(value: unknown): value is NoteSource {
+  return NOTE_SOURCES.includes(value);
+}
 
 /** One conversation event, in application order. Actor-agnostic: the learner
  * appears as utterance events with no sessionId; utterance-end names the
@@ -410,7 +416,7 @@ export function replayConversationTrace(trace: ReplayableConversationTrace): Con
       out.chars = event.chars;
     }
     if (event.source !== undefined) {
-      if (event.kind !== "note-submitted" || (event.source !== "explicit" && event.source !== "draft")) {
+      if (event.kind !== "note-submitted" || !isNoteSource(event.source)) {
         throw new Error("replay-bad-trace: malformed note source");
       }
       out.source = event.source;

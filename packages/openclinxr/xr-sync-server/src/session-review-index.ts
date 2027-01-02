@@ -34,7 +34,7 @@ import {
   CONVERSATION_TRACE_FILE_SUFFIX,
   type ConversationTrace,
 } from "@xr-sync-server-lib/conversation-trace";
-import { PATIENT_NOTE_FILE_SUFFIX, persistPatientNote } from "./patient-note.js";
+import { isNoteSource, PATIENT_NOTE_FILE_SUFFIX, persistPatientNote } from "./patient-note.js";
 import { castForStation } from "@xr-sync-server-lib/topic-menu";
 import {
   driveRoomRotation,
@@ -91,8 +91,8 @@ export function stationReviewFromTrace(
     noteChars: typeof lastNoteChars === "number" ? lastNoteChars : 0,
     // null = no note in this station (notePresent false);
     // '' = note present, source unrecorded (index written before C45);
-    // 'explicit' | 'draft' = the C45 note-submitted source enum.
-    noteSource: noteEvents.length === 0 ? null : lastNoteSource === "explicit" || lastNoteSource === "draft" ? lastNoteSource : "",
+    // otherwise the note-submitted source.
+    noteSource: noteEvents.length === 0 ? null : isNoteSource(lastNoteSource) ? lastNoteSource : "",
     noteFile: noteEvents.length > 0 ? `${roomId}${PATIENT_NOTE_FILE_SUFFIX}` : null,
     ...(coverage === undefined ? {} : coverage),
   };

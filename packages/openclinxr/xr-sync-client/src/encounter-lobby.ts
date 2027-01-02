@@ -19,6 +19,12 @@ export interface LobbyEvidence {
   returns: Array<{ status: string; reason: string }>;
 }
 
+const NOTE_ARRIVAL: ReadonlyMap<string, string> = new Map([
+  ["explicit", "submitted"],
+  ["draft", "auto-collected at time end"],
+  ["draft-cut-short", "cut short: the learner's last text was over the limit"],
+]);
+
 interface LobbyRow {
   stationId: string;
   turnCount?: number;
@@ -92,12 +98,8 @@ export function createLobbyPicker(deps: {
         const note = deps.box.doc.createElement("div");
         note.id = `lobby-note-${entry.stationId}`;
         const chars = typeof source.noteChars === "number" ? source.noteChars : 0;
-        note.textContent =
-          source.noteSource === "explicit"
-            ? `Note ${chars} characters, submitted`
-            : source.noteSource === "draft"
-              ? `Note ${chars} characters, auto-collected at time end`
-              : `Note ${chars} characters`;
+        const arrival = NOTE_ARRIVAL.get(source.noteSource ?? "");
+        note.textContent = `Note ${chars} characters${arrival === undefined ? "" : `, ${arrival}`}`;
         noteDiv = note;
       }
       const stationId = entry.stationId;
