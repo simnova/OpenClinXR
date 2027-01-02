@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 90 || 30 }}
     # Fork pull requests do not receive repository secrets such as SONAR_TOKEN, so this job is skipped for them.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo/cache
     steps:
       # Full history so SonarQube Cloud can compute blame and new-code periods.
       - uses: actions/checkout@v4
@@ -59,6 +61,37 @@ jobs:
           echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
           echo "::notice::sonar affected base=$BASE_SHA (merge-base of HEAD and origin/$BASE_BRANCH)"
 
+      # Read only: ci.yml saves these from main. The builds and the 3D assets are the same ones.
+      - name: Restore Turbo cache
+        if: github.event_name != 'merge_group'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.TURBO_CACHE_DIR }}
+          key: turbo-${{ runner.os }}-unit-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-unit-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-unit-
+
+      - name: Restore runtime-assets cache
+        if: github.event_name != 'merge_group'
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-asset-store
+          key: runtime-assets-${{ runner.os }}-${{ hashFiles('tools/openclinxr/asset-store/runtime-assets.json') }}
+          restore-keys: |
+            runtime-assets-${{ runner.os }}-
+
+      # One small report per package, reused while nothing behind it changed
+      # (tools/spine/coverage-results.ts). A run started by hand measures everything again.
+      - name: Restore coverage results cache
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-coverage-results
+          key: coverage-results-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            coverage-results-${{ runner.os }}-
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 
@@ -74,11 +107,17 @@ jobs:
       # The measured unit tests read store-held assets and spawn python3, as in ci.yml.
       - name: Materialize store-held assets
         if: github.event_name != 'merge_group'
-        # This is a full clone (the scan needs history), where a single asset cannot be
-        # fetched by its blob id as ci.yml does, so all asset refs come at once (about 1.2 GB).
+        # The restored cache is tried first and every file in it is checked against the
+        # manifest. This is a full clone (the scan needs history), where a single missing
+        # asset cannot be fetched by its blob id as ci.yml does, so if the cache lacks one,
+        # all asset refs come at once (about 1.2 GB).
+        env:
+          OPENCLINXR_ASSET_STORE: ${{ github.workspace }}/.ci-asset-store
         run: |
-          git fetch -q --no-tags origin 'refs/openclinxr-assets/*:refs/openclinxr-assets/*'
-          pnpm assets:materialize --from any --strict
+          pnpm assets:materialize --from any --strict || {
+            git fetch -q --no-tags origin 'refs/openclinxr-assets/*:refs/openclinxr-assets/*'
+            pnpm assets:materialize --from any --strict
+          }
 
       - name: Prefetch historical test blobs
         if: github.event_name != 'merge_group'
@@ -102,7 +141,8 @@ jobs:
 
       # Builds the packages, then runs each selected package's unit tests with v8 lcov
       # (changed packages only on pull requests, all packages otherwise) and
-      # combines the reports into coverage/lcov.info. A failed package run
+      # combines the reports into coverage/lcov.info. An unchanged package's kept report
+      # is reused. A failed package run
       # fails the check, as does new-code coverage below Sonar's limit when a
       # base is usable. Root tools tests are not measured: that suite is slow
       # and asset-dependent, and tools/** is excluded in sonar-project.properties.
@@ -115,6 +155,16 @@ jobs:
           SPINE_AFFECTED_BASE: ${{ steps.affected-base.outputs.sha }}
           SONAR_EVENT: ${{ github.event_name }}
         run: pnpm spine --only sonar-coverage
+
+      # From main only, so a pull request cannot change what a later run reuses. A failed
+      # package is never kept, so the rest is worth saving after a failure too.
+      - name: Save coverage results cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-coverage-results
+          key: coverage-results-${{ runner.os }}-${{ github.sha }}
 
       - name: Upload full coverage log
         # The full command output behind the short failure report, kept 7 days.
