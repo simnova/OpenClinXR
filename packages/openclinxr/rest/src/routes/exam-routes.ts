@@ -21,6 +21,14 @@ import { createSeedStationRunQueue, createSeedStationRunQueueSnapshot, isExamFor
 import type { ApiAppVariables } from "../api-types.js";
 import { buildExamAssemblyScenarioPool } from "@rest-lib/exam-assembly";
 
+function stationTiming(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { doorwaySeconds, encounterSeconds, noteSeconds } = value as Record<string, unknown>;
+  const seconds = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+  if (!seconds(doorwaySeconds) || !seconds(encounterSeconds) || !seconds(noteSeconds)) return null;
+  return { doorwaySeconds, encounterSeconds, noteSeconds };
+}
+
 /** Exam domain routes (composition-root migration). */
 export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
   const { persistence } = ctx;
@@ -93,7 +101,9 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
       return context.json({ error: "invalid_body" }, 400);
     }
-    const body = parsed as { examFormId?: unknown; stationCount?: unknown };
+    const body = parsed as { examFormId?: unknown; stationCount?: unknown; timing?: unknown };
+    const timing = body.timing === undefined ? undefined : stationTiming(body.timing);
+    if (timing === null) return context.json({ error: "invalid_exam_timing" }, 400);
     const { examFormId: requestedId = "form_openclinxr_pilot_001" } = body;
     // Exam codes and sign-in tokens trim the id, so a padded one could never be opened.
     const examFormId = typeof requestedId === "string" ? requestedId.trim() : "";
@@ -104,6 +114,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
         ? Math.floor(body.stationCount)
         : STEP2CS_STATION_COUNT;
     const blueprint = createDefaultClinicalSkillsBlueprint(pool, { stationCount });
+    if (timing) blueprint.timing = { ...blueprint.timing, ...timing };
     const selected = selectExamStationScenarios(pool, stationCount);
     const approvedSelected = selected.filter((scenario) => scenario.status === "approved");
     const form = assembleExamForm({

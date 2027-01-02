@@ -17,7 +17,7 @@ const API_START_TEST = "tools/openclinxr/api-mongo-boot.integration.test.ts";
 /** The tests `pnpm test:integration` runs. They have their own settings, so the unit check leaves them out. */
 export const integrationCheck: Check = {
   name: "integration",
-  risk: "Exam records are lost or read back wrong when a real database is used.",
+  risk: "Exam records are lost or read back wrong when a real database is used, or faculty cannot review a hosted exam.",
   run: async () => {
     const ctx = affectedContext();
     if (ctx.base !== undefined && ctx.globalReason === undefined && !ctx.changed.includes(API_START_TEST)) {
@@ -36,7 +36,14 @@ export const integrationCheck: Check = {
     }
     // The build check covers only what the change reaches, which can leave out the packages tested here.
     await runTurboBuild([...DATABASE_PACKAGES], "integration");
-    const result = await runCmd("pnpm", ["test:integration"], { timeoutMs: 600_000 });
+    // The second drives the real API: a learner finishes a hosted exam and faculty replay, score and sign it.
+    const [result, review] = await Promise.all([
+      runCmd("pnpm", ["test:integration"], { timeoutMs: 600_000 }),
+      runCmd("pnpm", ["--filter", "@openclinxr/api", "smoke:review"], { timeoutMs: 300_000 }),
+    ]);
+    if (review.code !== 0 || !review.output.includes("review-smoke passed")) {
+      fail(`integration: the hosted exam's faculty review exited ${review.code}\n${tailOf(review.output, 20)}`);
+    }
     if (result.code !== 0) fail(`pnpm test:integration exited ${result.code}\n${tailOf(result.output, 60)}`);
     const passed = passedFilesPerRun(result.output).length;
     if (passed !== SUITES) {

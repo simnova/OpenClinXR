@@ -92,7 +92,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                   </ReviewReplayWorkbenchProvider>
                 } />
                 <Route path="/exam-codes" element={<ExamCodesPanel baseUrl={factoryRunTableBaseUrl} {...(entraSignIn ? { getAccessToken: entraSignIn.getAccessToken } : {})} />} />
-                <Route path="/faculty-review" element={<FacultyReviewRoute />} />
+                <Route path="/faculty-review" element={<FacultyReviewRoute client={client} />} />
                 <Route path="/recipe" element={
                   <Suspense fallback={<div>Loading recipe graph…</div>}>
                     <RecipeScenarioPickerRoute />

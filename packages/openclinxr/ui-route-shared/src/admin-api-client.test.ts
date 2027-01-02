@@ -14,6 +14,15 @@ import { describe, expect, it, vi } from "vitest";
 import { buildAdminGraphqlEndpoint, createAdminControlPlaneClient } from "@openclinxr/ui-route-shared";
 
 describe("admin control-plane API client", () => {
+  it("requests a fresh review ticket for the encounter room", async () => {
+    const fetcher = vi.fn(async () => Response.json({ ticket: "example" }));
+    const client = createAdminControlPlaneClient({ baseUrl: "https://api.example.org", fetch: fetcher });
+    expect(await client.getReviewTicket?.()).toBe("example");
+    expect(fetcher).toHaveBeenCalledWith("https://api.example.org/exam-room/tickets", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ purpose: "review", room: "encounter" }),
+    }));
+  });
+
   it("discovers the room from the configured API", async () => {
     const room = { enabled: true, wsUrl: "wss://api.example.org/exam-room" };
     const fetcher = vi.fn(async () => Response.json(room));

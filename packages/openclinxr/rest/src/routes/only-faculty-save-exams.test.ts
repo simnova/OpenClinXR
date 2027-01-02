@@ -7,11 +7,13 @@ const FORM_ID = "form_pilot_001";
 
 function compose() {
   const saved: string[] = [];
+  const forms: unknown[] = [];
   const listAuthoredScenarios = vi.fn(() => []);
   const persistence: ApiPersistenceSink = {
     listAuthoredScenarios,
     saveExamForm: (form) => {
       saved.push(form.examFormId);
+      forms.push(form);
     },
     saveStationRunQueueSnapshot: (snapshot) => {
       saved.push(snapshot.snapshotId);
@@ -31,7 +33,7 @@ function compose() {
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),
     });
-  return { saved, post, listAuthoredScenarios };
+  return { saved, forms, post, listAuthoredScenarios };
 }
 
 const secret = DEFAULT_DEV_AUTH_SECRET;
@@ -58,6 +60,25 @@ describe("saving an exam is for faculty", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "invalid_body" });
     expect(saved).toEqual([]);
+  });
+
+  const pilot = { doorwaySeconds: 1, encounterSeconds: 2, noteSeconds: 1 };
+  it.each([null, {}, { ...pilot, doorwaySeconds: 0 }, { ...pilot, doorwaySeconds: -1 }, { ...pilot, encounterSeconds: 1.5 }, { ...pilot, noteSeconds: "3" }])(
+    "rejects invalid station timing %j before saving",
+    async (timing) => {
+      const { saved, post, listAuthoredScenarios } = compose();
+      const response = await post("/exam-forms", { timing }, faculty);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_exam_timing" });
+      expect(listAuthoredScenarios).not.toHaveBeenCalled();
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it("saves the station timing faculty chose", async () => {
+    const { forms, post } = compose();
+    expect((await post("/exam-forms", { timing: pilot }, faculty)).status).toBe(201);
+    expect(forms).toEqual([expect.objectContaining({ blueprint: expect.objectContaining({ timing: expect.objectContaining(pilot) }) })]);
   });
 
   it("refuses a learner, whatever the form ID", async () => {
