@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   assembleExamForm,
   createDefaultClinicalSkillsBlueprint,
+  createExamTimingPlan,
   type ExamBlueprint,
 } from "@openclinxr/exam-assembly";
 import {
@@ -352,6 +353,7 @@ describe("sampling-plan activation workflow", () => {
       examFormId: "form_openclinxr_pilot_001",
       blueprintId: pilotBlueprint.blueprintId,
       title: pilotBlueprint.title,
+      timingPlan: createExamTimingPlan(pilotBlueprint),
       stationRefs: [
         {
           order: 1,

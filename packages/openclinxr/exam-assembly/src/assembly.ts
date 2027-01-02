@@ -332,6 +332,10 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
     blueprintId: input.blueprint.blueprintId,
     title: input.blueprint.title,
     stationRefs,
+    timingPlan: buildExamTimingPlan({
+      ...input.blueprint,
+      stationSlots: sortedSlots.slice(0, stationRefs.length),
+    }),
     coverage: {
       requiredTraceTags,
       coveredTraceTags,
