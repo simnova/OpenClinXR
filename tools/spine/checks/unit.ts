@@ -34,6 +34,7 @@ const TOOLS_TESTS_IN_UNIT = new Set([
   "tools/spine/checks/sonar.test.ts",
   "tools/spine/build-order.test.ts",
   "tools/spine/coverage-exclusions.test.ts",
+  "tools/spine/coverage-results.test.ts",
   "tools/spine/new-code-coverage.test.ts",
   "tools/spine/checks/snyk.test.ts",
   "tools/spine/checks/tool-safety.test.ts",

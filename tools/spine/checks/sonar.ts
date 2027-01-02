@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 import {
   affectedContext,
@@ -11,6 +11,16 @@ import {
   runPackagesBuild,
   tailOf,
 } from "../lib.js";
+import {
+  coverageResultName,
+  coverageWorkers,
+  dropOtherCoverageResults,
+  inPool,
+  keepCoverageResult,
+  PACKAGES_AT_ONCE,
+  readCoverageResult,
+  readUnitTestFingerprints,
+} from "../coverage-results.js";
 import {
   NEW_CODE_COVERAGE_MINIMUM_PERCENT,
   countFilesWithoutData,
@@ -28,7 +38,9 @@ import { pythonCoverageLcov } from "../python-coverage.js";
  * under coverage. Only sonar.yml runs it, via `pnpm spine --only
  * sonar-coverage`. On a pull request it measures coverage only for the
  * packages holding a changed file: a package's coverage comes from its own
- * tests, and the quality gate judges new code only. On main it measures all.
+ * tests, and the quality gate judges new code only. On main it covers all, and
+ * reuses the kept report of every package whose unit tests would not rerun
+ * either (coverage-results.ts).
  * It runs the same `test:unit` lists as the unit check; the longer `test`
  * scripts hold tests that need Blender or local caches and cannot pass in CI.
  * After the coverage run, when the affected base is usable, it also judges
@@ -230,6 +242,49 @@ async function coveragePackages(): Promise<CoveragePackage[]> {
   return packages;
 }
 
+type Measured = { pkg: CoveragePackage; result: string; lcov: string | undefined; reused: boolean };
+
+/** Runs one package's unit tests under coverage; `lcov` is undefined when they fail. */
+async function measurePackage(pkg: CoveragePackage): Promise<string | undefined> {
+  const lcovPath = join(REPO, pkg.dir, "coverage", "lcov.info");
+  rmSync(lcovPath, { force: true });
+  try {
+    const { code, output } = await runCmd("pnpm", ["exec", "vitest", "run", ...coverageVitestArgs(pkg)], {
+      cwd: join(REPO, pkg.dir),
+      timeoutMs: 1_800_000,
+      env: { CELLIX_VITEST_MAX_WORKERS: coverageWorkers() },
+    });
+    if (code !== 0) {
+      console.log(`sonar-coverage: FAILED ${pkg.dir}\n${tailOf(output, 60)}`);
+      return undefined;
+    }
+  } catch (error) {
+    console.log(`sonar-coverage: FAILED ${pkg.dir}: ${String(error).split("\n")[0]}`);
+    return undefined;
+  }
+  return existsSync(lcovPath) ? readFileSync(lcovPath, "utf8") : "";
+}
+
+/** Each package's report: the kept one when nothing behind it changed, otherwise a fresh one. */
+async function measurePackages(selected: readonly CoveragePackage[]): Promise<Measured[]> {
+  const fingerprints = await readUnitTestFingerprints();
+  const config = readFileSync(join(REPO, COVERAGE_CONFIG), "utf8");
+  const measured = await inPool(selected, PACKAGES_AT_ONCE, async (pkg): Promise<Measured> => {
+    const fingerprint = fingerprints.get(pkg.dir) ?? fail(`sonar-coverage: turbo lists no test:unit task for ${pkg.dir}`);
+    const result = coverageResultName(pkg.dir, fingerprint, [config, process.version, process.platform, ...coverageVitestArgs(pkg)]);
+    const kept = readCoverageResult(result);
+    if (kept !== undefined) return { pkg, result, lcov: kept, reused: true };
+    const startedAt = Date.now();
+    const lcov = await measurePackage(pkg);
+    if (lcov !== undefined) keepCoverageResult(result, lcov);
+    console.log(`sonar-coverage: ${pkg.dir} ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+    return { pkg, result, lcov, reused: false };
+  });
+  const reused = measured.filter((one) => one.reused).length;
+  console.log(`sonar-coverage: ${reused} package(s) unchanged and reused, ${measured.length - reused} measured`);
+  return measured;
+}
+
 export const sonarCoverageCheck: Check = {
   name: "sonar-coverage",
   risk: "New code lands with no coverage evidence, so the Sonar quality gate judges it blind.",
@@ -257,8 +312,9 @@ export const sonarCoverageCheck: Check = {
     }
     const selected = selectCoveragePackages(packages, affectedNames);
     console.log(`sonar-coverage: ${selected.length} package(s) selected for coverage`);
-    const pythonLcov = await pythonCoverageLcov(ctx.base === undefined ? undefined : ctx.changed);
+    const pythonChanged = ctx.base === undefined ? undefined : ctx.changed;
     if (selected.length === 0) {
+      const pythonLcov = await pythonCoverageLcov(pythonChanged);
       mkdirSync(join(REPO, "coverage"), { recursive: true });
       writeFileSync(join(REPO, "coverage", "lcov.info"), "");
       console.log("sonar-coverage: no affected Vitest packages; wrote an empty coverage/lcov.info");
@@ -266,34 +322,12 @@ export const sonarCoverageCheck: Check = {
       if (emptyJudgement !== undefined) fail(emptyJudgement);
       return;
     }
-    const build = await runPackagesBuild(1_200_000);
+    const [build, pythonLcov] = await Promise.all([runPackagesBuild(1_200_000), pythonCoverageLcov(pythonChanged)]);
     if (build.code !== 0) fail(`sonar-coverage: packages:build exited ${build.code}\n${tailOf(build.output, 30)}`);
-    const combined: string[] = [];
-    const failed: string[] = [];
-    for (const pkg of selected) {
-      console.log(`sonar-coverage: ${pkg.dir}`);
-      let result: Awaited<ReturnType<typeof runCmd>>;
-      try {
-        result = await runCmd("pnpm", ["exec", "vitest", "run", ...coverageVitestArgs(pkg)], {
-          cwd: join(REPO, pkg.dir),
-          timeoutMs: 1_800_000,
-        });
-      } catch (error) {
-        failed.push(pkg.dir);
-        console.log(`sonar-coverage: FAILED ${pkg.dir}: ${String(error).split("\n")[0]}`);
-        continue;
-      }
-      if (result.code !== 0) {
-        failed.push(pkg.dir);
-        console.log(tailOf(result.output, 60));
-        continue;
-      }
-      const lcovPath = join(REPO, pkg.dir, "coverage", "lcov.info");
-      if (existsSync(lcovPath)) {
-        const text = readFileSync(lcovPath, "utf8");
-        if (text.length > 0) combined.push(rewriteLcovPaths(text, pkg.dir));
-      }
-    }
+    const measured = await measurePackages(selected);
+    if (affectedNames === undefined) dropOtherCoverageResults(new Set(measured.map(({ result }) => result)));
+    const failed = measured.filter(({ lcov }) => lcov === undefined).map(({ pkg }) => pkg.dir);
+    const combined = measured.flatMap(({ pkg, lcov }) => (lcov ? [rewriteLcovPaths(lcov, pkg.dir)] : []));
     mkdirSync(join(REPO, "coverage"), { recursive: true });
     const merged = combined.join("\n");
     writeFileSync(join(REPO, "coverage", "lcov.info"), merged.endsWith("\n") || merged === "" ? merged : `${merged}\n`);
