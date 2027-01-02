@@ -1,17 +1,23 @@
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
-import { ApiApplication, type ApiPersistenceSink, registerExamCodeRoutes, registerExamRoutes } from "@openclinxr/rest";
+import { ApiApplication, type ApiPersistenceSink, registerAdminGraphqlRoutes, registerExamCodeRoutes, registerExamRoutes } from "@openclinxr/rest";
+import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it, vi } from "vitest";
 import { signAuthToken } from "../../test/test-auth-token.js";
 
 const FORM_ID = "form_pilot_001";
 
-function compose() {
+function compose(authored: Scenario[] = []) {
   const saved: string[] = [];
   const forms: unknown[] = [];
-  const listAuthoredScenarios = vi.fn(() => []);
+  const listAuthoredScenarios = vi.fn(() => authored);
+  let stored: Parameters<NonNullable<ApiPersistenceSink["saveExamForm"]>>[0] | undefined;
   const persistence: ApiPersistenceSink = {
     listAuthoredScenarios,
+    getExamForm: id => stored?.examFormId === id ? stored : undefined,
     saveExamForm: (form) => {
+      stored = form;
       saved.push(form.examFormId);
       forms.push(form);
     },
@@ -23,6 +29,7 @@ function compose() {
     .withContext(undefined, persistence)
     .withCoreMiddleware()
     .withRoutes((routes, ctx) => {
+      registerAdminGraphqlRoutes(routes, ctx);
       registerExamCodeRoutes(routes, ctx);
       registerExamRoutes(routes, ctx);
     })
@@ -71,6 +78,40 @@ describe("saving an exam is for faculty", () => {
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: "invalid_exam_timing" });
       expect(listAuthoredScenarios).not.toHaveBeenCalled();
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it("keeps the order faculty chose, and refuses a draft or a repeated case", async () => {
+    const copy = (scenarioId: string, status: Scenario["status"]): Scenario => ({ ...edChestPainScenario, scenarioId, status });
+    const { post, saved } = compose([copy("case_a_v1", "approved"), copy("case_b_v1", "approved"), copy("case_c_v1", "draft")]);
+    for (const scenarioIds of [["case_a_v1", "case_c_v1"], [clinicKneePainScenario.scenarioId], ["case_a_v1", "case_a_v1"]]) {
+      expect((await post("/exam-forms", { scenarioIds }, faculty)).status).toBe(400);
+    }
+    expect(saved).toEqual([]);
+    for (const scenarioIds of [["case_b_v1", "case_a_v1"], ["case_a_v1", "case_b_v1"]]) {
+      const form = (await (await post("/exam-forms", { scenarioIds }, faculty)).json()) as { stationRefs: { scenarioId: string }[] };
+      expect(form.stationRefs.map((station) => station.scenarioId)).toEqual(scenarioIds);
+    }
+  });
+
+  it("reads the selected approved case back only for faculty", async () => {
+    const { post } = compose();
+    const scenarioIds = ["ed_chest_pain_priority_v1"];
+    expect((await post("/exam-forms", { scenarioIds, stationCount: 2 }, faculty)).status).toBe(400);
+    const saved = await post("/exam-forms", { examFormId: FORM_ID, scenarioIds }, faculty);
+    expect(saved.status).toBe(201);
+    const query = { query: `{ examForm(examFormId: "${FORM_ID}") { stationRefs { scenarioId } } }` };
+    expect(await (await post("/admin/graphql", query, faculty)).json()).toEqual({
+      data: { examForm: { stationRefs: scenarioIds.map(scenarioId => ({ scenarioId })) } },
+    });
+    expect(await (await post("/admin/graphql", query, learner)).json()).toEqual({ data: { examForm: null } });
+  });
+
+  it.each([[], ["missing"], [" "], ["duplicate", "duplicate"], [7]].map(scenarioIds => ({ scenarioIds })))(
+    "never substitutes a fixture or saves an invalid selection $scenarioIds", async body => {
+      const { post, saved } = compose();
+      expect((await post("/exam-forms", body, faculty)).status).toBe(400);
       expect(saved).toEqual([]);
     },
   );

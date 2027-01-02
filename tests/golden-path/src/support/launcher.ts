@@ -1,3 +1,5 @@
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import { access } from "node:fs/promises";
 import type { Server } from "node:http";
 import { join } from "node:path";
@@ -57,4 +59,34 @@ export async function launch() {
     await stop(backend.server);
     throw error;
   }
+}
+
+export function launchExam() {
+  const host = fork(new URL("../room/host.ts", import.meta.url), [], {
+    execArgv: ["--import", "tsx"],
+    env: { PATH: process.env["PATH"], HOME: process.env["HOME"] },
+  });
+  const exited = once(host, "exit");
+  async function receive(command?: string) {
+    if (command) host.send(command);
+    const [value] = await Promise.race([once(host, "message"), exited]);
+    if (typeof value !== "string" && !Array.isArray(value)) throw new Error("Exam host stopped before responding");
+    return value;
+  }
+  return {
+    async start(form?: string) {
+      const url = await receive(form);
+      if (typeof url !== "string" || !/^http:\/\/127\.0\.0\.1:\d+$/.test(url)) throw new Error("Expected local API");
+      return url;
+    },
+    async traces() {
+      const files = await receive("stop");
+      if (!Array.isArray(files)) throw new Error("Expected conversation traces");
+      return files.map(file => JSON.parse(file));
+    },
+    async close() {
+      if (host.connected) host.disconnect();
+      await exited;
+    },
+  };
 }

@@ -20,6 +20,12 @@ on:
       - "packages/openclinxr/domain/**"
       - "packages/openclinxr/domain-lib/**"
       - "packages/openclinxr/graphql/**"
+      - "packages/openclinxr/exam-assembly/**"
+      - "packages/openclinxr/exam-assembly-lib/**"
+      - "packages/openclinxr/data-mongodb/**"
+      - "packages/openclinxr/xr-sync-client/**"
+      - "packages/openclinxr/xr-sync-server/**"
+      - "packages/openclinxr/xr-sync-server-lib/**"
       - "packages/openclinxr/rest-lib/**"
       - "packages/openclinxr/shared-schemas/**"
       - "packages/openclinxr/shared-schemas-lib/**"
@@ -43,7 +49,7 @@ concurrency:
 jobs:
   golden-path:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
