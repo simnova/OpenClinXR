@@ -1,6 +1,6 @@
-import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf } from "../lib.js";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { affectedContext, type Check, fail, logMode, REPO, runCmd, runTurboBuild, tailOf } from "../lib.js";
 
 /**
  * The golden-path acceptance suite: Serenity/JS and Cucumber over the feature
@@ -14,6 +14,25 @@ const OUT = join(REPO, ".ci-logs/golden-path");
 /** What starts the golden-path workflow on a pull request. A test pins this to the workflow file. */
 export const GOLDEN_PATH_TRIGGER_PATHS: readonly string[] = [
   "tests/golden-path/**",
+  "tests/openclinxr/helpers/local-auth.ts",
+  "tests/openclinxr/helpers/local-http.ts",
+  "apps/ui-admin/**",
+  "apps/api/**",
+  "packages/openclinxr/ui-route-admin/**",
+  "packages/openclinxr/ui-route-admin-lib/**",
+  "packages/openclinxr/case-authoring/**",
+  "packages/openclinxr/auth/**",
+  "packages/openclinxr/rest/**",
+  "packages/openclinxr/review-workflow/**",
+  "packages/openclinxr/review-workflow-lib/**",
+  "packages/openclinxr/domain/**",
+  "packages/openclinxr/domain-lib/**",
+  "packages/openclinxr/graphql/**",
+  "packages/openclinxr/rest-lib/**",
+  "packages/openclinxr/shared-schemas/**",
+  "packages/openclinxr/shared-schemas-lib/**",
+  "packages/openclinxr/ui-route-shared/**",
+  "packages/openclinxr/ui-shared/**",
   "tools/spine/**",
   ".github/workflows/golden-path.yml",
   "package.json",
@@ -96,15 +115,58 @@ export function faults(scenarios: readonly ScenarioProgress[]): string[] {
   );
 }
 
-async function runSuite(suite: string, out: string): Promise<ScenarioProgress[]> {
-  rmSync(out, { recursive: true, force: true });
+/**
+ * Blanks every OpenClinXR setting Vite would build into the admin site. With a
+ * developer's own API address left in, the suite would write its cases there.
+ */
+export function localAdminSettings(environment: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  return Object.fromEntries(Object.keys(environment).filter((key) => key.startsWith("VITE_OPENCLINXR_")).map((key) => [key, ""]));
+}
+
+const ABANDONED_AFTER_MS = 60 * 60_000;
+
+/** Removes the last run's results, so a run that stops early shows none, and work folders that a killed run left. */
+export function clearOldOutput(out: string, logs = join(REPO, ".ci-logs")): void {
   mkdirSync(out, { recursive: true });
+  for (const name of readdirSync(out)) if (name.endsWith(".json")) rmSync(join(out, name), { force: true });
+  for (const name of readdirSync(logs)) {
+    if (!/^golden-path-(?:run|plant)-/.test(name)) continue;
+    const startedAt = statSync(join(logs, name), { throwIfNoEntry: false })?.mtimeMs;
+    if (startedAt !== undefined && Date.now() - startedAt > ABANDONED_AFTER_MS) rmSync(join(logs, name), { recursive: true, force: true });
+  }
+}
+
+async function runSuite(suite: string, out: string): Promise<ScenarioProgress[]> {
+  clearOldOutput(out);
+  // Keep the admin bundle and Cucumber output private until this run has finished.
+  await runTurboBuild(["@openclinxr/ui-admin^...", "@openclinxr/api^..."], "golden-path");
+  mkdirSync(OUT, { recursive: true });
+  const work = mkdtempSync(join(REPO, ".ci-logs/golden-path-run-"));
+  try {
+    const dist = join(work, "admin");
+    const buildAdmin = () =>
+      runCmd("pnpm", ["--filter", "@openclinxr/ui-admin", "build", "--outDir", dist], { env: localAdminSettings(process.env) });
+    let build = await buildAdmin();
+    // Vite locks the project even when two runs have distinct output directories.
+    const giveUpAt = Date.now() + 120_000;
+    while (build.code !== 0 && build.output.includes("Found another Vite build process") && Date.now() < giveUpAt) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      build = await buildAdmin();
+    }
+    if (build.code !== 0) fail(`golden-path: admin build failed\n${tailOf(build.output, 40)}`);
+    return await runCucumber(suite, work, dist, out);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+async function runCucumber(suite: string, out: string, dist: string, destination: string): Promise<ScenarioProgress[]> {
   const report = join(out, "report.json");
   const cucumber = join(REPO, "node_modules/@cucumber/cucumber/bin/cucumber.js");
   const result = await runCmd(
     process.execPath,
     ["--import", "tsx", cucumber, "--config", `${suite}/cucumber.mjs`, "--format", `json:${report}`],
-    { timeoutMs: 120_000 },
+    { timeoutMs: 120_000, env: { GOLDEN_PATH_ADMIN_DIST: dist } },
   );
   let parsed: ReportFeature[];
   try {
@@ -114,6 +176,10 @@ async function runSuite(suite: string, out: string): Promise<ScenarioProgress[]>
   }
   const scenarios = readProgress(parsed);
   for (const scenario of scenarios) writeFileSync(join(out, `${scenario.id}.json`), `${JSON.stringify(scenario, null, 2)}\n`);
+  mkdirSync(destination, { recursive: true });
+  for (const file of [...scenarios.map(({ id }) => `${id}.json`), "report.json"]) {
+    renameSync(join(out, file), join(destination, file));
+  }
   const found = faults(scenarios);
   if (found.length > 0) fail(`golden-path: ${found.length} steps are undefined, ambiguous or failing\n${found.join("\n")}`);
   if (result.code !== 0) fail(`golden-path: Cucumber exited ${result.code}\n${tailOf(result.output, 40)}`);
@@ -122,7 +188,8 @@ async function runSuite(suite: string, out: string): Promise<ScenarioProgress[]>
 
 /** Runs a changed copy of the suite and expects the fault to be named. */
 async function expectFault(label: string, change: (suite: string) => void, expected: string): Promise<void> {
-  const suite = `.ci-logs/golden-path-plant-${label}`;
+  mkdirSync(join(REPO, ".ci-logs"), { recursive: true });
+  const suite = relative(REPO, mkdtempSync(join(REPO, `.ci-logs/golden-path-plant-${label}-`)));
   try {
     cpSync(join(REPO, SUITE), join(REPO, suite), { recursive: true });
     change(join(REPO, suite));

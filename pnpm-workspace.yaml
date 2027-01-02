@@ -63,6 +63,7 @@ catalog:
   "@cucumber/cucumber": "13.3.0"
   "@serenity-js/core": "3.50.1"
   "@serenity-js/cucumber": "3.50.1"
+  "@serenity-js/playwright": "3.50.1"
 
 overrides:
   "@drawcall/uikitml": "0.1.10"

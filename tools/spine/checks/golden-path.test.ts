@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { faults, GOLDEN_PATH_TRIGGER_PATHS, goldenPathCheck, isGoldenPathInput, readProgress, summaryLine } from "./golden-path.js";
+import { clearOldOutput, faults, GOLDEN_PATH_TRIGGER_PATHS, goldenPathCheck, isGoldenPathInput, localAdminSettings, readProgress, summaryLine } from "./golden-path.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -55,6 +56,37 @@ describe("golden-path progress", () => {
   });
 });
 
+describe("golden-path run", () => {
+  it("leaves a developer's own API address and sign-in out of the admin site", () => {
+    expect(
+      localAdminSettings({
+        VITE_OPENCLINXR_API_BASE_URL: "http://localhost:3377",
+        VITE_OPENCLINXR_ENTRA_TENANT_ID: "tenant",
+        PATH: "/usr/bin",
+      }),
+    ).toEqual({ VITE_OPENCLINXR_API_BASE_URL: "", VITE_OPENCLINXR_ENTRA_TENANT_ID: "" });
+  });
+
+  it("clears the last results and abandoned work, and keeps a run that is still going", () => {
+    const logs = mkdtempSync(join(tmpdir(), "golden-path-test-"));
+    try {
+      const out = join(logs, "golden-path");
+      for (const name of ["golden-path", "golden-path-run-old", "golden-path-run-now", "golden-path-plant-old", "other-old"]) mkdirSync(join(logs, name));
+      writeFileSync(join(out, "GP-01.json"), "{}");
+      const twoHoursAgo = Date.now() / 1000 - 7_200;
+      for (const name of ["golden-path-run-old", "golden-path-plant-old", "other-old"]) utimesSync(join(logs, name), twoHoursAgo, twoHoursAgo);
+      clearOldOutput(out, logs);
+      expect(existsSync(join(out, "GP-01.json"))).toBe(false);
+      expect(existsSync(join(logs, "golden-path-run-old"))).toBe(false);
+      expect(existsSync(join(logs, "golden-path-plant-old"))).toBe(false);
+      expect(existsSync(join(logs, "golden-path-run-now"))).toBe(true);
+      expect(existsSync(join(logs, "other-old"))).toBe(true);
+    } finally {
+      rmSync(logs, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("golden-path check", () => {
   it("only reports until phase 3", () => {
     expect(goldenPathCheck.reportOnlyUntil).toBe("phase 3");
@@ -66,6 +98,11 @@ describe("golden-path check", () => {
     };
     expect(workflow.on?.pull_request?.paths).toEqual([...GOLDEN_PATH_TRIGGER_PATHS]);
     expect(isGoldenPathInput("tests/golden-path/src/steps/shared.steps.ts")).toBe(true);
+    expect(isGoldenPathInput("apps/ui-admin/src/main.tsx")).toBe(true);
+    expect(isGoldenPathInput("apps/api/src/index.ts")).toBe(true);
+    expect(isGoldenPathInput("tests/openclinxr/helpers/local-http.ts")).toBe(true);
+    expect(isGoldenPathInput("packages/openclinxr/case-authoring/src/index.ts")).toBe(true);
+    expect(isGoldenPathInput("packages/openclinxr/ui-route-shared/src/admin-api-client.ts")).toBe(true);
     expect(isGoldenPathInput("pnpm-lock.yaml")).toBe(true);
     expect(isGoldenPathInput("tests/openclinxr/helpers/admin-serve.ts")).toBe(false);
   });
