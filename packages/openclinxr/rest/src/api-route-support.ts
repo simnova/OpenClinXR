@@ -27,6 +27,7 @@ import type {
 import {
   createExamStationRunQueue,
   createStep2CsStyleSeedBlueprint,
+  selectExamStationScenarios,
 } from "@openclinxr/exam-assembly";
 import {
   AdminGraphqlReviewDecision,
@@ -297,6 +298,13 @@ export function parseRuntimeProfile(value: unknown): RuntimeProfile {
   return "local-development";
 }
 
+/** The queue fills slots in list order, so the blueprint's picks go first; the rest still count as library coverage. */
+export function createSeedStationRunQueue(pool: readonly Scenario[]) {
+  const selected = selectExamStationScenarios(pool);
+  const leftOut = pool.filter((scenario) => !selected.includes(scenario));
+  return createExamStationRunQueue(createStep2CsStyleSeedBlueprint(selected), [...selected, ...leftOut]);
+}
+
 export function createSeedStationRunQueueSnapshot(
   input: { snapshotId?: unknown; createdAt?: unknown; reviewerId?: unknown },
   scenarios: readonly Scenario[] = scenarioBank,
@@ -305,7 +313,7 @@ export function createSeedStationRunQueueSnapshot(
     snapshotId: typeof input.snapshotId === "string" && input.snapshotId.length > 0 ? input.snapshotId : `queue_snapshot_${Date.now()}`,
     createdAt: typeof input.createdAt === "string" && input.createdAt.length > 0 ? input.createdAt : new Date().toISOString(),
     ...(typeof input.reviewerId === "string" && input.reviewerId.length > 0 ? { reviewerId: input.reviewerId } : {}),
-    queue: createExamStationRunQueue(createStep2CsStyleSeedBlueprint(scenarios), scenarios),
+    queue: createSeedStationRunQueue(scenarios),
   };
 }
 

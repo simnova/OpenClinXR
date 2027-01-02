@@ -1,7 +1,6 @@
 import {
   assembleExamForm,
   createDefaultClinicalSkillsBlueprint,
-  createExamStationRunQueue,
   createExamTimingPlan,
   createStep2CsStyleSeedBlueprint,
   evaluateBlueprintScenarioReadiness,
@@ -18,7 +17,7 @@ import {
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
-import { createSeedStationRunQueueSnapshot, isExamForm } from "../api-route-support.js";
+import { createSeedStationRunQueue, createSeedStationRunQueueSnapshot, isExamForm } from "../api-route-support.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { buildExamAssemblyScenarioPool } from "@rest-lib/exam-assembly";
 
@@ -39,7 +38,8 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
 
   app.get(routeById("step2cs-seed-exam-blueprint-readiness").path, async (context) => {
     const pool = await buildExamAssemblyScenarioPool(persistence);
-    return context.json(evaluateBlueprintScenarioReadiness(createStep2CsStyleSeedBlueprint(pool), pool));
+    const selected = selectExamStationScenarios(pool);
+    return context.json(evaluateBlueprintScenarioReadiness(createStep2CsStyleSeedBlueprint(selected), selected));
   });
 
   app.get(routeById("step2cs-seed-exam-timing-plan").path, async (context) => {
@@ -49,7 +49,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
 
   app.get(routeById("step2cs-seed-station-run-queue").path, async (context) => {
     const pool = await buildExamAssemblyScenarioPool(persistence);
-    return context.json(createExamStationRunQueue(createStep2CsStyleSeedBlueprint(pool), pool));
+    return context.json(createSeedStationRunQueue(pool));
   });
 
   app.get(routeById("list-step2cs-seed-station-run-queue-snapshots").path, async (context) => {
