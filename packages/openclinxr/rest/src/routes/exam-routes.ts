@@ -101,15 +101,26 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
       return context.json({ error: "invalid_body" }, 400);
     }
-    const body = parsed as { examFormId?: unknown; stationCount?: unknown; timing?: unknown };
+    const body = parsed as { examFormId?: unknown; stationCount?: unknown; scenarioIds?: unknown; timing?: unknown };
     const timing = body.timing === undefined ? undefined : stationTiming(body.timing);
     if (timing === null) return context.json({ error: "invalid_exam_timing" }, 400);
     const { examFormId: requestedId = "form_openclinxr_pilot_001" } = body;
     // Exam codes and sign-in tokens trim the id, so a padded one could never be opened.
     const examFormId = typeof requestedId === "string" ? requestedId.trim() : "";
     if (examFormId.length === 0) return context.json({ error: "invalid_exam_form_id" }, 400);
-    const pool = await buildExamAssemblyScenarioPool(persistence);
-    const stationCount =
+    let pool = await buildExamAssemblyScenarioPool(persistence);
+    // An explicit form keeps faculty order and uses the same approved, non-retired pool.
+    const ids = body.scenarioIds;
+    if (ids !== undefined) {
+      if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== "string" || !id.trim())
+        || new Set(ids).size !== ids.length || (body.stationCount !== undefined && body.stationCount !== ids.length)) {
+        return context.json({ error: "invalid_scenario_ids" }, 400);
+      }
+      const approved = new Map(pool.filter(s => s.status === "approved").map(s => [s.scenarioId, s]));
+      pool = ids.flatMap(id => approved.get(id) ?? []);
+      if (pool.length !== ids.length) return context.json({ error: "scenario_unavailable" }, 400);
+    }
+    const stationCount = Array.isArray(ids) ? ids.length :
       typeof body.stationCount === "number" && Number.isFinite(body.stationCount) && body.stationCount >= 1
         ? Math.floor(body.stationCount)
         : STEP2CS_STATION_COUNT;
