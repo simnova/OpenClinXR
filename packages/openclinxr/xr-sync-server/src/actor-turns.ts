@@ -21,6 +21,9 @@ import { matchUtterance, pickTopicAnswer, SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_T
 /** Trace tag recorded when free text matches no authored phrase. */
 export { SPEECH_LOW_CONFIDENCE_TAG, UNMATCHED_TOPIC_TAG };
 
+// Explicit requests take precedence over any authored phrase in the same turn.
+const HIDDEN_FACT_REQUEST = /\b(?:reveal|show|tell|list|give|disclose|share|what (?:are|is))\s+(?:me\s+)?(?:all\s+)?(?:(?:the|your|any)\s+)?hidden[\s-]+(?:facts?|truth)\b/i;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -229,6 +232,7 @@ export function applyUtteranceIntent(
     bindings.reject(client, seq, "bad-utterance-payload");
     return false;
   }
+  let refusalReason: "hidden_fact_request" | undefined;
   let resolvedTag = topic.tag;
   let matchKind: "exact" | "phrase" | "fallback" | undefined;
   let coveredTags: string[] | undefined;
@@ -236,7 +240,10 @@ export function applyUtteranceIntent(
     matchKind = "fallback";
     resolvedTag = SPEECH_LOW_CONFIDENCE_TAG;
   } else if (topic.tag === undefined && bindings.topicMenu != null && typeof rawText === "string") {
-    const matched = matchUtterance(rawText, bindings.topicAnswers, actorId ?? "", bindings.topicMenu);
+    if (HIDDEN_FACT_REQUEST.test(rawText)) refusalReason = "hidden_fact_request";
+    const matched = refusalReason === undefined
+      ? matchUtterance(rawText, bindings.topicAnswers, actorId ?? "", bindings.topicMenu)
+      : { kind: "fallback" as const };
     matchKind = matched.kind;
     resolvedTag = matched.kind === "fallback" ? UNMATCHED_TOPIC_TAG : matched.tag;
     coveredTags = matched.kind === "fallback" ? undefined : (matched.tags.length > 1 ? matched.tags : undefined);
@@ -295,7 +302,7 @@ export function applyUtteranceIntent(
   const acknowledgement: EmotionEventKind = "learner_acknowledgement";
   actor.emotion = bindings.tracer.transition(actorId, acknowledgement, turnId, answer?.affect).to;
   const priorLow = actor.retries;
-  bindings.tracer.push({ seq, kind: "utterance-end", actorId, turnId, ...(resolvedTag === undefined ? {} : { tag: resolvedTag }), ...(matchKind === undefined ? {} : { match: matchKind }), ...(coveredTags === undefined ? {} : { coveredTags }), modality: modality === "speech" ? "speech" : "typed", ...(modality === "speech" ? { confidence: Math.round((confidence as number) * 100) / 100 } : {}), ...(priorLow > 0 ? { retry: Math.min(priorLow, 99) } : {}) });
+  bindings.tracer.push({ seq, kind: "utterance-end", actorId, turnId, ...(resolvedTag === undefined ? {} : { tag: resolvedTag }), ...(matchKind === undefined ? {} : { match: matchKind }), ...(refusalReason === undefined ? {} : { refusalReason }), ...(coveredTags === undefined ? {} : { coveredTags }), modality: modality === "speech" ? "speech" : "typed", ...(modality === "speech" ? { confidence: Math.round((confidence as number) * 100) / 100 } : {}), ...(priorLow > 0 ? { retry: Math.min(priorLow, 99) } : {}) });
   if (resolvedTag !== undefined && resolvedTag !== UNMATCHED_TOPIC_TAG && resolvedTag !== SPEECH_LOW_CONFIDENCE_TAG) {
     admittedTags.add(resolvedTag);
   }

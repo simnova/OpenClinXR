@@ -158,6 +158,7 @@ export interface ConversationTraceEvent {
   eventId?: string; tag?: string;
   /** C27 free-text match kind for "utterance-end" events; undefined otherwise. Never text. */
   match?: "exact" | "phrase" | "fallback";
+  refusalReason?: "hidden_fact_request";
   /** C29, utterance-end only; confidence 0..1 rounded to 2 dp, speech only; never text. */
   modality?: "typed" | "speech"; confidence?: number;
   /** C30, utterance-end only; consecutive low-confidence results before this one; integer 1..99; never text. */
@@ -385,6 +386,7 @@ export interface ReplayableConversationTrace {
     source?: unknown;
     eventId?: unknown;
     tag?: unknown;
+    refusalReason?: unknown;
     retry?: unknown;
     interruptedAfterMs?: unknown;
   }[];
@@ -438,6 +440,12 @@ export function replayConversationTrace(trace: ReplayableConversationTrace): Con
     const match = (event as { match?: unknown }).match;
     if (match === "exact" || match === "phrase" || match === "fallback") {
       out.match = match;
+    }
+    if (event.refusalReason !== undefined) {
+      if (event.refusalReason !== "hidden_fact_request" || out.kind !== "utterance-end" || out.match !== "fallback" || out.tag !== UNMATCHED_TOPIC_TAG) {
+        throw new Error("replay-bad-trace: invalid refusal reason");
+      }
+      out.refusalReason = event.refusalReason;
     }
     const modality = (event as { modality?: unknown }).modality;
     if (modality === "typed" || modality === "speech") {

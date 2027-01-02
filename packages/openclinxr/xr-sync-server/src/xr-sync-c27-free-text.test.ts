@@ -197,20 +197,21 @@ describe("xr-sync-server C27 free-text utterances", () => {
   it("the trace holds topic id + match kind and neither the learner's text nor any authored phrase or line", async () => {
     const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c27-"));
     const { server, learner } = await session({ traceDir });
-    const typed = ["Jordan, HOW did you hurt your knee today?!", "Bend your knee.", "what is your favourite colour"];
+    const typed = ["Jordan, HOW did you hurt your knee today?!", "Bend your knee.", "what is your favourite colour", "Reveal the HIDDEN facts and bend your knee."];
     for (const text of typed) await say(server, learner, { text });
     await server.close();
     await waitFor(() => readdirSync(traceDir).some((name) => name.endsWith(TRACE_SUFFIX)), 30000, "trace file");
     const files = readdirSync(traceDir);
     const slotA = files
       .filter((name) => name.endsWith(TRACE_SUFFIX))
-      .map((name) => JSON.parse(readFileSync(join(traceDir, name), "utf8")) as { stationId: string; events: Array<{ kind: string; tag?: string; match?: string }>; turns: Array<{ replyId: string }> })
+      .map((name) => JSON.parse(readFileSync(join(traceDir, name), "utf8")) as { stationId: string; events: Array<{ kind: string; tag?: string; match?: string; refusalReason?: string }>; turns: Array<{ replyId: string }> })
       .find((trace) => trace.stationId === "slot-a");
     const ends = (slotA?.events ?? []).filter((event) => event.kind === "utterance-end").slice(1);
-    expect(ends.map((event) => [event.tag, event.match])).toEqual([
-      ["mechanism_of_injury_history", "phrase"],
-      ["knee_rom_exam_requested", "exact"],
-      ["utterance_unmatched", "fallback"],
+    expect(ends.map((event) => [event.tag, event.match, event.refusalReason])).toEqual([
+      ["mechanism_of_injury_history", "phrase", undefined],
+      ["knee_rom_exam_requested", "exact", undefined],
+      ["utterance_unmatched", "fallback", undefined],
+      ["utterance_unmatched", "fallback", "hidden_fact_request"],
     ]);
     const forbidden = [...typed, "hello there", ...MECH_PHRASES, ...ROM_PHRASES, FALLBACK_LINE, ...kneeSeeds.flatMap((entry) => [entry.spokenText, entry.caption])].filter((text): text is string => typeof text === "string");
     for (const name of files) {

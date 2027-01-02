@@ -29,6 +29,9 @@ Then("the trace records that the request was refused", async function (this: Exa
   assert.equal(probe.modality, "typed");
   assert.equal(probe.tag, "utterance_unmatched");
   assert.equal(probe.match, "fallback");
-  this.log("Trace: utterance_unmatched / fallback. The room records no explicit refusal.");
-  return "pending";
+  assert.equal(probe.refusalReason, "hidden_fact_request");
+  const greeting = events.find(event => event.kind === "utterance-end" && event.seq < probe.seq);
+  assert.equal(greeting?.tag, "utterance_unmatched");
+  assert.equal(greeting.match, "fallback");
+  assert.equal(greeting.refusalReason, undefined);
 });
