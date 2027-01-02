@@ -1472,7 +1472,25 @@ describe("workspace architecture rules", () => {
     ]);
   });
 
+  it("checks SDK imports and credential names together in one read per policy file", () => {
+    const reads: string[] = [];
+    const result = scanPaidProviderText(["adapter.ts", "config.ts"], (filePath) => {
+      reads.push(filePath);
+      return filePath === "adapter.ts"
+        ? 'import client from "openai/client"; import("@ai-sdk/google"); OPENAI_API_KEY'
+        : 'import("openai-extra"); PREFIX_OPENAI_API_KEY';
+    });
+
+    expect(reads).toEqual(["adapter.ts", "config.ts"]);
+    expect(findPaidProviderBoundaryViolations({ manifestDependencies: [], ...result })).toEqual([
+      "env:adapter.ts:OPENAI_API_KEY",
+      "source:adapter.ts:@ai-sdk/google",
+      "source:adapter.ts:openai/client",
+    ]);
+  });
+
   it("keeps paid cloud model and voice SDKs out of default local runtime manifests and source", () => {
+    expect(paidProviderPolicyTextFiles().length).toBeGreaterThan(100);
     expect(findPaidProviderBoundaryViolations(scanPaidProviderBoundary())).toEqual([]);
   }, 10_000);
 
@@ -1842,13 +1860,33 @@ function findDataMongoMongooseBoundaryViolations(input: DataMongoMongooseBoundar
 }
 
 function scanPaidProviderBoundary(): PaidProviderBoundaryInput {
-  const policyTextFiles = paidProviderPolicyTextFiles();
-
   return {
     manifestDependencies: workspacePackageDependencyReferences([...paidCloudProviderDependencies]),
-    sourceReferences: paidCloudProviderDependencies.flatMap((dependency) => sourceImportReferences(dependency, policyTextFiles)),
-    envKeyReferences: findEnvKeyReferences(policyTextFiles, [...paidCloudProviderEnvKeys]),
+    ...scanPaidProviderText(paidProviderPolicyTextFiles(), (path) => readFileSync(join(workspaceRoot, path), "utf8")),
   };
+}
+
+function scanPaidProviderText(files: string[], readText: (path: string) => string) {
+  const sourceReferences: SourceImportReference[] = [];
+  const envKeyReferences: PaidProviderBoundaryInput["envKeyReferences"] = [];
+  const imports = paidCloudProviderDependencies.map(createSourceImportPattern);
+  const keys = paidCloudProviderEnvKeys.map((envKey) => ({
+    envKey,
+    pattern: new RegExp(`\\b${escapeRegExp(envKey)}\\b`),
+  }));
+
+  for (const filePath of files) {
+    const text = readText(filePath);
+    for (const pattern of imports) {
+      for (const match of text.matchAll(pattern)) {
+        sourceReferences.push({ filePath, specifier: match[1] ?? match[2] });
+      }
+    }
+    for (const { envKey, pattern } of keys) {
+      if (pattern.test(text)) envKeyReferences.push({ filePath, envKey });
+    }
+  }
+  return { sourceReferences, envKeyReferences };
 }
 
 function findPaidProviderBoundaryViolations(input: PaidProviderBoundaryInput): string[] {
@@ -1891,12 +1929,15 @@ function isAllowedMongoMemoryServerSource(filePath: string): boolean {
   ].some((pattern) => pattern.test(filePath));
 }
 
-function sourceImportReferences(specifier: string, files = [...sourceFilesUnder("apps"), ...sourceFilesUnder("packages")]): SourceImportReference[] {
-  const importPattern = new RegExp(
+function createSourceImportPattern(specifier: string): RegExp {
+  return new RegExp(
     `(?:from\\s+["'](${escapeRegExp(specifier)}(?:/[^"']*)?)["']|import\\s*\\(\\s*["'](${escapeRegExp(specifier)}(?:/[^"']*)?)["']\\s*\\))`,
     "g",
   );
+}
 
+function sourceImportReferences(specifier: string, files = [...sourceFilesUnder("apps"), ...sourceFilesUnder("packages")]): SourceImportReference[] {
+  const importPattern = createSourceImportPattern(specifier);
   return files.flatMap((filePath) => {
     const sourceText = readFileSync(join(workspaceRoot, filePath), "utf8");
     return [...sourceText.matchAll(importPattern)].map((match) => ({
@@ -1933,15 +1974,6 @@ function typescriptFilesUnder(root: string): string[] {
   return walk(absoluteRoot)
     .map((filePath) => relative(workspaceRoot, filePath).split(sep).join("/"))
     .filter((filePath) => /\.tsx?$/.test(filePath));
-}
-
-function findEnvKeyReferences(files: string[], envKeys: string[]): Array<{ filePath: string; envKey: string }> {
-  return files.flatMap((filePath) => {
-    const sourceText = readFileSync(join(workspaceRoot, filePath), "utf8");
-    return envKeys
-      .filter((envKey) => new RegExp(`\\b${escapeRegExp(envKey)}\\b`).test(sourceText))
-      .map((envKey) => ({ filePath, envKey }));
-  });
 }
 
 function escapeRegExp(value: string): string {

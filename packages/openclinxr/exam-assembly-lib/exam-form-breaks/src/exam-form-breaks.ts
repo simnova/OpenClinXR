@@ -203,6 +203,12 @@ function parseExamFormRunState(serialized: string): ExamFormRunState {
   queue.totalBreakTimeSeconds = finiteNonNegative(queue.totalBreakTimeSeconds);
   queue.totalFormTimeSeconds = finiteNonNegative(queue.totalFormTimeSeconds ?? queue.totalStationTimeSeconds);
   validateStationQueue(queue);
+  if (parsed["status"] === "in_progress") {
+    const index = parsed["currentStationIndex"];
+    if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= queue.stationQueue.length) {
+      throw new Error("OpenClinXR exam form run: currentStationIndex must be an integer within queue.stationQueue");
+    }
+  }
   const currentPhase = parseCurrentPhase(parsed["currentPhase"]);
   const breakPhaseTransitions = Array.isArray(parsed["breakPhaseTransitions"])
     ? parsed["breakPhaseTransitions"].filter(isBreakPhaseTransition)

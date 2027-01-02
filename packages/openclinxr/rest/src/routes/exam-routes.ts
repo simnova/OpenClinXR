@@ -100,7 +100,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     if (examFormId.length === 0) return context.json({ error: "invalid_exam_form_id" }, 400);
     const pool = await buildExamAssemblyScenarioPool(persistence);
     const stationCount =
-      typeof body.stationCount === "number" && Number.isFinite(body.stationCount) && body.stationCount > 0
+      typeof body.stationCount === "number" && Number.isFinite(body.stationCount) && body.stationCount >= 1
         ? Math.floor(body.stationCount)
         : STEP2CS_STATION_COUNT;
     const blueprint = createDefaultClinicalSkillsBlueprint(pool, { stationCount });
