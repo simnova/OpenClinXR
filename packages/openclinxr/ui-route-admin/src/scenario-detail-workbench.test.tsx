@@ -134,6 +134,7 @@ function facultyCase() {
       },
       examination: ["Audible wheeze, speaking in short phrases"],
       investigations: ["Peak flow requested"],
+      diagnosis: ["Acute severe asthma"],
     },
   };
 }
@@ -270,6 +271,7 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(within(theCase).getByText(/Audible wheeze, speaking in short phrases/)).toBeInTheDocument();
     expect(within(theCase).getByText("Test results")).toBeInTheDocument();
     expect(within(theCase).getByText(/Peak flow requested/)).toBeInTheDocument();
+    expect(within(theCase).getByText("Acute severe asthma")).toBeInTheDocument();
     // ...and they sit after the asked-only facts, before the other people.
     const historyPosition = within(theCase).getByText(/Wheeze worsening over three nights/).compareDocumentPosition(within(theCase).getByText(/She has already called for a nebuliser/));
     expect(historyPosition & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

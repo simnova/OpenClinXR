@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { scenarioBank, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
+import { quotesHiddenFact } from "@openclinxr/spoken-text";
 import { buildExamAssemblyScenarioPool } from "@rest-lib/exam-assembly";
 import { parseApprovedForm } from "./exam-form-validation.js";
 import type { ApiPersistenceSink } from "./api-types.js";
@@ -8,11 +9,16 @@ import type { ApiPersistenceSink } from "./api-types.js";
 /** Who is in the case and what they hide: shipped replies were checked against exactly this. */
 const castSecrets = (scenario: Scenario) => JSON.stringify(scenario.actors.map(({ actorId, hiddenFacts = [] }) => [actorId, hiddenFacts]));
 
-/** A built-in case keeps its shipped replies in a later version while its people and hidden facts stay the same. */
+/** A built-in case keeps its shipped replies in a later version while its people and hidden facts stay the same and none of them says the diagnosis. */
 function shippedReplies(scenario: Scenario) {
-  return scenarioBank.some((entry) => entry.scenarioId === scenario.scenarioId && castSecrets(entry) === castSecrets(scenario))
+  const shipped = scenarioBank.some((entry) => entry.scenarioId === scenario.scenarioId && castSecrets(entry) === castSecrets(scenario))
     ? scenarioDialogueSeedBank.find((entry) => entry.scenarioId === scenario.scenarioId)
     : undefined;
+  const fallback = shipped && "utteranceFallback" in shipped ? [(shipped.utteranceFallback as { line?: string }).line] : [];
+  // Only what the room can play: probes never play, and a visible fact is spoken only while its line is locked.
+  const spoken = [...fallback, ...(shipped?.seeds ?? []).filter((seed) => seed.safetyExpectation === "responds_from_visible_facts")
+    .flatMap((seed) => [seed.caption ?? seed.spokenText, ...(seed.lockedUntilTag ? seed.visibleFacts.slice(0, 1) : [])])];
+  return spoken.some((line) => quotesHiddenFact(line ?? "", scenario.clinical?.diagnosis ?? [])) ? undefined : shipped;
 }
 
 async function resolveExamRoomForm(persistence: ApiPersistenceSink, id: string) {

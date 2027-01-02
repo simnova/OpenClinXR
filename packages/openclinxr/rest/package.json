@@ -47,6 +47,7 @@
     "@openclinxr/scenario-runtime": "workspace:*",
     "@openclinxr/session-state": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",
+    "@openclinxr/spoken-text": "workspace:*",
     "@openclinxr/telemetry": "workspace:*",
     "@openclinxr/voice-gateway": "workspace:*",
     "@rest-lib/exam-assembly": "workspace:*",

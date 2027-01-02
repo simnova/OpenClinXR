@@ -87,6 +87,7 @@ type FlowAnswers = {
   clinicalAllergiesText: string;
   clinicalExaminationText: string;
   clinicalInvestigationsText: string;
+  clinicalDiagnosisText: string;
   initialVitals: {
     systolicMmHg: number | undefined;
     diastolicMmHg: number | undefined;
@@ -295,6 +296,7 @@ function blankAnswers(): FlowAnswers {
     clinicalAllergiesText: "",
     clinicalExaminationText: "",
     clinicalInvestigationsText: "",
+    clinicalDiagnosisText: "",
     initialVitals: {
       systolicMmHg: undefined,
       diastolicMmHg: undefined,
@@ -338,6 +340,7 @@ function answersFromScenario(scenario: Scenario): FlowAnswers {
     clinicalAllergiesText: textFromLines(clinical?.allergies),
     clinicalExaminationText: textFromLines(clinical?.examination),
     clinicalInvestigationsText: textFromLines(clinical?.investigations),
+    clinicalDiagnosisText: textFromLines(clinical?.diagnosis),
     initialVitals: {
       systolicMmHg: clinical?.initialVitals?.systolicMmHg,
       diastolicMmHg: clinical?.initialVitals?.diastolicMmHg,
@@ -397,6 +400,7 @@ function toNewCaseAnswers(answers: FlowAnswers): NewCaseAnswers {
       allergies: linesFromText(answers.clinicalAllergiesText),
       examination: linesFromText(answers.clinicalExaminationText),
       investigations: linesFromText(answers.clinicalInvestigationsText),
+      diagnosis: linesFromText(answers.clinicalDiagnosisText),
       initialVitals: flowInitialVitals(answers),
     },
   };
@@ -1464,7 +1468,7 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
                   Facts they only tell when asked
                 </label>
                 <Typography.Text type="secondary" className="new-case-help">
-                  Things the learner has to ask about. Learners never see these in the preview.
+                  Things the patient knows but only says when the learner asks. Learners never see these in the preview.
                 </Typography.Text>
                 {answers.hiddenFacts.map((value, index) => (
                   <div className="new-case-list-row" key={index}>
@@ -1486,6 +1490,25 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
                 <Button type="dashed" disabled={saving} onClick={() => update({ hiddenFacts: [...answers.hiddenFacts, ""] })}>
                   Add a hidden fact
                 </Button>
+              </div>
+
+              <div className="new-case-field">
+                <label className="new-case-label" htmlFor="new-case-clinical-diagnosis">
+                  Diagnosis
+                </label>
+                <Typography.Text type="secondary" className="new-case-help">
+                  What is really wrong, for the learner to work out. The patient does not know it, so nobody in the
+                  case can say it. Add each name for it on its own line, and leave out conditions the patient already
+                  knows they have. Learners do not see this.
+                </Typography.Text>
+                <Input.TextArea
+                  id="new-case-clinical-diagnosis"
+                  value={answers.clinicalDiagnosisText}
+                  disabled={saving}
+                  autoSize={{ minRows: 2 }}
+                  onChange={(event) => update({ clinicalDiagnosisText: event.target.value })}
+                  placeholder={"For example: Burst appendix\nAppendicitis"}
+                />
               </div>
 
               <div className="new-case-field">
@@ -1688,6 +1711,7 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
                 />
                 <SummaryListRow label="Examination findings" items={builtScenario.clinical?.examination} />
                 <SummaryListRow label="Test results" items={builtScenario.clinical?.investigations} />
+                <SummaryListRow label="Diagnosis" items={builtScenario.clinical?.diagnosis} />
                 <SummaryListRow
                   label="What does a good performance include?"
                   items={goodPerformanceLinesOf(builtScenario)}
@@ -2036,6 +2060,7 @@ function SavedCaseView({
           />
           <SummaryListRow label="Examination findings" items={scenario.clinical?.examination} />
           <SummaryListRow label="Test results" items={scenario.clinical?.investigations} />
+          <SummaryListRow label="Diagnosis" items={scenario.clinical?.diagnosis} />
           <SummaryListRow
             label="What does a good performance include?"
             items={goodPerformanceLinesOf(scenario)}

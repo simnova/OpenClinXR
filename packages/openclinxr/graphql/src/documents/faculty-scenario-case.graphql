@@ -71,6 +71,7 @@ query FacultyScenarioCase($scenarioId: ID!, $version: Int!) {
       }
       examination
       investigations
+      diagnosis
     }
   }
 }

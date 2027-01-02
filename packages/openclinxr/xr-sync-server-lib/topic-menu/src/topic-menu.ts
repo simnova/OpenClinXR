@@ -1,4 +1,5 @@
 import { ArraySchema } from "@colyseus/schema";
+import { quotesHiddenFact } from "@openclinxr/spoken-text";
 import type { ScenarioCast } from "./scenario-cast.js";
 import {
   producedTraceTagsOfEvents,
@@ -34,16 +35,19 @@ export interface TopicMenuEntry {
 }
 
 /** Scenario-owned history topics shown to the learner for one cast station.
- * A seed phrase shared by 2 or more tags labels none of those tags. */
+ * A seed phrase shared by 2 or more tags labels none of those tags, and one
+ * that says the diagnosis or a hidden fact labels nothing: the menu shows
+ * before anyone asks. */
 export function topicMenuForCast(cast: ScenarioCast | null): TopicMenuEntry[] {
   if (cast === null) {
     return [];
   }
   const tags = [...new Set(cast.requiredTraceTags)].filter((tag) => tag !== NOTE_TRACE_TAG);
   const entries = tags.map((tag): TopicMenuEntry => {
-    const seed = cast.topicAnswers.find((answer) => answer.topicTags.includes(tag) && answer.phrases.length > 0);
-    if (seed !== undefined) {
-      return { tag, label: seed.phrases[0] as string, labelSource: "seed-phrase" as TopicLabelSource, note: "", asked: false };
+    const label = cast.topicAnswers.filter((answer) => answer.topicTags.includes(tag)).flatMap((answer) => answer.phrases)
+      .find((phrase) => !quotesHiddenFact(phrase, [...cast.hiddenFacts, ...cast.diagnosis]));
+    if (label !== undefined) {
+      return { tag, label, labelSource: "seed-phrase" as TopicLabelSource, note: "", asked: false };
     }
     return { tag, label: tag, labelSource: "tag" as TopicLabelSource, note: "", asked: false };
   });

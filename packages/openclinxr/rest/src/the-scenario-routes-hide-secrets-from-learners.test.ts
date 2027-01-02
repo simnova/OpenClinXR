@@ -62,6 +62,7 @@ const MARKERS = {
   allergies: "CANARY-U6B-ALLERGIES-33",
   examination: "CANARY-U6B-EXAM-44",
   investigations: "CANARY-U6B-TESTS-55",
+  diagnosis: "CANARY-U6B-DIAGNOSIS-66",
   hiddenFact: "CANARY-U6B-HIDDEN-99",
   rubricManual: "CANARY-U6C-RUBRIC-MANUAL-77",
 } as const;
@@ -96,6 +97,7 @@ function caseVersion(version: number, scenarioId = CASE_ID): Scenario {
       initialVitals: { heartRateBpm: 112 },
       examination: [MARKERS.examination],
       investigations: [MARKERS.investigations],
+      diagnosis: [MARKERS.diagnosis],
     },
     reviewRubric: [
       ...edChestPainScenario.reviewRubric,

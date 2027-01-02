@@ -14,10 +14,11 @@
  * scenarios without examBlueprint; scenarios.length !== slot count; any
  * scenario whose status is not "approved"; any scenario without a non-empty
  * actors[].actorId roster; any actors[].hiddenFacts that is present but not
- * an array of strings.
+ * an array of strings; a title or opening line that says the diagnosis.
  */
 
 import type { CaseEmotionPolicy } from "@openclinxr/conversation-policy";
+import { quotesHiddenFact } from "@openclinxr/spoken-text";
 import type { ScheduledScenarioEntry } from "./scheduled-event.js";
 import { ActorState, type ActorStateInstance } from "./schema.js";
 import type { TopicAnswer, UtteranceFallback } from "./topic-answers.js";
@@ -73,6 +74,8 @@ export interface ScenarioCast {
    * guardrail (scenario-runtime context-channel/evaluate.ts).
    */
   hiddenFacts: string[];
+  /** The scenario's clinical.diagnosis, kept exactly as hiddenFacts is: no line in the room may say it. */
+  diagnosis: string[];
 }
 
 function readStringArray(value: unknown, path: string): string[] {
@@ -146,6 +149,13 @@ function castForScenario(value: unknown, index: number): ScenarioCast {
       castActors.push({ actorId: id, displayName, role, openingUtterance: opening });
     }
   }
+  const clinical = value["clinical"];
+  const diagnosis = isRecord(clinical) && clinical["diagnosis"] !== undefined
+    ? readStringArray(clinical["diagnosis"], `scenarios[${index}].clinical.diagnosis`)
+    : [];
+  if ([title, ...castActors.map((actor) => actor.openingUtterance)].some((text) => quotesHiddenFact(text, diagnosis))) {
+    throw new Error(`bad-scenarios: scenarios[${index}] (${scenarioId.slice(0, 64)}) has a title or opening line that says the diagnosis`);
+  }
   const policy = value["emotionPolicy"];
   const baseline =
     isRecord(policy) && typeof policy["baseline"] === "string" && (policy["baseline"] as string).length > 0
@@ -164,6 +174,7 @@ function castForScenario(value: unknown, index: number): ScenarioCast {
     topicAnswers: [],
     utteranceFallback: null,
     hiddenFacts,
+    diagnosis,
   };
 }
 

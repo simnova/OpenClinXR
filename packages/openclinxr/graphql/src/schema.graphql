@@ -120,6 +120,10 @@ type FacultyClinicalBlock {
   initialVitals: FacultyClinicalInitialVitals
   examination: [String!]!
   investigations: [String!]!
+  """
+  What is really wrong, one name per entry. Nobody in the case may say one.
+  """
+  diagnosis: [String!]!
 }
 
 type FacultyClinicalInitialVitals {
