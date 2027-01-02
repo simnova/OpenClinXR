@@ -27,7 +27,7 @@ export function authoredDialogueErrors({ actors, dialogue }: Pick<Scenario, "act
       if (!phrase) continue;
       const firstReply = questions.get(phrase);
       if (firstReply === undefined) questions.set(phrase, index + 1);
-      else conflicts.add(firstReply);
+      else if (dialogue.seeds[firstReply - 1]?.seedId !== seed.seedId) conflicts.add(firstReply);
     }
     return [
       ...(names.has(seed.actorId) ? [] : [`${reply} belongs to someone who is no longer in the case. Remove it or bring the person back.`]),
