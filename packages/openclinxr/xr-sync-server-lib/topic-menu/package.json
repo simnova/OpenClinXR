@@ -20,7 +20,8 @@
   "dependencies": {
     "@colyseus/schema": "catalog:",
     "@openclinxr/conversation-policy": "workspace:*",
-    "@openclinxr/shared-schemas": "workspace:*"
+    "@openclinxr/shared-schemas": "workspace:*",
+    "@openclinxr/spoken-text": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

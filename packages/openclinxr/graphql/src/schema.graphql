@@ -95,6 +95,22 @@ type FacultyScenarioCase {
   fields never select it. Null when the author has not written it yet.
   """
   clinical: FacultyClinicalBlock
+  dialogue: FacultyDialogue
+}
+
+type FacultyDialogue {
+  seeds: [FacultyReply!]!
+  utteranceFallback: FacultyMissCaption
+}
+
+type FacultyReply {
+  actorId: ID!
+  utterancePhrases: [String!]!
+  caption: String!
+}
+
+type FacultyMissCaption {
+  line: String!
 }
 
 type FacultyClinicalBlock {

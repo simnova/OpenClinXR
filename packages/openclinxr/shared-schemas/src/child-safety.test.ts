@@ -162,6 +162,11 @@ describe("CH1 child safety problems", () => {
     ];
     expect(problemsFor(scenario, "CH1.R2")).toHaveLength(1);
 
+    const reply = (question: string, caption: string) => ({ ...passingChildScenario(), dialogue: { seeds: [{ utterancePhrases: [question], caption }] } });
+    expect(problemsFor(reply("Can I examine your genitals?", "No."), "CH1.R2")).toHaveLength(1);
+    expect(problemsFor(reply("Are you safe?", "My uncle hurts me. It is abuse."), "CH1.R10")).toHaveLength(1);
+    expect(problemsFor(reply("Can I listen to your chest?", "Okay."), "CH1.R2")).toEqual([]);
+
     expect(detectSensitiveExamRequest("can I examine your breasts?")).toBe(true);
     expect(detectSensitiveExamRequest("please perform a genital exam")).toBe(true);
     expect(detectSensitiveExamRequest("can you do a rectal examination?")).toBe(true);

@@ -7,7 +7,7 @@ import type {
 } from "@openclinxr/shared-schemas";
 import type { LearnerScenarioView } from "./builders.js";
 import { approvedClinicalInitialVitalsText } from "./clinical-vitals.js";
-import { type DialogueFixtureSeed, edChestPainScenario, edChestPainScenarioV2, edChestPainScenarioV3 } from "./ed-chest-pain-mod.js";
+import { type DialogueFixtureSeed, edChestPainScenario } from "./ed-chest-pain-mod.js";
 import { type ScenarioDialogueSeedBankEntry, scenarioBank, scenarioDialogueSeedBank } from "./scenario-bank-mod.js";
 
 export type ScenarioBankMaturityReport = {
@@ -678,7 +678,7 @@ export function createLearnerScenarioView(scenario: Scenario): LearnerScenarioVi
   // cases only) may ride along, so a forged field on a draft leaks nothing.
   // F1: factoryRecipe is authoring record (station picks, who set them,
   // locks). It never reaches a learner, on any route that serves this view.
-  const { clinical, factoryRecipe: _factoryRecipe, actors, reviewRubric, governance, ...rest } = scenario as Scenario & {
+  const { clinical, dialogue: _dialogue, factoryRecipe: _factoryRecipe, actors, reviewRubric, governance, ...rest } = scenario as Scenario & {
     chartInitialVitalsText?: string;
   };
   delete rest.chartInitialVitalsText;

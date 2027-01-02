@@ -1,8 +1,19 @@
 import { join } from "node:path";
-import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { scenarioBank, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import type { Scenario } from "@openclinxr/shared-schemas";
 import { buildExamAssemblyScenarioPool } from "@rest-lib/exam-assembly";
 import { parseApprovedForm } from "./exam-form-validation.js";
 import type { ApiPersistenceSink } from "./api-types.js";
+
+/** Who is in the case and what they hide: shipped replies were checked against exactly this. */
+const castSecrets = (scenario: Scenario) => JSON.stringify(scenario.actors.map(({ actorId, hiddenFacts = [] }) => [actorId, hiddenFacts]));
+
+/** A built-in case keeps its shipped replies in a later version while its people and hidden facts stay the same. */
+function shippedReplies(scenario: Scenario) {
+  return scenarioBank.some((entry) => entry.scenarioId === scenario.scenarioId && castSecrets(entry) === castSecrets(scenario))
+    ? scenarioDialogueSeedBank.find((entry) => entry.scenarioId === scenario.scenarioId)
+    : undefined;
+}
 
 async function resolveExamRoomForm(persistence: ApiPersistenceSink, id: string) {
   const stored = await persistence.getExamForm?.(id);
@@ -18,7 +29,8 @@ async function resolveExamRoomForm(persistence: ApiPersistenceSink, id: string) 
     if (slots[index]?.order !== ref.order) throw new Error("exam-room-form-slot-mismatch");
     const scenario = pool.find((candidate) => candidate.scenarioId === ref.scenarioId
       && candidate.version === ref.scenarioVersion && candidate.status === "approved");
-    if (!scenario) throw new Error("exam-room-form-scenario-unavailable");
+    if (scenario?.review?.clinical !== "approved" || scenario.review.psychometric !== "approved"
+      || scenario.review.legal !== "approved" || scenario.review.simulationQa !== "approved") throw new Error("exam-room-form-scenario-unavailable");
     return scenario;
   });
   // Short pilot forms inherit the full twelve-station break schedule.
@@ -27,7 +39,18 @@ async function resolveExamRoomForm(persistence: ApiPersistenceSink, id: string) 
   return {
     examBlueprint: { ...blueprint, timing: { ...timing, breakAfterStationOrders } },
     scenarios,
-    dialogueSeeds: scenarioDialogueSeedBank,
+    dialogueSeeds: scenarios.map((scenario) => {
+      const { scenarioId, dialogue } = scenario;
+      const written = dialogue?.seeds.length ? dialogue.seeds : undefined;
+      const shipped = shippedReplies(scenario);
+      return {
+        scenarioId,
+        seeds: written ?? shipped?.seeds ?? [],
+        // Reviewed questions can be optional practice without becoming required rubric evidence.
+        ...(written ? { allowOptionalQuestions: true } : {}),
+        utteranceFallback: dialogue?.utteranceFallback ?? (!written && shipped && "utteranceFallback" in shipped ? shipped.utteranceFallback : undefined) ?? { line: "Could you ask me another way?" },
+      };
+    }),
   };
 }
 

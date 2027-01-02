@@ -26,6 +26,9 @@
     },
     {
       "path": "../shared-schemas-lib/child-garment-marks"
+    },
+    {
+      "path": "../spoken-text"
     }
   ]
 }

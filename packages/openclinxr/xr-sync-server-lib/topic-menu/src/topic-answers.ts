@@ -1,3 +1,4 @@
+import { normalizeUtterance, quotesHiddenFact } from "@openclinxr/spoken-text";
 import { dialogueLockProblems, type DialogueLockLine } from "@openclinxr/shared-schemas";
 
 /** Authored dialogue affect carried by one topic-answer seed (mirrors DialogueFixtureSeed["affect"]). */
@@ -16,6 +17,7 @@ export interface TopicAnswer {
   line: string;
   affect?: TopicAffect;
   phrases: string[];
+  allowOptionalQuestions?: boolean;
   /** Tag that unlocks this line in the run; absent = never locked. */
   lockedUntilTag?: string;
   /** Case-authored fallback line spoken while this line is locked. */
@@ -33,22 +35,6 @@ export const UNMATCHED_TOPIC_TAG = "utterance_unmatched";
 
 /** Trace tag recorded when speech confidence falls below the authored threshold; reserved like UNMATCHED_TOPIC_TAG. */
 export const SPEECH_LOW_CONFIDENCE_TAG = "speech_low_confidence";
-
-/**
- * Normalize learner text or an authored phrase: NFKC, case fold (upper then lower, so ss/SS and sigma forms meet),
- * strip Latin combining accents, every run of non-letter/non-number to one space, trim. Letters of any script survive.
- */
-export function normalizeUtterance(text: string): string {
-  return text
-    .normalize("NFKC")
-    .toUpperCase()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .normalize("NFC")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
 
 /** Review-safe selector metadata recorded with the cast (no authored line text). */
 export interface TraceTopicAnswer {
@@ -72,19 +58,6 @@ interface SeedableCast {
   utteranceFallback: UtteranceFallback | null;
   /** @GP-R3 the scenario's hidden facts; read only by the boot refusal below. */
   hiddenFacts: readonly string[];
-}
-
-/**
- * @GP-R3 True when a playable line quotes one of the scenario's hidden facts:
- * both normalized the way matchUtterance normalizes learner text, then
- * whole-word containment, so a line that is the fact or embeds it is refused.
- */
-function lineCarriesHiddenFact(line: string, hiddenFacts: readonly string[]): boolean {
-  const normalizedLine = ` ${normalizeUtterance(line)} `;
-  return hiddenFacts.some((fact) => {
-    const normalizedFact = normalizeUtterance(fact);
-    return normalizedFact !== "" && normalizedLine.includes(` ${normalizedFact} `);
-  });
 }
 
 export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: unknown): C[] {
@@ -119,7 +92,7 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
         }
         minSpeechConfidence = rawMin;
       }
-      if (lineCarriesHiddenFact(rawFallback["line"] as string, cast.hiddenFacts)) {
+      if (quotesHiddenFact(rawFallback["line"] as string, cast.hiddenFacts)) {
         throw new Error(`bad-dialogueSeeds: dialogueSeeds[${entryIndex}].utteranceFallback quotes a hidden fact of its scenario`);
       }
       fallbackByScenario.set(scenarioId, { line: rawFallback["line"] as string, minSpeechConfidence });
@@ -208,7 +181,7 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
         // only what can play before that is checked. The message names the
         // seed, never the fact.
         const openLine = lockedUntilTag === undefined ? line : fallbackLine;
-        if (openLine !== undefined && lineCarriesHiddenFact(openLine, cast.hiddenFacts)) {
+        if (openLine !== undefined && quotesHiddenFact(openLine, cast.hiddenFacts)) {
           throw new Error(
             `bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${seedIndex}] (seed ${seedId.slice(0, 64)}) quotes a hidden fact of its scenario`,
           );
@@ -220,6 +193,7 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
           line,
           ...(affect === undefined ? {} : { affect: affect as TopicAffect }),
           phrases,
+          ...(rawEntry["allowOptionalQuestions"] === true ? { allowOptionalQuestions: true } : {}),
           ...(lockedUntilTag === undefined ? {} : { lockedUntilTag: lockedUntilTag as string }),
           ...(fallbackLine === undefined ? {} : { fallbackLine }),
         });
@@ -306,7 +280,9 @@ export function matchUtterance(
   const candidates: Array<{ answer: TopicAnswer; tag: string; tags: string[] }> = [];
   for (const answer of answers ?? []) {
     if (answer.actorId !== actorId) continue;
-    const tags = [...new Set(answer.topicTags.filter((entry) => menu.includes(entry)))];
+    const tags = [...new Set(answer.topicTags.filter((entry) =>
+      menu.includes(entry) || (answer.allowOptionalQuestions && entry !== "patient_note_submitted"),
+    ))];
     if (tags.length === 0) continue;
     const tag = tags[0] as string;
     candidates.push({ answer, tag, tags });
