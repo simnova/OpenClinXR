@@ -845,6 +845,7 @@ async function projectFacultyScenarioCase(scenario: Scenario) {
     })),
     // U6: the clinician's clinical block, faculty-gated with this query.
     // Absent on the case reads as null ("not written yet"), never invented.
+    dialogue: scenario.dialogue ?? null,
     clinical: scenario.clinical === undefined ? null : {
       history: [...(scenario.clinical.history ?? [])],
       medications: [...(scenario.clinical.medications ?? [])],

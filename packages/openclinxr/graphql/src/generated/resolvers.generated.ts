@@ -216,6 +216,12 @@ export type FacultyClinicalInitialVitals = {
   temperatureC?: Maybe<Scalars['Float']['output']>;
 };
 
+export type FacultyDialogue = {
+  __typename?: 'FacultyDialogue';
+  seeds: Array<FacultyReply>;
+  utteranceFallback?: Maybe<FacultyMissCaption>;
+};
+
 export type FacultyDispositionDecision = {
   __typename?: 'FacultyDispositionDecision';
   attestedAt: Scalars['String']['output'];
@@ -314,6 +320,18 @@ export enum FacultyDispositionValue {
   NeedsRevision = 'needs_revision'
 }
 
+export type FacultyMissCaption = {
+  __typename?: 'FacultyMissCaption';
+  line: Scalars['String']['output'];
+};
+
+export type FacultyReply = {
+  __typename?: 'FacultyReply';
+  actorId: Scalars['ID']['output'];
+  caption: Scalars['String']['output'];
+  utterancePhrases: Array<Scalars['String']['output']>;
+};
+
 export type FacultyRubricItem = {
   __typename?: 'FacultyRubricItem';
   label: Scalars['String']['output'];
@@ -346,6 +364,7 @@ export type FacultyScenarioCase = {
    */
   clinical?: Maybe<FacultyClinicalBlock>;
   clinicalObjectives: Array<Scalars['String']['output']>;
+  dialogue?: Maybe<FacultyDialogue>;
   equipment: Array<Scalars['String']['output']>;
   eventSchedule: Array<FacultyScheduledEvent>;
   /**
@@ -1001,6 +1020,7 @@ export type ResolversTypes = {
   FacultyActorCase: ResolverTypeWrapper<FacultyActorCase>;
   FacultyClinicalBlock: ResolverTypeWrapper<FacultyClinicalBlock>;
   FacultyClinicalInitialVitals: ResolverTypeWrapper<FacultyClinicalInitialVitals>;
+  FacultyDialogue: ResolverTypeWrapper<FacultyDialogue>;
   FacultyDispositionDecision: ResolverTypeWrapper<FacultyDispositionDecision>;
   FacultyDispositionIdentityMutation: ResolverTypeWrapper<FacultyDispositionIdentityMutation>;
   FacultyDispositionOverwriteRefused: ResolverTypeWrapper<FacultyDispositionOverwriteRefused>;
@@ -1012,6 +1032,8 @@ export type ResolversTypes = {
   FacultyDispositionStatus: FacultyDispositionStatus;
   FacultyDispositionTrail: ResolverTypeWrapper<FacultyDispositionTrail>;
   FacultyDispositionValue: FacultyDispositionValue;
+  FacultyMissCaption: ResolverTypeWrapper<FacultyMissCaption>;
+  FacultyReply: ResolverTypeWrapper<FacultyReply>;
   FacultyRubricItem: ResolverTypeWrapper<FacultyRubricItem>;
   FacultyScenarioCase: ResolverTypeWrapper<FacultyScenarioCase>;
   FacultyScheduledEvent: ResolverTypeWrapper<FacultyScheduledEvent>;
@@ -1083,6 +1105,7 @@ export type ResolversParentTypes = {
   FacultyActorCase: FacultyActorCase;
   FacultyClinicalBlock: FacultyClinicalBlock;
   FacultyClinicalInitialVitals: FacultyClinicalInitialVitals;
+  FacultyDialogue: FacultyDialogue;
   FacultyDispositionDecision: FacultyDispositionDecision;
   FacultyDispositionIdentityMutation: FacultyDispositionIdentityMutation;
   FacultyDispositionOverwriteRefused: FacultyDispositionOverwriteRefused;
@@ -1091,6 +1114,8 @@ export type ResolversParentTypes = {
   FacultyDispositionRefusal: ResolversInterfaceTypes<ResolversParentTypes>['FacultyDispositionRefusal'];
   FacultyDispositionStaleDigest: FacultyDispositionStaleDigest;
   FacultyDispositionTrail: FacultyDispositionTrail;
+  FacultyMissCaption: FacultyMissCaption;
+  FacultyReply: FacultyReply;
   FacultyRubricItem: FacultyRubricItem;
   FacultyScenarioCase: FacultyScenarioCase;
   FacultyScheduledEvent: FacultyScheduledEvent;
@@ -1289,6 +1314,11 @@ export type FacultyClinicalInitialVitalsResolvers<ContextType = any, ParentType 
   temperatureC?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
 };
 
+export type FacultyDialogueResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyDialogue'] = ResolversParentTypes['FacultyDialogue']> = {
+  seeds?: Resolver<Array<ResolversTypes['FacultyReply']>, ParentType, ContextType>;
+  utteranceFallback?: Resolver<Maybe<ResolversTypes['FacultyMissCaption']>, ParentType, ContextType>;
+};
+
 export type FacultyDispositionDecisionResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyDispositionDecision'] = ResolversParentTypes['FacultyDispositionDecision']> = {
   attestedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   decisionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -1363,6 +1393,16 @@ export type FacultyDispositionTrailResolvers<ContextType = any, ParentType exten
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type FacultyMissCaptionResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyMissCaption'] = ResolversParentTypes['FacultyMissCaption']> = {
+  line?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type FacultyReplyResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyReply'] = ResolversParentTypes['FacultyReply']> = {
+  actorId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  caption?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  utterancePhrases?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+};
+
 export type FacultyRubricItemResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyRubricItem'] = ResolversParentTypes['FacultyRubricItem']> = {
   label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   requiredTraceTags?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
@@ -1375,6 +1415,7 @@ export type FacultyScenarioCaseResolvers<ContextType = any, ParentType extends R
   builtBundleIdentity?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   clinical?: Resolver<Maybe<ResolversTypes['FacultyClinicalBlock']>, ParentType, ContextType>;
   clinicalObjectives?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  dialogue?: Resolver<Maybe<ResolversTypes['FacultyDialogue']>, ParentType, ContextType>;
   equipment?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   eventSchedule?: Resolver<Array<ResolversTypes['FacultyScheduledEvent']>, ParentType, ContextType>;
   hasFactoryRecipe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
@@ -1741,6 +1782,7 @@ export type Resolvers<ContextType = any> = {
   FacultyActorCase?: FacultyActorCaseResolvers<ContextType>;
   FacultyClinicalBlock?: FacultyClinicalBlockResolvers<ContextType>;
   FacultyClinicalInitialVitals?: FacultyClinicalInitialVitalsResolvers<ContextType>;
+  FacultyDialogue?: FacultyDialogueResolvers<ContextType>;
   FacultyDispositionDecision?: FacultyDispositionDecisionResolvers<ContextType>;
   FacultyDispositionIdentityMutation?: FacultyDispositionIdentityMutationResolvers<ContextType>;
   FacultyDispositionOverwriteRefused?: FacultyDispositionOverwriteRefusedResolvers<ContextType>;
@@ -1749,6 +1791,8 @@ export type Resolvers<ContextType = any> = {
   FacultyDispositionRefusal?: FacultyDispositionRefusalResolvers<ContextType>;
   FacultyDispositionStaleDigest?: FacultyDispositionStaleDigestResolvers<ContextType>;
   FacultyDispositionTrail?: FacultyDispositionTrailResolvers<ContextType>;
+  FacultyMissCaption?: FacultyMissCaptionResolvers<ContextType>;
+  FacultyReply?: FacultyReplyResolvers<ContextType>;
   FacultyRubricItem?: FacultyRubricItemResolvers<ContextType>;
   FacultyScenarioCase?: FacultyScenarioCaseResolvers<ContextType>;
   FacultyScheduledEvent?: FacultyScheduledEventResolvers<ContextType>;

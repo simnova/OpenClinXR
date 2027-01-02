@@ -145,7 +145,7 @@ const authored = {
   eventSchedule: [],
   dialogue: {
     seeds: [
-      seed(patient.actorId, "history_opqrst", historyQuestion, historyReply),
+      seed(patient.actorId, "patient_reply_1", historyQuestion, historyReply),
       seed(nurse.actorId, "ecg_request", "Could we get an ECG?", "I'll get the machine."),
     ],
     utteranceFallback: { line: "Could you rephrase that?" },
@@ -187,10 +187,10 @@ it("GP-04 plays reviewed replies and a safe miss after the opening, keeping text
         await vi.waitFor(() => expect(readdirSync(dir)).toContain("exam-session.review-index.json"), { timeout: 15000 });
         const trace = readFileSync(join(dir, readdirSync(dir).find(name => name.endsWith(".conversation-trace.json"))!), "utf8");
         expect(JSON.parse(trace).turns).toContainEqual(expect.objectContaining({
-          replyId: `${patient.actorId}:seed:history_opqrst`, end: "completed",
+          replyId: `${patient.actorId}:seed:patient_reply_1`, end: "completed",
         }));
         expect(JSON.parse(trace).events).toEqual(expect.arrayContaining([
-          expect.objectContaining({ tag: "history_opqrst", match: "exact" }),
+          expect.objectContaining({ tag: "patient_reply_1", match: "exact" }),
           expect.objectContaining({ tag: "ecg_request", match: "exact" }),
           expect.objectContaining({ tag: "utterance_unmatched", match: "fallback" }),
         ]));

@@ -36,6 +36,8 @@ async function resolveExamRoomForm(persistence: ApiPersistenceSink, id: string) 
       return {
         scenarioId,
         seeds: script?.seeds ?? [],
+        // Reviewed questions can be optional practice without becoming required rubric evidence.
+        ...(dialogue ? { allowOptionalQuestions: true } : {}),
         utteranceFallback: (script && "utteranceFallback" in script ? script.utteranceFallback : undefined) ?? { line: "Could you ask me another way?" },
       };
     }),

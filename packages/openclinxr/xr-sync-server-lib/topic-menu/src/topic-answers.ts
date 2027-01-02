@@ -16,6 +16,7 @@ export interface TopicAnswer {
   line: string;
   affect?: TopicAffect;
   phrases: string[];
+  allowOptionalQuestions?: boolean;
   /** Tag that unlocks this line in the run; absent = never locked. */
   lockedUntilTag?: string;
   /** Case-authored fallback line spoken while this line is locked. */
@@ -220,6 +221,7 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
           line,
           ...(affect === undefined ? {} : { affect: affect as TopicAffect }),
           phrases,
+          ...(rawEntry["allowOptionalQuestions"] === true ? { allowOptionalQuestions: true } : {}),
           ...(lockedUntilTag === undefined ? {} : { lockedUntilTag: lockedUntilTag as string }),
           ...(fallbackLine === undefined ? {} : { fallbackLine }),
         });
@@ -306,7 +308,9 @@ export function matchUtterance(
   const candidates: Array<{ answer: TopicAnswer; tag: string; tags: string[] }> = [];
   for (const answer of answers ?? []) {
     if (answer.actorId !== actorId) continue;
-    const tags = [...new Set(answer.topicTags.filter((entry) => menu.includes(entry)))];
+    const tags = [...new Set(answer.topicTags.filter((entry) =>
+      menu.includes(entry) || (answer.allowOptionalQuestions && entry !== "patient_note_submitted"),
+    ))];
     if (tags.length === 0) continue;
     const tag = tags[0] as string;
     candidates.push({ answer, tag, tags });
