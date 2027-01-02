@@ -67,6 +67,11 @@ describe("the review lobby shows how each note arrived (C47)", () => {
     expect(noteLine(parent, "s2")).toBe("Note 63 characters, auto-collected at time end");
     expect(parent.find("lobby-row-s1")?.find("lobby-note-s1")?.textContent).toBe("Note 63 characters, submitted");
   });
+  it("tells the reviewer when a note was cut short", async () => {
+    const { parent, push } = await join();
+    push(lobbySnap([row("s1", { notePresent: true, noteChars: 63, noteSource: "draft-cut-short" })]));
+    expect(noteLine(parent, "s1")).toBe("Note 63 characters, cut short: the learner's last text was over the limit");
+  });
   it("a note with an unrecorded source reads 'Note 41 characters'", async () => {
     const { parent, push } = await join();
     push(lobbySnap([row("s1", { notePresent: true, noteChars: 41, noteSource: "" })]));

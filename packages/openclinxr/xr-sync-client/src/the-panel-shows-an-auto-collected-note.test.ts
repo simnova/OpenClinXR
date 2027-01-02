@@ -202,6 +202,35 @@ describe("the panel sends the unsubmitted note as a draft and shows the auto-col
     expect(el("room-note-status").textContent).toBe("");
   });
 
+  it("tells the learner when only the last version that fitted was collected", async () => {
+    const { el, snapshot } = await joined(() => "ack");
+    await snapshot({ ...SNAP, phase: "closed", noteStatus: "submitted", noteChars: 40, noteSource: "draft-cut-short" });
+    expect(el("room-note-status").textContent).toBe("Your last text was too long. The last version that fitted was collected, 40 characters");
+  });
+
+  it.each([
+    { name: "no version has fitted", first: undefined, next: undefined },
+    { name: "the version that fitted was deleted", first: "", next: undefined },
+    { name: "the version that fitted belongs to the station before", first: undefined, next: { stationId: "next" } },
+  ])("promises nothing when $name", async ({ first, next }) => {
+    const long = NOTE.repeat(200);
+    const { el, snapshot } = await joined((_call, sent) => {
+      if (sent === long) return "too-long";
+      return sent === "" ? "invalid" : "ack";
+    });
+    if (first !== undefined || next) {
+      text = NOTE;
+      await snapshot(SNAP);
+    }
+    if (first !== undefined) {
+      text = first;
+      await snapshot(SNAP);
+    }
+    text = long;
+    await snapshot({ ...SNAP, ...next });
+    expect(el("room-note-warning").textContent).toBe("Your note is too long to be auto-collected. Shorten it before time runs out.");
+  });
+
   it("warns until the oversized draft is corrected, even after a valid draft", async () => {
     text = NOTE;
     const { drafts, el, snapshot } = await joined((call) => call === 2 ? "too-long" : "ack");
@@ -210,7 +239,7 @@ describe("the panel sends the unsubmitted note as a draft and shows the auto-col
     expect(warning.textContent).toBe("");
     text = NOTE.repeat(200);
     await snapshot(SNAP);
-    expect(warning.textContent).toMatch(/too long to be auto-collected.*shorten.*before time/i);
+    expect(warning.textContent).toBe("Your note is too long. Shorten it, or only the last version that fitted will be collected when time runs out.");
     await snapshot({ ...SNAP, phaseRemainingS: 99 });
     expect(warning.textContent).toContain("Shorten");
     expect(el("room-refusal").textContent).toBe("");

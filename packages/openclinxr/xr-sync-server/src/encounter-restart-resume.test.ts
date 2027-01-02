@@ -91,6 +91,30 @@ describe("active encounter restart checkpoint", () => {
     }
   }, 30_000);
 
+  it.each([
+    { name: "still marks an over-long note as cut short", last: "x".repeat(31), reason: "note-too-long", collected: { noteStatus: "submitted", noteChars: 8, noteSource: "draft-cut-short" } },
+    { name: "does not bring back a note the learner deleted", last: "", reason: "invalid-note", collected: { noteStatus: "none", noteChars: 0, noteSource: "" } },
+  ])("$name when the server restarts before time runs out", async ({ last, reason, collected }) => {
+    const checkpointStore = new MemoryEncounterCheckpointStore();
+    const timing = { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 4, readyTimeoutSeconds: 0 };
+    const first = await createEncounterServer({ port: 0, timing, noteMaxChars: 30, checkpointStore });
+    servers.push(first);
+    const client = await connect(first.url, { roomOptions: { resumeKey: "last-draft-restart" } });
+    clients.push(client);
+    let latest: EncounterSnapshot | undefined;
+    client.onState((state) => { latest = state; });
+    await waitFor(() => latest?.phase === "note" ? latest : undefined, "note phase");
+    expect(await client.sendIntent("note-draft", { text: "It fits." })).toMatchObject({ status: "ack" });
+    await new Promise((resolve) => setTimeout(resolve, 70));
+    expect(await client.sendIntent("note-draft", { text: last })).toMatchObject({ status: "reject", reason });
+    await first.close();
+    servers.splice(servers.indexOf(first), 1);
+    servers.push(await createEncounterServer({ port: first.port, timing, noteMaxChars: 30, checkpointStore }));
+    await client.reconnect();
+    const closed = await waitFor(() => latest?.phase === "closed" ? latest : undefined, "the station to close");
+    expect(closed).toMatchObject(collected);
+  }, 30_000);
+
   it("acks normally when the checkpoint store rejects and warns with the resume key", async () => {
     const failure = new Error("checkpoint unavailable");
     const checkpointStore: EncounterCheckpointStore = {

@@ -137,7 +137,7 @@ export const EncounterState = schema(
     noteStatus: t.string(),
     /** C11 length of the held note (0 when none). */
     noteChars: t.number(),
-    /** C45 note origin ("" | "explicit" | "draft"). */
+    /** C45 note origin ("" | "explicit" | "draft" | "draft-cut-short"). */
     noteSource: t.string(),
     /** C12 true when the recorded session ran to completion (lobby rooms only). */
     sessionComplete: t.boolean(),
@@ -217,7 +217,7 @@ export interface EncounterSnapshot {
   noteStatus: string;
   /** C11 length of the held note (0 when none). */
   noteChars: number;
-  /** C45 note origin ("" | "explicit" | "draft"). */
+  /** C45 note origin ("" | "explicit" | "draft" | "draft-cut-short"). */
   noteSource: string;
   /** C12 true when the recorded session ran to completion (lobby rooms only). */
   sessionComplete: boolean;

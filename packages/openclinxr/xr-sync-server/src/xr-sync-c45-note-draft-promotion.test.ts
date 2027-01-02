@@ -10,7 +10,7 @@ import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync
 //   intent "note-draft" { text }: accepted only in the note phase (else reject "outside-note-phase"), validated like note-submit
 //     (empty / over noteMaxChars / non-string -> reject; whitespace-only -> reject "invalid-note"), held server-side only.
 //   rate limit: at most 1 accepted draft per learner per 50 ms, excess rejected "draft-rate-limited".
-//   the latest draft decides: a rejected (invalid) draft clears the held draft.
+//   an empty draft clears the held draft; one over the limit keeps the last draft that fitted, marked "draft-cut-short" (2027-01-01).
 //   note -> closed with no accepted explicit submit and a held valid draft: noteText = draft, noteStatus "submitted", noteChars = length,
 //     state noteSource "draft", ONE trace event note-submitted { chars, source: "draft" }, once only.
 //   an accepted note-submit sets noteSource "explicit", traces source "explicit", and disables promotion for the station.
@@ -132,8 +132,8 @@ describe("xr-sync-server C45 note draft promotion", () => {
     expect(last()?.noteSource).toBe("explicit");
   }, 60000);
 
-  it("the latest draft decides: an empty, whitespace-only or over-cap last draft is not promoted and an earlier valid draft does not resurrect", async () => {
-    for (const bad of [{ text: "", reason: "invalid-note" }, { text: "  \n ", reason: "invalid-note" }, { text: "x".repeat(NOTE_MAX + 1), reason: "note-too-long" }]) {
+  it("the latest draft decides: an empty or whitespace-only last draft is not promoted and an earlier valid draft does not resurrect", async () => {
+    for (const bad of [{ text: "", reason: "invalid-note" }, { text: "  \n ", reason: "invalid-note" }]) {
       const { traceDir, server } = await bootStation();
       const { c, last } = await joinRoom(server);
       await waitFor(() => last()?.phase === "note", PHASE_TIMEOUT_MS, "note");
@@ -147,6 +147,37 @@ describe("xr-sync-server C45 note draft promotion", () => {
       servers.splice(servers.indexOf(server), 1);
     }
   }, 90000);
+
+  it("keeps the last draft that fitted when the last text is over the limit, and marks it as cut short", async () => {
+    const { traceDir, server } = await bootStation();
+    const { c, last } = await joinRoom(server);
+    await waitFor(() => last()?.phase === "note", PHASE_TIMEOUT_MS, "note");
+    expect(await draft(c, DRAFT)).toMatchObject({ status: "ack" });
+    await sleep(SPACING_MS);
+    expect(await draft(c, "x".repeat(NOTE_MAX + 1))).toMatchObject({ status: "reject", reason: "note-too-long" });
+    const { events, index, noteFile } = await closedArtifacts(traceDir);
+    expect(events.filter((e) => e.kind === "note-submitted")).toEqual([expect.objectContaining({ chars: DRAFT.length, source: "draft-cut-short" })]);
+    expect(index.stations[0]).toMatchObject({ notePresent: true, noteChars: DRAFT.length, noteSource: "draft-cut-short" });
+    expect(JSON.parse(String(noteFile))).toMatchObject({ text: DRAFT });
+    await waitFor(() => last()?.noteSource === "draft-cut-short", PHASE_TIMEOUT_MS, "the cut-short mark");
+    expect(last()).toMatchObject({ noteStatus: "submitted", noteChars: DRAFT.length });
+  }, 60000);
+
+  it.each([
+    { name: "a later draft that fits is a whole note again", texts: [DRAFT, "long", DRAFT_B], notes: [{ chars: DRAFT_B.length, source: "draft" }] },
+    { name: "deleting everything after an over-long text collects nothing", texts: [DRAFT, "long", ""], notes: [] },
+    { name: "a note that never fitted collects nothing", texts: ["long"], notes: [] },
+  ])("$name", async ({ texts, notes }) => {
+    const { traceDir, server } = await bootStation();
+    const { c, last } = await joinRoom(server);
+    await waitFor(() => last()?.phase === "note", PHASE_TIMEOUT_MS, "note");
+    for (const text of texts) {
+      await draft(c, text === "long" ? "x".repeat(NOTE_MAX + 1) : text);
+      await sleep(SPACING_MS);
+    }
+    const { events } = await closedArtifacts(traceDir);
+    expect(events.filter((e) => e.kind === "note-submitted")).toEqual(notes.map((note) => expect.objectContaining(note)));
+  }, 60000);
 
   it("rejects a draft outside the note phase and does not promote a draft that arrives after closed", async () => {
     const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c45-late-"));

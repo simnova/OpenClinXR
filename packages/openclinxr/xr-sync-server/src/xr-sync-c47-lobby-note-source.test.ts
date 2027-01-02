@@ -131,6 +131,14 @@ describe("xr-sync-server C47 note source in the review index and lobby", () => {
     ]);
   }, 30000);
 
+  it("a note that was cut short keeps that mark from the saved trace to the lobby row", async () => {
+    const entry = { ...(DRAFT.index.stations[0] as object), stationId: "slot-a", stationIndex: 0, traceFile: "c47-slot-a.conversation-trace.json", noteSource: "draft-cut-short" } as Record<string, unknown>;
+    const trace = { ...DRAFT.trace, events: DRAFT.trace.events.map((event) => event["kind"] === "note-submitted" ? { ...event, source: "draft-cut-short" } : event) };
+    expect(await lobbyRows(writeDir([{ id: "slot-a", trace, entry }]), 1)).toEqual([
+      { stationId: "slot-a", notePresent: true, noteChars: 63, noteSource: "draft-cut-short" },
+    ]);
+  }, 30000);
+
   it("(c) the index entries exactly as the C45 runs persisted them (no noteSource field) load, with noteSource ''", async () => {
     const draftEntry = { ...(DRAFT.index.stations[0] as object), stationId: "slot-a-draft", stationIndex: 0, traceFile: "c47-slot-a-draft.conversation-trace.json" };
     const explicitEntry = { ...(EXPLICIT.index.stations[0] as object), stationId: "slot-b-explicit", stationIndex: 1, traceFile: "c47-slot-b-explicit.conversation-trace.json" };

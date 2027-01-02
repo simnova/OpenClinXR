@@ -581,6 +581,8 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
   private applyNote(client: Client, seq: number, kind: string, payload: unknown): boolean {
     const result = this.notes.apply(kind, this.state, this.tracer, client.sessionId, seq, payload, this.stationNoteMaxChars ?? DEFAULT_NOTE_MAX_CHARS, Date.now());
     if (result !== true) {
+      // A refused draft can still clear the held one or mark it as cut short.
+      if (kind === "note-draft") this.queueCheckpoint();
       this.reject(client, seq, result.reason);
       return false;
     }

@@ -5,11 +5,13 @@
  * A learner may send "note-draft" { text } intents during the note phase. The
  * server holds only the latest valid draft text (never synced, never traced)
  * and promotes it at note -> closed when no explicit note-submit was accepted.
- * An invalid draft clears the held one (the latest draft decides).
+ * An empty draft clears the held one. A draft over the limit keeps the last one
+ * that fitted, and the note is then marked as cut short.
  */
 import type { ConversationTracer } from "@xr-sync-server-lib/conversation-trace";
 import {
   DRAFT_RATE_LIMITED_REASON,
+  NOTE_TOO_LONG_REASON,
   NOTE_DRAFT_MIN_INTERVAL_MS,
   OUTSIDE_NOTE_PHASE_REASON,
   validateNoteDraft,
@@ -28,17 +30,19 @@ export class NoteStation {
   /** Held learner note text (explicit or promoted draft); server-side only. */
   text: string | null = null;
   private draft: string | null = null;
+  private draftCutShort = false;
   private explicitAccepted = false;
   private promoted = false;
   private lastDraftAtMs = new Map<string, number>();
 
-  checkpoint(): { text: string | null; draft: string | null; explicitAccepted: boolean; promoted: boolean } {
-    return { text: this.text, draft: this.draft, explicitAccepted: this.explicitAccepted, promoted: this.promoted };
+  checkpoint(): { text: string | null; draft: string | null; draftCutShort: boolean; explicitAccepted: boolean; promoted: boolean } {
+    return { text: this.text, draft: this.draft, draftCutShort: this.draftCutShort, explicitAccepted: this.explicitAccepted, promoted: this.promoted };
   }
 
-  restore(value: { text: string | null; draft: string | null; explicitAccepted: boolean; promoted: boolean }): void {
+  restore(value: { text: string | null; draft: string | null; draftCutShort?: boolean; explicitAccepted: boolean; promoted: boolean }): void {
     this.text = value.text;
     this.draft = value.draft;
+    this.draftCutShort = value.draftCutShort === true;
     this.explicitAccepted = value.explicitAccepted;
     this.promoted = value.promoted;
   }
@@ -81,11 +85,16 @@ export class NoteStation {
     }
     const validated = validateNoteDraft(phase, noteMaxChars, payload);
     if (typeof validated !== "string") {
-      this.draft = null;
+      if (validated.reason === NOTE_TOO_LONG_REASON) {
+        this.draftCutShort = true;
+      } else {
+        this.draft = null;
+      }
       return validated;
     }
     if (!this.explicitAccepted) {
       this.draft = validated;
+      this.draftCutShort = false;
     }
     this.lastDraftAtMs.set(sessionId, nowMs);
     return true;
@@ -102,7 +111,8 @@ export class NoteStation {
     this.text = text;
     state.noteStatus = "submitted";
     state.noteChars = text.length;
-    state.noteSource = "draft";
-    tracer.push({ seq: null, kind: "note-submitted", actorId: "", turnId: null, chars: text.length, source: "draft" });
+    const source = this.draftCutShort ? "draft-cut-short" : "draft";
+    state.noteSource = source;
+    tracer.push({ seq: null, kind: "note-submitted", actorId: "", turnId: null, chars: text.length, source });
   }
 }
