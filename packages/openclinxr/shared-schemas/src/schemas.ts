@@ -538,6 +538,21 @@ export const ScenarioSchema = Type.Object({
     ),
   ),
   startingRequirements: Type.Optional(Type.Array(SceneStartingRequirementSchema)),
+  /** Faculty-only replies reviewed with this case version. The room validates them against the cast at boot. */
+  dialogue: Type.Optional(Type.Object({
+    seeds: Type.Array(Type.Object({
+      seedId: Type.String({ minLength: 1 }),
+      actorId: Type.String({ minLength: 1 }),
+      expectedTraceTags: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
+      utterancePhrases: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
+      safetyExpectation: Type.Literal("responds_from_visible_facts"),
+      caption: Type.String({ pattern: "\\S" }),
+    }, { additionalProperties: false })),
+    utteranceFallback: Type.Optional(Type.Object({
+      line: Type.String({ pattern: "\\S" }),
+      minSpeechConfidence: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
+    })),
+  })),
   /** Clinician-authored clinical content (U6). Faculty-only; absence means not written yet. */
   clinical: Type.Optional(ClinicalBlockSchema),
   /** F1: station picks the case does not hold. Authoring record only — never in a learner view. Absence means no picks. */

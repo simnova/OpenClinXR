@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { scenarioBank, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { buildExamAssemblyScenarioPool } from "@rest-lib/exam-assembly";
 import { parseApprovedForm } from "./exam-form-validation.js";
 import type { ApiPersistenceSink } from "./api-types.js";
@@ -18,7 +18,8 @@ async function resolveExamRoomForm(persistence: ApiPersistenceSink, id: string) 
     if (slots[index]?.order !== ref.order) throw new Error("exam-room-form-slot-mismatch");
     const scenario = pool.find((candidate) => candidate.scenarioId === ref.scenarioId
       && candidate.version === ref.scenarioVersion && candidate.status === "approved");
-    if (!scenario) throw new Error("exam-room-form-scenario-unavailable");
+    if (scenario?.review?.clinical !== "approved" || scenario.review.psychometric !== "approved"
+      || scenario.review.legal !== "approved" || scenario.review.simulationQa !== "approved") throw new Error("exam-room-form-scenario-unavailable");
     return scenario;
   });
   // Short pilot forms inherit the full twelve-station break schedule.
@@ -27,7 +28,17 @@ async function resolveExamRoomForm(persistence: ApiPersistenceSink, id: string) 
   return {
     examBlueprint: { ...blueprint, timing: { ...timing, breakAfterStationOrders } },
     scenarios,
-    dialogueSeeds: scenarioDialogueSeedBank,
+    dialogueSeeds: scenarios.map(({ scenarioId, version, dialogue }) => {
+      // Fixture seeds have no version field. Bind them only to their shipped version.
+      const script = dialogue ?? (scenarioBank.some(entry => entry.scenarioId === scenarioId && entry.version === version)
+        ? scenarioDialogueSeedBank.find(entry => entry.scenarioId === scenarioId)
+        : undefined);
+      return {
+        scenarioId,
+        seeds: script?.seeds ?? [],
+        utteranceFallback: (script && "utteranceFallback" in script ? script.utteranceFallback : undefined) ?? { line: "Could you ask me another way?" },
+      };
+    }),
   };
 }
 

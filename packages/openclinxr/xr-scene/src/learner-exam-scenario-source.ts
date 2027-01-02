@@ -53,17 +53,17 @@ export type ResolveLearnerExamScenariosResult = {
 };
 
 /**
- * U6 secrecy: the clinician's clinical block is faculty content and must
+ * U6 secrecy: the clinical block and dialogue script are faculty content and must
  * not ride a scenario copy into learner form assembly. Records without a
  * block pass through untouched (identity preserved); records with one are
  * copied without it. The chart's approved first vitals reach learners
  * through the xr-station resolver, not through this copy.
  */
 export function withoutClinicalBlock<T extends object>(record: T): T {
-  if (!isRecord(record) || !("clinical" in record)) {
+  if (!isRecord(record) || (!("clinical" in record) && !("dialogue" in record))) {
     return record;
   }
-  const { clinical: _clinical, ...rest } = record as Record<string, unknown>;
+  const { clinical: _clinical, dialogue: _dialogue, ...rest } = record as Record<string, unknown>;
   return rest as T;
 }
 
@@ -71,7 +71,7 @@ export function withoutClinicalBlock<T extends object>(record: T): T {
  * U6b: learner-copy normalization for HTTP bodies. The server now serves
  * learner callers the shared learner view (no clinical block, no hidden
  * facts, plus the approved chart vitals text field), so this is defence in
- * depth for any body that still carries secrets: drop `clinical` and every
+ * depth for any body that still carries secrets: drop `clinical`, `dialogue`, and every
  * actor's `hiddenFacts`, keep everything else — including
  * `chartInitialVitalsText`, which the station-context resolver consumes.
  * Bodies already in learner-view shape keep their identity; actors are

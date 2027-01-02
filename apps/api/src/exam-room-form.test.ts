@@ -1,8 +1,9 @@
+import { validateScenario } from "@openclinxr/shared-schemas";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
+import { clinicKneePainScenario, createLearnerScenarioView } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { assembleExamForm, createDefaultClinicalSkillsBlueprint, type ExamForm } from "@openclinxr/exam-assembly";
 import { connect } from "@openclinxr/xr-sync-client";
@@ -94,6 +95,7 @@ it("rotates sorted stations and saves an authored answer selector and review ind
   const scenarios = [clinicKneePainScenario, edChestPainScenario].map(scenario => ({
     ...scenario,
     status: "approved" as const,
+    review: edChestPainScenario.review,
     eventSchedule: [],
   }));
   for (const scenario of scenarios) await persistence.saveAuthoredScenario?.(scenario);
@@ -127,3 +129,100 @@ it("rotates sorted stations and saves an authored answer selector and review ind
     rmSync(dir, { recursive: true, force: true });
   }
 }, 35000);
+
+const patient = edChestPainScenario.actors[0]!;
+const nurse = edChestPainScenario.actors.find(actor => actor.role === "nurse")!;
+const historyQuestion = "When did the chest pressure start?";
+const historyReply = "I first noticed it after breakfast.";
+const seed = (actorId: string, tag: string, question: string, caption: string) => ({
+  actorId, seedId: tag, expectedTraceTags: [tag], utterancePhrases: [question], caption,
+  safetyExpectation: "responds_from_visible_facts" as const,
+});
+const authored = {
+  ...edChestPainScenario,
+  scenarioId: "fresh_conversation",
+  version: 2,
+  eventSchedule: [],
+  dialogue: {
+    seeds: [
+      seed(patient.actorId, "history_opqrst", historyQuestion, historyReply),
+      seed(nurse.actorId, "ecg_request", "Could we get an ECG?", "I'll get the machine."),
+    ],
+    utteranceFallback: { line: "Could you rephrase that?" },
+  },
+};
+
+async function savedRoom(scenario: typeof edChestPainScenario, dir: string) {
+  const { persistence } = createOpenClinXrApiStartup().startUp().app.context;
+  await persistence.saveAuthoredScenario?.(scenario);
+  const scenarios = [scenario];
+  const blueprint = createDefaultClinicalSkillsBlueprint(scenarios);
+  blueprint.timing = { doorwaySeconds: 1, encounterSeconds: 5, noteSeconds: 1, breakAfterStationOrders: [] };
+  const form = assembleExamForm({ examFormId: "pilot", blueprint, scenarios });
+  await persistence.saveExamForm?.({ ...form, blueprint });
+  return roomOptions({ ...env, OPENCLINXR_EXAM_ROOM_TRACE_DIR: dir }, persistence, dir);
+}
+
+it("GP-04 plays reviewed replies and a safe miss after the opening, keeping text out of the trace", async () => {
+  expect(validateScenario(authored)).toMatchObject({ ok: true });
+  expect(createLearnerScenarioView(authored)).not.toHaveProperty("dialogue");
+  const dir = mkdtempSync(join(tmpdir(), "api-dialogue-"));
+  try {
+    const server = await createEncounterServer(await savedRoom(authored, dir));
+    try {
+      const learner = await connect(server.url);
+      try {
+        await vi.waitFor(() => expect(JSON.parse(server.getStateJSON()).phase).toBe("encounter"), { timeout: 10000 });
+        async function ask(actorId: string, text: string) {
+          expect(await learner.sendIntent("select-actor", { actorId })).toMatchObject({ status: "ack" });
+          expect(await learner.sendIntent("utterance-start", {})).toMatchObject({ status: "ack" });
+          expect(await learner.sendIntent("utterance-end", { actorId, text })).toMatchObject({ status: "ack" });
+          return JSON.parse(server.getStateJSON()).actors[actorId].caption;
+        }
+        expect(await ask(patient.actorId, "Hello")).toContain(patient.openingUtterance);
+        expect(await ask(patient.actorId, historyQuestion)).toContain(historyReply);
+        await vi.waitFor(() => expect(JSON.parse(server.getStateJSON()).actors[patient.actorId].speaking).toBe(false), { timeout: 3500 });
+        expect(await ask(patient.actorId, "What is your favorite color?")).toContain(authored.dialogue.utteranceFallback.line);
+        await ask(nurse.actorId, "Could we get an ECG?");
+        await vi.waitFor(() => expect(readdirSync(dir)).toContain("exam-session.review-index.json"), { timeout: 15000 });
+        const trace = readFileSync(join(dir, readdirSync(dir).find(name => name.endsWith(".conversation-trace.json"))!), "utf8");
+        expect(JSON.parse(trace).turns).toContainEqual(expect.objectContaining({
+          replyId: `${patient.actorId}:seed:history_opqrst`, end: "completed",
+        }));
+        expect(JSON.parse(trace).events).toEqual(expect.arrayContaining([
+          expect.objectContaining({ tag: "history_opqrst", match: "exact" }),
+          expect.objectContaining({ tag: "ecg_request", match: "exact" }),
+          expect.objectContaining({ tag: "utterance_unmatched", match: "fallback" }),
+        ]));
+        expect(trace).not.toContain(historyQuestion);
+        expect(trace).not.toContain(historyReply);
+      } finally {
+        await learner.leave();
+      }
+    } finally {
+      await server.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 25000);
+
+it("never borrows another version's fixture replies or serves incomplete reviews", async () => {
+  const next = { ...edChestPainScenario, version: edChestPainScenario.version + 1 };
+  expect(await savedRoom(next, tmpdir())).toMatchObject({
+    dialogueSeeds: [{ scenarioId: next.scenarioId, seeds: [], utteranceFallback: { line: "Could you ask me another way?" } }],
+  });
+  await expect(savedRoom({ ...authored, review: { ...authored.review, legal: "draft" } }, tmpdir()))
+    .rejects.toThrow("exam-room-form-scenario-unavailable");
+});
+
+it("rejects authored replies and fallback lines quoting hidden facts at boot", async () => {
+  const secret = patient.hiddenFacts![0]!;
+  for (const dialogue of [
+    { seeds: [seed(patient.actorId, "history_opqrst", historyQuestion, secret)] },
+    { seeds: [], utteranceFallback: { line: secret } },
+  ]) {
+    const options = await savedRoom({ ...authored, dialogue }, tmpdir());
+    await expect(createEncounterServer(options)).rejects.toThrow("quotes a hidden fact");
+  }
+});
