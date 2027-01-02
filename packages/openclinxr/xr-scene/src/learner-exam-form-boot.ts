@@ -176,11 +176,12 @@ export async function bootLearnerExamFormFromApi(
       if (input.fetch !== undefined) {
         resolveInput.fetch = input.fetch;
       }
-      resolution = await resolveLearnerExamScenarios(resolveInput);
-      if (durable && resolution.fallbackActive) {
-        blockLearnerExamResume(input, "durable_identity_fixture_fallback");
-        return null;
+      if (durable) {
+        resolveInput.savedScenarioIds = [...durable.orderedStations]
+          .sort((left, right) => left.stationOrder - right.stationOrder)
+          .map((station) => station.scenarioId);
       }
+      resolution = await resolveLearnerExamScenarios(resolveInput);
       applyExamFormBootPresentation({ result: resolution, sink: input.presentationSink });
       ({ durable, tracked } = await startTracking(input, resolution, durable));
       const next = durable

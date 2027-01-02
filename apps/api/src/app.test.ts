@@ -4337,7 +4337,7 @@ describe("OpenClinXR API shell", () => {
     const app = createApiApp();
     const blueprintResponse = await app.request("/exam-blueprints/step2cs-seed");
     const blueprint = await json(blueprintResponse) as {
-      stationSlots: Array<{ order: number; requiredEnvironmentIds: string[] }>;
+      stationSlots: Array<{ slotId: string; order: number; requiredEnvironmentIds: string[] }>;
       timing: { doorwaySeconds: number; encounterSeconds: number; noteSeconds: number; breakAfterStationOrders: number[] };
       requiredTraceTags: string[];
     };
@@ -4352,6 +4352,8 @@ describe("OpenClinXR API shell", () => {
     const readinessResponse = await app.request("/exam-blueprints/step2cs-seed/readiness");
     const readiness = await json(readinessResponse) as {
       canAssembleReadyForm: boolean;
+      consideredScenarioIds: string[];
+      stationCount: { required: number; candidate: number; activationEligible: number };
       activationEligibleScenarioIds: string[];
       blockedScenarioIds: Array<{ scenarioId: string; reason: string }>;
     };
@@ -4359,7 +4361,14 @@ describe("OpenClinXR API shell", () => {
     expect(readinessResponse.status).toBe(200);
     expect(readiness.canAssembleReadyForm).toBe(false);
     expect(readiness.activationEligibleScenarioIds).toEqual(["ed_chest_pain_priority_v1"]);
-    expect(readiness.blockedScenarioIds).toHaveLength(14);
+    expect(readiness.stationCount).toEqual({ required: 12, candidate: 12, activationEligible: 1 });
+    const selectedIds = blueprint.stationSlots.map((slot) => slot.slotId.replace(/^station_\d+_/, ""));
+    expect(readiness.consideredScenarioIds).toEqual(selectedIds);
+    expect(readiness.blockedScenarioIds).toEqual(
+      selectedIds
+        .filter((id) => !readiness.activationEligibleScenarioIds.includes(id))
+        .map((scenarioId) => ({ scenarioId, reason: "not_approved" })),
+    );
     expect(readiness.blockedScenarioIds).toContainEqual({ scenarioId: "clinic_abdominal_pain_interpreter_v1", reason: "not_approved" });
 
     const timingResponse = await app.request("/exam-blueprints/step2cs-seed/timing-plan");
@@ -4391,7 +4400,7 @@ describe("OpenClinXR API shell", () => {
     expect(queue.stationQueue).toHaveLength(12);
     expect(queue.summary).toEqual({ activationReady: 1, draftBlocked: 11, governanceBlocked: 0, missingScenario: 0 });
     expect(queue.stationQueue[0]).toMatchObject({ stationOrder: 1, scenarioId: "ed_chest_pain_priority_v1", status: "activation_ready", blockers: [] });
-    expect(queue.stationQueue[8]).toMatchObject({ stationOrder: 9, scenarioId: "clinic_abdominal_pain_interpreter_v1", status: "draft_blocked", blockers: ["scenario_not_approved"] });
+    expect(queue.stationQueue[8]).toMatchObject({ stationOrder: 9, scenarioId: "oncology_bad_news_family_v1", status: "draft_blocked", blockers: ["scenario_not_approved"] });
   });
 
   it("publishes persistence snapshots for exam forms, trace events, and review packets", async () => {
@@ -4470,7 +4479,7 @@ describe("OpenClinXR API shell", () => {
         canStartLearnerExam: false,
         summary: { activationReady: 1, draftBlocked: 11 },
         stationQueue: expect.arrayContaining([
-          expect.objectContaining({ stationOrder: 9, scenarioId: "clinic_abdominal_pain_interpreter_v1", status: "draft_blocked" }),
+          expect.objectContaining({ stationOrder: 9, scenarioId: "oncology_bad_news_family_v1", status: "draft_blocked" }),
         ]),
       },
     });

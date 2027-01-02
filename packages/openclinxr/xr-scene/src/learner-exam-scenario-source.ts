@@ -32,6 +32,8 @@ export type ResolveLearnerExamScenariosInput = {
   baseUrl?: string | undefined;
   blueprintId: string;
   fetch?: typeof fetch;
+  /** A running exam's own cases, in order: it keeps them even when the blueprint would now pick others. */
+  savedScenarioIds?: readonly string[];
 };
 
 /**
@@ -134,6 +136,14 @@ export async function resolveLearnerExamScenarios(
   const baseUrl = input.baseUrl.replace(/\/$/, "");
   const fetcher = input.fetch ?? globalThis.fetch;
 
+  if (input.savedScenarioIds) {
+    return {
+      scenarios: await fetchScenarioRecords(fetcher, baseUrl, input.savedScenarioIds),
+      scenarioSource: "api_queue",
+      fallbackActive: false,
+    };
+  }
+
   // Transport failure only: degrade with label. Shape drift on a successful response must NOT
   // fall through here — parse throws outside this catch (#53 fail-closed, #57 does not relabel).
   let queueBody: unknown;
@@ -156,10 +166,30 @@ export async function resolveLearnerExamScenarios(
   }
 
   // Throws on unparseable shape — never converted into fixture_fallback.
-  const queueIds = parseExamStationRunQueueScenarioIds(queueBody);
+  parseExamStationRunQueueScenarioIds(queueBody);
 
+  return {
+    scenarios: await fetchScenarioRecords(fetcher, baseUrl, readyScenarioIds(queueBody)),
+    scenarioSource: "api_queue",
+    fallbackActive: false,
+  };
+}
+
+/** A station the server marks as blocked never reaches a learner, whatever its case record says. */
+function readyScenarioIds(queueBody: unknown): string[] {
+  const stations = (queueBody as { stationQueue: Array<{ status?: unknown }> }).stationQueue;
+  return parseExamStationRunQueueScenarioIds({
+    stationQueue: stations.filter((station) => station.status === undefined || station.status === "activation_ready"),
+  });
+}
+
+async function fetchScenarioRecords(
+  fetcher: typeof fetch,
+  baseUrl: string,
+  scenarioIds: readonly string[],
+): Promise<LearnerExamScenarioRecord[]> {
   const resolved: LearnerExamScenarioRecord[] = [];
-  for (const scenarioId of queueIds) {
+  for (const scenarioId of scenarioIds) {
     // API first (authored wins on id clash). Bank residual only on GET miss — not on accept-null.
     try {
       const body = await getJson(fetcher, `${baseUrl}/scenarios/${encodeURIComponent(scenarioId)}`);
@@ -181,11 +211,7 @@ export async function resolveLearnerExamScenarios(
     // Authored-only id with GET miss and no bank row: skip; do not invent a station.
   }
 
-  return {
-    scenarios: resolved,
-    scenarioSource: "api_queue",
-    fallbackActive: false,
-  };
+  return resolved;
 }
 
 /**

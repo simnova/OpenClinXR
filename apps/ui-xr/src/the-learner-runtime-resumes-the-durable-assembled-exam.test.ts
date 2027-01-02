@@ -1,4 +1,4 @@
-import type { ExamFormRunState } from "@openclinxr/exam-assembly";
+import { createDefaultClinicalSkillsBlueprint, createExamStationRunQueue, type ExamFormRunState } from "@openclinxr/exam-assembly";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { TraceEvent } from "@openclinxr/shared-schemas";
@@ -362,6 +362,36 @@ describe("a tracked exam resumes with the server's time", () => {
     );
     await expect(harness.run()).resolves.toBeNull();
     expect(resumed).toEqual([]);
+  });
+});
+
+describe("the cases a learner gets", () => {
+  const authored = { ...edChestPainScenario, scenarioId: "authored_case_v1", status: "approved" as const };
+  const withQueue = (stationQueue: unknown, rest: typeof fetch): typeof fetch => async (request, init) => {
+    const url = String(request);
+    if (url.includes("/station-run-queue")) return jsonResponse(200, { stationQueue });
+    if (url.includes("/scenarios/authored_case_v1")) return jsonResponse(200, authored);
+    return rest(request, init);
+  };
+  const scenarioIds = (state: ExamFormRunState | null) => state?.queue.stationQueue.map((station) => station.scenarioId);
+
+  it("keeps a running exam on its own cases after the blueprint picks a newly approved one", async () => {
+    const nowPicked = [authored, approvedA].map((scenario) => ({ scenarioId: scenario.scenarioId, status: "activation_ready" }));
+    const harness = bootHarness(withQueue(nowPicked, examFetch({})));
+    await harness.run();
+    expect(harness.state?.status).toBe("in_progress");
+    expect(harness.state?.currentStationIndex).toBe(1);
+    expect(scenarioIds(harness.state)).toEqual([SCENARIO_A, SCENARIO_B]);
+  });
+
+  it("leaves out a case the server marks as blocked, even when its record says approved", async () => {
+    const cases = [authored, approvedA];
+    const { stationQueue } = createExamStationRunQueue(createDefaultClinicalSkillsBlueprint(cases), cases);
+    expect(stationQueue.map((station) => station.status)).toEqual(["governance_blocked", "activation_ready"]);
+    const harness = bootHarness(withQueue(stationQueue, examFetch({ examRun: { status: 404, body: { error: "assembled_exam_run_not_found" } } })));
+    await harness.run();
+    expect(harness.state?.status).toBe("in_progress");
+    expect(scenarioIds(harness.state)).toEqual([SCENARIO_A]);
   });
 });
 

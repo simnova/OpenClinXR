@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { selectExamStationScenarios, STEP2CS_STATION_COUNT } from "@openclinxr/exam-assembly";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   CONTROL_SCENARIO_ID,
@@ -105,7 +106,7 @@ function baselineContext(): Parameters<typeof measureBankBaseline>[0] {
  * validationStage, four review flags, isActivationEligible) measured through the real routes and
  * the real resolver BEFORE this suite's runs. It reads exactly: 1 approved / 14 stage_0,
  * 1 activation-eligible, `canStartLearnerExam: false`, 12 queue slots all `bank_residual`.
- * The last contract re-measures and requires the artifact to still match — a stale before-column
+ * The last contract re-measures bank facts and checks both queue selections — a stale before-column
  * would be caught, not trusted.
  *
  * The chosen draft `telehealth_diabetes_health_literacy_v1` is bank index 3 (in the first-12
@@ -254,8 +255,7 @@ describe("a real bank draft is promoted by real review decisions, per hop (#166)
   }, 900_000);
 
   it("the pre-fix artifact exists and still matches the current bank (staleness guard)", async () => {
-    // The before-column was measured through the real routes before any edit. Re-measuring now
-    // must produce the same 15 rows — a stale or reconstructed artifact would be caught here.
+    // The historical queue took the first 12 bank entries. The live queue uses blueprint selection.
     const artifactPath = join(repoRoot(), PRE_FIX_ARTIFACT_RELATIVE_PATH);
     const raw = await readFile(artifactPath, "utf8");
     const artifact = JSON.parse(raw) as {
@@ -274,6 +274,19 @@ describe("a real bank draft is promoted by real review decisions, per hop (#166)
     expect(artifact.canStartLearnerExam).toBe(false);
 
     const now = await measureBankBaseline(baselineContext());
-    expect(artifact.scenarios).toEqual(now.scenarios);
+    const selected = new Set(selectExamStationScenarios(scenarioBank).map((scenario) => scenario.scenarioId));
+    const membership = (queued: boolean, approved: boolean) => ({
+      queueStatus: queued ? (approved ? "activation_ready" : "draft_blocked") : "not_in_queue",
+      queueBlockers: queued && !approved ? ["scenario_not_approved"] : [],
+      bodySource: queued ? "bank_residual" : null,
+    });
+    const expected = artifact.scenarios.map((row, index) => {
+      const approved = row.status === "approved";
+      expect(row).toMatchObject(membership(index < STEP2CS_STATION_COUNT, approved));
+      const today = membership(selected.has(String(row.scenarioId)), approved);
+      // The learner page no longer fetches a case the queue marks as blocked.
+      return { ...row, ...today, bodySource: today.queueStatus === "activation_ready" ? today.bodySource : null };
+    });
+    expect(now.scenarios).toEqual(expected);
   }, 900_000);
 });
