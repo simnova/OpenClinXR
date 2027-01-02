@@ -1002,6 +1002,7 @@ export function childSafetyProblems(scenarioInput: unknown): string[] {
     ...examinationLines,
     ...dialogueLines,
     strList(clinical?.["investigations"]).join(". "),
+    strList(clinical?.["diagnosis"]).join(". "),
     actors.flatMap((actor) => strList(actor["hiddenFacts"])).join(". "),
     str(rec(scenario["governance"])?.["syntheticCaseDisclosure"]) ?? "",
   ].join(". ");

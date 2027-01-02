@@ -2345,6 +2345,9 @@ importers:
       '@openclinxr/shared-schemas':
         specifier: workspace:*
         version: link:../shared-schemas
+      '@openclinxr/spoken-text':
+        specifier: workspace:*
+        version: link:../spoken-text
       '@openclinxr/telemetry':
         specifier: workspace:*
         version: link:../telemetry

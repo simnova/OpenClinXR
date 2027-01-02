@@ -53,7 +53,7 @@ describe("the clinical block (U6)", () => {
   });
 
   it("accepts each clinical part on its own", () => {
-    for (const part of ["history", "medications", "allergies", "examination", "investigations"] as const) {
+    for (const part of ["history", "medications", "allergies", "examination", "investigations", "diagnosis"] as const) {
       expect(validateScenario(scenarioWith({ clinical: { [part]: ["one line"] } })).ok).toBe(true);
     }
     expect(validateScenario(scenarioWith({ clinical: { initialVitals: { spo2Percent: 94 } } })).ok).toBe(true);

@@ -40,6 +40,7 @@ const MARKERS = {
   allergies: "CANARY-U6-ALLERGIES-33",
   examination: "CANARY-U6-EXAM-44",
   investigations: "CANARY-U6-TESTS-55",
+  diagnosis: "CANARY-U6-DIAGNOSIS-66",
   question: "CANARY-U6-QUESTION-66",
   reply: "CANARY-U6-REPLY-77",
   miss: "CANARY-U6-MISS-88",
@@ -62,7 +63,7 @@ const FACULTY_QUERY = `
       authoredContentIdentity
       dialogue { seeds { utterancePhrases caption } utteranceFallback { line } }
       clinical {
-        history medications allergies examination investigations
+        history medications allergies examination investigations diagnosis
         initialVitals {
           systolicMmHg diastolicMmHg heartRateBpm respiratoryRateBpm temperatureC spo2Percent
         }
@@ -116,6 +117,7 @@ function caseWithClinical(overrides: Partial<NonNullable<Scenario["clinical"]>> 
       initialVitals: { ...VITALS_CANARY },
       examination: [MARKERS.examination],
       investigations: [MARKERS.investigations],
+      diagnosis: [MARKERS.diagnosis],
       ...overrides,
     },
   };
@@ -197,6 +199,7 @@ type FacultyData = {
       allergies?: string[];
       examination?: string[];
       investigations?: string[];
+      diagnosis?: string[];
       initialVitals?: {
         systolicMmHg?: number | null;
         diastolicMmHg?: number | null;
@@ -229,6 +232,7 @@ describe("the clinical block in faculty review (U6)", () => {
     expect(clinical?.allergies).toEqual([MARKERS.allergies]);
     expect(clinical?.examination).toEqual([MARKERS.examination]);
     expect(clinical?.investigations).toEqual([MARKERS.investigations]);
+    expect(clinical?.diagnosis).toEqual([MARKERS.diagnosis]);
     expect(clinical?.initialVitals).toEqual({
       systolicMmHg: 241,
       diastolicMmHg: 147,

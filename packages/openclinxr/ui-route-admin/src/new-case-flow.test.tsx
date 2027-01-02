@@ -487,9 +487,10 @@ describe("NewCaseFlow", () => {
 
     back();
     fireEvent.click(screen.getByRole("button", { name: "Remove reply 1" }));
-    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: patient.hiddenFacts![0] } });
+    fireEvent.change(screen.getByLabelText("Diagnosis"), { target: { value: "Heart attack\nAcute coronary syndrome" } });
+    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: "It is a heart attack." } });
     trySaving();
-    expect(await screen.findByText(/says a fact the case keeps hidden/)).toBeInTheDocument();
+    expect(await screen.findByText(/gives away the diagnosis/)).toBeInTheDocument();
 
     back();
     fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: " " } });
@@ -499,12 +500,13 @@ describe("NewCaseFlow", () => {
 
     back();
     fireEvent.change(screen.getByLabelText("Learner questions"), { target: { value: "When?\n\n  Since when? " } });
-    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: "This morning." } });
+    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: patient.hiddenFacts![0] } });
     trySaving();
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     expect(save.mock.calls[0]?.[0].dialogue.seeds).toEqual([
-      { ...reply(patient.actorId, "onset", "This morning."), utterancePhrases: ["When?", "Since when?"] },
+      { ...reply(patient.actorId, "onset", patient.hiddenFacts![0]!), utterancePhrases: ["When?", "Since when?"] },
     ]);
+    expect(save.mock.calls[0]?.[0].clinical.diagnosis).toEqual(["Heart attack", "Acute coronary syndrome"]);
   }, 30_000);
 
   it("saves no dialogue once its last reply is removed", async () => {

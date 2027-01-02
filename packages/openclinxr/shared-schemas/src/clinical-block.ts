@@ -75,9 +75,11 @@ export const ClinicalBlockSchema = Type.Object({
   initialVitals: Type.Optional(ClinicalInitialVitalsSchema),
   examination: Type.Optional(clinicalTextList("examination")),
   investigations: Type.Optional(clinicalTextList("investigations")),
+  /** What is really wrong, one name per entry. Nobody in the case may say one. */
+  diagnosis: Type.Optional(clinicalTextList("diagnosis")),
 });
 
-const CLINICAL_TEXT_LIST_FIELDS = ["history", "medications", "allergies", "examination", "investigations"] as const;
+const CLINICAL_TEXT_LIST_FIELDS = ["history", "medications", "allergies", "examination", "investigations", "diagnosis"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

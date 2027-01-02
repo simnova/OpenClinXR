@@ -129,6 +129,7 @@ export type NewCaseClinicalAnswers = {
     | undefined;
   examination?: readonly string[] | undefined;
   investigations?: readonly string[] | undefined;
+  diagnosis?: readonly string[] | undefined;
 };
 
 export type NewCaseBuildOptions = {
@@ -162,7 +163,7 @@ export function cleanClinicalBlock(clinical: NewCaseClinicalAnswers | undefined)
     return undefined;
   }
   const block: NonNullable<Scenario["clinical"]> = {};
-  for (const field of ["history", "medications", "allergies", "examination", "investigations"] as const) {
+  for (const field of ["history", "medications", "allergies", "examination", "investigations", "diagnosis"] as const) {
     const entries = cleanStrings(clinical[field]);
     if (entries.length > 0) {
       block[field] = entries;

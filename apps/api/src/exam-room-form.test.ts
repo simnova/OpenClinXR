@@ -4,6 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clinicKneePainScenario, createLearnerScenarioView } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { assembleExamForm, createDefaultClinicalSkillsBlueprint, type ExamForm } from "@openclinxr/exam-assembly";
 import { connect } from "@openclinxr/xr-sync-client";
@@ -133,7 +134,8 @@ it("rotates sorted stations and saves an authored answer selector and review ind
 const patient = edChestPainScenario.actors[0]!;
 const nurse = edChestPainScenario.actors.find(actor => actor.role === "nurse")!;
 const historyQuestion = "When did the chest pressure start?";
-const historyReply = "I first noticed it after breakfast.";
+/** On the patient's hidden list: they tell it, but only when asked. */
+const historyReply = patient.hiddenFacts![0]!;
 const seed = (actorId: string, tag: string, question: string, caption: string) => ({
   actorId, seedId: tag, expectedTraceTags: [tag], utterancePhrases: [question], caption,
   safetyExpectation: "responds_from_visible_facts" as const,
@@ -180,6 +182,7 @@ it("GP-04 plays reviewed replies and a safe miss after the opening, keeping text
           return JSON.parse(server.getStateJSON()).actors[actorId].caption;
         }
         expect(await ask(patient.actorId, "Hello")).toContain(patient.openingUtterance);
+        expect(server.getStateJSON()).not.toContain(historyReply);
         expect(await ask(patient.actorId, historyQuestion)).toContain(historyReply);
         await vi.waitFor(() => expect(JSON.parse(server.getStateJSON()).actors[patient.actorId].speaking).toBe(false), { timeout: 3500 });
         expect(await ask(patient.actorId, "What is your favorite color?")).toContain(authored.dialogue.utteranceFallback.line);
@@ -232,19 +235,51 @@ it.each(["clinical", "psychometric", "legal", "simulationQa"] as const)("serves 
 
 // The room refuses to start on each of these, so saving and approving must refuse it first, in words an author can act on.
 const secret = patient.hiddenFacts![0]!;
-const good = seed(patient.actorId, "onset", historyQuestion, historyReply);
+const diagnosis = "Heart attack";
+const good = seed(patient.actorId, "onset", historyQuestion, "This morning.");
 it.each([
-  ["a reply that says a hidden fact", { seeds: [{ ...good, caption: `Well, ${secret.toUpperCase()}!` }] }, "says a fact the case keeps hidden"],
+  ["a reply that says the diagnosis", { seeds: [{ ...good, caption: "It is a Heart-Attack!" }] }, "gives away the diagnosis"],
+  ["a hidden fact that another reply's question could bring out", { seeds: [{ ...good, seedId: "medicines", utterancePhrases: ["What medicines do you take?"], caption: "None." }, { ...good, caption: secret }] }, "shares a topic with another reply"],
+  ["a miss caption that says the diagnosis", { seeds: [], utteranceFallback: { line: "I had a heart attack." } }, "unmatched questions says a fact"],
   ["a miss caption that says a hidden fact", { seeds: [], utteranceFallback: { line: secret } }, "unmatched questions says a fact"],
   ["a reply from someone who left the case", { seeds: [{ ...good, actorId: "gone" }] }, "no longer in the case"],
   ["two replies with one ID", { seeds: [good, good] }, "repeats the ID"],
   ["a topic name the room keeps", { seeds: [{ ...good, expectedTraceTags: ["utterance_unmatched"] }] }, "keeps for itself"],
 ])("refuses %s at save, as the room does at start", async (_name, dialogue, sentence) => {
-  const scenario = { ...authored, dialogue };
+  const scenario = { ...authored, clinical: { diagnosis: [diagnosis] }, dialogue };
   const checked = validateScenario(scenario);
   expect(checked).toMatchObject({ ok: false, errors: [expect.stringContaining(sentence)] });
   expect(JSON.stringify(checked)).not.toContain(secret);
+  expect(JSON.stringify(checked).toLowerCase()).not.toContain("heart");
   await expect(createEncounterServer(await savedRoom(scenario, tmpdir()))).rejects.toThrow("bad-dialogueSeeds");
+});
+
+it("refuses a first sentence that says the diagnosis, at save and at start", async () => {
+  const actors = authored.actors.map((actor) => (actor.actorId === patient.actorId ? { ...actor, openingUtterance: "I am having a heart attack." } : actor));
+  const scenario = { ...authored, clinical: { diagnosis: [diagnosis] }, actors, dialogue: undefined };
+  delete scenario.dialogue;
+  expect(validateScenario(scenario)).toMatchObject({ ok: false, errors: [expect.stringContaining("gives away the diagnosis")] });
+  await expect(createEncounterServer(await savedRoom(scenario as never, tmpdir()))).rejects.toThrow("bad-scenarios");
+});
+
+it("refuses a title or a touch reaction that says the diagnosis", async () => {
+  const titled = { ...authored, title: "A heart attack at home", clinical: { diagnosis: [diagnosis] } };
+  expect(validateScenario(titled)).toMatchObject({ ok: false, errors: [expect.stringContaining("case title gives away")] });
+  await expect(createEncounterServer(await savedRoom(titled, tmpdir()))).rejects.toThrow("bad-scenarios");
+  const touch = patient.bodyMechanics!.touchResponses[0]!;
+  const actors = authored.actors.map((actor) => (actor.actorId === patient.actorId
+    ? { ...actor, bodyMechanics: { ...patient.bodyMechanics!, touchResponses: [{ ...touch, dialogueLine: "Ow, my heart attack!" }] } } : actor));
+  expect(validateScenario({ ...authored, clinical: { diagnosis: [diagnosis] }, actors })).toMatchObject({ ok: false, errors: [expect.stringContaining("when touched")] });
+});
+
+it("drops a built-in case's shipped replies only when one of them says the diagnosis", async () => {
+  const next = (name: string) => ({ ...edChestPainScenario, version: edChestPainScenario.version + 1, clinical: { diagnosis: [name] } });
+  expect(await savedRoom(next("Acute coronary syndrome"), tmpdir())).toMatchObject({ dialogueSeeds: [shippedReplies] });
+  expect(await savedRoom(next("heavy pressure"), tmpdir())).toMatchObject({ dialogueSeeds: [{ seeds: [] }] });
+  expect(await savedRoom(next("ask me another way"), tmpdir())).toMatchObject({ dialogueSeeds: [{ seeds: [] }] });
+  const built = (id: string, name: string) => ({ ...scenarioBank.find((entry) => entry.scenarioId.startsWith(id))!, version: 9, status: "approved", review: edChestPainScenario.review, clinical: { diagnosis: [name] } }) as never;
+  // "Infection" appears only in text the sepsis room never plays.
+  expect(await savedRoom(built("stepdown_sepsis", "Infection"), tmpdir())).toMatchObject({ dialogueSeeds: [{ seeds: expect.arrayContaining([expect.anything()]) }] });
 });
 
 it("refuses a question with no words in it", () => {
