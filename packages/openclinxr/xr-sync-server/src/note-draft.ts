@@ -14,8 +14,7 @@ import {
   NOTE_TOO_LONG_REASON,
   NOTE_DRAFT_MIN_INTERVAL_MS,
   OUTSIDE_NOTE_PHASE_REASON,
-  validateNoteDraft,
-  validateNoteSubmit,
+  validateNoteText,
 } from "./patient-note.js";
 
 /** The synced-state fields the note application writes. */
@@ -61,7 +60,7 @@ export class NoteStation {
     if (kind === "note-draft") {
       return this.offerDraft(sessionId, state.phase, noteMaxChars, payload, nowMs);
     }
-    const validated = validateNoteSubmit(state.phase, noteMaxChars, payload);
+    const validated = validateNoteText(state.phase, noteMaxChars, payload);
     if (typeof validated !== "string") {
       return validated;
     }
@@ -83,7 +82,7 @@ export class NoteStation {
     if (last !== undefined && nowMs - last < NOTE_DRAFT_MIN_INTERVAL_MS) {
       return { reason: DRAFT_RATE_LIMITED_REASON };
     }
-    const validated = validateNoteDraft(phase, noteMaxChars, payload);
+    const validated = validateNoteText(phase, noteMaxChars, payload);
     if (typeof validated !== "string") {
       if (validated.reason === NOTE_TOO_LONG_REASON) {
         this.draftCutShort = true;

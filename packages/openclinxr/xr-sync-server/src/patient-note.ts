@@ -65,11 +65,11 @@ export function parseNoteMaxChars(value: unknown): number {
 }
 
 /**
- * Validate a note-submit payload against the phase gate and the server bound.
+ * Validate a note-submit or note-draft payload against the phase gate and the server bound.
  * Returns the accepted text, or { reason } for the reject. The caller holds
  * the text and records the trace event (room owns state/trace side effects).
  */
-export function validateNoteSubmit(
+export function validateNoteText(
   phase: string,
   noteMaxChars: number,
   payload: unknown,
@@ -81,32 +81,16 @@ export function validateNoteSubmit(
     return { reason: INVALID_NOTE_REASON };
   }
   const text = (payload as { text?: unknown }).text;
-  if (typeof text !== "string" || text.length === 0) {
+  if (typeof text !== "string") {
     return { reason: INVALID_NOTE_REASON };
   }
   if (text.length > noteMaxChars) {
     return { reason: NOTE_TOO_LONG_REASON };
   }
-  return text;
-}
-
-/**
- * C45 validate a note-draft payload like a note-submit, except a
- * whitespace-only draft rejects "invalid-note" (it is not an empty submit).
- */
-export function validateNoteDraft(
-  phase: string,
-  noteMaxChars: number,
-  payload: unknown,
-): string | { reason: string } {
-  const result = validateNoteSubmit(phase, noteMaxChars, payload);
-  if (typeof result === "string") {
-    if (result.trim().length === 0) {
-      return { reason: INVALID_NOTE_REASON };
-    }
-    return result;
+  if (text.trim().length === 0) {
+    return { reason: INVALID_NOTE_REASON };
   }
-  return result;
+  return text;
 }
 
 /** Persisted learner patient note (review-safe: no session id, no timestamps). */
