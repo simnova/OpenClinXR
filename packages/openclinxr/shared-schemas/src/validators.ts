@@ -1,5 +1,6 @@
 import { Ajv2020, type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
 import * as ajvFormatsModule from "ajv-formats";
+import { authoredDialogueErrors } from "./authored-dialogue.js";
 import { childSafetyProblems } from "./child-safety.js";
 import { clinicalBlockSemanticErrors } from "./clinical-block.js";
 import {
@@ -8,6 +9,7 @@ import {
   ReviewPacketExportSchema,
   TraceEventSchema,
 } from "./runtime-schemas.js";
+import type { Scenario } from "./schema-types.js";
 import {
   AssetManifestSchema,
   CaseEmotionPolicySchema,
@@ -117,6 +119,11 @@ export function validateScenario(value: unknown): ValidationResult {
   const repeatedEvents = repeatedEventIdErrors(value as { eventSchedule: { eventId: string }[] });
   if (repeatedEvents.length > 0) {
     return { ok: false, errors: repeatedEvents };
+  }
+
+  const dialogueErrors = authoredDialogueErrors(value as Scenario);
+  if (dialogueErrors.length > 0) {
+    return { ok: false, errors: dialogueErrors };
   }
 
   const recipeErrors = factoryRecipeSemanticErrors(value);

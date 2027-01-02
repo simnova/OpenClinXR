@@ -40,6 +40,9 @@ const MARKERS = {
   allergies: "CANARY-U6-ALLERGIES-33",
   examination: "CANARY-U6-EXAM-44",
   investigations: "CANARY-U6-TESTS-55",
+  question: "CANARY-U6-QUESTION-66",
+  reply: "CANARY-U6-REPLY-77",
+  miss: "CANARY-U6-MISS-88",
 } as const;
 
 const VITALS_CANARY = {
@@ -57,6 +60,7 @@ const FACULTY_QUERY = `
       scenarioId
       version
       authoredContentIdentity
+      dialogue { seeds { utterancePhrases caption } utteranceFallback { line } }
       clinical {
         history medications allergies examination investigations
         initialVitals {
@@ -98,6 +102,13 @@ function caseWithClinical(overrides: Partial<NonNullable<Scenario["clinical"]>> 
     version: 1,
     status: "draft",
     review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+    dialogue: {
+      seeds: [{
+        seedId: "onset", actorId: edChestPainScenario.actors[0]!.actorId, expectedTraceTags: ["onset"],
+        utterancePhrases: [MARKERS.question], safetyExpectation: "responds_from_visible_facts", caption: MARKERS.reply,
+      }],
+      utteranceFallback: { line: MARKERS.miss },
+    },
     clinical: {
       history: [MARKERS.history],
       medications: [MARKERS.medications],
@@ -209,6 +220,9 @@ describe("the clinical block in faculty review (U6)", () => {
       version: 1,
     });
     expect(faculty.body.errors).toBeUndefined();
+    expect(faculty.body.data?.facultyScenarioCase).toMatchObject({
+      dialogue: { seeds: [{ utterancePhrases: [MARKERS.question], caption: MARKERS.reply }], utteranceFallback: { line: MARKERS.miss } },
+    });
     const clinical = faculty.body.data?.facultyScenarioCase?.clinical;
     expect(clinical?.history).toEqual([MARKERS.history]);
     expect(clinical?.medications).toEqual([MARKERS.medications]);
@@ -232,7 +246,7 @@ describe("the clinical block in faculty review (U6)", () => {
       "learner",
     );
     expect(learner.status).toBe(403);
-    expect(JSON.stringify(learner.body)).not.toContain(MARKERS.history);
+    expect(JSON.stringify(learner.body)).not.toContain("CANARY-U6");
   });
 
   it("ordinary Scenario detail and list carry no clinical marker", async () => {

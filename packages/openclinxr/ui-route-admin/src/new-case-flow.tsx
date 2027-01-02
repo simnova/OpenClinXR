@@ -1,10 +1,11 @@
+import { PatientDialogue } from "./patient-dialogue.js";
 import { useExamRoom } from "./use-exam-room.js";
 import { ENVIRONMENT_SHELL_DESCRIPTORS } from "@openclinxr/asset-registry";
 import {
   buildDynamicEncounterFactoryPlanningProjection,
   createLearnerScenarioView,
 } from "@openclinxr/scenario-fixtures";
-import { clinicalInitialVitalsText } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { clinicalInitialVitalsText, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { Alert, Button, Card, Input, InputNumber, Modal, Select, Space, Steps, Typography } from "antd";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
@@ -80,6 +81,7 @@ type FlowAnswers = {
   openingSentence: string;
   hiddenFacts: string[];
   equipment: string[];
+  dialogue?: Scenario["dialogue"];
   clinicalHistoryText: string;
   clinicalMedicationsText: string;
   clinicalAllergiesText: string;
@@ -330,6 +332,7 @@ function answersFromScenario(scenario: Scenario): FlowAnswers {
     openingSentence: patient?.openingUtterance ?? "",
     hiddenFacts: patient?.hiddenFacts && patient.hiddenFacts.length > 0 ? [...patient.hiddenFacts] : [""],
     equipment: [...values.equipment],
+    dialogue: scenario.dialogue,
     clinicalHistoryText: textFromLines(clinical?.history),
     clinicalMedicationsText: textFromLines(clinical?.medications),
     clinicalAllergiesText: textFromLines(clinical?.allergies),
@@ -644,12 +647,26 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
 
   // A reopened case saves as an edit of the loaded scenario; a new case
   // builds from the plain answers with its minted identity.
-  const builtScenario = useMemo(() => {
+  const builtScenario = useMemo((): Scenario => {
     const plainAnswers = toNewCaseAnswers(answers);
-    return loadedScenario
+    const scenario = loadedScenario
       ? applyNewCaseAnswersToScenario(loadedScenario, plainAnswers)
       : buildNewCaseScenario(plainAnswers, { scenarioId });
+    const { dialogue: _saved, ...rest } = scenario;
+    const { seeds, utteranceFallback } = answers.dialogue ?? { seeds: [] };
+    if (seeds.length === 0 && !utteranceFallback?.line.trim()) return rest;
+    return {
+      ...rest,
+      dialogue: {
+        seeds: seeds.map(seed => ({
+          ...seed,
+          utterancePhrases: seed.utterancePhrases.map(phrase => phrase.trim()).filter(Boolean),
+        })),
+        ...(utteranceFallback?.line.trim() ? { utteranceFallback } : {}),
+      },
+    };
   }, [answers, scenarioId, loadedScenario]);
+  const patientId = builtScenario.actors.find(actor => actor.role === "patient")?.actorId;
   const missing: MissingField[] = useMemo(
     () =>
       listMissingNewCaseRequirements(builtScenario).map(
@@ -895,6 +912,10 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
       return;
     }
     const scenario = builtScenario;
+    if (scenario.dialogue?.seeds.some(seed => !seed.caption.trim() || !seed.utterancePhrases.length)) {
+      setSaveError("Add a question and a patient reply to each dialogue entry or remove it.");
+      return;
+    }
     const validation = validateScenarioDraft(scenario);
     if (!validation.ok) {
       setSaveError(validation.errors.join(" "));
@@ -1486,6 +1507,12 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
                   Anything that should be in the room, such as a monitor or an ECG machine.
                 </Typography.Text>
               </div>
+              {patientId && (
+                <PatientDialogue patientId={patientId} value={answers.dialogue} disabled={saving}
+                  castIds={builtScenario.actors.map(actor => actor.actorId)}
+                  hasShippedReplies={scenarioDialogueSeedBank.some(entry => entry.scenarioId === builtScenario.scenarioId)}
+                  onChange={dialogue => update({ dialogue })} />
+              )}
             </div>
           ) : null}
 
@@ -1651,6 +1678,7 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
                   label="Equipment in the room"
                   value={answers.equipment.length > 0 ? answers.equipment.join(", ") : "None added"}
                 />
+                <DialogueSummary scenario={builtScenario} />
                 <SummaryListRow label="History" items={builtScenario.clinical?.history} />
                 <SummaryListRow label="Medicines" items={builtScenario.clinical?.medications} />
                 <SummaryListRow label="Allergies" items={builtScenario.clinical?.allergies} />
@@ -1998,6 +2026,7 @@ function SavedCaseView({
           <Typography.Paragraph type="secondary">
             For you and the reviewer — not part of what the learner meets above.
           </Typography.Paragraph>
+          <DialogueSummary scenario={scenario} />
           <SummaryListRow label="History" items={scenario.clinical?.history} />
           <SummaryListRow label="Medicines" items={scenario.clinical?.medications} />
           <SummaryListRow label="Allergies" items={scenario.clinical?.allergies} />
@@ -2075,5 +2104,16 @@ function SavedCaseView({
         <Button onClick={onNewCase}>New case</Button>
       </Space>
     </div>
+  );
+}
+
+function DialogueSummary({ scenario }: { scenario: Scenario }) {
+  const dialogue = scenario.dialogue;
+  if (!dialogue) return null;
+  return (
+    <SummaryListRow label="Room dialogue" items={[
+      ...dialogue.seeds.map(seed => `${seed.utterancePhrases.join(" / ")} → ${seed.caption}`),
+      ...(dialogue.utteranceFallback ? [`No match → ${dialogue.utteranceFallback.line}`] : []),
+    ]} />
   );
 }

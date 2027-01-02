@@ -472,6 +472,18 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
             <StringListOrNotWritten items={casePatient?.hiddenFacts ?? []} />
           </CaseFact>
 
+          {facultyCase?.dialogue && (
+            <CaseFact label="Room dialogue">
+              <StringListOrNotWritten items={facultyCase.dialogue.seeds.map(seed => {
+                const actor = caseActors?.find(entry => entry.actorId === seed.actorId);
+                return `${actor?.displayName ?? seed.actorId} · ${seed.utterancePhrases.join(" / ")} → ${seed.caption}`;
+              })} />
+              {facultyCase.dialogue.utteranceFallback && (
+                <Typography.Text>No match → {facultyCase.dialogue.utteranceFallback.line}</Typography.Text>
+              )}
+            </CaseFact>
+          )}
+
           <CaseFact label="History">
             <StringListOrNotWritten items={facultyCase?.clinical?.history ?? []} />
           </CaseFact>

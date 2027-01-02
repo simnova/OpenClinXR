@@ -70,6 +70,10 @@ function facultyCase() {
     authoredContentIdentity: "a1b2c3d4",
     builtBundleIdentity: null,
     hasFactoryRecipe: false,
+    dialogue: {
+      seeds: [{ actorId: "actor_patient_1_v1", utterancePhrases: ["When did it start?"], caption: "After dinner." }],
+      utteranceFallback: { line: "Could you repeat that?" },
+    },
     clinicalObjectives: ["Assess breathlessness and ask about triggers, inhalers and allergy history"],
     equipment: ["peak flow meter"],
     actors: [
@@ -557,6 +561,8 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
 
     expect(await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    expect(screen.getByText(/Margaret Ellis · When did it start\? → After dinner/)).toBeInTheDocument();
+    expect(screen.getByText(/No match → Could you repeat that/)).toBeInTheDocument();
     expect(screen.getByText("Submit version 1 for review?")).toBeInTheDocument();
     expect(submitScenarioForReview).not.toHaveBeenCalled();
 

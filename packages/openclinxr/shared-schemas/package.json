@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@cellix/provider-contracts": "workspace:*",
+    "@openclinxr/spoken-text": "workspace:*",
     "@shared-schemas-lib/actor-phenotype": "workspace:*",
     "@shared-schemas-lib/child-garment-marks": "workspace:*",
     "@sinclair/typebox": "catalog:",

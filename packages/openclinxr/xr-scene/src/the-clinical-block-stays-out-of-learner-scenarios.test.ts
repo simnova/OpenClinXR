@@ -11,6 +11,11 @@ const MARKERS = [
   "CANARY-U6-TESTS-55",
 ];
 
+const dialogue = { seeds: [{
+  seedId: "onset", actorId: edChestPainScenario.actors[0]!.actorId, expectedTraceTags: ["onset"],
+  utterancePhrases: ["When?"], safetyExpectation: "responds_from_visible_facts", caption: "CANARY-U6-REPLY",
+}] };
+
 const scenarioWithClinical = {
   ...edChestPainScenario,
   scenarioId: "authored_clinical_case_v1",
@@ -45,7 +50,7 @@ describe("the clinical block stays out of learner scenario copies (U6 secrecy)",
       fetch: fetchReturning((url) =>
         url.includes("/station-run-queue")
           ? { stationQueue: [{ scenarioId: "authored_clinical_case_v1" }] }
-          : { scenario: scenarioWithClinical },
+          : { scenario: { ...scenarioWithClinical, dialogue } },
       ),
     });
 
@@ -53,6 +58,7 @@ describe("the clinical block stays out of learner scenario copies (U6 secrecy)",
     expect(record).toBeDefined();
     expect("clinical" in (record ?? {})).toBe(false);
     const serialized = JSON.stringify(result.scenarios);
+    expect(serialized).not.toContain("CANARY-U6-REPLY");
     for (const marker of MARKERS) {
       expect(serialized).not.toContain(marker);
     }

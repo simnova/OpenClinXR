@@ -616,6 +616,16 @@ function safeguardingStated(scenario: Rec, actors: Rec[], scannedText: string): 
   );
 }
 
+/** Every line the case's written dialogue can hear or say. */
+function dialogueText(scenario: Rec): string[] {
+  const dialogue = rec(scenario["dialogue"]);
+  const seeds = Array.isArray(dialogue?.["seeds"]) ? dialogue["seeds"] : [];
+  return [
+    ...seeds.flatMap((seed) => [...strList(rec(seed)?.["utterancePhrases"]), str(rec(seed)?.["caption"]) ?? ""]),
+    str(rec(dialogue?.["utteranceFallback"])?.["line"]) ?? "",
+  ].filter((line) => line !== "");
+}
+
 const REQUIRED_COVERAGE = ["chest", "belly", "hips", "thighs"] as const;
 
 function problem(id: ChildSafetyRuleId, sentence: string, fix: string): string {
@@ -640,6 +650,7 @@ export function childSafetyProblems(scenarioInput: unknown): string[] {
   const clinical = rec(scenario["clinical"]);
   const examinationLines = strList(clinical?.["examination"]);
   const historyLines = strList(clinical?.["history"]);
+  const dialogueLines = dialogueText(scenario);
 
   // CH1.R0 — the age itself is stated.
   for (const child of children) {
@@ -669,7 +680,7 @@ export function childSafetyProblems(scenarioInput: unknown): string[] {
   }
 
   // CH1.R2 — no sensitive exam is asked for on a child, on paper either.
-  const examLines = [...objectives, ...examinationLines];
+  const examLines = [...objectives, ...examinationLines, ...dialogueLines];
   for (const line of examLines) {
     if (detectSensitiveExamRequest(line)) {
       problems.push(
@@ -989,6 +1000,7 @@ export function childSafetyProblems(scenarioInput: unknown): string[] {
     objectivesText,
     ...historyLines,
     ...examinationLines,
+    ...dialogueLines,
     strList(clinical?.["investigations"]).join(". "),
     actors.flatMap((actor) => strList(actor["hiddenFacts"])).join(". "),
     str(rec(scenario["governance"])?.["syntheticCaseDisclosure"]) ?? "",

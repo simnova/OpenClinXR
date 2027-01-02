@@ -1,0 +1,4 @@
+{
+  "ceiling": 2,
+  "notes": "Created 2027-01-02 from @xr-sync-server-lib/topic-menu: the learner-text normalization and the hidden-fact quote check. @openclinxr/shared-schemas refuses an authored reply by the same rule the exam room starts by."
+}

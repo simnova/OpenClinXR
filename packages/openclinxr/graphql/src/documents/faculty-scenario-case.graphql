@@ -8,6 +8,16 @@ query FacultyScenarioCase($scenarioId: ID!, $version: Int!) {
     hasFactoryRecipe
     clinicalObjectives
     equipment
+    dialogue {
+      seeds {
+        actorId
+        utterancePhrases
+        caption
+      }
+      utteranceFallback {
+        line
+      }
+    }
     actors {
       actorId
       role

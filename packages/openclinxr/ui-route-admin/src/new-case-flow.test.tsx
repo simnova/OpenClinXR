@@ -406,7 +406,18 @@ describe("NewCaseFlow", () => {
   });
 
   it("forks a new draft version instead of saving over an approved case", async () => {
+    const reply = {
+      actorId: edChestPainScenario.actors.find(actor => actor.role === "patient")!.actorId,
+      seedId: "onset", expectedTraceTags: ["history_opqrst"], utterancePhrases: ["When?"],
+      safetyExpectation: "responds_from_visible_facts" as const, caption: "Yesterday.",
+    };
+    const nurse = { ...reply, actorId: edChestPainScenario.actors.find(actor => actor.role === "nurse")!.actorId,
+      seedId: "ecg", expectedTraceTags: ["ecg_request"], utterancePhrases: ["ECG?"], caption: "Right away." };
+    const dialogue = {
+      seeds: [nurse, reply], utteranceFallback: { line: "Pardon?", minSpeechConfidence: 0.7 },
+    };
     const loaded = loadedEdCase({
+      dialogue,
       version: 1,
       status: "approved",
       review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
@@ -422,6 +433,11 @@ describe("NewCaseFlow", () => {
       target: { value: "ED chest pain, new draft from approved" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByLabelText("Patient reply")).toHaveValue("Yesterday.");
+    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: "This morning." } });
+    fireEvent.change(screen.getByLabelText("Caption when no question matches"), {
+      target: { value: "Say that again?" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -431,6 +447,10 @@ describe("NewCaseFlow", () => {
     const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
     expect(sent).toEqual({
       ...loaded,
+      dialogue: {
+        seeds: [nurse, { ...reply, caption: "This morning." }],
+        utteranceFallback: { line: "Say that again?", minSpeechConfidence: 0.7 },
+      },
       title: "ED chest pain, new draft from approved",
       governance: { ...loaded.governance, validationStage: "stage_0_synthetic_draft" },
       version: 2,
@@ -438,6 +458,71 @@ describe("NewCaseFlow", () => {
       review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
     });
     expect(client.storedAt(loaded.scenarioId, 1)).toEqual(loaded);
+  });
+
+  it("says why dialogue cannot be saved, and saves it once the author fixes it", async () => {
+    const patient = edChestPainScenario.actors.find(actor => actor.role === "patient")!;
+    const reply = (actorId: string, seedId: string, caption: string) => ({
+      actorId, seedId, expectedTraceTags: [seedId], utterancePhrases: ["When?"],
+      safetyExpectation: "responds_from_visible_facts" as const, caption,
+    });
+    const loaded = loadedEdCase({ dialogue: { seeds: [reply("actor_who_left", "old", "Goodbye."), reply(patient.actorId, "onset", "Yesterday.")] } });
+    const client = fakeClient([loaded]);
+    renderFlow(client);
+    const save = client.saveAuthoredScenario as ReturnType<typeof vi.fn>;
+    const trySaving = () => {
+      for (let step = 0; step < 2; step++) fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    };
+    const back = () => {
+      for (let step = 0; step < 2; step++) fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    };
+    await selectDraftOption(/ED Chest Pain With Nurse/);
+    await waitFor(() => expect(screen.getByLabelText("Case title")).toHaveValue(loaded.title));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText(/This built-in case already has its own replies/)).toBeInTheDocument();
+    expect(screen.getByText("Reply 1, from someone no longer in the case")).toBeInTheDocument();
+    trySaving();
+    expect(await screen.findByText(/someone who is no longer in the case/)).toBeInTheDocument();
+
+    back();
+    fireEvent.click(screen.getByRole("button", { name: "Remove reply 1" }));
+    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: patient.hiddenFacts![0] } });
+    trySaving();
+    expect(await screen.findByText(/says a fact the case keeps hidden/)).toBeInTheDocument();
+
+    back();
+    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: " " } });
+    trySaving();
+    expect(await screen.findByText(/Add a question and a patient reply/)).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+
+    back();
+    fireEvent.change(screen.getByLabelText("Learner questions"), { target: { value: "When?\n\n  Since when? " } });
+    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: "This morning." } });
+    trySaving();
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(save.mock.calls[0]?.[0].dialogue.seeds).toEqual([
+      { ...reply(patient.actorId, "onset", "This morning."), utterancePhrases: ["When?", "Since when?"] },
+    ]);
+  }, 30_000);
+
+  it("saves no dialogue once its last reply is removed", async () => {
+    const patient = edChestPainScenario.actors.find(actor => actor.role === "patient")!;
+    const loaded = loadedEdCase({ dialogue: { seeds: [{
+      actorId: patient.actorId, seedId: "onset", expectedTraceTags: ["onset"], utterancePhrases: ["When?"],
+      safetyExpectation: "responds_from_visible_facts", caption: "Yesterday.",
+    }] } });
+    const client = fakeClient([loaded]);
+    renderFlow(client);
+    await selectDraftOption(/ED Chest Pain With Nurse/);
+    await waitFor(() => expect(screen.getByLabelText("Case title")).toHaveValue(loaded.title));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove reply 1" }));
+    for (let step = 0; step < 2; step++) fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect((client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).not.toHaveProperty("dialogue");
   });
 
   it("shows a lasting error and keeps input when the server confirms a different case", async () => {
@@ -967,6 +1052,14 @@ describe("NewCaseFlow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fillStep2();
+    fireEvent.click(screen.getByRole("button", { name: "Add patient reply" }));
+    fireEvent.change(screen.getByLabelText("Learner questions"), {
+      target: { value: "When did it start?\nWhen did you notice it?" },
+    });
+    fireEvent.change(screen.getByLabelText("Patient reply"), { target: { value: "After breakfast." } });
+    fireEvent.change(screen.getByLabelText("Caption when no question matches"), {
+      target: { value: "Could you rephrase that?" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     // The new Clinical details step, after the patient step.
@@ -1013,6 +1106,15 @@ describe("NewCaseFlow", () => {
     expect(await screen.findByText("Saved")).toBeInTheDocument();
 
     const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
+    expect(sent.dialogue).toEqual({
+      seeds: [{
+        actorId: sent.actors.find(actor => actor.role === "patient")?.actorId,
+        seedId: expect.any(String), expectedTraceTags: [expect.any(String)],
+        utterancePhrases: ["When did it start?", "When did you notice it?"],
+        caption: "After breakfast.", safetyExpectation: "responds_from_visible_facts",
+      }],
+      utteranceFallback: { line: "Could you rephrase that?" },
+    });
     expect(sent.clinical?.history).toEqual(["Wheeze overnight; blue inhaler not helping", "Second history line"]);
     expect(sent.clinical?.initialVitals).toEqual({
       systolicMmHg: 138, diastolicMmHg: 84, heartRateBpm: 112, respiratoryRateBpm: 26, temperatureC: 37.8, spo2Percent: 92,

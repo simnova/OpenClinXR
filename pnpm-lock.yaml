@@ -3029,6 +3029,9 @@ importers:
       '@cellix/provider-contracts':
         specifier: workspace:*
         version: link:../../cellix/provider-contracts
+      '@openclinxr/spoken-text':
+        specifier: workspace:*
+        version: link:../spoken-text
       '@shared-schemas-lib/actor-phenotype':
         specifier: workspace:*
         version: link:../shared-schemas-lib/actor-phenotype
@@ -3085,6 +3088,21 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../../cellix/config-vitest
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/openclinxr/spoken-text:
+    devDependencies:
+      '@cellix/config-typescript':
+        specifier: workspace:*
+        version: link:../../cellix/config-typescript
+      '@cellix/config-vitest':
+        specifier: workspace:*
+        version: link:../../cellix/config-vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -6554,6 +6572,9 @@ importers:
       '@openclinxr/shared-schemas':
         specifier: workspace:*
         version: link:../../shared-schemas
+      '@openclinxr/spoken-text':
+        specifier: workspace:*
+        version: link:../../spoken-text
     devDependencies:
       '@cellix/config-typescript':
         specifier: workspace:*
