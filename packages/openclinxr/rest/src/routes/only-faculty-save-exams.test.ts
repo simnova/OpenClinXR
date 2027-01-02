@@ -10,9 +10,9 @@ const FORM_ID = "form_pilot_001";
 
 function compose(authored: Scenario[] = []) {
   const saved: string[] = [];
-  const forms: unknown[] = [];
+  const forms: Parameters<NonNullable<ApiPersistenceSink["saveExamForm"]>>[0][] = [];
   const listAuthoredScenarios = vi.fn(() => authored);
-  let stored: Parameters<NonNullable<ApiPersistenceSink["saveExamForm"]>>[0] | undefined;
+  let stored: (typeof forms)[number] | undefined;
   const persistence: ApiPersistenceSink = {
     listAuthoredScenarios,
     getExamForm: id => stored?.examFormId === id ? stored : undefined,
@@ -81,6 +81,18 @@ describe("saving an exam is for faculty", () => {
       expect(saved).toEqual([]);
     },
   );
+
+  it("returns the same compiled schedule saved for faculty", async () => {
+    const scenarioIds = ["case_d_v1", "case_c_v1", "case_b_v1", "case_a_v1"];
+    const { post, forms } = compose(scenarioIds.map(scenarioId => ({ ...edChestPainScenario, scenarioId })));
+    const response = await post("/exam-forms", { scenarioIds, timing: pilot }, faculty);
+    expect(response.status).toBe(201);
+    const form = await response.json() as (typeof forms)[number];
+    expect(form).toMatchObject({
+      timingPlan: { breakCheckpoints: [{ afterStationOrder: 3, atSecond: 12 }], totalStationTimeSeconds: 16 },
+    });
+    expect(form.timingPlan).toEqual(forms[0]?.timingPlan);
+  });
 
   it("keeps the order faculty chose, and refuses a draft or a repeated case", async () => {
     const copy = (scenarioId: string, status: Scenario["status"]): Scenario => ({ ...edChestPainScenario, scenarioId, status });

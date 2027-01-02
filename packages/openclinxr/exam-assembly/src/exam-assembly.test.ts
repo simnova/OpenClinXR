@@ -24,6 +24,49 @@ describe("exam assembly", () => {
     expect(blueprint.stationSlots[0]?.slotId).toContain("ed_chest_pain");
   });
 
+  const cases = [1, 2, 3].map((order) => ({ ...edChestPainScenario, scenarioId: `case_${order}` }));
+  function scheduledBlueprint() {
+    const blueprint = createDefaultClinicalSkillsBlueprint(cases);
+    blueprint.stationSlots.reverse();
+    blueprint.timing = {
+      doorwaySeconds: 1, encounterSeconds: 2, noteSeconds: 1,
+      breakAfterStationOrders: [2], breakSeconds: 37,
+    };
+    return blueprint;
+  }
+
+  it("includes the occupied break before the next station in the assembled schedule", () => {
+    const blueprint = scheduledBlueprint();
+    const form = assembleExamForm({ examFormId: "full", blueprint, scenarios: cases });
+    expect(form.timingPlan).toEqual(createExamTimingPlan(blueprint));
+    expect(form.timingPlan).toMatchObject({
+      breakCheckpoints: [{ afterStationOrder: 2, atSecond: 8 }],
+      breakWindows: [{ startsAtSecond: 8, endsAtSecond: 45, durationSeconds: 37 }],
+      totalStationTimeSeconds: 12, totalBreakTimeSeconds: 37, totalFormTimeSeconds: 49,
+    });
+    expect(form.timingPlan?.stationWindows[2]).toMatchObject({
+      slotId: blueprint.stationSlots[0]?.slotId,
+      doorway: { startsAtSecond: 45, endsAtSecond: 46 },
+      encounter: { startsAtSecond: 46, endsAtSecond: 48 },
+      note: { startsAtSecond: 48, endsAtSecond: 49 },
+    });
+  });
+
+  it("ends a short schedule at the last filled slot while retaining the coverage gap", () => {
+    const blueprint = scheduledBlueprint();
+    const form = assembleExamForm({ examFormId: "short", blueprint, scenarios: cases.slice(0, 2) });
+    expect(form.coverage.stationCount).toEqual({ required: 3, actual: 2, ok: false });
+    expect(form.assemblyIssues).toContain("missing_station_slots:1");
+    expect(form.timingPlan).toMatchObject({
+      stationWindows: [
+        { stationOrder: 1, slotId: blueprint.stationSlots[2]?.slotId },
+        { stationOrder: 2, slotId: blueprint.stationSlots[1]?.slotId },
+      ],
+      breakCheckpoints: [], breakWindows: [],
+      totalStationTimeSeconds: 8, totalBreakTimeSeconds: 0, totalFormTimeSeconds: 8,
+    });
+  });
+
   it("keeps a form with no slots and no scenarios out of review", () => {
     const form = assembleExamForm({
       examFormId: "form_empty",

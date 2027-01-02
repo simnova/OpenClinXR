@@ -44,6 +44,8 @@ export type ExamForm = {
   blueprintId: string;
   title: string;
   stationRefs: ExamStationRef[];
+  /** Forms saved before schedule compilation have no timing plan. */
+  timingPlan?: ExamTimingPlan;
   coverage: ExamCoverage;
   assemblyIssues: string[];
   status: ExamFormStatus;
