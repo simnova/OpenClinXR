@@ -191,7 +191,7 @@ describe("PipelineAdminApp", () => {
     );
     expect(regenCalls.length).toBeGreaterThan(0);
     expect((regenCalls[0]![1] as RequestInit).method).toBe("POST");
-    expect(screen.getByText(/Index regenerated/i)).toBeInTheDocument();
+    expect(screen.getByTestId("regenerate-message")).toHaveTextContent(/Index regenerated/i);
   });
 
   it("Batch score posts /__batch-score and shows aesthetic success message", async () => {
@@ -207,6 +207,10 @@ describe("PipelineAdminApp", () => {
     const alert = screen.getByTestId("batch-score-message");
     expect(alert).toHaveTextContent(/Batch score applied/i);
     expect(alert).toHaveTextContent(/Aesthetic-only/i);
+    // The pop-up belongs to the page. One left behind redraws after the page is gone.
+    expect(document.querySelector(".ant-message-notice")).not.toBeNull();
+    cleanup();
+    expect(document.querySelector(".ant-message-notice")).toBeNull();
   });
 
   it("opens DIFF view when two candidates are selected and Compare is clicked", async () => {

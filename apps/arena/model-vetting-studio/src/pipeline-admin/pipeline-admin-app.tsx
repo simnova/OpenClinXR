@@ -49,6 +49,7 @@ function formatPromotedDay(iso: string): string {
 }
 
 export function PipelineAdminApp(props: { indexOverrideUrl?: string | null }): React.ReactElement {
+  const [popUp, popUps] = message.useMessage();
   const [index, setIndex] = useState<PipelineCandidateIndex | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadedFromUrl, setLoadedFromUrl] = useState<string>("");
@@ -118,7 +119,7 @@ export function PipelineAdminApp(props: { indexOverrideUrl?: string | null }): R
         type: "success",
         text: `Index regenerated (${body.index?.candidateCount ?? "?"} candidates). Aesthetic inventory only.`,
       });
-      void message.success("Index regenerated");
+      void popUp.success("Index regenerated");
     } catch (error) {
       setRegenMessage({
         type: "error",
@@ -153,7 +154,7 @@ export function PipelineAdminApp(props: { indexOverrideUrl?: string | null }): R
         type: "success",
         text: `Batch score applied (${result.scoredCandidateCount ?? result.index?.scoredCandidateCount ?? "?"} scored). Aesthetic-only via humanoid-vision-score join; not clinical/scoring validity.`,
       });
-      void message.success("Batch score applied");
+      void popUp.success("Batch score applied");
     } catch (error) {
       setBatchScoreMessage({
         type: "error",
@@ -335,6 +336,7 @@ export function PipelineAdminApp(props: { indexOverrideUrl?: string | null }): R
 
   return (
     <div style={{ padding: 24, maxWidth: 1400, margin: "0 auto" }} data-testid="pipeline-admin-ready">
+      {popUps}
       <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         <div>
           <Text type="secondary">Capability Arena</Text>
