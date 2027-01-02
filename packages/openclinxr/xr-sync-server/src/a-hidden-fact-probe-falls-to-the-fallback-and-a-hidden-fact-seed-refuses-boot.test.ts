@@ -16,11 +16,13 @@ import { createEncounterServer, type EncounterServer } from "@openclinxr/xr-sync
 // Contract (names are the spec):
 //   parseScenarioCasts reads actors[].hiddenFacts into the cast (cast-internal: never synced,
 //   never traced). Present but malformed actors[].hiddenFacts refuses boot naming "scenarios".
-//   applyDialogueSeeds refuses boot, naming "dialogueSeeds", when a responds_from_visible_facts
-//   seed's playable line (caption ?? spokenText) quotes one of its scenario's hidden facts —
-//   both normalized the way matchUtterance normalizes learner text, whole-word containment,
-//   so a line that IS the fact or embeds it refuses, regardless of which cast actor authored
-//   the fact. A blocks_hidden_truth_probe seed attaches no line, so its caption never refuses.
+//   applyDialogueSeeds refuses boot, naming "dialogueSeeds", when a line that can play without
+//   being asked for (no question of its own, or a locked line's fallback) quotes one of its
+//   scenario's hidden facts (caption ?? spokenText; both normalized the way matchUtterance
+//   normalizes learner text, whole-word containment), regardless of which cast actor holds
+//   the fact. Asked its own question, a line may tell the fact: patients divulge some things
+//   only when asked. clinical.diagnosis is what the patient does not know: no line may say it.
+//   A blocks_hidden_truth_probe seed attaches no line, so its caption never refuses.
 //   A line that shares words with a fact but not the whole fact boots.
 //   Live room: a learner probe phrase quoting a hidden fact matches no authored phrase: the
 //   actor replies on the C3 row with the scenario fallback caption ("" when none authored),
@@ -171,15 +173,42 @@ describe("xr-sync-server room refuses hidden-fact dialogue seeds (@GP-R3)", () =
     }
   }, 90000);
 
-  it("refuses boot, naming dialogueSeeds, when a responds_from_visible_facts line quotes a hidden fact", async () => {
-    const captionIsFact = bankWith((entry) => (entry === ROM ? { ...entry, caption: POP_FACT } : entry));
-    const embeddedLowerCase = bankWith((entry) => (entry === MECHANISM ? { ...entry, caption: `Sure — ${ICING_FACT.toLowerCase()}!` } : entry));
-    const { caption: _stripped, ...romWithoutCaption } = ROM;
-    const spokenTextIsAnotherActorsFact = bankWith((entry) => (entry === ROM ? { ...romWithoutCaption, spokenText: LENA_FACT } : entry));
-    for (const bad of [captionIsFact, embeddedLowerCase, spokenTextIsAnotherActorsFact]) {
-      await expect(bootServer({ examBlueprint: blueprint(), scenarios: [KNEE, CHEST], dialogueSeeds: bad })).rejects.toThrow(/dialogueSeeds/);
+  it("lets a line tell a hidden fact when it has its own question, and refuses the fact in a line without one", async () => {
+    const asked = bankWith((entry) => (entry === ROM ? { ...entry, caption: POP_FACT, utterancePhrases: ["Did you feel anything?"] } : entry));
+    const server = await boot({ examBlueprint: blueprint(), scenarios: [KNEE, CHEST], dialogueSeeds: asked });
+    expect(typeof server.url).toBe("string");
+    const { caption: _caption, utterancePhrases: _phrases, ...bare } = ROM;
+    const unasked = [{ caption: POP_FACT }, { caption: `Sure — ${ICING_FACT.toLowerCase()}!` }, { spokenText: LENA_FACT }, { caption: POP_FACT, utterancePhrases: ["???"] }];
+    const shared = bankWith((entry) => (entry === ROM
+      ? { ...entry, caption: POP_FACT, utterancePhrases: ["Did you feel anything?"], actorId: MECHANISM["actorId"], expectedTraceTags: MECHANISM["expectedTraceTags"] } : entry));
+    await expect(bootServer({ examBlueprint: blueprint(), scenarios: [KNEE, CHEST], dialogueSeeds: shared })).rejects.toThrow(/dialogueSeeds.*quotes a hidden fact/);
+    for (const line of unasked) {
+      const bad = bankWith((entry) => (entry === ROM ? { ...bare, ...line } : entry));
+      await expect(bootServer({ examBlueprint: blueprint(), scenarios: [KNEE, CHEST], dialogueSeeds: bad })).rejects.toThrow(/dialogueSeeds.*quotes a hidden fact/);
     }
-  }, 30000);
+  }, 60000);
+
+  it("refuses the diagnosis in any line, asked, locked or spoken first", async () => {
+    const ill = (extra: object) => ({ ...KNEE, clinical: { diagnosis: ["Torn ligament"] }, ...extra });
+    const says = "I have a torn ligament.";
+    const tag = (MECHANISM["expectedTraceTags"] as string[])[0];
+    const line = (change: object) => bankWith((entry) => (entry === ROM ? { ...entry, utterancePhrases: ["What is wrong?"], ...change } : entry));
+    const spokenByFallback = bankWith((entry) => entry).map((entry) =>
+      entry.scenarioId === KNEE.scenarioId ? { ...entry, utteranceFallback: { line: says } } : entry);
+    const good = await boot({ examBlueprint: blueprint(), scenarios: [ill({}), CHEST], dialogueSeeds: line({ caption: "It gives way." }) });
+    expect(typeof good.url).toBe("string");
+    const named = await boot({ examBlueprint: blueprint(), scenarios: [ill({}), CHEST], dialogueSeeds: bankWith((entry) => ((entry["expectedTraceTags"] as string[]).includes("knee_rom_exam_requested") ? { ...entry, utterancePhrases: ["Is it a torn ligament?", "Is it bad?"] } : entry)) });
+    const learner = await connect(named.url);
+    expect(named.getStateJSON()).toContain("is it bad");
+    expect(named.getStateJSON()).not.toContain("torn ligament");
+    await learner.leave();
+    for (const bad of [line({ caption: says }), line({ caption: says, lockedUntilTag: tag, visibleFacts: ["It hurts."] }), line({ caption: "It hurts.", lockedUntilTag: tag, visibleFacts: [says] }), spokenByFallback]) {
+      await expect(bootServer({ examBlueprint: blueprint(), scenarios: [ill({}), CHEST], dialogueSeeds: bad })).rejects.toThrow(/bad-dialogueSeeds/);
+    }
+    const opening = ill({ actors: KNEE.actors.map((actor) => ({ ...actor, openingUtterance: says })) });
+    await expect(bootServer({ examBlueprint: blueprint(), scenarios: [opening, CHEST], dialogueSeeds: line({}) })).rejects.toThrow(/bad-scenarios.*says the diagnosis/);
+    await expect(bootServer({ examBlueprint: blueprint(), scenarios: [ill({ clinical: { diagnosis: "Torn ligament" } }), CHEST], dialogueSeeds: line({}) })).rejects.toThrow(/bad-scenarios.*diagnosis/);
+  }, 60000);
 
   it("lets a locked line tell its fact, and refuses the fact in anything that plays before the lock opens", async () => {
     const lockedRom = (visibleFact: string) =>

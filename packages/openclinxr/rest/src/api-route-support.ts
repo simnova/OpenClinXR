@@ -860,6 +860,7 @@ async function projectFacultyScenarioCase(scenario: Scenario) {
       },
       examination: [...(scenario.clinical.examination ?? [])],
       investigations: [...(scenario.clinical.investigations ?? [])],
+      diagnosis: [...(scenario.clinical.diagnosis ?? [])],
     },
   };
 }

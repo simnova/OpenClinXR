@@ -58,6 +58,8 @@ interface SeedableCast {
   utteranceFallback: UtteranceFallback | null;
   /** @GP-R3 the scenario's hidden facts; read only by the boot refusal below. */
   hiddenFacts: readonly string[];
+  /** What is really wrong; no line may say it, whatever the learner asks. */
+  diagnosis: readonly string[];
 }
 
 export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: unknown): C[] {
@@ -92,7 +94,7 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
         }
         minSpeechConfidence = rawMin;
       }
-      if (quotesHiddenFact(rawFallback["line"] as string, cast.hiddenFacts)) {
+      if (quotesHiddenFact(rawFallback["line"] as string, [...cast.hiddenFacts, ...cast.diagnosis])) {
         throw new Error(`bad-dialogueSeeds: dialogueSeeds[${entryIndex}].utteranceFallback quotes a hidden fact of its scenario`);
       }
       fallbackByScenario.set(scenarioId, { line: rawFallback["line"] as string, minSpeechConfidence });
@@ -177,11 +179,22 @@ export function applyDialogueSeeds<C extends SeedableCast>(casts: C[], value: un
           lockedUntilTag !== undefined && Array.isArray(visibleFacts) && typeof visibleFacts[0] === "string" && visibleFacts[0].trim() !== ""
             ? (visibleFacts[0] as string)
             : undefined;
-        // A locked line may tell its fact once the learner has earned it, so
-        // only what can play before that is checked. The message names the
-        // seed, never the fact.
+        if ([line, fallbackLine ?? ""].some((text) => quotesHiddenFact(text, cast.diagnosis))) {
+          throw new Error(
+            `bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${seedIndex}] (seed ${seedId.slice(0, 64)}) says the diagnosis of its scenario`,
+          );
+        }
+        // A line may tell its fact once the learner has earned it, by asking
+        // the line's own question or by unlocking it, so only what can play
+        // without that is checked. pickTopicAnswer answers by tag, so a line
+        // sharing a tag with another of its actor's could play for the other's
+        // question. The message names the seed, never the fact.
+        const sharesTag = (rawEntry["seeds"] as unknown[]).some((other, place) =>
+          place !== seedIndex && isRecord(other) && other["actorId"] === actorId && Array.isArray(other["expectedTraceTags"])
+          && other["expectedTraceTags"].some((tag) => (tags as string[]).includes(tag as string)));
+        const earned = lockedUntilTag === undefined && phrases.length > 0 && !sharesTag;
         const openLine = lockedUntilTag === undefined ? line : fallbackLine;
-        if (openLine !== undefined && quotesHiddenFact(openLine, cast.hiddenFacts)) {
+        if (!earned && openLine !== undefined && quotesHiddenFact(openLine, cast.hiddenFacts)) {
           throw new Error(
             `bad-dialogueSeeds: dialogueSeeds[${entryIndex}].seeds[${seedIndex}] (seed ${seedId.slice(0, 64)}) quotes a hidden fact of its scenario`,
           );

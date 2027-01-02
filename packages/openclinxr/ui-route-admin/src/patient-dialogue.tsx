@@ -31,11 +31,11 @@ export function PatientDialogue({ patientId, castIds, hasShippedReplies, disable
       <Typography.Title level={4}>Patient dialogue</Typography.Title>
       <Typography.Paragraph type="secondary">
         Write only what the learner may hear. Enter one question per line for each reply.
-        Faculty history stays private. A reply cannot repeat a fact from the hidden list.
+        Faculty history stays private. A reply can tell a fact kept until asked, if you write the question that earns it. No reply can say the diagnosis.
       </Typography.Paragraph>
       {hasShippedReplies && (
         <Typography.Paragraph type="secondary">
-          This built-in case already has its own replies. Once you add a reply, only the ones written here are used.
+          This built-in case already has its own replies. Once you add a reply, only the ones written here are used. None of them are used if one says the diagnosis.
         </Typography.Paragraph>
       )}
       {seeds.filter(seed => seed.actorId === patientId || !castIds.includes(seed.actorId)).map((seed, index) => (

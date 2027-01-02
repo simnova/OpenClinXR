@@ -199,6 +199,8 @@ export type FacultyActorCase = {
 export type FacultyClinicalBlock = {
   __typename?: 'FacultyClinicalBlock';
   allergies: Array<Scalars['String']['output']>;
+  /** What is really wrong, one name per entry. Nobody in the case may say one. */
+  diagnosis: Array<Scalars['String']['output']>;
   examination: Array<Scalars['String']['output']>;
   history: Array<Scalars['String']['output']>;
   initialVitals?: Maybe<FacultyClinicalInitialVitals>;
@@ -1298,6 +1300,7 @@ export type FacultyActorCaseResolvers<ContextType = any, ParentType extends Reso
 
 export type FacultyClinicalBlockResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyClinicalBlock'] = ResolversParentTypes['FacultyClinicalBlock']> = {
   allergies?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  diagnosis?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   examination?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   history?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   initialVitals?: Resolver<Maybe<ResolversTypes['FacultyClinicalInitialVitals']>, ParentType, ContextType>;

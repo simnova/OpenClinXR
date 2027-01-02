@@ -512,6 +512,10 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
             <StringListOrNotWritten items={facultyCase?.clinical?.investigations ?? []} />
           </CaseFact>
 
+          <CaseFact label="Diagnosis (nobody in the case can say it)">
+            <StringListOrNotWritten items={facultyCase?.clinical?.diagnosis ?? []} />
+          </CaseFact>
+
           <CaseFact label="Other people in the case">
             {caseOthers.length === 0 ? (
               <NotWrittenYet />

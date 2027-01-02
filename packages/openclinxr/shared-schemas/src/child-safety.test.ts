@@ -166,6 +166,7 @@ describe("CH1 child safety problems", () => {
     expect(problemsFor(reply("Can I examine your genitals?", "No."), "CH1.R2")).toHaveLength(1);
     expect(problemsFor(reply("Are you safe?", "My uncle hurts me. It is abuse."), "CH1.R10")).toHaveLength(1);
     expect(problemsFor(reply("Can I listen to your chest?", "Okay."), "CH1.R2")).toEqual([]);
+    expect(problemsFor({ ...passingChildScenario(), clinical: { diagnosis: ["Physical abuse"] } }, "CH1.R10")).toHaveLength(1);
 
     expect(detectSensitiveExamRequest("can I examine your breasts?")).toBe(true);
     expect(detectSensitiveExamRequest("please perform a genital exam")).toBe(true);
