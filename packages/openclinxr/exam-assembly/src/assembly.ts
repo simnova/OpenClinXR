@@ -316,7 +316,7 @@ export function assembleExamForm(input: AssembleExamFormInput): ExamForm {
   const stationCount = {
     required: input.blueprint.stationSlots.length,
     actual: input.scenarios.length,
-    ok: input.blueprint.stationSlots.length === input.scenarios.length,
+    ok: input.scenarios.length > 0 && input.blueprint.stationSlots.length === input.scenarios.length,
   };
   const assemblyIssues = [
     ...stationCountIssues(stationCount),
@@ -363,6 +363,9 @@ export function evaluateScenarioVersionDrift(form: ExamForm, currentScenarios: r
 function stationCountIssues(stationCount: ExamCoverage["stationCount"]): string[] {
   if (stationCount.ok) {
     return [];
+  }
+  if (stationCount.required === 0 && stationCount.actual === 0) {
+    return ["empty_station_list"];
   }
   if (stationCount.actual < stationCount.required) {
     return [`missing_station_slots:${stationCount.required - stationCount.actual}`];

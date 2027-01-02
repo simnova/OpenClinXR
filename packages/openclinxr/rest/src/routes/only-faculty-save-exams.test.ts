@@ -85,6 +85,15 @@ describe("saving an exam is for faculty", () => {
     expect(saved).toEqual([]);
   });
 
+  it("never saves an exam with no stations when the count is less than one", async () => {
+    const { post } = compose();
+    const response = await post("/exam-forms", { examFormId: FORM_ID, stationCount: 0.5 }, faculty);
+    const usual = await post("/exam-forms", { examFormId: FORM_ID }, faculty);
+    const form = (await response.json()) as { coverage: { stationCount: { required: number } } };
+    expect(form.coverage.stationCount.required).toBeGreaterThan(0);
+    expect(form).toEqual(await usual.json());
+  });
+
   it("refuses a learner signed in with a code for that same exam", async () => {
     const { saved, post } = compose();
     const made = await post("/exam-codes", { examFormId: FORM_ID, learnerLabel: "Learner A" }, faculty);

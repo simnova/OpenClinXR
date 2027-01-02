@@ -47,7 +47,13 @@ import { resolveSharedCoordinationPath } from "../coordination-root.js";
  * on.
  */
 
-const LEDGER = resolveSharedCoordinationPath(".openclinxr/openclaw/worker-sessions.jsonl");
+const sharedLedger = resolveSharedCoordinationPath(".openclinxr/openclaw/worker-sessions.jsonl");
+// Isolated clones lack the ignored ledger. Use the six contract fields from the last terminal
+// rows of canonical-ledger-input-snapshot-1789618069437402000 (annotations from #696).
+// An explicit root or an existing ledger is authoritative, even when incomplete.
+const LEDGER = process.env["OPENCLINXR_COORDINATION_ROOT"] || existsSync(sharedLedger)
+  ? sharedLedger
+  : new URL("../fixtures/reaped-worker-sessions.jsonl", import.meta.url);
 
 type Row = Record<string, unknown>;
 
@@ -85,6 +91,8 @@ describe("a reaped background job is not a completed worker", () => {
     const reaped = terminal("issue-693");
     const finished = terminal("issue-700");
     expect(reaped, "issue-693 must be in the ledger").toBeDefined();
+    expect(reaped?.phase).toBe("reaped");
+    expect(reaped?.backgroundJobsAliveAtExit).toBe(1);
     expect(finished, "issue-700 must be in the ledger").toBeDefined();
     const signature = (r: Row | undefined) =>
       JSON.stringify(Object.fromEntries(OUTCOME_CLASS.map((k) => [k, r?.[k]])));
@@ -99,6 +107,7 @@ describe("a reaped background job is not a completed worker", () => {
   it("(3) COUNTERWEIGHT: the finished worker still reads completed", () => {
     const finished = terminal("issue-700");
     expect(finished?.phase, "calling everything reaped is the cheapest way to pass (2)").toBe("completed");
+    expect(finished?.backgroundJobsAliveAtExit).toBe(0);
     expect(finished?.stopReason).toBe("end_turn");
   });
 

@@ -49,12 +49,13 @@ describe("the worldview canvas adds and removes nodes", () => {
     expect(screen.getByText(/0 compile dependency edges/)).toBeInTheDocument();
     // The canvas is React.lazy (xyflow) and renders in 1,178-1,752 ms inside the full ui-admin suite
     // (measured 2026-09-11, 2 runs each on origin/main 26d5aab5 and the PSR-05 tree), above Testing
-    // Library's 1,000 ms findBy default even with the chunk preloaded. 5,000 ms is ~3x the slowest run.
-    fireEvent.click(await screen.findByRole("button", { name: /add compile graph node/i }, { timeout: 5_000 }));
+    // Library's 1,000 ms findBy default even with the chunk preloaded. A busy CI machine passed 5,000 ms
+    // on 2027-01-02, so the wait is 20 s; it ends as soon as the button appears.
+    fireEvent.click(await screen.findByRole("button", { name: /add compile graph node/i }, { timeout: 20_000 }));
     expect(screen.getByText(/1 compile dependency edge/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /remove compile graph node/i }));
     expect(screen.getByText(/0 compile dependency edges/)).toBeInTheDocument();
-  });
+  }, 30_000);
   // Source-wiring counterweights for CompileGraphCanvas live in ui-shared (owning package).
 });
 

@@ -24,6 +24,22 @@ describe("exam assembly", () => {
     expect(blueprint.stationSlots[0]?.slotId).toContain("ed_chest_pain");
   });
 
+  it("keeps a form with no slots and no scenarios out of review", () => {
+    const form = assembleExamForm({
+      examFormId: "form_empty",
+      blueprint: createDefaultClinicalSkillsBlueprint([]),
+      scenarios: [],
+    });
+
+    expect(form.status).toBe("blueprint_incomplete");
+    expect(form.coverage.stationCount).toEqual({ required: 0, actual: 0, ok: false });
+    expect(form.assemblyIssues).toEqual(["empty_station_list"]);
+
+    const unfilled = assembleExamForm({ examFormId: "form_unfilled", blueprint: singleStationPilotBlueprint(), scenarios: [] });
+    expect(unfilled.assemblyIssues).toContain("missing_station_slots:1");
+    expect(unfilled.assemblyIssues).not.toContain("empty_station_list");
+  });
+
   it("assembles approved scenarios into an ordered exam form with complete coverage", () => {
     const blueprint = singleStationPilotBlueprint();
     const form = assembleExamForm({
@@ -33,6 +49,8 @@ describe("exam assembly", () => {
     });
 
     expect(form.status).toBe("ready_for_review");
+    expect(form.coverage.stationCount).toEqual({ required: 1, actual: 1, ok: true });
+    expect(form.assemblyIssues).toEqual([]);
     expect(form.stationRefs).toEqual([
       {
         order: 1,
@@ -359,6 +377,40 @@ describe("exam assembly", () => {
       status: "governance_blocked",
       blockers: ["dialogue_seed_replay_not_ready"],
     });
+  });
+
+  it.each([1, 2])("ignores advancement before start for a run with %i station(s)", (count) => {
+    const scenarios = Array.from({ length: count }, () => edChestPainScenario);
+    const run = createExamFormRun({
+      examRunId: "exam_run_before_start",
+      examFormId: "form_before_start",
+      blueprint: createStep2CsStyleSeedBlueprint(scenarios),
+      scenarios,
+    });
+    const initialClock = { ...run.clock };
+    const note = {
+      phase: "complete",
+      noteSubmitted: true,
+      advanceReason: "patient_note_submitted_advancing",
+      endedAtFormSecond: 1560,
+    } as const;
+
+    const premature = advanceExamFormRunStation(run, note);
+    expect(premature).toBe(run);
+    expect(premature.status).toBe("not_started");
+    expect(premature.currentStationIndex).toBe(0);
+    expect(premature.clock).toEqual(initialClock);
+    expect(premature.stationOutcomes).toEqual([]);
+
+    const advanced = advanceExamFormRunStation(startExamFormRun(premature), note);
+    expect(advanced.stationOutcomes).toMatchObject([{ stationOrder: 1, noteSubmitted: true }]);
+    expect(advanced.status).toBe(count === 1 ? "complete" : "in_progress");
+    expect(advanced.currentStationIndex).toBe(count === 1 ? 0 : 1);
+
+    for (const status of ["complete", "blocked"] as const) {
+      const closed = { ...advanced, status };
+      expect(advanceExamFormRunStation(closed, note)).toBe(closed);
+    }
   });
 
   it("drives multi-station form run: blueprint → assembleExamForm → queue → form clock → outcomes", () => {

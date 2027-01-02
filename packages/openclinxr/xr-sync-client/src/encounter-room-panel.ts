@@ -146,6 +146,8 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
     }
     phase = snapshot.phase;
     if (stationChanged) {
+      // Reserve a sequence number so both submit callbacks ignore every earlier station.
+      settledSeq = ++submitSeq;
       lastStation = snapshot.stationId;
       heldDoorwaySeconds = 0;
     }
@@ -205,8 +207,9 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
       countdown.textContent = "";
     }
     interruption.textContent = snapshot.lastTurnInterruption ?? "";
-    if (phase === "encounter") {
+    if (phase === "encounter" || (stationChanged && refusalFromNote)) {
       refusal.textContent = "";
+      refusalFromNote = false;
     }
     if (noteButton !== undefined && noteStatus !== undefined) {
       const inWindow = phase === "note";
