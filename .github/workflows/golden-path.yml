@@ -6,6 +6,25 @@ on:
   pull_request:
     paths:
       - "tests/golden-path/**"
+      - "tests/openclinxr/helpers/local-auth.ts"
+      - "tests/openclinxr/helpers/local-http.ts"
+      - "apps/ui-admin/**"
+      - "apps/api/**"
+      - "packages/openclinxr/ui-route-admin/**"
+      - "packages/openclinxr/ui-route-admin-lib/**"
+      - "packages/openclinxr/case-authoring/**"
+      - "packages/openclinxr/auth/**"
+      - "packages/openclinxr/rest/**"
+      - "packages/openclinxr/review-workflow/**"
+      - "packages/openclinxr/review-workflow-lib/**"
+      - "packages/openclinxr/domain/**"
+      - "packages/openclinxr/domain-lib/**"
+      - "packages/openclinxr/graphql/**"
+      - "packages/openclinxr/rest-lib/**"
+      - "packages/openclinxr/shared-schemas/**"
+      - "packages/openclinxr/shared-schemas-lib/**"
+      - "packages/openclinxr/ui-route-shared/**"
+      - "packages/openclinxr/ui-shared/**"
       - "tools/spine/**"
       - ".github/workflows/golden-path.yml"
       - "package.json"
@@ -39,6 +58,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       - name: Golden path
         run: pnpm spine --only golden-path

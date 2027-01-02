@@ -215,6 +215,7 @@
     "@openclinxr/xr-sync-server": "link:packages/openclinxr/xr-sync-server",
     "@serenity-js/core": "catalog:",
     "@serenity-js/cucumber": "catalog:",
+    "@serenity-js/playwright": "catalog:",
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "ajv": "catalog:",

@@ -1,7 +1,7 @@
 {
   "schema": "openclinxr.licence-bom.v1",
   "generatedFrom": "tools/openclinxr/evidence/check-license-policy.ts",
-  "packageCount": 973,
+  "packageCount": 976,
   "packages": [
     {
       "name": "@adobe/css-tools",
@@ -1594,6 +1594,12 @@
       "scope": "dependency"
     },
     {
+      "name": "@serenity-js/assertions",
+      "version": "3.50.1",
+      "license": "Apache-2.0",
+      "scope": "dependency"
+    },
+    {
       "name": "@serenity-js/core",
       "version": "3.50.1",
       "license": "Apache-2.0",
@@ -1601,6 +1607,18 @@
     },
     {
       "name": "@serenity-js/cucumber",
+      "version": "3.50.1",
+      "license": "Apache-2.0",
+      "scope": "dependency"
+    },
+    {
+      "name": "@serenity-js/playwright",
+      "version": "3.50.1",
+      "license": "Apache-2.0",
+      "scope": "dependency"
+    },
+    {
+      "name": "@serenity-js/web",
       "version": "3.50.1",
       "license": "Apache-2.0",
       "scope": "dependency"
