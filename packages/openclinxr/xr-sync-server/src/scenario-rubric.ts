@@ -85,6 +85,22 @@ export function parseScenarioRubricBank(value: unknown): Map<string, ReviewRubri
   return bank;
 }
 
+/**
+ * The same bank for a server that also runs live exams: a case whose rubric cannot be used is left
+ * out, so its station cannot be scored, and the exam itself still starts. A repeated case counts once.
+ */
+export function usableScenarioRubrics(scenarios: unknown): Map<string, ReviewRubricItem[]> {
+  const bank = new Map<string, ReviewRubricItem[]>();
+  for (const scenario of Array.isArray(scenarios) ? scenarios : []) {
+    try {
+      for (const [scenarioId, rubric] of parseScenarioRubricBank([scenario])) bank.set(scenarioId, rubric);
+    } catch (error) {
+      console.warn(`xr-sync: faculty cannot score one case of this exam: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return bank;
+}
+
 /** The bank rubric for one trace scenarioId, or null when not in the bank. */
 export function rubricForScenario(bank: Map<string, ReviewRubricItem[]> | null, scenarioId: string): ReviewRubricItem[] | null {
   if (bank === null || scenarioId === "") {

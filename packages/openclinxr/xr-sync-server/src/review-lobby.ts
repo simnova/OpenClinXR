@@ -142,8 +142,8 @@ export function setupLobbyState(state: EncounterStateInstance, replay: LoadedSta
  * consumes it like a C7 rotation: same SyncConnection, onState continues).
  * Never broadcasts: every other lobby client keeps its own lobby.
  */
-export async function launchLobbyStationReplay(roomName: string, stationId: string, client: Client): Promise<void> {
-  const next = await matchMaker.createRoom(roomName, { replayStationId: stationId });
+export async function launchLobbyStationReplay(roomName: string, recordingId: string, stationId: string, client: Client): Promise<void> {
+  const next = await matchMaker.createRoom(roomName, { replayStationId: stationId, recordingId });
   let reservation: unknown;
   try {
     // SIGN2: the lobby client's verified ticket claims ride the seat, so the
@@ -161,8 +161,8 @@ export async function launchLobbyStationReplay(roomName: string, stationId: stri
  * second path). The fresh lobby reads its score badges from disk, so scores
  * submitted in the replay just left are visible on return.
  */
-export async function launchReplayReturnToLobby(roomName: string, client: Client): Promise<void> {
-  const next = await matchMaker.createRoom(roomName, { reviewLobby: true });
+export async function launchReplayReturnToLobby(roomName: string, recordingId: string, client: Client): Promise<void> {
+  const next = await matchMaker.createRoom(roomName, { reviewLobby: true, recordingId });
   let reservation: unknown;
   try {
     reservation = await matchMaker.reserveSeatFor(next, { reviewLobby: true }, client.auth);

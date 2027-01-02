@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Server as NodeHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { ExamBlueprint, Scenario } from "@openclinxr/shared-schemas";
 import { DEFAULT_DEV_AUTH_SECRET } from "@openclinxr/auth";
 import { type AuthContext, Server } from "@colyseus/core";
@@ -17,7 +17,7 @@ import {
   type LoadedStationReplay,
 } from "./station-replay-loading.js";
 import { parseReviewRubric, parseScoreDir } from "./faculty-score.js";
-import { parseScenarioRubricBank } from "./scenario-rubric.js";
+import { parseScenarioRubricBank, usableScenarioRubrics } from "./scenario-rubric.js";
 import { assertScoreDirOutsideReplayDir } from "./review-packet.js";
 import { parseNoteMaxChars } from "./patient-note.js";
 import { parseStationTiming, type StationTiming } from "./phase-clock.js";
@@ -326,29 +326,25 @@ export async function createEncounterServer(
     ...(externalServer !== null ? { greet: false } : {}),
     transport,
   });
-  if (replayDir !== null) {
-    // C10 faculty replay server: the C9 review index + traces are loaded and
-    // validated once at boot (a malformed or missing file refuses each join
-    // with a named error, never a partial replay). The replay room is defined
-    // under the same room name; no live room exists on this server.
+  // Colyseus has a process-wide matchmaker. Register both room classes on
+  // this server so their tickets, reservations and shutdown share one owner.
+  const attached = externalServer !== null && replayDir === null && traceDir !== null && ticketSecret !== null;
+  if (replayDir === null) {
+    server.define(ENCOUNTER_ROOM_NAME, ConfiguredEncounterRoom);
+  }
+  const directory = replayDir ?? (attached ? traceDir : null);
+  if (directory !== null) {
     const stepMs = parseReplayStepMs(options.replayStepMs);
-    let replay: LoadedStationReplay | null = null;
-    let loadError: string | null = null;
-    try {
-      replay = loadStationReplayDir(replayDir);
-    } catch (error) {
-      loadError = error instanceof Error ? error.message : String(error);
-    }
-    const scoreDir = parseScoreDir(options.scoreDir);
+    const scoreDir = parseScoreDir(attached ? resolve(directory) + ".scores" : options.scoreDir);
     // C14: the score packet lives beside the replay dir, never equal to or inside it.
-    assertScoreDirOutsideReplayDir(replayDir, scoreDir);
+    assertScoreDirOutsideReplayDir(directory, scoreDir);
     // C20: a replay server with a scenarios bank scores each station against
     // its own scenario rubric; scenarios together with a server-wide
     // reviewRubric refuses boot (the message names both).
     if (options.scenarios !== undefined && options.reviewRubric !== undefined) {
       throw new Error("bad-replay-config: scenarios (per-station rubric bank) cannot be combined with reviewRubric (server-wide rubric)");
     }
-    const scenarioRubrics = options.scenarios !== undefined ? parseScenarioRubricBank(options.scenarios) : null;
+    const scenarioRubrics = options.scenarios !== undefined ? (attached ? usableScenarioRubrics(options.scenarios) : parseScenarioRubricBank(options.scenarios)) : null;
     // C31: a replay server with dialogueSeeds recomputes each replayed turn's
     // caption from the scenarios + seed bank (live-room inputs, never the
     // trace). A recorded replyId that resolves to nothing refuses its station.
@@ -358,7 +354,22 @@ export async function createEncounterServer(
         throw new Error("bad-dialogueSeeds: dialogueSeeds on a replay server require scenarios");
       }
       captions = createReplayCaptionBank(options.scenarios, options.dialogueSeeds);
-      if (replay !== null) {
+    }
+    const rubrics = scenarioRubrics !== null ? { rubric: null, scenarioRubrics } : { rubric: parseReviewRubric(options.reviewRubric) };
+    const load = (): StationReplayBinding => {
+      let replay: LoadedStationReplay | null = null;
+      let loadError: string | null = null;
+      try {
+        replay = loadStationReplayDir(directory);
+      } catch (error) {
+        loadError = error instanceof Error ? error.message : String(error);
+      }
+      if (attached && !replay?.complete) {
+        loadError = loadError && !loadError.startsWith("replay-no-index:")
+          ? "replay-bad-index: the exam recording is invalid"
+          : "exam-unfinished: no completed exam is available for review";
+      }
+      if (captions !== null && replay !== null) {
         for (const [stationId, station] of [...replay.stations]) {
           const bad = firstUnresolvedReply(captions, station);
           if (bad !== null) {
@@ -367,11 +378,25 @@ export async function createEncounterServer(
           }
         }
       }
-    }
-    const replayBinding: StationReplayBinding = { replay, loadError, stepMs, replayDir, stationFailures: replay?.failures ?? new Map(), score: scenarioRubrics !== null ? { scoreDir, rubric: null, scenarioRubrics } : { scoreDir, rubric: parseReviewRubric(options.reviewRubric) }, captions };
-    server.define(ENCOUNTER_ROOM_NAME, createStationReplayRoomClass(replayBinding, ticketAuth));
-  } else {
-    server.define(ENCOUNTER_ROOM_NAME, ConfiguredEncounterRoom);
+
+      // The API keeps one score folder per recording, so a later exam never shows or changes an earlier one's.
+      const ownScores = attached && scoreDir !== null && replay !== null ? join(scoreDir, replay.recordingId) : scoreDir;
+      return { replay, loadError, stepMs, replayDir: directory, stationFailures: replay?.failures ?? new Map(), score: { ...rubrics, scoreDir: ownScores }, captions };
+    };
+    // A newer exam can replace the recording while a review is open; that review keeps the one it opened.
+    const opened = new Map<string, StationReplayBinding>();
+    const open = (recordingId: string): StationReplayBinding => {
+      const known = opened.get(recordingId);
+      if (known !== undefined) return known;
+      const newest = load();
+      const id = newest.loadError === null ? newest.replay?.recordingId : undefined;
+      if (id !== undefined) opened.set(id, newest);
+      return newest;
+    };
+    // Standalone replay keeps its boot snapshot. The API starts before the
+    // index exists, so each locked review room takes its snapshot on create.
+    const name = attached ? REVIEW_ROOM_NAME : ENCOUNTER_ROOM_NAME;
+    server.define(name, createStationReplayRoomClass(attached ? open : load(), ticketAuth, name));
   }
   // Shared-host forwarding: only matchmaking under the prefix is handed to
   // the private server (prefix stripped); the host's own listeners keep
@@ -384,7 +409,11 @@ export async function createEncounterServer(
     const queryAt = url.indexOf("?");
     const pathname = queryAt >= 0 ? url.slice(0, queryAt) : url;
     const query = queryAt >= 0 ? url.slice(queryAt) : "";
-    request.url = `${pathname.slice(pathPrefix.length)}${query}`;
+    const route = pathname.slice(pathPrefix.length);
+    const review = /^\/review\/matchmake\/(joinOrCreate|create|join)\/encounter$/u.exec(route);
+    request.url = review
+      ? `/matchmake/${review[1]}/${REVIEW_ROOM_NAME}${query}`
+      : `${route}${query}`;
     httpServer.emit("request", request, response);
   };
   if (externalServer !== null && pathPrefix !== null) {
@@ -499,13 +528,18 @@ function pathnameOf(url: string | undefined): string {
   }
 }
 
+const REVIEW_ROOM_NAME = "encounter_review";
+
 /** Matchmaking lives at `<prefix>/matchmake/<method>/<roomName>`; nothing else under the prefix is the room's. */
 export function isRoomMatchmakePath(url: string | undefined, pathPrefix: string): boolean {
-  return pathnameOf(url).startsWith(`${pathPrefix}/matchmake/`);
+  const path = pathnameOf(url);
+  return path.startsWith(`${pathPrefix}/matchmake/`) || path.startsWith(`${pathPrefix}/review/matchmake/`);
 }
 
 /** The SDK joins at `<prefix>/<processId>/<roomId>`; other upgrades stay with the host. */
 function isRoomWebSocketUpgrade(url: string | undefined, pathPrefix: string): boolean {
-  const rest = pathnameOf(url).slice(pathPrefix.length);
-  return /^\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/u.test(rest);
+  const path = pathnameOf(url);
+  if (!path.startsWith(pathPrefix)) return false;
+  const rest = path.slice(pathPrefix.length);
+  return /^\/(?:review\/)?[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/u.test(rest);
 }

@@ -354,8 +354,8 @@ export function assertScoreDirOutsideReplayDir(replayDir: string | null, scoreDi
  * one mechanism, never a broadcast). Resets the caller's launch flag when
  * the seat fails so the reviewer can retry.
  */
-export function launchLobbyReplayFor(roomName: string, stationId: string, client: Client, onFailed: () => void): void {
-  void launchLobbyStationReplay(roomName, stationId, client).catch(() => {
+export function launchLobbyReplayFor(roomName: string, recordingId: string, stationId: string, client: Client, onFailed: () => void): void {
+  void launchLobbyStationReplay(roomName, recordingId, stationId, client).catch(() => {
     onFailed();
     try {
       client.send("rotation-failed", { stationId });
@@ -373,12 +373,13 @@ export function launchLobbyReplayFor(roomName: string, stationId: string, client
  */
 export function launchReplayReturnFor(
   roomName: string,
+  recordingId: string,
   guard: ReplayRoomGuard,
   stationId: string,
   client: Client,
   onFailed: () => void,
 ): void {
-  void launchReplayReturnToLobby(roomName, client).catch(() => {
+  void launchReplayReturnToLobby(roomName, recordingId, client).catch(() => {
     guard.returnPending = false;
     onFailed();
     try {

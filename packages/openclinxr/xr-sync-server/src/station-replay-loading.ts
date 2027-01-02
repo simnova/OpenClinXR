@@ -15,6 +15,7 @@
  * makes consumeReplayEmotion exhaustion unreachable, so the replay asserts
  * instead of falling back.
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { EmotionTransition } from "@openclinxr/conversation-policy";
@@ -39,6 +40,11 @@ export interface LoadedStationReplay {
   /** C11 per-station load failures (trace content only): a bad trace refuses
    * only its own station's join with its stored error, never the whole dir. */
   failures: Map<string, string>;
+  /**
+   * Fingerprint of the review index. Every recording has its own: the index names trace files
+   * after room ids that are never used twice. Scores and sign-off are kept under it.
+   */
+  recordingId: string;
   /** C12 index complete flag, copied for the lobby state. */
   complete: boolean;
   /** C12 lobby entries in index order, copied from the review index. */
@@ -102,11 +108,14 @@ export function loadStationReplayDir(dir: string): LoadedStationReplay {
   const stationCount = typeof index.stationCount === "number" ? index.stationCount : index.stations.length;
   const lobbyStations: LoadedStationReplay["lobbyStations"] = [];
   for (const entry of index.stations) {
-    if (!isRecord(entry) || typeof entry.stationId !== "string" || entry.stationId === "") {
+    if (!isRecord(entry) || typeof entry.stationId !== "string" || !isSafeName(entry.stationId)) {
       throw new Error("replay-bad-index: station entry without a stationId");
     }
-    if (typeof entry.traceFile !== "string" || entry.traceFile === "") {
+    if (typeof entry.traceFile !== "string" || !isSafeName(entry.traceFile)) {
       throw new Error(`replay-bad-index: station ${entry.stationId} names no trace file`);
+    }
+    if (entry.noteFile != null && (typeof entry.noteFile !== "string" || !isSafeName(entry.noteFile))) {
+      throw new Error("replay-bad-index: unsafe note file");
     }
     const typed = entry as unknown as SessionReviewStationEntry;
     lobbyStations.push({
@@ -126,7 +135,8 @@ export function loadStationReplayDir(dir: string): LoadedStationReplay {
       failures.set(entry.stationId, error instanceof Error ? error.message : String(error));
     }
   }
-  return { stations, failures, complete: index.complete === true, lobbyStations };
+  const recordingId = createHash("sha256").update(indexRaw).digest("hex").slice(0, 32);
+  return { recordingId, stations, failures, complete: index.complete === true, lobbyStations };
 }
 
 /** One validated replayable station: its index entry plus its recorded trace. */
@@ -441,4 +451,8 @@ export function applyScheduledReplayEvent(
   actor.cueId = entry.cueId;
   state.turnOwner = "actor";
   return { turnId: entry.turnId, actorId: entry.actorId };
+}
+
+function isSafeName(name: string): boolean {
+  return name !== "" && name !== "." && name !== ".." && !/[\\/\0]/u.test(name);
 }
