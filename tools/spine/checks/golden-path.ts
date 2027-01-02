@@ -1,6 +1,6 @@
-import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, REPO, runCmd, tailOf } from "../lib.js";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { affectedContext, type Check, fail, logMode, REPO, runCmd, runTurboBuild, tailOf } from "../lib.js";
 
 /**
  * The golden-path acceptance suite: Serenity/JS and Cucumber over the feature
@@ -97,14 +97,33 @@ export function faults(scenarios: readonly ScenarioProgress[]): string[] {
 }
 
 async function runSuite(suite: string, out: string): Promise<ScenarioProgress[]> {
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out, { recursive: true });
+  // Keep the admin bundle and Cucumber output private until this run has finished.
+  await runTurboBuild(["@openclinxr/ui-admin^...", "@openclinxr/api^..."], "golden-path");
+  mkdirSync(OUT, { recursive: true });
+  const work = mkdtempSync(join(REPO, ".ci-logs/golden-path-run-"));
+  try {
+    const dist = join(work, "admin");
+    // Vite locks the project even when two runs have distinct output directories.
+    const buildAdmin = () => runCmd("pnpm", ["--filter", "@openclinxr/ui-admin", "build", "--outDir", dist]);
+    let build = await buildAdmin();
+    for (let retry = 0; retry < 5 && build.code !== 0 && build.output.includes("Found another Vite build process"); retry++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      build = await buildAdmin();
+    }
+    if (build.code !== 0) fail(`golden-path: admin build failed\n${tailOf(build.output, 40)}`);
+    return await runCucumber(suite, work, dist, out);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+async function runCucumber(suite: string, out: string, dist: string, destination: string): Promise<ScenarioProgress[]> {
   const report = join(out, "report.json");
   const cucumber = join(REPO, "node_modules/@cucumber/cucumber/bin/cucumber.js");
   const result = await runCmd(
     process.execPath,
     ["--import", "tsx", cucumber, "--config", `${suite}/cucumber.mjs`, "--format", `json:${report}`],
-    { timeoutMs: 120_000 },
+    { timeoutMs: 120_000, env: { GOLDEN_PATH_ADMIN_DIST: dist } },
   );
   let parsed: ReportFeature[];
   try {
@@ -114,6 +133,10 @@ async function runSuite(suite: string, out: string): Promise<ScenarioProgress[]>
   }
   const scenarios = readProgress(parsed);
   for (const scenario of scenarios) writeFileSync(join(out, `${scenario.id}.json`), `${JSON.stringify(scenario, null, 2)}\n`);
+  mkdirSync(destination, { recursive: true });
+  for (const file of [...scenarios.map(({ id }) => `${id}.json`), "report.json"]) {
+    renameSync(join(out, file), join(destination, file));
+  }
   const found = faults(scenarios);
   if (found.length > 0) fail(`golden-path: ${found.length} steps are undefined, ambiguous or failing\n${found.join("\n")}`);
   if (result.code !== 0) fail(`golden-path: Cucumber exited ${result.code}\n${tailOf(result.output, 40)}`);
@@ -122,7 +145,8 @@ async function runSuite(suite: string, out: string): Promise<ScenarioProgress[]>
 
 /** Runs a changed copy of the suite and expects the fault to be named. */
 async function expectFault(label: string, change: (suite: string) => void, expected: string): Promise<void> {
-  const suite = `.ci-logs/golden-path-plant-${label}`;
+  mkdirSync(join(REPO, ".ci-logs"), { recursive: true });
+  const suite = relative(REPO, mkdtempSync(join(REPO, `.ci-logs/golden-path-plant-${label}-`)));
   try {
     cpSync(join(REPO, SUITE), join(REPO, suite), { recursive: true });
     change(join(REPO, suite));

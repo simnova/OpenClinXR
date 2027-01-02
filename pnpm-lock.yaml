@@ -36,6 +36,9 @@ catalogs:
     '@serenity-js/cucumber':
       specifier: 3.50.1
       version: 3.50.1
+    '@serenity-js/playwright':
+      specifier: 3.50.1
+      version: 3.50.1
     '@sinclair/typebox':
       specifier: 0.34.52
       version: 0.34.52
@@ -328,6 +331,9 @@ importers:
       '@serenity-js/cucumber':
         specifier: 'catalog:'
         version: 3.50.1(@cucumber/cucumber@13.3.0)
+      '@serenity-js/playwright':
+        specifier: 'catalog:'
+        version: 3.50.1(playwright-core@1.66.1)
       '@types/node':
         specifier: 'catalog:'
         version: 25.6.0
@@ -8895,6 +8901,10 @@ packages:
     resolution: {integrity: sha512-MssOiA9SansFX4E51cloHZEy4bYSZyszFNWUWeIGgQiYyTN84PbPJmyLuboj26G/ycSBW2pUERPbcfjxcs7BrA==}
     engines: {node: '>=18'}
 
+  '@serenity-js/assertions@3.50.1':
+    resolution: {integrity: sha512-+OZGScfKSll09baw0MvpGC6BIt3vIXN8CSXE9c9QCeX6uBywdTmhc22pp5POrjd1DW2AwlL1eZ9BAA4NJBKp8g==}
+    engines: {node: ^22.22.2 || ^24.15.0 || ^26.0.0}
+
   '@serenity-js/core@3.50.1':
     resolution: {integrity: sha512-eCyUZXw7n6ozdMNotUTHvHlJlRA8QtwIyWlmzZAMclLxqU45lpLNPbekPAf2Z4fqQeDIGmM/b1HmvDP2z0GJxw==}
     engines: {node: ^22.22.2 || ^24.15.0 || ^26.0.0}
@@ -8910,6 +8920,16 @@ packages:
         optional: true
       cucumber:
         optional: true
+
+  '@serenity-js/playwright@3.50.1':
+    resolution: {integrity: sha512-8NsCtZVkPdMJhd7KAR0CfY9DfLSxoVNi3f6SVY1DzwE503ZoW4bYfOC3yztFBhYz40yYI8c/I6CkuN3GPZ9+gg==}
+    engines: {node: ^22.22.2 || ^24.15.0 || ^26.0.0}
+    peerDependencies:
+      playwright-core: ~1.66.1
+
+  '@serenity-js/web@3.50.1':
+    resolution: {integrity: sha512-IhRAMG6qCMUJN0WMcrZMSy2qz2DJnlF7uj/Wt3otpVbyeb/jBK80j+78bfrkFD2WoTlU6vRBEofivo3ukgKlVw==}
+    engines: {node: ^22.22.2 || ^24.15.0 || ^26.0.0}
 
   '@sinclair/typebox@0.34.52':
     resolution: {integrity: sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw==}
@@ -14980,6 +15000,11 @@ snapshots:
       '@sentry/conventions': 0.16.0
       '@sentry/core': 10.78.0
 
+  '@serenity-js/assertions@3.50.1':
+    dependencies:
+      '@serenity-js/core': 3.50.1
+      tiny-types: 2.1.0
+
   '@serenity-js/core@3.50.1':
     dependencies:
       '@paralleldrive/cuid2': 2.3.1
@@ -15003,6 +15028,19 @@ snapshots:
       tiny-types: 2.1.0
     optionalDependencies:
       '@cucumber/cucumber': 13.3.0
+
+  '@serenity-js/playwright@3.50.1(playwright-core@1.66.1)':
+    dependencies:
+      '@serenity-js/core': 3.50.1
+      '@serenity-js/web': 3.50.1
+      playwright-core: 1.66.1
+      tiny-types: 2.1.0
+
+  '@serenity-js/web@3.50.1':
+    dependencies:
+      '@serenity-js/assertions': 3.50.1
+      '@serenity-js/core': 3.50.1
+      tiny-types: 2.1.0
 
   '@sinclair/typebox@0.34.52': {}
 
